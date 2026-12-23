@@ -18,19 +18,22 @@ export type Model = {
     height: number;              // reference height in metres
 };
 
-// leaf atlas quarters: broad leaves, birch leaves, pine needles (their centres are opaque), a spruce's bough
-const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
-export const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
-const UV_PINE: [number, number, number, number] = [1 / 2, 0, 3 / 4, 1];
-const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.09, 0.36];
-const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.09, 0.36];
-const CORE_PINE: [number, number] = [5 / 8, 0.5];
+// the leaf atlas, five cells side by side: broad leaves, birch leaves, pine needles (their centres are opaque), a spruce's bough, tall grass
+const CELL = 1 / 5;
+const UV_BROAD: [number, number, number, number] = [0, 0, CELL, 1];
+export const UV_BIRCH: [number, number, number, number] = [CELL, 0, 2 * CELL, 1];
+const UV_PINE: [number, number, number, number] = [2 * CELL, 0, 3 * CELL, 1];
+/** Grass from its foot (v 0) up. */
+export const UV_GRASS = [4 * CELL, 5 * CELL] as const;
+const CORE_BROAD: [number, number, number, number] = [CELL / 2, 0.5, 0.36 * CELL, 0.36];
+const CORE_BIRCH: [number, number, number, number] = [1.5 * CELL, 0.5, 0.36 * CELL, 0.36];
+const CORE_PINE: [number, number] = [2.5 * CELL, 0.5];
 /** Two spots of bark where the bough begins, inside the trunk and never seen there: for the trunks of the far models, which are of one material. u from, to, v from, to. */
-const FAR_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.523, 0.523] as const, FAR_BIRCH_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.477, 0.477] as const;
+const FAR_BARK = [3 * CELL + 0.0047, 3 * CELL + 0.0047, 0.523, 0.523] as const, FAR_BIRCH_BARK = [3 * CELL + 0.0047, 3 * CELL + 0.0047, 0.477, 0.477] as const;
 /** The light one, for what has colours of its own (undergrowth.ts). */
 export const WHITE: [number, number] = [FAR_BIRCH_BARK[0], FAR_BIRCH_BARK[2]];
-/** The bough lies along its quarter, from the trunk (left) to its tip, opaque along the middle. */
-const BOUGH_U0 = 3 / 4, BOUGH_U1 = 1, CORE_SPRUCE: [number, number] = [3 / 4 + 0.08, 0.5];
+/** The bough lies along its cell, from the trunk (left) to its tip, opaque along the middle. */
+const BOUGH_U0 = 3 * CELL, BOUGH_U1 = 4 * CELL, CORE_SPRUCE: [number, number] = [3.32 * CELL, 0.5];
 export const BOUGH = [BOUGH_U0, BOUGH_U1] as const;
 
 /** A coarse crown has one card of a cluster, this much larger. */
@@ -171,7 +174,7 @@ function spruce(seed: number): Model {
     const leader = (g: Geo, n: number) => {
         for (let i = 0; i < n; i++) {
             const a = 0.4 + (i / n) * Math.PI, k = g.count, w = 0.36, y0 = H - 1.7, x = Math.cos(a), z = Math.sin(a);
-            for (const [s, y, u] of [[-1, y0, BOUGH_U0 + 0.06], [-1, H + 0.25, BOUGH_U1], [1, H + 0.25, BOUGH_U1], [1, y0, BOUGH_U0 + 0.06]] as const) g.vert([x * w * s, y, z * w * s], [x * s, 0.4, z * s], u, s < 0 ? 0.15 : 0.85, grey(1.3));
+            for (const [s, y, u] of [[-1, y0, BOUGH_U0 + 0.048], [-1, H + 0.25, BOUGH_U1], [1, H + 0.25, BOUGH_U1], [1, y0, BOUGH_U0 + 0.048]] as const) g.vert([x * w * s, y, z * w * s], [x * s, 0.4, z * s], u, s < 0 ? 0.15 : 0.85, grey(1.3));
             g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         }
     };
@@ -191,7 +194,7 @@ function spruce(seed: number): Model {
             const f = t / tiers, y = base + (H - base) * f, R = out(f) * 1.08, n = f < 0.5 ? most : Math.round(most * 0.7), turn = rnd() * 6.28, lit = 0.75 + 0.25 * f, high = Math.min(H, y + (H - base) * 1.5 / tiers);
             for (let i = 0; i < n; i++) {
                 const a = turn + (i / n) * Math.PI * 2, half = Math.PI / n * 1.12, far = R * (0.88 + rnd() * 0.2) / Math.cos(half), k = g.count;
-                g.vert([0, high, 0], [Math.cos(a), 0.9, Math.sin(a)], BOUGH_U0 + 0.02, 0.5, grey(0.65 * lit));
+                g.vert([0, high, 0], [Math.cos(a), 0.9, Math.sin(a)], BOUGH_U0 + 0.016, 0.5, grey(0.65 * lit));
                 for (const s of [-1, 1]) g.vert([Math.cos(a + s * half) * far, y - 0.12 * R, Math.sin(a + s * half) * far], [Math.cos(a + s * half), 0.32, Math.sin(a + s * half)], BOUGH_U1, 0.5 + 0.5 * s, grey(1.3 * lit));
                 g.idx.push(k, k + 2, k + 1);
             }

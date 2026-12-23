@@ -10,7 +10,9 @@ import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
-import { buildUndergrowth } from './undergrowth.ts';
+import { buildMeadow } from './meadow.ts';
+import type { MeadowMask } from './meadowPlan.ts';
+import { buildUndergrowth, type PutStand } from './undergrowth.ts';
 import type { Growth } from './undergrowthPlan.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
@@ -87,13 +89,17 @@ type Trees = {
     dispose(): void;
 };
 
-/** A wood's undergrowth (undergrowth.ts), of the crowns' material: `clear` says where nothing may stand. */
-export function undergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true): Trees | null {
+/** Low things of the crowns' material, put in place by `build`. */
+function low(name: string, build: (stand: PutStand) => (() => void) | null): Trees | null {
     const object = new Group(), stands: Stand[] = [];
-    object.name = 'undergrowth';
-    const off = buildUndergrowth(t, list, clear, (most, geo) => { const s = new Stand(most, [{ geo, mat: mats.leaves, tinted: false, shadow: false }], object, 2); stands.push(s); return s; });
+    object.name = name;
+    const off = build((most, geo, tinted = false) => { const s = new Stand(most, [{ geo, mat: mats.leaves, tinted, shadow: false }], object, 2.5); stands.push(s); return s; });
     return off && { object, dispose: () => { off(); stands.forEach((s) => s.meshes.forEach((im) => im.dispose())); } };
 }
+/** A wood's undergrowth (undergrowth.ts): `clear` says where nothing may stand. */
+export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand));
+/** The tall grass on its fields (meadow.ts), where `mask` has any. */
+export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
     if (!trees.length) return null;

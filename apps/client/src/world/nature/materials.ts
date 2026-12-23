@@ -79,7 +79,7 @@ function seasonal(s: WebGLProgramParametersWithUniforms) {
         .replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nflat varying vec3 vTree;   // bare (0, 1), how much autumn, which colour')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
-            float broad = step(uv.x, 0.5);
+            float broad = step(uv.x, 0.4);
             vec2 at = vec2(0.0);
             #ifdef USE_INSTANCING
                 at = instanceMatrix[3].xz;
@@ -98,7 +98,7 @@ function seasonal(s: WebGLProgramParametersWithUniforms) {
             diffuseColor.rgb = mix(diffuseColor.rgb, l * turned * 1.25, vTree.y * 0.9);
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * step(0.001, vTree.z) * (1.0 - vTree.y));
             if (vTree.x > 0.5) {
-                vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 4.0, vMapUv.y));
+                vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 5.0, vMapUv.y));
                 diffuseColor = vec4(tw.rgb, smoothstep(0.05, 0.4, tw.a));
             }
         }`);

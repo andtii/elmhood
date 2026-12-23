@@ -21,11 +21,11 @@ function finish(c: HTMLCanvasElement) {
  * rim (alpha-tested). Three clusters side by side: broad leaves (linden / maple),
  * small birch leaves on hanging twigs, pine needle tufts, whose very centres are solid, so
  * crown-core geometry can sample an opaque texel; and a spruce's bough from the trunk (left) out to
- * its tip, seen from above, its middle line solid.
+ * its tip, seen from above, its middle line solid; and tall grass from its foot up, pale, for a field's colour to be laid on.
  */
 export const leafTexture = (() => {
     const S = 256;
-    const [c, g] = canvas(S * 4, S);
+    const [c, g] = canvas(S * 5, S);
     const r = rng(7);
     const cluster = (cx: number, size: number, count: number, hue: number, light: number, droop: boolean) => {
         // solid core
@@ -95,6 +95,17 @@ export const leafTexture = (() => {
     // bark where the bough begins, for the trunks of trees far off (species.ts FAR_BARK)
     g.fillStyle = '#54463b'; g.fillRect(sx + 1, my - 11, 10, 10);
     g.fillStyle = '#ecebe4'; g.fillRect(sx + 1, my + 1, 10, 10);
+    // grass: thin blades up from the foot, bent by their own weight, some with an ear
+    const gx = S * 4;
+    for (let i = 0; i < 95; i++) {
+        const x = gx + S * (0.12 + 0.76 * r()), side = r() * 2 - 1, mid = 1 - Math.abs((x - gx) / S - 0.5) * 1.3, foot = S * (1 - 0.1 * r()), h = S * (0.3 + 0.62 * Math.pow(r(), 0.8)) * mid, bend = side * h * (0.12 + 0.3 * r()), w = 2.2 + r() * 2.2, l = 52 + r() * 26;
+        const tx = Math.max(gx + 5, Math.min(gx + S - 5, x + bend)), ty = foot - h, mx = x + bend * 0.25, my2 = foot - h * 0.6;
+        const up = g.createLinearGradient(0, S, 0, ty);
+        up.addColorStop(0, `hsl(75, 12%, ${l * 0.62}%)`); up.addColorStop(1, `hsl(${58 + r() * 16}, 16%, ${l * 1.15}%)`);
+        g.fillStyle = up;
+        g.beginPath(); g.moveTo(x - w * 0.5, foot); g.quadraticCurveTo(mx - w * 0.8, my2, tx, ty); g.quadraticCurveTo(mx + w * 0.8, my2, x + w * 0.5, foot); g.fill();
+        if (i % 6 === 0) { g.fillStyle = `hsl(48, 22%, ${l * 1.1}%)`; g.beginPath(); g.ellipse(tx, ty + 9, 3.4, 11, Math.atan2(bend, h) * 1.2, 0, Math.PI * 2); g.fill(); }
+    }
     return finish(c);
 })();
 

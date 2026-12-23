@@ -4,7 +4,7 @@
 // 10 m grid and graded to the rail as the pipeline grades the tiles' terrain (tools/pipeline/src/
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
-import { grassAt, homeOf, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
+import { grassAt, homeOf, openShare, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { fairwaysNear, mownBeyond } from '../mown.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { MidBlock } from '../mid/format.ts';
@@ -19,6 +19,7 @@ import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } fr
 import { LIGHT, LAKE_N } from './size.ts';
 import { gridHeight, onSplit } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { bedGround, inOpening, underBridges } from '../../../../../packages/protocol/src/railBridges.ts';
+import { MEADOW_OFF, meadowMask, type MeadowMask } from '../nature/meadowPlan.ts';
 import { undergrowthOf, type Growth } from '../nature/undergrowthPlan.ts';
 
 /** A cell's side (m) and its lake pixels per side: size.ts. */
@@ -50,6 +51,8 @@ export type LightCell = {
     trees: Float32Array;
     /** what grows between them (nature/undergrowthPlan.ts) */
     under: Growth[];
+    /** where tall grass stands on its fields (nature/meadowPlan.ts) */
+    meadow: MeadowMask | null;
     /** a unit normal at each vertex (as `heights`), from the ground round it, across the cell's edge too, so
      *  neighbouring cells are lit alike where they meet; made here so the main thread needn't */
     normals: Float32Array;
@@ -390,6 +393,12 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (inWood(px, pz)) trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
     const under = undergrowthOf(Array.from({ length: trees.length / 3 }, (_, k) => [trees[k * 3]!, trees[k * 3 + 1]!] as const), { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }).filter((g) => inWood(g.x, g.z));
+    // tall grass on its fields, by the same rule as a tile's (tileColour.ts meadowOf)
+    const field = (x: number, z: number) => {
+        const open = OPEN_CLASS[classAt(b, classes, x, z)];
+        return open && openShare(x, z, homes) > 0.9 && !mown.some((r) => inRing(r, x, z)) && !nearestRail(rails, x, z, 3 + MEADOW_OFF) && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) ? open : null;
+    };
+    const meadow = meadowMask(c.x, c.z, field, near.lines.map((r) => ({ pts: r.pts, off: r.w / 2 + MEADOW_OFF })), houses.map(({ o: [x, z, , len, wid] }) => [x / 10, z / 10, Math.hypot(len, wid) / 20 + MEADOW_OFF] as const));
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
     const at = (i: number, j: number) => {
         if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
@@ -404,7 +413,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), under, normals, lake: lakes.mask, water: lakes.water, shore,
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), under, meadow, normals, lake: lakes.mask, water: lakes.water, shore,
         roads: near.parts.length || overpasses.length || banks.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
             // a deck is drawn by the cell its middle is in, with what holds it up standing on the ground there
             overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),

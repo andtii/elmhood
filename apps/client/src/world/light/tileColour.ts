@@ -1,7 +1,9 @@
 // The colour a full tile paints its ground at a point (world/ground.ts paintGround: its base, its areas in
 // order, the track bed, the verges), without its noise; and those colours along the edges a light cell shares
 // with tiles, so the cell's colours can blend into them (lightWork.ts blendColours). Pure.
-import { GROUND, grassAt, homesIn, isOpenKind, type GenTile } from '@elmhood/town-kit';
+import { GROUND, grassAt, homesIn, isOpenKind, openShare, type GenTile } from '@elmhood/town-kit';
+import type { Clearing } from '../nature/clearings.ts';
+import { MEADOW_OFF, meadowMask, type MeadowMask } from '../nature/meadowPlan.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { COLOUR_N, COLOUR_STEP, cellCorner, type EdgeColours } from './lightWork.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -30,6 +32,20 @@ function paintedAt(t: Painted, x: number, z: number): { c: string; kind: string 
 
 /** Whether it is a wood's floor there, no house on it. */
 export const isWood = (t: Painted, x: number, z: number) => paintedAt(t, x, z).kind === 'forest' && !(t.buildings ?? []).some((b) => inRing(b.footprint, x, z));
+
+/** Where tall grass may stand in the tile (nature/meadowPlan.ts): on its fields, not on its lawns; off roads, tracks and houses, and what was cleared (a fairway, a trail). */
+export function meadowOf(t: GenTile, clearings: readonly Clearing[]): MeadowMask | null {
+    const homes = t.homes ?? homesIn(t.buildings);
+    const bare: Painted = { areas: t.areas, rails: [], roads: [] };
+    return meadowMask(t.bounds.minX, t.bounds.minZ, (x, z) => {
+        // (by the houses first: in a town that is nearly everywhere, and quicker told than what lies there)
+        if (openShare(x, z, homes) <= 0.9) return null;
+        const { kind } = paintedAt(bare, x, z);
+        return isOpenKind(kind) ? kind : null;
+    },
+        [...t.roads.map((r) => ({ pts: r.pts, off: r.width / 2 + MEADOW_OFF })), ...t.rails.map((r) => ({ pts: r.pts, off: 3 + MEADOW_OFF })), ...clearings.map((c) => ({ pts: c.pts, off: c.r + 1 }))],
+        t.buildings.map((b) => [b.obb.cx, b.obb.cz, Math.hypot(b.obb.len, b.obb.wid) / 2 + MEADOW_OFF] as const));
+}
 
 /** The tile's painted ground colour at (x, z), as paintGround paints it. */
 export function groundColourAt(t: Painted, x: number, z: number): [number, number, number] {

@@ -83,6 +83,19 @@ export function openColour(kind: OpenKind, x: number, z: number): RGB {
   return [c[0] * light, c[1] * light, c[2] * light];
 }
 
+/** How high the grass stands on open ground at (x, z), 0 (mown, or a crop) to 1, by its parcel: a meadow's dry patches and the strip between two
+ *  highest, a pasture's in tussocks, a ley's hardly. */
+export function tallAt(kind: OpenKind, x: number, z: number): number {
+  if (kind === 'forest') return 0;
+  const { pi, pj, near, next } = parcelAt(x, z);
+  if ((next - near) / 2 < BETWEEN) return 0.9;
+  let r = at(pi, pj, 5), k = 0;
+  const list = SHARES[kind];
+  while (k < list.length - 1 && r >= list[k]![0]) r -= list[k++]![0];
+  const p = list[k]![1], patch = 0.65 * noise(x, z, 17, 6) + 0.35 * noise(x, z, 6, 7);
+  return p === CROP ? 0 : p === LEY ? 0.18 : (p === MEADOW ? 0.55 : 0.2) + 0.45 * step(0.42, 0.7, patch);
+}
+
 /** The houses round a place, as x, z and about half how wide each is, one after the other. */
 export type Homes = readonly number[];
 /** No farther than this from a house's wall it is lawn; from here on all field (m). */

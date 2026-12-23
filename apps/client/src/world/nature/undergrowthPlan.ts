@@ -1,6 +1,6 @@
 // Where a wood's undergrowth stands (undergrowth.ts draws it): round the forest's trees, blueberry where the ground is
 // painted with it (town-kit's open-ground.ts). By the place alone. Pure, no three.js.
-import { berriesAt } from '@elmhood/town-kit';
+import { berriesAt } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { hashXZ, rng } from './rand.ts';
 
 /** Metres from a trunk's middle: beyond where mushrooms stand. */

@@ -45,11 +45,14 @@ function rough(fern: boolean): BufferGeometry {
     return g.geometry();
 }
 
+/** Makes room for at most so many of a model, drawn with the crowns' material (trees.ts Stand), `tinted` each its own colour. */
+export type PutStand = (most: number, geo: BufferGeometry, tinted?: boolean) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void };
+
 let made: { berries: BufferGeometry; rough: BufferGeometry; bare: BufferGeometry } | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
  *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
-export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: (most: number, geo: BufferGeometry) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void }): (() => void) | null {
+export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: PutStand): (() => void) | null {
     if (!list.length) return null;
     const models = made ??= { berries: berries(), rough: rough(true), bare: rough(false) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
     // (the ferns are gone in winter)
