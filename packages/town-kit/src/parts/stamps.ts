@@ -15,7 +15,7 @@ export class Stamps {
         const map = canvasPicture(Math.max(16, Math.round(wide * k)), Math.max(16, Math.round(h * k)), (c, w, high) => {
             if (style.bg) { c.fillStyle = style.bg; c.fillRect(0, 0, w, high); }
             style.draw?.(c, w, high);
-        });
+        }, 4, 'seen');
         if (!map) return;
         const pos: number[] = [], uv: number[] = [], idx: number[] = [];
         for (const [a, b] of edges) {

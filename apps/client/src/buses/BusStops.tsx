@@ -67,7 +67,7 @@ function atlas(signs: Sign[]): CanvasTexture {
             while (fs > 14 && g.measureText(s.label).width > CELL_W - 20) { fs -= 2; g.font = `bold ${fs}px system-ui, sans-serif`; }
             g.fillText(s.label, x0 + CELL_W / 2, y0 + CELL_H / 2 + 1);
         }
-    })!;
+    }, 4, 'seen')!;
 }
 
 /** The plate, both faces (text reads the right way from both sides), in the sign's frame (+z front). */

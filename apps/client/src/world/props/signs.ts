@@ -20,7 +20,7 @@ export type Sign = { p: XZ; a: number; s: string[] } | { p: XZ; /** its own heig
 const CELL = 256, COLS = 5, ROWS = Math.ceil(FRONTS.length / COLS);
 
 function texture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture | null {
-    const t = canvasPicture(w, h, paint, 8);
+    const t = canvasPicture(w, h, paint, 8, 'seen');
     if (t) t.minFilter = LinearMipmapLinearFilter;
     return t;
 }

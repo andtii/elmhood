@@ -57,7 +57,7 @@ function picture(): CanvasTexture {
         cell('in', '#23303a', '#f4f0e2', [['Välkommen', 50], ['in!', 84]]);
         cell('fish', '#1f5f8b', '#ffffff', [['FISK', 104], ['färsk & rökt', 40]]);
         cell('books', '#3b4a52', '#ffffff', [['Bok-', 56], ['inlämning', 52]]);
-    })!;
+    }, 4, 'seen')!;
 }
 
 /** Quads with a picture and a colour each, in a frame standing on the ground. */

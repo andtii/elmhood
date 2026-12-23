@@ -44,7 +44,7 @@ function signTexture(s: GameSpot): CanvasTexture {
         g.font = '500 30px Fredoka, system-ui, sans-serif';
         g.globalAlpha = 0.8;
         g.fillText(s.note ?? (s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor november–mars' : 'Spela här!'), 168, 140);
-    })!;
+    }, 4, 'seen')!;
 }
 
 function iconTexture(s: GameSpot): CanvasTexture {
@@ -55,7 +55,7 @@ function iconTexture(s: GameSpot): CanvasTexture {
         g.font = '72px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
         g.textBaseline = 'middle'; g.textAlign = 'center';
         g.fillText(s.icon, 64, 70);
-    }, 1)!;
+    }, 1, 'seen')!;
 }
 
 type Built = { spot: GameSpot; at: { x: number; z: number; yaw: number }; root: Group; sign: Mesh; beacon: Sprite; ring: Mesh; placed: boolean; px: number; pz: number;

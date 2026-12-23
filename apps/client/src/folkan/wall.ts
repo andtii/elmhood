@@ -52,7 +52,7 @@ function sheetOf(name: string, faces: Face[], high: number, paint: (g: CanvasRen
     geo.setAttribute('uv', new BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeBoundingSphere();
-    const tex = canvasPicture(SIZE, high, paint, 8)!, mat = new MeshBasicMaterial({ map: tex, toneMapped: false }), mesh = new Mesh(geo, mat);
+    const tex = canvasPicture(SIZE, high, paint, 8, 'seen')!, mat = new MeshBasicMaterial({ map: tex, toneMapped: false }), mesh = new Mesh(geo, mat);
     mesh.name = name;
     return { mesh, tex, dispose() { geo.dispose(); mat.dispose(); tex.dispose(); } };
 }
