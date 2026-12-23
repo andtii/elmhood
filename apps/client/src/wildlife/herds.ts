@@ -189,7 +189,7 @@ function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
 }
 
 /** Spot index of a herd for move number k (deterministic). */
-function spotAt(h: Herd, k: number): XZ {
+export function spotAt(h: Herd, k: number): XZ {
     if (h.moves) k = h.moves(k);
     const i = (Math.imul((k | 0) ^ h.seed, 0x9e3779b1) >>> 7) % h.spots.length;
     return h.spots[i];

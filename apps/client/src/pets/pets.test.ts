@@ -25,6 +25,14 @@ describe('the animals', () => {
         }
     });
 
+    it('a cat that washes has its paw by its mouth', () => {
+        const m = petModel('cat'), out = newParts(), paw = new Vector3(), mouth = new Vector3();
+        posePet(m, { ...still, sit: 1, paw: 1, low: 0.32 }, new Matrix4(), 0, out);
+        paw.set(0, -0.174, -0.008).applyMatrix4(out.legs[0]);
+        mouth.set(0, 0.337 - m.neck[1], -0.29 - m.neck[2]).applyMatrix4(out.head);
+        expect(paw.distanceTo(mouth), `${paw.toArray()} ${mouth.toArray()}`).toBeLessThan(0.1);
+    });
+
     it('are cheap', () => {
         for (const k of KINDS) {
             const m = petModel(k), n = [m.body, m.head, ...(m.tail ? [m.tail] : []), m.leg, m.leg, m.leg, m.leg].reduce((s, g) => s + g.attributes.position!.count / 3, 0);

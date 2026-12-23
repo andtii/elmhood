@@ -375,7 +375,7 @@ export const Townsfolk = component((ctx) => {
                     contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
                 }
                 const dog = e.figure.with?.dog;
-                if (dog && under) { g.updateWorldMatrix(true, false); dogs.push(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
+                if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
                 const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
                 if (f.umbrella) f.umbrella.visible = up;
