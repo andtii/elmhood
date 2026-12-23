@@ -31,6 +31,15 @@ test('one that would go another way than its street does so only when its own fi
   assert.ok(at(0.8)[0] < -1.5);
 });
 
+test('a garage with no sure fit goes with the house it stands by, not with the street', () => {
+  // (2 m beside w5, which goes another way than the rest, and surely)
+  const l = [...street(), house('garage', 82, 0, null, { area: 20 })];
+  l[5] = house('w5', 70, 0, [1.8, -1], { fit: 0.9 });
+  const m = of(offsets(l, []));
+  assert.deepEqual(m.garage, m.w5);
+  assert.notDeepEqual(m.garage, m.w4);
+});
+
 test('a lone one without a fit stays', () => { assert.deepEqual(offsets([house('w0', 0, 0, null)], []).moves, []); });
 
 test('those that touch move as one, by the largest; with one made by hand none does', () => {
