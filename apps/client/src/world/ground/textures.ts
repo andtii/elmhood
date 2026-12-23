@@ -1,8 +1,8 @@
-// The detail textures shared by all tiles' ground (what is in them: pixels.ts), made once. Making
+// The detail textures shared by all tiles' ground, and the sky's clouds (what is in them: pixels.ts), made once. Making
 // them takes longer than a frame by far, so a worker does it: until they come the ground is drawn
 // with an even grey, the mean of what they hold. Without a worker they are made on the spot.
 import { DataTexture, RepeatWrapping, LinearMipmapLinearFilter, LinearFilter, RGBAFormat, UnsignedByteType } from 'three';
-import { DETAIL_SIZE, MACRO_SIZE, detailPixels, macroPixels } from './pixels.ts';
+import { CLOUD_SIZE, DETAIL_SIZE, MACRO_SIZE, cloudPixels, detailPixels, macroPixels } from './pixels.ts';
 
 export { DETAIL_PERIOD } from './pixels.ts';
 
@@ -11,7 +11,7 @@ const GREY = new Uint8Array([128, 128, 128, 128]);
 
 class Shared {
     private texture: DataTexture | undefined;
-    constructor(private make: () => Pixels, private size: number) {}
+    constructor(private make: () => Pixels, private size: number, private anisotropy = 8) {}
     get(): DataTexture {
         if (!this.texture) {
             const t = this.texture = new DataTexture(GREY, 1, 1, RGBAFormat, UnsignedByteType);
@@ -19,7 +19,7 @@ class Shared {
             t.magFilter = LinearFilter;
             t.minFilter = LinearMipmapLinearFilter;
             t.generateMipmaps = true;
-            t.anisotropy = 8;
+            t.anisotropy = this.anisotropy;
             t.needsUpdate = true;
             if (!asked) this.fill();
         }
@@ -35,10 +35,12 @@ class Shared {
 }
 
 let asked: Worker | null = null;
-const detail = new Shared(detailPixels, DETAIL_SIZE), macro = new Shared(macroPixels, MACRO_SIZE);
+const detail = new Shared(detailPixels, DETAIL_SIZE), macro = new Shared(macroPixels, MACRO_SIZE), clouds = new Shared(cloudPixels, CLOUD_SIZE, 1);
 
 export const detailTexture = () => detail.get();
 export const macroTexture = () => macro.get();
+/** The clouds' (sky/dome.ts): until it comes a clear sky has none. */
+export const cloudTexture = () => clouds.get();
 
 /** Has them made in a worker: called when there will soon be ground to draw. */
 export function makeTextures() {
@@ -48,12 +50,12 @@ export function makeTextures() {
         worker = new Worker(new URL('./textures.worker.ts', import.meta.url), { type: 'module', name: 'textures' });
     } catch { return; }
     asked = worker;
-    worker.onmessage = ({ data }: MessageEvent<{ detail: Pixels; macro: Pixels }>) => {
-        detail.fill(data.detail); macro.fill(data.macro);
+    worker.onmessage = ({ data }: MessageEvent<{ detail: Pixels; macro: Pixels; clouds: Pixels }>) => {
+        detail.fill(data.detail); macro.fill(data.macro); clouds.fill(data.clouds);
         worker.terminate();
     };
     worker.onerror = (e) => {   // it didn't start
         console.warn(`no texture worker: ${e.message}`);
-        detail.fill(); macro.fill();
+        detail.fill(); macro.fill(); clouds.fill();
     };
 }

@@ -23,7 +23,7 @@ describe('the ground textures', () => {
         const detail = t.detailTexture(), let_go = vi.fn();
         detail.addEventListener('dispose', let_go);
         expect(detail.image).toMatchObject({ width: 1, height: 1 });
-        const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4) };
+        const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4), clouds: new Uint8Array(256 * 256 * 4) };
         const v = detail.version;
         FakeWorker.last.onmessage!({ data: made });
         expect(t.detailTexture()).toBe(detail);

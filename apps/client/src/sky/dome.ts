@@ -1,7 +1,8 @@
 // The sky dome: a gradient from the horizon up, the sun's glow and disc, clouds, the moon in its
-// phase, stars. One cheap shader (two texture reads), drawn behind everything. Its colours come
+// phase, stars. One shader (six texture reads where there are clouds), drawn behind everything. Its colours come
 // from light.ts; what it draws along the horizon is the fog's colour, so the town fades into it.
-import { BackSide, BoxGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, Vector3 } from 'three';
+import { BackSide, BoxGeometry, Color, Mesh, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { cloudTexture } from '../world/ground/textures.ts';
 
 const VERT = /* glsl */`
 varying vec3 vDir;
@@ -64,20 +65,33 @@ void main() {
     }
     col += vec3(1.0, 0.95, 0.85) * uSunK * (smoothstep(0.99985, 0.99995, cs) + 0.35 * pow(max(cs, 0.0), 900.0));
 
-    // clouds: a flat layer seen from below
+    // clouds: heaps with flat bottoms, looked through at three heights. A look that meets nothing at the bottom goes on and
+    // meets the side higher up, white in the sun: so a cloud shows its grey underside and its bright side
     if (uCloud > 0.02 && up > 0.0) {
-        vec2 uv = d.xz / (d.y + 0.13);
-        vec2 a = uv * 0.055 + uDrift, b = uv * 0.19 + uDrift * 1.8;
-        float n = texture2D(uNoise, a).r * 0.68 + texture2D(uNoise, b).r * 0.32;
-        float edge = mix(0.74, 0.18, uCloud);
-        float mask = smoothstep(edge, edge + 0.2, n) * smoothstep(0.0, 0.14, up);
-        // brighter where the cloud thins towards the sun
-        float n2 = texture2D(uNoise, a + sun2 * 0.018).r * 0.68 + 0.16;
-        float lit = clamp(0.62 + (n - n2) * 2.2 - (n - edge) * 0.7, 0.0, 1.0);
-        vec3 cloud = mix(uCloudDark, uCloudLit, lit);
+        vec2 uv = d.xz / (d.y + 0.11);
+        float near = smoothstep(0.02, 0.22, up);   // (far off they are small: fine curls would only be grain there)
+        float curl = (texture2D(uNoise, uv * 0.37 + uDrift * 3.0).b - 0.5) * 0.34 + (texture2D(uNoise, uv * 1.3 + uDrift * 9.0).b - 0.5) * 0.16 * near;
+        // more of them here, fewer there
+        float swell = texture2D(uNoise, uv * 0.031 + uDrift * 0.4).g - 0.5;
+        float edge = mix(0.86, 0.12, uCloud) + swell * 0.5 * (1.0 - uGrey);
+        float away = 0.5 - 0.5 * dot(flat2, sun2) * (1.0 - uSunDir.y);   // 1: one sees the side the sun is on
+        vec3 cloud = uCloudDark;
+        float mask = 0.0;
+        for (int i = 2; i >= 0; i--) {
+            float h = float(i);
+            float heap = texture2D(uNoise, uv * (1.0 + 0.13 * h) * 0.115 + uDrift).r;
+            float n = heap + curl * (0.55 + 0.27 * h) - edge - 0.03 * h * h;
+            float m = smoothstep(0.0, 0.05 + 0.05 * near, n);
+            // the higher the whiter, more so on the sun's side; the bottom grey where it is thick
+            float lit = 0.45 + 0.27 * h + 0.3 * (away - 0.5) + curl * 1.1;
+            // (a grey sky is all bottom: rolls of lighter and darker)
+            if (i == 0) lit = max(0.75 - 3.0 * n, 0.26 - 0.5 * n) + curl * 1.3 + swell * 0.5;
+            lit = mix(lit, 0.38 + (heap - 0.5) * 0.7 + curl * 0.8, uGrey);
+            cloud = mix(cloud, mix(uCloudDark, uCloudLit, clamp(lit, 0.0, 1.0)), m);
+            mask = max(mask, m);
+        }
         cloud = mix(cloud, uGlow, clamp(pow(max(cs, 0.0), 4.0) * uGlowK * 0.45, 0.0, 1.0));
-        // a wholly grey sky keeps just a trace of them
-        col = mix(col, cloud, mask * mix(0.9, 0.35, uGrey));
+        col = mix(col, cloud, mask * smoothstep(0.0, 0.1, up) * mix(0.96, 0.75, uGrey));
     }
 
     // into the fog along the horizon; a thick fog hides it all
@@ -87,50 +101,13 @@ void main() {
     #include <colorspace_fragment>
 }`;
 
-/** Tileable soft noise (four octaves), mean about 0.5 in r; g is a second one. */
-function noiseTexture(): DataTexture {
-    const N = 256, data = new Uint8Array(N * N * 4);
-    const field = (seed: number) => {
-        const out = new Float32Array(N * N);
-        let amp = 1, total = 0;
-        for (let cells = 6; cells <= 48; cells *= 2) {
-            const g = new Float32Array(cells * cells);
-            let s = seed + cells;
-            for (let i = 0; i < g.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; g[i] = s / 4294967296; }
-            for (let y = 0; y < N; y++) {
-                const fy = (y / N) * cells, y0 = Math.floor(fy), ty = fy - y0, wy = ty * ty * (3 - 2 * ty), r0 = y0 * cells, r1 = ((y0 + 1) % cells) * cells;
-                for (let x = 0; x < N; x++) {
-                    const fx = (x / N) * cells, x0 = Math.floor(fx), tx = fx - x0, wx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % cells;
-                    const a = g[r0 + x0] + (g[r0 + x1] - g[r0 + x0]) * wx, b = g[r1 + x0] + (g[r1 + x1] - g[r1 + x0]) * wx;
-                    out[y * N + x] += amp * (a + (b - a) * wy);
-                }
-            }
-            total += amp;
-            amp *= 0.55;
-        }
-        for (let i = 0; i < out.length; i++) out[i] /= total;
-        return out;
-    };
-    const r = field(7), g = field(91);
-    const at = (v: number) => Math.round(255 * Math.max(0, Math.min(1, 0.5 + (v - 0.5) * 1.7)));
-    for (let i = 0; i < N * N; i++) { data[i * 4] = at(r[i]); data[i * 4 + 1] = at(g[i]); data[i * 4 + 3] = 255; }
-    const t = new DataTexture(data, N, N, RGBAFormat, UnsignedByteType);
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.magFilter = LinearFilter;
-    t.minFilter = LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    t.needsUpdate = true;
-    return t;
-}
-
 export function makeDome() {
-    const noise = noiseTexture();
     const u = {
         uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() }, uFog: { value: new Color() },
         uSunDir: { value: new Vector3(0, 1, 0) }, uMoonDir: { value: new Vector3(0, 1, 0) }, uMoonRight: { value: new Vector3(1, 0, 0) }, uMoonUp: { value: new Vector3(0, 0, 1) },
         uCloudLit: { value: new Color() }, uCloudDark: { value: new Color() },
         uGlowK: { value: 0 }, uGrey: { value: 0 }, uFogK: { value: 0 }, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 }, uCloud: { value: 0 },
-        uDrift: { value: new Vector2() }, uNoise: { value: noise },
+        uDrift: { value: new Vector2() }, uNoise: { value: cloudTexture() },
     };
     const mat = new ShaderMaterial({ name: 'sky-dome', vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: BackSide, depthWrite: false, toneMapped: false });
     const geo = new BoxGeometry(2, 2, 2);
@@ -138,5 +115,5 @@ export function makeDome() {
     mesh.name = 'sky';
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;        // after the town (its pixels are already taken), before the planes
-    return { mesh, uniforms: u, geo, mat, dispose() { geo.dispose(); mat.dispose(); noise.dispose(); } };
+    return { mesh, uniforms: u, geo, mat, dispose() { geo.dispose(); mat.dispose(); } };
 }

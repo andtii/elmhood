@@ -16,7 +16,7 @@ import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
-import { BakedLook, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
+import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
 import { ground, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
@@ -30,6 +30,8 @@ const SUN_DIST = 220;
 const RAD = Math.PI / 180;
 /** The light that casts shadows never comes in flatter than this (degrees). */
 const LOWEST = 4;
+/** `?clouds=off`: the sky without them, to price them (pnpm perf). */
+const NO_CLOUDS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('clouds') === 'off';
 /** The image-based light is baked at most this often (s). */
 const BAKE_EVERY = 3;
 /** Is the image-based light behind the sky, to be baked again? For checks (probe.ts). */
@@ -96,17 +98,17 @@ export const Sky = component((ctx) => {
         u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
         u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
-        u.uCloud.value = e.cloudCover;
+        u.uCloud.value = NO_CLOUDS ? 0 : e.cloudCover;
         u.uSunDir.value.copy(sunDir); u.uSunK.value = smooth(q.sun, -1.5, 1) * (1 - l.grey);
         u.uMoonDir.value.copy(moonDir); u.uMoonK.value = smooth(q.moon, -1, 3) * (1 - l.grey) * (0.25 + 0.75 * l.night);
         u.uMoonRight.value.crossVectors(moonDir, up).normalize();
         u.uMoonUp.value.crossVectors(u.uMoonRight.value, moonDir);
         // clouds take the sky's own light: white by day, red at sunset, barely there at night
         u.uCloudLit.value.copy(l.horizon).lerp(WHITE, 0.62 * smooth(q.sun, -2, 12));
-        u.uCloudDark.value.copy(l.zenith).lerp(l.horizon, 0.65).multiplyScalar(0.92);
+        cloudBottom(l, u.uCloudDark.value);
         // they drift in from the south-west on the shared clock, the same clouds for everyone
         const s = (e.now / 1000) % 200_000;
-        u.uDrift.value.set((s * 0.00045) % 1, (-s * 0.0003) % 1);
+        u.uDrift.value.set((s * 0.00045) % 5, (-s * 0.0003) % 5);   // (whole turns of every picture the dome takes: 0.4 of it is two)
 
         fog.color.copy(l.fog);
         // as far as the view on a clear day, as near as ever in fog, rain and snow (fogReach)
