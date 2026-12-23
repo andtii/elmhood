@@ -1,3 +1,5 @@
+import type { BufferAttribute } from 'three';
+import { letGo } from '../letGo.ts';
 import { sampleGrid } from '../../../../../packages/protocol/src/pastEdge.ts';
 import { expect, it } from 'vitest';
 import { detailWater, waterSheet } from './sheet.ts';
@@ -11,9 +13,18 @@ it('borrows detail near the eye, returns it far away and uses the same shelter a
     const grid = { step: 5, n: 3, origin: [0, 0] as const, heights: [level, level-1, level-2, level, level-1, level-2, level, level-1, level-2] };
     const sheet = waterSheet([0,level,0, 0,level,10, 10,level,10, 10,level,0], [0,1,2, 0,2,3], grid, 'test');
     try {
+        const uploaded = () => {
+            letGo(sheet.object);
+            for (const attr of Object.values(sheet.object.geometry.attributes) as BufferAttribute[]) {
+                attr.onUploadCallback();
+                expect(attr.array.length).toBeGreaterThan(0);
+            }
+        };
         const base = sheet.base;
+        uploaded();
         detailWater(2, 2);
         const fine = sheet.object.geometry;
+        uploaded();
         expect(fine.drawRange.count).toBeGreaterThan(base.getAttribute('position').count);
         const p = fine.getAttribute('position'), info = fine.getAttribute('aLake');
         const wind = windVector(1, environment.windDirection, { x: 0, z: 0 });

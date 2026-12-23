@@ -78,3 +78,27 @@ one frame, with the camera looking towards a steady horizon.
 Both kinds of boat use the same hull response and wake, scaled to their size.
 Keep the foam separate from the hull so it stays on the lake. A swimmer feels
 the passing crest as a small change of level. Pools have none of this.
+
+### What the original game showed at Bökhult
+
+In the five departure frames the wake starts as two straight white strokes.
+The jetty casts a shadow but its piles have no contact with the moving water.
+From the lake bed there is nothing between the camera and the sky. From above,
+Broka sjö and Möckeln have the same blue surface. Aboard, the windows are
+black rectangles. The fenders are small boxes and the lights have no holders.
+
+### Surface implementation
+
+The sky already smooths speed and direction. The positive squared projections
+onto eight fixed directions sum to two. That makes the maximum crest independent
+of heading. Depth suppresses the lift at land. Lake area estimates the room for
+the wind to work, with the smaller area used for lakes at identical centimetre
+levels. This is an approximation, particularly in sheltered bays.
+
+The light cells and town polygons share one material and one mesh builder.
+Only cells near the eye borrow a finer mesh. The final vertices outside the
+moving patch lie flat. At distance the material returns to the original blue
+and the far palette still matches. Neither side needs another scene render.
+The lake bed and sand already exist. Blending exposes them in shallow water,
+with more reflection towards the horizon. Only the water draws the underside.
+The swimmer controls the tint of the world seen from below.
