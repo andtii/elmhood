@@ -1,7 +1,8 @@
 // What stands in the yards of the works nobody has made by hand: containers, stacks of pallets, wrapped goods, a skip, by the walls and off
 // the gates, the roads, the parking and everything on the map. A guess of what is there, from the building's id. Pure.
 import { Color } from 'three';
-import { FacadeStyle, buildingFacade, chance, facadeStyle, freightContainer, gatesOf, goodsPack, palletStack, skip, trailer, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, chance, facadeStyle, freightContainer, goodsPack, palletStack, skip, trailer, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
+import { before, waysOut } from './waysOut.ts';
 import { hasRoom } from './yardSpot.ts';
 import type { Site } from './site.ts';
 
@@ -18,9 +19,8 @@ export function worksYards(t: GenTile, skipped: (id: string) => boolean, site: S
     if (!t.areas.some((a) => YARD.test(a.kind))) return out;
     for (const b of t.buildings) {
         if (skipped(b.id) || b.area < 250 || facadeStyle(b) !== FacadeStyle.Industrial) continue;
-        const { cx, cz, len, wid } = b.obb, near = site.near(cx, cz, Math.hypot(len, wid) / 2 + 20), how = site.door(b), f = buildingFacade(b, how);
-        const gates = f ? gatesOf(b, f, how) : [], r = (s: string) => chance(b.id, `yard ${s}`), most = Math.min(14, 3 + Math.floor(b.area / 500));
-        const before = (x: number, z: number, rad: number) => gates.some((q) => { const dx = x - q.x, dz = z - q.z, o = dx * q.nx + dz * q.nz; return o > -1 && o < q.deep + rad && Math.abs(dx * q.nz - dz * q.nx) < q.wide + rad; });
+        const { cx, cz, len, wid } = b.obb, near = site.near(cx, cz, Math.hypot(len, wid) / 2 + 20);
+        const gates = waysOut(b, site), r = (s: string) => chance(b.id, `yard ${s}`), most = Math.min(14, 3 + Math.floor(b.area / 500));
         const ring = b.footprint, area = ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0), side = area > 0 ? 1 : -1;
         // a trailer or two of a large works', along a wall, while there is room
         if (b.area > 1200) for (let i = 0, put = 0; i < 24 && put < (b.area > 5000 ? 3 : 1); i++) {
@@ -46,7 +46,7 @@ export function worksYards(t: GenTile, skipped: (id: string) => boolean, site: S
         /** Is there room for it, off a lorry's way to a gate. */
         function free(it: YardThing): boolean {
             const half = SIZE[it.kind], big = half[0] > 2;
-            return !before(it.x, it.z, half[0]) && hasRoom(t, near, { ...it, half }, { land: (x, z) => near.onArea(x, z, YARD) && !near.onArea(x, z, KEPT), ways: 0.8, barriers: 0.5, points: 0.8, taken: out, gap: (r) => (big || r > 2 ? r : 0.35) });
+            return !before(gates, it.x, it.z, half[0]) && hasRoom(t, near, { ...it, half }, { land: (x, z) => near.onArea(x, z, YARD) && !near.onArea(x, z, KEPT), ways: 0.8, barriers: 0.5, points: 0.8, taken: out, gap: (r) => (big || r > 2 ? r : 0.35) });
         }
     }
     return out.map(({ r: _, ...it }) => it);
