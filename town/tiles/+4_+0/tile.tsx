@@ -79,9 +79,9 @@ export default component<TileLayerProps>((ctx) => {
         const k = placeChance(u + v, v);
         if (k < 0.55) { const [x, z] = P(u - 0.3, v + 0.2); bike(b, x, z, A + (k - 0.27) * 0.3, BIKES[Math.floor(k * 10.9) % 6]); }
     }
-    // the beds at the sports hall's corner, the bench between them, shrubs
+    // the beds at the sports hall's corner, the bench between them, shrubs (none before the hall's door, sporthall.ts)
     stoneWall(-106.5, 39.1, 16, 0.5, 0.7); stoneWall(-114.6, 40.9, 4, 0.5, 0.7, Math.PI / 2);
-    for (const [u, v] of [[-101.5, 41], [-104.5, 41], [-107.5, 40.9], [-110.5, 41], [-113, 41]]) { const g = at(u, v); lathe(b.m, g, 0, 0, [[0.55, 0.1], [0.8, 0.5], [0.6, 0.95], [0.05, 1.15]], BUSH, 8); }
+    for (const [u, v] of [[-104.7, 41], [-107.5, 40.9], [-110.5, 41], [-113, 41]]) { const g = at(u, v); lathe(b.m, g, 0, 0, [[0.55, 0.1], [0.8, 0.5], [0.6, 0.95], [0.05, 1.15]], BUSH, 8); }
     for (const [u, v] of [[-88, 37.4], [-80.5, 38]]) { stoneWall(u, v, 3.4, 1.4, 0.6); const g = at(u, v); lathe(b.m, g, 0, 0, [[0.4, 0.6], [1.1, 1.2], [0.9, 1.9], [0.06, 2.4]], BUSH, 9); }
     { const [x, z] = P(-92.5, 37.5); bench(b, x, z, A, 2, WARM); }
 
