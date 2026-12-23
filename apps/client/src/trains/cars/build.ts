@@ -114,16 +114,16 @@ export class CarBuilder {
         if (has('L')) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], s, [0, 0, -1]);
     }
 
-    /** A round bar or disc along x or z: `n` sides, its ends closed. */
-    cylinder(axis: 'x' | 'z', cx: number, cy: number, cz: number, r: number, half: number, n: number, s: Surface, cap: Surface = s) {
+    /** A round bar or disc along x, y or z: `n` sides, its ends closed (`cap` null: open, where nobody sees them). */
+    cylinder(axis: 'x' | 'y' | 'z', cx: number, cy: number, cz: number, r: number, half: number, n: number, s: Surface, cap: Surface | null = s) {
         const pt = (i: number, e: number): V3 => {
             const a = (i / n) * Math.PI * 2, c = Math.cos(a) * r, d = Math.sin(a) * r;
-            return axis === 'x' ? [cx + e * half, cy + d, cz + c] : [cx + c, cy + d, cz + e * half];
+            return axis === 'x' ? [cx + e * half, cy + d, cz + c] : axis === 'y' ? [cx + c, cy + e * half, cz + d] : [cx + c, cy + d, cz + e * half];
         };
         for (let i = 0; i < n; i++) {
-            const a = ((i + 0.5) / n) * Math.PI * 2, o: V3 = axis === 'x' ? [0, Math.sin(a), Math.cos(a)] : [Math.cos(a), Math.sin(a), 0];
+            const a = ((i + 0.5) / n) * Math.PI * 2, o: V3 = axis === 'x' ? [0, Math.sin(a), Math.cos(a)] : axis === 'y' ? [Math.cos(a), 0, Math.sin(a)] : [Math.cos(a), Math.sin(a), 0];
             this.quad(pt(i, -1), pt(i + 1, -1), pt(i + 1, 1), pt(i, 1), s, o);
-            for (const e of [-1, 1]) this.tri(axis === 'x' ? [cx + e * half, cy, cz] : [cx, cy, cz + e * half], pt(i, e), pt(i + 1, e), cap, axis === 'x' ? [e, 0, 0] : [0, 0, e]);
+            if (cap) for (const e of [-1, 1]) this.tri(axis === 'x' ? [cx + e * half, cy, cz] : axis === 'y' ? [cx, cy + e * half, cz] : [cx, cy, cz + e * half], pt(i, e), pt(i + 1, e), cap, axis === 'x' ? [e, 0, 0] : axis === 'y' ? [0, e, 0] : [0, 0, e]);
         }
     }
 
