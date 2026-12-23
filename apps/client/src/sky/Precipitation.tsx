@@ -14,6 +14,7 @@ import { me } from '../state.ts';
 import { environment } from './environment.ts';
 import { light } from './materials.ts';
 import { windVector } from './weather.ts';
+import { LAMP_Y0, lampMap, lampTexture } from './worldShading.ts';
 
 const DROPS = LITE ? 1400 : 2600, FLAKES = LITE ? 1800 : 3200;
 
@@ -56,7 +57,11 @@ void main() {
 
 const SNOW_VERT = /* glsl */`
 uniform float uSize;
+uniform vec3 uColour;
+uniform sampler2D tLamps;
+uniform vec4 uLampMap;
 varying float vA;
+varying vec3 vColour, vShape;
 ${PLACE}
 void main() {
     vec3 p = place(vec3(1.0));
@@ -65,20 +70,29 @@ void main() {
     p.z += cos(uTime * (0.6 + seed.z) + ph) * 0.35;
     vec4 v = viewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * v;
-    float s = uSize * (0.6 + 0.8 * seed.z) / max(-v.z, 0.1);
+    float s = uSize * (0.7 + 0.9 * seed.z * seed.z * seed.z) / max(-v.z, 0.1);   // (many small, a few large)
     gl_PointSize = clamp(s, 1.5, 14.0);
     // a flake smaller than a pixel and a half is drawn that big, but fainter; none in your face
     vA = falls(p) * min(s / 1.5, 1.0) * smoothstep(0.6, 1.6, -v.z) * smoothstep(0.5, 0.35, distance(p.xz, cameraPosition.xz) / uBox.x);
+    // a little longer one way than the other, each turned its own way
+    vShape = vec3(cos(ph * 7.0), sin(ph * 7.0), 1.0 + 0.45 * seed.x);
+    // they shine in the light of a lamp, below it (the lamps' map: worldShading.ts)
+    vColour = uColour;
+    if (uLampMap.w > 0.001) {
+        vec2 at = (p.xz - uLampMap.xy) * uLampMap.z, e = abs(at - 0.5);
+        vec4 lm = texture2D(tLamps, at);
+        if (lm.r > 0.003) vColour += vec3(1.0, 0.76, 0.45) * min(lm.r, 1.0) * smoothstep(0.4, -0.4, p.y - lm.g / lm.r - ${LAMP_Y0}.0) * smoothstep(0.5, 0.42, max(e.x, e.y)) * uLampMap.w;
+    }
 }`;
 const SNOW_FRAG = /* glsl */`
-uniform vec3 uColour;
 uniform float uAlpha;
 varying float vA;
+varying vec3 vColour, vShape;
 void main() {
     vec2 q = gl_PointCoord - 0.5;
-    float a = smoothstep(0.5, 0.15, length(q)) * vA * uAlpha;
+    float a = smoothstep(0.5, 0.1, length(vec2(dot(q, vShape.xy), dot(q, vec2(-vShape.y, vShape.x)) * vShape.z))) * vA * uAlpha;
     if (a < 0.01) discard;
-    gl_FragColor = vec4(uColour, a);
+    gl_FragColor = vec4(vColour, a);
     #include <colorspace_fragment>
 }`;
 
@@ -105,7 +119,7 @@ export const Precipitation = component((ctx) => {
     rainGeo.setAttribute('end', new Float32BufferAttribute(Array.from({ length: DROPS * 2 }, (_, i) => i % 2), 1));
     const fl = new Float32BufferAttribute(seeds(FLAKES, 1), 3);
     snowGeo.setAttribute('seed', fl); snowGeo.setAttribute('position', fl);
-    const ru = uniforms(new Vector3(22, 14, 22)), su = uniforms(new Vector3(20, 12, 20));
+    const ru = uniforms(new Vector3(22, 14, 22)), su = { ...uniforms(new Vector3(15, 9, 15)), tLamps: { value: lampTexture }, uLampMap: { value: lampMap } };
     const mat = (vertexShader: string, fragmentShader: string, u: ReturnType<typeof uniforms>) =>
         new ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, transparent: true, depthWrite: false, toneMapped: false });
     const rainMat = mat(RAIN_VERT, RAIN_FRAG, ru), snowMat = mat(SNOW_VERT, SNOW_FRAG, su);
@@ -147,7 +161,7 @@ export const Precipitation = component((ctx) => {
             su.uTime.value = (su.uTime.value + dt) % 1000;
             su.uColour.value.copy(light.fog).lerp(WHITE, 0.25 + 0.6 * e.daylight);
             su.uAlpha.value = 0.9;
-            su.uSize.value = 0.055 * three.size.height * (three.gl as unknown as WebGLRenderer).getPixelRatio();
+            su.uSize.value = 0.042 * three.size.height * (three.gl as unknown as WebGLRenderer).getPixelRatio();
             snowGeo.setDrawRange(0, Math.ceil(FLAKES * Math.min(1, 0.1 + e.snowfall * 0.9)));
         }
     });
