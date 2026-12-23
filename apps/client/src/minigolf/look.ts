@@ -11,7 +11,7 @@ import { buildHole, HoleFrame, loneFloor } from './build.ts';
 import type { Hole, HolePlace, Mover, P2, P3, Ride } from './course.ts';
 import { Bulbs, Specks, type BulbStyle, type Burst, type Row } from './fx.ts';
 import { board, type Labels } from './labels.ts';
-import { comesAndGoes, deckThere, BALL_R, carriedFar, CUP_R, heightOn, MOVER_H, moverAt, ready, smooth, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
+import { comesAndGoes, deckThere, BALL_R, carriedFar, CUP_R, heightOn, MOVER_H, moverAt, ready, smooth, stretch, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
 import { sounds, voice } from './sound.ts';
 import { is, type Slow } from './tempo.ts';
 import type { Theme } from './themes.ts';
@@ -43,8 +43,9 @@ export type Look = {
     decks?: Record<string, { felt?: string; sand?: string; wall?: string; top?: string }>;
     /** its floors and walls are no felt but snow or the like: no fibres on them */
     smooth?: boolean;
-    /** by the ride's id; a gutter in the accent's colour when left out */
-    rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
+    /** by the ride's id; a gutter in the accent's colour when left out. `from`, `to`: only that stretch of its way is drawn, in metres from its
+     *  beginning, or below 0 from its end (rides that share a pipe as far as a fork, a pipe that ends short of the floor) */
+    rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean; from?: number; to?: number }>;
     /** the camera so much higher and so much farther back (m) while the ball lies by the tee: one looks over a high tee at what is behind it */
     teeLift?: [up: number, back: number];
     slow?: Slow[];
@@ -157,13 +158,6 @@ function swept(w: Way, profile: P2[], step = 0.05, closed = false, upright = fal
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
-}
-/** What is left of a way after its first `from` metres. */
-function rest(w: Way, from: number): Way {
-    const on = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 };
-    wayAt(w, from, on);
-    const i = w.at.findIndex((d) => d > from + 1e-3);
-    return { p: [on.p, ...w.p.slice(i)], at: [0, ...w.at.slice(i).map((d) => d - from)], len: w.len - from };
 }
 const circle = (r: number, n: number, x = 0, y = 0): P2[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * 2 * Math.PI), y + r * Math.sin((i / n) * 2 * Math.PI)]);
 /** Both sides of a thin sheet. */
@@ -305,7 +299,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         const s = l.rides?.[r.id] ?? { as: 'gutter' as Track }, colour = s.colour ?? l.colours.accent, colour2 = s.colour2 ?? l.colours.top;
         if (s.as === 'none') return;
         const bowl = (n: number) => Array.from({ length: n }, (_, i): P2 => { const a = Math.PI + (i / (n - 1)) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024]; }), half = (n: number) => sheet(bowl(n), 0.008);
-        ways.map((w) => (r.carry && r.until ? rest(w, r.until) : w)).forEach((w) => {
+        ways.map((w) => stretch(w, s.from ?? (r.carry && r.until ? r.until : 0), s.to)).forEach((w) => {
             const add = (g: T.BufferGeometry, c: string) => still.parts.push(painted(g, c));
             if (s.as === 'pipe') {
                 panes.parts.push(painted(swept(w, circle(0.064, 12), 0.06, true), clearGlass));
