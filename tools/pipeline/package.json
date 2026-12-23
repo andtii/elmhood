@@ -16,6 +16,7 @@
     "build-far-roads": "node src/build-far-roads.ts",
     "build-far-houses": "node src/build-far-houses.ts",
     "build-far-names": "node src/build-far-names.ts",
+    "build-play": "node src/build-play.ts",
     "build-links": "node src/build-links.ts",
     "fetch-line": "node src/fetch-line.ts",
     "build-line": "node src/build-line.ts",

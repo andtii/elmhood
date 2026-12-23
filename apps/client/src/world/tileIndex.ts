@@ -11,6 +11,7 @@ import { frontsOf, withHomes, withPast, type Edges } from './gardens/overEdges.t
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
+import { PLAY_CLEARINGS, playBenches } from './playgrounds.ts';
 import { withBenches, type TileBench } from './props/tileBenches.ts';
 import { loadTownRail } from './rail/towns.ts';
 import { withLakes } from './water/townWater.ts';
@@ -48,10 +49,10 @@ export const lookLoaders = new Map<string, () => Promise<HouseLooks>>();
 for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tiles\/([^/]+)\/looks\.ts$/), watched(load));
 
 /** The clearings of what isn't one tile's that reach into tile (tx, ty): the disc golf courses'
- *  (discgolf/course/courses.ts), the MTB trails', Paradisbacken's lift's and portal's. */
+ *  (discgolf/course/courses.ts), the MTB trails', Paradisbacken's lift's and portal's, the playgrounds'. */
 function madeClearings(tx: number, ty: number): Clearing[] {
     const b = tileBounds(tx, ty);
-    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
+    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS, ...PLAY_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
 }
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
@@ -108,7 +109,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(withPast(wet, edgeWays[id]), town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, whole: edgeWays[id]?.whole, again: edgeWays[id]?.again, land: edgeWays[id]?.land, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, withYardBays(gapsInBays(s, tile), tile));
-        return withBenches(clearTrees(withHomes(tile, edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
+        return withBenches(clearTrees(withHomes(tile, edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), [...benchesByTile.get(id) ?? [], ...playBenches(id)]);
     })();
 }
 
