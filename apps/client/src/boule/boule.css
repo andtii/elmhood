@@ -7,9 +7,9 @@
 .bl-side small { font-size: 10px; letter-spacing: 1px; opacity: 0.85; }
 .bl-pts { min-width: 22px; text-align: center; border-radius: 10px; background: #F6EFE42b; font: 700 16px Fredoka, sans-serif; }
 .bl-line { width: 100%; text-align: center; font-weight: 500; font-size: 13px; }
-.bl-end, .bl-level { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font: 600 13px Nunito, sans-serif; }
-.bl-end button, .bl-level button, .bl-lofts button, .bl-tools button { border: 0; border-radius: 10px; padding: 7px 12px; background: #F6EFE42b; color: inherit; font: 600 13px Nunito, sans-serif; cursor: pointer; }
-.bl-end button.on, .bl-level button.on, .bl-lofts button.on { background: #ffc367; color: #39211f; }
+.bl-end { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font: 600 13px Nunito, sans-serif; }
+.bl-end button, .bl-lofts button, .bl-tools button { border: 0; border-radius: 10px; padding: 7px 12px; background: #F6EFE42b; color: inherit; font: 600 13px Nunito, sans-serif; cursor: pointer; }
+.bl-end button.on, .bl-board .pl-level button.on, .bl-lofts button.on { background: #ffc367; color: #39211f; }
 .bl-near { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; border-radius: 16px; background: #172b29e6; color: #F6EFE4; font: 600 13px Nunito, sans-serif; min-width: 150px; box-shadow: 0 4px 14px #0005; }
 .bl-near b { font: 600 14px Fredoka, sans-serif; color: #ffc367; }
 .bl-near small { font-size: 11px; opacity: 0.85; }
@@ -61,6 +61,7 @@
     .bl-tools button, .bl-actions button { padding: 9px 7px; font-size: 12px; }
     .bl-actions { left: 5px; max-width: 78px; }
     .bl-bar { top: 44%; height: 24vh; }
+    .bl-bar span { font-size: 11px; letter-spacing: -.02em; }
     .bl-title { display: none; }
 }
 @media (max-height: 510px) {
@@ -69,7 +70,7 @@
     .bl-hint small, .bl-title { display: none; }
     .bl-top { top: max(4px, env(safe-area-inset-top)); }
     .bl-board { padding: 3px 8px; gap: 2px; }
-    .bl-level button { padding: 4px 8px; }
+    .bl-board .pl-level button { padding: 4px 8px; }
     .bl-bar { top: 55%; }
     .bl-near { display: none; }
 }
@@ -79,8 +80,8 @@
 .bl-top:not(.bl-finish) .bl-board { width: fit-content; max-width: 380px; }
 .bl-finish { top: 27%; }
 @media (max-width: 520px) {
-    .bl-level button { padding: 7px; }
-    .bl-level span { display: none; }
+    .bl-board .pl-level { gap: 3px; font-size: 12px; }
+    .bl-board .pl-level button { padding: 6px; }
     .bl-hint { max-width: 94vw; white-space: normal; width: max-content; }
     .bl-board { max-width: 95vw; }
     .bl-actions { top: 57%; }

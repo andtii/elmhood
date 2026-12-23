@@ -77,7 +77,7 @@ export const PingisHud = component(() => {
                         </>
                     )}
                 </div>
-                {!p.viewError && p.stroke && <div class="pg-stroke">{p.stroke}{p.rally > 0 ? ' · ' + p.rally : ''}</div>}
+                {!p.viewError && !p.why && p.stroke && <div class="pg-stroke">{p.stroke}{p.rally > 0 ? ' · ' + p.rally : ''}</div>}
                 {(p.viewError || p.why) && <div class="pg-why">{p.viewError || p.why}</div>}
                 {p.banner && <div class={p.good ? 'pg-banner' : 'pg-banner bad'}>{p.banner}</div>}
                 {doing && <div class={`pg-doing pg-${p.doing}`}>{doing}</div>}

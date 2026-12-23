@@ -58,7 +58,7 @@ Where shared things live:
 | Cars' lanes and motion | `packages/traffic/` |
 | Where each bus is at a moment, its waits at level crossings, the next departures | `packages/buses/` (section 16) |
 | sin, cos, atan, acos, exp for code the server compiles too (Velt has none); a game's step has quicker ones in `packages/gamekit/src/num.ts` | `packages/protocol/src/trig.ts` |
-| Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
+| Boards, lobbies and invitations for games; the row for the computer's strength (`Levels.tsx`) | `apps/client/src/games/` (section 36) |
 | Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
 | A vehicle people ride standing, walking about and sitting (the buses, the boat, the balloon): its frame and what is inside, the seat near, the camera kept in it (pure); its rider, and which one the player rides now (`ridden`, `seated`: ask these, not one kind's); the others drawn at their place in it (`ridesAlong`); X's prompt and the line (`vehicleUi`, `sayRide`); boxes that move as one with a floor that carries (the buses, the boat, the lifts); an open deck with a gate, getting on, off and staying aboard (the boat, the balloon) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`, `ui.ts`, `VehiclePrompt.tsx`; `physics/movingBoxes.ts`; `vehicles/deck.ts` |
 | A closed way something drives round (the boat over Möckeln, the water skiers' boats): its corners rounded, even samples, its speed in the bends and at its calls, where it is after so many seconds; a boat's hull and its wake | `apps/client/src/vehicles/loop.ts`; `vehicles/hull.ts` |
