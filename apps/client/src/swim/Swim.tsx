@@ -14,7 +14,7 @@ import { waterAt } from '../world/light/state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { roomShown } from '../hall/shown.ts';
 import { timed } from '../meter/timing.ts';
-import { lake } from './state.ts';
+import { lake, poolAt } from './state.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { WATER_ORDER, WATER_RGB } from '../world/water/material.ts';
 import { DECK_UP, onJetty, over, type Jetty } from './jetty.ts';
@@ -170,6 +170,9 @@ export const Swim = component((ctx) => {
         }
         for (const id of seen.keys()) if (id >= 0 && !remotes.has(id)) seen.delete(id);
         if (!ringList.length && !dropList.length) { if (rings.visible || drops.visible) rings.visible = drops.visible = false; return; }
+        // in a hall the rings are as light as its room, whatever the sky does
+        const hall = !!poolAt(ringList[0]?.x ?? 0, ringList[0]?.y ?? 0, ringList[0]?.z ?? 0);
+        foam.emissive.set(hall ? '#e8f6f8' : '#000000');
         let n = 0;
         for (let i = ringList.length - 1; i >= 0; i--) {
             const r = ringList[i]!;
