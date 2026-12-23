@@ -1,31 +1,23 @@
 import './sky/worldShading.ts';   // first: it changes how every material is compiled
-import { Entrances } from './games/Entrances.tsx';
-import { component } from 'sigx';
-import { Friends, FriendInvite } from './friends/Friends.tsx';
+import { component, signal } from 'sigx';
 import { startFriends } from './friends/store.ts';
-import { Report } from './safety/PlayerActions.tsx';
 import { startSafety } from './safety/store.ts';
 import { Canvas, useFrame } from '@sigx/three';
 import { Physics } from '@sigx/three-rapier';
 import { hud, me, teleport, travel } from './state.ts';
 import { busy } from './games/state.ts';
 import { save } from './storage.ts';
-import { Search } from './search/Search.tsx';
 import { fromUrl } from './search/index.ts';
 import { connect, takeOver } from './net/net.ts';
 import { keepPlaying, stopPlaying } from './net/back.ts';
 import { doing, trouble } from './mobile/trouble.ts';
-import { AccountPanel } from './account/Account.tsx';
 import type { Joined } from './net/join.ts';
 import { EnvironmentTick } from './sky/Environment.tsx';
-import { Precipitation } from './sky/Precipitation.tsx';
 import { Sky } from './sky/Sky.tsx';
 import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
 import { LightGround } from './world/light/LightGround.tsx';
 import { NoGround, sayNoGround } from './world/light/NoGround.tsx';
 import { NewVersion } from './version/NewVersion.tsx';
-import { FriendNotice } from './friends/FriendNotice.tsx';
-import { TaskNotice } from './tasks/TaskNotice.tsx';
 import { landsAt } from './world/light/lightPlan.ts';
 import { light } from './world/light/state.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
@@ -36,172 +28,40 @@ import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
 import { Skateparks } from './skateboard/Park.tsx';
-import { GraffitiWall } from './graffiti/Wall.tsx';
-import { Konsert } from './konsert/Konsert.tsx';
-import { KonsertHud } from './konsert/KonsertHud.tsx';
-import { GraffitiPanel, GraffitiPrompt } from './graffiti/GraffitiHud.tsx';
-import { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
-import { Trains } from './trains/Trains.tsx';
-import { Planes } from './planes/Planes.tsx';
-import { TrainBoard } from './trains/TrainBoard.tsx';
-import { Buses } from './buses/Buses.tsx';
 import { StopPlaces } from './buses/StopPlaces.tsx';
-import { BusStops } from './buses/BusStops.tsx';
-import { BusBoard } from './buses/BusBoard.tsx';
-import { PlaceTag } from './places/PlaceTag.tsx';
-import { Shops } from './places/Shops.tsx';
-import { Routine } from './places/Routine.tsx';
-import { PlatformSign } from './trains/PlatformSign.tsx';
-import { PlatformClocks } from './trains/PlatformClocks.tsx';
-import { Signals } from './trains/Signals.tsx';
-import { Commuters } from './commuters/Commuters.tsx';
-import { Heroes } from './heroes/Heroes.tsx';
-import { Breath } from './world/Breath.tsx';
-import { Contacts } from './world/Contacts.tsx';
-import { Townsfolk } from './townsfolk/Townsfolk.tsx';
-import { Snowmen } from './snowmen/Snowmen.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { BASE_FOV } from './mobile/portrait.ts';
 import { DPR, TOUCH } from './device.ts';
 import { VIEW } from './config.ts';
-import { Deer } from './wildlife/Deer.tsx';
-import { Boars } from './wildlife/Boars.tsx';
-import { Cats } from './wildlife/Cats.tsx';
-import { Rabbits } from './wildlife/Rabbits.tsx';
-import { Moose } from './wildlife/Moose.tsx';
-import { Pets } from './pets/Pets.tsx';
-import { Birds } from './wildlife/Birds.tsx';
 import { Creator } from './kuller/Creator.tsx';
-import { Lekar } from './games/Lekar.tsx';
-import { GameBar } from './games/GameBar.tsx';
-import { LeaveAsk } from './games/Leave.tsx';
-import { Bikes } from './bikes/Bikes.tsx';
-import { BikePrompt } from './bikes/BikePrompt.tsx';
-import { VehiclePrompt } from './vehicles/VehiclePrompt.tsx';
-import { SeatPrompt } from './seats/SeatPrompt.tsx';
-import { NextStop } from './rideview/NextStop.tsx';
-import { HallSeats } from './seats/HallSeats.tsx';
-import { Toys } from './swings/Toys.tsx';
-import { Swings } from './swings/Swings.tsx';
-import { RidePrompt } from './trains/RidePrompt.tsx';
-import { BusBodies } from './buses/BusBodies.tsx';
-import { GlideHud } from './glide/GlideHud.tsx';
-import { LinbanaHud } from './paradis/LinbanaHud.tsx';
-import { PortalHud } from './paradis/PortalHud.tsx';
-import { FlygHud } from './flyg/PortalHud.tsx';
-import { GlideSite } from './glide/Site.tsx';
-import { Minigolf } from './minigolf/Minigolf.tsx';
-import { MinigolfHud } from './minigolf/MinigolfHud.tsx';
-import { Court } from './court/Court.tsx';
-import { CourtHud } from './court/CourtHud.tsx';
-import { Pingis } from './pingis/Pingis.tsx';
-import { PingisHud } from './pingis/PingisHud.tsx';
-import { Hall } from './badminton/Hall.tsx';
-import { BadHud } from './badminton/BadHud.tsx';
-import { Pool } from './pool/Pool.tsx';
-import { PoolHud } from './pool/PoolHud.tsx';
-import { Shuffle } from './shuffle/Shuffle.tsx';
-import { ShuffleHud } from './shuffle/ShuffleHud.tsx';
-import { Basket } from './basket/Basket.tsx';
-import { BasketHud } from './basket/BasketHud.tsx';
-import { Bowling } from './bowling/Bowling.tsx';
-import { BowlingHud } from './bowling/BowlingHud.tsx';
-import { Boule } from './boule/Boule.tsx';
-import { BouleHud } from './boule/BouleHud.tsx';
-import { Arcade } from './arcade/Arcade.tsx';
-import { ArcadeHud } from './arcade/ArcadeHud.tsx';
-import { Chat } from './chat/Chat.tsx';
-import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
 import { isHeldBack } from './account/members.ts';
 import { PhysicsLoop } from './physics/loop.ts';
 import { TrainColliders } from './physics/TrainColliders.tsx';
 import { RemoteBodies } from './physics/RemoteBodies.tsx';
-import { MoverBodies } from './physics/MoverBodies.tsx';
 import { Props } from './physics/props/Props.tsx';
-import { ParkedCars } from './parking/ParkedCars.tsx';
-import { ParkedColliders } from './parking/ParkedColliders.tsx';
-import { Cars } from './traffic/Cars.tsx';
-import { startTraffic } from './traffic/store.ts';
-import { TaxiBodies } from './taxi/TaxiBodies.tsx';
-import { Trips } from './taxi/Trips.tsx';
-import { TaxiLine, TaxiOffer, TaxiPrompt } from './taxi/TaxiHud.tsx';
-import { CarColliders } from './traffic/CarColliders.tsx';
-import { CrossingColliders } from './crossings/CrossingColliders.tsx';
-import { Crossings } from './crossings/Crossings.tsx';
-import { Voice } from './voice/Voice.tsx';
-import { Ambience } from './ambience/Ambience.tsx';
-import { FolkSounds } from './folksound/FolkSounds.tsx';
-import { VoicePanel } from './voice/VoicePanel.tsx';
-import { AdventureHud, AdventurePanel } from './adventure/AdventureHud.tsx';
-import { Say } from './hud/Say.tsx';
-import { SvampForest } from './svamp/Forest.tsx';
-import { AdventureWorld } from './adventure/World.tsx';
-import { Snags } from './adventure/Snags.tsx';
-import { TownMap } from './map/Map.tsx';
-import { AfterGame, Hub } from './games/Hub.tsx';
-import { GameLobby } from './games/GameLobby.tsx';
-import './discgolf/lobby.tsx';
-import './games/hideLobby.tsx';
-import './minigolf/lobby.tsx';
-import './court/lobby.tsx';
-import './court/hockeyLobby.tsx';
-import './badminton/lobby.tsx';
-import './pingis/lobby.tsx';
-import './pool/lobby.tsx';
-import './shuffle/lobby.tsx';
-import './basket/lobby.tsx';
-import './bowling/lobby.tsx';
-import './boule/lobby.tsx';
-import { installProbe, ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
-import { NO_LONGER, stands, whenStanding } from './start/standing.ts';
+import { NO_LONGER, stands } from './start/standing.ts';
+import { Late, restWhenStanding, Turn } from './start/later.tsx';
 import { reached } from './start/times.ts';
 import { Halls } from './hall/Halls.tsx';
-import { Elljus } from './elljus/Elljus.tsx';
 import { Rinks } from './skating/Rinks.tsx';
-import { Mtb } from './mtb/Mtb.tsx';
-import { Courses } from './discgolf/course/Courses.tsx';
-import { Linbana } from './paradis/Linbana.tsx';
-import { SelfieCamera, SelfieHud } from './selfie/Selfie.tsx';
 import { Swim } from './swim/Swim.tsx';
-import { Boat } from './boat/Boat.tsx';
-import { Balloon } from './balloon/Balloon.tsx';
-import { SwimHud } from './swim/SwimHud.tsx';
-import { MoosePark } from './wildlife/MoosePark.tsx';
-import { TameHud } from './wildlife/TameHud.tsx';
-import { Trampolines } from './trampoline/Trampolines.tsx';
-import { TrampolineHud } from './trampoline/TrampolineHud.tsx';
-import { WaterskiHud } from './waterski/WaterskiHud.tsx';
-import { Waterski } from './waterski/Waterski.tsx';
-import { Portal } from './paradis/Portal.tsx';
-import { FlygPortal } from './flyg/Portal.tsx';
 import { Lifts } from './lift/Lifts.tsx';
-import { DiscGolf } from './discgolf/DiscGolf.tsx';
-import { HallHud } from './hall/HallHud.tsx';
-import { Screens } from './hall/Screens.tsx';
-import { ScreenHud } from './hall/ScreenHud.tsx';
-import { History } from './hall/History.tsx';
-import { HistoryView } from './hall/HistoryView.tsx';
-import { Billboard } from './events/Billboard.tsx';
-import { Halsning } from './halsning/Halsning.tsx';
-import { Brollopsdag } from './brollopsdag/Brollopsdag.tsx';
-import { EventsView } from './events/EventsView.tsx';
 import { Corner } from './hud/Corner.tsx';
 import { Dock } from './hud/Dock.tsx';
-import { Menu } from './hud/Menu.tsx';
-import { Help } from './hud/Help.tsx';
-import { Radio, RadioPanel, NowPlaying } from './radio/Radio.tsx';
-import { Music, MusicPanel, MusicNow } from './music/Music.tsx';
-import { CalmWatch, Hints, PhotoExit } from './hud/Calm.tsx';
 import { view } from './hud/view.ts';
 import { rideView } from './rideview/state.ts';
-import { Meter, MeterProbe } from './meter/Meter.tsx';
 import { CREDITS } from './credits.ts';
 import './hud/hud.css';
 
-installProbe(); // the game's hooks on window.__elmhood with ?probe=1 (the browser check), else nothing
+// the game's hooks on window.__elmhood with ?probe=1 (the browser check), else nothing of it is even fetched
+const probe = signal({ on: false });
+let probed: typeof import('./probe.ts') | null = null;
+if (PROBE) void import('./probe.ts').then((m) => { m.installProbe(); probed = m; probe.on = true; });
+/** Lets the probe stop the drawing, once it is here. */
+const Probed = component(() => () => { return probe.on && probed ? <probed.ProbeDraw /> : null; });
 
 const Stats = component(() => {
     let frames = 0, acc = 0, drawn = 0;
@@ -284,129 +144,91 @@ const Notice = component(() => () => (
 // `photo` hides everything (hud/view.ts). tools/scripts/hud-overlap.ts checks no two overlap.
 const Hud = component(() => () => (
     <div class={`hud${TOUCH ? ' touch-ui' : ''}${view.calm ? ' calm' : ''}${view.photo ? ' photo' : ''}${view.perf ? (view.perfSmall ? ' perf perf-small' : ' perf') : ''}`}>
-        <CalmWatch />
+        <Late of="CalmWatch" />
         <Corner />
-        <Meter />
+        <Late of="Meter" />
         <Dock />
         {hud.locked && hud.view === 'first' && !rideView.on && <div class="crosshair" />}
-        <Search />
-        <TrainBoard />
-        <BusBoard />
-        <GameBar />
-        <LeaveAsk />
-        <Lekar />
-        <AfterGame />
-        <Chat />
-        <BikePrompt />
-        <BoardPrompt />
-        <BoardPicker />
-        <TrickBanner />
-        <VehiclePrompt />
-        <SeatPrompt />
-        <NextStop />
-        <RidePrompt />
-        <GlideHud />
-        <LinbanaHud />
-        <GraffitiPrompt />
-        <KonsertHud />
-        <GraffitiPanel />
-        <TrampolineHud />
-        <WaterskiHud />
-        <SwimHud />
-        <TameHud />
-        <TaxiPrompt />
-        <TaxiLine />
-        <TaxiOffer />
-        <PortalHud />
-        <FlygHud />
+        <Late of="Search" />
+        <Late of="TrainBoard" />
+        <Late of="BusBoard" />
+        <Late of="GameBar" />
+        <Late of="LeaveAsk" />
+        <Late of="Lekar" />
+        <Late of="AfterGame" />
+        <Late of="Chat" />
+        <Late of="BikePrompt" />
+        <Late of="BoardPrompt" />
+        <Late of="BoardPicker" />
+        <Late of="TrickBanner" />
+        <Late of="VehiclePrompt" />
+        <Late of="SeatPrompt" />
+        <Late of="NextStop" />
+        <Late of="RidePrompt" />
+        <Late of="GlideHud" />
+        <Late of="LinbanaHud" />
+        <Late of="GraffitiPrompt" />
+        <Late of="KonsertHud" />
+        <Late of="GraffitiPanel" />
+        <Late of="TrampolineHud" />
+        <Late of="WaterskiHud" />
+        <Late of="SwimHud" />
+        <Late of="TameHud" />
+        <Late of="TaxiPrompt" />
+        <Late of="TaxiLine" />
+        <Late of="TaxiOffer" />
+        <Late of="PortalHud" />
+        <Late of="FlygHud" />
         <NoGround />
         <NewVersion />
-        <TaskNotice />
-        <FriendNotice />
-        <MinigolfHud />
-        <CourtHud />
-        <PingisHud />
-        <BadHud />
-        <PoolHud />
-        <ShuffleHud />
-        <BasketHud />
-        <BowlingHud />
-        <BouleHud />
-        <ArcadeHud />
-        <Radio />
-        <RadioPanel />
-        <NowPlaying />
-        <Music />
-        <MusicPanel />
-        <MusicNow />
-        <Menu />
-        <Help />
-        <AccountPanel />
-        <EmoteWheel />
-        <VoicePanel />
-        <AdventureHud />
-        <AdventurePanel />
-        <Say />
-        <HallHud />
-        <ScreenHud />
-        <EventsView />
-        <HistoryView />
-        <TownMap />
-        <Hub />
-        <GameLobby />
-        <Friends />
-        <FriendInvite />
-        <Report />
-        <Hints />
-        <PhotoExit />
-        <SelfieHud />
+        <Late of="TaskNotice" />
+        <Late of="FriendNotice" />
+        <Late of="MinigolfHud" />
+        <Late of="CourtHud" />
+        <Late of="PingisHud" />
+        <Late of="BadHud" />
+        <Late of="PoolHud" />
+        <Late of="ShuffleHud" />
+        <Late of="BasketHud" />
+        <Late of="BowlingHud" />
+        <Late of="BouleHud" />
+        <Late of="ArcadeHud" />
+        <Late of="Radio" />
+        <Late of="RadioPanel" />
+        <Late of="NowPlaying" />
+        <Late of="Music" />
+        <Late of="MusicPanel" />
+        <Late of="MusicNow" />
+        <Late of="Menu" />
+        <Late of="Help" />
+        <Late of="AccountPanel" />
+        <Late of="EmoteWheel" />
+        <Late of="VoicePanel" />
+        <Late of="AdventureHud" />
+        <Late of="AdventurePanel" />
+        <Late of="Say" />
+        <Late of="HallHud" />
+        <Late of="ScreenHud" />
+        <Late of="EventsView" />
+        <Late of="HistoryView" />
+        <Late of="TownMap" />
+        <Late of="Hub" />
+        <Late of="GameLobby" />
+        <Late of="Friends" />
+        <Late of="FriendInvite" />
+        <Late of="Report" />
+        <Late of="Hints" />
+        <Late of="PhotoExit" />
+        <Late of="SelfieHud" />
         <div class="credit">{CREDITS}</div>
     </div>
 ));
 
-/** What the player can do without until they stand (start/standing.ts), in the order they run each frame (the parked cars
- *  before the traffic, which adds the cars that drive). Each comes by itself: some take long to make. */
-const LATER = [
-    () => <ParkedCars key="ParkedCars" />,
-    () => <Cars key="Cars" />,
-    () => <Trips key="Trips" />,
-    () => <Buses key="Buses" />,
-    () => <BusStops key="BusStops" />,
-    () => <Crossings key="Crossings" />,
-    () => <PlatformSign key="PlatformSign" />,
-    () => <PlatformClocks key="PlatformClocks" />,
-    () => <Signals key="Signals" />,
-    () => <Shops key="Shops" />,
-    () => <Routine key="Routine" />,
-    () => <PlaceTag key="PlaceTag" />,
-    () => <Swings key="Swings" />,
-    () => <Toys key="Toys" />,
-    () => <Deer key="Deer" />,
-    () => <Boars key="Boars" />,
-    () => <Rabbits key="Rabbits" />,
-    () => <Moose key="Moose" />,
-    () => <Cats key="Cats" />,
-    () => <Birds key="Birds" />,
-    () => <Ambience key="Ambience" />,
-    () => <FolkSounds key="FolkSounds" />,
-    () => <Halsning key="Halsning" />,
-];
-const Later = component((ctx) => {
-    const s = ctx.signal({ n: 0 });
-    const late = setTimeout(() => stands(false), NO_LONGER);
-    ctx.onUnmounted(() => clearTimeout(late));
-    // (the first steps come before them, and they apart: a slow phone has the ground round the player to make too)
-    let next = Infinity;
-    // (the cars' roads are on their way meanwhile, so the street isn't empty for long)
-    whenStanding(() => { next = performance.now() + 1500; startTraffic(); });
-    useFrame(() => { const now = performance.now(); if (now >= next && s.n < LATER.length) { s.n++; next = now + 100; } });
-    return () => <>{LATER.slice(0, s.n).map((make) => make())}</>;
-});
-
 /** Says that the world is loading from now on (hudState.ts): it isn't while a new player makes their figure. */
 const WorldOn = component((ctx) => {
     hud.world = true;
-    ctx.onUnmounted(() => { hud.world = false; });
+    const late = setTimeout(() => stands(false), NO_LONGER);
+    ctx.onUnmounted(() => { hud.world = false; clearTimeout(late); });
     return () => null;
 });
 
@@ -419,6 +241,7 @@ export const Game = component((ctx) => {
     loadAhead(tileId(at.tx, at.ty));
     startFriends();
     startSafety();
+    restWhenStanding();
     return () => (
         // the first time: make a figure before the game starts (kuller/Creator.tsx)
         creator.first && !isHeldBack() ? <Creator /> : (
@@ -427,6 +250,7 @@ export const Game = component((ctx) => {
                 {/* high-performance: a laptop with two graphics cards draws the town on the stronger one
                     (sigx keeps its antialias: true); a phone or a one-card computer has nothing to choose */}
                 <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance' }} camera={{ fov: BASE_FOV, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
+                    <Turn n={-1} />
                     <EnvironmentTick />
                     <ShadersAhead />
                     <Sky />
@@ -436,78 +260,79 @@ export const Game = component((ctx) => {
                         <TileStreamer />
                         <TrainColliders />
                         <RemoteBodies />
-                        <MoverBodies />
-                        <CarColliders />
-                        <TaxiBodies />
-                        <CrossingColliders />
+                        <Late of="MoverBodies" before />
+                        <Late of="CarColliders" before />
+                        <Late of="TaxiBodies" before />
+                        <Late of="CrossingColliders" before />
                         <Lifts />
-                        <BusBodies />
+                        <Late of="BusBodies" before />
                         <StopPlaces />
-                        <ParkedColliders />
+                        <Late of="ParkedColliders" before />
                         <Props />
-                        <Billboard />
-                        <Elljus />
+                        <Late of="Billboard" before />
+                        <Late of="Elljus" before />
                         <Rinks />
                         <Swim />
-                        <Boat />
-                        <Balloon />
-                        <Konsert />
+                        <Late of="Boat" before />
+                        <Late of="Balloon" before />
+                        <Late of="Konsert" before />
                         <Skateparks />
-                        <GraffitiWall />
-                        <Mtb />
-                        <Courses />
-                        <Linbana />
-                        <Portal />
-                        <FlygPortal />
-                        <MoosePark />
-                        <GlideSite />
-                        <Minigolf />
-                        <Court />
-                        <Pingis />
-                        <Hall />
-                        <Pool />
-                        <Shuffle />
-                        <Basket />
-                        <Bowling />
-                        <Boule />
-                        <Arcade />
+                        <Late of="GraffitiWall" before />
+                        <Late of="Mtb" before />
+                        <Late of="Courses" before />
+                        <Late of="Linbana" before />
+                        <Late of="Portal" before />
+                        <Late of="FlygPortal" before />
+                        <Late of="MoosePark" before />
+                        <Late of="GlideSite" before />
+                        <Late of="Minigolf" before />
+                        <Late of="Court" before />
+                        <Late of="Pingis" before />
+                        <Late of="Hall" before />
+                        <Late of="Pool" before />
+                        <Late of="Shuffle" before />
+                        <Late of="Basket" before />
+                        <Late of="Bowling" before />
+                        <Late of="Boule" before />
+                        <Late of="Arcade" before />
+                        <Turn n={0} />
                         <Player />
                         {/* after the player: the rope ends in the hands as they are in this frame */}
-                        <Waterski />
+                        <Late of="Waterski" />
                         <LightGround />
                     </Physics>
                     <Landmarks />
-                    <HallSeats />
+                    <Late of="HallSeats" />
                     <MidLayer />
                     <FarLayer />
-                    <Precipitation />
+                    <Late of="Precipitation" />
                     <RemotePlayers />
-                    <Pets />
-                    <Trampolines />
-                    <SelfieCamera />
-                    <Bikes />
-                    <Commuters />
-                    <Heroes />
-                    <Brollopsdag />
-                    <AdventureWorld />
-                    <Snags />
-                    <Townsfolk />
-                    <Snowmen />
-                    <SvampForest />
-                    <Trains />
-                    <Contacts />
-                    <Breath />
-                    <Planes />
+                    <Late of="Pets" />
+                    <Late of="Trampolines" />
+                    <Late of="SelfieCamera" />
+                    <Late of="Bikes" />
+                    <Late of="Commuters" />
+                    <Late of="Heroes" />
+                    <Late of="Brollopsdag" />
+                    <Late of="AdventureWorld" />
+                    <Late of="Snags" />
+                    <Late of="Townsfolk" />
+                    <Late of="Snowmen" />
+                    <Late of="SvampForest" />
+                    <Late of="Trains" />
+                    <Late of="Contacts" />
+                    <Late of="Breath" />
+                    <Late of="Planes" />
                     <Halls />
-                    <Screens />
-                    <History />
-                    <DiscGolf />
-                    <Entrances />
-                    <Voice />
-                    <Later />
+                    <Late of="Screens" />
+                    <Late of="History" />
+                    <Late of="DiscGolf" />
+                    <Late of="Entrances" />
+                    <Late of="Voice" />
+                    <Late of="Later" />
                     <Stats />
-                    <MeterProbe />
-                    {PROBE && <ProbeDraw />}
+                    <Late of="MeterProbe" />
+                    {PROBE && <Probed />}
                 </Canvas>
                 <TouchControls />
                 <Hud />
