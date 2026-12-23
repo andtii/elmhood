@@ -27,14 +27,14 @@ describe('the picture', () => {
     it.each(KNOWN)('of %s is what it was: light where it was touch, lightest where it was a phone', (_, s) => {
         const d = deviceOf(s), was = before(s);
         expect([d.touch, d.phone, d.dpr]).toEqual([was.touch, was.phone, was.dpr]);
-        expect([d.lite, d.litest]).toEqual([was.touch, was.phone]);
+        expect([d.lite, d.litest, d.smooth]).toEqual([was.touch, was.phone, true]);
     });
     it('of an Xbox is the light one, without the touch controls', () => {
-        expect(deviceOf(signs(UA.xbox))).toMatchObject({ touch: false, phone: false, xbox: true, lite: true, litest: false, dpr: [1, 1.25] });
+        expect(deviceOf(signs(UA.xbox))).toMatchObject({ touch: false, phone: false, xbox: true, lite: true, litest: false, smooth: true, dpr: [1, 1.25] });
     });
     it('is the one asked for in the address, in any browser', () => {
         expect(deviceOf(signs(UA.pc, { asked: 'on' }))).toMatchObject({ touch: false, lite: true, litest: false });
-        expect(deviceOf(signs(UA.pc, { asked: 'most' }))).toMatchObject({ touch: false, phone: false, lite: true, litest: true, dpr: [1, 1] });
+        expect(deviceOf(signs(UA.pc, { asked: 'most' }))).toMatchObject({ touch: false, phone: false, lite: true, litest: true, smooth: false, dpr: [1, 1] });
         expect(deviceOf(signs(UA.xbox, { asked: 'off' }))).toMatchObject({ lite: false, dpr: [1, 2] });
         // a touch screen never gets more than it can take
         expect(deviceOf(signs(UA.iphone, { coarse: true, shortSide: 390, asked: 'off' }))).toMatchObject({ lite: true, litest: true });

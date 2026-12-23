@@ -14,6 +14,8 @@ export type Device = {
     lite: boolean;
     /** the lightest there is: a phone's budgets */
     litest: boolean;
+    /** edges smoothed (four samples a pixel: some 50 MB on the graphics card at 1920 x 1080) */
+    smooth: boolean;
     /** the picture's resolution, least and most device pixels a CSS pixel */
     dpr: [number, number];
 };
@@ -29,7 +31,7 @@ export function deviceOf(s: Signs): Device {
     const xbox = /Xbox/.test(s.agent);
     const litest = phone || s.asked === 'most', lite = touch || litest || s.asked === 'on' || (xbox && s.asked !== 'off');
     // retina iPads would otherwise draw 4-5 M pixels a frame; a phone's screen is small, any other gets one a CSS pixel at the lightest
-    return { touch, phone, xbox, lite, litest, dpr: phone ? [1, 1.5] : litest ? [1, 1] : lite ? [1, 1.25] : [1, 2] };
+    return { touch, phone, xbox, lite, litest, smooth: touch || !litest, dpr: phone ? [1, 1.5] : litest ? [1, 1] : lite ? [1, 1.25] : [1, 2] };
 }
 
 const here = deviceOf({
@@ -50,5 +52,7 @@ export const LITE = here.lite;
 export const LITEST = here.litest;
 /** What the browser calls itself and which picture it got, for a report or a photo of the screen. */
 export const deviceLine = () => `${navigator.userAgent.replace(/^Mozilla\/5\.0 |AppleWebKit\/\S+ \(KHTML, like Gecko\) /g, '')} · ${LITEST ? 'lättaste' : LITE ? 'lätta' : 'fulla'} bilden`;
+/** Edges are smoothed: not in the lightest picture on a big screen, which is what a page that died there gets next. */
+export const SMOOTH = here.smooth;
 /** Render resolution cap. */
 export const DPR = here.dpr;
