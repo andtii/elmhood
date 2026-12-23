@@ -10,13 +10,14 @@ const tile = '#b84634', red = '#ee5436', pine = '#11746d', water = '#34c7db', li
 export default look({
     colours: { felt: '#a6b0bd', wall: '#34445d', top: '#edd2a6', flag: '#ff593b', sign: '#173a53', accent: gold, sky: '#373865' },
     decks: { town: { sand: '#c99576' }, roof: { felt: '#4f8ba5', top: ivory } },
-    teeLift: [1.32, 0.42], smooth: true, stay: 4,
+    teeLift: [2.05, 1.96], smooth: true, stay: 4,
     rides: { gun: { as: 'none' }, west: { as: 'none' }, east: { as: 'none' }, hay: { as: 'none' },
         tower: { as: 'gutter', colour: water, colour2: gold } },
     cuts: [
-        { on: 'gun', eye: [-0.38, 0.68, 1.94], at: [1.02, 1.96, 0.839], for: 1.59 },
-        { on: 'gun', after: 1.59, eye: [0.46, -1.36, 1.6], follow: true, for: 4.12 },
-        { on: 'cup', eye: [0, -0.26, 3.34], at: [0, 4.99, 0.23], for: 4.3 },
+        { on: 'gun', snap: true, eye: [-0.38, 0.68, 1.94], at: [1.02, 1.96, 0.839], for: 1.19 },
+        { on: 'gun', after: 1.19, eye: [0.46, -1.36, 1.6], follow: true, for: 4.12 },
+        { on: 'tower', snap: true, eye: [-1.34, 6.43, 2.45], at: [-1.12, 6.72, 0.35], for: 1.7 },
+        { on: 'cup', eye: [0, 0.84, 3.28], at: [0, 5.34, 0.23], for: 4.3 },
     ],
     slow: [{ on: 'gun:end', for: 1.15, rate: 0.66 }],
     build(k) {
@@ -120,7 +121,7 @@ function battery(k: Kit) {
         b.stick(ink, [0, 0, 0], [0, 0.412, 0], 0.025);
         b.add(new T.CylinderGeometry(0.133, 0.133, 0.076, 18), ink, [0, 0.43, 0], undefined, [Math.PI / 2, 0, 0]);
         b.add(new T.TorusGeometry(0.126, 0.015, 5, 18), gold, [0, 0.43, 0.04]);
-    }, at(1.324, 1.404, 0.53));
+    }, at(1.197, 1.531, 0.538));
     const yes = k.part((_, g) => {
         g.add(new T.CircleGeometry(0.108, 24), '#23ff89', [0, 0.43, 0.043]);
         g.block(ink, [-0.039, 0.413, 0.05], [0.062, 0.025, 0.01], [0, 0, -0.83]);
@@ -140,11 +141,17 @@ function battery(k: Kit) {
     });
     k.when('gun:end', (e) => {
         k.fx.shake(0.37);
-        k.fx.puff(at(e.x, e.y, e.z), { n: 20, colours: ['#c5ced4', '#eeeef2'], life: 0.65, speed: 0.66, spread: 1 });
+        k.fx.puff(at(e.x, e.y, e.z), { n: 7, colours: ['#787f88', '#9095a2'], life: 0.43, speed: 0.66, spread: 1 });
         k.sound.tone(109, 0.56, 0.36, 'triangle', 0, 0.27);
         k.sound.hiss(0.36, 0.34, 227, 1);
     });
     const gesture = gunner(k);
+    const smoke = k.part((b) => {
+        b.add(new T.TorusGeometry(0.13, 0.019, 6, 24), '#e3e7ed', [0, 0, 0]);
+    });
+    mount.add(smoke);
+    smoke.rotation.x = tube.rotation.x;
+    const fade = k.fade(smoke);
     let last = -1;
     k.each((n) => {
         const t = n.on('gun'), fired = n.on('gun:end');
@@ -163,6 +170,12 @@ function battery(k: Kit) {
         const kick = fired < 0 || n.calm ? 0 : sat(1 - fired * 4);
         tube.position.z = kick * 0.085;
         tube.scale.x = 1 + (n.calm ? 0 : sat((t - 0.77) * 1.3) * sat((1.54 - t) * 3) * 0.32);
+        smoke.visible = fired >= 0 && fired < 0.55;
+        if (smoke.visible) {
+            smoke.position.set(0, 0.36 + fired * 0.24, -0.54 - fired * 0.29);
+            smoke.scale.setScalar(1 + fired * 2);
+            fade(1 - fired / 0.55);
+        }
         gesture(t, fired, good, n.calm);
     });
 }
@@ -196,7 +209,7 @@ function gunner(k: Kit) {
             b.add(new T.CircleGeometry(0.067, 14), water, [s * 0.085, 0.673, 0.21]);
             b.block(ivory, [s * 0.085 - 0.017, 0.69, 0.214], [0.018, 0.055, 0.008], [0, 0, -0.55]);
         }
-    }, k.at(1.622, 1.835, 0.541));
+    }, k.at(1.475, 2.013, 0.541));
     const arms = [-1, 1].map((s) => k.part((b) => {
         b.oval(coat, [0, 0.103, 0], [0.053, 0.136, 0.055], undefined, 1);
         b.add(new T.CylinderGeometry(0.064, 0.067, 0.044, 10), ivory, [0, 0.195, 0]);
@@ -212,8 +225,8 @@ function gunner(k: Kit) {
         body.rotation.z = good ? 0 : land * 0.13;
         arms.forEach((g, j) => {
             const s = j ? 1 : -1;
-            g.rotation.z = -s * (2.49 - 2.11 * cover - watch * (j ? 2.11 : 0.44) + land * (j ? 1 : -0.96));
-            g.rotation.x = j ? watch * (0.77 - land * 0.29) : 0.21;
+            g.rotation.z = -s * (2.49 - 2.11 * cover - watch * (j ? 2.11 : 0.44) + land * (good ? (j ? 1 : -0.96) : (j ? 1.19 : -0.53)));
+            g.rotation.x = j ? watch * (0.77 + land * (good ? -0.29 : 0.77)) : 0.21;
         });
     };
 }
@@ -251,15 +264,16 @@ function square(k: Kit) {
         for (const s of [-1, 1]) b.block('#b97335', [0, 0, s * 0.09], [0.17, 0.21, 0.023]);
     }, at(2.102, 5.746, 0.39));
     const cap = k.part((b) => {
-        b.add(new T.ConeGeometry(0.156, 0.108, 12), red, [0, 0, 0]);
+        b.add(new T.ConeGeometry(0.107, 0.108, 12), red, [0, 0, 0]);
         b.oval(gold, [0, 0.067, 0], [0.036, 0.036, 0.036]);
         b.block(ink, [0.098, 0.066, 0], [0.11, 0.018, 0.016]);
-    }, at(-1.12, 6.95, 0.936));
-    m.stick(ink, at(-1.12, 6.95, 0.666), at(-1.12, 6.95, 0.967), 0.024);
-    for (const h of [0.094, 0.466, 0.603]) m.add(new T.CylinderGeometry(0.261, 0.261, 0.035, 16), ivory, at(-1.12, 6.72, h));
+    }, at(-1.277, 6.579, 0.936));
+    m.stick(ink, at(-1.277, 6.579, 0.666), at(-1.277, 6.579, 0.967), 0.04);
+    m.add(new T.CylinderGeometry(0.288, 0.294, 0.62, 16), '#527e99', at(-1.12, 6.72, 0.316));
+    for (const h of [0.094, 0.466, 0.603]) m.add(new T.CylinderGeometry(0.305, 0.305, 0.035, 16), ivory, at(-1.12, 6.72, h));
     for (let j = 0; j < 10; j++) {
         const a = j * tau / 10;
-        m.block(lit, at(-1.12 + 0.246 * Math.sin(a), 6.72 - 0.246 * Math.cos(a), 0.531), [0.073, 0.078, 0.014], [0, a, 0]);
+        m.block(lit, at(-1.12 + 0.295 * Math.sin(a), 6.72 - 0.295 * Math.cos(a), 0.531), [0.073, 0.078, 0.014], [0, a, 0]);
     }
     k.each((n) => {
         cap.rotation.y = n.calm ? 0 : sat(n.on('gun:end')) * tau;
@@ -284,7 +298,7 @@ function town(k: Kit, home: () => number) {
     // South-facing gables. Each foundation goes down to the table.
     const lots: P3[] = [
         [-1.77, 3.98, 0.364], [-1.389, 4.26, 0.246], [-1.042, 4.41, 0.125],
-        [-0.603, 4.514, 0.08], [-0.229, 4.735, 0.082],
+        [-0.603, 4.514, 0.08], [-0.229, 4.67, 0.082],
         [-0.228, 2.869, 0.481], [0.18, 2.806, 0.507], [0.58, 2.768, 0.484],
         [0.206, 3.235, 0.393], [0.642, 3.39, 0.356], [1.029, 3.53, 0.287],
         [1.371, 3.846, 0.196], [1.562, 4.317, 0.156], [1.568, 4.727, 0.096],
@@ -298,6 +312,8 @@ function town(k: Kit, home: () => number) {
         m.block('#32716c', at((l + 2.04) / 2, 2.56 + i * 0.193, h / 2 - 0.051), [2.04 - l, h + 0.018, 0.194]);
     }
     m.block('#32655c', at(-1.165, 4.592, -0.006), [1.972, 0.108, 0.576]);
+    const stacks: P3[] = [];
+    const lightZones: number[] = [];
     const windows = k.part((_, light) => {
         lots.forEach(([x, y, foot], j) => {
             const station = j === 3, high = j === 4 || j === 13;
@@ -315,6 +331,7 @@ function town(k: Kit, home: () => number) {
                 for (const [dx, dy, rot] of [[s * w * 0.293, -d / 2, 0], [s * w / 2, 0, Math.PI / 2]] as const) {
                     const z = foot + h * 0.604;
                     m.block(ink, at(x + dx, y + dy, z), [0.079, 0.093, 0.015], [0, rot, 0]);
+                    lightZones.push((j * 3 + s) % 7 === 0 ? 0 : Math.floor(y));
                     light.block(lit, at(x + dx + 0.011 * s * Math.sin(rot), y + dy - 0.011 * Math.cos(rot), z),
                         [0.057, 0.067, 0.006], [0, rot, 0]);
                 }
@@ -324,12 +341,15 @@ function town(k: Kit, home: () => number) {
                 [w / Math.sqrt(3), 1, w * 0.186], [-Math.PI / 2, 0, 0]);
             m.block(ink, at(x, face - 0.006, foot + 0.065), [0.061, 0.13, 0.016]);
             if (j !== 4) m.block(j % 2 ? pine : tile, at(x, face - 0.016, foot + 0.058), [0.046, 0.111, 0.014]);
-            m.block(iron, at(x - 0.066, y + 0.045, foot + h + 0.067), [0.044, 0.139, 0.041]);
+            if (j !== 13) stacks.push(at(x - 0.066, y + 0.045, foot + h + 0.067));
         });
     });
-    const pane = (windows.children[0] as T.Mesh).geometry, tint = pane.getAttribute('color'), pos = pane.getAttribute('position');
+    const chimneys = k.part((b) => {
+        for (const p of stacks) b.block(iron, p, [0.044, 0.139, 0.041]);
+    });
+    const pane = (windows.children[0] as T.Mesh).geometry, tint = pane.getAttribute('color');
     const amber = new T.Color(lit), dark = new T.Color('#172d49');
-    const door = k.part((b) => b.block(water, [0.025, 0, 0], [0.05, 0.124, 0.012]), at(-0.253, 4.619, 0.145));
+    const door = k.part((b) => b.block(water, [0.025, 0, 0], [0.05, 0.124, 0.012]), at(-0.253, 4.554, 0.145));
     m.stick(ink, at(-1.936, 3.174, -0.08), at(-1.936, 3.174, 1.046), 0.021);
     m.add(new T.ConeGeometry(0.11, 0.093, 8), navy, at(-1.936, 3.174, 1.095));
     m.oval(iron, at(-1.936, 3.174, 0.975), [0.067, 0.093, 0.067]);
@@ -337,11 +357,12 @@ function town(k: Kit, home: () => number) {
     let state = -1;
     k.each((n) => {
         const t = n.since - home(), flying = n.on('gun:end');
-        const wave = t >= 0 ? Math.min(7, Math.floor(t * 2.5)) : flying >= 0 ? Math.min(5, Math.floor(flying * 4)) : 0;
+        chimneys.position.y = n.calm ? 0 : -0.086 * sat(flying * 5) * sat((1.22 - flying) * 3);
+        const wave = t >= 0 ? Math.min(7, Math.floor(t * 2.5)) : flying >= 0 ? Math.min(5, Math.floor(flying * 2.85)) : 0;
         if (state !== wave) {
-            for (let i = 0; i < pos.count; i++) {
-                const zone = Math.floor(-pos.getZ(i) + pos.getX(i) * 0.24);
-                const c = zone <= wave || Math.cos(pos.getX(i) * 13) > 0.86 ? amber : dark;
+            const perPane = tint.count / lightZones.length;
+            for (let i = 0; i < tint.count; i++) {
+                const c = lightZones[Math.floor(i / perPane)]! <= wave ? amber : dark;
                 tint.setXYZ(i, c.r, c.g, c.b);
             }
             tint.needsUpdate = true;
