@@ -28,14 +28,33 @@ const beamTexture = () => canvas(64, 128, (g) => {
     g.fillStyle = f; g.fillRect(0, 0, 64, 128);
 });
 
-let mat: MeshBasicMaterial | null = null;
+/** What falls out through a row of windows on the ground beside them: warm, strongest close to, paler between one window and the next (u along, v = 0 at the wall). */
+const windowTexture = () => canvas(128, 64, (g) => {
+    for (const x of [16, 48, 80, 112]) {
+        g.save();
+        g.translate(x, 60); g.scale(1, 2.6);
+        const r = g.createRadialGradient(0, 0, 0, 0, 0, 23);
+        r.addColorStop(0, 'rgba(255,214,150,0.8)'); r.addColorStop(0.5, 'rgba(255,208,140,0.36)'); r.addColorStop(1, 'rgba(255,200,130,0)');
+        g.fillStyle = r; g.fillRect(-64, -30, 128, 60);
+        g.restore();
+    }
+    g.globalCompositeOperation = 'destination-in';
+    const f = g.createLinearGradient(0, 0, 128, 0);
+    f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.1, 'rgba(0,0,0,1)'); f.addColorStop(0.9, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = f; g.fillRect(0, 0, 128, 64);
+});
+
+let mat: MeshBasicMaterial | null = null, windows: MeshBasicMaterial | null = null;
+const lightOnGround = (map: CanvasTexture, [factor, units]: readonly [number, number]) => new MeshBasicMaterial({
+    map, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: units,
+});
 /** Shared by every beam; its opacity follows the night (`setBeams`). */
 export function beamMaterial(): MeshBasicMaterial {
-    return mat ??= new MeshBasicMaterial({
-        map: beamTexture(), transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending,
-        polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12,
-    });
+    return mat ??= lightOnGround(beamTexture(), [-3, -12]);
 }
+/** The same for the light from windows (trains/glow.ts); drawn less far forward, or what lies beyond a train shows on its lower edge. */
+export const windowLight = (): MeshBasicMaterial => (windows ??= lightOnGround(windowTexture(), [-1, -3]));
 
 /** The patch on the road in front of a vehicle whose nose is at z = -nose: 12 m long, widening. */
 export function beamGeometry(nose: number): BufferGeometry {
@@ -52,8 +71,8 @@ export function beamGeometry(nose: number): BufferGeometry {
 export class Beams {
     readonly mesh: InstancedMesh;
     private n = 0;
-    constructor(private geo: BufferGeometry, private cap: number) {
-        this.mesh = new InstancedMesh(geo, beamMaterial(), cap);
+    constructor(private geo: BufferGeometry, private cap: number, material = beamMaterial()) {
+        this.mesh = new InstancedMesh(geo, material, cap);
         this.mesh.frustumCulled = false;
         this.mesh.count = 0;
     }
@@ -78,6 +97,7 @@ export const lightsOn = (night: number, grey: number, falling: number) => night 
 
 export function setBeams(night: number) {
     if (mat) mat.opacity = 0.75 * night;
+    if (windows) windows.opacity = 1.0 * night;
 }
 
 /** The glare of headlights seen from the front: one draw call of points, filled every frame. */

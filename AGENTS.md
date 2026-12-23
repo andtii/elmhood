@@ -434,6 +434,7 @@ then that thing's own step and build: `pnpm run fetch osm` and `pnpm build-tile`
 | Train simulation, HUD board (key T) | `apps/client/src/trains/` |
 | The cars' models, one file per kind of train; what they follow and what is guessed | `apps/client/src/trains/cars/` (`refs.md`); building them, near and far: `build.ts`, `shapes.ts`; the one material: `material.ts`; names, marks, displays and numbers: `atlas.ts` |
 | The clear coat on paint and the sky in what is shiny, the same for the trains, the cars and the buses: shader text, colours, how far off (`?coat=off` leaves it out) | `apps/client/src/vehicles/coat.ts` |
+| What a train throws round it in the dark: its windows' light on the platform or the ground, its headlamps' on the track, their glare. Patches that go with it (`sky/headlights.ts`), no light sources | `apps/client/src/trains/glow.ts` |
 | Drawing them: one draw call per type of car, near and far | `apps/client/src/trains/fleet.ts`, `Trains.tsx` |
 | Making the models, outsides and insides, in a worker, so nothing stands still when the first train of a kind comes (`carModel(type)` is null until it is there; tests make them on the spot with `cars/all.ts`); a new car: its measures in `models.ts`, its maker in `cars/all.ts` | `apps/client/src/trains/modelWorker.ts`, `makeModel.ts`, `model.worker.ts` |
 | What the displays inside say: the next stop, or the station it stands at (pure, tested) | `apps/client/src/trains/inside/sign.ts` |

@@ -23,6 +23,9 @@ import { doorSignal } from './doorSignal.ts';
 import { doorsOpen } from './ride.ts';
 import { trainRide } from './riding.ts';
 import { NEAR, TrainFleet, type Motion } from './fleet.ts';
+import { GLOW, TrainGlow, hasWindows } from './glow.ts';
+import { carModel } from './modelWorker.ts';
+import { light } from '../sky/materials.ts';
 import { rowFor } from './cars/atlas.ts';
 import { HOLLOW, LIT, RED, WHITE } from './cars/material.ts';
 import { WHEEL_R } from './cars/shapes.ts';
@@ -31,7 +34,7 @@ const AROUND = 60;      // cars this near the camera are drawn wherever it looks
 
 export const Trains = component((ctx) => {
     startTimetable();
-    const fleet = new TrainFleet();
+    const fleet = new TrainFleet(), glow = new TrainGlow(fleet.root);
     const signalled = new Set<string>();
     const pose: Pose = { line: null!, head: 0, v: 0, flipped: false };
     const A = newAt(), B = newAt(), M = newAt();
@@ -81,6 +84,11 @@ export const Trains = component((ctx) => {
                 ball.center.set(x, y + 2, z); ball.radius = car.len / 2 + 1;
                 if (away > AROUND && !seen.intersectsSphere(ball)) return;
                 const near = away < NEAR + car.len / 2;
+                if (light.night > 0.05 && away < GLOW + car.len / 2) {
+                    const model = carModel(car.type);
+                    if (model && hasWindows(car.type)) glow.car(m4, model);
+                    if (model && ci === 0 && !car.flip) glow.head(m4, car.type, model, eye);
+                }
                 const flip = car.flip, turn = f.s1 / WHEEL_R;
                 o.spin = (flip ? -turn : turn) % (Math.PI * 6);   // (three turns: a loco's larger wheels turn two)
                 at(l, f.s1, M, A.i); const ahead = bogieTurn(m4, M.tx, M.tz, flip);
@@ -104,8 +112,9 @@ export const Trains = component((ctx) => {
             });
         }
         fleet.flush();
+        glow.flush(light.night);
     });
 
-    ctx.onUnmounted(() => fleet.dispose());
+    ctx.onUnmounted(() => { fleet.dispose(); glow.dispose(); });
     return () => <primitive object={fleet.root} />;
 });
