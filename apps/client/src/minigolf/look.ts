@@ -50,6 +50,8 @@ export type Look = {
     teeLift?: [up: number, back: number];
     slow?: Slow[];
     cuts?: Cut[];
+    /** the hole stays so many seconds (4 at most) once the ball is in the cup, before the next putt or the next hole: for a big moment that begins there */
+    stay?: number;
     build(k: Kit): void;
 };
 /** So that a look file is checked as it is written. */
