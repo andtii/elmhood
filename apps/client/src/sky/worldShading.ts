@@ -99,6 +99,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
         uniform sampler2D tDrifts;
     #endif
     float wxGlitter = 0.0; // the snow's glitter, where the sun reaches it
+    float wxLies = 0.0;    // how much of this pixel snow covers
     float wxShine = 0.0;   // how much of a mirror the wet makes of this pixel: 0 dry or steep .. 1 a puddle
 #endif
 `;
@@ -197,6 +198,7 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         }
         float lies = uGround.x * wxSnow;
         float snow = smoothstep( 0.0, 0.3, lies * 1.35 - ( 0.75 * n + 0.25 * f ) ) * smoothstep( 0.3, 0.75, up + 0.12 * ( f - 0.5 ) );
+        wxLies = snow;
         float wet = uGround.y * ( 1.0 - snow );
         // frost: white on what faces up, thinner on the streets, where it is trodden and driven to ice
         // (yellower than snow: a clear winter sky's light is so blue that thin white would look like water)
