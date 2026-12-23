@@ -59,6 +59,7 @@ class Patch implements WaterTriangles {
             else this.face(ax, az, bx, bz, cx, cz, y);
         }
         this.grid = null;
+        this.geometry.userData.keepVertices = true; // refilled as the eye moves
         this.geometry.boundingSphere = sheet.base.boundingSphere;
         this.geometry.setDrawRange(0, this.used);
         this.pos.needsUpdate = this.info.needsUpdate = true;
@@ -72,6 +73,7 @@ class Sheet {
     grid: Grid;
     constructor(base: BufferGeometry, grid: Grid, name: string) {
         this.base = base; this.grid = grid;
+        base.userData.keepVertices = true; // source of the fine mesh when we come closer
         base.computeBoundingSphere();
         base.boundingSphere!.radius += 0.3;
         this.object = new Mesh(base, waterMaterial());
