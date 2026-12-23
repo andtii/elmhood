@@ -122,6 +122,20 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
   7–12 people walk there from their homes shortly before it starts, stand outside until it ends, and walk home. Only from the real calendar,
   only with hours, and never a celebration.
 
+## The bus
+
+People come to the bus stops, wait, get on, and get off (`townsfolk/riders.ts`, pure, tested; `busFolk.ts` runs it near the player).
+
+- **Who.** For each call of a bus a number is drawn from the call itself: up to 5, more in the rush hours, where more buses stop
+  and most at the station; a third at weekends, none at night, two at most where the bus stands only a few seconds. They come from a door within 420 m and are there 1–6 minutes
+  before the timetable's time. All of it is a guess: no open data says who rides.
+- **Where they wait.** In two rows along the kerb from the bus's front door backwards, off what stands there (the physics is
+  asked once: `roomToStand`, `openWay`), in the shelter where there is one. As the bus comes they turn to it.
+- **The real bus.** They go by the bus as it is drawn, late or early. With its doors open they step in one after the other by the front door;
+  those who get off come out of the rear one and walk to a door near by. If it is cancelled, or goes without somebody, they walk home.
+- **The same for all:** who comes, when, and to which spot. Each page's own: the steps from the spot to the door, and that a page that comes when the bus has gone doesn't see those who got off.
+- **Nobody** waits where the walking network has no way on the bus's side of the road (most stops in the country, a few in town).
+
 ## Weather and season
 
 The forecast at the time a walk starts decides whether it happens, so clients agree: the harder it rains or snows, the fewer
