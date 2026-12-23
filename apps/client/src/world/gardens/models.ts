@@ -1,5 +1,5 @@
 // The things in the gardens: small models of plain coloured boxes and tubes, the front at +z, put
-// together into one mesh per tile (gardens.ts). Cheap: 12 to 300 triangles each.
+// together into one mesh per tile (gardens.ts). Cheap: 12 to 400 triangles each.
 import { Color } from 'three';
 import { Geo, hex, hsl, type V3 } from '../nature/geo.ts';
 import { LEAVES } from '../nature/barrierGeo.ts';
@@ -10,7 +10,8 @@ import type { ThingKind } from './plan.ts';
 
 const WHITE = hex('#e9e7e0'), WOOD = hex('#94683f'), GREY = hex('#8d8f90'), DARK = hex('#2b2d2f'), EARTH = hex('#4b3626');
 const STEEL = hex('#a9adb0'), GLASS = hex('#b9d3cf'), ROOF = hex('#3a3b3d'), LEAF = hex('#4d7a35');
-const EDGE = hex('#857f74'), STALK = hex('#7d6242'), DRY = hex('#9a7f55');
+const EDGE = hex('#857f74'), STALK = hex('#7d6242'), DRY = hex('#9a7f55'), LETTUCE = hex('#8fb552');
+const PANE = hex('#27323a'), SKY = hex('#7f98a8');
 const WALLS = ['#84291c', '#84291c', '#e6d296', '#f1eee4', '#8f9ba0'].map(hex);
 const PLAY = ['#d0453a', '#e2b23a', '#3f7fb5', '#5f9a55', '#f1eee4'].map(hex);
 const BLOOM = ['#d9487f', '#e8c43c', '#8a5bb8', '#e8793a', '#f3f0f4', '#c8324a'].map(hex);
@@ -27,10 +28,6 @@ function roof(g: Geo, x: number, z: number, y: number, h: number, c: Color) {
         const u: V3[] = [[-x, y - 0.03, s * z], [-x, y + h - 0.03, 0], [x, y + h - 0.03, 0], [x, y - 0.03, s * z]];
         g.fan(s > 0 ? u : u.reverse(), [0, -z, -s * h], dim(c, 0.6));
     }
-}
-function gables(g: Geo, x: number, z: number, y: number, h: number, c: Color) {
-    g.fan([[x, y, z], [x, y, -z], [x, y + h, 0]], [1, 0, 0], c);
-    g.fan([[-x, y, -z], [-x, y, z], [-x, y + h, 0]], [-1, 0, 0], c);
 }
 function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
     const pts: V3[] = [];
@@ -68,6 +65,15 @@ function letterbox(g: Geo, x: number, y: number, hw: number, c: Color) {
     g.tube([x, y + 0.155, D + 0.006], [x, y + 0.155, D + 0.013], 0.012, 0.012, 8, STEEL);
     g.fan(Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i * Math.PI) / 4) * 0.012, y + 0.155 + Math.sin((i * Math.PI) / 4) * 0.012, D + 0.013]), [0, 0, 1], STEEL);
 }
+/** `m` leaves round (x, y, z), each one triangle seen from both sides, about `h` high and `out` from the middle at its tip, `wide` at its foot. */
+function tuft(g: Geo, r: () => number, [x, y, z]: V3, turn: number, m: number, h: number, out: number, wide: number, foot: Color, tip: Color) {
+    for (let q = 0; q < m; q++) {
+        const a = turn + (q / m) * 6.28 + r() * 0.5, cs = Math.cos(a), sn = Math.sin(a), n: V3 = [cs * 0.5, 1, sn * 0.5], at = g.count, long = 0.75 + r() * 0.5;
+        for (const s of [-1, 1]) g.vert([x + cs * out * 0.2 - s * sn * wide, y, z + sn * out * 0.2 + s * cs * wide], n, 0, 0, foot);
+        g.vert([x + cs * out * long, y + h * long, z + sn * out * long], n, 0, 0, tip);
+        g.idx.push(at, at + 1, at + 2, at, at + 2, at + 1);
+    }
+}
 /** What grows in a bed 1.3 m long: clumps of leaves in two rows, the taller behind, and what stands over them. */
 function plants(g: Geo, r: () => number, look: BedLook, c: Color, c2: Color) {
     const heads = new Blades(r), FOOT = 0.05;
@@ -82,25 +88,17 @@ function plants(g: Geo, r: () => number, look: BedLook, c: Color, c2: Color) {
     for (let i = 0, n = look === 'earth' ? 5 : 9; i < n; i++) {
         const back = i % 2, x = -0.57 + (1.14 * (i + 0.5)) / n + (r() - 0.5) * 0.09, z = (back ? -0.1 : 0.06) + (r() - 0.5) * 0.05, size = (back ? 1.25 : 0.8) * (0.8 + r() * 0.4), turn = r() * 6.28;
         const green = LEAF.clone().offsetHSL((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.04), k = r() < 0.65 ? c : c2;
-        /** `m` leaves round the clump's middle, each one triangle seen from both sides, `wide` a third of the way up. */
-        const tuft = (m: number, h: number, out: number, wide: number, foot: Color, tip: Color) => {
-            for (let q = 0; q < m; q++) {
-                const a = turn + (q / m) * 6.28 + r() * 0.5, cs = Math.cos(a), sn = Math.sin(a), n: V3 = [cs * 0.5, 1, sn * 0.5], at = g.count, long = 0.75 + r() * 0.5;
-                for (const s of [-1, 1]) g.vert([x + cs * out * 0.2 - s * sn * wide, FOOT, z + sn * out * 0.2 + s * cs * wide], n, 0, 0, foot);
-                g.vert([x + cs * out * long, FOOT + h * long, z + sn * out * long], n, 0, 0, tip);
-                g.idx.push(at, at + 1, at + 2, at, at + 2, at + 1);
-            }
-        };
-        if (look === 'earth') tuft(3, 0.05, 0.05, 0.012, STALK, STALK);
-        else if (look === 'stalks') { tuft(5, 0.21 * size, 0.09, 0.014, dim(STALK, 0.7), STALK); tuft(4, 0.045, 0.14, 0.05, dim(STALK, 0.8), DRY); }
-        else if (look === 'bulbs') { tuft(3, 0.12 * size, 0.08, 0.026, dim(green, 0.6), green); for (let q = 0; q < 2; q++) {
+        const clump = (m: number, h: number, out: number, wide: number, foot: Color, tip: Color) => tuft(g, r, [x, FOOT, z], turn, m, h, out, wide, foot, tip);
+        if (look === 'earth') clump(3, 0.05, 0.05, 0.012, STALK, STALK);
+        else if (look === 'stalks') { clump(5, 0.21 * size, 0.09, 0.014, dim(STALK, 0.7), STALK); clump(4, 0.045, 0.14, 0.05, dim(STALK, 0.8), DRY); }
+        else if (look === 'bulbs') { clump(3, 0.12 * size, 0.08, 0.026, dim(green, 0.6), green); for (let q = 0; q < 2; q++) {
             const u = x + (q - 0.5) * 0.1, w = z + (r() - 0.5) * 0.08, y = FOOT + 0.13 * size + r() * 0.05, at = g.count;
             for (const p of [[x - 0.008, FOOT, z], [x + 0.008, FOOT, z], [u, y + 0.01, w]] as V3[]) g.vert(p, [0, 1, 0.5], 0, 0, green);   // (its stem)
             g.idx.push(at, at + 1, at + 2, at, at + 2, at + 1);
             bud(u, y, w, r() * 6.28, 0.03, 0.065, k);
         } }
         else {
-            tuft(6, 0.15 * size, 0.15, 0.075, dim(green, 0.5), green);
+            clump(6, 0.15 * size, 0.15, 0.075, dim(green, 0.5), green);
             if (look === 'flowers') for (let q = 0; q < 4; q++) { const a = turn + q * 1.57, d = 0.05 + r() * 0.05; heads.head(x + Math.cos(a) * d * 1.2, FOOT + (0.14 + 0.09 * r()) * size, z + Math.sin(a) * d, r() * 6.28, 5, 0.03 + r() * 0.014, 0, dim(k, 0.8 + r() * 0.3)); }
         }
     }
@@ -154,27 +152,68 @@ function inLeaves(leaves: Geo, n: number, t0: number, s: number, c: V3, r: V3, f
         }
     }
 }
+/** The walls of a small wooden house of standing boards, each its own tone: `x`, `z` its half sides, from y0 to y1 and `h` more under its ridge (along x). */
+function boarded(g: Geo, r: () => number, x: number, z: number, y0: number, y1: number, h: number, c: Color, [long, wide]: [number, number]) {
+    const tone = () => dim(c, 0.86 + r() * 0.22), top = (w: number) => y1 + h * (1 - Math.abs(w) / z);
+    for (const s of [1, -1]) {
+        for (let i = 0; i < long; i++) { const a = s * x * ((2 * i) / long - 1), b = s * x * ((2 * i + 2) / long - 1); g.fan([[a, y0, s * z], [b, y0, s * z], [b, y1, s * z], [a, y1, s * z]], [0, 0, s], tone()); }
+        for (let i = 0; i < wide; i++) { const a = -s * z * ((2 * i) / wide - 1), b = -s * z * ((2 * i + 2) / wide - 1); g.fan([[s * x, y0, a], [s * x, y0, b], [s * x, top(b), b], [s * x, top(a), a]], [s, 0, 0], tone()); }
+    }
+}
+/** The boards along a roof's ends (`roof`'s own measures), `w` wide. */
+function verges(g: Geo, x: number, z: number, y: number, h: number, w: number, c: Color) {
+    for (const e of [1, -1]) for (const s of [1, -1]) {
+        const X = e * (x + 0.004), p: V3[] = [[X, y - w, s * z], [X, y + h - w, 0], [X, y + h + 0.01, 0], [X, y + 0.01, s * z]];
+        g.fan(e * s > 0 ? p : p.reverse(), [e, 0, 0], c);
+    }
+}
+/** A window in a wall that faces +z at `z`: its frame, a pane lighter at its top, and a cross. */
+function pane(g: Geo, x0: number, y0: number, x1: number, y1: number, z: number, frame: Color) {
+    const F = 0.045, up: V3 = [0, 0, 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    g.box([x0 - F, y0 - F, z], [x1 + F, y1 + F, z + 0.03], frame);
+    const k = g.count;
+    for (const [x, y, c] of [[x0, y0, PANE], [x1, y0, PANE], [x1, y1, SKY], [x0, y1, SKY]] as const) g.vert([x, y, z + 0.034], up, 0, 0, c);
+    g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    for (const [a, b, c, d] of [[mx - 0.012, y0, mx + 0.012, y1], [x0, my - 0.012, x1, my + 0.012]] as const) g.fan([[a, b, z + 0.04], [c, b, z + 0.04], [c, d, z + 0.04], [a, d, z + 0.04]], up, frame);
+}
+/** A door of boards in a wall that faces +z at `z`, with its frame, two ledges and a handle. */
+function boardDoor(g: Geo, r: () => number, x0: number, x1: number, y0: number, y1: number, z: number, n: number, c: Color, frame: Color) {
+    const F = 0.07, w = (x1 - x0) / n;
+    g.box([x0 - F, y0, z], [x1 + F, y1 + F, z + 0.025], frame);
+    for (let i = 0; i < n; i++) g.fan([[x0 + i * w, y0, z + 0.03], [x0 + (i + 1) * w, y0, z + 0.03], [x0 + (i + 1) * w, y1, z + 0.03], [x0 + i * w, y1, z + 0.03]], [0, 0, 1], dim(c, 0.84 + r() * 0.24));
+    for (const k of [0.16, 0.8]) { const y = y0 + (y1 - y0) * k, h = (y1 - y0) * 0.035; g.box([x0 + 0.03, y - h, z + 0.03], [x1 - 0.03, y + h, z + 0.05], dim(c, 0.8)); }
+    const y = y0 + (y1 - y0) * 0.5;
+    g.box([x1 - 0.09, y - 0.05, z + 0.03], [x1 - 0.06, y + 0.05, z + 0.07], DARK);
+}
 const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: number, s: number, crowns: Leaves, bed: BedLook) => void> = {
     shed(g, v) {
-        const w = at(WALLS, v), x = 1.5, z = 1.1;
-        g.box([-x, -0.4, -z], [x, 2, z], w);
-        gables(g, x, z, 2, 0.75, w);
+        const r = rng(v * 1e6), w = at(WALLS, v), x = 1.5, z = 1.1;
+        g.box([-x + 0.03, -0.4, -z + 0.03], [x - 0.03, 0.12, z - 0.03], GREY);
+        boarded(g, r, x, z, 0.1, 2, 0.75, w, [14, 10]);
         roof(g, x + 0.2, z + 0.2, 1.88, 0.9, ROOF);
-        for (const e of [-x, x - 0.1]) g.box([e, 0, z], [e + 0.1, 1.95, z + 0.03], WHITE);
-        g.box([-0.55, 0, z], [0.35, 1.8, z + 0.03], dim(w, 0.7));
-        g.box([-0.63, 1.8, z], [0.43, 1.9, z + 0.04], WHITE);
-        g.box([0.75, 1, z], [1.2, 1.5, z + 0.04], WHITE);
-        g.box([0.8, 1.05, z], [1.15, 1.45, z + 0.05], DARK);
+        verges(g, x + 0.2, z + 0.2, 1.88, 0.9, 0.13, WHITE);
+        for (const e of [-x, x - 0.1]) g.box([e, 0.1, z], [e + 0.1, 1.95, z + 0.03], WHITE);
+        boardDoor(g, r, -0.55, 0.35, 0.14, 1.8, z, 6, dim(w, 0.82), WHITE);
+        g.box([-0.6, -0.2, z], [0.4, 0.1, z + 0.36], dim(GREY, 0.9));
+        pane(g, 0.75, 1, 1.2, 1.5, z, WHITE);
     },
     playhouse(g, v) {
-        const w = at(WALLS, v);
-        g.box([-0.8, -0.3, -0.7], [0.8, 1.15, 0.5], w);
-        gables(g, 0.8, 0.6, 1.15, 0.6, w);
+        const r = rng(v * 1e6), w = at(WALLS, v), trim = v < 0.5 || v >= 0.7 ? WHITE : dim(WOOD, 1.2), F = 0.5;
+        // (its walls stand about the middle, its porch before them)
+        const house = new Geo();
+        boarded(house, r, 0.8, 0.6, -0.1, 1.15, 0.6, w, [8, 6]);
+        g.append(house, [0, 0, -0.1]);
         roof(g, 0.95, 0.85, 1.05, 0.8, at(PLAY, v * 7 % 1));
-        g.box([-0.8, -0.3, 0.5], [0.8, 0.1, 1], WOOD);
-        g.box([-0.2, 0.1, 0.5], [0.3, 1, 0.53], at(PLAY, v * 3 % 1));
-        g.box([-0.65, 0.5, 0.5], [-0.35, 0.8, 0.53], DARK);
-        g.box([0.45, 0.5, 0.5], [0.68, 0.8, 0.53], DARK);
+        verges(g, 0.95, 0.85, 1.05, 0.8, 0.09, trim);
+        g.box([-0.8, -0.3, F], [0.8, 0.1, 1], WOOD);
+        boardDoor(g, r, -0.2, 0.26, 0.1, 0.95, F, 4, at(PLAY, v * 3 % 1), trim);
+        pane(g, -0.65, 0.5, -0.37, 0.8, F, trim); pane(g, 0.43, 0.5, 0.68, 0.8, F, trim);
+        // the porch's rail, open before the door
+        for (const e of [-1, 1]) {
+            const a = e < 0 ? -0.8 : 0.36, b = a + 0.44;
+            for (let i = 0; i < 4; i++) { const p = a + 0.02 + i * 0.133; g.box([p - 0.018, 0.1, 0.95], [p + 0.018, 0.46, 0.985], trim); }
+            g.box([a - 0.02, 0.46, 0.94], [b + 0.02, 0.5, 0.995], trim);
+        }
     },
     trampoline(g, v) {
         // (its mat gives: trampoline/Trampolines.tsx draws it)
@@ -221,15 +260,50 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
             }
         }
     },
-    greenhouse(g) {
-        const x = 1.25, z = 0.95;
-        g.box([-x, -0.4, -z], [x, 0.25, z], GREY);
-        g.box([-x + 0.04, 0.25, -z + 0.04], [x - 0.04, 1.6, z - 0.04], GLASS);
-        gables(g, x - 0.04, z - 0.04, 1.6, 0.6, GLASS);
-        roof(g, x, z, 1.6, 0.62, dim(GLASS, 1.1));
-        for (const e of [-x, -x / 3, x / 3, x]) for (const s of [-1, 1]) g.box([e - 0.03, 0.25, s * z - 0.02], [e + 0.03, 1.6, s * z + 0.02], WHITE);
-        for (const s of [-1, 1]) g.box([-x, 1.57, s * z - 0.03], [x, 1.63, s * z + 0.03], WHITE);
-        g.box([-x - 0.02, 2.18, -0.03], [x + 0.02, 2.24, 0.03], WHITE);
+    greenhouse(g, v, _, __, bed) {
+        const r = rng(v * 1e6), x = 1.25, z = 0.95, y = 0.25, Y = 1.6, H = 0.62, low = bed === 'earth' ? EARTH.clone().lerp(GLASS, 0.3) : hex('#4f7350'), high = GLASS, W = 0.022;
+        g.box([-x, -0.4, -z], [x, y, z], GREY);
+        const glass = (p: V3[], n: V3, c: Color[]) => { const k = g.count; p.forEach((q, i) => g.vert(q, n, 0, 0, c[i]!)); for (let i = 1; i + 1 < p.length; i++) g.idx.push(k, k + i, k + i + 1); };
+        /** A pane from a to b along a wall that faces `n`, up to `ta` and `tb`: what grows behind it is made out low down, the sky higher up. */
+        const wall = (a: [number, number], b: [number, number], ta: number, tb: number, n: V3) => {
+            const k = 0.9 + r() * 0.16, on = (p: [number, number], h: number): V3 => [p[0], h, p[1]], mid = y + 0.55;
+            glass([on(a, y), on(b, y), on(b, mid), on(a, mid)], n, [dim(low, k * 0.8), dim(low, k * 0.8), dim(low.clone().lerp(high, 0.6), k), dim(low.clone().lerp(high, 0.6), k)]);
+            glass([on(a, mid), on(b, mid), on(b, tb), on(a, ta)], n, [dim(low.clone().lerp(high, 0.6), k), dim(low.clone().lerp(high, 0.6), k), dim(high, k), dim(high, k)]);
+            // (the leaves nearest the glass)
+            const m = Math.abs(b[0] - a[0]) > 0.5 ? 2 : 1;
+            if (bed !== 'earth') for (let i = 0; i < m; i++) {
+                const t = (i + 0.4 + r() * 0.2) / m, w = 0.42 / m, h = 0.4 + r() * 0.55, at = (s: number, up: number): V3 => [a[0] + (b[0] - a[0]) * s + n[0] * 0.006, y + up * h, a[1] + (b[1] - a[1]) * s + n[2] * 0.006];
+                glass([at(t - w, 0), at(t + w, 0), at(t + w * 0.9, 0.55), at(t + w * 0.25, 1), at(t - w * 0.45, 0.85), at(t - w, 0.4)], n, [0.05, 0.05, 0.3, 0.5, 0.45, 0.25].map((q) => LEAF.clone().lerp(high, q).multiplyScalar(0.8)));
+            }
+        };
+        const N = 4;
+        for (let i = 0; i < N; i++) {
+            const a = -x + (2 * x * i) / N, b = a + (2 * x) / N;
+            wall([a, z], [b, z], Y, Y, [0, 0, 1]); wall([b, -z], [a, -z], Y, Y, [0, 0, -1]);
+            for (const s of [1, -1]) {
+                const k = 0.94 + r() * 0.12, p: V3[] = [[a, Y, s * z], [b, Y, s * z], [b, Y + H, 0], [a, Y + H, 0]], c = [dim(high, k * 0.86), dim(high, k * 0.86), dim(high, k * 1.12), dim(high, k * 1.12)];
+                glass(s > 0 ? p : p.reverse(), [0, z, s * H], s > 0 ? c : c.reverse());
+            }
+        }
+        for (const s of [1, -1]) for (const [a, b] of [[-z, -0.32], [-0.32, 0], [0, 0.32], [0.32, z]] as const) {
+            const top = (w: number) => Y + H * (1 - Math.abs(w) / z), [p, q] = s > 0 ? [b, a] : [a, b];
+            wall([s * x, p], [s * x, q], top(p), top(q), [s, 0, 0]);
+        }
+        // its frame: posts, sills, bars over the roof, and the door's at one end
+        for (let i = 0; i <= N; i++) {
+            const e = -x + (2 * x * i) / N;
+            for (const s of [1, -1]) {
+                g.box([e - W, y, s * z - 0.02], [e + W, Y, s * z + 0.02], WHITE);
+                const p: V3[] = [[e - W, Y + 0.012, s * z], [e + W, Y + 0.012, s * z], [e + W, Y + H + 0.012, 0], [e - W, Y + H + 0.012, 0]];
+                g.fan(s > 0 ? p : p.reverse(), [0, z, s * H], WHITE);
+            }
+        }
+        for (const s of [-1, 1]) g.box([-x - W, Y - 0.03, s * z - 0.03], [x + W, Y + 0.01, s * z + 0.03], WHITE);
+        g.box([-x - 0.02, Y + H - 0.01, -0.03], [x + 0.02, Y + H + 0.03, 0.03], WHITE);
+        verges(g, x + W, z, Y, H, 0.045, WHITE);
+        for (const s of [-1, 1]) g.box([s * x - 0.02, Y - 0.03, -z], [s * x + 0.02, Y + 0.01, z], WHITE);
+        for (const e of [-0.32, 0.32]) g.box([x - 0.02, y, e - W], [x + 0.03, Y, e + W], WHITE);
+        g.box([x, 0.95, 0.2], [x + 0.06, 1.05, 0.23], DARK);
     },
     grill(g, v) {
         if (v < 0.6) {
@@ -255,12 +329,20 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
         }
     },
     woodpile(g, v) {
-        const r = rng(v * 1e6);
-        for (let y = 0; y < 4; y++) for (let x = -4; x <= 4; x++) {
-            const c = dim(hex('#a5794c'), 0.75 + r() * 0.4), px = x * 0.24 + (y % 2) * 0.11, py = 0.14 + y * 0.22;
-            g.box([px - 0.11, py - 0.105, -0.25], [px + 0.11, py + 0.105, 0.22 + r() * 0.06], c);
+        const r = rng(v * 1e6), BARK = hex('#54402f'), CUT = hex('#c79a63'), N = 9, H = 0.225;
+        g.box([-1.17, 0.04, -0.25], [1.17, 0.97, 0.19], dim(BARK, 0.7));
+        for (let y = 0; y < 4; y++) for (let i = 0; i < N; i++) {
+            // a log's end, sawn, a little out of the pile: four to six corners, bark round it where it is seen from above and the sides
+            const x = -1 + i * 0.25 + (y % 2 ? 0.07 : -0.07), up = 0.15 + y * H, out = 0.215 + r() * 0.07, turn = r() * 6.28, c = dim(CUT, 0.72 + r() * 0.42), bark = dim(BARK, 0.8 + r() * 0.5);
+            const m = 4 + Math.floor(r() * 3), p = Array.from({ length: m }, (_, q): V3 => { const a = turn + (q * 6.283) / m, d = 0.118 + r() * 0.025; return [x + Math.cos(a) * d, up + Math.sin(a) * d, out]; });
+            g.fan(p, [0, 0.1, 1], c);
+            p.forEach((a, q) => { const b = p[(q + 1) % m]!, nx = b[1] - a[1], ny = a[0] - b[0]; if (ny > -0.06) g.fan([a, [a[0], a[1], 0.18], [b[0], b[1], 0.18], b], [nx, ny, 0], bark); });
         }
-        g.box([-1.2, 1, -0.3], [1.3, 1.05, 0.42], ROOF);
+        // its posts, and a roof that sheds the rain
+        for (const e of [-1.2, 1.2]) for (const z of [-0.22, 0.18]) g.box([e - 0.035, -0.2, z - 0.035], [e + 0.035, z < 0 ? 1.12 : 1.02, z + 0.035], WOOD);
+        const a = 1.02, b = 1.13, T = 0.045, P: V3[] = [[-1.32, a, 0.42], [1.32, a, 0.42], [1.32, b, -0.32], [-1.32, b, -0.32]], Q = P.map(([x, y, z]): V3 => [x, y + T, z]);
+        g.fan(Q, [0, 1, 0.15], ROOF); g.fan([...P].reverse(), [0, -1, 0], dim(WOOD, 0.6));
+        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.fan([P[i]!, P[j]!, Q[j]!, Q[i]!], [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][i] as V3, dim(ROOF, 0.8)); }
     },
     /** a mound of earth with stones along its front, and what grows in it by the day (`bed`) */
     flowers(g, v, _, __, bed) {
@@ -270,12 +352,26 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
         for (let i = 0; i < 4; i++) { const x = -0.68 + i * 0.34, out = r() * 0.015; g.box([x + 0.008, -0.1, 0.17], [x + 0.332, 0.035 + r() * 0.02, 0.24 + out], dim(EDGE, 0.85 + r() * 0.25)); }
         plants(g, r, bed, at(BLOOM, v), at(BLOOM, (v * 5) % 1));
     },
-    beds(g, v) {
-        const r = rng(v * 1e6);
+    /** two boxes of earth to grow vegetables in: a row of each kind, by the day as the flower beds (`bed`) */
+    beds(g, v, _, __, bed) {
+        const r = rng(v * 1e6), D = 0.05, TOP = 0.35, IN = 0.29;
         for (const z of [-0.65, 0.65]) {
-            g.box([-1, -0.2, z - 0.4], [1, 0.35, z + 0.4], WOOD);
-            g.box([-0.93, 0.3, z - 0.33], [0.93, 0.37, z + 0.33], EARTH);
-            for (let i = 0; i < 10; i++) { const x = -0.8 + (i % 5) * 0.4, zz = z + (i < 5 ? -0.16 : 0.16), h = 0.12 + r() * 0.2; g.box([x - 0.09, 0.36, zz - 0.09], [x + 0.09, 0.36 + h, zz + 0.09], LEAF.clone().offsetHSL((r() - 0.5) * 0.08, 0, 0)); }
+            for (const s of [-1, 1]) {
+                g.box([-1, -0.2, z + s * 0.4 - (s > 0 ? D : 0)], [1, TOP, z + s * 0.4 + (s > 0 ? 0 : D)], dim(WOOD, 0.9 + r() * 0.2));
+                g.box([s * 1 - (s > 0 ? D : 0), -0.2, z - 0.4 + D], [s * 1 + (s > 0 ? 0 : D), TOP, z + 0.4 - D], dim(WOOD, 0.85 + r() * 0.2));
+            }
+            g.fan([[-0.96, IN, z + 0.36], [0.96, IN, z + 0.36], [0.96, IN, z - 0.36], [-0.96, IN, z - 0.36]], [0, 1, 0], EARTH);
+            for (const row of [-0.18, 0.18]) {
+                const kind = Math.floor(r() * 3), n = bed === 'earth' ? 0 : bed === 'stalks' ? 3 : 6;
+                for (let i = 0; i < n; i++) {
+                    const at: V3 = [-0.8 + (i * 1.6) / (n - 1) + (r() - 0.5) * 0.06, IN, z + row], turn = r() * 6.28, small = bed === 'bulbs' ? 0.4 : bed === 'leaves' ? 0.75 : 1, k = small * (0.85 + r() * 0.3);
+                    const green = LEAF.clone().offsetHSL((r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.03);
+                    if (bed === 'stalks') tuft(g, r, at, turn, 4, 0.12, 0.11, 0.03, dim(STALK, 0.8), DRY);
+                    else if (kind === 0) { tuft(g, r, at, turn, 5, 0.09 * k, 0.17 * k, 0.07 * k, dim(green, 0.8), LETTUCE); tuft(g, r, at, turn + 0.6, 3, 0.15 * k, 0.07 * k, 0.06 * k, green, LETTUCE); }   // lettuce
+                    else if (kind === 1) tuft(g, r, at, turn, 6, 0.32 * k, 0.09 * k, 0.014, dim(green, 0.7), hex('#6f9a55'));   // onions
+                    else tuft(g, r, at, turn, 7, 0.24 * k, 0.15 * k, 0.03, dim(green, 0.6), green);   // carrots
+                }
+            }
         }
     },
     bins(g) {
@@ -358,9 +454,9 @@ class Boxes extends Geo {
 
 const cache = new Map<string, ThingModel>();
 
-/** A thing's model, in one of eight colourings, `s` times as large, as it is on a `day` of the year (a flower bed; midsummer unless told). */
+/** A thing's model, in one of eight colourings, `s` times as large, as it is on a `day` of the year (the beds, the greenhouse; midsummer unless told). */
 export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car' | 'bush'>, v: number, s = 1, day = 180): ThingModel {
-    const k = Math.floor(v * 8) % 8, bed = bedLook(day), key = kind === 'flowers' ? `${kind}${k}${bed}` : `${kind}${k}`;
+    const k = Math.floor(v * 8) % 8, bed = bedLook(day), key = kind === 'flowers' || kind === 'beds' || kind === 'greenhouse' ? `${kind}${k}${bed}` : `${kind}${k}`;
     const make = (): ThingModel => {
         const build = (rest: Boxes): ThingModel & { rest: Boxes } => {
             const leaves = new Geo(), far = new Geo();
