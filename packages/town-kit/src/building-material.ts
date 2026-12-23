@@ -223,6 +223,9 @@ float fRough = -1.0;
     // roofs: u along the ridge, v up the slope
     vec2 q = vFUV;
     float px = max(fwidth(q.x), fwidth(q.y)), fine = 1.0 - smoothstep(0.03, 0.12, px);
+    #if defined( WORLD_SHADING ) && ! defined( NO_WEATHER )
+      fine *= 1.0 - 0.85 * smoothstep(0.35, 0.9, uGround.x); // (thick snow hides what the roof is laid with)
+    #endif
     float mottle = 0.88 + 0.24 * fNoise(q * vec2(0.5, 0.35) + vFB.w * 50.0);
     vec3 col = diffuseColor.rgb * mottle;
     if (fStyle == 11.0) {
@@ -646,6 +649,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-19';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-20';
   return mat;
 }
