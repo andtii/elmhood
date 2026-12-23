@@ -5,6 +5,8 @@ import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Euler, Group, Matrix4, Vector3, type Mesh, type SkinnedMesh } from 'three';
 import type { CarPose } from '@elmhood/traffic';
+import { light } from '../sky/materials.ts';
+import { doorOf, HomeDoors, inside } from './homeDoors.ts';
 import { environment } from '../sky/environment.ts';
 import { FB } from '../kuller/figure.ts';
 import { poseAt, remotes } from '../net/net.ts';
@@ -15,6 +17,7 @@ import { traffic } from '../traffic/store.ts';
 import { taxis } from '../taxi/taxis.ts';
 import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { heightAt } from '../world/terrain.ts';
+import { buildingMaterial } from '../world/tileMeshes.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
@@ -82,6 +85,8 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     rare: number;
     /** getting on a bus: how far still to go (m; else 1) */
     in: number;
+    /** their own door stands open for them */
+    door: boolean;
     /** the post: at a mailbox since so long (ms), or -1 */
     gives: number;
     /** what they have stopped for (pauses.ts), or null; talks with this one until then (performance.now()) */
@@ -126,7 +131,7 @@ export const Townsfolk = component((ctx) => {
     const root = new Group();
     root.name = 'townsfolk';
     const pawns = new Pawns(root, 200);
-    const dogs = new Dogs(root, 6), carried = new Carried(root);
+    const dogs = new Dogs(root, 6), carried = new Carried(root), doors = new HomeDoors(root, buildingMaterial);
     const seen = new Map<string, Seen>();
     const list: Seen[] = [];
     const spare: Figure[] = [];
@@ -310,6 +315,8 @@ export const Townsfolk = component((ctx) => {
             const stop = pausing && k.w.bus ? k.w.bus : null;
             if (stop && !waits(town, k, stop, t, now, Math.min(rawDt, 1))) continue;
             const gone = s < 0 || s >= k.path.len || k.lag - k.shut > PATIENCE;
+            // (their door is on its way open as they come)
+            if (s < 0 && s > -1 && !k.w.bike) { const door = doorOf(k.path.x[0]!, k.path.z[0]!); if (door) doors.wants(door); }
             if (!gone) pathAt(k.path, s, spot);
             const d = gone ? Infinity : Math.hypot(spot.x - px, spot.z - pz);
             let e = seen.get(id);
@@ -317,10 +324,13 @@ export const Townsfolk = component((ctx) => {
                 if (e) { dropFigure(e); seen.delete(id); }
                 continue;
             }
+            // at their own front door, which opens for them: they come from the hall behind it
+            const home = k.s < 3.2 ? 0 : k.path.len - k.s < 3.2 ? k.path.x.length - 1 : -1, door = home < 0 || k.w.bike || d > 40 ? null : doorOf(k.path.x[home]!, k.path.z[home]!);
+            if (door && (home ? k.path.len - k.s < 2.2 : k.s < 1.9)) doors.wants(door);
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1, gives: -1, does: null, meets: '', until: 0 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, door: false, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1, gives: -1, does: null, meets: '', until: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             const stood = k.sniffs && sniffing(k.sniffs, s);
             e.speed = pausing || stood ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
@@ -345,6 +355,8 @@ export const Townsfolk = component((ctx) => {
                     y += (foot + SIT_LIFT - y) * down;
                 }
             } else e.give = NaN;
+            e.door = !!door;
+            if (door) { const back = inside(home ? k.path.len - k.s : k.s); e.x -= door.nx * back; e.z -= door.nz * back; }
             if (stop && atStop.on) { e.x = atStop.x; y = atStop.y; e.z = atStop.z; e.speed = atStop.speed; }
             // out of a bus: down from its floor
             e.in = stop && atStop.on ? atStop.left : 1;
@@ -396,7 +408,7 @@ export const Townsfolk = component((ctx) => {
             if (snow || i >= BUDGET.figures + 3 || e.d > BUDGET.near + 8) dropFigure(e);
             else if (!e.figure && !made && i < BUDGET.figures && e.d < BUDGET.near) made = takeFigure(e);
             // in and out of doors
-            const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR, e.in / DOOR));
+            const size = Math.max(0.02, Math.min(1, e.door ? 1 : Math.min(e.s, p.len - e.s) / DOOR, e.in / DOOR));
             const brolly = (environment.rain > 0.12 || environment.snowfall > 0.3) && umbrella(e.k.w.p.id, e.k.w, environment.rain, environment.snowfall);
             if (snow) {
                 // a throw turns them to the player and holds them still, as a wave does
@@ -467,6 +479,7 @@ export const Townsfolk = component((ctx) => {
         pawns.flush();
         dogs.flush();
         carried.flush();
+        doors.update(dt, light.night);
     });
 
     state.drawn = () => list.map((e) => [e.k.w.id, e.x, e.z]);
@@ -479,6 +492,7 @@ export const Townsfolk = component((ctx) => {
         pawns.dispose();
         dogs.dispose();
         carried.dispose();
+        doors.dispose();
     });
     return () => <primitive object={root} />;
 });

@@ -96,10 +96,9 @@ function welded(p: ArrayLike<number>, c: ArrayLike<number>, a: ArrayLike<number>
 }
 
 /** The kept vertices, packed. */
-function packed(p: ArrayLike<number>, c: ArrayLike<number>, a: ArrayLike<number>, b: ArrayLike<number>, normal: Float32Array, kept: Uint32Array, soft: Soft): BufferGeometry {
+function packed(p: ArrayLike<number>, c: ArrayLike<number>, a: ArrayLike<number>, b: ArrayLike<number>, normal: Float32Array, kept: Uint32Array, soft: Soft, exact: boolean): BufferGeometry {
   const n = p.length / 3, k = kept.length;
   const pos = new Float32Array(k * 3), nrm = new Int8Array(k * 4), col = new Uint16Array(k * 4), fa = new Float32Array(k * 4);
-  let exact = false;
   for (let v = 0; v < n && !exact; v += 3) exact = scattered(b[v * 4]);
   const fb = exact ? new Float32Array(k * 4) : new Uint16Array(k * 4);
   // (a half float is dear to make, and most vertices have the colour of the one before)
@@ -254,20 +253,20 @@ export class MeshBuilder {
 
   get triangles() { return this.n / 3; }
 
-  /** The geometry, once: the builder is empty after it. */
-  geometry(): BufferGeometry {
-    for (const parts = this.geometryParts(); ;) { const r = parts.next(); if (r.done) return r.value; }
+  /** The geometry, once: the builder is empty after it. `exact`: its seeds as they are, whatever is in it (the panes of a leaf light as those in the wall do). */
+  geometry(exact = false): BufferGeometry {
+    for (const parts = this.geometryParts(exact); ;) { const r = parts.next(); if (r.done) return r.value; }
   }
 
   /** The same in five parts, for a build that yields between its own (`const geo = yield* m.geometryParts()`). */
-  *geometryParts(): Generator<void, BufferGeometry, void> {
+  *geometryParts(exact = false): Generator<void, BufferGeometry, void> {
     const { soft, n, s } = this, p = s.pos.subarray(0, n * 3), c = s.col.subarray(0, n * 3), { fa: a, fb: b } = s;
     this.s = NONE; this.n = 0; this.soft = new Map();
     const { normal, area } = normalsOf(p, n);
     yield;
     const { at, kept } = welded(p, c, a, b, normal, n, soft);
     yield;
-    const out = packed(p, c, a, b, normal, kept, soft);
+    const out = packed(p, c, a, b, normal, kept, soft, exact);
     yield;
     const { index, wide } = wideFirst(p, c, normal, area, at, kept.length);
     out.userData.wide = wide;

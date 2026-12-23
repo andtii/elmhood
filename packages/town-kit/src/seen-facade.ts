@@ -87,5 +87,17 @@ const lin = (hex: string) => {
 const pick = (name: string, list: readonly string[]) =>
   `vec3 ${name}(float i) {\n${list.map((p, k) => `  if (i < ${k + 1}.5) return ${lin(p)};`).join('\n')}\n  return ${lin(list[list.length - 1])};\n}`;
 
+/** The colours of the doors nobody has seen, each up to so much of the draw (0..1, linear), and the numbers that make the draws of the seed:
+ *  a door's colour and at which side its handle is. The shader's lines are written from these (`DOOR_GLSL`), and an open door goes by them (home-doors.ts). */
+const PAINTS = [[0.25, [0.025, 0.06, 0.035]], [0.5, [0.07, 0.035, 0.018]], [0.7, [0.08, 0.11, 0.15]], [0.85, [0.17, 0.025, 0.018]], [1, [0.7, 0.68, 0.62]]] as const;
+const PAINT_DRAW = 13.7, HAND_DRAW = 29.3, fract = (v: number) => v - Math.floor(v);
+const vec = (c: readonly number[]) => `vec3(${c.join(', ')})`;
+/** The same for a seed: its colour, and the side of its handle along the wall (-1, 1). */
+export const doorPaint = (seed: number): readonly [number, number, number] => (PAINTS.find(([to]) => fract(seed * PAINT_DRAW) < to) ?? PAINTS[4])[1];
+export const doorHand = (seed: number): -1 | 1 => (fract(seed * HAND_DRAW) < 0.5 ? -1 : 1);
+export const DOOR_GLSL = `vec3 fDoorPaint(float seed) { float d = fract(seed * ${PAINT_DRAW}); return ${PAINTS.slice(0, -1).map(([to, c]) => `d < ${to} ? ${vec(c)} : `).join('')}${vec(PAINTS[4][1])}; }
+float fDoorHand(float seed) { return fract(seed * ${HAND_DRAW}) < 0.5 ? -1.0 : 1.0; }
+`;
+
 /** The shader's palettes and the code's numbers (the same lists, so the two never drift apart). */
 export const SEEN_GLSL = `bool fCoded(float s) { return ${CODED.map((s) => `s == ${s}.0`).join(' || ')}; }\n${pick('fTrimSeen', TRIM_PALETTE)}\n${pick('fDoorSeen', DOOR_PALETTE)}\nconst float SEEN_SCALE = ${CODE_SCALE.toFixed(1)}, BRICK_RED = ${BRICK_RED.toFixed(2)};\n`;

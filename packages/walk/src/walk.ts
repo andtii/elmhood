@@ -79,6 +79,14 @@ export function comeFrom(p: Path, x: number, z: number, lift: number): Path {
     return { len: p.len + d, x: put(p.x, x), z: put(p.z, z), cum: put(p.cum, 0, d), lift: put(p.lift, lift), y: put(p.y, NaN), cross, i: 0 };
 }
 
+/** Steeper than this (m a metre) a way goes down a door's steps, each `TREAD` deep (town-kit's house-details.ts). */
+const STEEP = 0.4, TREAD = 0.3;
+/** How high one is over the foot of steps `rise` high and `l` long, `u` (0..1) of the way up them: on each tread, over to the next in a moment. */
+export function treads(u: number, l: number, rise: number): number {
+    const n = Math.max(1, Math.round(l / TREAD)), at = u * n, i = Math.min(n - 1, Math.floor(at)), f = Math.min(1, Math.max(0, (at - i - 0.6) / 0.4));
+    return (rise * (i + f * f * (3 - 2 * f))) / n;
+}
+
 /** Where the path is after `s` metres, and which way it goes there (`y`: NaN on the terrain). */
 export function pathAt(p: Path, s: number, out: Spot): Spot {
     const n = p.cum.length;
@@ -92,7 +100,8 @@ export function pathAt(p: Path, s: number, out: Spot): Spot {
     const dx = p.x[i + 1] - p.x[i], dz = p.z[i + 1] - p.z[i];
     out.x = p.x[i] + dx * u; out.z = p.z[i] + dz * u;
     if (l > 0) out.yaw = Math.atan2(-dx, -dz);
-    out.lift = p.lift[i] + (p.lift[i + 1] - p.lift[i]) * u;
+    out.lift = p.lift[i] - p.lift[i + 1] > STEEP * l ? p.lift[i + 1] + treads(1 - u, l, p.lift[i] - p.lift[i + 1])
+        : p.lift[i + 1] - p.lift[i] > STEEP * l ? p.lift[i] + treads(u, l, p.lift[i + 1] - p.lift[i]) : p.lift[i] + (p.lift[i + 1] - p.lift[i]) * u;
     out.y = p.y[i] + (p.y[i + 1] - p.y[i]) * u; // NaN unless both ends are off the terrain
     return out;
 }

@@ -135,6 +135,12 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
   the first, taken in in the last, swaying in the wind between. In a shower it isn't there. From 15 °C somebody sits at the garden's table with a cup, at
   every other one with somebody opposite. Only where there is a clear way to it round the house (worked out in the tile worker). `?gardeners=wash` and
   `?gardeners=sit` show them; the washing goes by the turn, so look at more than one hour. Nobody works in their garden when it is soon dark (`UNTIL`).
+- **Their front doors open** (`homeDoors.ts`, tested; where each is, how large and what it is made of: town-kit's `home-doors.ts`, sent with the tile by its
+  worker). Within 32 m of the player the leaf swings out as somebody comes or goes, a stairwell's two leaves of glass, and they walk out of the hall
+  behind it: dim by day, lit in the evening. A leaf is the shut door's own pieces in the buildings' own material, so its glass, panels and handle don't
+  change as it opens. Farther off, and by a door made by hand or in a recess, they grow out of the door as before. A shut door is the building's own;
+  an open one is a draw a leaf, and one for all the halls. `refresh` has a walk's way ready 2 s ahead for it.
+  Down a door's steps one stands on each tread (`treads` in `packages/walk`).
 - **Shop windows and phones** (`pauses.ts`, tested). About one in eight of those who pass a shop's door on foot stops beside it for 5–13 s and looks in; one
   in six stops once on a walk for 7–17 s with the phone in hand. Never in a street, nor with a dog, a pram, a child, a cup (the phone) or a bus to catch.
 - **The post.** On weekday mornings a few carriers walk rounds of some twenty mailboxes, nine in ten of the town's in all: out of a door near the
