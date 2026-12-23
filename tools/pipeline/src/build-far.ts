@@ -7,6 +7,8 @@
 //   node src/build-far.ts [<px>_<py> ... | --new]     all pieces fetched, only these, or only those with no file yet
 //   node src/build-far.ts --ground all|<px>_<py> ...   only the ground of these, from the terrain model
 //     alone (a new landform, another model): colours and forest stay as they are, buildings go with it
+//   node src/build-far.ts --colours        the pictures of all of them in today's colours (MID_PALETTE), nothing else: needs no
+//     raw data. After a change to a colour there (far.test.ts says so)
 // After new blocks run it once more with `--ground all`: a lake that reaches a town has the town's own ground all over
 // (ease.ts), and how far it reaches is read from the blocks' pictures, the new ones too.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,6 +24,7 @@ import { BEYOND, farPieces, loadBorder, wanted, within } from './border.ts';
 import { Raster, draw, palettePng, type MapTile } from '../../scripts/mapimage.ts';
 import { MID_PALETTE, midBuilding } from '../../scripts/midblocks.ts';
 import { decodeMid, encodeMid, type MidBuilding } from '../../../apps/client/src/world/mid/format.ts';
+import { recolour } from '../../../apps/client/src/world/mid/palette.ts';
 import { withLandforms } from './landforms.ts';
 
 /** A far block: 5 km, 20 x 20 sub-cells of a tile each (all land), heights every 50 m, 10 m a pixel. */
@@ -98,7 +101,21 @@ export function regroundFar(bytes: Uint8Array, height: (x: number, z: number) =>
   return encodeMid({ ...b, heights, buildings });
 }
 
-if (import.meta.main) {
+/** A block made before, its picture in today's colours: which class each pixel is of stays. */
+export function recolourFar(bytes: Uint8Array): Uint8Array {
+  const b = decodeMid(bytes);
+  return encodeMid({ ...b, png: MID_PALETTE.reduce((png, rgb, k) => recolour(png, k, rgb), b.png) });
+}
+
+if (import.meta.main && process.argv.includes('--colours')) {
+  const dir = join(import.meta.dirname, '../../../town/far');
+  let changed = 0;
+  for (const f of readdirSync(dir).filter((n) => /^f.*\.bin$/.test(n))) {
+    const was = readFileSync(join(dir, f)), b = recolourFar(new Uint8Array(was));
+    if (!was.equals(b)) { writeFileSync(join(dir, f), b); changed++; }
+  }
+  console.log(`far: ${changed} blocks in new colours`);
+} else if (import.meta.main) {
   const root = join(import.meta.dirname, '../../..');
   const region: Region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8'));
   const grid = loadGrid(), f = frame(grid);
