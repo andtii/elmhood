@@ -1,0 +1,11 @@
+{
+  "title": "Folk sitter i tågen",
+  "text": "I Krösatågen, Pågatågen och Öresundstågen sitter det nu resenärer, som byts ut vid stationerna. Titta in, eller åk med.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 12,
+    "z": -20,
+    "yaw": 1.4
+  },
+  "kind": "life"
+}
