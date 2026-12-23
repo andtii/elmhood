@@ -63,13 +63,14 @@ export function bendAt(yaw: Float64Array, step: number, i: number, u: number, le
     return (1 - u) * curvature(yaw, step, i, lead) + u * curvature(yaw, step, i + 1, lead);
 }
 
-/** How it goes: at most `fast` (m/s), no faster than a bend lets it (`side` m/s² over 4 samples), speeding up and slowing down by
+/** How it goes: at most `fast` (m/s; by sample, when it goes faster in one part than in another), no faster than a bend lets it (`side` m/s² over 4 samples), speeding up and slowing down by
  *  `push` (m/s²). `calls`: it stands at each mark, and within `within` m of one goes at most `slow`. */
-export function paced(l: Loop, o: { fast: number; side: number; push: number; calls?: { slow: number; within: number } }): Loop {
+export function paced(l: Loop, o: { fast: number | ((i: number) => number); side: number; push: number; calls?: { slow: number; within: number } }): Loop {
     const { n, step, x, z, yaw, v, t } = l;
+    const { fast } = o, most = typeof fast === 'number' ? () => fast : fast;
     for (let i = 0; i <= n; i++) {
         const bend = Math.abs(curvature(yaw, step, i));
-        v[i] = Math.min(o.fast, Math.sqrt(o.side / Math.max(bend, 1e-6)));
+        v[i] = Math.min(most(i), Math.sqrt(o.side / Math.max(bend, 1e-6)));
     }
     if (o.calls) { const { slow, within } = o.calls; for (const c of [...l.marks, n]) for (let i = Math.max(0, c - within / step); i <= Math.min(n, c + within / step); i++) v[i] = i === c ? 0 : Math.min(v[i]!, slow); }
     for (let i = 1; i <= n; i++) v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! ** 2 + 2 * o.push * step));

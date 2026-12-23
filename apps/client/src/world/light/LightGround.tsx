@@ -3,6 +3,7 @@
 // own ground material (grass, field, forest floor, road by the land's colour; the season), with the
 // forest's trees. Drawn only, for now: nothing is solid out there yet. Streamed like the tiles
 // (stream/plan.ts), each cell made in the light worker; the far layer hides under them (MidLayer.tsx).
+import { atOnce } from '../shadersAhead.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
@@ -65,7 +66,8 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     const handles: number[] = [];
     const id = tileId(cell.tx, cell.ty), later = `light ${id} ${++serial}`;
     const box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
-    const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
+    // (nothing of nothing: a cell with bushes and no trunks has an empty mesh of them, which the physics refuses)
+    const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid && i.length) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
     let gone = false;
     const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, houses: cell.houses, dispose() {
         gone = true;
@@ -104,7 +106,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
-            const mat = terrainMaterial(tex, [], true);
+            const mat = atOnce(terrainMaterial(tex, [], true));
             const mesh = new Mesh(geo, mat);
             mesh.receiveShadow = true;
             mesh.name = `light ${cell.tx}_${cell.ty}`;

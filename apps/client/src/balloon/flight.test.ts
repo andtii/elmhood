@@ -5,26 +5,26 @@ import { toSwedish } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { TOWER } from '../../../../town/tiles/+2_-1/landmark.ts';
 import { placeTrees } from '../world/nature/placement.ts';
-import { balloonAt, EVERY, FIELD, flyingDay, flysToday, newBalloonFrame, nextDay, nextFlight, pretend, way, WAY_COUNT, wayOf } from './flight.ts';
+import { balloonAt, EVERY, FIELD, flyingDay, newBalloonFrame, flights, way, WAY_COUNT, wayOf } from './flight.ts';
 import { MOUTH, WIDE } from './plan.ts';
 
 const NO: (at: number) => boolean = () => false, DAY = 86_400_000;
 /** 10:00 in Älmhult on Saturday 2 January 2027 */
 const T0 = Date.UTC(2027, 0, 2, 9, 0, 0);
-afterEach(() => { pretend.min = null; });
+afterEach(() => { flights.pretend = null; });
 
 it('flies on the first Saturday of the month, every half hour from ten to eight', () => {
     const days = Array.from({ length: 365 }, (_, i) => Math.floor(Date.UTC(2027, 0, 1) / DAY) + i).filter(flyingDay);
     expect(days).toHaveLength(12);
     for (const d of days) { expect(new Date(d * DAY).getUTCDay()).toBe(6); expect(new Date(d * DAY).getUTCDate()).toBeLessThan(8); }
     const now = Date.UTC(2026, 11, 22, 5, 0, 0);
-    expect(nextFlight(now)).toBe(T0);
-    expect(nextFlight(T0)).toBe(T0 + EVERY * 60_000);
-    expect(nextFlight(T0 + 10.1 * 3_600_000)).toBe(Date.UTC(2027, 1, 6, 9, 0, 0));
-    expect([flysToday(now), flysToday(T0 + 3_600_000), flysToday(T0 + 11 * 3_600_000)]).toEqual([false, true, false]);
-    expect(new Date(toSwedish(nextDay(now))).toISOString().slice(0, 10)).toBe('2027-01-02');
+    expect(flights.next(now)).toBe(T0);
+    expect(flights.next(T0)).toBe(T0 + EVERY * 60_000);
+    expect(flights.next(T0 + 10.1 * 3_600_000)).toBe(Date.UTC(2027, 1, 6, 9, 0, 0));
+    expect([flights.today(now), flights.today(T0 + 3_600_000), flights.today(T0 + 11 * 3_600_000)]).toEqual([false, true, false]);
+    expect(new Date(toSwedish(flights.nextDay(now))).toISOString().slice(0, 10)).toBe('2027-01-02');
     // summer time: ten o'clock is ten o'clock
-    expect(new Date(toSwedish(nextFlight(Date.UTC(2027, 6, 1)))).toISOString()).toBe('2027-07-03T10:00:00.000Z');
+    expect(new Date(toSwedish(flights.next(Date.UTC(2027, 6, 1)))).toISOString()).toBe('2027-07-03T10:00:00.000Z');
 });
 
 it('lies packed on other days, and stands full with time to get on before each flight', () => {
@@ -43,15 +43,15 @@ it('lies packed on other days, and stands full with time to get on before each f
     const off = (t: number) => t === T0 + EVERY * 60_000;
     expect(at(T0 + EVERY * 60_000 + 5000, off)).toMatchObject({ fill: 0, standing: true, off: true });
     expect(at(T0 + 2 * EVERY * 60_000 + 5000, off).standing).toBe(false);
-    expect(nextFlight(T0 + 1000, off)).toBe(T0 + 2 * EVERY * 60_000);
+    expect(flights.next(T0 + 1000, off)).toBe(T0 + 2 * EVERY * 60_000);
 });
 
 it('flies any day with ?balloon, so many minutes on', () => {
-    pretend.min = 12;
+    flights.pretend = 12;
     const f = newBalloonFrame(), now = Date.UTC(2026, 11, 22, 5, 0, 0);
     balloonAt(now, NO, f);
     expect(f.standing).toBe(false);
-    expect(nextFlight(now)).toBe(now + 18 * 60_000);
+    expect(flights.next(now)).toBe(now + 18 * 60_000);
 });
 
 it('goes softly: no jump, slow up, softer down, and home again within the half hour', () => {

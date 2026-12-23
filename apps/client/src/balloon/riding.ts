@@ -11,11 +11,11 @@ import { DeckRide, type Deck } from '../vehicles/deck.ts';
 import type { Turn } from '../vehicles/rider.ts';
 import { CallOffs } from '../world/calledOff.ts';
 import { standAt } from '../world/terrain.ts';
-import { BEFORE, balloonAt, FIELD, FIRST, flysToday, LAST, LIMITS, newBalloonFrame, nextDay, nextFlight, pretend, way, wayOf, type BalloonFrame } from './flight.ts';
+import { BEFORE, balloonAt, FIELD, FIRST, LAST, LIMITS, newBalloonFrame, flights, way, wayOf, type BalloonFrame } from './flight.ts';
 import { atGate, OFF, ON, ROOM, SEATS, SOLID } from './plan.ts';
 
 const asked = new URLSearchParams(globalThis.location?.search ?? '').get('balloon');
-if (asked !== null) pretend.min = Number(asked) || 0;
+if (asked !== null) flights.pretend = Number(asked) || 0;
 
 /** How far off it is drawn (m); solid within this; the line about the next flight shows this near its field. */
 export const SEEN = 2600;
@@ -26,9 +26,9 @@ type Balloon = Deck<BalloonFrame>;
 export const balloon: Balloon = { key: KEY, f: newBalloonFrame(), frame: newBalloonFrame(), taken: new Set(), bodies: null };
 const ALL = [balloon], NONE: Balloon[] = [];
 
-const flights = new CallOffs(LIMITS, BEFORE);
+const offs = new CallOffs(LIMITS, BEFORE);
 /** What the flight at `at` (ms) is called off for ('': it flies). */
-export const calledOff = (at: number) => flights.why(at);
+export const calledOff = (at: number) => offs.why(at);
 /** Somebody who says they are aboard has seen it take off: then it flies here too. */
 const off = (at: number) => calledOff(at) !== '' && !(at <= serverNow() + BEFORE * 60_000 && at > serverNow() - 1_500_000 && deck.others(KEY) > 0);
 export const isOff = off;
@@ -58,10 +58,10 @@ export const dropBalloon = () => deck.drop(ALL);
 /** Is the player at the basket, or on its field? (Else the buses have the prompt.) */
 export const balloonNear = (b: PlayerBody): boolean => deck.near(b, 6) || (Math.hypot(b.curr.x - FIELD.x, b.curr.z - FIELD.z) < WAIT && Math.abs(b.curr.y - FIELD.y) < 3);
 
-const after = (ms: number) => { const at = nextFlight(ms, off); return Number.isNaN(at) ? 0 : at; };
+const after = (ms: number) => { const at = flights.next(ms, off); return Number.isNaN(at) ? 0 : at; };
 /** What whoever stands on the field is told. */
 export function waitLine(ms: number): string {
-    if (pretend.min === null && !flysToday(ms)) return `Nästa flygdag: ${longDate(nextDay(ms))}, ${HOURS}`;
+    if (flights.pretend === null && !flights.today(ms)) return `Nästa flygdag: ${longDate(flights.nextDay(ms))}, ${HOURS}`;
     const f = balloon.f, at = after(ms);
     if (f.off) return `Flyger inte ${hour(f.at)}: ${calledOff(f.at)}`;
     return at - ms < 12 * 3_600_000 ? `Nästa ballong lyfter ${hour(at)}` : `Nästa flygdag: ${longDate(at)}, ${HOURS}`;

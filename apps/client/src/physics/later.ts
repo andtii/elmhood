@@ -94,8 +94,7 @@ export class SolidLater {
         const j = this.next();
         if (!j) return false;
         this.jobs.splice(this.jobs.indexOf(j), 1);
-        this.made++;
-        j.run();
+        this.run(j);
         if (j.first) this.settle(j.key);
         return true;
     }
@@ -125,11 +124,17 @@ export class SolidLater {
         for (const done of w) done();
     }
 
+    /** Makes one. One that can't be made costs only itself: thrown out of here it would stop the queue for good, and all land after it stay soft. */
+    private run(j: Job) {
+        this.made++;
+        try { j.run(); } catch (e) { console.error(`solid ${j.key}:`, e); }
+    }
+
     private runWhere(pick: (j: Job) => boolean) {
         const now = this.jobs.filter(pick);
         if (!now.length) return;
         this.jobs = this.jobs.filter((j) => !now.includes(j));
-        for (const j of now) { this.made++; j.run(); }
+        for (const j of now) this.run(j);
         for (const j of now) if (j.first) this.settle(j.key);
     }
 

@@ -8,7 +8,8 @@
 // frame's share, instead of all together in the frame that first draws them.
 // The same with its pictures (a sign, a poster, a board): three.js sends one to the graphics card when it first draws with
 // it, and round a corner a dozen came in one frame. One whose picture was never sent waits a frame once this one has spent
-// PICTURES on sending: at least one goes a frame, and what has been drawn once is never left out for it.
+// PICTURES on sending: at least one goes a frame, and what has been drawn once is never left out for it. The ground doesn't
+// wait (`atOnce`): what lay there before it, farther off, is gone already, and for a frame there would be a hole down to the sky.
 import { Mesh, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 
 type Drawn = Object3D & { isInstancedMesh?: boolean; instanceColor?: unknown; geometry?: Mesh['geometry'] };
@@ -27,6 +28,8 @@ export const waits = { n: 0, beside: true, ready: 0, ask: 0, draw: 0, /** pictur
 
 /** A shader still not ready after this (ms) is drawn with all the same: better a stall than nothing. */
 const PATIENCE = 4000;
+/** Marks a material whose new picture never waits for a later frame: the ground's. */
+export const atOnce = <T extends Material>(m: T): T => { m.userData.atOnce = true; return m; };
 /** ms a frame for pictures sent the first time */
 const PICTURES = 6;
 /** In `known`, beside the kinds: its pictures are on the graphics card. */
@@ -104,7 +107,7 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
                 const bits = known.get(material) ?? 0;
                 if (!(bits & SENT) && (sc as unknown) === scene && ahead.on && !gl.getRenderTarget()) {
                     picture = unsent(material);
-                    if (picture && sending >= PICTURES) { waits.pictures++; return; }
+                    if (picture && sending >= PICTURES && !material.userData.atOnce) { waits.pictures++; return; }
                     if (!picture) known.set(material, bits | SENT);
                 }
             }

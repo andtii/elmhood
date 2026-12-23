@@ -1,4 +1,5 @@
 // Turns generated tile data into three.js objects + physics trimeshes.
+import { atOnce } from './shadersAhead.ts';
 import { tileLoose } from '../physics/props/outOfTheWay.ts';
 import { topProps } from './ground/tops.ts';
 import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
@@ -139,7 +140,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
             tex.flipY = true;
             // trenches / underpasses cut holes in the terrain, in the triangles they reach
             const shore = shoreOfTile(t.id);
-            const tm = [terrainMaterial(tex, [], !!shore), ...(work.cuts.length ? [terrainMaterial(tex, work.cuts, !!shore)] : [])];
+            const tm = [atOnce(terrainMaterial(tex, [], !!shore)), ...(work.cuts.length ? [atOnce(terrainMaterial(tex, work.cuts, !!shore))] : [])];
             disposables.push(...tm, tex);
             const ground = mesh(work.terrain, tm, 'terrain', false)!.geometry, all = ground.index!.count;
             if (shore) ground.setAttribute('aShore', new BufferAttribute(shoreAt(ground.getAttribute('position').array as Float32Array, t.terrain[0]!, shore), 2));

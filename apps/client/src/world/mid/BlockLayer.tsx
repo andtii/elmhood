@@ -20,6 +20,7 @@ import { inSlots } from '../slots.ts';
 import { letGo } from '../letGo.ts';
 import { drawInView } from '../inView.ts';
 import { onRedraw } from '../redraw.ts';
+import { atOnce } from '../shadersAhead.ts';
 import { LEAF_ROOM, type MidMesh, type MidOptions } from './mesh.ts';
 import { makeMid } from './midWorker.ts';
 
@@ -181,7 +182,7 @@ export function blockLayer(spec: BlockLayerSpec) {
                     spec.hidden(w.bx, w.by, hide.value);
                     const tex = w.picture ? new Texture(w.picture) : null;
                     if (tex) { tex.flipY = false; tex.colorSpace = SRGBColorSpace; tex.minFilter = LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; }
-                    const gm = new MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x7f9355 });
+                    const gm = atOnce(new MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x7f9355 }));
                     const sm = new MeshLambertMaterial({ vertexColors: true });
                     hiding(gm, hide, false); hiding(sm, hide, true);
                     const gg = geometryOf(w.ground), sg = geometryOf(w.solids);
