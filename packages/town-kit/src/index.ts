@@ -20,6 +20,7 @@ export * from './trampolines.ts';
 export * from './disc-baskets.ts';
 export * from './parts/index.ts';
 export * from './wings.ts';
+export * from './hall-roof.ts';
 export * from './yard.ts';
 export * from './roofs.ts';
 export * from './house-look.ts';

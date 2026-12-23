@@ -13,7 +13,7 @@
 //   u8[(n−1)²] forest                           share of each grid cell under forest, 0..255
 //   u32 count, f32[count·8] buildings, u8[count·4] looks
 //      building: cx, cz, angle, len, wid, base, height, roof height
-//      look: roof shape (0 flat, 1 gabled, 2 hipped) + 4 · the roof's colour (0: any; else ROOF_TINTS[k - 1]), wall r, g, b
+//      look: roof shape (0 flat, 1 gabled, 2 hipped) + 4 · the roof's colour (0: any; else ROOF_TINTS[k - 1]) + 64 (one more box of the building before it), wall r, g, b
 //   u32 bytes, PNG                              the ground's colours, north up, west left
 
 export const MID = 1000;          // a block's side (m): 4 x 4 tiles
@@ -30,7 +30,7 @@ export function roofTint(r: number, g: number, b: number): number {
     return ROOF_TINTS.reduce((best, t, k) => (far(t) < far(ROOF_TINTS[best]!) ? k : best), 0) + 1;
 }
 
-export type MidBuilding = { /** the roof's colour: ROOF_TINTS[tint - 1] */ tint?: number;  cx: number; cz: number; angle: number; len: number; wid: number; base: number; height: number; roofH: number; roof: number; rgb: [number, number, number] };
+export type MidBuilding = { /** one more box of the building before it: it lies in that one's sub-cell, and begins at its base and not a little under */ more?: boolean;  /** the roof's colour: ROOF_TINTS[tint - 1] */ tint?: number;  cx: number; cz: number; angle: number; len: number; wid: number; base: number; height: number; roofH: number; roof: number; rgb: [number, number, number] };
 export type MidBlock = {
     bx: number; by: number; n: number;
     /** the block's side (m), and how many sub-cells along it (mid: 4 tiles; far: 5 of 1 km) */
@@ -73,7 +73,7 @@ export function encodeMid(b: MidBlock): Uint8Array {
     out.set(b.forest, o); o += (n - 1) * (n - 1);
     v.setUint32(o, nb, true); o += 4;
     for (const k of b.buildings) for (const f of [k.cx, k.cz, k.angle, k.len, k.wid, k.base, k.height, k.roofH]) { v.setFloat32(o, f, true); o += 4; }
-    for (const k of b.buildings) { out[o++] = k.roof + 4 * (k.tint ?? 0); out[o++] = k.rgb[0]; out[o++] = k.rgb[1]; out[o++] = k.rgb[2]; }
+    for (const k of b.buildings) { out[o++] = k.roof + 4 * (k.tint ?? 0) + (k.more ? 64 : 0); out[o++] = k.rgb[0]; out[o++] = k.rgb[1]; out[o++] = k.rgb[2]; }
     v.setUint32(o, b.png.length, true); o += 4;
     out.set(b.png, o);
     return out;
@@ -95,7 +95,7 @@ export function decodeMid(bytes: Uint8Array): MidBlock {
     const f0 = o, l0 = o + nb * 32;
     for (let k = 0; k < nb; k++) {
         const f = (j: number) => v.getFloat32(f0 + k * 32 + j * 4, true), l = l0 + k * 4;
-        buildings.push({ cx: f(0), cz: f(1), angle: f(2), len: f(3), wid: f(4), base: f(5), height: f(6), roofH: f(7), roof: bytes[l]! & 3, ...(bytes[l]! > 3 ? { tint: bytes[l]! >> 2 } : {}), rgb: [bytes[l + 1]!, bytes[l + 2]!, bytes[l + 3]!] });
+        buildings.push({ cx: f(0), cz: f(1), angle: f(2), len: f(3), wid: f(4), base: f(5), height: f(6), roofH: f(7), roof: bytes[l]! & 3, ...(bytes[l]! & 60 ? { tint: (bytes[l]! & 60) >> 2 } : {}), ...(bytes[l]! & 64 ? { more: true } : {}), rgb: [bytes[l + 1]!, bytes[l + 2]!, bytes[l + 3]!] });
     }
     o = l0 + nb * 4;
     const len = v.getUint32(o, true); o += 4;

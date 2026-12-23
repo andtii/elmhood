@@ -1492,7 +1492,7 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
 |---|---|---|---|
 | Full tiles (250 m) | everything, colliders, people | `town/tiles/<id>/` | within 300 / 360 / 450 m (phone / iPad / desktop), at most `TILE_CAP` |
 | Light ground (250 m) | between the towns: the ground at 5 m (the tiles' step) with its land's colours at 10 m, forest trees, the line's track (ballast, sleepers, rails, masts, wires); solid and walkable (ground, trunks, the track's bed) | the far block it lies in and the line (`town/line.gen.json`), in a worker (`world/light/lightWork.ts`, pure, tested) | where there is no full tile, in the same radius as full tiles |
-| Mid blocks (1 km) | ground with its colours, canopy, every building as a box | the tiles, at build time (`tools/scripts/midblocks.ts`); nothing committed | to 700 / 800 / 900 m |
+| Mid blocks (1 km) | ground with its colours, canopy, every building as a box or a few: its own outline, height, higher part and colours, as dark as its windows make it | the tiles, at build time (`tools/scripts/midblocks.ts`, `midShapes.ts`: whatever changes a building's shape near goes there too); nothing committed | to 700 / 800 / 900 m |
 | Far blocks (5 km) | the same, coarser; big buildings only where the town has tiles | OpenStreetMap and Lantmäteriet's ground model (`tools/pipeline/src/build-far.ts`), committed in `town/far/` | to the end of the view, `VIEW` in `config.ts`: 2 / 2.5 / 4 km |
 
 | What | Where |

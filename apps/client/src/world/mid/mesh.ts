@@ -155,15 +155,17 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
     }
     // buildings: a box on the oriented rectangle, a flat, gabled or hipped roof
     const ox = b.bx * b.size, oz = -(b.by + 1) * b.size;
+    let last = 0;
     for (const k of b.buildings) {
+        if (!k.more) last = subAt(b, k.cx - ox, k.cz - oz);
         if (o.minArea && k.len * k.wid < o.minArea) continue;
-        const cx = k.cx - ox, cz = k.cz - oz, sub = subAt(b, cx, cz);
+        const cx = k.cx - ox, cz = k.cz - oz, sub = last;
         if (!has(sub)) continue;
         const ca = Math.cos(k.angle), sa = Math.sin(k.angle), hl = k.len / 2, hw = k.wid / 2;
         // corners round the rectangle: along the length (ca, sa), across (−sa, ca)
         const corner = (u: number, w: number): [number, number] => [cx + ca * u - sa * w, cz + sa * u + ca * w];
         const cs = [corner(-hl, -hw), corner(hl, -hw), corner(hl, hw), corner(-hl, hw)];
-        const y0 = k.base - 0.5, y1 = k.base + k.height, [r, g, bl] = k.rgb.map((c) => (c / 255) ** 2.2) as [number, number, number];
+        const y0 = k.more ? k.base : k.base - 0.5, y1 = k.base + k.height, [r, g, bl] = k.rgb.map((c) => (c / 255) ** 2.2) as [number, number, number];
         const shade = [0.95, 0.8, 0.95, 0.8];
         for (let e = 0; e < 4; e++) {
             const p = cs[e]!, q = cs[(e + 1) % 4]!;
@@ -174,7 +176,7 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
         const t = noise(k.cx, k.cz), roof: [number, number, number] = k.tint ? ROOF_TINTS[k.tint - 1]!.map((c) => (c / 255) ** 2.2) as [number, number, number] : t < 0.45 ? [0.04, 0.04, 0.045] : t < 0.8 ? [0.2, 0.05, 0.035] : [0.09, 0.1, 0.11];
         const top = cs.map(([x, z]) => out.v(x, y1, z, sub));
         if (k.roof === 0 || k.roofH <= 0) {
-            out.rgb(...(k.roof === 0 ? [0.12, 0.12, 0.12] as [number, number, number] : roof), 4);
+            out.rgb(...(k.roof === 0 && !k.tint ? [0.12, 0.12, 0.12] as [number, number, number] : roof), 4);
             out.quad(top[0]!, top[3]!, top[2]!, top[1]!);
             continue;
         }

@@ -1,7 +1,7 @@
 // The mid layer (apps/client/src/world/mid/): every 1 km block of town as it looks from 0.4..1.5 km
 // away, made from the pipeline's own tiles (town/tiles/*/tile.gen.json): the ground at 25 m with
 // its colours as a small picture, the forest's share of each 25 m cell (for a canopy), and every
-// building as a box on its oriented rectangle with a flat, gabled or hipped roof.
+// building as a box or a few with a flat, gabled or hipped roof (midShapes.ts).
 //
 // Deterministic: the same tiles give the same bytes. The client build (vite.config.ts, `midBlocks`)
 // writes them into the bundle under mid/, and `pnpm dev` makes each on first request; nothing is
@@ -17,8 +17,9 @@ import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { buildingsAsLoaded } from '../../apps/client/src/world/asLoaded.ts';
 import { fairwaysNear, isMown } from '../../apps/client/src/world/mown.ts';
 import { knownOf, withGround } from './loadedTiles.ts';
-import { GROUND, coloursOf, homesIn, meanOpen, openColour, openShare, type GenTile, type OpenKind } from '../../packages/town-kit/src/index.ts';
-import { MID, MID_N, encodeMid, midCorner, midId, roofTint, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
+import { midShapes } from './midShapes.ts';
+import { GROUND, homesIn, meanOpen, openColour, openShare, type GenTile, type OpenKind } from '../../packages/town-kit/src/index.ts';
+import { MID, MID_N, encodeMid, midCorner, midId, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
 /** The parts of a tile.gen.json a block needs. */
@@ -29,8 +30,8 @@ export type MidTile = MapTile & {
         id: string; kind?: string; base: number; height: number;
         roof?: { shape?: string; height?: number };
         obb?: { cx: number; cz: number; angle: number; len: number; wid: number };
-        /** a tile's own building as it is drawn near: its walls (`height` then goes to the eaves) and its roof (ROOF_TINTS) */
-        seen?: { rgb: [number, number, number]; tint: number };
+        /** a tile's own building as it is drawn near, in boxes (midShapes.ts) */
+        far?: MidBuilding[];
     })[];
 };
 
@@ -103,13 +104,13 @@ export function wallRgb(kind: string | undefined, id: string): [number, number, 
 
 const ROOF: Record<string, number> = { gabled: 1, hipped: 2, mansard: 2, gambrel: 1, pyramidal: 2, half_hipped: 2, saltbox: 1 };
 
-/** A building as the mid layer draws it, or null when it is too small to see from afar. */
+/** A building nobody has loaded a tile of (the far blocks'), or null when it is too small to see from afar. */
 export function midBuilding(b: MidTile['buildings'][0]): MidBuilding | null {
     const o = b.obb;
     if (!o || o.len * o.wid < 12 || !(b.height > 0)) return null;
     const roof = ROOF[b.roof?.shape ?? ''] ?? 0;
     const roofH = roof ? Math.min(b.roof?.height || o.wid * 0.35, o.wid * 0.6) : 0;
-    return { cx: o.cx, cz: o.cz, angle: o.angle, len: o.len, wid: o.wid, base: b.base, height: b.seen ? b.height : Math.max(b.height - roofH, 2), roofH, roof, rgb: b.seen?.rgb ?? wallRgb(b.kind, b.id), ...(b.seen ? { tint: b.seen.tint } : {}) };
+    return { cx: o.cx, cz: o.cz, angle: o.angle, len: o.len, wid: o.wid, base: b.base, height: Math.max(b.height - roofH, 2), roofH, roof, rgb: wallRgb(b.kind, b.id) };
 }
 
 /** One block's bytes from the tiles in it (any others are ignored), or null when it has none. */
@@ -148,7 +149,7 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
         forest[j * (n - 1) + i] = Math.round((f / (per * per)) * 255);
     }
     const buildings: MidBuilding[] = [];
-    for (const t of tiles) for (const b of t.buildings) { const m = midBuilding(b); if (m) buildings.push(m); }
+    for (const t of tiles) for (const b of t.buildings) { if (b.far) { buildings.push(...b.far); continue; } const m = midBuilding(b); if (m) buildings.push(m); }
     return encodeMid({ bx, by, n, size: MID, subs: 4, cells, heights, forest, buildings, png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, TOWN_PALETTE)) });
 }
 
@@ -164,11 +165,7 @@ export function midIds(tileIds: string[]): string[] {
 
 /** A tile's buildings as the client draws them near (world/asLoaded.ts): the same houses in the same colours. */
 function asDrawn(root: string, t: MidTile): MidTile {
-    const bytes = (c: { getHex(): number }) => { const h = c.getHex(); return [h >> 16, (h >> 8) & 255, h & 255] as [number, number, number]; };
-    return { ...t, buildings: buildingsAsLoaded(withGround(root, t as unknown as GenTile), knownOf(root, t)).map((b) => {
-        const { wall, roof } = coloursOf(b);
-        return { ...b, seen: { rgb: bytes(wall), tint: roofTint(...bytes(roof)) } } as unknown as MidTile['buildings'][0];
-    }) };
+    return { ...t, buildings: buildingsAsLoaded(withGround(root, t as unknown as GenTile), knownOf(root, t)).map((b) => ({ ...b, far: midShapes(b) }) as unknown as MidTile['buildings'][0]) };
 }
 
 /** Reads the tiles of one block from `root`/town/tiles. */
