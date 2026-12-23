@@ -69,9 +69,9 @@ export default look({
             p.add(new T.CylinderGeometry(0.303, 0.245, 0.064, 36), red, [0, -0.038, 0]);
             p.add(new T.CylinderGeometry(0.298, 0.3, 0.012, 36), ink, [0, -0.004, 0]);
             p.add(new T.TorusGeometry(0.3, 0.009, 6, 32), '#a4bfd4', [0, 0, 0], undefined, [Math.PI / 2, 0, 0]);
-            p.stick(ink, [0, -0.033, -0.23], [-0.13, 0.15, -0.79], 0.044);
-            p.oval(mint, [-0.13, 0.15, -0.79], [0.14, 0.13, 0.17], undefined, 1);
-            p.oval(mint, [-0.04, 0.205, -0.73], [0.087, 0.073, 0.072]);
+            p.stick(ink, [0, -0.033, -0.23], [-0.13, 0.15, -0.65], 0.044);
+            p.oval(mint, [-0.13, 0.15, -0.65], [0.14, 0.13, 0.17], undefined, 1);
+            p.oval(mint, [-0.04, 0.205, -0.59], [0.087, 0.073, 0.072]);
         });
         const cake = k.part((p) => {
             p.add(new T.CylinderGeometry(0.234, 0.234, 0.024, 40), '#ffce67', [0, 0, 0]);
@@ -110,7 +110,7 @@ export default look({
         m.block('#ad602f', at(-1.64, 2.1, 0.605), [0.61, 0.051, 0.144]);
         k.sign(-1.64, 1.956, 0.13, 0.54, 0.25, 'Mjöl', { bg: '#186a69', fg: cream });
         m.block('#8caca3', at(-1.58, 1.317, -0.014), [0.883, 0.159, 0.53]);
-        for (const x of [-1.858, -1.58, -1.302]) for (const y of [1.19, 1.442]) {
+        for (const x of [-1.858, -1.58, -1.302]) for (const y of [1.19, 1.445]) {
             m.oval(y > 1.2 ? '#f2b27a' : cream, at(x, y, 0.131), [0.114, 0.16, 0.114], undefined, 1);
         }
 
@@ -119,7 +119,7 @@ export default look({
         m.add(new T.TorusGeometry(0.236, 0.034, 6, 24), ink, at(1.873, 5.11, 0.415));
         m.add(new T.CylinderGeometry(0.17, 0.21, 0.044, 18), cream, at(1.873, 5.11, 0.413));
         m.oval(ink, at(1.873, 5.11, 0.467), [0.064, 0.041, 0.064]);
-        m.stick(red, at(1.898, 4.9, 0.183), at(1.956, 4.665, 0.434), 0.079);
+        m.stick(red, at(1.898, 4.9, 0.183), at(1.956, 4.665, 0.436), 0.079);
         let lastWhistle = -1;
         k.each(({ t, calm }) => {
             const cycle = Math.floor(t / 19);
@@ -215,6 +215,7 @@ export default look({
             }
         });
         k.when('flip:end', () => { k.sound.hiss(0.32, 0.28, 1800, 2); k.sound.tone(470, 0.52, 0.17, 'sine', 0, 2.4); });
+        const grip = new T.Vector3(), axis = new T.Vector3(0, 0, 1);
         let splat = false;
         k.when('land', (e) => {
             if (e.id !== 'stack' || splat || e.v < 5) return;
