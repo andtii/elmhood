@@ -116,6 +116,7 @@ export { Linbana } from './paradis/Linbana.tsx';
 export { SelfieCamera, SelfieHud } from './selfie/Selfie.tsx';
 export { Boat } from './boat/Boat.tsx';
 export { Balloon } from './balloon/Balloon.tsx';
+export { Field } from './airplane/Field.tsx';
 export { SwimHud } from './swim/SwimHud.tsx';
 export { MoosePark } from './wildlife/MoosePark.tsx';
 export { TameHud } from './wildlife/TameHud.tsx';

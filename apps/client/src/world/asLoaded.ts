@@ -1,7 +1,7 @@
 // A tile as the game has it: its data (tile.gen.json) with what was seen of its houses, streets and paths. The page does it as a
 // tile loads (tileIndex.ts), and whatever looks at the town without a page (tools/scripts: the audit, the mid blocks, the ways over
 // the tiles' edges) does the same. Its lakes, clearings and benches come beside it. Pure.
-import { isMown } from './mown.ts';
+import { isMown, stripsIn } from './mown.ts';
 import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf, type Line } from '../../../../packages/protocol/src/pavements.ts';
@@ -65,5 +65,5 @@ export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
     const more = done.buildings.filter((b) => isBeside(b.id)), trees = more.length ? done.trees.filter(([x, z]) => !more.some((b) => Math.abs(b.obb.cx - x) < 20 && Math.abs(b.obb.cz - z) < 20 && outsideDist(b.footprint, x, z) < TRUNK)) : done.trees;
     // (nor one of the map's in a path) and the works' yards on what is left (worksLand.ts)
     const all = withLand(lotWays({ ...done, trees: offPaths(trees, done.roads, DRIVE, done.props) }, DRIVE, k.streets), k.land);
-    return { ...all, areas: all.areas.map((a) => (a.kind === 'grass' && isMown(a.id) ? { ...a, mown: true as const } : a)) };
+    return { ...all, areas: [...all.areas.map((a) => (a.kind === 'grass' && isMown(a.id) ? { ...a, mown: true as const } : a)), ...stripsIn(all.bounds)] };
 }
