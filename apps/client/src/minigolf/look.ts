@@ -75,6 +75,8 @@ export type Kit = {
     deck(id: string): T.Group;
     /** a model along a ride's own way: `s` 0..1 of it, where and which way (a wagon under the ball) */
     along(ride: string, s: number, way?: number): { at: V; way: V };
+    /** a ride's own way every `gap` metres: the ball's middle there, across it and up from it (turned with a loop), to stripe a track or set lamps along it */
+    frames(ride: string, gap: number, way?: number): { p: T.Vector3; a: T.Vector3; u: T.Vector3 }[];
     /** A railway through `line` (smoothed as a ride's way is), for what is no ride of the ball's (the train's way home) or wants another gauge:
      *  `gauge` between the rails (0.06), their top `top` over the line (0.0085; below 0: under it). Gives where one is `s` (0..1) of the way along, as `along`. */
     track(line: P3[], o?: { colour?: string; colour2?: string; gauge?: number; top?: number }): (s: number) => { at: V; way: V };
@@ -238,6 +240,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             return onWay(R.rides.find((r) => r.r.id === id)!.ways[way]!, s);
         },
         track(line, o = {}) { const w = smooth(line); rails(w, { colour: o.colour ?? l.colours.accent, colour2: o.colour2 ?? l.colours.top, gauge: o.gauge, top: o.top }, true); return (s) => onWay(w, s); },
+        frames: (id, gap, way = 0) => framesOf(R.rides.find((q) => q.r.id === id)!.ways[way]!, gap),
         carried(id, since, way = 0) {
             const r = R.rides.find((q) => q.r.id === id)!;
             return Math.min(1, carriedFar(r.r.carry!, since) / r.ways[way]!.len);
