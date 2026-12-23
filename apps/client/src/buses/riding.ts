@@ -24,7 +24,6 @@ import { frameAt, newFrame } from './frame.ts';
 import { endsInTown, nextCall, wayEnd } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
 import { pastBorder } from '../world/border.ts';
-import { sittersOf } from './interior.ts';
 
 /** The local player's ride: the bus (its run's key), the seat (-1: standing), stop pressed. */
 export const ride = Object.assign(new Rider(), { asked: false });
@@ -33,7 +32,8 @@ rides({
     next: (key) => { const next = liveBuses.get(key)?.next ?? ''; return next && ride.asked ? `${next} · stannar` : next; },
 });
 
-type Solid = { v: BusView; bodies: BusBodies; f: BusFrame; taken: Set<number> };
+type Solid = { v: BusView; bodies: BusBodies; f: BusFrame; taken: Set<number>;
+    /** the passengers `taken` was last told of */ sitting: readonly number[] };
 /** The buses that are solid now (those with an inside), and where each is this tick. */
 const solid = new Map<string, Solid>();
 /** Solid within this of the player (m from the bus's middle). */
@@ -59,8 +59,13 @@ export function busBodiesTick(R: typeof RAPIER, world: RAPIER.World, dt: number,
         if (!frameAt(p, v.run, t, f)) continue;
         if (!s) {
             if (Math.hypot(f.x - px, f.z - pz) > SOLID) continue;
-            s = { v, bodies: new BusBodies(R, world, v.model.spec, v.inside.plan, f), f, taken: new Set(sittersOf(v.inside.plan, v.seed)) };
+            s = { v, bodies: new BusBodies(R, world, v.model.spec, v.inside.plan, f), f, taken: new Set(), sitting: [] };
             solid.set(v.key, s);
+        }
+        if (s.sitting !== v.inside.sitting) {
+            for (const i of s.sitting) s.taken.delete(i);
+            for (const i of s.sitting = v.inside.sitting) s.taken.add(i);
+            if (ride.key === v.key && ride.seat >= 0) s.taken.add(ride.seat);
         }
         s.bodies.update(f, v.open, dt, clock.snapped);
     }
