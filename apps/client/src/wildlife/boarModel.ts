@@ -6,7 +6,7 @@
 // the shoulder.
 import { BufferGeometry, Color, MeshStandardMaterial } from 'three';
 import { painted } from '../world/painted.ts';
-import { body, ell, growing, melted, taper } from './shapes.ts';
+import { body, ell, growing, melted, taper, thighs } from './shapes.ts';
 import type { Rig } from './Animals.tsx';
 
 const LEG = 0.42;
@@ -33,6 +33,7 @@ export function boarBody(): BufferGeometry {
             [0.23, 0.29, 0.28, 0, 0.6, -0.2, COAT, 14, 10],     // high shoulders
             [0.18, 0.21, 0.22, 0, 0.53, 0.32, COAT],            // slim haunch
             [0.16, 0.1, 0.42, 0, 0.4, -0.02, BELLY],            // belly
+            ...thighs(BOAR_RIG.legs, [0.088, 0.16, 0.12], 0.05, COAT),
         ], 0.05),
         ell(0.055, 0.09, 0.25, 0, 0.835, -0.2, CREST, 8, 6),   // bristly crest, high over the shoulders
         ell(0.05, 0.07, 0.27, 0, 0.745, 0.12, CREST, 8, 6),    // and on down the back
@@ -69,8 +70,8 @@ export function boarHead(): BufferGeometry {
 /** One leg hanging from its hip at the origin to the trotter at y = -LEG. */
 export function boarLeg(): BufferGeometry {
     return body([
-        painted(taper(0.075, 0.04, LEG * 0.5, 8), COAT),
-        painted(taper(0.035, 0.028, LEG * 0.5, 8).translate(0, -LEG * 0.5, 0), COAT),
+        painted(taper(0.075, 0.04, LEG * 0.5, 8, true), COAT),
+        painted(taper(0.039, 0.028, LEG * 0.5, 8, true).translate(0, -LEG * 0.5, 0), COAT),
         painted(taper(0.03, 0.03, 0.05, 6).translate(0, -LEG + 0.05, 0), BLACK), // trotter
     ]);
 }

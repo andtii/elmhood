@@ -6,7 +6,7 @@
 // Standing on y = 0, facing -z, about 1.8 m at the shoulder.
 import { BufferGeometry, Color, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { painted } from '../world/painted.ts';
-import { body, ell, growing, melted, taper } from './shapes.ts';
+import { body, ell, growing, melted, taper, thighs } from './shapes.ts';
 import type { Rig } from './Animals.tsx';
 
 const LEG = 1.08;
@@ -32,6 +32,7 @@ export function mooseBody(): BufferGeometry {
             [0.27, 0.3, 0.38, 0, 1.78, -0.4, DARK, 12, 8],      // the hump over the shoulders
             [0.31, 0.36, 0.34, 0, 1.4, 0.6, COAT],              // haunch, lower than the shoulders
             [0.26, 0.16, 0.7, 0, 1.08, 0.0, DARK],              // belly
+            ...thighs(MOOSE_RIG.legs, [0.15, 0.34, 0.21], 0.12, COAT),
         ], 0.08),
         ell(0.06, 0.08, 0.06, 0, 1.5, 0.93, DARK, 6, 4),       // stub of a tail
     ]);
@@ -71,8 +72,8 @@ export function mooseHead(): BufferGeometry {
 /** One long leg hanging from its hip at the origin to the hoof at y = -LEG. */
 export function mooseLeg(): BufferGeometry {
     return body([
-        painted(taper(0.12, 0.06, LEG * 0.35, 8), COAT),                          // dark upper leg
-        painted(taper(0.055, 0.04, LEG * 0.6, 8).translate(0, -LEG * 0.35, 0), LEGS),
+        painted(taper(0.12, 0.06, LEG * 0.35, 8, true), COAT),                          // dark upper leg
+        painted(taper(0.058, 0.04, LEG * 0.6, 8, true).translate(0, -LEG * 0.35, 0), LEGS),
         painted(taper(0.05, 0.055, 0.08, 6).translate(0, -LEG + 0.08, 0), BLACK), // hoof
     ]);
 }
