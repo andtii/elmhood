@@ -18,7 +18,7 @@ import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
-import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
+import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
 import { ground, rainfall, shelter, shelterY, thickFog } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
@@ -58,9 +58,6 @@ function shelterHere(): boolean {
     shelterY.set(r.y0, r.y1, r.hu, r.hv);
     return inBox(r, me.position.x, me.position.y, me.position.z) || !!dryRide();
 }
-
-/** How far one goes in thick fog for it to take all but a third of the light, of the haze's end. */
-const FOG_REACH = 0.48;
 
 export const Sky = component((ctx) => {
     const three = useThree();
@@ -158,7 +155,8 @@ export const Sky = component((ctx) => {
         const indoors = shelterHere();
         // (none of it in a room, a bus or a train: the haze there is what one sees through the windows)
         outside = Math.max(0, Math.min(1, outside + (indoors ? -dt : dt) * 2));
-        thickFog.set(outside * smooth(e.fog, 0.2, 0.6), fog.near, fog.far, 1 / (fog.far * FOG_REACH));
+        const veil = veilOf(e.fog, e.rain, fog.far);
+        thickFog.set(outside * veil.share, fog.near, fog.far, veil.per);
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
