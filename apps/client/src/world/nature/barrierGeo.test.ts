@@ -1,7 +1,7 @@
 // Fences along gardens as they were seen (barrierGeo.ts): iron bars, what they stand on and between.
 import { describe, expect, it } from 'vitest';
 import { Ray, Vector3 } from 'three';
-import { BARS_GAP, BARS_U, NET_GAP, NET_U, PICKETS_GAP, PICKETS_U, addBarriers, type Barrier } from './barrierGeo.ts';
+import { BARS_GAP, BOARD, BOARDS_U, BARS_U, NET_GAP, NET_U, PICKETS_GAP, PICKETS_U, WOOD_U, addBarriers, type Barrier } from './barrierGeo.ts';
 import { Geo } from './geo.ts';
 
 const flat = { step: 5, n: 11, origin: [-10, -10] as [number, number], heights: Array.from({ length: 121 }, () => 2) };
@@ -21,7 +21,9 @@ describe('an iron fence', () => {
         // (nothing else is taken for bars)
         expect(Math.max(...rest.map((p) => p.u))).toBeLessThan(BARS_U - 0.5);
         expect(g.idx.length).toBeLessThan(made({ type: 'boards' }).g.idx.length);
-        expect(made({ type: 'boards' }).bars).toHaveLength(0);
+        // (nor is a board, and all timber says it is)
+        for (const p of made({ type: 'boards' }).bars) expect(p.u).toBeGreaterThanOrEqual(BOARDS_U);
+        expect(Math.max(...made({ type: 'boards' }).rest.map((p) => p.u))).toBeLessThan(BARS_U - 0.5);
     });
     it('stands on its wall, as high together as was seen, and is solid from the ground', () => {
         const { bars, at, col } = made({ type: 'iron', on: { wall: 0.4 } });
@@ -43,14 +45,22 @@ describe('a wooden fence', () => {
     it('is panes for the material to cut into pickets, one before the rails on each side', () => {
         const { bars, at, g } = made({});
         expect(bars).toHaveLength(4 * 8);
-        for (const p of bars) { expect(p.u).toBeGreaterThanOrEqual(PICKETS_U); expect(p.u).toBeLessThan(PICKETS_U + 4); expect(Math.abs(p.z)).toBeCloseTo(0.03, 6); expect(Math.abs((p.u - PICKETS_U) / PICKETS_GAP - Math.round((p.u - PICKETS_U) / PICKETS_GAP))).toBeLessThan(1e-6); }
+        for (const p of bars) { expect(p.u).toBeGreaterThanOrEqual(PICKETS_U); expect(p.u).toBeLessThan(BOARDS_U - 0.5); expect(Math.abs(p.z)).toBeCloseTo(0.03, 6); expect(Math.abs((p.u - PICKETS_U) / PICKETS_GAP - Math.round((p.u - PICKETS_U) / PICKETS_GAP))).toBeLessThan(1e-6); }
         // (iron bars end long before they begin; the rails lie between the two panes)
         expect(BARS_U + 4).toBeLessThan(PICKETS_U);
         expect(at.filter((p) => p.u < BARS_U && Math.abs(p.z) < 0.03).length).toBeGreaterThan(0);
         expect(g.idx.length).toBeLessThan(made({ type: 'boards' }).g.idx.length);
     });
+    it('says of its posts and rails that they are timber, no wider than they are, but not of iron ones', () => {
+        for (const p of made({ type: 'rails' }).at) { expect(p.u).toBeGreaterThanOrEqual(WOOD_U); expect(p.u).toBeLessThanOrEqual(WOOD_U + 0.15); }
+        for (const p of made({ type: 'iron' }).rest) expect(p.u).toBe(0);
+    });
     it('is closed when it is said to be, and when it is high; as solid as before', () => {
-        for (const o of [{ type: 'boards' }, { h: 1.8 }]) expect(made(o).bars).toHaveLength(0);
+        for (const o of [{ type: 'boards' }, { h: 1.8 }]) {
+            const { bars } = made(o);
+            expect(bars).toHaveLength(4 * 8);
+            for (const p of bars) { expect(p.u).toBeGreaterThanOrEqual(BOARDS_U); expect(Math.abs((p.u - BOARDS_U) / BOARD - Math.round((p.u - BOARDS_U) / BOARD))).toBeLessThan(1e-6); }
+        }
         expect(made({}).col).toEqual(made({ type: 'boards' }).col);
     });
 });
