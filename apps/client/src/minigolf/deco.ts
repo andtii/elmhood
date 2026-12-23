@@ -35,22 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    bridge(m, f, h) {
-        // the road under the bridge with toy cars, the bridge's railings
-        for (const [x0, x1] of [[-2.3, -0.55], [0.55, 2.3]]) {
-            box(m, f, x0, x1, 3.25, 3.95, -0.1, -0.02, c('#5a5c60'));
-            for (let x = x0 + 0.1; x < x1 - 0.2; x += 0.45) box(m, f, x, x + 0.22, 3.59, 3.61, -0.02, -0.015, WHITE);
-        }
-        for (const [x, y, col] of [[-1.4, 3.45, RED], [1.2, 3.75, BLUE], [1.9, 3.45, YELLOW]] as const) {
-            box(m, f, x - 0.18, x + 0.18, y - 0.08, y + 0.08, 0.0, 0.08, col);
-            box(m, f, x - 0.1, x + 0.08, y - 0.07, y + 0.07, 0.08, 0.14, c('#9fc4dd'));
-        }
-        for (const s of [-1, 1]) for (let y = 2.4; y <= 4.8; y += 0.24) {
-            const hh = heightOf(h, 0, y);
-            bar(m, f.P(s * 0.58, y, hh), f.P(s * 0.58, y, hh + 0.24), 0.012, GREY, 4);
-            if (y + 0.24 <= 4.8) bar(m, f.P(s * 0.58, y, hh + 0.24), f.P(s * 0.58, y + 0.24, heightOf(h, 0, y + 0.24) + 0.24), 0.014, GREY, 4);
-        }
-    },
     moose(m, f, _h, L) {
         // the moose's body over the lane (its legs move: movers below), its head and antlers
         lathe(m, f.kit(0, 3.8), 0, 0, [[0, 0.75], [0.2, 0.8], [0.26, 0.95], [0.22, 1.1], [0, 1.18]], c('#5b4128'), 10);

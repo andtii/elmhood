@@ -9,7 +9,6 @@ const T = (felt: string, wall: string, top: string, post: string, flag: string, 
 };
 
 const THEMES: Record<string, Theme> = {
-    bridge: T('#33884f', '#7c7b78', '#a9a8a4', '#7c7b78', '#f08a3c', '#4d4c4a', '#f08a3c'),
     moose: T('#3d8c3f', '#5b4128', '#8a6a48', '#5b4128', '#e8463a', '#4a3520', '#e8b35a'),
     hide: T('#2f8f5e', '#2e6b3a', '#4f9a5c', '#e0e0d8', '#f2c14e', '#245a30', '#f2c14e'),
     windmill: T('#5aa04a', '#b54b3a', '#e8dcc8', '#b54b3a', '#ffffff', '#9a3b2c', '#e8dcc8'),
