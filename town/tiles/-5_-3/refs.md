@@ -1,6 +1,6 @@
 # Örtvägen (south part), Blomstervägen, Västra Ringvägen, Blåbärsvägen and Floragatan, Klöxhult
 
-Work in progress: fifteen houses are still to be looked at.
+Every house of Örtvägen and Blomstervägen here has a line of its own in `looks.ts`, but the blurred …514. Those of Västra Ringvägen (…042 to 044), Blåbärsvägen and round it (…046 to 051) and Floragatan (…052 to 057) haven't been looked at yet: what stands of them below is the laser's.
 
 ## Sources
 
