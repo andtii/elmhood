@@ -1,0 +1,11 @@
+/* the follow button: a pill above the jump button and the mic (zone K), the same on a computer */
+.follow-btn { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(176px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: 46vw; height: 44px; padding: 0 16px 0 12px; border: 2px solid #F6EFE480; border-radius: 999px; background: #2E3A5Cd9; color: #F6EFE4; font: 700 15px Nunito, system-ui, sans-serif; box-shadow: 0 4px 14px #0004; touch-action: none; cursor: pointer; }
+.follow-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.follow-btn.on { background: #C9503Ad9; border-color: #F6EFE4b3; }
+.follow-btn:active { filter: brightness(1.15); }
+.follow-said { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(228px + env(safe-area-inset-bottom)); z-index: 5; max-width: 60vw; padding: 8px 12px; border-radius: 10px; background: #000a; color: #fff; font: 600 14px Nunito, system-ui, sans-serif; pointer-events: none; }
+/* a low phone on its side: the torch sits above the mic there, so the pill goes left of the buttons */
+@media (max-height: 500px) {
+    .follow-btn { right: calc(196px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
+    .follow-said { right: calc(196px + env(safe-area-inset-right)); bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

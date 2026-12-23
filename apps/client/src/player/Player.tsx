@@ -134,6 +134,7 @@ import { boardKindOf, making as parkBuild, parkAt } from '../skateboard/parks.ts
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
+import { followTick } from '../follow/state.ts';
 import { townFov } from '../mobile/portrait.ts';
 import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
@@ -904,9 +905,12 @@ export const Player = component((ctx) => {
             me.yaw += step; turnLeft -= step;
             if (turnLeft > 1) ahead *= 0.2; // mostly turn on the spot first
         }
+        // following another player (follow/): one's own walking ends it, else one walks after them
+        const led = frozen ? null : followTick(b.curr, me.yaw, dt, f !== 0 || s !== 0, afoot() && !sitting.seat && !seatedIn() && !trainRide.spot);
+        if (led) { me.yaw = led.yaw; ahead = led.ahead; }
         intent.ahead = ahead;
         intent.frozen = frozen;
-        intent.run = input.isDown('run') || touch.run;
+        intent.run = input.isDown('run') || touch.run || !!led?.run;
         intent.up = input.isDown('jump') || touch.jump;
         intent.down = input.isDown('down') || touch.down;
         // a press is kept until a tick consumes it (the motor buffers it a little longer)
