@@ -20,6 +20,7 @@ import { sampleGrid } from '../terrain.ts';
 import { drawInView, inParts } from '../inView.ts';
 import { atCrossing, streetsOver } from '../ground/atTracks.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
+import { platformTopIn } from '../ground/platformTop.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
 import { sleeperMaterial } from './sleeperMaterial.ts';
@@ -176,6 +177,14 @@ export function lighterSleepers(root: Object3D): () => void {
     };
 }
 
+/** Where a mast's foundation begins (world y), so that it shows over the ground, `land`, or over the platform it stands on, `top`. The foundation is 0.065 of the whole mast. */
+export function mastFoot(m: { R: number }, land: number, top: number | null): number {
+    // (on a platform it comes a few centimetres up out of the asphalt)
+    return top === null || top < land ? land - 0.3 : (top + 0.03 - 0.065 * (m.R + MAST_H)) / (1 - 0.065);
+}
+/** A mast's top over the rail (m). */
+const MAST_H = MESSENGER_H + 0.55;
+
 /** H-beam mast, unit height (scaled per instance: some 8 m), on its foundation, with the plate that has its number. */
 const mastGeo = (() => {
     const P: number[] = [], N: number[] = [], C: number[] = [];
@@ -185,7 +194,9 @@ const mastGeo = (() => {
     box(P, N, C, 0.1, 0, -0.13, 0.12, 1, 0.13, g);
     box(P, N, C, -0.3, 0, -0.3, 0.3, 0.065, 0.3, [0.3, 0.29, 0.27]);  // concrete, some 0.2 m over the ground
     box(P, N, C, -0.19, 0.065, -0.19, 0.19, 0.07, 0.19, [0.2, 0.2, 0.2]);   // the steel plate it is bolted down with
+    for (const x of [-0.155, 0.155]) for (const z of [-0.155, 0.155]) box(P, N, C, x - 0.018, 0.07, z - 0.018, x + 0.018, 0.0735, z + 0.018, [0.3, 0.3, 0.3]);   // the bolts' nuts
     box(P, N, C, 0.121, 0.26, -0.1, 0.13, 0.285, 0.1, [0.75, 0.75, 0.7]);   // its number's
+    for (const [y, half] of [[0.2755, 0.06], [0.267, 0.035]] as const) box(P, N, C, 0.129, y - 0.0026, -half, 0.134, y + 0.0026, half, [0.12, 0.12, 0.12]);   // ... which stands on it in two rows
     return geo(P, N, C);
 })();
 
@@ -316,10 +327,10 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         const ci = new InstancedMesh(cantileverGeo, steelMat, masts.length);
         const m4 = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), s = new Vector3();
         masts.forEach((m, i) => {
-            const ground = sampleGrid(g, m.x, m.z) - 0.3;
+            const ground = mastFoot(m, sampleGrid(g, m.x, m.z), platformTopIn(t, m.x, m.z));
             const yaw = Math.atan2(-m.dz, m.dx);              // local +x -> towards the wire
             q.setFromAxisAngle(up, yaw);
-            mi.setMatrixAt(i, m4.compose(p.set(m.x, ground, m.z), q, s.set(1, m.R + MESSENGER_H + 0.55 - ground, 1)));
+            mi.setMatrixAt(i, m4.compose(p.set(m.x, ground, m.z), q, s.set(1, m.R + MAST_H - ground, 1)));
             ci.setMatrixAt(i, m4.compose(p.set(m.x, m.R, m.z), q, s.set(m.off, 1, 1)));
         });
         for (const im of [mi, ci]) { im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; root.add(im); disposables.push(im); }

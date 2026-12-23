@@ -4,7 +4,8 @@ import type { GenTile } from '@elmhood/town-kit';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { distToLine } from '../nature/clearings.ts';
 import type { RailData } from './railData.ts';
-import { getCatenary } from './catenary.ts';
+import { MESSENGER_H, getCatenary } from './catenary.ts';
+import { mastFoot } from './trackMesh.ts';
 
 const json = <T>(f: string) => JSON.parse(readFileSync(f, 'utf8')) as T;
 const platforms = readdirSync('../../town/tiles').filter((d) => existsSync(`../../town/tiles/${d}/tile.gen.json`)).flatMap((d) => json<GenTile>(`../../town/tiles/${d}/tile.gen.json`).areas.filter((a) => a.kind === 'platform'));
@@ -21,4 +22,12 @@ describe('the masts of the contact wires', () => {
             expect(near[0], `${where}: from the nearest track`).toBeGreaterThan(3.9);
         }
     });
+});
+
+it('a mast\'s foundation shows over the ground, and on a platform just over its asphalt', () => {
+    const R = 142.4, top = (foot: number) => foot + 0.065 * (R + MESSENGER_H + 0.55 - foot);
+    expect(top(mastFoot({ R }, 142.1, null)) - 142.1).toBeGreaterThan(0.1);
+    expect(top(mastFoot({ R }, 142.1, 142.9)) - 142.9).toBeCloseTo(0.03, 5);
+    // (a platform lower than the ground there hides nothing)
+    expect(mastFoot({ R }, 142.1, 142)).toBe(mastFoot({ R }, 142.1, null));
 });
