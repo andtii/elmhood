@@ -72,10 +72,25 @@ function table(k: Kit) {
         const c = i % 2 + j % 2;
         m.block([cream, '#f4927c', red][c]!, [-2.25 + 0.3 * i, -0.058, -0.15 - j * 0.3], [0.3, 0.084, 0.3]);
     }
-    for (let i = 0; i < 30; i++) {
-        const y = 0.6 + i * 0.048, x = -1.256 + sin(i * 0.63) * 0.024;
-        m.block('#ffde93', k.at(x, y, 0.004), [0.13, 0.006, 0.05]);
-        if (i % 3 === 1) m.oval(toast, k.at(x + 0.12 + 0.07 * cos(i), y, 0.004), [0.024, 0.009, 0.013]);
+    // The crinkled border of the parchment curls back against the steel.
+    const paper = new T.Shape();
+    paper.moveTo(-1.236, 0.63);
+    for (let i = 0; i <= 36; i++) {
+        const y = 0.63 + i * 0.04, x = -1.118 + 0.031 * sin(i * 0.69);
+        paper.lineTo(x, y);
+        if (i % 2 === 1) m.oval(i % 3 ? toast : dark, k.at(x + 0.109 + 0.101 * cos(i * 7), y, 0.005), [0.018 + 0.011 * cos(i), 0.009, 0.016]);
+    }
+    paper.lineTo(-1.233, 2.07);
+    const edge = new T.ShapeGeometry(paper).rotateX(-PI / 2);
+    m.add(edge, '#efb864', [0, 0.004, 0]);
+    m.add(edge.clone().rotateY(PI / 2), '#efb864', [1.303, 0.001, -1.307]);
+    for (let i = 0; i < 17; i++) {
+        const x = 1.492 + i * 0.039, y = 2.868 + 0.021 * sin(10 * x);
+        m.oval('#ffcd6e', k.at(x, y, k.floor(x, y) + 0.001), [0.031, 0.006, 0.019]);
+    }
+    for (let i = 0; i < 9; i++) {
+        const x = 2.043 + 0.045 * cos(5 * i), y = 1.146 + i * 0.172;
+        m.oval(toast, k.at(x, y, 0.003), [0.019, 0.009, 0.023]);
     }
     for (const [x, y] of [[-1.37, 0.31], [-1.23, 2.54]] as const) {
         soft(m, toast, k.at(x, y, 0.089), [0.23, 0.139, 0.23]);
@@ -191,17 +206,20 @@ function baker(k: Kit) {
         if (!air) high = max(high, z);
         const spring = max(n.on('boing:end'), n.on('short:end'));
         const jump = spring >= 0 && spring < 0.7 ? sin(PI * spring / 0.7): 0;
-        shame += (Number(high - z > 0.145 && !air && n.since > 0 && z < 0.76) - shame) * min(1, n.dt * 6);
+        const rolledBack = high - z > 0.083 || n.on('short:end') > 1.16;
+        const hide = rolledBack && !air && n.since > 0 && z < 0.76;
+        shame += (Number(hide) - shame) * min(1, n.dt * 5);
+        const lift = sin(PI * shame);
         const sniff = min(1, z + 0.18) * (0.85 + 0.15 * sin(n.t * 4));
         cook.rotation.x = n.calm ? 0 : sniff * 0.195 - jump * 0.32;
         cook.position.y = n.calm ? 0 : jump * 0.32;
         cook.rotation.y = min(0.31, max(-0.31, n.ball.x * 0.23));
-        hat.position.set(0.109 - shame * 0.19, 2.035 - 0.67 * shame, 0.058 + 0.531 * shame);
+        hat.position.set(0.109 - shame * 0.239, 2.035 - 0.717 * shame + 0.264 * lift, 0.058 + 0.531 * shame + 0.28 * lift);
         hat.rotation.set(shame * 1.52, 0, -0.14);
         for (let i = 0; i < 2; i++) {
             const s = 2 * i - 1;
             eyes[i]!.scale.y = max(0.13, 1 - sniff * 1.3, air || (spring >= 0 && spring < 1.17) ? 1 : jump, i * shame);
-            mitts[i]!.position.set(s * (0.486 - 0.232 * shame), 0.95 + 0.56 * jump + 0.398 * shame, 0.31 + 0.21 * shame);
+            mitts[i]!.position.set(s * (0.486 - 0.232 * shame), 0.95 + 0.56 * jump + 0.398 * shame + 0.688 * lift, 0.31 + 0.21 * shame + 0.096 * lift);
             const arm = arms[i]!;
             arm.position.set(s * 0.49, 0.856, 0.126);
             forearm.copy(mitts[i]!.position).sub(arm.position);
@@ -240,9 +258,9 @@ function mouse(k: Kit) {
         const t = max(n.on('boing:end'), n.on('short:end'));
         const clap = t >= 0 && t < 2.6 ? t : -1;
         const drop = clap < 0 ? 0 : min(1, clap * 3, (2.6 - clap) * 2);
-        sugar.position.set(-1.62 - 0.372 * drop, 0.64 - 0.401 * drop * drop, -1.34);
+        sugar.position.set(-1.62 - 0.372 * drop, 0.64 - 0.401 * drop * drop + 0.206 * sin(PI * drop), -1.34);
         sugar.rotation.z = 0.11 + drop * PI;
-        paws.forEach((p, i) => p.position.set((2 * i - 1) * (0.174 - drop * (0.075 + 0.048 * cos(19 * clap))), 0.4 - 0.233 * drop, 0.093 + 0.114 * drop));
+        paws.forEach((p, i) => p.position.set((2 * i - 1) * (0.174 - drop * (0.075 + 0.048 * cos((n.calm ? 5 : 15) * clap))), 0.4 - 0.233 * drop, 0.093 + 0.114 * drop));
     });
 }
 
@@ -292,9 +310,11 @@ function pin(k: Kit) {
         m.block(cream, [0, mv.r * 2, 0], [0.235, 0.003, 0.012]);
     }, (g, there, n) => {
         const phase = n.t % run.period;
+        const p = run.p1!;
+        const angle = phase * hypot(p[0] - run.p0[0], p[1] - run.p0[1]) / run.on! / run.r;
         g.visible = there > 0;
-        g.children[0]!.rotation.x = phase * 7;
-        g.children[0]!.position.set(0, run.r * (1 - cos(phase * 7)), -run.r * sin(phase * 7));
+        g.children[0]!.rotation.x = angle;
+        g.children[0]!.position.set(0, run.r * (1 - cos(angle)), -run.r * sin(angle));
         const beat = Math.floor((n.t + 0.58) / run.period);
         if (beat !== last && last >= 0) {
             k.sound.tone(169, 0.129, 0.18, 'triangle', 0, 0.49);
@@ -315,7 +335,7 @@ function pin(k: Kit) {
 function finish(k: Kit, rolls: T.Group) {
     const grains: {x: number; y: number; h: number; delay: number}[] = [];
     const sugar = k.part(m => {
-        const path = k.hole.line!;
+        const path = k.hole.line;
         for (let i = 0; i < 52; i++) {
             const j = i < 12 ? 0 : (i - 12) % (path.length - 2) + 1;
             const x = j ? path[j]![0] + 0.193 * sin(i * 7) : 0.39 + 1.38 * sin(i * 5);
@@ -328,6 +348,7 @@ function finish(k: Kit, rolls: T.Group) {
     });
     const mesh = sugar.children[0] as T.Mesh;
     const pos = mesh.geometry.getAttribute('position'), base = pos.array.slice();
+    const perGrain = pos.count / grains.length;
     mesh.frustumCulled = false;
     let cup = Infinity, steam = false;
     k.when('cup', e => {
@@ -338,7 +359,7 @@ function finish(k: Kit, rolls: T.Group) {
         if (n.since < 0) cup = Infinity;
         const t = n.since - cup;
         const breath = t >= 0 && t < 2.1 ? sin(PI * t / 2.1) ** 2 : 0;
-        rolls.scale.y = 1 + breath * 0.111;
+        rolls.scale.y = 1 + breath * (n.calm ? 0.044 : 0.111);
         if (t >= 0.97 && !steam) {
             steam = true;
             k.sound.hiss(1.05, 0.136, 970, 0.7, 0, 0.53);
@@ -353,8 +374,8 @@ function finish(k: Kit, rolls: T.Group) {
         const size = min(1, (3.96 - t) * 3);
         grains.forEach(({x, y, h, delay}, i) => {
             const age = t - delay;
-            const fall = age < 0 ? 5 : age < 0.76 ? 3.1 * (1 - (age / 0.76) ** 2) : age < 1.38 ? 0.26 * Math.abs(sin((age - 0.76) * PI / 0.31)) * (1.38 - age) / 0.62 : 0;
-            for (let j = 36 * i; j < 36 * i + 36; j++) {
+            const fall = age < 0 ? 3.1 : age < 0.76 ? 3.1 * (1 - (age / 0.76) ** 2) : age < 1.38 ? 0.26 * Math.abs(sin((age - 0.76) * PI / 0.31)) * (1.38 - age) / 0.62 : 0;
+            for (let j = perGrain * i; j < perGrain * (i + 1); j++) {
                 pos.setXYZ(j, x + (base[j * 3]! - x) * size, h + fall + (base[j * 3 + 1]! - h) * size, -y + (base[j * 3 + 2]! + y) * size);
             }
         });
