@@ -2,7 +2,7 @@
 // that move: their models and how each is posed from the clock (sim.ts's moverAt, so what is
 // drawn is what the ball meets).
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
-import { bar, frameBox, lathe, MeshBuilder, openBox, type V3 } from '@elmhood/town-kit';
+import { bar, frameBox, lathe, MeshBuilder, openBox } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
 import { circlesOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
