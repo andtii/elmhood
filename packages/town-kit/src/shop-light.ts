@@ -16,7 +16,8 @@ export const shopUniforms = {
 export const SHOP_ROOM = { plain: 0, goods: 1, tables: 2 } as const;
 /** The fourth number of a shop in `uShops`: how far its windows reach (m, under 50), its room, whether it is open. */
 export const shopReach = (reach: number, open: boolean, room: number) => (reach + 50 * room) * (open ? 1 : -1);
-/** Its room goes on so many times as far as its light, where no other shop's door is nearer. */
+/** A large pane is the shop's so many times as far from its door as a window is, where no other shop's is nearer: one sees the same room
+ *  through all of them, lit or dark. */
 const ROOM_ON = 2.2;
 
 /** Declares fShops(): sets fLit and fLitCol for the glass at vFW, and fShop: how much it is a shop's (below 0: not asked yet),
@@ -26,17 +27,17 @@ uniform vec4 uShops[${MAX_SHOPS}];
 uniform int uShopCount;
 vec3 fShop = vec3(-1.0, 0.0, 0.0);
 void fShops() {
-  float best = 1e6, near = 0.0, lit = 0.0, nearest = 1e6, room = 0.0;
+  float best = 1e6, near = 0.0, lit = 0.0, room = 0.0;
   for (int i = 0; i < ${MAX_SHOPS}; i++) {
     if (i >= uShopCount) break;
     vec4 s = uShops[i];
     float up = vFW.y - s.y;
     if (up < -0.2 || up > 3.2) continue;
     float d = distance(vFW.xz, s.xz);
-    float reach = mod(abs(s.w), 50.0);
-    if (d < nearest && d < reach * ${ROOM_ON.toFixed(1)}) { nearest = d; room = floor(abs(s.w) / 50.0); }
+    float reach = mod(abs(s.w), 50.0) * (vFC.x < 0.0 ? ${ROOM_ON.toFixed(1)} : 1.0);
     if (d > reach || d > best) continue;
     best = d;
+    room = floor(abs(s.w) / 50.0);
     near = 1.0 - smoothstep(reach - 1.2, reach, d); // no hard edge across a window
     lit = s.w > 0.0 ? 0.55 + 0.3 * smoothstep(0.0, 2.6, up) : 0.0;
   }
