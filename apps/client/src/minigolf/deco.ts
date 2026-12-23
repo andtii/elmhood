@@ -35,16 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    loop(m, f, h) {
-        // the loop: a ring of track standing on the lane, and its two supports
-        const tn = h.tunnels![0]!, y0 = tn.a[1] - tn.ar * 0.6, y1 = tn.to[0]!.b[1], mid = (y0 + y1) / 2, r = 0.42;
-        for (const s of [-1, 1]) for (let i = 0; i < 24; i++) {
-            const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
-            bar(m, f.P(s * 0.12, mid - Math.sin(a0) * r, r - Math.cos(a0) * r + 0.02), f.P(s * 0.12, mid - Math.sin(a1) * r, r - Math.cos(a1) * r + 0.02), 0.014, c('#e94f9a'), 4);
-        }
-        for (const s of [-1, 1]) { bar(m, f.P(s * 0.45, mid, -0.1), f.P(s * 0.45, mid, 0.86), 0.025, BLACK, 4); bar(m, f.P(s * 0.45, mid, 0.86), f.P(s * 0.12, mid, 0.86), 0.02, BLACK, 4); }
-        box(m, f, -0.5, 0.5, y0, y1, 0.0, 0.005, c('#3a2a55'));
-    },
     ice(m, f, h, L) {
         // snowmen for posts, firs with snow, drifts along the rink
         for (const [x, y, r] of circlesOf(h)) {
