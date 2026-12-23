@@ -107,6 +107,8 @@ const BOUGH = new Color(0.16, 0.115, 0.085), PALE = new Color(0.5, 0.47, 0.43), 
 const KINDS: Record<string, Grows> = {
     // broad and domed, dense with fine reddish twigs, its boughs up and out
     linden: { seed: 1101, from: 2.9, r: 0.27, centre: 7.4, rx: 4.5, ry: 4.7, boughs: LITE ? 12 : 15, level: 0.42, branches: 5, twigs: LITE ? 4 : 6, fork: LITE ? 0.45 : 0.9, long: 0.95, hang: 0, twig: new Color(0.115, 0.075, 0.052), tip: new Color(0.17, 0.085, 0.055) },
+    // low and round, its boughs wide apart and stout to their ends, its twigs few and thick
+    maple: { seed: 1202, from: 2.2, r: 0.29, centre: 6.6, rx: 5, ry: 4.1, boughs: LITE ? 12 : 14, level: 0.55, branches: 5, twigs: LITE ? 4 : 5, fork: LITE ? 0.45 : 0.85, long: 0.85, hang: 0, twig: new Color(0.13, 0.1, 0.075), tip: new Color(0.16, 0.1, 0.07) },
     // white and slender, its boughs steep, its long thin twigs hanging in veils
     birch: { seed: 1303, from: 4.6, r: 0.17, birch: true, centre: 9.2, rx: 2.3, ry: 4.6, boughs: LITE ? 11 : 13, level: 0.3, branches: 4, twigs: LITE ? 4 : 6, fork: LITE ? 0.4 : 0.8, long: 1.25, hang: 0.85, twig: new Color(0.085, 0.055, 0.05), tip: new Color(0.11, 0.06, 0.055) },
 };

@@ -11,7 +11,7 @@ import type { TreeInst } from './placement.ts';
 import { LITE } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
 import { bareModel } from './bare.ts';
-import { twigMaterial } from './twigMaterial.ts';
+import { boughMaterial, twigMaterial } from './twigMaterial.ts';
 import { treeNow } from './turn.ts';
 import { buildDrifts } from './drifts.ts';
 import { buildLawn } from './lawn.ts';
@@ -40,7 +40,7 @@ const mats: Record<'leaves' | 'bark' | 'low' | 'lowBroad' | 'bush' | 'lowBush', 
 };
 
 /** Made when a bare tree is first drawn. */
-let twigs: Material | undefined;
+let twigs: Material | undefined, boughs: Material | undefined;
 
 /** One model's meshes for some of a species' trees: they share where the trees stand. */
 class Stand {
@@ -191,7 +191,7 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
         ], object);
         // those that have shed their leaves have boughs and twigs of their own while they are near (bare.ts)
         const own = broad ? bareModel(sp) : null, shed = Uint8Array.from(list, (it) => (own && treeNow(it.x, it.z, seasonLook.value.x, seasonLook.value.y).bare ? 1 : 0)), some = shed.includes(1);
-        const bareStand = (wood: BufferGeometry, twig: BufferGeometry) => new Stand(n, [{ geo: wood, mat: mats.bark, tinted: false, shadow: true }, { geo: twig, mat: twigs ??= twigMaterial(), tinted: false, shadow: false }], object);
+        const bareStand = (wood: BufferGeometry, twig: BufferGeometry) => new Stand(n, [{ geo: wood, mat: boughs ??= boughMaterial(), tinted: false, shadow: true }, { geo: twig, mat: twigs ??= twigMaterial(), tinted: false, shadow: false }], object);
         return {
             shed: some ? shed : null, part: new Uint16Array(some ? n : 0),
             bare: some && own ? bareStand(own.wood, own.twigs) : null, bareMid: some && own ? bareStand(own.midWood, own.midTwigs) : null,
