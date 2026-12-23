@@ -156,7 +156,7 @@ export const Sky = component((ctx) => {
         const veil = veilOf(e.fog, e.rain, e.snowfall, fog.far);
         thickFog.set(outside * veil.share, fog.near, fog.far, veil.per);
         setBeams(l.night);
-        updateLamps(me.position.x, me.position.z, l.night, aloft(e));
+        updateLamps(me.position.x, me.position.z, l.night, aloft(e), litShare(e.hour));
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
 
         // after the first frames, only when the sky has changed: it costs a few milliseconds
