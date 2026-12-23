@@ -7,7 +7,7 @@ import { fishModel } from './lakeModels.ts';
 import { Fish } from './shoal.ts';
 
 /** Fish belong only to the local view. Their homes and markings stay put between dives. */
-export function shoal(pike: boolean) {
+export function shoal(pike: boolean, sees: (x: number, y: number, z: number, r: number) => boolean) {
     const radius = 2, spacing = 7, count = pike ? 1 : 4;
     const tails = { value: 0 };
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
@@ -88,6 +88,7 @@ export function shoal(pike: boolean) {
                 if (Math.hypot(f.x - x, f.z - z) > 12) continue;
                 f.step(t, dt, x, y, z, level, heightAt);
                 const length = pike ? 0.78 : 0.26 + 0.035 * i;
+                if (!sees(f.x, f.y, f.z, 0.54 * length)) continue;
                 mesh.setMatrixAt(n++, m.makeRotationY(Math.atan2(-f.vz, f.vx)).scale(scale.setScalar(length)).setPosition(f.x, f.y, f.z));
             }
         }

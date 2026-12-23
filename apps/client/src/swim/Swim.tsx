@@ -198,7 +198,7 @@ export const Swim = component((ctx) => {
     };
 
     let lookIn = 0;
-    useTimedFrame('bad', (_, raw) => {
+    useTimedFrame('bad', ({ camera, scene }, raw) => {
         const dt = Math.min(raw, 0.05);
         if ((lookIn -= dt) <= 0) { lookIn = 0.5; jetties(); basins(); }
         clock += dt;
@@ -211,7 +211,7 @@ export const Swim = component((ctx) => {
         } else if (rays) rays.mesh.visible = false;
         if (level != null && !immersion.pool) {
             if (!bottom) { bottom = bed(); root.add(bottom.mesh); }
-            bottom.frame(p.x, p.y + FOOT, p.z, level, dt, clock);
+            bottom.frame(p.x, p.y + FOOT, p.z, level, dt, clock, camera, scene.fog && 'far' in scene.fog ? scene.fog.far : Infinity);
         } else if (bottom) { bottom.mesh.removeFromParent(); bottom.dispose(); bottom = null; }
         bubbleCount = 0;
         swimmer(-1, me.anim, me.position.x, me.position.y, me.position.z, 0, dt);
