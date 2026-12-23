@@ -15,7 +15,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileS
 import { userInfo } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import {
-  claimOwner, cwdsOf, doneLines, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
+  claimOwner, cwdsOf, doneLines, named, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
   WORKTREE_FILE, type DoneWorktree, type Lane, type WorktreeInfo,
 } from './lanes.ts';
 import { claim, CLAIMS_BRANCH, setClaimFor, die as dieAs, fetchShared, git, listClaims, readClaim, release, runGit, tryGit } from './claims.ts';
@@ -103,9 +103,21 @@ function mergedPrs(branch: string): { number: number; headRefOid: string }[] {
   return r.status === 0 ? JSON.parse(r.stdout) : [];
 }
 
-/** Is the branch in main: an ancestor (merge / rebase merge) or a merged pull request (squash)? */
-function isMerged(branch: string): boolean {
-  return runGit(['merge-base', '--is-ancestor', branch, 'refs/remotes/origin/main']).ok || mergedPrs(branch).length > 0;
+const inMain = (branch: string) => runGit(['merge-base', '--is-ancestor', branch, 'refs/remotes/origin/main']).ok;
+
+/** The commits of `head` that neither main nor a merged pull request of its branch has, the newest first: a branch may go on after the merge. */
+function beyondPrs(head: string, prs: { number: number; headRefOid: string }[]): string[] {
+  const have = (oid: string) => runGit(['cat-file', '-e', `${oid}^{commit}`]).ok;
+  for (const p of prs) if (!have(p.headRefOid)) runGit(['fetch', '-q', 'origin', `refs/pull/${p.number}/head`]);
+  // (one that can't be fetched leaves its commits in the list: better to stop once too often)
+  const known = prs.map((p) => p.headRefOid).filter(have);
+  return git(['log', '--format=%h %s', head, '--not', 'refs/remotes/origin/main', ...known]).split('\n').filter(Boolean);
+}
+
+/** What isn't committed in a worktree, by name; one git can't read counts as holding something. */
+function uncommitted(path: string): string[] {
+  const out = tryGit(['status', '--porcelain', '--untracked-files=all'], { cwd: path });
+  return out === null ? ['git status failed'] : out.split('\n').filter(Boolean).map((l) => l.replace(/^\s*\S+\s+/, ''));
 }
 
 // --- new -------------------------------------------------------------------------------------
@@ -212,14 +224,12 @@ function cmdDone() {
   for (const w of worktrees().slice(1)) {
     const prs = w.branch && w.head ? mergedPrs(w.branch) : [];
     if (!prs.length) continue;
-    const own = prs.find((p) => p.headRefOid === w.head || runGit(['merge-base', '--is-ancestor', w.head!, p.headRefOid]).ok);
     const du = spawnSync('du', ['-sk', w.path], { encoding: 'utf8', timeout: 20_000 });
     found.push({
-      path: w.path, branch: w.branch!, pr: (own ?? prs[0]).number, agent: readInfo(w.path)?.agent ?? null,
+      path: w.path, branch: w.branch!, pr: prs[0].number, agent: readInfo(w.path)?.agent ?? null,
       kb: du.status === 0 ? parseInt(du.stdout, 10) : null,
-      // (a folder git can't read counts as one to look at)
-      uncommitted: tryGit(['status', '--porcelain', '--untracked-files=all'], { cwd: w.path })?.split('\n').filter(Boolean).length ?? 1,
-      inPr: !!own, busy: cwds && cwds.some((c) => isInside(c, real(w.path))), raw: existsSync(join(w.path, 'data/raw')),
+      files: uncommitted(w.path), commits: beyondPrs(w.head!, prs),
+      busy: cwds && cwds.some((c) => isInside(c, real(w.path))), raw: existsSync(join(w.path, 'data/raw')),
     });
   }
   for (const l of doneLines(found)) console.log(l);
@@ -256,9 +266,12 @@ function cmdRemove(a: Args) {
   if (isInside(real(process.cwd()), real(wt.path))) die(`run this from another checkout, not from inside ${wt.path}`);
 
   fetchShared();
-  const dirty = (tryGit(['status', '--porcelain', '--untracked-files=all'], { cwd: wt.path }) ?? '').split('\n').filter(Boolean);
-  if (dirty.length && !force) die(`${wt.path} has ${dirty.length} uncommitted change(s); commit and push them, or --force to discard`);
-  const merged = isMerged(lane.branch);
+  const files = uncommitted(wt.path);
+  if (files.length && !force) die(`${wt.path} has ${files.length} uncommitted file(s): ${named(files, 10)}; commit and push them, or --force to discard`);
+  const there = inMain(lane.branch), prs = there ? [] : mergedPrs(lane.branch);
+  const merged = there || prs.length > 0;
+  const beyond = prs.length ? beyondPrs(lane.branch, prs) : [];
+  if (beyond.length && !force) die(`${lane.branch} has ${beyond.length} commit(s) that are not in #${prs[0].number}, which is merged: ${named(beyond, 10)}; make a pull request of them from a new branch, or --force to drop them`);
   if (!merged && !force) {
     const upstream = tryGit(['rev-parse', '--abbrev-ref', `${lane.branch}@{upstream}`]);
     const ahead = Number(tryGit(['rev-list', '--count', `${upstream ?? 'refs/remotes/origin/main'}..${lane.branch}`]) ?? '0');
