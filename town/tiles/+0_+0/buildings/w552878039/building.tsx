@@ -103,7 +103,10 @@ export default component<BuildingDetailProps>((ctx) => {
         sg.plain(0, VW - VE, y(HB), y(HN), C.render);
         sg.gable(0, VW - VE, y(HN), W, ridge, C.render, 0.3);
         windowWithSill(sg, W, y(HN) + 0.5, 0.9, 1.0, win(2), C.white);
-        windowWithSill(sg, VW - VE - 1.3, y(3.8), 1.0, 1.3, win(2), C.white);
+        // (beside the blue house its own wall stands a little before that one: both are open there)
+        const beside = wallAt(UJ, VW - 1.3);
+        windowWithSill(beside, along(beside, UJ, VW - 1.3), y(3.8), 1.0, 1.3, win(2), C.white);
+        sg.holes.push([VW - VE - 1.8, VW - VE - 0.8, y(3.8), y(5.1)]);
         sg.done();
         gableRoof(body, f.sub((UN + UJ) / 2, 0, 0), { u0: -(UJ - UN) / 2, u1: (UJ - UN) / 2, W, eave: y(HN), ridge, over: 0.4, gableOver: [0.3, 0.3], thick: 0.16, colour: C.grey, under: C.white, fascia: C.white });
         frameBox(body, f, -3.4, -2.8, 1.0, 1.6, ridge - 1.0, ridge + 0.8, C.chimney);

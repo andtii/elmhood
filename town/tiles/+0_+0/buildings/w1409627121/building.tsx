@@ -150,11 +150,11 @@ export default component<BuildingDetailProps>((ctx) => {
             mansardFace(body, f, pS0, pS1, [CU0, VS - inset], [cA[0] - inset * 0.41, VS - inset], eave, mt, C.copper, C.seam);
             mansardFace(body, f, pE0, pE1, [CU1 - inset, cB[1] - inset * 0.41], [CU1 - inset, -1.75], eave, mt, C.copper, C.seam);
             for (let a = 1.6; a < south.len - 1.5; a += 3.6) {
-                const d = boxDormer(body, f, south, a, 1.35, eave + 0.1, 1.9, k, 0.15, C.copper, C.copper);
+                const d = boxDormer(body, f, south, a, 1.35, eave + 0.1, 1.9, k, 0, C.copper, C.copper);
                 walls.push(d);
                 d.window(0.675, eave + 0.35, 0.95, 1.3, win(2, C.white, C.frame));
             }
-            for (const a of [2.6, 7.0, 11.0]) { const d = boxDormer(body, f, east, a, 1.35, eave + 0.1, 1.9, k, 0.15, C.copper, C.copper); walls.push(d); d.window(0.675, eave + 0.35, 0.95, 1.3, win(2, C.white, C.frame)); }
+            for (const a of [2.6, 7.0, 11.0]) { const d = boxDormer(body, f, east, a, 1.35, eave + 0.1, 1.9, k, 0, C.copper, C.copper); walls.push(d); d.window(0.675, eave + 0.35, 0.95, 1.3, win(2, C.white, C.frame)); }
             flatRoof(body, f, [[CU0, VS - inset], [CU0, -3.47], [5.73, -3.47], [5.75, 5.15], [13.87, 5.15], [13.87, -1.75], [CU1 - inset, -1.75], [CU1 - inset, cB[1] - inset * 0.41], [cA[0] - inset * 0.41, VS - inset]], mt, 0.05, 0.2, C.roof, C.white, C.white);
             frameBox(body, f, 2, 2.8, 4, 4.8, mt, mt + 1.2, C.stoneDark);
             frameBox(body, f, 17, 17.8, 2, 2.8, mt, mt + 1.2, C.stoneDark);
@@ -216,15 +216,15 @@ export default component<BuildingDetailProps>((ctx) => {
             // the copper mansard with dormers, round the street sides
             const k = 2.4 / inset;
             mansardFace(body, f, [BU0, AV1], cA, [BU0 + inset, AV1], [BU0 + inset, cA[1] - inset * 0.41], eave, mt, C.copper, C.seam);
-            mansardFace(body, f, cA, cB, [BU0 + inset, cA[1] - inset * 0.41], [cB[0] - inset * 0.41, VS - inset], eave, mt, C.copper, C.seam);
-            mansardFace(body, f, cB, [BU1, VS], [cB[0] - inset * 0.41, VS - inset], [BU1, VS - inset], eave, mt, C.copper, C.seam);
+            mansardFace(body, f, cA, cB, [BU0 + inset, cA[1] - inset * 0.41], [cB[0] + inset * 0.41, VS - inset], eave, mt, C.copper, C.seam);
+            mansardFace(body, f, cB, [BU1, VS], [cB[0] + inset * 0.41, VS - inset], [BU1, VS - inset], eave, mt, C.copper, C.seam);
             for (const [w, a] of [[south, 2.6], [south, 5.4], [south, 8.6], [west, 2.0], [west, 6.0], [corner, cl / 2]] as const) {
-                const d = boxDormer(body, f, w, a, 1.3, eave + 0.1, 1.7, k, 0.2, C.sage, C.copper);
+                const d = boxDormer(body, f, w, a, 1.3, eave + 0.1, 1.7, k, 0, C.sage, C.copper);
                 walls.push(d);
                 d.window(0.65, eave + 0.35, 0.9, 1.1, win(2, C.white, C.frame));
                 d.block(-0.1, 1.4, eave + 1.8, eave + 1.95, 0, 0.18, C.white);
             }
-            flatRoof(body, f, [[BU0 + inset, AV1], [BU0 + inset, cA[1] - inset * 0.41], [cB[0] - inset * 0.41, VS - inset], [BU1, VS - inset], [BU1, BV0], [AU1, BV0], [AU1, AV1]], mt, 0.05, 0.2, C.copper, C.white, C.white);
+            flatRoof(body, f, [[BU0 + inset, AV1], [BU0 + inset, cA[1] - inset * 0.41], [cB[0] + inset * 0.41, VS - inset], [BU1, VS - inset], [BU1, BV0], [AU1, BV0], [AU1, AV1]], mt, 0.05, 0.2, C.copper, C.white, C.white);
             frameBox(body, f, -14.5, -13.8, 8, 8.7, mt, mt + 1.4, C.stoneDark);
             downpipe(south, south.len - 0.15, low + 0.3, eave - 0.02, C.roof);
         }
