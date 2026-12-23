@@ -45,7 +45,7 @@ export * from './block-details.ts';
 export { doorLamps } from './door-lamps.ts';
 export * from './home-doors.ts';
 export { doorStep, numberIn } from './door-step.ts';
-export { outhouseDetails } from './outhouse-details.ts';
+export { doorRamp, outhouseDetails } from './outhouse-details.ts';
 export * from './seen-facade.ts';
 export * from './window-life.ts';
 export { carportAt } from './house-extras.ts';

@@ -2,7 +2,7 @@
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
 // streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
-import { MeshBuilder, cellarGate, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, onFrontSteps, ringArea, wallsOf, type Fence, type Gate, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, doorRamp, cellarGate, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, onFrontSteps, ringArea, wallsOf, type Fence, type Gate, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut, type Beyond } from './ways.ts';
@@ -284,7 +284,9 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
             g.strips.push({ a: start, b: end, w: wide, kind: 'drive', v: r('paving'), paving: b.yard?.paving });
             gates.push({ p: end, w: wide / 2 + 0.6 });
             if (dist(start, end) > 5.6 && r('car') < 0.5) {
-                const k = 2.9 + Math.min(1.2, dist(start, end) - 5.6) * r('carat');
+                // (clear of the ramp up to the garage's door, as far as the drive has room for it)
+                const f = garage && buildingFacade(garage, site.door(garage)), ramp = garage && f ? doorRamp(garage, f, site.door(garage), new MeshBuilder())?.out ?? 0 : 0;
+                const k = Math.min(Math.max(2.9 + Math.min(1.2, dist(start, end) - 5.6) * r('carat'), ramp + 2.2), Math.max(2.9, dist(start, end) - 2.7));
                 g.things.push({ kind: 'car', x: start[0] + vx * k, z: start[1] + vz * k, yaw: Math.atan2(vx, vz) + (r('carway') < 0.4 ? Math.PI : 0), s: 1, v: r('carcol') });
             }
             break;

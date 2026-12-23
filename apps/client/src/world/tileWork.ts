@@ -164,7 +164,7 @@ export function workTile({ tile, streets, hand, shops, doors = shops, gardens: g
         for (const at of doorLamps(mb, b, opts, opts)) if (!shopAt(at[0], at[2])) lit.push(...at);
         for (const d of homeDoors(b, opts, opts)) if (!shopAt(d.x, d.z)) fronts.push(d);
         doorStep(mb, b, opts, opts, shopAt);
-        outhouseDetails(mb, b, opts);
+        outhouseDetails(mb, b, opts, solid);
     }
     for (const q of gardens) if (q.id && q.down) drawWalls([mb, solid], q.down, (x, z) => sampleGrid(lawn, x, z));
     // what stands in the works' yards, in the buildings' mesh
