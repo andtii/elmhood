@@ -73,8 +73,13 @@ export function waterMaterial(): MeshStandardMaterial {
                 }
                 // Beyond the readable crests, broad wind patches break up the reflection.
                 float gust = sin(p.x*.081 - t*.098175) * sin(p.y*.117 + p.x*.039 - t*.147262);
-                vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477), cos(dot(p,vec2(-4.9,8.2))+t*9.621128));
+                // Short ripples turn across the travelling fronts in gusts.
+                // Keep the shared swell phases unchanged for the hull.
+                float crossWind = sin(dot(p,vec2(.73,-.41)) + t*.638136 + 2.*gust);
+                vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477+crossWind),
+                                 cos(dot(p,vec2(-4.9,8.2))+t*9.621128-1.6*crossWind));
                 g *= vRoom * (1.-smoothstep(20.,85.,d));
+                g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
                 g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
                 if (uLakeWeather.z > 0. && d < 22.) {
                     vec2 cell = p * 3.;
