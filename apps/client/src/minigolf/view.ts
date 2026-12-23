@@ -246,7 +246,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             if (!dressed) return;
             dressed.event(e, clock);
         },
-        update({ ball: { x, y, z }, visible, colour, t, dt, turn, s, shot, since: elapsed }: Moment) {
+        update({ ball: { x, y, z, air }, visible, colour, t, dt, turn, s, shot, since: elapsed }: Moment) {
             const rolling = !!shot;
             clock = t;
             // (the town turns its own shadows off on a grey day)
@@ -294,10 +294,10 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             ball.material.color.set(colour);
             through.visible = visible && !!h.decks && Math.hypot(x - h.cup[0], y - h.cup[1]) > 0.1; through.position.copy(ball.position); through.material.color.set(colour);
             if (was.distanceToSquared(ball.position) < 0.25) {
-                // it rolls: turned by as far as it went
+                // it rolls: turned by as far as it went; in the air it tumbles slowly, so that one sees its stripe
                 axle.set(ball.position.z - was.z, 0, was.x - ball.position.x);
                 const far = axle.length();
-                if (far > 1e-6) ball.quaternion.premultiply(spin.setFromAxisAngle(axle.divideScalar(far), far / BALL_R));
+                if (far > 1e-6) ball.quaternion.premultiply(spin.setFromAxisAngle(axle.divideScalar(far), (far / BALL_R) * (air ? 0.1 : 1)));
             }
             was.copy(ball.position);
             const under = h.decks ? below(h, x, y, z, null, t) ?? -9 : z, up = Math.max(0, z - under);
