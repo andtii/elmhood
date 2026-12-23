@@ -6,6 +6,7 @@ import { BackSide, Color, MeshStandardMaterial, Vector3, type MeshStandardMateri
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { DOOR_GLSL, SEEN_GLSL } from './seen-facade.ts';
 import { LIFE_GLSL } from './window-life.ts';
+import { FRAG_FACADE as OLD_FACADE, FRAG_HEAD as OLD_HEAD } from './building-material-old.ts';
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 facadeA;
@@ -634,6 +635,18 @@ export type BuildingMaterialOptions = MeshStandardMaterialParameters & {
  * The material for MeshBuilder geometry built with facades (addBuilding). Uniforms are on
  * `material.userData.uniforms` (uSkyZenith, uSkyHorizon, uSkyGround, uReflect) for day/night tweaks.
  */
+// FOR TIMING ONLY, never for main: ?houses=old (as on main), nolife (nothing behind the windows), nonear (no relief near by), nowindow, nonoise, bare (paint alone)
+const TRIAL = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('houses') ?? '';
+const cutBody = (src: string, head: string, body: string) => { const i = src.indexOf(head); if (i < 0) throw new Error(head); const o = src.indexOf('{', i); let d = 0, k = o; do { if (src[k] === '{') d++; if (src[k] === '}') d--; k++; } while (d); return src.slice(0, o) + `{ ${body} }` + src.slice(k); };
+function trial(src: string): string {
+  if (TRIAL === 'nolife') return cutBody(src, 'vec2 fLife(', 'return vec2(0.0);');
+  if (TRIAL === 'nonear') return src.replace('fNear = 1.0 - smoothstep(0.014, 0.028, px);', 'fNear = 0.0;');
+  if (TRIAL === 'nowindow') return cutBody(src, 'void fWindow(', '');
+  if (TRIAL === 'nonoise') return cutBody(src, 'float fNoise(', 'return 0.5;');
+  if (TRIAL === 'bare') return cutBody(src, 'float fRough = -1.0;', '');
+  return src;
+}
+
 export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): MeshStandardMaterial {
   const { skyZenith, skyHorizon, skyGround = '#3f463c', reflect = 0.9, ...params } = opts;
   // shadowSide BackSide: buildings are closed volumes, so casting from back faces keeps lit walls
@@ -653,12 +666,13 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFUV = facadeA.xy;\nvFW = (modelMatrix * vec4(position, 1.0)).xyz;\nvFC = facadeA.zw;\nvFB = facadeB;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
-      .replace('#include <color_fragment>', FRAG_FACADE)
+      .replace('#include <common>', `#include <common>\n${TRIAL === 'old' ? OLD_HEAD : FRAG_HEAD}`)
+      .replace('#include <color_fragment>', TRIAL === 'old' ? OLD_FACADE : FRAG_FACADE)
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-20';
+  mat.customProgramCacheKey = () => `elmhood-building-facade-20${TRIAL}`;
+  if (TRIAL) { const was = mat.onBeforeCompile; mat.onBeforeCompile = (sh, r) => { was.call(mat, sh, r); sh.fragmentShader = trial(sh.fragmentShader); }; }
   return mat;
 }
