@@ -3,7 +3,6 @@ import { MeshBuilder } from '@elmhood/town-kit';
 import { halo, reflections, print } from '../games/table/print.ts';
 import { showRoom } from '../games/table/room.ts';
 import { disposeScene } from '../world/disposeScene.ts';
-import { padNav } from '../games/pad.ts';
 import { typingIn } from '../hud/typing.ts';
 import { LITE } from '../device.ts';
 import { strength, setup } from './putting.ts';
@@ -19,6 +18,7 @@ import { nightfall } from './nightfall.ts';
 import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole } from './course.ts';
 import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, postsOf, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
+import { hits, MINIGOLF } from '../input/games.ts';
 import { gamepad } from '../input/pad.ts';
 
 const { damp, smoothstep } = T.MathUtils;
@@ -182,7 +182,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     const restore = showRoom(gl, town, scene, camera, 0.86);
 
     const keys = new Map<string, number>(),
-        pad = padNav('.lv-ask', '.lk-btn');
+        pressed = hits();
     const clear = () => {
         keys.clear();
         controls.strike = false;
@@ -276,12 +276,10 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             if (rolling) lie = '';
             const gp = gamepad();
             const dialog = !!document.querySelector('.lv-ask');
-            if (dialog) {
-                clear();
-                if (gp) pad.step(gp, () => document.querySelector<HTMLButtonElement>('.lv-ask button')?.click());
-            } else {
-                if (gp && pad.pressed(gp, 3) && !fresh) mini.survey = !mini.survey;
-                if (gp && pad.pressed(gp, 0) && !fresh) { if (ready) controls.strike = true; else skip(); }
+            if (dialog) clear();
+            else {
+                if (gp && pressed(gp, MINIGOLF.look) && !fresh) mini.survey = !mini.survey;
+                if (gp && pressed(gp, MINIGOLF.hit) && !fresh) { if (ready) controls.strike = true; else skip(); }
                 if (ready) {
                     const axis = (i: number, lo: string, hi: string) => {
                         const v = gp?.axes[i] ?? 0;

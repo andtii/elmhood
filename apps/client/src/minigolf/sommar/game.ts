@@ -18,7 +18,7 @@ import { loadModels, type Models } from './models.ts';
 import { GRADES, SummerView, type Grade } from './view/scene.ts';
 import '../minigolf.css';
 import './sommar.css';
-import { hits, padLine, SOMMAR as PAD } from '../../input/games.ts';
+import { hits, padLine, MINIGOLF as PAD } from '../../input/games.ts';
 import { gamepad } from '../../input/pad.ts';
 import { told } from '../../input/playing.ts';
 

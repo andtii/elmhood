@@ -46,8 +46,9 @@ export const BADMINTON = {
 export const ARCADE = {
     go: ['', 'LStick', 'DPad'], a: ['', 'A', 'RT'], b: ['', 'X', 'LT'], view: ['', 'Y'], away: ['', 'B'],
 } as const satisfies Record<string, Does>;
-export const SOMMAR = {
-    aim: ['siktar och ger styrka', 'LStick'], hit: ['slår', 'A'], look: ['visar överblicken', 'Y'],
+/** Bangolfen's eighteen holes, and the summer course behind its door. */
+export const MINIGOLF = {
+    aim: ['sikte, styrka', 'LStick'], hit: ['slår', 'A'], look: ['överblick', 'Y'],
 } as const satisfies Record<string, Does>;
 /** The games behind a portal (portalgame/controls.ts); their cards are input/focus.ts'. */
 export const BERGET = {

@@ -175,6 +175,7 @@ const SCREENS: readonly Screen[] = [
     { at: '.fk-card:has(button)', esc: false },
     // how a match or a hole went
     { at: '.ct-end, .pg-end', walk: true, late: true, close: '.ct-btn, .pg-btn' },
+    { at: '.mg-card', first: ['.mg-hit'], walk: true, late: true, close: '.mg-x' },
     { at: '.dg-result:has(.dg-btn:not(:disabled))', walk: true, late: true, close: '.dg-btn' },
     { at: '.hud .panel', walk: true },
     // after a match: to the lobby, or stay
