@@ -52,6 +52,9 @@
     .elk-hops { margin-top:.3em; }
     .elk-hint:not(:empty) { top:17%; bottom:auto; }
     .elk-name { font-size:17vh; }
+    /* two by two, clear of the arrows under it */
+    .touch-ui .elk-hud:not([hidden]) { display:grid; grid-template-columns:auto auto; align-items:center; gap:2px 14px; }
+    .touch-ui .elk-hud > div { margin:0; }
 }
 .elk-focus::before { box-shadow:inset 0 0 10vmin #7ee9ff99; }
 .elk-focus .elk-slow { color:#b8fbff; }

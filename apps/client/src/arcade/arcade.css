@@ -9,7 +9,8 @@
 .arc-glass::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(180deg, #0000 0 2px, #00000038 2px 3px), radial-gradient(ellipse at center, #0000 60%, #0007); }
 .arc-screen { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .arc-how { max-width: 460px; color: #cfc6e6; font: 600 13px Nunito, system-ui, sans-serif; text-align: center; }
-.arc-touch { position: absolute; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; padding: 0 14px; pointer-events: none; }
+/* (over a game's own panels, which on a phone held sideways lie under the buttons) */
+.arc-touch { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; padding: 0 14px; pointer-events: none; }
 .arc-touch button { pointer-events: auto; border: 0; color: #f4f0ff; font: 700 20px system-ui, sans-serif; touch-action: none; }
 .arc-dpad { position: relative; width: 150px; height: 150px; }
 .arc-dpad button { position: absolute; width: 52px; height: 52px; border-radius: 12px; background: #ffffff22; }
