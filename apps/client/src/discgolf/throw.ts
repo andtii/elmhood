@@ -2,6 +2,7 @@
 // the camera looks, as hard as the meter says, tilted as A and D (or the drag) set it. This client
 // flies it (DiscGolf.tsx) and tells the server the throw now and where it came to rest later.
 import { play } from '../games/state.ts';
+import type { GolfThrow } from '@elmhood/protocol';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { chainsAt } from './Baskets.tsx';
@@ -16,7 +17,7 @@ const AIM_UP = 0.3;
 const HAND_Y = 1.15, HAND_AHEAD = 0.35, HAND_RIGHT = 0.1;
 
 /** My disc in the air (or lying where it came to rest until the card shows it), and the basket it flies at. */
-export const local = { disc: null as Disc | null, basket: null as Basket | null, landedV: -1, /** where it left the hand */ x: 0, z: 0 };
+export const local = { disc: null as Disc | null, basket: null as Basket | null, landedV: -1, /** who we were when we last threw one or told where one landed (games/heard.ts) */ as: -1, /** where it left the hand */ x: 0, z: 0 };
 
 /** Back on a new connection, and the card has no disc of mine in the air: the server never got it, or
  *  is a new one that gave the throw back. It is thrown again. */
@@ -54,10 +55,18 @@ export function throwNow() {
     local.disc = launch(spec, style, x, y, z, v.vx, v.vy, v.vz, tilt, wind, heightAt(x, z) ?? y - HAND_Y);
     local.basket = basketNow();
     local.basket?.chains?.reset();                           // from rest, as on every other client
-    local.landedV = -1; local.x = x; local.z = z;
+    local.landedV = -1; local.as = play.myId; local.x = x; local.z = z;
     golf.flying = true; golf.charging = false; golf.ready = false; golf.flown = 0;
     golfSounds.throw(x, z, Math.min(1, golf.power), true);
     sendGolf({ type: 'golf', action: 'throw', disc: spec.kind, style, x, y, z, vx: v.vx, vy: v.vy, vz: v.vz, tilt: local.disc.bank, basket: false, lost: false });
+}
+
+/** My throw `f` is still in the air on the card, but not here (a new connection, the page loaded anew): `disc`, where it has come to,
+ *  is mine again, and its landing is told. */
+export function flyMine(f: GolfThrow, disc: Disc) {
+    local.disc = disc; local.basket = basketNow();
+    local.landedV = -1; local.as = play.myId; local.x = f.x; local.z = f.z;
+    golf.style = f.style; golf.flying = true; golf.charging = golf.ready = false; golf.flown = 0;
 }
 
 /** Tells the server the town's wind, for a hole that has none yet (the first report holds for everyone). */
