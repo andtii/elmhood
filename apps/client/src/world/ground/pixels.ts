@@ -9,7 +9,7 @@
 
 export const DETAIL_PERIOD = 4; // metres covered by one repeat of the detail texture
 export const SLAB = 0.4;        // concrete slab size in metres (10 per period)
-export const DETAIL_SIZE = 1024, MACRO_SIZE = 256, CLOUD_SIZE = 256, BALLAST_SIZE = 512;
+export const DETAIL_SIZE = 1024, MACRO_SIZE = 256, CLOUD_SIZE = 256, BALLAST_SIZE = 512, SNOW_SIZE = 256;
 /** Stones across the ballast's picture, and how wide one is (m). */
 const STONES = 32, STONE = 0.058;
 export const BALLAST_PERIOD = STONES * STONE;
@@ -183,6 +183,26 @@ export function cloudPixels(): Uint8Array<ArrayBuffer> {
         data[i * 4 + 1] = at(fbm(u, v, 6, 4, 91));
         data[i * 4 + 2] = at(curls[i]! - 0.08);
         data[i * 4 + 3] = 255;
+    }
+    return data;
+}
+
+/** Metres of drifts in the snow's picture; near by it is read once more, SNOW_FINE times as small: ripples and crystals. */
+export const SNOW_PERIOD = 64, SNOW_FINE = 13.7;
+/** What the tilts are kept as: 0.5 + tilt * this. */
+export const SNOW_TILT = 1.5;
+/** 256², RGBA: snow as the wind has laid it. How far the drifts lean east and south (r, g), how deep in a hollow it is (b), and in one of some
+ *  thirty pixels a crystal (a). Farther off its mean is level snow without glitter. (Worked out for each pixel of the ground: ten sines, half a millisecond.) */
+export function snowPixels(): Uint8Array<ArrayBuffer> {
+    const S = SNOW_SIZE, T = 2 * Math.PI, data = new Uint8Array(S * S * 4), at = rng(2027), b = (f: number) => Math.max(0, Math.min(255, Math.round(f * 255)));
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = T * (x + 0.5) / S, v = T * (y + 0.5) / S, i = (y * S + x) * 4;
+        // two trains of waves, neither straight; whole turns, so that the picture meets itself
+        const one = 5 * u + 3 * v + 1.8 * Math.sin(2 * v + 0.6 * Math.sin(2 * u)), two = 8 * v - 4 * u + 1.5 * Math.sin(3 * u);
+        data[i] = b(0.5 + SNOW_TILT * (0.17 * 0.86 * Math.cos(one) - 0.13 * 0.4 * Math.cos(two)));
+        data[i + 1] = b(0.5 + SNOW_TILT * (0.17 * 0.51 * Math.cos(one) + 0.13 * 0.92 * Math.cos(two)));
+        data[i + 2] = b(0.5 - 0.3 * Math.sin(one) - 0.2 * Math.sin(two));
+        data[i + 3] = at() < 1 / 30 ? 255 : 0;
     }
     return data;
 }
