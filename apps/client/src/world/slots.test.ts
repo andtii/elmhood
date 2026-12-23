@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGAIN, HALF_MADE, inSlots, nearestFirst, runSlots, stepThrough } from './slots.ts';
+import { AGAIN, HALF_MADE, inSlots, nearestFirst, runSlots, slotTime, stepThrough } from './slots.ts';
 
 describe('slots', () => {
     const clock = () => { let t = 0; return { now: () => t, take: (ms: number) => () => { t += ms; } }; };
@@ -93,5 +93,11 @@ describe('slots', () => {
         expect(await Promise.all(built)).toEqual(Array.from({ length: 12 }, (_, k) => k !== 3 && k !== 5));
         expect(most).toBe(HALF_MADE + 1);
         expect(ran).toEqual([0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
+    });
+    it('gives the ground under the player most of a frame, the tiles round it some, and the rest a little', () => {
+        const at = (frame: number) => (['ground', 'round', ''] as const).map((m) => Math.round(slotTime(frame, m)));
+        expect(at(16)).toEqual([40, 10, 4]);
+        expect(at(100)).toEqual([50, 35, 25]);
+        expect(at(1000)).toEqual([500, 60, 60]);
     });
 });

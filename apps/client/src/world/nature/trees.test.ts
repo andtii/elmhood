@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import '../paintsNothing.ts';
-import { describe, expect, it } from 'vitest';import { Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3, type InstancedMesh } from 'three';
+import { describe, expect, it } from 'vitest';
+import { Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { fitSeen, inView, lookFrom, sortSeen } from '../asSeen.ts';
 import { buildTrees } from './trees.ts';
