@@ -13,6 +13,8 @@ import listed from '../../../../../town/crossings.json';
 import { houseCell, housesNear, samples, type FarHouse, type Keep } from './houses.ts';
 import { fieldWalls, hasWalls, type FieldWall } from '../fieldWalls.ts';
 import { fairwaysNear, mownBeyond } from '../mown.ts';
+import { mouthsOf } from './roadEnds.ts';
+import { asDrawn } from './roadLook.ts';
 import { TREE_ROOM, onRoad, pointsOf } from './roads.ts';
 import { cleared } from './sites.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -110,7 +112,7 @@ function roadsOf(url: string): Promise<FarRoad[]> {
     p = fetch(named).then(async (r) => {
         if (r.status === 404 || (r.headers.get('content-type') ?? '').includes('text/html')) return [];
         if (!r.ok) throw new Error(`${named}: ${r.status}`);
-        return ((await r.json()) as { roads: FarRoad[] }).roads;
+        return asDrawn(((await r.json()) as { roads: FarRoad[] }).roads);
     });
     p.catch(() => { if (roadFiles.get(url) === p) roadFiles.delete(url); });
     roadFiles.set(url, p);
@@ -142,10 +144,11 @@ export function wallsOf(b: MidBlock, classes: Uint8Array, tx: number, ty: number
     const by = roads.filter((r) => (!r.b || r.b === 'ground') && hasWalls(r.k)).map((r) => ({ pts: pointsOf(r), width: r.w })).filter((r) => r.pts.some((p, i) => { const q = r.pts[i + 1] ?? p; return Math.min(p[0], q[0]) < box.maxX + 9 && Math.max(p[0], q[0]) > box.minX - 9 && Math.min(p[1], q[1]) < box.maxZ + 9 && Math.max(p[1], q[1]) > box.minZ - 9; }));
     if (!by.length) return [];
     const asphalt = roads.map((r) => ({ pts: pointsOf(r), w: r.w - 2 * (TREE_ROOM - 0.8) }));
+    const mouths = mouthsOf(roads).filter((m) => m.x > box.minX - 9 && m.x < box.maxX + 9 && m.z > box.minZ - 9 && m.z < box.maxZ + 9);
     const homes = [...housesNear(all, tx, ty, 60).flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), ...fairwaysNear(box)], mown = mownBeyond(box);
     const open = (x: number, z: number) => { const k = classAt(b, classes, x, z); return k === CLASS.open || k === CLASS.grass || k === CLASS.farmland || k === CLASS.street || k === CLASS.main || k === CLASS.casing || k === CLASS.edge; };
     // (the picture is 10 m a pixel, the road beside it a class of its own: the ground a few metres off is asked too)
-    const free = (x: number, z: number) => [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !onRoad(asphalt, x, z) && !onPlace(places, x, z, 1) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
+    const free = (x: number, z: number) => [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !onRoad(asphalt, x, z) && !mouths.some((m) => Math.hypot(x - m.x, z - m.z) < m.r) && !onPlace(places, x, z, 1) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
     return fieldWalls(box, by, free);
 }
 

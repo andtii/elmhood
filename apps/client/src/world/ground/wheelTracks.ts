@@ -1,5 +1,6 @@
 // What cars have made of a gravel road: two tracks driven hard and pale, grass or loose gravel between them and an edge that goes over into the
-// verge. Laid over the road's own gravel as its other marks are, in the same mesh, by the colours of its corners. Pure.
+// verge. Laid over the road's own gravel as its other marks are, in the same mesh, by the colours of its corners. Between the towns the road itself
+// is laid in these colours (light/roads.ts). Pure.
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { hashString } from '@elmhood/protocol';
 import { mixed, tint, type SurfaceBuilder, type Tint } from './builder.ts';
@@ -7,14 +8,15 @@ import { onTriangles, type Poly } from './cut.ts';
 import { SURF } from './surf.ts';
 import { GRAVEL as SNOWY, lying } from './plough.ts';
 
-const GRAVEL = tint('#8e8573'), TRACK = tint('#a59c89'), GRASS = tint('#6f7c50'), LOOSE = tint('#857b69'), VERGE = tint('#7d7a62');
+export const GRAVEL = tint('#8e8573');
+const TRACK = tint('#a59c89'), GRASS = tint('#6f7c50'), LOOSE = tint('#857b69'), VERGE = tint('#7d7a62');
 
 /** How far from the middle (m), what lies there, and how much snow may lie on it in winter. */
-type Lane = [o: number, c: Tint, snow: number];
+export type Lane = [o: number, c: Tint, snow: number];
 
 /** Across a road, from its middle out; the other half is the same. A narrow one has grass between the tracks; on a
  *  wide one cars keep to the middle, and it is loose gravel. */
-function across(width: number): Lane[] {
+export function across(width: number): Lane[] {
     // (a finger past its edge, or a line of bare gravel would show there)
     const e = width / 2 + 0.03, narrow = width < 4.5;
     return narrow ? [[0, GRASS, SNOWY.between], [0.62, TRACK, SNOWY.track], [0.9, TRACK, SNOWY.track], [e, VERGE, SNOWY.side]] : [[0, LOOSE, SNOWY.between], [0.76, TRACK, SNOWY.track], [1.5, LOOSE, SNOWY.between], [2.28, TRACK, SNOWY.track], [e, VERGE, SNOWY.side]];

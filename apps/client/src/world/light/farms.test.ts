@@ -11,6 +11,7 @@ import { ringOf, type FarHouse } from './houses.ts';
 import { placesAt } from './lightJob.ts';
 import { pngIndices } from './lightWork.ts';
 import { pointsOf, type FarRoad } from './roads.ts';
+import { asDrawn } from './roadLook.ts';
 
 const house = (i: string, cx: number, cz: number, len: number, wid: number, k = 'yes'): FarHouse => ({
     i, k, p: [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => [Math.round((cx + (u! * len) / 2) * 10), Math.round((cz + (v! * wid) / 2) * 10)]),
@@ -61,10 +62,10 @@ describe('a farm', () => {
 
 describe('every farm between the towns', () => {
     it('lies clear of the houses, the lakes and the roads', async () => {
-        const far = resolve(process.cwd(), '../../town/far'), bad: string[] = [], n = { places: 0, barns: 0, yards: 0, ways: 0 };
+        const far = resolve(process.cwd(), '../../town/far'), bad: string[] = [], n = { places: 0, barns: 0, yards: 0, ways: 0, posts: 0 };
         for (const f of readdirSync(far).filter((q) => /^h.*json$/.test(q))) {
             const read = <T>(name: string): T | null => (existsSync(`${far}/${name}`) ? JSON.parse(readFileSync(`${far}/${name}`, 'utf8')) as T : null), key = f.slice(1, -5);
-            const all = read<{ houses: FarHouse[] }>(f)!.houses, roads = read<{ roads: FarRoad[] }>(`r${key}.json`)?.roads ?? [];
+            const all = read<{ houses: FarHouse[] }>(f)!.houses, roads = asDrawn(read<{ roads: FarRoad[] }>(`r${key}.json`)?.roads ?? []);
             const b = decodeMid(new Uint8Array(readFileSync(`${far}/f${key}.bin`))), { px } = await pngIndices(b.png, async (z) => new Uint8Array(inflateSync(z))), at = placesAt(all, roads, b, px), rings = all.map((h) => ({ id: h.i, ring: ringOf(h) }));
             n.barns += at.barns.size;
             for (const p of at.places) {
@@ -75,6 +76,7 @@ describe('every farm between the towns', () => {
                 if (p.tree && by.some(({ ring }) => inRing(ring, p.tree![0], p.tree![1]) || ring.some((q, i) => segDist(p.tree![0], p.tree![1], q, ring[(i + 1) % ring.length]!) < 5))) say('its tree stands in a house');
                 for (const q of p.bales) if (by.some(({ ring }) => inRing(ring, q.x, q.z))) say('a bale in a house');
                 const main = roads.filter((r) => r.k !== 'service' && r.k !== 'track');
+                if (p.post) { n.posts++; if (roads.some((r) => lineDist(pointsOf(r), p.post!.x, p.post!.z) < r.w / 2 + 0.5)) say('its mailbox stands in a road'); if (by.some(({ ring }) => inRing(ring, p.post!.x, p.post!.z))) say('its mailbox stands in a house'); }
                 if (p.yard?.some((q) => main.some((r) => lineDist(pointsOf(r), ...q) < r.w / 2 - 0.3))) say('its yard lies in a road');
             }
         }
@@ -82,5 +84,6 @@ describe('every farm between the towns', () => {
         expect(n.places).toBeGreaterThan(1000);
         expect(n.barns).toBeGreaterThan(300);
         expect(n.ways).toBeGreaterThan(n.places * 0.6);
+        expect(n.posts).toBeGreaterThan(n.ways * 0.8);
     });
 });

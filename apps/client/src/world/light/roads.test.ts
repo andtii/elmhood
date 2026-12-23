@@ -1,7 +1,7 @@
 // The roads on the light ground lie exactly on the ground drawn, leave gaps where they should, and keep trees off.
 import { describe, expect, it } from 'vitest';
 import { sampleGrid } from '../terrain.ts';
-import { LINE_W, middleLine, onRoad, pointsOf, MEND_LIFT, ROAD_LIFT, ROAD_ROUGH, PAINT_LIFT, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
+import { LINE_W, middleLine, onRoad, pointsOf, MEND_LIFT, ROAD_LIFT, ROAD_ROUGH, PAINT_LIFT, SHOULDER_LIFT, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { strip } from '../ground/strip.ts';
 import { roadsNear } from './lightWork.ts';
 
@@ -11,9 +11,9 @@ const heights = Array.from({ length: n * n }, (_, k) => { const i = k % n, j = M
 const g = { x0: 0, z0: 0, step, n, heights };
 const grid = { origin: [0, 0] as [number, number], step, n, heights };
 const road = (p: [number, number][], over: Partial<FarRoad> = {}): FarRoad => ({ k: 'tertiary', w: 6, l: 2, p: p.flatMap(([x, z]) => [x * 10, z * 10]), ...over });
-/** Which layer a corner is of: the road's own asphalt has its roughness, what is mended on it another (ground/mends.ts). */
-const isRoad = (m: RoadMesh, v: number) => Math.abs(m.srf[v * 3 + 1]! - ROAD_ROUGH) < 1e-4;
-const liftOf = (m: RoadMesh, v: number) => (m.srf[v * 3] === 4 ? PAINT_LIFT : isRoad(m, v) ? ROAD_LIFT : MEND_LIFT);
+/** Which layer a corner is of: the road's own asphalt has its roughness, what is mended on it another (ground/mends.ts); beside it lies gravel (roadLook.ts). */
+const isRoad = (m: RoadMesh, v: number) => m.srf[v * 3] === 0 && Math.abs(m.srf[v * 3 + 1]! - ROAD_ROUGH) < 1e-4;
+const liftOf = (m: RoadMesh, v: number) => (m.srf[v * 3] === 2 ? SHOULDER_LIFT : m.srf[v * 3] === 4 ? PAINT_LIFT : isRoad(m, v) ? ROAD_LIFT : MEND_LIFT);
 
 describe('roads on the light ground', () => {
     it('lie exactly on the ground drawn (its triangles), a lift above it, and are cut at its cell', () => {
@@ -114,6 +114,7 @@ describe('roads on the light ground', () => {
         // every vertex's distance from the edge is what its place says, and the middle has the most
         let most = 0;
         for (let v = 0; v < m.pos.length / 3; v++) {
+            if (!isRoad(m, v)) continue;
             const edge = m.srf[v * 3 + 2]!, z = m.pos[v * 3 + 2]!;
             expect(edge).toBeCloseTo(3 - Math.abs(z - 23.7), 4);
             most = Math.max(most, edge);
