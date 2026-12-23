@@ -17,7 +17,7 @@ import {
     MeshStandardMaterial, Raycaster, Vector3, type Intersection,
 } from 'three';
 import { hashString, isOpen } from '@elmhood/protocol';
-import { handDoors, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
+import { handDoors, handPanes, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { detailLoaders, tileData, tileLayerLoaders } from '../world/tileIndex.ts';
@@ -27,7 +27,7 @@ import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fro
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
 import { doorFor, wayOpen } from './doors.ts';
 import { DoorSet, type Doorway } from './DoorSet.ts';
-import { ShopLamps, shopLamps } from './shopLamps.ts';
+import { ShopLamps, glassBy, shopLamps } from './shopLamps.ts';
 
 const FAR = 85, MAX = NAMES;             // metres, shops
 const EVERY = 0.5;                       // seconds between looks
@@ -85,7 +85,7 @@ export const Shops = component((ctx) => {
 
     const lamps = new ShopLamps();
     const doorSet = new DoorSet(root, atlas.texture), doorways: Doorway[] = [];
-    let doorsNew = false, doorsKnown = 0;
+    let doorsNew = false, doorsKnown = 0, panesKnown = 0;
     shopProbe.door = (id) => doorSet.openOf(id);
 
     let fronts: Front[] = [];
@@ -248,7 +248,7 @@ export const Shops = component((ctx) => {
                     put(geo, q++, on(-PLATE_W / 2, 0), on(PLATE_W / 2, 0), on(PLATE_W / 2, PLATE_H), on(-PLATE_W / 2, PLATE_H), plate, plateK, plateK, plateK);
                 } else pic(ASIDE - PLATE_W / 2, ASIDE + PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, 0.04, plate, plateK);
             }
-            lamps.set(p.id, open ? shopLamps(s, p.door, s.shop?.hw ?? 2) : []);
+            lamps.set(p.id, open ? shopLamps(s, p.door, ...(s.shop ? [-s.shop.hw, s.shop.hw] as const : glassBy(s, p.door, handPanes.values(), REACH))) : []);
         }
         ways();
         shopUniforms.uShopCount.value = lights;
@@ -268,8 +268,8 @@ export const Shops = component((ctx) => {
         let set = '', state = `${dark}`;
         for (const p of near) if (spotOf(p)?.sure) { set += `|${p.id}`; state += isOpen(p, t) ? '+' : '-'; }
         if (set !== built) build();
-        if (set !== built || state !== drawn || handDoors.size !== doorsKnown) draw(dark);
-        doorsKnown = handDoors.size;
+        if (set !== built || state !== drawn || handDoors.size !== doorsKnown || handPanes.size !== panesKnown) draw(dark);
+        doorsKnown = handDoors.size; panesKnown = handPanes.size;
         built = set; drawn = state;
     });
 
