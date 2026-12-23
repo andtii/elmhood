@@ -104,7 +104,7 @@ export const GameLobby = component((ctx) => {
         // in: a lobby stays here (its waiting room); a game being played takes over the screen
         carryOut(() => { const g = myGame(); if (g && !inLobby(g)) closeLobby(); });
         const g = myGame();
-        if (g && g.kind === lobbyScreen.kind && g.phase !== 'lobby' && g.phase !== 'counting' && g.phase !== 'over') closeLobby();
+        if (g && g.kind === lobbyScreen.kind && !inLobby(g) && g.phase !== 'over') closeLobby();
         const p = navigator.getGamepads?.()[0];
         if (p) pad.step(p, closeLobby);
     }, 100);
