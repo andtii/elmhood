@@ -5,7 +5,8 @@ import { Geo } from './geo.ts';
 /** Blades and what stands on stems. A corner's uv is the way out to its blade's edge (grassMaterial.ts). */
 export class Blades {
     readonly g = new Geo();
-    constructor(readonly r: () => number) {}
+    readonly r: () => number;
+    constructor(r: () => number) { this.r = r; }   // (written out: Node reads this file as it is)
     /** One blade: where, which way it leans, how high, how far out its tip hangs; `bent`: in two pieces, so that it hangs over. */
     blade(x: number, z: number, a: number, h: number, lean: number, wide: number, foot: Color, tip: Color, bent: boolean) {
         const { g } = this, cs = Math.cos(a), sn = Math.sin(a), turn = a + (this.r() - 0.5) * 2.2, sx = -Math.sin(turn) * wide, sz = Math.cos(turn) * wide, n: [number, number, number] = [cs * 0.35, 1, sn * 0.35], k = g.count;

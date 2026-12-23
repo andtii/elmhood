@@ -3,11 +3,14 @@
 import { Color } from 'three';
 import { Geo, hex, hsl, type V3 } from '../nature/geo.ts';
 import { LEAVES } from '../nature/barrierGeo.ts';
+import { Blades } from '../nature/blades.ts';
 import { rng } from '../nature/rand.ts';
+import { bedLook, type BedLook } from '../nature/lawnPlan.ts';
 import type { ThingKind } from './plan.ts';
 
 const WHITE = hex('#e9e7e0'), WOOD = hex('#94683f'), GREY = hex('#8d8f90'), DARK = hex('#2b2d2f'), EARTH = hex('#4b3626');
 const STEEL = hex('#a9adb0'), GLASS = hex('#b9d3cf'), ROOF = hex('#3a3b3d'), LEAF = hex('#4d7a35');
+const EDGE = hex('#857f74'), STALK = hex('#7d6242'), DRY = hex('#9a7f55');
 const WALLS = ['#84291c', '#84291c', '#e6d296', '#f1eee4', '#8f9ba0'].map(hex);
 const PLAY = ['#d0453a', '#e2b23a', '#3f7fb5', '#5f9a55', '#f1eee4'].map(hex);
 const BLOOM = ['#d9487f', '#e8c43c', '#8a5bb8', '#e8793a', '#f3f0f4', '#c8324a'].map(hex);
@@ -65,6 +68,44 @@ function letterbox(g: Geo, x: number, y: number, hw: number, c: Color) {
     g.tube([x, y + 0.155, D + 0.006], [x, y + 0.155, D + 0.013], 0.012, 0.012, 8, STEEL);
     g.fan(Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i * Math.PI) / 4) * 0.012, y + 0.155 + Math.sin((i * Math.PI) / 4) * 0.012, D + 0.013]), [0, 0, 1], STEEL);
 }
+/** What grows in a bed 1.3 m long: clumps of leaves in two rows, the taller behind, and what stands over them. */
+function plants(g: Geo, r: () => number, look: BedLook, c: Color, c2: Color) {
+    const heads = new Blades(r), FOOT = 0.05;
+    /** A tulip's: three sides, widest low down, shut at its top. */
+    const bud = (x: number, y: number, z: number, a: number, w: number, h: number, k: Color) => {
+        const P = [0, 1, 2].map((q): V3 => [x + Math.cos(a - q * 2.094) * w, y + h * 0.4, z + Math.sin(a - q * 2.094) * w]);
+        for (let q = 0; q < 3; q++) {
+            const p = P[q]!, o = P[(q + 1) % 3]!, n: V3 = [p[0] + o[0] - 2 * x, w * 0.7, p[2] + o[2] - 2 * z];
+            g.fan([p, o, [x, y + h, z]], n, k); g.fan([o, p, [x, y, z]], [n[0], 0, n[2]], dim(k, 0.8));
+        }
+    };
+    for (let i = 0, n = look === 'earth' ? 5 : 9; i < n; i++) {
+        const back = i % 2, x = -0.57 + (1.14 * (i + 0.5)) / n + (r() - 0.5) * 0.09, z = (back ? -0.1 : 0.06) + (r() - 0.5) * 0.05, size = (back ? 1.25 : 0.8) * (0.8 + r() * 0.4), turn = r() * 6.28;
+        const green = LEAF.clone().offsetHSL((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.04), k = r() < 0.65 ? c : c2;
+        /** `m` leaves round the clump's middle, each one triangle seen from both sides, `wide` a third of the way up. */
+        const tuft = (m: number, h: number, out: number, wide: number, foot: Color, tip: Color) => {
+            for (let q = 0; q < m; q++) {
+                const a = turn + (q / m) * 6.28 + r() * 0.5, cs = Math.cos(a), sn = Math.sin(a), n: V3 = [cs * 0.5, 1, sn * 0.5], at = g.count, long = 0.75 + r() * 0.5;
+                for (const s of [-1, 1]) g.vert([x + cs * out * 0.2 - s * sn * wide, FOOT, z + sn * out * 0.2 + s * cs * wide], n, 0, 0, foot);
+                g.vert([x + cs * out * long, FOOT + h * long, z + sn * out * long], n, 0, 0, tip);
+                g.idx.push(at, at + 1, at + 2, at, at + 2, at + 1);
+            }
+        };
+        if (look === 'earth') tuft(3, 0.05, 0.05, 0.012, STALK, STALK);
+        else if (look === 'stalks') { tuft(5, 0.21 * size, 0.09, 0.014, dim(STALK, 0.7), STALK); tuft(4, 0.045, 0.14, 0.05, dim(STALK, 0.8), DRY); }
+        else if (look === 'bulbs') { tuft(3, 0.12 * size, 0.08, 0.026, dim(green, 0.6), green); for (let q = 0; q < 2; q++) {
+            const u = x + (q - 0.5) * 0.1, w = z + (r() - 0.5) * 0.08, y = FOOT + 0.13 * size + r() * 0.05, at = g.count;
+            for (const p of [[x - 0.008, FOOT, z], [x + 0.008, FOOT, z], [u, y + 0.01, w]] as V3[]) g.vert(p, [0, 1, 0.5], 0, 0, green);   // (its stem)
+            g.idx.push(at, at + 1, at + 2, at, at + 2, at + 1);
+            bud(u, y, w, r() * 6.28, 0.03, 0.065, k);
+        } }
+        else {
+            tuft(6, 0.15 * size, 0.15, 0.075, dim(green, 0.5), green);
+            if (look === 'flowers') for (let q = 0; q < 4; q++) { const a = turn + q * 1.57, d = 0.05 + r() * 0.05; heads.head(x + Math.cos(a) * d * 1.2, FOOT + (0.14 + 0.09 * r()) * size, z + Math.sin(a) * d, r() * 6.28, 5, 0.03 + r() * 0.014, 0, dim(k, 0.8 + r() * 0.3)); }
+        }
+    }
+    g.append(heads.g);
+}
 type Leaves = { leaves: Geo; far: Geo };
 /** How much larger a ball of 20 and one of 80 faces is made to hold as much as the next finer one. */
 const FULLER = [1.13, 1.035];
@@ -113,7 +154,7 @@ function inLeaves(leaves: Geo, n: number, t0: number, s: number, c: V3, r: V3, f
         }
     }
 }
-const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: number, s: number, crowns: Leaves) => void> = {
+const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: number, s: number, crowns: Leaves, bed: BedLook) => void> = {
     shed(g, v) {
         const w = at(WALLS, v), x = 1.5, z = 1.1;
         g.box([-x, -0.4, -z], [x, 2, z], w);
@@ -221,15 +262,13 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
         }
         g.box([-1.2, 1, -0.3], [1.3, 1.05, 0.42], ROOF);
     },
-    flowers(g, v) {
-        const r = rng(v * 1e6);
-        g.box([-0.75, -0.2, -0.22], [0.75, 0.06, 0.22], EARTH);
-        const c = at(BLOOM, v), c2 = at(BLOOM, v * 5 % 1);
-        for (let i = 0; i < 8; i++) {
-            const x = (r() - 0.5) * 1.35, z = (r() - 0.5) * 0.34, h = 0.16 + r() * 0.22;
-            g.box([x - 0.09, 0.05, z - 0.08], [x + 0.09, h, z + 0.08], LEAF);
-            g.box([x - 0.07, h, z - 0.07], [x + 0.07, h + 0.07, z + 0.07], r() < 0.6 ? c : c2);
-        }
+    /** a mound of earth with stones along its front, and what grows in it by the day (`bed`) */
+    flowers(g, v, _, __, bed) {
+        const r = rng(v * 1e6), B: V3[] = [[-0.7, -0.03, 0.2], [0.7, -0.03, 0.2], [0.7, -0.03, -0.24], [-0.7, -0.03, -0.24]], T: V3[] = [[-0.6, 0.07, 0.13], [0.6, 0.07, 0.13], [0.6, 0.07, -0.15], [-0.6, 0.07, -0.15]];
+        g.fan(T, [0, 1, 0], EARTH);
+        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.fan([B[i]!, B[j]!, T[j]!, T[i]!], [[0, 0.8, 0.6], [0.6, 0.8, 0], [0, 0.8, -0.6], [-0.6, 0.8, 0]][i] as V3, dim(EARTH, 0.9)); }
+        for (let i = 0; i < 4; i++) { const x = -0.68 + i * 0.34, out = r() * 0.015; g.box([x + 0.008, -0.1, 0.17], [x + 0.332, 0.035 + r() * 0.02, 0.24 + out], dim(EDGE, 0.85 + r() * 0.25)); }
+        plants(g, r, bed, at(BLOOM, v), at(BLOOM, (v * 5) % 1));
     },
     beds(g, v) {
         const r = rng(v * 1e6);
@@ -319,13 +358,13 @@ class Boxes extends Geo {
 
 const cache = new Map<string, ThingModel>();
 
-/** A thing's model, in one of eight colourings, `s` times as large. */
-export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car' | 'bush'>, v: number, s = 1): ThingModel {
-    const k = Math.floor(v * 8) % 8, key = `${kind}${k}`;
+/** A thing's model, in one of eight colourings, `s` times as large, as it is on a `day` of the year (a flower bed; midsummer unless told). */
+export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car' | 'bush'>, v: number, s = 1, day = 180): ThingModel {
+    const k = Math.floor(v * 8) % 8, bed = bedLook(day), key = kind === 'flowers' ? `${kind}${k}${bed}` : `${kind}${k}`;
     const make = (): ThingModel => {
         const build = (rest: Boxes): ThingModel & { rest: Boxes } => {
             const leaves = new Geo(), far = new Geo();
-            BUILD[kind](rest, (k + 0.5) / 8, s, { leaves, far });
+            BUILD[kind](rest, (k + 0.5) / 8, s, { leaves, far }, bed);
             return { rest, leaves, far };
         };
         let made = build(new Boxes());

@@ -87,3 +87,8 @@ export function lawnLook(kind: LawnKind, day: number): 'tufts' | 'daisies' | 'da
         case 'clover': return day < 125 || day > 300 ? null : day > 158 && day < 262 ? 'clover' : 'leaves';        // in flower from June to mid-September
     }
 }
+
+/** What stands in a made-up flower bed on a day of the year (gardens/models.ts): the bare earth of winter, spring's bulbs, leaves before the summer's flowers, those, and their brown stalks. */
+export type BedLook = 'earth' | 'bulbs' | 'leaves' | 'flowers' | 'stalks';
+export const bedLook = (day: number): BedLook =>
+    day < 95 || day > 325 ? 'earth' : day < 148 ? 'bulbs' : day < 163 ? 'leaves' : day < 278 ? 'flowers' : 'stalks';   // 5 April, 28 May, 12 June, 5 October, 21 November

@@ -8,6 +8,7 @@ import { STREET, buildingFacade, onFrontSteps, houseLook, isHouse, refineBuildin
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { cornersOf, thingModel } from './models.ts';
 import { Geo } from '../nature/geo.ts';
+import { bedLook } from '../nature/lawnPlan.ts';
 import { sampleGrid } from '../terrain.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { wayIn } from './wayIn.ts';
@@ -248,6 +249,12 @@ describe('gardens', () => {
         }
         expect(bad).toEqual([]);
     }, 60_000);
+    it('a flower bed goes by the day: bare, with bulbs, leaves, flowers and stalks, never many triangles', () => {
+        const bed = (day: number) => thingModel('flowers', 0.3, 1, day).rest, tris = (day: number) => bed(day).idx.length / 3, high = (day: number) => Math.max(...bed(day).pos.filter((_, i) => i % 3 === 1));
+        expect([20, 94, 95, 147, 148, 163, 277, 278, 325, 326].map(bedLook)).toEqual(['earth', 'earth', 'bulbs', 'bulbs', 'leaves', 'flowers', 'flowers', 'stalks', 'stalks', 'earth']);
+        expect(tris(20)).toBeLessThan(100);
+        for (const day of [130, 155, 196, 293]) { expect(tris(day), `${day}`).toBeLessThan(290); expect(high(day)).toBeGreaterThan(high(20) + 0.05); expect(high(day)).toBeLessThan(0.5); }
+    });
     it('the models are small', () => {
         for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox'] as const) for (const v of [0.1, 0.5, 0.9]) {
             const parts = Object.values(thingModel(kind, v));
