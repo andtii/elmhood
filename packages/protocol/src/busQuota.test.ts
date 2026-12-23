@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { busOp, mayCall, mergeQuota, newQuota, QUOTA_DAY, QUOTA_SKANE, spendCall } from './busQuota.ts';
+import { busOp, mayCall, QUOTA_DAY, QUOTA_SKANE } from './busQuota.ts';
+import { callsTo, mergeQuota, newQuota, spendCall } from './callQuota.ts';
 import { swedishDay } from './civil.ts';
 
 const at = (iso: string) => Date.parse(iso);
@@ -56,17 +57,22 @@ describe('the quota', () => {
         for (let i = 0; i < QUOTA_DAY; i++) spendCall(q, 'krono', at('2027-03-27T12:00:00Z'));
         assert.equal(mayCall(q, 'krono', at('2027-03-27T22:59:00Z')), false);
         assert.equal(mayCall(q, 'krono', at('2027-03-27T23:00:00Z')), true);
-        assert.partialDeepStrictEqual(q, { day: '20270328', krono: 0, skane: 0 });
+        assert.deepEqual(q, { day: '20270328', calls: [] });
     });
     it('the day\'s counts survive a restart: the larger of each, and only today\'s', () => {
-        const q = newQuota(t);
+        const q = newQuota(t), saved = (day: string, krono: number, skane: number) => mergeQuota(q, { day, calls: [{ feed: 'krono', n: krono }, { feed: 'skane', n: skane }] }, t), now = () => [callsTo(q, 'krono', t), callsTo(q, 'skane', t)];
         spendCall(q, 'krono', t);
-        mergeQuota(q, { day: '20261214', krono: 700, skane: 30 }, t);
-        assert.partialDeepStrictEqual(q, { krono: 700, skane: 30 });
-        mergeQuota(q, { day: '20261214', krono: 10, skane: 0 }, t);
-        assert.partialDeepStrictEqual(q, { krono: 700, skane: 30 });
-        mergeQuota(q, { day: '20261213', krono: 900, skane: 260 }, t);
-        assert.partialDeepStrictEqual(q, { krono: 700, skane: 30 });
+        saved('20261214', 700, 30);
+        assert.deepEqual(now(), [700, 30]);
+        saved('20261214', 10, 0);
+        assert.deepEqual(now(), [700, 30]);
+        saved('20261213', 900, 260);
+        assert.deepEqual(now(), [700, 30]);
+    });
+    it('the planes\' calls take nothing of the buses\'', () => {
+        const q = newQuota(t);
+        for (let i = 0; i < 2000; i++) spendCall(q, 'adsb.lol', t);
+        assert.equal(mayCall(q, 'skane', t) && mayCall(q, 'krono', t), true);
     });
     it('an unknown or missing operator is Kronoberg\'s: no third feed', () => {
         assert.equal(busOp('skane'), 'skane');

@@ -1,6 +1,6 @@
 // The planes overhead: polled from our own game server (GET /planes, see
-// packages/protocol/src/planes.ts) every POLL_MS while the page is visible. The server makes one
-// adsb.lol request per refresh for every player together, so the browser never calls it.
+// packages/protocol/src/planes.ts) every POLL_MS while the page is visible. The server asks
+// the feed for every player together, a minute or more apart, so the browser never does.
 import { PLANES_PATH, type Plane } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { gameUrl, poll, type Poller } from '../net/poll.ts';
