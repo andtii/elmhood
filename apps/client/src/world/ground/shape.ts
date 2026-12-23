@@ -45,7 +45,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
     buildRoads(t, surface, marks, streets, gardens, strips.filter((s) => s.kind === 'drive'));
     for (const d of down) { const [c, type] = SEEN[d.paving]; drawFloor(surface, d, c, type); }
     const onStreets = marks.idx.length;
-    paintPitches(t, marks);
+    paintPitches(t, surface, marks);
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
     const cuts = [...buildGraded(t, graded, struct, marks), ...buildUnderpass(t, struct)];

@@ -4,8 +4,10 @@ import { r2 } from '../../../packages/protocol/src/num.ts';
 import { areaOf } from './play.ts';
 import type { OsmArea, XZ } from './osm.ts';
 
-/** `s`: f football, b basketball, t tennis (more than one: `fb`); its middle, the way its long side runs, half its length and half its width (m). */
-export type PitchBox = { id: string; s: string; at: [x: number, z: number, angle: number, hl: number, hw: number] };
+/** What a pitch is laid with, when it isn't grass. */
+export type Court = 'asphalt' | 'court' | 'clay';
+/** `s`: f football, b basketball, t tennis (more than one: `fb`); `on`: not on grass; its middle, the way its long side runs, half its length and half its width (m). */
+export type PitchBox = { id: string; s: string; on?: Court; at: [x: number, z: number, angle: number, hl: number, hw: number] };
 
 /** The smallest box round a ring. */
 export function boxOf(r: readonly XZ[]): PitchBox['at'] {
@@ -23,11 +25,15 @@ export function boxOf(r: readonly XZ[]): PitchBox['at'] {
 
 const LETTER: Record<string, string> = { soccer: 'f', football: 'f', basketball: 'b', tennis: 't' };
 
+const SAID: Record<string, Court | 'grass'> = { asphalt: 'asphalt', concrete: 'asphalt', paved: 'asphalt', acrylic: 'court', tartan: 'court', clay: 'clay', gravel: 'clay', fine_gravel: 'clay', grass: 'grass', artificial_turf: 'grass' };
+/** Where the map doesn't say: tennis is played on red clay, basketball on asphalt, football by itself on grass (a guess). */
+const courtOf = (s: string, surface: string | undefined): Court | 'grass' => SAID[surface ?? ''] ?? (s === 'f' ? 'grass' : s.includes('b') ? 'asphalt' : 'clay');
+
 export function pitchesOf(areas: readonly Pick<OsmArea, 'id' | 'tags' | 'outer'>[]): PitchBox[] {
   return areas.flatMap(({ id, tags, outer }) => {
     const games = new Set((tags.sport ?? '').split(';').map((s) => LETTER[s.trim()] ?? '')), s = [...'fbt'].filter((l) => games.has(l)).join('');
     if (tags.leisure !== 'pitch' || !s) return [];
-    const at = boxOf(outer);
-    return areaOf(outer) > 0.9 * 4 * at[3] * at[4] ? [{ id, s, at }] : [];
+    const at = boxOf(outer), on = courtOf(s, tags.surface);
+    return areaOf(outer) > 0.9 * 4 * at[3] * at[4] ? [{ id, s, ...(on === 'grass' ? {} : { on }), at }] : [];
   }).sort((a, b) => (a.id < b.id ? -1 : 1));
 }
