@@ -25,7 +25,7 @@ Everybody must be in the same plane, so the phone decides: **600 m over the fiel
 
 ## A flight
 
-- **Every quarter of an hour from 9 to 20, every day.** Some 6 minutes: out along the runway, a climb in a wide bend over Bökhult's shore and the forest, then the jump run over the field, and round and down for those who stay. It stands with its door open the other 9.
+- **Every quarter of an hour from 9 to 20, every day.** 8 min 40 s: out along the runway, a climb in a wide bend over the forest, Möckeln, Bökhult and the north of town, then the jump run over the field, and round and down for those who stay. It stands with its door open the other 6.
 - By the shared clock, as the balloon: a loop with a height along it (`vehicles/loop.ts`), its speed 35 to 40 m/s. The server's speed check is 150.
 - It keeps north-east of the town, so it never comes near the balloon (at most 132 m up, over the middle).
 - Kept down by wind, thunder, fog, heavy rain and snow (`badWeather`, `CallOffs`), settled before it goes and never in the air. After dark it flies too, with small glowing lamps along the strip (a glow only, no light sources).
@@ -60,13 +60,13 @@ High wing, one propeller, fixed wheels, a sliding door on the left, benches: a s
 ## What it costs
 
 - Far from it (over 3 km): one comparison a tick, as the balloon. The model is made when somebody first comes near.
-- In the air one crosses a tile every 6 s. Colliders wait, as in a train, and are made under a parachute as it comes down. What the streaming costs at 40 m/s is to be measured on the first day; if it is dear, full tiles are not begun over 300 m up, where nobody can tell them from the mid blocks.
+- In the air one crosses a tile every 6 s. Colliders wait, as in a train, and are made under a parachute as it comes down. Measured with an iPad's profile, the drawing off, two minutes each: standing still 9 % of a core is busy, at 38 m/s 13 to 14 %, and 10 % with no full tiles or light ground made; no long task in any of them. So nothing is left out up there. What sending it all to the graphics card costs is not in that.
 
 ## The parts, a pull request each
 
 1. **The parachute from higher up** (built): free fall, opening by itself, sinking by height, water, blown to land. Tested against the real colliders in the middle of town, and out over Möckeln: everyone ends on the ground, a roof or swimming within 70 m of the shore, none in a house or under the ground. Nothing players see yet.
-2. **The field**: mown runway with its markers, a windsock, the sign with the next flights, the mark on the map. News.
-3. **The plane flies**: timetable, way, model, sound, riding along and landing with it. Tested: it touches nothing (houses, trees, ground, the balloon) on any flight, and lands where it stood. Streaming measured. News.
+2. **The field** (built): mown runway with its markers, a windsock.
+3. **The plane flies** (built): timetable, way, model, sound, riding along and landing with it, the sign with the next flights, the mark on the map. Tested: it touches nothing (houses, trees, ground, the balloon) on any flight, and lands where it stood. Streaming measured. News.
 4. **The jump**: the door, the prompt, out and down; how others see it. News, "Önskat i #723".
 
 ## Flying it oneself, later

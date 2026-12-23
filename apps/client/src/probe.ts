@@ -61,6 +61,7 @@
 //   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
 //                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
 //   __elmhood.waterski()     water skiing (waterski/): the prompt, the line, the anim, the motorboats drawn
+//   __elmhood.airplane()     the jump plane (airplane/): our ride, where it is, the line where it stands
 //   __elmhood.balloon()      the hot-air balloon (balloon/): our ride, where it is, the line on its field, how many others are aboard
 //   __elmhood.konsert()      the concert in the park (konsert/): the stage there, what is played, the line, dancing, how loud and where in the song
 //   __elmhood.boat()         the boat over Möckeln (boat/): our ride, where both are, when the next ones go from each jetty
@@ -165,6 +166,7 @@ import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
 import { boatProbe } from './boat/riding.ts';
 import { skiBoats, skiUi } from './waterski/state.ts';
+import { planeProbe } from './airplane/riding.ts';
 import { balloonProbe } from './balloon/riding.ts';
 import { konsertProbe } from './konsert/state.ts';
 import { konsertDrawn } from './konsert/Konsert.tsx';
@@ -333,6 +335,7 @@ export function installProbe() {
         bus: busProbe,
         boat: boatProbe,
         waterski: () => ({ ...skiUi, anim: me.anim, boats: skiBoats.map((b) => ({ ...b })) }),
+        airplane: planeProbe,
         balloon: balloonProbe,
         konsert: () => ({ ...konsertProbe(), stage: konsertDrawn.stage, band: !!konsertDrawn.band, sound: konsertDrawn.sound?.probe() ?? null }),
         busSkipTo,

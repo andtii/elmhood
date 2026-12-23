@@ -12,7 +12,7 @@ import { me } from '../state.ts';
 import { frameMatrix } from '../vehicles/cabin.ts';
 import { TimeSigns, type SignText } from '../world/timeSign.ts';
 import { hour } from '../boat/riding.ts';
-import { FIELD, flysToday, nextDay, nextFlight, pretend } from './flight.ts';
+import { FIELD, flights } from './flight.ts';
 import { basket, envelope, FLAME } from './model.ts';
 import { balloon, balloonDrawn, balloonTick, byBalloon, calledOff, dropBalloon, HOURS, isOff } from './riding.ts';
 
@@ -35,8 +35,8 @@ function clothMaterial(): MeshStandardMaterial {
 }
 
 function signText(ms: number): SignText {
-    const at = nextFlight(ms, isOff), f = balloon.f;
-    if (pretend.min === null && !flysToday(ms)) return { title: 'Ballongen', name: HOURS, rows: [['Nästa flygdag', ''], [longDate(nextDay(ms)), '']] };
+    const at = flights.next(ms, isOff), f = balloon.f;
+    if (flights.pretend === null && !flights.today(ms)) return { title: 'Ballongen', name: HOURS, rows: [['Nästa flygdag', ''], [longDate(flights.nextDay(ms)), '']] };
     const rows: [string, string][] = Number.isNaN(at) ? [] : at - ms < 43_200_000 ? [['Nästa lyfter', hour(at)]] : [['Nästa', longDate(at)]];
     if (f.off) rows.unshift([calledOff(f.at), `Ej ${hour(f.at)}`]);
     return { title: 'Ballongen', name: 'Alla får åka med', rows };

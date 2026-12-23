@@ -109,6 +109,9 @@ export function rareSound(kind: 'v8' | 'whine' | 'putter', d: number, v: number)
 /** A balloon's burner `d` m away, burning `fire` (0..1). */
 export const BURNER_EAR = 320;
 export const burnerSound = (d: number, fire: number) => carry(d, BURNER_EAR) * 0.42 * fire;
+/** The jump plane's engine `d` m away: at full power while it climbs (`power` 0..1). */
+export const PLANE_EAR = 1400;
+export const planeSound = (d: number, power: number) => ({ gain: carry(d, PLANE_EAR) * (0.12 + 0.26 * power), bright: 260 + 520 * power });
 /** How much is left of the town's sounds `up` m over it (the wind's own is not less). */
 export const aloft = (up: number) => 1 / (1 + Math.max(0, up - 12) / 45);
 /** A boat `d` m away at `v` m/s: its engine, and the wash along its hull. */

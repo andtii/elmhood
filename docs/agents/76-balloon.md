@@ -4,7 +4,7 @@ A balloon over the middle of town, the first Saturday of every month, a flight e
 
 | What | Where |
 |---|---|
-| Which days it flies, when each flight goes, its three ways and where it is at a moment, the burner, and what weather it stays down in (pure, tested on the town's own houses and trees) | `apps/client/src/balloon/flight.ts` |
+| Which days it flies, when each flight goes (`vehicles/flights.ts`, the jump plane's too), its three ways and where it is at a moment, the burner, and what weather it stays down in (pure, tested on the town's own houses and trees) | `apps/client/src/balloon/flight.ts` |
 | The basket: what is solid of it, its gate, how many it has room for (pure) | `apps/client/src/balloon/plan.ts` |
 | Riding it, and what is said on its field; tested in a Rapier world | `apps/client/src/balloon/riding.ts`, on `vehicles/deck.ts` |
 | Drawing it: the envelope lit from inside, the basket, packed on other days; its sign | `apps/client/src/balloon/model.ts`, `Balloon.tsx` |

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { REACH, SLOW, SolidLater, UNDER, VIEW, type Box } from './later.ts';
 
 const box = (x: number, z: number, s = 250): Box => ({ minX: x, maxX: x + s, minZ: z, maxZ: z + s });
@@ -160,6 +160,19 @@ describe('the land made later while riding', () => {
         q.ride(false, 10, 10);
         pump();
         expect(q.waitsAt(10, 10)).toBe(false);
+    });
+
+    it('one that cannot be made costs only itself: the rest comes after it', () => {
+        const { q, made, job, pump } = queue(), said = vi.spyOn(console, 'error').mockImplementation(() => {});
+        q.ride(true, 0, 0); q.ride(true, 0.5, 0);
+        q.make('light x', box(0, 0), () => { throw new Error('no shape'); });
+        job('tile a', box(0, 0)); job('tile b', box(300, 0));
+        q.ride(false, 0, 0);
+        pump();
+        expect(made).toEqual(['tile a', 'tile b']);
+        expect(q.pending()).toBe(0);
+        expect(said).toHaveBeenCalledTimes(1);
+        said.mockRestore();
     });
 
     it('a tile or cell let go is never made after', () => {

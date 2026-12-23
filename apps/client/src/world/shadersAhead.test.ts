@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackSide, BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
-import { ahead, shaderOf, shadersAhead, shadersFor, waits } from './shadersAhead.ts';
+import { ahead, atOnce, shaderOf, shadersAhead, shadersFor, waits } from './shadersAhead.ts';
 
 const camera = new PerspectiveCamera(), geo = new BoxGeometry();
 afterEach(() => { ahead.on = true; });
@@ -142,6 +142,11 @@ describe('shadersAhead', () => {
         const frame = () => { drawn.length = 0; s.it.frame(); s.frame(...ms, plain); return [...drawn]; };
         expect(frame()).toEqual([ms[0], ms[1], plain]);       // 4 ms each: two in a share of 6
         expect(frame()).toEqual([...ms, plain]);              // the third, and one for the two that share it
+        // the ground goes with the first, however much is sent already
+        const ground = new Mesh(geo, atOnce(new MeshStandardMaterial({ map: pic() }))), late = new Mesh(geo, new MeshStandardMaterial({ map: pic() })), more = [pic(), pic()].map((map) => new Mesh(geo, new MeshStandardMaterial({ map })));
+        s.scene.add(...more, late, ground);
+        drawn.length = 0; s.it.frame(); s.frame(...more, late, ground);
+        expect(drawn).toEqual([...more, ground]);
         (ms[0]!.material as MeshStandardMaterial).map!.version++;
         (ms[1]!.material as MeshStandardMaterial).map = pic(); // another picture on what is there already: drawn, never gone
         expect(frame()).toEqual([...ms, plain]);

@@ -24,7 +24,7 @@ export type DeckFrame = CabinFrame & { standing: boolean };
 export type Deck<F extends DeckFrame = DeckFrame> = { key: string; f: F; frame: F; taken: Set<number>; bodies: DeckBodies | null };
 
 export type DeckKind<D extends Deck> = {
-    kind: Vehicle['kind']; icon: 'boat' | 'balloon'; solid: Solid; room: Cabin;
+    kind: Vehicle['kind']; icon: 'boat' | 'balloon' | 'plane'; solid: Solid; room: Cabin;
     /** solid within this of the player (m) */
     reach: number;
     all(): readonly D[]; drawn(d: D): D['frame']; next(d: D): string;
@@ -36,6 +36,8 @@ export type DeckKind<D extends Deck> = {
     /** is `l` (its frame) before the gate? */
     atGate(l: P3): boolean;
     seats?: { near(l: P3, taken: Pick<ReadonlySet<number>, 'has'>): number; at(i: number): P3; up(i: number): P3 };
+    /** its size outside, when it has a roof and walls */
+    shell?: ReturnType<NonNullable<Vehicle['shell']>>;
     /** it sets off with the player: what is said, and for how long (s) */
     setsOff(d: D): [string, number];
 };
@@ -76,7 +78,7 @@ export class DeckRide<D extends Deck> {
     /** where the player last stood in the one they ride (its frame) */
     private readonly last: P3 = { x: 0, y: 0, z: 0 };
     constructor(private readonly k: DeckKind<D>) {
-        rides({ kind: k.kind, rider: this.rider, frame: (key) => { const d = this.of(key); return d && k.drawn(d); }, next: (key) => { const d = this.of(key); return d ? k.next(d) : ''; } });
+        rides({ kind: k.kind, rider: this.rider, frame: (key) => { const d = this.of(key); return d && k.drawn(d); }, next: (key) => { const d = this.of(key); return d ? k.next(d) : ''; }, ...(k.shell ? { shell: () => k.shell } : {}) });
         ridesAlong<D>({ all: () => k.all(), key: (d) => d.key, cabin: () => k.room, frame: (d) => k.drawn(d) });
     }
     get on() { return this.rider.key !== ''; }
