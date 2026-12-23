@@ -41,7 +41,8 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
             const how = sitting.ride.tick(b, w.walk, w.jump ? 'jump' : seatPress.pressed && seatUi.act === 'up' ? 'up' : '', dt);
             seatPress.pressed = false;
             if (how === 'up') getUp(b); else if (how === 'off') leaveSeat();
-            if (!how && seatUi.act !== 'up') seatUi.act = 'up';
+            const act = sitting.ride?.quiet ? '' : 'up';
+            if (!how && seatUi.act !== act) seatUi.act = act;
             return !how;
         }
         const up = !w.can || !here || sitting.refused || Math.abs(w.walk) > 0.5 || (seatPress.pressed && seatUi.act === 'up');
@@ -57,7 +58,8 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
     const all = seatsOnOffer();
     const near = w.can && w.offer && all.length ? seatNear(all, b.curr.x, b.curr.y, b.curr.z, (k) => busyByOthers(k) || w.taken(k) || !standable(b, all.find((o) => o.key === k)!)) : null;
     sitting.near = near?.key ?? '';
-    const act = near ? 'sit' : '';
+    const act = near ? 'sit' : '', says = near?.says ?? '';
+    if (seatUi.says !== says) seatUi.says = says;
     if (seatUi.act !== act) seatUi.act = act;
     if (near && seatPress.pressed) {
         sitting.seat = near; sitting.ride = near.ride?.() ?? null; sitting.from = [b.curr.x, b.curr.z]; sitting.refused = false;

@@ -11,3 +11,5 @@ export function creak(high: number) {
 }
 export const leap = () => hiss(0.45, 0.02, 650, 1.2, 0, 0.18);
 export const land = () => { tone(80, 0.15, 0.03, 'sine', 0, 0.6); hiss(0.18, 0.018, 900, 1); };
+/** Down a slide. */
+export const whoosh = () => hiss(0.9, 0.022, 900, 0.9, 0.1, 0.35);
