@@ -39,3 +39,7 @@ lamps, bins and bike stands are kept clear of.
 - The pingis table (`games.json`, section 56) on the open lawn by Södra Parkgatan, east of the park's
   wood: a guess, there is none in life. It stands clear of the paths, trees and benches with room to
   run round it (rundpingis); its sign beside it, on the north side.
+- **w1425025742** (`looks.ts`), the waste store by Norra Parkgatan, seen in Google Street View (imagery of May 2026, by eye, no picture kept): one storey of
+  rust-coloured steel panels, most of them perforated, a grey steel door near the right end, a thin flat roof on posts. By eye it is
+  about 14.6 × 5.5 m under its roof's overhang; the map's outline is 20.8 × 8.8 m and is kept, so the dark panels are drawn longer.
+  Its front faces north and was seen in shade: the colours are taken a step lighter than they looked. Not drawn: the open gap between the walls and the roof, and the holes in the panels. Its back was not seen.
