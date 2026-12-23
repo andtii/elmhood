@@ -10,6 +10,7 @@ import { makeFigureAnimator, type Expression, type FigureAnim } from './animate.
 import type { CharacterLook } from './look.ts';
 import type { Costume } from './costume.ts';
 import { KULLER } from './look.ts';
+import { mouths } from '../voice/mouths.ts';
 import type { petFigure } from '../pets/models.ts';
 
 /** `stage: false`: no backdrop and no snowy mound, only the figure and its shadow on a transparent
@@ -113,13 +114,15 @@ export function makePreview(host: HTMLElement, { stage = true }: { stage?: boole
     ro.observe(host);
     resize();
 
-    let raf = 0, last = performance.now();
+    let talked = false, raf = 0, last = performance.now();
     const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
         const dt = Math.min((now - last) / 1000, 0.1); last = now;
         if (gestureLeft > 0) { gestureLeft -= dt; if (gestureLeft <= 0) gesture = 'idle'; }
         if (exprLeft > 0) { exprLeft -= dt; if (exprLeft <= 0) anim?.setExpression('glad'); }
         holder.rotation.y = yaw;
+        // (one's own voice in the mirror)
+        if (mouths.mine || talked) { talked = !!mouths.mine; anim?.talk(mouths.mine?.says ?? false, mouths.mine); }
         anim?.update(dt, 0, gesture);
         pet?.update(dt);
         renderer.render(scene, camera);

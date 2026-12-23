@@ -6,11 +6,9 @@
 // renegotiation) when the mic opens and detached when it closes (mic.ts).
 import { PositionalAudio, type AudioListener } from 'three';
 import type { VoiceSignal } from '@elmhood/protocol';
-import { VOICE } from '../config.ts';
 import { vlog } from './diag.ts';
+import { Ear } from './ear.ts';
 import { ice, RELAY_ONLY } from './ice.ts';
-
-const LEVEL_SIZE = 2048; // samples per level reading: ~43 ms at 48 kHz, so short syllables are caught at 10 Hz
 
 export class Peer {
     readonly pc: RTCPeerConnection;
@@ -20,16 +18,13 @@ export class Peer {
     up = false;
     /** The positional sound, once the remote track arrives (mesh/Voice attach it to the avatar). */
     audio: PositionalAudio | null = null;
-    /** Smoothed loudness of the remote voice (RMS, before distance), and when it was last loud. */
-    level = 0;
-    loudAt = -1e9;
+    /** Listens to it (before distance), once the track is there. */
+    ear: Ear | null = null;
     closed = false;
     /** The received audio track (for the voice report). */
     remoteTrack: MediaStreamTrack | null = null;
     private sender: RTCRtpSender | null = null;
     private el: HTMLAudioElement | null = null;
-    private analyser: AnalyserNode | null = null;
-    private buf: Float32Array<ArrayBuffer> | null = null;
     private remoteSet = false;
     private pendingIce: RTCIceCandidateInit[] = [];
 
@@ -138,24 +133,9 @@ export class Peer {
         p.refDistance = 1;
         p.rolloffFactor = 0; // loudness comes from gain.ts, the panner only places the sound
         audio.gain.gain.value = 0;
-        const ctx = this.listener.context;
-        this.analyser = ctx.createAnalyser();
-        this.analyser.fftSize = LEVEL_SIZE;
-        this.buf = new Float32Array(LEVEL_SIZE);
-        (audio.source as AudioNode).connect(this.analyser);
+        this.ear = new Ear(this.listener.context);
+        (audio.source as AudioNode).connect(this.ear.node);
         this.audio = audio;
-    }
-
-    /** Measures the remote voice level (call ~10 times a second); true while they speak. */
-    sampleLevel(now: number): boolean {
-        if (!this.analyser || !this.buf) return false;
-        this.analyser.getFloatTimeDomainData(this.buf);
-        let s = 0;
-        for (let i = 0; i < LEVEL_SIZE; i++) s += this.buf[i] * this.buf[i];
-        const rms = Math.sqrt(s / LEVEL_SIZE);
-        this.level += (rms - this.level) * 0.5;
-        if (rms > VOICE.speakLevel) this.loudAt = now;
-        return now - this.loudAt < VOICE.speakHold;
     }
 
     close() {
@@ -170,7 +150,7 @@ export class Peer {
             this.audio.gain.disconnect(); // three connects it to the listener for good
             this.audio = null;
         }
-        this.analyser?.disconnect(); this.analyser = null;
+        this.ear?.node.disconnect(); this.ear = null;
         if (this.el) { this.el.pause(); this.el.srcObject = null; this.el = null; }
     }
 }

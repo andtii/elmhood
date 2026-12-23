@@ -36,6 +36,8 @@ import { loadedHalls } from '../hall/found.ts';
 import { floorBelow } from '../hall/geom.ts';
 import { landJump } from './landJump.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
+import { avatarGroups } from '../net/RemotePlayers.tsx';
+import { lookTo, mouths } from '../voice/mouths.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { costumeOf } from '../kuller/costume.ts';
 import { wornCostume } from '../adventure/wear.ts';
@@ -205,6 +207,7 @@ export const Player = component((ctx) => {
     canvas.addEventListener('wheel', onWheel, { passive: true });
 
     let dress = wornCostume();   // an armour of Liatorp Adventures or hjältedagen (adventure/wear.ts), or ''
+    function* seenPlayers() { for (const g of avatarGroups.values()) if (g.visible) yield g.position; }
     const mine = () => makeKullerAvatar(savedLook() ?? DEFAULT_LOOK, undefined, 0.42, false, costumeOf(dress));
     let avatar = mine(), lookVersion = creator.version;
     let gesture: EmoteId = 'wave', gestureLeft = 0, stillFor = 0, blowLeft = 0;
@@ -1011,7 +1014,7 @@ export const Player = component((ctx) => {
         // the road signs send its light back, and that of the car one drives
         if (lit) reflexFrom(torch.x, torch.y, torch.z, 1.3, torchWay.x, torchWay.y, torchWay.z);
         else reflexFrom(nx, ny + 0.65, nz, car && light.night > DARK ? 1.6 : 0, -Math.sin(yaw), 0, -Math.cos(yaw));
-        avatar.talk(voiceHud.speaking);
+        avatar.talk(voiceHud.speaking, mouths.mine, voiceHud.speaking && !selfie.on ? lookTo(nx, nz, yaw, seenPlayers()) : NaN);
         showTalking(avatar.group, voiceHud.speaking && !selfie.on);
 
         // a hard landing dips the camera, which springs back
