@@ -87,7 +87,7 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
   south is taken for the glazed veranda. Its greenhouse, slatted screen and black shed aren't drawn.
 - **…530** stands on the tile's edge; its drives, the wall between them and the boulders are laid over it, their lengths fitted to the plot. The hedges are as long as the plots, not as measured by eye.
 - The cellar houses' ground falls 1–2 m in the map and more in life: walls a little higher at the left and lower at the right than seen.
-- **…532**: neither end wall was seen (the windows there are made up), nor the carport's depth; its roof is dark in life. Its metal chimneys are drawn in brick.
+- **…532**: neither end wall was seen (the windows there are made up), nor the carport's depth; its roof is dark in life.
 - No words for: a weeping birch (an ordinary one), sloping walls beside a drive (…527), railings on steps (…528, 530), pickets.
 - Solar panels (…508, 511, 516, 519, 525 to 528): the slope as seen, how many by eye. One field is drawn where …508 and …526 have two; …511 has them on its
   other slope too, …513 on its left hip.
@@ -95,3 +95,14 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
 - **…517's balcony** is 1.4 m deep over the whole left part, on posts (depth and posts by eye).
 - **…519's low wall** ends where …521's drive begins, some metres sooner than the plot.
 - No words for: …511's arched porch, …518's brown bay and its red metal roofs, …512's garden wall, dark gravel as a bed.
+
+# The chimneys (from the same views, December 2026)
+
+Each stands where it was seen, in its colour, all in `chimneys` in `looks.ts`. Vents and thin flues aren't drawn.
+
+- Ljungvägen: measured along the front for …429, 431, 433 and 495. …488's large one is at the front end of the ridge. For …430, 489, 491, 492 and 493 only
+  the slope or the ridge was seen, not how far in: a guess. …430's has a metal cap; what is under it wasn't seen, here brick.
+- Fjällgatan: measured for …512 and 532. Of the others the picture says "the right end", "the front half", "right of the middle": the metres are by eye.
+  Along the ridge or slope it is a guess for …506, 508, 510, 511, 513 and 526.
+- Widths are by eye. …528 has three black ones, perhaps vents: the lowest isn't drawn. …507's slim one is square here, as …495's round one.
+- …519's wasn't noted, so its one is made up. None was seen on …494, 517, 521 and 523 (…521's roof wasn't seen).
