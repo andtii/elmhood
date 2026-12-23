@@ -9,9 +9,12 @@ import type { Section } from './rails.ts';
 
 /** From the track's middle to the trough's (m): past the masts' feet and the signals'. Its half width, and how far its lids stand over the ground. */
 export const TROUGH = 3.85;
-const HALF = 0.19, OVER = 0.05, DEEP = 0.45;
+const HALF = 0.19, OVER = 0.05, DEEP = 0.6;
 /** Its height goes by the ground at these places along it (m). */
 const STEADY = [-6, -4, -2, 0, 2, 4, 6];
+/** Each tile draws it to its own border, and there it lies on the ground, which the two have the same just there; over this far from it (m) it comes to its own height. */
+const EASE = 8;
+
 /** No other track is nearer its middle than this (m), on whichever side. */
 const ROOM = 2.6;
 const LID = tint('#a09d96'), SIDE = tint('#7d7a74');
@@ -30,13 +33,16 @@ export function hasTrough(e: RailEdge, S: Section, data: RailData, taken: (x: nu
     return ![-0.6, 0, 0.6].some((o) => taken(...at(TROUGH + o)));
 }
 
-/** Draws it from A to B, on the ground `land(S, o, along)`, o m to the side and so far on; `ends`: which of its ends are open to see. */
-export function layTrough(b: SurfaceBuilder, A: Section, B: Section, land: (S: Section, o: number, along: number) => number, type: number, ends: [boolean, boolean]) {
+/** Draws it from A to B, on the ground `land(S, o, along)`, o m to the side and so far on; `far`: how far along it is from the trough at a section to the tile's border (m); `ends`: which of its ends are open to see. */
+export function layTrough(b: SurfaceBuilder, A: Section, B: Section, land: (S: Section, o: number, along: number) => number, far: (S: Section) => number, type: number, ends: [boolean, boolean]) {
     const row = (S: Section) => {
-        const s = troughSide(S), nx = -S.tz * s, nz = S.tx * s, on = (o: number, d: number) => land(S, s * o, d), mid = STEADY.reduce((q, d) => q + on(TROUGH, d), 0) / STEADY.length;
+        const s = troughSide(S), nx = -S.tz * s, nz = S.tx * s, on = (o: number, d: number) => land(S, s * o, d);
+        const mid = STEADY.reduce((q, d) => q + on(TROUGH, d), 0) / STEADY.length;
         // (as steady as a real one, over the ground's coarse folds, and never under them)
-        const y = Math.max(mid + OVER, ...[TROUGH - HALF, TROUGH + HALF].flatMap((o) => [-1.5, 0, 1.5].map((d) => on(o, d) + 0.02)));
-        return { S, nx, nz, y, p: [TROUGH - HALF, TROUGH + HALF].map((q) => [S.x + nx * q, S.z + nz * q] as const) };
+        const d = far(S), k = Math.min(1, d / EASE), w = k * k * (3 - 2 * k), near = Math.min(1.5, d);
+        const fold = Math.max(...[TROUGH - HALF, TROUGH + HALF].flatMap((o) => [-near, 0, near].map((q) => on(o, q)))), here = on(TROUGH, 0);
+        const y = (here + OVER) * (1 - w) + Math.max(mid + OVER, fold + 0.02) * w, over = Math.max(y, here + 0.02 + (fold - here) * w);
+        return { S, nx, nz, y: over, p: [TROUGH - HALF, TROUGH + HALF].map((q) => [S.x + nx * q, S.z + nz * q] as const) };
     };
     const a = row(A), c = row(B);
     const v = (r: typeof a, k: 0 | 1, y: number, n: readonly [number, number, number], col: typeof LID, u: number) => b.v(r.p[k]![0], y, r.p[k]![1], n[0], n[1], n[2], col, u, k ? HALF * 2 : 0, type, 0.9);
@@ -49,5 +55,23 @@ export function layTrough(b: SurfaceBuilder, A: Section, B: Section, land: (S: S
     for (const [i, r] of [a, c].entries()) if (ends[i]) {
         const g = i ? 1 : -1, n = [r.S.tx * g, 0, r.S.tz * g] as const;
         b.quadFacing(v(r, 0, r.y, n, SIDE, 0.5), v(r, 1, r.y, n, SIDE, 0.5), v(r, 1, r.y - DEEP, n, SIDE, 0.5), v(r, 0, r.y - DEEP, n, SIDE, 0.5), n[0], n[2]);
+    }
+}
+
+/** The parts of the way along `S` whose trough is in the box, cut where it crosses the box's border: from and to, and whether the trough goes on beyond each (`has` at a section). */
+export function* troughIn(S: readonly Section[], { minX, maxX, minZ, maxZ }: { minX: number; maxX: number; minZ: number; maxZ: number }, has: (i: number) => boolean): Generator<[Section, Section, boolean, boolean]> {
+    const inside = (q: Section) => { const s = troughSide(q) * TROUGH, x = q.x - q.tz * s, z = q.z + q.tx * s; return x >= minX && x < maxX && z > minZ && z <= maxZ; };
+    const mix = (a: Section, b: Section, f: number): Section => { const m = (p: number, q: number) => p + (q - p) * f; return { x: m(a.x, b.x), y: m(a.y, b.y), z: m(a.z, b.z), tx: m(a.tx, b.tx), tz: m(a.tz, b.tz), s: m(a.s, b.s) }; };
+    for (let i = 0; i + 1 < S.length; i++) {
+        const a = S[i]!, b = S[i + 1]!, p = inside(a), q = inside(b);
+        if ((!p && !q) || !has(i) || !has(i + 1)) continue;
+        let from = a, to = b;
+        if (p !== q) {
+            // where it crosses: half and half again
+            let lo = 0, hi = 1;
+            for (let k = 0; k < 24; k++) { const f = (lo + hi) / 2; if (inside(mix(a, b, f)) === p) lo = f; else hi = f; }
+            if (p) to = mix(a, b, lo); else from = mix(a, b, hi);
+        }
+        yield [from, to, from === a && (!i || !has(i - 1)), to === b && (i + 2 >= S.length || !has(i + 2))];
     }
 }
