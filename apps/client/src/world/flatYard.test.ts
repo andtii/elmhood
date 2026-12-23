@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, buildingFacade, facadeStyle, stairDoors, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, addBuilding, buildingFacade, facadeStyle, patios, stairDoors, type XZ } from '@elmhood/town-kit';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { StreetSides } from '../../../../packages/protocol/src/barriersOff.ts';
 import { DRIVE } from './ground/carriageway.ts';
@@ -57,6 +57,24 @@ describe('the yards of the flats', () => {
         }
         expect(shut).toEqual([]);
         expect(led / doors).toBeGreaterThan(0.85);
+    });
+    it('have patios one gets out on, and walls that cost little', () => {
+        const bad: string[] = [];
+        let n = 0;
+        for (const { id, t, hand, site, y } of tiles) for (const b of t.buildings) {
+            if (hand(b.id) || facadeStyle(b) !== FacadeStyle.Apartments) continue;
+            const how = site.door(b), f = buildingFacade(b, how), m = new MeshBuilder();
+            for (const q of f ? patios(b, f, how) : []) {
+                n++;
+                const at = (o: number): XZ => [q.x + q.nx * o, q.z + q.nz * o];
+                if (site.inHouse(...at(1)) || site.onRoad(...at(1), 0, false)) bad.push(`${id} ${b.id}: a patio in a house or a street`);
+                if (y.gardens.some((g) => g.fences.some((h) => distToLine(at(1), h.pts) < 1.2))) bad.push(`${id} ${b.id}: a hedge across its patio`);
+            }
+            addBuilding(m, b, { ...how, details: { solid: new MeshBuilder(), site: how } });
+            if (m.triangles > 4500) bad.push(`${id} ${b.id}: ${m.triangles} triangles`);
+        }
+        expect(bad).toEqual([]);
+        expect(n).toBeGreaterThan(200);
     });
     it('are the same on every page, and cost little', () => {
         for (const { t, hand, site, y } of tiles.slice(0, 6)) expect(flatYards(t, hand, site, planGardens(t, hand, site))).toEqual(y);

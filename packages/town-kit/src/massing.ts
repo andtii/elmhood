@@ -8,7 +8,7 @@ import { wallColour, roofColour, parseColour } from './palette.ts';
 import { OVER_HOME, OVER_SMALL, roofParts, type RoofPart } from './wings.ts';
 import { SKIN, addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
-import { addBlockDetails, blockColour, coping, roofMetal, wallsOf } from './block-details.ts';
+import { addBlockDetails, addBlockRoof, blockColour, coping, roofMetal, wallsOf } from './block-details.ts';
 import { addVillaParts, driveWing } from './villa-parts.ts';
 import { cutWindows, type Bare } from './cut-windows.ts';
 import { TROLLEYS } from './trolley-sheds.ts';
@@ -171,6 +171,9 @@ export function addPyramidRoof(m: MeshBuilder, ring: XZ[], y: number, h: number,
     m.tri([ax, y, az], [bx, y, bz], apex, colour, [mx, 1, mz]);
   }
 }
+
+/** The gutters of a block of flats: sheet metal. */
+const BLOCK_GUTTER = new Color('#6f7477');
 
 /** Options for addBuilding; all optional. */
 export type BuildingOptions = {
@@ -382,7 +385,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const boxy = b.rect >= 0.72 && b.roof.height > 0;
   const details = opts.details;
   /** chimney, dormers, downpipes (on the roof's `parts`), and the steps and porch at the door */
-  const things = (parts: RoofPart[] | null) => { if (!details || !house || !fac) return; addVillaParts(m, details.solid, b, house, fac, details.site); addSeenWalls(m, details.solid, b, house, parts, fac.style);
+  const things = (parts: RoofPart[] | null) => { if (!details || !fac) return; if (!house) { if (parts && plainStyle(fac.style) === FacadeStyle.Apartments) addBlockRoof(m, b, parts); return; } addVillaParts(m, details.solid, b, house, fac, details.site); addSeenWalls(m, details.solid, b, house, parts, fac.style);
     const front = b.balconyColour || b.carport ? frontDoor(b, fac) : null;
     if (b.balconies) addBalconies(m, details.solid, b, house, parts, fac);
     if (b.glassRooms) addGlassRooms(m, details.solid, b, house);
@@ -397,7 +400,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
     /** a gable over a wall that differs is as that wall is, or of the boards said of it */
     const over = (x: number, z: number) => { const e = edges.find((q) => fac!.sides!.has(q.i) && segDist(x, z, b.footprint[q.i]!, b.footprint[(q.i + 1) % b.footprint.length]!) < 0.3), s = e && fac!.sides!.get(e.i); return s && { wall: s.gable ?? s.colour, facade: { ...fac!, style: s.gable ? boardStyle(b, b.gableBoards) : s.style } }; };
     for (const p of parts) addGable(m, p, y1, {
-      roof, wall: boards ? new Color(boards) : wall, trim, over: small ? OVER_SMALL : OVER_HOME, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : null,
+      roof, wall: boards ? new Color(boards) : wall, trim, over: small ? OVER_SMALL : OVER_HOME, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : fac && plainStyle(fac.style) === FacadeStyle.Apartments ? BLOCK_GUTTER : null,
       gambrel: shape === 'gambrel' && b.roofSeen,
     }, fac && boards ? { ...fac, style: small ? withCode(plainStyle(fac.style), outbuildingCode(b, b.gableBoards ?? b.boards, false)) : boardStyle(b, b.gableBoards) } : fac, edges.length ? over : undefined);
     things(parts);
