@@ -385,7 +385,7 @@ them (section 39).
 | `pnpm typecheck` | TypeScript check of the client and the town; then of `tools/` (the pipeline too), where so far only names and imports that aren't there fail and the rest is counted (`node tools/scripts/typecheck-tools.ts --all` lists it) |
 | `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |
 | `pnpm browser:round` | Every tile, room and game's board of all towns in a browser, day and night, for errors in the console (section 17); by hand, never in CI |
-| `pnpm browser:moves` | A page that runs, cycles, rides a bus and a train, jumps between the towns and plays a match, and every time it is held up over 50 ms: how long, where and by which function (section 29); by hand, never in CI |
+| `pnpm browser:moves` | A page that runs, cycles, drives a taxi, runs into a village, rides a bus and a train, jumps between the towns and plays a match, and every time it is held up over 50 ms: how long, where and by which function (section 29); by hand, never in CI |
 | `pnpm photos list\|get\|compare\|done` | Photo jobs: photos of the real town to build from (section 34) |
 | `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
 | `pnpm news new\|picture\|check\|list` | What players hear of your change (section 41) |
