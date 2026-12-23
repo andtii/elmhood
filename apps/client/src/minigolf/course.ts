@@ -60,11 +60,13 @@ export type Zone =
  * with the same two points in both rings. `h`: how high it lies. `legs`: it stands on legs, so the ball can roll under it (else it is solid
  * down to the ground, and its side stops the ball). `clock`: there only while that is on (a ferry, a drawbridge). No ball is left lying
  * on such a floor: it waits, and falls when the floor goes, so let it lean (a `ramp`) towards where one is going.
+ * `drain`: a round hole in it, wherever a ride goes down through the floor. Only drawn: a ride's mouth wider than it takes the ball, always
+ * (no `need`, `most` or `clock`), or the ball would roll over the hole.
  */
 export type Deck = {
     id: string; ring: P2[]; h?: number;
     open?: number[]; walls?: P2[][]; zones?: Zone[];
-    legs?: boolean; when?: When; clock?: Clock;
+    legs?: boolean; when?: When; clock?: Clock; drain?: Circle;
 };
 
 /** A round post, `tall` m high. `kick`: throws the ball off at so many m/s at least. `id`: a switch too;
