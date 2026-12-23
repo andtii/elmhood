@@ -5,7 +5,7 @@ import { DoubleSide, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { MeshBuilder, busShelter, shelterSolid, type XZ } from '@elmhood/town-kit';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 
-export type Thing = { k: 'shelter' | 'island' | 'bollard' | 'block' | 'hoop' | 'rack'; p: XZ; a: number };
+export type Thing = { k: 'shelter' | 'island' | 'bollard' | 'block' | 'hoop' | 'rack'; p: XZ; a: number; /** its own height, on a platform */ y?: number };
 
 const STEEL = hsl(0.6, 0.05, 0.22), GALV = hsl(0.58, 0.05, 0.62), STONE = hsl(0.1, 0.03, 0.4), KERB = hsl(0.1, 0.02, 0.48), WHITE = hsl(0.1, 0.05, 0.85);
 /** Half a shelter's width and depth, a refuge's half width and half length (as the pipeline places them). */

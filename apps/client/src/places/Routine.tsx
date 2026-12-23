@@ -135,7 +135,8 @@ function binGeometry(): BufferGeometry {
         for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(lo[i], lo[j], hi[j], hi[i], c, out[i]); }
         m.quad(hi[0], hi[1], hi[2], hi[3], c, [0, 1, 0]);
     };
-    box(-0.31, 0.31, 0.08, 1.0, -0.36, 0.36, body, 0.06);
+    // (it stands on its body's front edge and its wheels, a hair into the ground)
+    box(-0.31, 0.31, -0.03, 1.0, -0.36, 0.36, body, 0.06);
     box(-0.33, 0.33, 1.0, 1.07, -0.4, 0.39, lid);
     box(-0.3, 0.3, 0.93, 0.99, -0.44, -0.36, lid);                   // the handle
     for (const s of [-1, 1]) box(s * 0.3 - 0.03, s * 0.3 + 0.03, 0, 0.24, -0.42, -0.2, tyre);

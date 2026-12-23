@@ -11,7 +11,7 @@ import { propMaterial } from '../nature/materials.ts';
 import { signSpot } from './signSpot.ts';
 import { post, POST_TOP } from '../../crossings/post.ts';
 
-export type Sign = { p: XZ; a: number; s: string[] } | { p: XZ; names: { n: string; a: number }[] };
+export type Sign = { p: XZ; a: number; s: string[] } | { p: XZ; /** its own height, on a platform */ y?: number; names: { n: string; a: number; /** how high the plate is, where it is another than a street's (m) */ h?: number }[] };
 
 const CELL = 160, COLS = 6;
 /** The atlas: every sign's front, and the grey backs of the five shapes. */
@@ -159,7 +159,7 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
         return [u, v, u + 1 / COLS, v + 1 / ROWS];
     };
     for (const [i, s] of all.entries()) {
-        const [x, z] = s.p, y = Number.isNaN(on[i]!) ? sampleGrid(g, x, z) : on[i]!;
+        const [x, z] = s.p, y = 'y' in s && s.y !== undefined ? s.y : Number.isNaN(on[i]!) ? sampleGrid(g, x, z) : on[i]!;
         let top: number;
         // the railway's cross where one goes over on foot: the one at every level crossing, on its own post
         if ('s' in s && s.s[0] === 'railway') {
@@ -169,11 +169,13 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
         }
         if ('names' in s) {
             top = y + 2.75;
-            s.names.forEach((n, i) => {
-                const w = atlas.width(n.n), at = top - 0.12 - i * (PLATE_H + 0.03);
+            let low = top - 0.02;
+            s.names.forEach((n) => {
+                const h = n.h ?? PLATE_H, w = (atlas.width(n.n) * h) / PLATE_H, at = low - h / 2;
+                low -= h + 0.03;
                 const r = atlas.rect(n.n);
                 // hung on the pole by its middle, 2 cm off it on both sides
-                for (const f of [0, Math.PI]) names.add(x + Math.sin(n.a + f) * 0.045, at, z + Math.cos(n.a + f) * 0.045, n.a + f, w, PLATE_H, ...r);
+                for (const f of [0, Math.PI]) names.add(x + Math.sin(n.a + f) * 0.045, at, z + Math.cos(n.a + f) * 0.045, n.a + f, w, h, ...r);
             });
         } else {
             const sizes = s.s.map((k) => SIZE[shapeOf(k)]);

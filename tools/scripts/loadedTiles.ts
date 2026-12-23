@@ -8,9 +8,11 @@ import { tileId } from '../../packages/protocol/src/grid.ts';
 import { postOf, type Past } from '../../packages/protocol/src/pastEdge.ts';
 import { gapsInBays } from '../../apps/client/src/world/lotWays.ts';
 import { withYardBays } from '../../apps/client/src/world/worksLand.ts';
+import { withPlatform } from '../../apps/client/src/world/platformThings.ts';
 import { asLoaded, type Known, type WholeStreets } from '../../apps/client/src/world/asLoaded.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { lookAgain } from './lookAgain.ts';
+import { platformLands } from './platformLands.ts';
 import { worksLands } from './worksLands.ts';
 import { wholeStreets } from './wholeStreets.ts';
 import { fromMiddle, townOfTile } from '../../apps/client/src/world/stream/towns.ts';
@@ -28,7 +30,9 @@ function housesWithPlaces(root: string, key: string): Set<string> {
 }
 
 /** What is known of tile `t` beside its data. */
-export const knownOf = (root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } => ({ ...seenOf(root, t), again: lookAgain(root)[t.id], land: worksLands(root)[t.id] });
+export const knownOf = (root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } => ({ ...seenOf(root, t), again: lookAgain(root)[t.id], land: landOf(root, t.id) });
+/** What we lay in a tile of what reaches over its edges: the works' yards, the platforms' things. */
+export const landOf = (root: string, id: string) => withPlatform(worksLands(root)[id], platformLands(root)[id]);
 /** The same, but for what the tiles round it have to do with it. */
 export function seenOf(root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } {
     const towns = townsOf(root), dir = join(root, 'town/tiles', t.id), looks = join(dir, 'looks.ts'), town = townOfTile(towns, t.tx, t.ty);

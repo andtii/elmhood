@@ -9,19 +9,23 @@ import { SURF } from './surf.ts';
 type Grid = GenTile['terrain'][0];
 
 const PLATFORM_H = 0.75;
-const C = { platform: tint('#77787a'), edge: tint('#d9d6cc') };
+const C = { platform: tint('#77787a'), edge: tint('#d9d6cc'), line: tint('#e8e8e2'), strip: tint('#c9c5b8') };
+/** How far in from a track's edge the safety line begins, how wide it is, and the ribbed strip beside it (m). */
+const LINE = 0.9, LINE_W = 0.1, STRIP_W = 0.35;
 
 export function buildPlatforms(t: GenTile, b: SurfaceBuilder) {
     const g = t.terrain[0];
-    for (const a of t.areas) if (a.kind === 'platform') { platform(t, g, a.ring, b, a.top); if (a.top && a.land) apron(g, a.ring, a.top, a.land, b); }
+    for (const a of t.areas) if (a.kind === 'platform') { platform(t, g, a.ring, b, a.top, a.land); if (a.top && a.land) apron(g, a.ring, a.top, a.land, b); }
 }
 
-function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: number[]) {
+function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: number[], land?: boolean[]) {
     if (ring.length < 3) return;
     const pts = ring.map(([x, z]) => new Vector2(x, z));
     // the pipeline's platform top per corner (rail top + 0.5); older tiles: the bed + PLATFORM_H
     const tops = top && top.length === ring.length ? top.slice() : null;
-    if (ShapeUtils.isClockWise(pts)) { pts.reverse(); tops?.reverse(); }
+    // (turned round, the stretch that began in a corner ends in it)
+    let shore = ring.map((_, k) => !!land?.[k]);
+    if (ShapeUtils.isClockWise(pts)) { pts.reverse(); tops?.reverse(); shore = shore.map((_, k) => shore[(2 * ring.length - 2 - k) % ring.length]!); }
     const P = pts.map((v) => [v.x, v.y] as XZ);
     const tris = ShapeUtils.triangulateShape(pts, []);
     const hy = P.map(([x, z], k) => tops ? tops[k] : sampleGrid(g, x, z) + PLATFORM_H);
@@ -34,6 +38,19 @@ function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: numb
     let area = 0;
     for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; area += p[0] * q[1] - q[0] * p[1]; }
     const sgn = area > 0 ? 1 : -1;
+    /** How high the top is drawn at a place: by its triangles, which don't go straight across from edge to edge. */
+    const topAt = (x: number, z: number, near: number) => {
+        for (const [i, j, k] of tris) {
+            const [a, c, d] = [P[i], P[j], P[k]], det = (c[1] - d[1]) * (a[0] - d[0]) + (d[0] - c[0]) * (a[1] - d[1]);
+            if (Math.abs(det) < 1e-7) continue;
+            const u = ((c[1] - d[1]) * (x - d[0]) + (d[0] - c[0]) * (z - d[1])) / det, w = ((d[1] - a[1]) * (x - d[0]) + (a[0] - d[0]) * (z - d[1])) / det;
+            if (u > -1e-3 && w > -1e-3 && u + w < 1.001) return u * hy[i] + w * hy[j] + (1 - u - w) * hy[k];
+        }
+        return near;
+    };
+    // the way it runs: what is painted along its edges isn't across its ends
+    let far = 0, ax = 1, az = 0;
+    for (const p of P) for (const q of P) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d > far) { far = d; ax = (q[0] - p[0]) / d; az = (q[1] - p[1]) / d; } }
     for (let k = 0; k < P.length; k++) {
         const p = P[k], q = P[(k + 1) % P.length];
         if (onBorder(p, q)) continue;
@@ -58,6 +75,13 @@ function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: numb
             const e2 = b.v(a1[0] - ox * e, y1 + lift, a1[1] - oz * e, 0, 1, 0, C.edge, L * f1, e, SURF.slabs, 0.8);
             const e3 = b.v(a0[0] - ox * e, y0 + lift, a0[1] - oz * e, 0, 1, 0, C.edge, L * f0, e, SURF.slabs, 0.8);
             b.triUp(e0, e1, e2); b.triUp(e0, e2, e3);
+        }
+        // along a track: the white safety line, and a strip of ribbed slabs inside it that a stick finds
+        if (shore[k] || Math.abs((dx * ax + dz * az) / L) < 0.85) continue;
+        for (const [from, to, c, surf] of [[LINE, LINE + LINE_W, C.line, SURF.paint], [LINE + LINE_W, LINE + LINE_W + STRIP_W, C.strip, SURF.slabs]] as const) {
+            // (in pieces: the mesh is drawn a stretch at a time, inView.ts)
+            const m = Math.max(1, Math.round(L / 8)), at = (i: number, o: number) => { const x = p[0] + (dx * i) / m - ox * o, z = p[1] + (dz * i) / m - oz * o; return b.v(x, topAt(x, z, hy[k] + ((hy[(k + 1) % P.length] - hy[k]) * i) / m) + 0.014, z, 0, 1, 0, c, (L * i) / m, o, surf, 0.8); };
+            for (let i = 0; i < m; i++) { const s0 = at(i, from), s1 = at(i + 1, from), s2 = at(i + 1, to), s3 = at(i, to); b.triUp(s0, s1, s2); b.triUp(s0, s2, s3); }
         }
     }
 }
