@@ -3,7 +3,7 @@
 // model for far away. Models are built once at a reference size
 // (metres) and instanced with per-tree scale / yaw / tint.
 import { Color, Vector3, type BufferGeometry } from 'three';
-import { Geo, type V3 } from './geo.ts';
+import { Geo, hsl, type V3 } from './geo.ts';
 import { rng } from './rand.ts';
 import type { Species } from './placement.ts';
 
@@ -14,7 +14,7 @@ export type Model = {
     crown: BufferGeometry;       // leaf-card material
     midTrunk: BufferGeometry;    // the same two, coarse
     midCrown: BufferGeometry;
-    low: BufferGeometry;         // trunk + crown in one, leaf-card material
+    low: BufferGeometry;         // trunk + crown in one, solid: no leaf cards
     height: number;              // reference height in metres
 };
 
@@ -22,11 +22,9 @@ export type Model = {
 const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
 const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
 const UV_PINE: [number, number, number, number] = [1 / 2, 0, 3 / 4, 1];
-const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.09, 0.36];
-const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.09, 0.36];
+const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.035, 0.14];
+const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.035, 0.14];
 const CORE_PINE: [number, number] = [5 / 8, 0.5];
-/** Two spots of bark where the bough begins, inside the trunk and never seen there: for the trunks of the far models, which are of one material. u from, to, v from, to. */
-const FAR_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.523, 0.523] as const, FAR_BIRCH_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.477, 0.477] as const;
 /** The bough lies along its quarter, from the trunk (left) to its tip, opaque along the middle. */
 const BOUGH_U0 = 3 / 4, BOUGH_U1 = 1, CORE_SPRUCE: [number, number] = [3 / 4 + 0.08, 0.5];
 
@@ -41,19 +39,17 @@ type CrownSpec = {
     clusters: number; cardsPer: number; cardSize: number;
     coreScale: number; uv: typeof UV_BROAD; core: typeof CORE_BROAD;
     branches: number; birch?: boolean; seed: number;
+    /** the far crown's colour: what the leaf cards come to, seen from there */ far: Color;
 };
 
 /** Where a far crown's clumps lie and how large they are, in the crown's own radii: x, y, z, out, up. */
-const CLUMPS = [[0.05, 0.3, 0, 0.74, 0.66], [-0.4, -0.22, 0.24, 0.62, 0.52], [0.42, -0.12, 0.2, 0.56, 0.5], [0.02, -0.25, -0.45, 0.55, 0.52]] as const;
-const BIRCH_CLUMPS = [[0.05, 0.45, 0.05, 0.55, 0.52], [-0.28, -0.05, 0.15, 0.68, 0.5], [0.3, -0.3, -0.2, 0.66, 0.5], [-0.05, -0.55, 0.1, 0.55, 0.42]] as const;
-
+const CLUMPS = [[0, 0.12, 0, 0.72, 0.76], [-0.42, -0.24, 0.26, 0.54, 0.46], [0.46, -0.12, 0.18, 0.5, 0.5], [0.04, -0.28, -0.48, 0.5, 0.48]] as const;
+const BIRCH_CLUMPS = [[0, 0.32, 0, 0.56, 0.66], [-0.3, -0.12, 0.2, 0.58, 0.46], [0.34, -0.34, -0.18, 0.56, 0.44], [-0.05, -0.6, 0.1, 0.46, 0.4]] as const;
 /** And a pine's, in metres from its top. */
-const PINE_CLUMPS = [[0.2, 0.93, 0, 1.7, 1.5], [-1.5, 0.84, 0.5, 2.2, 1.3], [1.6, 0.8, -0.4, 2.1, 1.25], [0, 0.73, -0.9, 1.8, 1.0]] as const;
+const PINE_CLUMPS = [[0.1, 0.87, 0, 1.9, 1.9], [-1.5, 0.82, 0.6, 1.9, 1.0], [1.6, 0.79, -0.3, 2.0, 1.0], [0.1, 0.75, -1.3, 1.9, 0.9]] as const;
 
-/** One clump of a far crown about `at`: two leaf clusters of the atlas standing through each other. */
-function clump(g: Geo, at: V3, w: number, h: number, turn: number, uv: typeof UV_BROAD, normalOf: (p: Vector3) => Vector3, colOf: (p: Vector3) => Color) {
-    for (const a of [turn, turn + Math.PI / 2]) g.card(new Vector3(...at), new Vector3(Math.cos(a) * w, 0, Math.sin(a) * w), new Vector3(0, h, 0), uv, normalOf, colOf);
-}
+/** What a far leafy tree's corner belongs to, in its u: the trunk; the leaves, gone when it is bare; the boughs, there only then (`seasonal`, materials.ts). */
+const FAR_TRUNK = 0, FAR_LEAVES = 1, FAR_BOUGHS = 2;
 
 function broadleaf(s: CrownSpec): Model {
     const r = rng(s.seed);
@@ -127,10 +123,23 @@ function broadleaf(s: CrownSpec): Model {
         }
     }
 
-    // distant model: a few clumps of the same leaves, so that a wood far off is no row of balls
-    const lr = rng(s.seed + 99);
-    low.tube([0, -0.3, 0], [0, s.centre, 0], s.trunkR, s.trunkR * 0.6, 3, BARK, ...(s.birch ? FAR_BIRCH_BARK : FAR_BARK));
-    for (const [x, y, z, w, h] of s.birch ? BIRCH_CLUMPS : CLUMPS) clump(low, [x * s.rx, s.centre + y * s.ry, z * s.rx], w * s.rx, h * s.ry, lr() * 3, s.uv, nrm, shade);
+    // distant model: a few solid clumps, so that a wood far off is no row of balls. No leaf cards: what is cut out of a picture costs a tablet
+    // far more than its triangles
+    const lr = rng(s.seed + 99), bark = s.birch ? new Color(0.55, 0.55, 0.52) : new Color(0.12, 0.09, 0.07), bough = new Color(0.16, 0.125, 0.105);
+    low.tube([0, -0.3, 0], [0, s.centre, 0], s.trunkR, s.trunkR * 0.6, 3, bark, FAR_TRUNK, FAR_TRUNK);
+    for (const [i, [x, y, z, w, h]] of (s.birch ? BIRCH_CLUMPS : CLUMPS).entries()) {
+        const tone = 0.92 + lr() * 0.16;
+        low.blob([x * s.rx, s.centre + y * s.ry, z * s.rx], [w * s.rx, h * s.ry, w * s.rx], i ? -1 : 0, 0.2, lr,
+            (ny) => s.far.clone().multiplyScalar(tone * (0.8 + 0.3 * (y + ny * h)) * (0.85 + lr() * 0.3)), [FAR_LEAVES, 0]);
+    }
+    // the same tree bare: thin boughs, a leaf of two triangles each
+    for (let i = 0; i < 9; i++) {
+        const a = i * 2.4 + lr(), up = i / 8, out = s.rx * (0.95 - 0.6 * up) * (0.8 + lr() * 0.25), x = Math.cos(a), z = Math.sin(a), k = low.count;
+        const y0 = s.trunkTop + (s.centre - s.trunkTop) * up * 0.9, y1 = s.centre + s.ry * (-0.25 + 1.15 * up), w = 0.2;
+        const n: V3 = [x, 0.4, z];
+        for (const p of [[-z * w, y0, x * w], [z * w, y0 + w, -x * w], [x * out, y1, z * out]] as V3[]) low.vert(p, n, FAR_BOUGHS, 0, bough);
+        low.idx.push(k, k + 1, k + 2, k, k + 2, k + 1);
+    }
     return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
 }
 
@@ -140,6 +149,7 @@ function spruce(seed: number): Model {
     trunk.tube([0, -0.3, 0], [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, 0, 0.5, 0, 1);
     midTrunk.tube([0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 3, BARK, 0, 0.5, 0, 0.6);
     const base = H * 0.1, R0 = H * 0.21;
+    const dark = hsl(0.35, 0.4, 0.09), light = hsl(0.3, 0.35, 0.2);
     /** how far out the crown goes, f of the way from its foot (0) to the top (1): a little less lowest down */
     const out = (f: number) => (R0 * Math.pow(1 - f, 0.85) + 0.2) * (f < 0.08 ? 0.86 : 1);
     const grey = (k: number) => new Color(k, k, k);
@@ -197,9 +207,16 @@ function spruce(seed: number): Model {
     inside(midCrown, 5, 0.5);
     skirts(midCrown, rng(seed + 9), 7, 10);
     leader(midCrown, 1);
-    low.tube([0, -0.3, 0], [0, H * 0.15, 0], 0.32, 0.25, 3, BARK, ...FAR_BARK);
-    inside(low, 4, 0.62);
-    skirts(low, rng(seed + 5), 4, 7);
+    low.tube([0, -0.3, 0], [0, H * 0.15, 0], 0.32, 0.25, 3, new Color(0.1, 0.07, 0.05));
+    const lowR = rng(seed + 5);
+    for (const [y0, y1, R] of [[base, H * 0.56, R0], [H * 0.32, H * 0.8, R0 * 0.78], [H * 0.6, H, R0 * 0.5]] as const) {
+        const ap = low.vert([0, y1, 0], [0, 1, 0], 0, 0, dark.clone().lerp(light, 0.2)), f = low.count, turn = lowR() * 6;
+        for (let i = 0; i < 6; i++) {
+            const a = turn + (i / 6) * Math.PI * 2, tip = i % 2 === 0, rr = R * (tip ? 1.02 + lowR() * 0.2 : 0.8);
+            low.vert([Math.cos(a) * rr, y0 - (tip ? 0.5 : -0.4), Math.sin(a) * rr], [Math.cos(a), 0.5, Math.sin(a)], 0, 0, dark.clone().lerp(light, tip ? 0.45 : 0));
+        }
+        for (let i = 0; i < 6; i++) low.idx.push(ap, f + ((i + 1) % 6), f + i);
+    }
     return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
 }
 
@@ -237,10 +254,10 @@ function pine(seed: number): Model {
             if (k % 2 === 0) midCrown.card(C.clone().add(off), t1.multiplyScalar(1.3), t2.multiplyScalar(1.3), UV_PINE, nrm, shade);
         }
     }
-    low.tube([0, -0.3, 0], top, 0.28, 0.1, 3, new Color(1.5, 0.8, 0.6), ...FAR_BARK);
-    const far = rng(seed + 3), mid = new Vector3(top[0], H * 0.8, top[2]);
-    for (const [x, y, z, w, h] of PINE_CLUMPS) clump(low, [top[0] + x, H * y, top[2] + z], w, h, far() * 3, UV_PINE,
-        (p) => p.clone().sub(mid).setY(p.y - mid.y + 2).normalize(), (p) => { const k = 0.75 + 0.12 * Math.max(-2, Math.min(3, p.y - mid.y)); return new Color(k, k, k); });
+    low.tube([0, -0.3, 0], top, 0.28, 0.1, 3, new Color(0.13, 0.085, 0.055), 0, 0, 0, 0, new Color(0.24, 0.11, 0.05));
+    const far = rng(seed + 3), needles = hsl(0.31, 0.38, 0.13);
+    for (const [i, [x, y, z, w, h]] of PINE_CLUMPS.entries()) low.blob([top[0] + x, H * y, top[2] + z], [w, h, w], i ? -1 : 0, 0.18, far,
+        (ny) => needles.clone().multiplyScalar((0.95 + 0.3 * ny) * (0.85 + far() * 0.3)));
     return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
 }
 
@@ -249,13 +266,13 @@ export function speciesModels(): Record<Species, Model> {
     return models ??= {
         // small-leaved linden: tall, dense, ovate crown (the classic Swedish street tree)
         linden: broadleaf({ H: 12, trunkTop: 3.6, trunkR: 0.26, centre: 7.4, rx: 3.9, ry: 4.4, clusters: 26, cardsPer: 3, cardSize: 3.0,
-            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 5, seed: 101 }),
+            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 5, seed: 101, far: hsl(0.275, 0.62, 0.13) }),
         // maple / oak: broader, rounder crown
         maple: broadleaf({ H: 11, trunkTop: 3.0, trunkR: 0.28, centre: 6.6, rx: 4.6, ry: 3.8, clusters: 28, cardsPer: 3, cardSize: 3.1,
-            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 6, seed: 202 }),
+            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 6, seed: 202, far: hsl(0.28, 0.62, 0.12) }),
         // birch: white trunk visible high up, narrow airy crown of hanging twigs
         birch: broadleaf({ H: 14, trunkTop: 7.5, trunkR: 0.17, centre: 9.2, rx: 2.6, ry: 4.2, clusters: 18, cardsPer: 2, cardSize: 2.5,
-            coreScale: 0.42, uv: UV_BIRCH, core: CORE_BIRCH, branches: 4, birch: true, seed: 303 }),
+            coreScale: 0.42, uv: UV_BIRCH, core: CORE_BIRCH, branches: 4, birch: true, seed: 303, far: hsl(0.235, 0.55, 0.17) }),
         spruce: spruce(404),
         pine: pine(505),
     };
