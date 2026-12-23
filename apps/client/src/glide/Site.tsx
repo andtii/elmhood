@@ -6,11 +6,12 @@ import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import { LocalFrame, MeshBuilder, SignSheet, bar, frameBox } from '@elmhood/town-kit';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
+import { windsock } from '../world/windsock.ts';
 import { CABIN, RACK, ROOF_R, ROOF_Y, round } from './site.ts';
 
 const WHITE = new Color('#eceee6'), TRIM = new Color('#a9adad'), ROOFING = new Color('#5d6062'), DOOR = new Color('#6f777c');
 const GLASS = new Color('#3b4650'), GALV = new Color('#9ea4a7'), PACK = new Color('#3a7bd5'), STRAP = new Color('#2e3a5c');
-const WING = new Color('#d8402f'), WING_TIP = new Color('#f6efe4'), SOCK = new Color('#f07a2a');
+const WING = new Color('#d8402f'), WING_TIP = new Color('#f6efe4');
 const LAMP = 'vattentornet-tak';
 /** The visible roofing lies a little under the collider's top. */
 const SKIN = -0.2;
@@ -59,17 +60,7 @@ function build(m: MeshBuilder, solid: MeshBuilder, signs: SignSheet) {
     {   // the windsock on the rim, blowing towards the south-east
         const at = 95 * Math.PI / 180, c = round(ROOF_R - 0.25, at), f = new LocalFrame(c.x, c.z, 0, ROOF_Y);
         bar(m, f.P(0, 0, SKIN), f.P(0, 0, 2.4), 0.03, GALV, 5);
-        const dir = -2.4, ring = 0.2, len = 1.3;
-        for (let i = 0; i < 4; i++) {
-            const a0 = (i / 4) * len, a1 = ((i + 1) / 4) * len, r0 = ring * (1 - 0.45 * (i / 4)), r1 = ring * (1 - 0.45 * ((i + 1) / 4));
-            const col = i % 2 ? WING_TIP : SOCK, droop = (a: number) => -0.12 * (a / len) ** 2;
-            for (let k = 0; k < 8; k++) {
-                const t0 = (k / 8) * Math.PI * 2, t1 = ((k + 1) / 8) * Math.PI * 2;
-                const P = (a: number, r: number, t: number) => f.P(Math.cos(dir) * a - Math.sin(dir) * r * Math.cos(t), Math.sin(dir) * a + Math.cos(dir) * r * Math.cos(t), 2.25 + droop(a) + r * Math.sin(t));
-                const n = f.N(-Math.sin(dir) * Math.cos((t0 + t1) / 2), Math.cos(dir) * Math.cos((t0 + t1) / 2), Math.sin((t0 + t1) / 2));
-                m.quad(P(a0, r0, t0), P(a1, r1, t0), P(a1, r1, t1), P(a0, r0, t1), col, n);
-            }
-        }
+        windsock(m, f, 2.25, -2.4, 1.3, 0.2, 0.12);
     }
 }
 

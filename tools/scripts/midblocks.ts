@@ -15,7 +15,7 @@ import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { buildingsAsLoaded } from '../../apps/client/src/world/asLoaded.ts';
-import { fairwaysNear, isMown } from '../../apps/client/src/world/mown.ts';
+import { fairwaysNear, isMown, stripsIn } from '../../apps/client/src/world/mown.ts';
 import { knownOf, withGround } from './loadedTiles.ts';
 import { midShapes } from './midShapes.ts';
 import { townTileIds } from './tileIds.ts';
@@ -159,6 +159,8 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
     draw(r, tiles);
     const lawns = new Raster(r.b, MID_MPP);
     for (const t of tiles) for (const a of t.areas as ((typeof t.areas)[0] & { id?: string })[]) if (a.kind === 'grass' && a.id && isMown(a.id)) lawns.fill([a.ring, ...(a.holes ?? [])], 1);
+    // (the airfield's strip: grass the map doesn't have)
+    for (const { ring } of stripsIn(r.b)) { r.fill([ring], 4); lawns.fill([ring], 1); }
     fields(r, [...homesIn(tiles.flatMap((t) => t.buildings).filter((b) => (b as { obb?: object }).obb) as unknown as Parameters<typeof homesIn>[0]), ...fairwaysNear(r.b)], lawns);
     const forest = new Uint8Array((n - 1) * (n - 1)), per = step / MID_MPP;
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
