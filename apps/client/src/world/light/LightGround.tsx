@@ -18,7 +18,7 @@ import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { RoadBatch } from './roadBatch.ts';
 import { HouseBatch } from './houseBatch.ts';
-import { buildTrees } from '../nature/trees.ts';
+import { buildTrees, undergrowth } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { siteBuilds } from './siteBuild.ts';
 import { cellCorner, cellHeight, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
@@ -136,6 +136,8 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             const placed = placeTrees(like);
             const woods = buildTrees(like, placed);
             if (woods) { group.add(woods.object); parts.push(woods); }
+            const under = undergrowth(like, cell.under);
+            if (under) { group.add(under.object); parts.push(under); }
             if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); solidOf(t.vertices, t.indices); }
         },
         () => {
