@@ -7,6 +7,7 @@ import { sortInParts, type Parts } from '../../../../../packages/town-kit/src/in
 import { ROOF_TINTS, type MidBlock } from './format.ts';
 
 export type MidMesh = {
+    /** `cell`: the sub-cell, and in its fraction how much of what the vertex stands for sheds its leaves (`leafyCell`) */
     pos: Float32Array; cell: Float32Array; index: Uint32Array;
     /** smooth vertex normals (in the worker, not on the page) */
     normal: Float32Array;
@@ -64,6 +65,11 @@ export function normalsOf(pos: Float32Array, index: Uint32Array): Float32Array {
     }
     return n;
 }
+
+/** How many of a wood's trees shed their leaves: linden, maple and birch in the forest's mix (nature/placement.ts). */
+const LEAF_TREES = 0.3;
+/** A vertex's `cell` that also says how much of it sheds its leaves, 0..1. Read by BlockLayer.tsx, which makes it a whole number again (so under a half). */
+export const LEAF_ROOM = 0.4, leafyCell = (sub: number, share: number) => sub + LEAF_ROOM * share;
 
 /** How much more a wood's sides and crowns are turned to the sky than their triangles. */
 const LEAFY = 0.5;
@@ -134,11 +140,12 @@ export function midGround(b: MidBlock, o: MidOptions): MidMesh {
 const noise = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 /** The tree tops that stand up over a wood's edge, from vertex t0 to t1, facing as its side does: against the sky a wood is no wall. */
-function tops(out: Out, t0: number, t1: number, sub: number, g: readonly number[], seed: number) {
+function tops(out: Out, t0: number, t1: number, cell: number, g: readonly number[], seed: number) {
     const at = (t: number, k: number) => out.pos[t0 * 3 + k]! * (1 - t) + out.pos[t1 * 3 + k]! * t;
     const long = Math.hypot(at(1, 0) - at(0, 0), at(1, 2) - at(0, 2)), n = Math.min(TOPS, Math.round(long / TOP_EVERY));
     for (let i = 0; i < n; i++) {
         const r = noise(seed * 91 + i, 5), q = noise(seed * 57, i + 9), mid = (i + 0.3 + 0.4 * r) / n, half = (0.55 + 0.3 * q) / n, a = Math.max(0, mid - half), b = Math.min(1, mid + half), shade = EDGE * (0.7 + 0.4 * q);
+        const sub = leafyCell(cell, noise(seed * 23, i + 3) < LEAF_TREES ? 1 : 0);
         const p = out.v(at(b, 0), at(b, 1), at(b, 2), sub), k = out.v(at(a, 0), at(a, 1), at(a, 2), sub), top = out.v(at(mid, 0), at(mid, 1) + 2 + 6 * r * q + 3 * r, at(mid, 2), sub);
         out.rgb(g[0]! * shade, g[1]! * shade, g[2]! * shade, 3);
         out.tri(p, k, top);
@@ -146,10 +153,10 @@ function tops(out: Out, t0: number, t1: number, sub: number, g: readonly number[
 }
 
 /** Crowns that stand up out of a cell's canopy, `n` of them, each three triangles: from above a wood is no meadow. Its corners: north-west, north-east, south-east, south-west. */
-function crowns(out: Out, nw: number, ne: number, se: number, sw: number, sub: number, g: readonly number[], seed: number, n: number) {
+function crowns(out: Out, nw: number, ne: number, se: number, sw: number, cell: number, g: readonly number[], seed: number, n: number) {
     const at = (u: number, v: number, k: number) => (out.pos[nw * 3 + k]! * (1 - u) + out.pos[ne * 3 + k]! * u) * (1 - v) + (out.pos[sw * 3 + k]! * (1 - u) + out.pos[se * 3 + k]! * u) * v;
     for (let i = 0; i < n; i++) {
-        const r = noise(seed * 73 + i, 3), q = noise(seed * 41, i + 7), u = (i % 2 + 0.25 + 0.5 * r) / 2, v = (Math.floor(i / 2) + 0.25 + 0.5 * q) / Math.max(1, Math.ceil(n / 2)), turn = r * 6, wide = 3.5 + 3 * q, shade = 0.7 + 0.7 * r;
+        const r = noise(seed * 73 + i, 3), q = noise(seed * 41, i + 7), u = (i % 2 + 0.25 + 0.5 * r) / 2, v = (Math.floor(i / 2) + 0.25 + 0.5 * q) / Math.max(1, Math.ceil(n / 2)), turn = r * 6, wide = 3.5 + 3 * q, shade = 0.7 + 0.7 * r, sub = leafyCell(cell, noise(seed * 29, i + 5) < LEAF_TREES ? 1 : 0);
         const x = at(u, v, 0), y = at(u, v, 1), z = at(u, v, 2), top = out.v(x, y + 4 + 5 * q, z, sub);
         const foot = [0, 1, 2].map((k) => { const a = turn - k * 2.0944; return out.v(x + Math.cos(a) * wide, y - 1.5, z + Math.sin(a) * wide, sub); });
         out.rgb(g[0]! * shade * 1.2, g[1]! * shade * 1.2, g[2]! * shade * 1.2, 1);
@@ -178,18 +185,19 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
         const i0 = ci * s, j0 = cj * s, i1 = i0 + s, j1 = j0 + s;
         const k = 0.85 + 0.3 * noise(ci + b.bx * 97, cj + b.by * 89), g: [number, number, number] = [WOOD[0] * k, WOOD[1] * k, WOOD[2] * k];
         const up = (i: number, j: number) => hAt(i, j) + CANOPY * (0.9 + 0.2 * noise(i + b.bx * 40, j + b.by * 40));
+        const mix = leafyCell(sub, LEAF_TREES);
         const first = out.pos.length / 3;
-        const a = out.v(x0, up(i0, j0), z0, sub), bb = out.v(x1, up(i1, j0), z0, sub), c = out.v(x1, up(i1, j1), z1, sub), d = out.v(x0, up(i0, j1), z1, sub);
+        const a = out.v(x0, up(i0, j0), z0, mix), bb = out.v(x1, up(i1, j0), z0, mix), c = out.v(x1, up(i1, j1), z1, mix), d = out.v(x0, up(i0, j1), z1, mix);
         out.rgb(...g, 4);
         out.quad(a, d, c, bb);
         if (s * step <= CROWNED) crowns(out, a, bb, c, d, sub, g, noise(ci + b.bx * 131, cj + b.by * 57), s * step > 30 ? 4 : 2);
         // sides where the forest ends: down to the ground, a little darker
         const side = (p: [number, number, number], q: [number, number, number], open: boolean) => {
             if (!open) return;
-            const t0 = out.v(p[0], up(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, sub);
-            const t1 = out.v(q[0], up(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, sub);
-            const l1 = out.v(q[0], hAt(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, sub);
-            const l0 = out.v(p[0], hAt(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, sub);
+            const t0 = out.v(p[0], up(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, mix);
+            const t1 = out.v(q[0], up(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, mix);
+            const l1 = out.v(q[0], hAt(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, mix);
+            const l0 = out.v(p[0], hAt(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, mix);
             out.rgb(g[0] * EDGE, g[1] * EDGE, g[2] * EDGE, 2);
             out.rgb(g[0] * EDGE * 0.6, g[1] * EDGE * 0.6, g[2] * EDGE * 0.6, 2);   // (it is darker in under the trees)
             out.quad(t0, t1, l1, l0);
