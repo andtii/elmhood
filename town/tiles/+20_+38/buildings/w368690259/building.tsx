@@ -11,23 +11,25 @@
 // (the ice, its lines, the boards and the goals are the hockey court's, ../../games.json, so a match is
 // played on them), the players' benches by the door with gates onto the ice, five rows of stands along
 // the far side, steel trusses with rows of lamps under a white ceiling, and the clock on the end wall.
-// The inside is drawn unlit (the lamps light it evenly, day and night) and only near.
+// The inside (inside.ts) is lit by its own lamps, worked out once per vertex, and drawn only near.
 // Exports its collider: the walls, the floor, the boards (open at the gates), the stands, the roof and
 // the annexes.
 // Measures in hall.ts; see refs.md.
 import { component } from 'sigx';
 import { useFrame } from '@sigx/three';
 import {
-    CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
+    type BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from 'three';
 import {
-    beamBetween, createBuildingMaterial, FacadeStyle, frameBox, gableRoof, LocalFrame, MeshBuilder, Wall, type FacadeVertex, type GenBuilding, type V3,
+    createBuildingMaterial, FacadeStyle, frameBox, gableRoof, LocalFrame, MeshBuilder, Wall, type FacadeVertex, type GenBuilding, type V3,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { me } from '../../../../../apps/client/src/state.ts';
 import {
     ANNEX_BLACK, ANNEX_WHITE, BENCHES, BOARDS_H, BOX, DOOR, DOOR_DROP, EAVE, FOOT, GATE_W, GLASS_H, HU, HV, RIDGE, RINK, rinkOutline, STANDS, WALL,
 } from './hall.ts';
+import { hallInside } from './inside.ts';
 
 const C = {
     // outside: the cladding's bands, the roof, the low houses at the gable (Street View; see refs.md)
@@ -36,11 +38,7 @@ const C = {
     badge: new Color('#f2f0ea'), badgeIn: new Color('#2b4f8a'), boardBlack: new Color('#232526'),
     render: new Color('#eceae4'), roofLow: new Color('#3e4144'), winFrame: new Color('#2c2f31'),
     doorGrey: new Color('#8d9194'), box: new Color('#7f8c82'), ramp: new Color('#8f8e89'),
-    // inside (unlit: these are the colours as the lamps show them)
-    floor: new Color('#9a9da1'), ice: new Color('#eef5fa'), boardOut: new Color('#e4e3dd'),
-    panel: new Color('#b49a7c'), wallIn: new Color('#dfe3e5'), ceiling: new Color('#e8ebed'), truss: new Color('#6e747b'),
-    lamp: new Color('#fffdf2'), rubber: new Color('#3a4049'), bench: new Color('#b98a55'),
-    step: new Color('#a8aaad'), seatA: new Color('#F2C14E'), seatB: new Color('#2E3A5C'), rail: new Color('#5d636b'),
+    ice: new Color('#eef5fa'),
 };
 
 /** The inside is drawn within this far of the hall's walls (m): it is only seen through the door. */
@@ -164,11 +162,6 @@ function ramp(m: MeshBuilder, f: LocalFrame, drop: number, col: Color) {
 
 // --- the inside ----------------------------------------------------------------------------------
 
-/** A flat rectangle facing up at height y. */
-function flat(m: MeshBuilder, f: LocalFrame, u0: number, u1: number, v0: number, v1: number, y: number, col: Color) {
-    m.quad(f.P(u0, v0, y), f.P(u1, v0, y), f.P(u1, v1, y), f.P(u0, v1, y), col, f.N(0, 0, 1));
-}
-
 /** The boards' runs (u, v polylines round the rink), split at the gates by the benches. */
 export function boardRuns(): [number, number][][] {
     const o = rinkOutline(0, 10), runs: [number, number][][] = [];
@@ -198,67 +191,6 @@ function glass(m: MeshBuilder, f: LocalFrame, run: [number, number][]) {
     }
 }
 
-function inside(m: MeshBuilder, f: LocalFrame) {
-    const iu = HU - WALL, iv = HV - WALL, g0 = f.base;
-    flat(m, f, -iu, iu, -iv, iv, 0.01, C.floor);
-    // the ice, its lines, the boards and the goals are the hockey court's (games.json, apps/client/src/court):
-    // drawn on this floor where the old ones lay, so a match is played on what one sees
-    // the players' benches behind the boards on the door's side: rubber floor, the bench, a low wall
-    for (const b of BENCHES) {
-        flat(m, f, b.u0, b.u1, -B - 1.7, -B - 0.14, 0.02, C.rubber);
-        frameBox(m, f, b.u0 + 0.2, b.u1 - 0.2, -B - 1.55, -B - 1.15, 0, 0.46, C.bench);
-        frameBox(m, f, b.u0, b.u1, -B - 1.8, -B - 1.7, 0, 1.0, C.boardOut);
-    }
-    // the stands: concrete steps with a bench on each, a rail in front
-    const S = STANDS;
-    for (let r = 0; r < S.rows; r++) {
-        const v0 = S.v0 + r * S.depth, y = (r + 1) * S.rise;
-        frameBox(m, f, S.u0, S.u1, v0, iv, 0, y, C.step);
-        frameBox(m, f, S.u0 + 0.3, S.u1 - 0.3, v0 + 0.36, v0 + 0.74, y, y + 0.42, r % 2 ? C.seatB : C.seatA);
-    }
-    frameBox(m, f, S.u0, S.u1, S.v0 - 0.05, S.v0, 0.95, 1.0, C.rail);
-    for (let u = S.u0; u <= S.u1 + 0.01; u += 4) frameBox(m, f, u - 0.03, u + 0.03, S.v0 - 0.05, S.v0, 0, 0.95, C.rail);
-    // the walls inside: wooden panels to 2.4 m, light grey above; the gables up to the ceiling
-    const k = (RIDGE - EAVE) / HV;
-    // the ceiling hangs a little under the roof's own underside (0.3 m), or the two flicker
-    const CEILING = 0.38, top = (v: number) => EAVE + (HV - Math.abs(v)) * k - CEILING;
-    const panels = (w: Wall, topAt: (a: number) => number, hole?: [number, number]) => {
-        const spans: [number, number][] = hole ? [[0, hole[0]], [hole[1], w.len]] : [[0, w.len]];
-        for (const [a0, a1] of spans) {
-            w.rect(a0, a1, 0, 2.4, 0, C.panel);
-            const n = Math.max(1, Math.ceil((a1 - a0) / 2));
-            for (let i = 0; i < n; i++) {
-                const p = a0 + ((a1 - a0) * i) / n, q = a0 + ((a1 - a0) * (i + 1)) / n;
-                w.m.quad(w.at(p, 2.4), w.at(q, 2.4), w.at(q, topAt(q)), w.at(p, topAt(p)), C.wallIn, w.n);
-            }
-        }
-        if (hole) w.rect(hole[0], hole[1], DOOR.h, topAt((hole[0] + hole[1]) / 2), 0, C.wallIn);
-    };
-    panels(Wall.between(m, f, HU - WALL, -iv, -HU + WALL, -iv, 0, 1), () => EAVE - CEILING, [HU - WALL - (DOOR.u + DOOR.w / 2), HU - WALL - (DOOR.u - DOOR.w / 2)]);
-    panels(Wall.between(m, f, -HU + WALL, iv, HU - WALL, iv, 0, -1), () => EAVE - CEILING);
-    panels(Wall.between(m, f, iu, iv, iu, -iv, -1, 0), (a) => top(iv - a));
-    panels(Wall.between(m, f, -iu, -iv, -iu, iv, 1, 0), (a) => top(-iv + a));
-    // the ceiling under the roof, the trusses and the lamps
-    for (const s of [-1, 1]) {
-        const p = f.P;
-        m.quad(p(-iu, 0, RIDGE - CEILING), p(iu, 0, RIDGE - CEILING), p(iu, s * iv, top(iv)), p(-iu, s * iv, top(iv)), C.ceiling, f.N(0, -s * k, -1));
-    }
-    for (let u = -iu + 3.4; u < iu; u += 6) {
-        frameBox(m, f, u - 0.1, u + 0.1, -iv, iv, EAVE - 0.75, EAVE - 0.55, C.truss);
-        for (const s of [-1, 1]) {
-            // the top chord under the ceiling, from the ridge down to the wall
-            const a = f.P(u, 0, 0), b = f.P(u, s * iv, 0);
-            beamBetween(m, [a[0], a[2]], [b[0], b[2]], g0 + RIDGE - 0.62, g0 + top(iv) - 0.32, 0.18, 0.2, C.truss);
-            // struts from the tie beam up to it
-            for (const v of [0.25, 0.5, 0.75]) {
-                const vv = s * iv * v;
-                frameBox(m, f, u - 0.05, u + 0.05, vv - 0.05, vv + 0.05, EAVE - 0.55, top(vv) - 0.3, C.truss);
-            }
-        }
-        if (Math.abs(u) < A + 1) for (const v of [-8, -2.7, 2.7, 8]) frameBox(m, f, u - 0.6, u + 0.6, v - 0.25, v + 0.25, EAVE - 0.95, EAVE - 0.78, C.lamp);
-    }
-}
-
 /** A sign's picture: words on a coloured ground, in the game's heading font. */
 function signTexture(lines: string[], w: number, h: number, bg: string, fg: string): CanvasTexture {
     const c = document.createElement('canvas');
@@ -278,20 +210,26 @@ function signTexture(lines: string[], w: number, h: number, bg: string, fg: stri
 
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen, f = LocalFrame.of(g);
-    const out = new MeshBuilder(), inn = new MeshBuilder(), pane = new MeshBuilder();
+    const out = new MeshBuilder(), pane = new MeshBuilder();
     const hAt = ctx.props.heightAt;
     const gnd = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return hAt(x, z) - f.base; };
     outside(out, f, gnd);
     ramp(out, f, DOOR_DROP, C.ramp);
-    inside(inn, f);
     for (const run of boardRuns()) glass(pane, f, run);
 
     const body = new Mesh(out.geometry(), createBuildingMaterial());
     body.castShadow = body.receiveShadow = true;
-    const innMat = new MeshBasicMaterial({ vertexColors: true });
+    const innMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const glassMat = new MeshBasicMaterial({ color: '#dff0f7', transparent: true, opacity: 0.16, side: DoubleSide, depthWrite: false });
     const interior = new Group();
-    interior.add(new Mesh(inn.geometry(), innMat), new Mesh(pane.geometry(), glassMat));
+    const paneGeo = pane.geometry(), room = new Group(), rooms: BufferGeometry[] = [paneGeo];
+    interior.add(room, new Mesh(paneGeo, glassMat));
+    void inParts(ctx, room, (function* () {
+        yield;
+        const { lit, glow } = yield* hallInside(f);
+        rooms.push(lit, glow);
+        room.add(new Mesh(lit, innMat), new Mesh(glow, innMat));
+    })(), 'dio-ishall').catch((e: unknown) => console.warn('dio-ishall: not built', e));
 
     // inside: the clock on the west end wall and a banner over the stands
     const signs: { tex: CanvasTexture; mat: MeshBasicMaterial; geo: PlaneGeometry }[] = [];
@@ -322,7 +260,7 @@ export default component<BuildingDetailProps>((ctx) => {
     });
     ctx.onUnmounted(() => {
         body.geometry.dispose(); (body.material as { dispose(): void }).dispose();
-        for (const ch of interior.children) if (ch instanceof Mesh) ch.geometry.dispose();
+        for (const r of rooms) r.dispose();
         innMat.dispose(); glassMat.dispose();
         for (const s of signs) { s.tex.dispose(); s.mat.dispose(); s.geo.dispose(); }
     });
