@@ -15,6 +15,7 @@ import { shafts } from './shafts.ts';
 import { immersion } from './dive.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
+import { FOOT } from '../physics/playerBody.ts';
 import { waterAt } from '../world/light/state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { roomShown } from '../hall/shown.ts';
@@ -79,7 +80,7 @@ export const Swim = component((ctx) => {
     const bubbles = new InstancedMesh(new SphereGeometry(1, 10, 7), film, 160);
     bubbles.visible = bubbles.frustumCulled = false;
     root.add(bubbles);
-    let stones: ReturnType<typeof bed> | null = null;
+    let bottom: ReturnType<typeof bed> | null = null;
     let rays: ReturnType<typeof shafts> | null = null;
     let bubbleCount = 0;
     const ringList = Array.from({ length: RINGS }, () => ({ x: 0, y: 0, z: 0, t: 0, r: 0, depth: 0 }));
@@ -201,15 +202,16 @@ export const Swim = component((ctx) => {
         if ((lookIn -= dt) <= 0) { lookIn = 0.5; jetties(); basins(); }
         clock += dt;
         for (const q of pools.values()) if (q?.pool.object.visible) q.pool.tick(clock);
+        const p = me.position;
+        const level = immersion.depth > 0 ? lake.level(p.x, p.z, p.y) : null;
         if (immersion.depth > 0) {
             if (!rays) { rays = shafts(); root.add(rays.mesh); }
-            const p = me.position;
-            rays.frame(p.x, lake.level(p.x, p.z, p.y) ?? p.y, p.z);
+            rays.frame(p.x, level ?? p.y, p.z);
         } else if (rays) rays.mesh.visible = false;
-        if (immersion.depth > 0 && !immersion.pool) {
-            if (!stones) { stones = bed(); root.add(stones.mesh); }
-            stones.frame(me.position.x, me.position.z);
-        } else if (stones) { stones.mesh.removeFromParent(); stones.dispose(); stones = null; }
+        if (level != null && !immersion.pool) {
+            if (!bottom) { bottom = bed(); root.add(bottom.mesh); }
+            bottom.frame(p.x, p.y + FOOT, p.z, level, dt, clock);
+        } else if (bottom) { bottom.mesh.removeFromParent(); bottom.dispose(); bottom = null; }
         bubbleCount = 0;
         swimmer(-1, me.anim, me.position.x, me.position.y, me.position.z, 0, dt);
         for (const [id, r] of remotes) {
@@ -254,7 +256,7 @@ export const Swim = component((ctx) => {
 
     ctx.onUnmounted(() => {
         rays?.dispose();
-        stones?.dispose();
+        bottom?.dispose();
         bubbles.geometry.dispose(); film.dispose(); bubbles.dispose();
         gone = true;
         for (const id of [...made.keys()]) drop(id);
