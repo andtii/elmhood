@@ -13,7 +13,11 @@ import { childLook } from './looks.ts';
 import { stepAt } from '../wildlife/gait.ts';
 import type { Along } from './plan.ts';
 
-export type Company = { group: Object3D; update(dt: number, speed: number): void; dispose(): void };
+export type Company = {
+    group: Object3D;
+    /** where it stands beside or before the walker, and half its width and length: dark under it (world/contact.ts) */
+    under?: { x: number; z: number; wide: number; long: number };
+    update(dt: number, speed: number): void; dispose(): void };
 
 function mesh(parts: BufferGeometry[]): Mesh {
     const m = new Mesh(joined(parts), figureMaterial);
@@ -42,6 +46,7 @@ function makeDog(seed: number): Company {
     let t = seed % 7, v = 0, gone = (seed % 10) / 10;
     return {
         group,
+        under: { x: dog.position.x, z: dog.position.z, wide: 0.08 * size, long: 0.24 * size },
         update(dt, speed) {
             v += (speed - v) * Math.min(1, dt * 6);
             t += dt * 3;
@@ -75,7 +80,7 @@ function makePram(seed: number): Company {
         ]),
         painted(rod(new Vector3(-0.2, 0.95, -0.18), new Vector3(0.2, 0.95, -0.18), 0.02), '#26304A'),
     ]);
-    return { group, update() {}, dispose() { group.geometry.dispose(); } };
+    return { group, under: { x: 0, z: -0.72, wide: 0.16, long: 0.26 }, update() {}, dispose() { group.geometry.dispose(); } };
 }
 
 function makeChild(seed: number): Company {

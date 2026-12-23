@@ -13,6 +13,7 @@ import { me } from '../state.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { traffic } from '../traffic/store.ts';
 import { taxis } from '../taxi/taxis.ts';
+import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { heightAt } from '../world/terrain.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
@@ -350,6 +351,11 @@ export const Townsfolk = component((ctx) => {
                 if (e.figure.mesh) e.figure.mesh.castShadow = e.d < SHADOW;
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
+                const under = e.figure.with?.under;
+                if (under && e.d < SMALL_FAR) {
+                    g.updateWorldMatrix(true, false);
+                    contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
+                }
                 const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
                 if (f.umbrella) f.umbrella.visible = up;
