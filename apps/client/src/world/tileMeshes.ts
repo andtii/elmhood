@@ -3,6 +3,7 @@ import { topProps } from './ground/tops.ts';
 import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
 import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
+import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
 import { buildTrees } from './nature/trees.ts';
 import { placeTrees, trunkColliders } from './nature/placement.ts';
@@ -110,9 +111,10 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         };
     };
     const trees = placeTrees(withGardens(t, gardens));
+    const open = [...gaps, ...openings(gardens, t.barriers ?? [])];
     const steps: Step[] = [
         () => {
-            const tex = paintGround(t, work.open);
+            const tex = paintGround(t, work.open, standsOn(t, gardens, trees, open));
             tex.flipY = true;
             // trenches / underpasses cut holes in the terrain, in the triangles they reach
             const shore = shoreOfTile(t.id);
@@ -131,7 +133,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTrees(t, trees)),
         // its lakes' water (water/townMesh.ts)
         part(() => buildTownWater(t.id)),
-        part(() => buildBarriers(t, [...gaps, ...openings(gardens, t.barriers ?? [])])),
+        part(() => buildBarriers(t, open)),
         part(() => buildProps(setAside(t, work.lamps), streets?.signs, streets?.things, work.stands, work.tops)),
         byPiece(function* () { const tracks = tracksOf(t.id, t.tx, t.ty); return tracks && (yield* railTile(t, tracks)); }),
         part(() => drawGardens(t, work.garden)),
