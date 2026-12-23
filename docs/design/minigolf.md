@@ -33,7 +33,7 @@ what moves. 10 to 12 are the fast ones: air, loops, ice. 13 to 16 are the maddes
 | 6 | Tekoppskarusellen | A round carousel floor that turns, with three big cups on it and three gates in its rim | Ride a floor that turns | Onto the floor, wait, off through the wide gate | Straight across between two cups | Each cup one touches begins to spin; with the third the whole carousel lights up, the roof opens like an umbrella and its barrel organ plays | 3 |
 | 7 | Biltvätten | A horseshoe: up the left side, round a banked bend, down the right over two speed bumps; a car wash across its middle | Bank off something | All the way round, helped up by a wet belt | Off the big tyre into the wash while its arrow is green | Foam grows behind the ball, brushes spin, a shower rinses it, a blower sends the bubbles flying, and out it comes gleaming by the cup | 3 |
 | 8 | Pannkakskastet | A kitchen worktop: a winding way among bowls and flour, a plate with a stack of pancakes high up | Get tossed | The way in curves up behind the stack | Into the frying pan when the cook lowers it | The cook sings out, tosses the pan, and the ball turns over in the air with a pancake and lands on the stack; syrup runs | 3 |
-| 9 | Vilket rör, vilket rör? | A gallery with three big glass pipes, then a peg wall down to four gates | Choose, then hope | The wide pipe: a slow way that always comes out well | The pipe whose lamp is lit: the peg wall's best gate | One follows the ball in the glass; it falls through the pegs, each with its note, and the gate lights up | 3 |
+| 9 | Vilket rör, vilket rör? | A gallery with three big glass pipes, then a peg wall down to four gates | Choose, then hope | The wide pipe: a slow way that always comes out well | The pipe whose lamp is lit: the peg wall's best gate | One follows the ball in the glass; it falls through the pegs, each with its note, and the gate lights up | 2 |
 | 10 | Vindsnurran | An island each side of a ditch of tulips, the mill in the middle | Ride the wind | Through the mill's big door between the sails, one bend after | Off the lip into the mill's blast of air | The ball hangs and spins on the wind, over the roof and down in the hay | 2 |
 | 11 | Snurr i loopen | A track, not a lane: a hill, loops, a banked turn | Full speed | The single loop | The double loop with a corkscrew, faster still | A real loop the ball goes round, lights running along with it, the camera beside it | 2 |
 | 12 | Snögubbarnas bob | A bobsleigh run downhill in three banked curves, a bowl of snow | Steer by the banks | Slow, low in the curves | High up the banks and through the drift | The ball rolls itself into a snowball, bigger and bigger, and bursts through three snowmen; the hats fly | 3 |
@@ -47,7 +47,7 @@ what moves. 10 to 12 are the fast ones: air, loops, ice. 13 to 16 are the maddes
 The seasons are kept (snow on 12), but nothing is a celebration. The summer course (#1201) is a course of its own beside this one:
 no theme is in both but the train and the water tower. The bus of old hole 14 goes: it did what the train does.
 
-**Pars stay as they are**, so no hole needs the server changed.
+**Pars stay as they were**, but for hole 9's (3, now 2): a par is in `MINI_PARS` too, which the server reads.
 
 ### The pieces
 
@@ -60,11 +60,11 @@ The rule: a hole says what it is in two files of its own, and draws or computes 
 |---|---|
 | Deck | A floor at a height, with its own edge, walls, ramps, bowls, troughs, smooth rises and ridges in any direction. Several lie over each other. It may be there only part of the time, by a switch or by the clock (a ferry). An edge can be **open**: the ball rolls on to the deck beside it, or falls |
 | Flight | Over an open edge or a crest the ball is in the air until it meets a deck. It flies over what is lower than it, bounces, and is lost if there is nothing under it |
-| Ride | A way in three dimensions the ball follows: a loop, a pipe, a slide (its own speed and weight carry it, too slow and it comes back), or carried (a lift, a wagon, a crane). It may be open only part of the time and end in different places by the clock |
+| Ride | A way in three dimensions the ball follows: a loop (`upright` in `shapes.ts` stands one up), a pipe, a slide (its own speed and weight carry it, too slow and it comes back), or carried (a lift, a wagon, a crane). It may be open only part of the time and end in different places by the clock |
 | Floor | Felt, sand, snow, ice, water, a conveyor, wind that also lifts, a disc that turns, a floor afloat that rocks |
 | Post and pad | A post that kicks, or gives way when it is hit hard; a pad that throws the ball up, always or by the clock |
 | Switch | Set off by a post, a plate or a ride. Opens a gate, lowers a bridge, starts a chain; may stay that way for the player's next strokes |
-| Effects | Sparks, puffs, drops, splinters, a flash of light, rings, the running lights; slow motion and the camera's place for the big moment. A hole says which, when |
+| Effects | Sparks, puffs, drops, splinters, a flash of light, rings, the running lights; slow motion, and the camera's place for the big moment (it may go with the ball and lean, `tilt`). A hole says which, when |
 
 A putt is settled in the moment it is hit and worked out while it rolls, a little ahead of what is shown (`putting` in `sim.ts`, `playing` in `tempo.ts`: whole or in pieces, the same to the last bit), 240 steps a second, from the lie, the aim, the speed and
 the shared clock, so everybody sees the same. The card carries one more number per lie, `s`: which deck it lies on and which
@@ -81,7 +81,7 @@ Reduced motion: no slow motion, no shaking, no flight over the hole; the view fr
    A ride's track must not lie low over a floor where a ball can roll through it: begin it at an open edge or in a nook, and let it end on another floor.
 3. Find its ways: `node tools/scripts/minigolf-try.ts --hole N` (`--want <switch>`, `--from=x,y,s`), and `--play` for how a child gets on. Put the surest in `ways`. Change the lane until the safe way is easy to find and the daring one is worth it. A child should average at most par + 2.
    A lane that bends or climbs: `winds`, and the ball is lined up along the line of play with strength for the climb, instead of at the flag through a wall.
-4. The look: what is seen from the tee must read at a glance on a phone. Few, big, clear shapes in strong colours; the moment gets light, sound, sparks and the camera. Put what moves in by `k.mover` and `k.along`, never by numbers of your own.
+4. The look: what is seen from the tee must read at a glance on a phone. Few, big, clear shapes in strong colours; the moment gets light, sound, sparks and the camera. Put what moves in by `k.mover` and `k.along`, and what stands along a ride by `k.frames`, never by numbers of your own.
 5. `npx vitest run src/minigolf/holes -t "hole N,"` in `apps/client`; then pictures of every step of both ways (`minigolf-shots.ts --moments`), on a phone's screen too, and look at each.
 
 What stands round the table (an evening over the lake, woods, strings of lamps) is every new hole's (`surroundings.ts`, four draw

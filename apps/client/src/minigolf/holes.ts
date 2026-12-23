@@ -1,7 +1,7 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
 // here are the first course's that are left, their themes from Älmhult:
-// hide and seek, a windmill, a loop, winter ice,
+// a windmill, a loop, winter ice,
 // rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
 // every one of them through.
 import type { Hole, P2 } from './course.ts';
@@ -21,18 +21,6 @@ const bunSpiral = (): P2[] => {
 };
 
 const FIRST: Hole[] = [
-    {
-        n: 9, name: 'Vilket rör, vilket rör?', theme: 'hide', par: 3,
-        rings: [rect(-1.3, 0, 1.3, 3.42), rect(-1.3, 4.25, 1.3, 7.4)],
-        // three pipes: the one with its lamp lit goes to the cup, the others back to the start
-        tunnels: [
-            { a: [-0.8, 3.25], ar: 0.15, every: 5, to: [{ b: [0, 4.55], dir: 0 }, { b: [-1.0, 0.45], dir: 0.3 }, { b: [1.0, 0.45], dir: -0.3 }], keep: 0.7, look: 'pipe' },
-            { a: [0, 3.25], ar: 0.15, every: 5, to: [{ b: [1.0, 0.45], dir: -0.3 }, { b: [0, 4.55], dir: 0 }, { b: [-1.0, 0.45], dir: 0.3 }], keep: 0.7, look: 'pipe' },
-            { a: [0.8, 3.25], ar: 0.15, every: 5, to: [{ b: [-1.0, 0.45], dir: 0.3 }, { b: [1.0, 0.45], dir: -0.3 }, { b: [0, 4.55], dir: 0 }], keep: 0.7, look: 'pipe' },
-        ],
-        posts: [[-0.5, 6.0, 0.12], [0.5, 6.0, 0.12]],
-        tee: [0, 0.6], cup: [0, 6.8], line: [[0, 0.6], [0, 3.25], [0, 4.55], [0, 6.8]],
-    },
     {
         n: 10, name: 'Vindsnurran', theme: 'windmill', par: 2,
         rings: [rect(-0.7, 0, 0.7, 4.62), rect(-1.0, 5.3, 1.0, 7.4)],

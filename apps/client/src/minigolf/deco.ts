@@ -4,7 +4,7 @@
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
 import { bar, frameBox, lathe, MeshBuilder, openBox, type V3 } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
-import { circlesOf, exitOf, heightOf, moverAt } from './sim.ts';
+import { circlesOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
@@ -35,16 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    hide(m, f, h) {
-        // a hedge across the lane with three pipes in it (the lamps over them light in the layer)
-        box(m, f, -2.3, 2.3, 3.47, 4.2, -0.1, 0.45, GREEN);
-        for (const tn of h.tunnels ?? []) {
-            lathe(m, f.kit(tn.a[0], 3.45), 0, 0, [[0.16, -0.01], [0.16, 0.2], [0.12, 0.2], [0.12, 0.0]], GREY, 12);
-            bar(m, f.P(tn.a[0], 3.46, 0.42), f.P(tn.a[0], 3.46, 0.62), 0.012, BLACK, 4);
-        }
-        for (const [x, y] of [[-1.0, 0.45], [1.0, 0.45], [0, 4.55]]) lathe(m, f.kit(x, y), 0, 0, [[0.12, -0.01], [0.12, 0.1], [0.09, 0.1], [0, 0.09]], GREY, 10);
-        tree(m, f, -1.9, 6.5); tree(m, f, 1.9, 5.5, 0.9);
-    },
     windmill(m, f) {
         // the mill (its sails turn in the layer), a door the ball rolls through
         lathe(m, f.kit(0, 4.96), 0, 0, [[0.6, -0.1], [0.5, 1.1], [0.56, 1.12], [0.3, 1.45], [0, 1.5]], c('#e8dcc8'), 8);
@@ -245,23 +235,3 @@ export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): Move
     };
 }
 
-/** The lamps over the pipes of hide and seek: lit over the one that goes to the cup now. */
-export function lampsView(h: Hole, f: HoleFrame, lit: Material, dark: Material): MoverView | null {
-    const tns = h.tunnels ?? [];
-    if (!tns.some((t) => t.to.length > 1)) return null;
-    const object = new Group(), m = new MeshBuilder();
-    mball(m, 0, 0, 0, 0.05, WHITE);
-    const g = m.geometry();
-    const lamps = tns.map((tn) => {
-        const mesh = new Mesh(g, dark), [x, y, z] = f.P(tn.a[0], 3.46, 0.66);
-        mesh.position.set(x, y, z);
-        object.add(mesh);
-        return mesh;
-    });
-    const green = h.tunnels![0]!.to.find((o) => o.b[1] > 4)!.b;
-    return {
-        object,
-        update: (t) => tns.forEach((tn, i) => { const o = exitOf(tn, t); lamps[i]!.material = o.b[0] === green[0] && o.b[1] === green[1] ? lit : dark; }),
-        dispose: () => g.dispose(),
-    };
-}
