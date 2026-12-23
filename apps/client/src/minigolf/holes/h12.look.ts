@@ -23,6 +23,7 @@ export default look({
         fork(k);
         for (const [i, f] of [0.395, 0.586, 0.771].entries()) snowman(k, i, f);
         avalanche(k);
+        glide(k);
         winter(k);
     },
 });
@@ -252,6 +253,21 @@ function snowman(k: Kit, i: number, f: number) {
             breath = n.t + 2.4 + i * 0.36;
             k.fx.puff([x - 0.06, h + 0.3, z + 0.15], { colours: [snow], n: 3, size: 0.046, speed: 0.21, life: 0.57, way: [-1, 0.5, 1] });
         }
+    });
+}
+
+/** The ball down the ice: a soft glide, higher the faster it goes, with a scrape where it leans into a bend. */
+function glide(k: Kit) {
+    let x = 0, y = 0, way = 0, last = -1;
+    k.each((n) => {
+        const b = n.ball, over = n.since - last;
+        if (n.since < 0 || over < 0) { last = n.since; x = b.x; y = b.y; return; }
+        if (over < 0.06) return;
+        const v = Math.hypot(b.x - x, b.y - y) / over, to = Math.atan2(b.x - x, b.y - y);
+        const bend = Math.abs(Math.atan2(Math.sin(to - way), Math.cos(to - way)));
+        last = n.since; x = b.x; y = b.y; way = to;
+        if (v < 0.35 || y < 0.8 || y > 5 || n.on('drift') >= 0 || n.on('powder') >= 0) return;
+        k.sound.hiss(0.36, Math.min(0.13, 0.03 + v * 0.02 + bend * 0.12), 1100 + v * 420, 1.4);
     });
 }
 
