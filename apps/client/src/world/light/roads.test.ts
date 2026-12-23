@@ -1,7 +1,8 @@
 // The roads on the light ground lie exactly on the ground drawn, leave gaps where they should, and keep trees off.
 import { describe, expect, it } from 'vitest';
 import { sampleGrid } from '../terrain.ts';
-import { middleLine, onRoad, pointsOf, ROAD_LIFT, PAINT_LIFT, roadMesh, strip, withoutGaps, type FarRoad } from './roads.ts';
+import { middleLine, onRoad, pointsOf, ROAD_LIFT, PAINT_LIFT, roadMesh, withoutGaps, type FarRoad } from './roads.ts';
+import { strip } from '../ground/strip.ts';
 import { roadsNear } from './lightWork.ts';
 
 const n = 11, step = 5;

@@ -3,7 +3,7 @@ import { KICKER, KICKERS, makeWorld, type World } from './features.ts';
 import { COURSES } from './race.ts';
 import { DT, newRider, NO_INPUT, speedOf, step, type Event, type Gear, type Input } from './sim.ts';
 import { makeField, pisteX } from './terrain.ts';
-import { CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, PARK_FROM, PARK_TO, parkFall, parkTrick, runPark, STARTS, type Park, type ParkEvent } from './tricks.ts';
+import { CONTESTS, FALL, medalOf, nextUp, PARK_FROM, PARK_TO, parkFall, parkTrick, runPark, STARTS, type Park, type ParkEvent } from './tricks.ts';
 
 let w: World;
 beforeAll(() => { w = makeWorld(makeField()); }, 60000);
@@ -36,7 +36,7 @@ describe('the contests', () => {
         expect(runPark(p, e.x + 14, e.z - 12, e.x + 14, e.z + 12, ev)).toBeNull(); expect(ev.at(-1)).toEqual({ type: 'finish', points: 700, medal: 0 });
         expect(runPark({ points: 5, done: [] }, e.x + 150, e.z - 100, e.x + 150, e.z - 99, ev)).toBeNull(); expect(ev.at(-1)!.type).toBe('off');
     });
-    test('a rider gets round the park, and the medals are there to be won', async () => {
+    test('a rider gets round the park, and the medals are there to be won', () => {
         const said: string[] = [], park = KICKERS.filter((k) => k.name.startsWith('Parken'));
         /** Over each jump; in the air what `does` says for its number. */
         const go = (gear: Gear, does: (n: number, t: number) => Partial<Input>) => {
@@ -61,7 +61,7 @@ describe('the contests', () => {
             const plain = go(gear, (n, t) => (t < 0.7 ? { grab: 1 + (n % 4) } : {}));
             const spins = go(gear, (n, t) => (t < 0.85 ? { steer: n % 2 ? 1 : -1, grab: 1 + (n % 4) } : {}));
             const flips = go(gear, (n, t) => (t < 1.02 ? { lean: n % 2 ? 1 : -1, grab: 1 + (n % 4) } : {}));
-            if (!process.env.SAY) { expect(medalOf(CONTESTS.park, plain)).toBeGreaterThanOrEqual(1); expect(Math.max(spins, flips)).toBeGreaterThan(plain); }
+            expect(medalOf(CONTESTS.park, plain), said.at(-3)).toBeGreaterThanOrEqual(1); expect(Math.max(spins, flips)).toBeGreaterThan(plain);
         }
         // the whole way from the top, over every jump by the piste
         const jumps = KICKERS.filter((k) => Math.abs(k.x - pisteX(k.z)) < 9.5).sort((a, b) => a.z - b.z);
@@ -74,15 +74,7 @@ describe('the contests', () => {
                 step(w, r, r.air ? { steer: kind === 'spin' && r.airT < 0.7 ? 1 : 0, lean: 0, jump: false, grab: r.airT < 0.7 ? 1 : 0 } : { steer: Math.max(-1, Math.min(1, d * 2.6)), lean: v < 13 ? 1 : v > 18 ? -1 : 0, jump: !!k && k.z - r.z < 10 && k.z - r.z > 1.2, grab: 0 }, ev);
             }
             said.push(`topp ${gear} ${kind}: ${r.score} in ${t.toFixed(0)} s, jumps ${ev.filter((e) => e.type === 'jump').length}, falls ${ev.filter((e) => e.type === 'crash').length}`);
-            if (!process.env.SAY) expect(medalOf(CONTESTS.topp, r.score), said.at(-1)).toBeGreaterThanOrEqual(1);
+            expect(medalOf(CONTESTS.topp, r.score), said.at(-1)).toBeGreaterThanOrEqual(1);
         }
-        // and how far one gets over the train, by the speed at the lip
-        const q = KICKERS[OVER_TRAIN]!;
-        for (const gear of ['ski', 'board'] as Gear[]) for (const v of [13, 16, 19, 22, 25]) for (const pop of [false, true]) {
-            const back = KICKER.len * q.size + 6, r = newRider(w, gear, q.x - Math.sin(q.yaw) * back, q.z - Math.cos(q.yaw) * back, q.yaw), ev: Event[] = []; r.vx = Math.sin(q.yaw) * v; r.vz = Math.cos(q.yaw) * v;
-            for (let t = 0; t < 5 && !ev.some((e) => e.type === 'jump' || e.type === 'crash'); t += DT) step(w, r, { ...NO_INPUT, jump: pop && q.z - r.z > 1.2 }, ev);
-            const l = ev.some((e) => e.type === 'jump') && ev.filter((e) => e.type === 'land').at(-1); said.push(`krösa ${gear} ${v}${pop ? ' pop' : ''}: ${l && 'dist' in l ? l.dist.toFixed(1) : 'fall'}`);
-        }
-        if (process.env.SAY) (await import('node:fs')).writeFileSync(process.env.SAY, said.join('\n'));
     }, 60000);
 });

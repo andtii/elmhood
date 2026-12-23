@@ -132,7 +132,7 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
   const { cx, cz, angle, len, wid } = b.obb;
   const whole: RoofPart = { cx, cz, angle, u0: -len / 2, u1: len / 2, W: wid / 2, h: b.roof.height, open: [true, true] };
   if (!(b.roof.height > 0)) return null;
-  if (b.flatEnd) return roofParts(withoutEnd(b, b.flatEnd));
+  if (b.flatEnd) return roofParts(('side' in b.flatEnd ? [b.flatEnd] : b.flatEnd).reduce(withoutEnd, b));
   const c = Math.cos(angle), s = Math.sin(angle), body = b.rowBody;
   // a home cut out of a row (split-rows.ts): its main roof lies over the row's own body and goes on over the next home
   if (body) {

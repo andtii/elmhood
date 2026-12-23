@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { CarportWall, GenBuilding, GenTile, SeenBalcony, SeenRoom, SeenDormer, SeenSides, SeenSolar } from './types.ts';
+import type { CarportWall, FlatEnd, GenBuilding, GenTile, SeenBalcony, SeenRoom, SeenDormer, SeenSides, SeenSolar } from './types.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -29,6 +29,8 @@ export type TileLook = {
   walls?: HouseWalls;
   /** a shed, garage or barn: no chimney, porch or garden of its own; 'carport': a roof on posts, flat or as `roofShape` says */
   plain?: boolean | 'carport';
+  /** a block of flats the map has only as a building: stairwell doors, balconies and a block's roof, not a home's */
+  flats?: true;
   /** the roof as seen: gable ends, hipped on all four sides, flat, or broken (brutet tak: steep to a
    *  knee, then low). With `type: 'attic'` or `plain` a measured house keeps its ridge and gets one storey's walls */
   roofShape?: 'gabled' | 'hipped' | 'flat' | 'gambrel';
@@ -108,8 +110,8 @@ export type TileLook = {
   /** upright battens on the walls about every metre, '#rrggbb', and a board along the eaves */
   battens?: string;
   band?: string;
-  /** so many metres of the house at that end, as seen from the street, have a flat roof (a garage, a carport beside the gable) */
-  flat?: { side: 'left' | 'right'; w: number };
+  /** so many metres of the house at that end, as seen from the street, have a flat roof (a garage, a carport beside the gable); a list: at both ends */
+  flat?: FlatEnd | readonly FlatEnd[];
   /** how high the gutter hangs over the ground in front (m), as one sees it; the ridge stays where the laser measured it. Give `roofHeight`,
    *  from the gutter to the ridge, too where it measured nothing, or is known to be wrong */
   eaves?: number;
@@ -117,14 +119,15 @@ export type TileLook = {
   garden?: SeenGarden;
   /** a balcony at the upper floor, in the gable towards the street or on a two-storey house's front: its railing's colour, '#rrggbb' */
   balcony?: string;
-  /** balconies on whichever walls they were seen, each where it is (needs `front`); then `balcony` isn't needed */
+  /** balconies on whichever walls they were seen, each where it is (needs `front`); then `balcony` isn't needed. A block of flats has these and no made-up ones:
+   *  each at the storey nearest its `y`, without one a stack of them, one at every storey over the ground's */
   balconies?: readonly SeenBalcony[];
   /** rooms of glass built onto its walls, each where it was seen (needs `front`) */
   glassRooms?: readonly Omit<SeenRoom, 'stands'>[];
 };
 
 /** A home's own in a row's line. */
-export type HomeLook = Omit<TileLook, 'homes' | 'each' | 'front' | 'type' | 'plain' | 'ridge' | 'roofShape' | 'roofHeight' | 'plinth' | 'eaves' | 'upperFrom'>;
+export type HomeLook = Omit<TileLook, 'homes' | 'each' | 'front' | 'type' | 'plain' | 'flats' | 'ridge' | 'roofShape' | 'roofHeight' | 'plinth' | 'eaves' | 'upperFrom'>;
 
 const RAD = Math.PI / 180;
 
@@ -248,6 +251,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     // (what was seen of its walls is all there is: no made-up garage door or bay window among them)
     if (l.openings) Object.assign(o, { openings: l.openings, garageDoor: '', bayWindow: false });
     if (l.plain) o.kind = l.plain === 'carport' ? 'carport' : b.area >= 24 ? 'garage' : 'shed';
+    else if (l.flats) o.kind = 'apartments';
     else if (l.type) {
       o.houseType = l.type;
       // the type sets the height (refineBuildings), whatever the pipeline guessed; not one that was measured

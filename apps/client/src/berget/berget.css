@@ -21,7 +21,7 @@
 .bg-paused button:not(.bg-go) { padding: 6px 0; font-size: 19px; } .bg-paused button:not(.bg-go):hover { text-decoration: underline; text-underline-offset: 4px; }
 .bg-keys { display: grid; grid-template-columns: repeat(2, auto); gap: 7px 28px; margin: 0; font-size: 15px; } .bg-keys div { display: flex; gap: 10px; } .bg-keys dt { font-weight: 700; min-width: 5.2em; } .bg-keys dd { margin: 0; color: #e3ecf2; }
 .bg-foot { font-size: 15px; color: #d5e2ea; }
-.bg-vol { display: flex; align-items: center; gap: 14px; font-size: 19px; } .bg-vol input { accent-color: #ee5f16; width: 200px; }
+.bg-vol { display: flex; align-items: center; gap: 14px; font-size: 19px; } .bg-vol input { accent-color: #ee5f16; width: 200px; margin-left: auto; } .bg-paused .bg-vol { width: 330px; max-width: 88vw; }
 .bg-hud { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .3s; text-shadow: 0 1px 10px #0b2433a6, 0 0 2px #0b243380; } .bg-hud.on { opacity: 1; }
 .bg-speed { position: absolute; right: 44px; bottom: 34px; text-align: right; } .bg-speed b { font-size: 84px; font-weight: 800; line-height: .85; letter-spacing: -.045em; font-variant-numeric: tabular-nums; } .bg-speed span { margin-left: 8px; font-size: 19px; }
 .bg-alt, .bg-pts { position: absolute; top: 30px; font-variant-numeric: tabular-nums; } .bg-alt { left: 44px; } .bg-pts { right: 88px; top: calc(var(--under-bar) + 6px); } .bg-alt b, .bg-pts b { font-size: 30px; font-weight: 700; } .bg-alt span, .bg-pts span { margin-left: 7px; font-size: 16px; }
@@ -52,6 +52,7 @@
 @media (max-aspect-ratio: 1/1) { .bg-map { background: linear-gradient(0deg, #0d2230e0, #0d2230c4 40%, #0d223000 56%); } .bg-list { top: 48%; width: 100%; padding: 2vh 5vw; } }
 @media (max-width: 760px) { .bg-gears { grid-template-columns: 1fr 1fr; } .bg-gear span, .bg-keys { display: none; } .bg-speed b { font-size: 52px; } .bg-speed { right: 24px; bottom: 24px; } }
 @media (max-width: 760px) { .bg-next { bottom: 96px; } .bg-race b { font-size: 32px; } .bg-race { top: 134px; } }
+@media (max-width: 760px) { .bg:has(.bg-paused) .bg-hud { opacity: 0; } }
 /* (one under the other where the page is narrow: the race's clock, what hunts one, what is said) */
 @media (max-width: 1000px) and (min-height: 621px) { .bg-race { top: calc(var(--under-bar) + 6px); } .bg-bear { top: 170px; } .bg:has(.bg-touch) .bg-says { top: 236px; } }
 @media (max-width: 760px) and (min-height: 621px) { .bg-race { top: 134px; } .bg-bear { top: 222px; } .bg:has(.bg-touch) .bg-says { top: 286px; gap: 8px; } .bg-say b { font-size: 28px; } .bg-say span { font-size: 16px; } .bg-say.radio b { font-size: 20px; } .bg-say.radio span { font-size: 14px; } }

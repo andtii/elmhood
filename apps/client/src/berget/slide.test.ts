@@ -1,4 +1,3 @@
-import { writeFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { ground, makeWorld } from './features.ts';
 import { DT, newRider, NO_INPUT, speedOf, step, type Event, type Gear } from './sim.ts';
@@ -26,11 +25,9 @@ describe('Lavinsidan', () => {
         for (const g of ['ski', 'board'] as Gear[]) {
             const by = (top: number, rests = 0) => { const q = ride(g, top, rests); said.push(`${g} ${top} rests ${rests}: ${JSON.stringify(q.end)} ${q.t.toFixed(0)} s, nearest ${q.near.toFixed(0)}, falls ${q.falls}`); return q; };
             const calm = by(13), mid = by(19), fast = by(30), fell = by(30, 2), slow = by(8), lay = by(14, 6);
-            if (process.env.SAY) continue;
             expect(mid.near).toBeGreaterThan(calm.near); expect(calm.end, said.at(-6)).toMatchObject({ type: 'finish' }); expect(fast.end).toMatchObject({ type: 'finish' }); expect((fast.end as { lead: number }).lead).toBeGreaterThan((calm.end as { lead: number }).lead + 20);
             expect(fell.end, said.at(-3)).toMatchObject({ type: 'finish' }); expect(slow.end).toMatchObject({ type: 'caught' }); expect(lay.end).toMatchObject({ type: 'caught' });
         }
-        if (process.env.SAY) writeFileSync(process.env.SAY, said.join('\n'));
     });
     test('to the side of it one is out of its way', () => { expect(ride('ski', 14, 0, 130).end).toMatchObject({ type: 'aside' }); });
     test('it runs out by itself, and can be set off again', () => {

@@ -29,7 +29,7 @@ const here = signal({ on: false });
 let out = () => {};
 gameScreen({ on: () => here.on, full: true, leave: () => out() });
 
-const PICK = 'elmhood:fjallet-val', BEST = 'elmhood:fjallet-basta', JUMPS = 'elmhood:fjallet-hopp', TIMES = 'elmhood:fjallet-lopp', FEATS = 'elmhood:fjallet-trick', SHADE = 'elmhood:fjallet-skuggning:';
+const PICK = 'elmhood:fjallet-val', BEST = 'elmhood:fjallet-basta', JUMPS = 'elmhood:fjallet-hopp', TIMES = 'elmhood:fjallet-lopp', FEATS = 'elmhood:fjallet-trick', SHADE = 'elmhood:fjallet-skuggning:', LOUD = 'elmhood:fjallet-ljud';
 const WISH: Record<Wish, string> = { flip: 'volt klarad', spin: 'helt varv klarat', grab: 'grepp klarat' }, MEDAL = ['I mål', 'Brons', 'Silver', 'Guld'];
 const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 const el = (cls: string, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
@@ -57,6 +57,9 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T, speed = q('.bg-speed b'), alt = q('.bg-alt b'), score = q('.bg-pts b'), says = q('.bg-says'), meter = q('.bg-meter'), lamps = q('.bg-pts em'), racing = q('.bg-race'), bear = q('.bg-bear'), nextJump = q('.bg-next');
     let ticks = 0, herdT = 0, herds = 0, landedIn = false, home = false, park: Park | null = null, whole = false, flew = 0; let rec: Recorder | null = null, tape: Tape | null = null, late: number | null = null, shade: { r: Rider; inp: Input } | null = null; const parkEvents: ParkEvent[] = [], slideEvents: SlideEvent[] = [], beastEvents: BeastEvent[] = [], raceEvents: RaceEvent[] = [];
     const sound = new Sound(), wake = () => { if (sound.ctx.state !== 'running') void sound.ctx.resume(); }; root.addEventListener('pointerdown', wake);
+    /** How loud the mountain's own sounds are, 0..1 (all sound on or off is the bar's). */
+    let loud = Math.min(1, Math.max(0, Number(loadJson(LOUD) ?? 1) || 0)); sound.level = loud;
+    const setLoud = (v: number) => { loud = v; sound.level = v; saveJson(LOUD, v); };
     const show = new URLSearchParams(location.search).has('matt') || new URLSearchParams(location.search).has('probe');
 
     const controls = makeControls((p: Press) => {
@@ -103,9 +106,9 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const ride = () => { if (!view || !r) return; const first = mode === 'menu' || mode === 'map'; map = null; mode = 'ride'; controls.clear(); if (first) view.cut(); view.shot = 'ride'; hud.classList.add('on'); over.className = 'bg-over'; over.innerHTML = ''; music.duck(false); (document.activeElement as HTMLElement | null)?.blur?.(); if (first && !told0) { told0 = true; radio(); } };
     const pause = () => {
         mode = 'pause'; sound.quiet(); music.duck(true); over.className = 'bg-over bg-paused';
-        over.innerHTML = `<div class="bg-title"><h1>Paus</h1></div><button class="bg-go">Fortsätt</button><button class="bg-top">Till toppen</button><button class="bg-tomap">Fjällkarta</button><button class="bg-change">Byt utrustning</button><button class="bg-light">${evening ? 'Byt till dag' : 'Byt till kväll'}</button><label class="bg-vol">Musik<input type="range" min="0" max="1" step="0.05" value="${music.volume}"></label>`;
+        over.innerHTML = `<div class="bg-title"><h1>Paus</h1></div><button class="bg-go">Fortsätt</button><button class="bg-top">Till toppen</button><button class="bg-tomap">Fjällkarta</button><button class="bg-change">Byt utrustning</button><button class="bg-light">${evening ? 'Byt till dag' : 'Byt till kväll'}</button><label class="bg-vol">Musik<input type="range" min="0" max="1" step="0.05" value="${music.volume}"></label><label class="bg-vol">Fjällets ljud<input type="range" min="0" max="1" step="0.05" value="${loud}"></label>`;
         q('.bg-go').addEventListener('click', ride); q('.bg-tomap').addEventListener('click', openMap); q('.bg-top').addEventListener('click', () => { top(); ride(); }); q('.bg-change').addEventListener('click', () => { top(); menu(); }); q('.bg-light').addEventListener('click', () => { light(!evening); ride(); });
-        q<HTMLInputElement>('.bg-vol input').addEventListener('input', (e) => music.setVolume(Number((e.target as HTMLInputElement).value)));
+        over.querySelectorAll<HTMLInputElement>('.bg-vol input').forEach((i, n) => i.addEventListener('input', () => (n ? setLoud : music.setVolume)(Number(i.value))));
     };
     q('.bg-pause').addEventListener('click', pause);
     // ---------- the map ----------
