@@ -84,6 +84,14 @@ function crane(k: Kit) {
     const tint = (arrow.children[0] as T.Mesh).geometry.getAttribute('color');
     let shown = -1;
     const drum = k.part(magnet);
+    const brows = [-1, 1].map(() => k.part((b) => b.block(ink, [0, 0, 0], [0.147, 0.03, 0.041])));
+    const eyes = k.part((b) => {
+        for (const s of [-1, 1]) {
+            b.oval(ink, [s * 0.078, 0, 0], [0.027, 0.036, 0.016]);
+            b.oval(white, [s * 0.078 - 0.01, 0.013, 0.015], [0.009, 0.009, 0.005]);
+        }
+    });
+    drum.add(eyes, ...brows);
     const needle = k.part((b) => b.block(red, [0, 0.044, 0], [0.012, 0.094, 0.009]));
     const pieces = cargo(k);
     const field = k.part((_, b) => {
@@ -136,6 +144,15 @@ function crane(k: Kit) {
         arrow.rotation.y = -0.29;
         drum.position.set(x, bottom, -y);
         drum.rotation.set(0, -0.39, -sway * 1.5);
+        // A proud lift of both eyebrows, a lopsided shrug, or a guilty glance away.
+        const react = clamp((t - 2.64) * 2.4);
+        eyes.position.set(choice === 2 ? -0.035 * react : 0, 0.19 + (choice === 0 ? 0.02 : 0.008) * react, 0.281);
+        for (const [j, brow] of brows.entries()) {
+            const s = j * 2 - 1;
+            const rise = choice === 0 ? 0.03 : choice === 1 ? s * 0.036 : -0.009;
+            brow.position.set(s * 0.092, 0.277 + react * rise, 0.268);
+            brow.rotation.z = s * (0.264 - react * (choice === 2 ? 0.67 : 0.39));
+        }
         field.position.set(n.ball.x, bottom, -n.ball.y);
         field.visible = caught && n.ball.z > 0.55 && bottom - n.ball.z < 0.134;
         needle.position.set(-0.102, 0.326, 0.254).applyQuaternion(drum.quaternion).add(drum.position);
@@ -155,9 +172,6 @@ function magnet(b: Model, g: Model) {
     for (const s of [-1, 1]) {
         b.oval(ink, [s * 0.09, 0.207, 0.229], [0.083, 0.082, 0.048], undefined, 1);
         g.oval(white, [s * 0.09, 0.207, 0.238], [0.073, 0.07, 0.047], undefined, 1);
-        b.oval(ink, [s * 0.078, 0.19, 0.281], [0.027, 0.036, 0.016]);
-        g.oval(white, [s * 0.078 - 0.01, 0.203, 0.296], [0.009, 0.009, 0.005]);
-        b.block(ink, [s * 0.092, 0.277, 0.268], [0.147, 0.03, 0.041], [0, 0, s * 0.264]);
         b.oval(gold, [s * 0.241, 0.199, 0], [0.047, 0.087, 0.083]);
     }
     b.block(ink, [0, 0.116, 0.245], [0.08, 0.017, 0.01]);
@@ -192,11 +206,13 @@ function cargo(k: Kit) {
         }),
         k.part((b) => {
             b.add(new T.CylinderGeometry(0.122, 0.105, 0.025, 18), red, [0, 0, 0]);
+            b.add(new T.TorusGeometry(0.115, 0.008, 6, 20), alloy, [0, 0.019, 0], undefined, [1.57, 0, 0]);
             b.add(new T.CylinderGeometry(0.114, 0.114, 0.006, 18), ink, [0, 0.015, 0]);
             b.stick(iron, [0, 0, 0.09], [0, 0, 0.18], 0.012);
-            b.stick(gold, [0, 0, 0.16], [0, 0, 0.33], 0.02);
+            b.stick(gold, [0, 0, 0.16], [0, 0, 0.363], 0.029);
         }),
     ];
+    const shelf = new T.Vector3(1.979, 0.624, -2.046);
     let clang = false, landed = false;
     return (t: number, f: number, choice: number, x: number, h: number, y: number, calm: boolean) => {
         if (t > 2.45 && !clang) {
@@ -210,8 +226,8 @@ function cargo(k: Kit) {
         }
         landed = f > 0.945;
         for (const [i, obj] of load.entries()) {
-            const a = i * tau / 6, pan = i === 5;
-            const up = clamp(t * 9 - i * 0.12), radius = (pan ? 0.371 : 0.284) * (1 - 0.18 * up);
+            const pan = i === 5, a = pan ? 0.3 - 1.24 * clamp(t * 7) : i * tau / 6;
+            const up = clamp(t * 9 - i * 0.12), radius = (pan ? 0.442 : 0.284) * (1 - 0.18 * up);
             const drop = pan ? clamp((t - 1.91) / 0.55) : clamp((f - 0.91 - 0.003 * i) / 0.073);
             const dx = Math.cos(a) * radius, dz = Math.sin(a) * radius;
             const tx = pan ? 0.62 : choice === 1 ? -1.32 : 1.61;
@@ -219,7 +235,12 @@ function cargo(k: Kit) {
             obj.position.set(x + dx + (tx - x - dx * 0.6) * drop,
                 0.465 + (h - 0.488) * up + (pan ? 0.09 - h : 0.58 - h) * drop * drop,
                 -y + dz + (y - ty - dz * 0.6) * drop);
-            obj.rotation.set(calm ? 0 : up * (0.18 + i * 0.041) + drop * tau, a + up * 1.3, 0);
+            if (pan) {
+                // Stored on the red fridge, never over the pit or on the ball's floor.
+                obj.position.lerp(shelf, 1 - up);
+                obj.position.y += 0.52 * up * (1 - up);
+                obj.rotation.set(1.11 * drop, -0.07 + 1.64 * up, 0);
+            } else obj.rotation.set(calm ? 0 : up * (0.18 + i * 0.041) + drop * tau, a + up * 1.3, 0);
             obj.visible = !pan || drop < 1;
         }
     };
