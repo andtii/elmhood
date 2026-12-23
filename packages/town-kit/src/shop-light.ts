@@ -12,10 +12,12 @@ export const shopUniforms = {
   uShopCount: { value: 0 },
 };
 
-/** Declares fShops(): sets fLit and fLitCol for the glass at vFW. Call it for glass only. */
+/** Declares fShops(): sets fLit and fLitCol for the glass at vFW, and fShop: how much it is a shop's (below 0: not asked yet), and
+ *  whether that is open. Call it for glass only. */
 export const SHOPS_GLSL = /* glsl */ `
 uniform vec4 uShops[${MAX_SHOPS}];
 uniform int uShopCount;
+vec2 fShop = vec2(-1.0, 0.0);
 void fShops() {
   float best = 1e6, near = 0.0, lit = 0.0;
   for (int i = 0; i < ${MAX_SHOPS}; i++) {
@@ -31,5 +33,6 @@ void fShops() {
   }
   if (lit > 0.0) fLitCol = mix(fLitCol, vec3(1.0, 0.76, 0.46), near);
   fLit = mix(fLit, lit, near);
+  fShop = vec2(near, step(0.01, lit));
 }
 `;

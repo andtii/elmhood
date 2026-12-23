@@ -3,6 +3,7 @@
 // (see massing.ts addWalls, facade.ts FacadeStyle). One material, one draw call per tile.
 // Vertices without facade data (style 0: roofs, soffits) keep plain vertex colour.
 import { BackSide, Color, MeshStandardMaterial, Vector3, type MeshStandardMaterialParameters } from 'three';
+import { PANE_ROOM_GLSL } from './pane-room.ts';
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { SEEN_GLSL } from './seen-facade.ts';
 import { LIFE_GLSL } from './window-life.ts';
@@ -77,6 +78,8 @@ void fRoom(float n, vec2 gp, float shade) {
 ${SHOPS_GLSL}
 ${SEEN_GLSL}
 ${LIFE_GLSL}
+${PANE_ROOM_GLSL}
+vec3 fInside = vec3(-1.0); // the room behind a large pane, as its lamps show it (below 0: none)
 // Bricks (0.25 x 0.077 m with the joints) at (u, v) on a wall of this colour: fades to their mean far away.
 // pale: 1 for white brick, laid in joints a little darker than itself and with bricks more alike, or it would be a grid across the street.
 vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed, float pale) {
@@ -219,6 +222,11 @@ float fRough = -1.0;
     fRough = 0.08;
     fShare = uLitShare;
     if (uNight > 0.01) fRoom(seed, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
+    if (vFC.x < 0.0) { // (pane-room.ts)
+      fShops();
+      fInside = fPaneRoom(normalize(vNormal * mat3(viewMatrix)), gp, vec2(-vFC.x, vFC.y), fShop.x);
+      diffuseColor.rgb = vec3(0.012);
+    }
   } else if (fStyle == 11.0 || fStyle == 12.0) {
     // roofs: u along the ridge, v up the slope
     vec2 q = vFUV;
@@ -570,8 +578,10 @@ if (fLean != vec2(0.0)) {
 const FRAG_REFLECT = /* glsl */ `
 #include <emissivemap_fragment>
 // places: shop fronts (shop-light.ts)
-if (fGlass > 0.0 && uNight > 0.01) fShops();
-totalEmissiveRadiance += fLit * uNight * 1.5 * fLitCol;
+if (fGlass > 0.0 && uNight > 0.01 && fShop.x < 0.0) fShops();
+if (fInside.x < 0.0) totalEmissiveRadiance += fLit * uNight * 1.5 * fLitCol;
+// a large pane's room: by its own lamps in the evening, by day by the light that comes in (and the lamps of an open shop)
+else totalEmissiveRadiance += fInside * (fLit * uNight * 4.0 * fLitCol + uGlassLight * mix(0.2, 0.34, fShop.x * fShop.y) * vec3(1.0, 0.95, 0.86));
 if (fGlass > 0.0) {
   vec3 fVd = normalize(vViewPosition);
   vec3 fR = inverseTransformDirection(reflect(-fVd, normal), viewMatrix);
@@ -646,6 +656,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-18';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-19';
   return mat;
 }
