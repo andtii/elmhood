@@ -13,7 +13,7 @@ import '../skateboard/board.css';
 import './taxi.css';
 
 const WAITS = { '': '', who: 'Väntar: någon är i vägen', train: 'Väntar på tåget', wall: '' };
-const HOW = TOUCH ? 'Spaken kör och styr · Broms' : 'W, S gas och back · A, D styr · mellanslag bromsar';
+const HOW = TOUCH ? 'Spaken kör och styr · stanna för att kliva ur' : 'W, S gas och back · A, D styr · mellanslag bromsar · X ur när den står';
 
 export const TaxiPrompt = component((ctx) => {
     const ui = promptFree(ctx);

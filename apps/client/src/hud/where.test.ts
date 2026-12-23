@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { platformAt, townOf, whereAt, type Named, type Platform } from './where.ts';
-import type { GameSpot } from '../games/spots.ts';
 
 const streets: Named[] = [{ x: 0, z: 0, name: 'Storgatan' }, { x: 200, z: 0, name: 'Järnvägsgatan' }];
 const places: Named[] = [{ x: 5, z: 5, name: 'Konditoriet' }];
-const games = [{ id: 'g', kind: 'arcade', name: 'Arkaden', icon: '🕹️', bg: '', ink: '', x: 100, z: 100, yaw: 0 }] as GameSpot[];
+const games = [{ id: 'g', kind: 'arcade', name: 'Arkaden', icon: '🕹️', bg: '', ink: '', x: 100, z: 100, yaw: 0 }];
 // vitest runs in apps/client: the town is two folders up
 const town = (f: string) => JSON.parse(readFileSync(`${process.cwd()}/../../town/${f}`, 'utf8'));
 
@@ -15,6 +14,13 @@ describe('where am I', () => {
         expect(whereAt(3, 3, streets, places, games)).toBe('Storgatan · vid Konditoriet');
         expect(whereAt(40, 0, streets, places, games)).toBe('Storgatan');
         expect(whereAt(190, 10, streets, places, games)).toBe('Järnvägsgatan');
+    });
+    it('says the game\'s own places by name: the tower, a bathing place, the skatepark', () => {
+        const by = (x: number, z: number) => whereAt(x, z, streets, places);
+        expect(by(702, 118)).toBe('Vid Vattentornet');
+        expect(by(-425, -1985)).toBe('Vid Bökhults badplats');
+        expect(by(483, -770)).toBe('Vid Skateparken');
+        expect(by(853, -1112)).toBe('Vid Älgparken');
     });
     it('says the nearest street a way off, and nothing between the towns', () => {
         expect(whereAt(100, -150, streets, places, games)).toBe('Nära Storgatan');

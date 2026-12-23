@@ -470,7 +470,7 @@ export const Player = component((ctx) => {
         if (skier.ski && (travel.target || miniMove.to || flying)) skier.stop(); // nor the water skis
         else if (skier.ski && (busy() || skiPress.pressed)) { skiPress.pressed = false; skier.end(b); }
         if (swimmer.on && (travel.target || miniMove.to || flying || pilot.busy)) swimmer.stop();
-        if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
+        if ((pilot.busy || pilot.gear) && (travel.target || busy())) pilot.stop(); // nor the lift or the gear, worn on the roof too
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         if (linbana.ride && (travel.target || busy())) linbana.ride = null; // nor the chairlift (paradis/)
         // on a train between the towns (trains/riding.ts): the train carries us

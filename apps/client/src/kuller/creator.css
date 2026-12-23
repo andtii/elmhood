@@ -54,11 +54,13 @@
   .kc-shuffle { font-size: 0; }
   .kc-go { font-size: 16px; padding: 0 4px; line-height: 1.1; }
 }
-/* held upright: the figure on top, the choices below, the buttons at the foot of the screen */
+/* held upright: the figure on top, and there while the choices go by under it; the buttons at the foot of the screen */
 @media (max-width: 820px) and (orientation: portrait) {
-  .kc { display: grid; grid-template: none / minmax(0, 1fr); align-content: start; gap: 18px; overflow: auto; -webkit-overflow-scrolling: touch; padding: max(16px, env(safe-area-inset-top)) 16px 0; }
+  .kc { display: flex; flex-direction: column; gap: 14px; overflow: auto; -webkit-overflow-scrolling: touch; padding: max(16px, env(safe-area-inset-top)) 16px 0; }
   .kc h1 { font-size: 30px; margin-bottom: 12px; }
-  .kc-preview { flex: none; height: min(44vh, 380px); min-height: 200px; }
+  .kc h1, .kc-right, .kc-actions { flex: none; }
+  .kc-eyebrow, .kc h1 { position: relative; z-index: 2; }   /* (over the edge the figure has round it, which hides what goes by) */
+  .kc-preview { flex: none; position: sticky; top: 0; z-index: 1; height: min(36vh, 320px); min-height: 170px; box-shadow: 0 -20px 0 20px var(--bjorkvit); clip-path: inset(-40px -40px 0); }
   .kc-actions { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--bjorkvit); order: 3; }
   .kc-left { display: contents; }
   .kc-eyebrow, .kc h1, .kc-preview { order: 0; }
