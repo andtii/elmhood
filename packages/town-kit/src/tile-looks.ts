@@ -29,6 +29,8 @@ export type TileLook = {
   walls?: HouseWalls;
   /** a shed, garage or barn: no chimney, porch or garden of its own; 'carport': a roof on posts, flat or as `roofShape` says */
   plain?: boolean | 'carport';
+  /** a block of flats the map has only as a building: stairwell doors, balconies and a block's roof, not a home's */
+  flats?: true;
   /** the roof as seen: gable ends, hipped on all four sides, flat, or broken (brutet tak: steep to a
    *  knee, then low). With `type: 'attic'` or `plain` a measured house keeps its ridge and gets one storey's walls */
   roofShape?: 'gabled' | 'hipped' | 'flat' | 'gambrel';
@@ -125,7 +127,7 @@ export type TileLook = {
 };
 
 /** A home's own in a row's line. */
-export type HomeLook = Omit<TileLook, 'homes' | 'each' | 'front' | 'type' | 'plain' | 'ridge' | 'roofShape' | 'roofHeight' | 'plinth' | 'eaves' | 'upperFrom'>;
+export type HomeLook = Omit<TileLook, 'homes' | 'each' | 'front' | 'type' | 'plain' | 'flats' | 'ridge' | 'roofShape' | 'roofHeight' | 'plinth' | 'eaves' | 'upperFrom'>;
 
 const RAD = Math.PI / 180;
 
@@ -249,6 +251,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     // (what was seen of its walls is all there is: no made-up garage door or bay window among them)
     if (l.openings) Object.assign(o, { openings: l.openings, garageDoor: '', bayWindow: false });
     if (l.plain) o.kind = l.plain === 'carport' ? 'carport' : b.area >= 24 ? 'garage' : 'shed';
+    else if (l.flats) o.kind = 'apartments';
     else if (l.type) {
       o.houseType = l.type;
       // the type sets the height (refineBuildings), whatever the pipeline guessed; not one that was measured
