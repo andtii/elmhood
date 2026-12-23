@@ -7,6 +7,7 @@ import { sampleGrid } from '../../protocol/src/pastEdge.ts';
 import { r2 } from '../../protocol/src/num.ts';
 import type { GenBuilding, GenTile } from './types.ts';
 import { inPart, roofParts, type RoofPart } from './wings.ts';
+import { lowAt, lowParts, stretches } from './low-part.ts';
 import type { HouseLook } from './house-look.ts';
 import { wallsOf } from './block-details.ts';
 import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
@@ -167,7 +168,7 @@ export function openingsFit(list: readonly GenBuilding[], terrain: GenTile['terr
       if (p.deep !== undefined) continue; // (it goes with the opening before it)
       const { wall, a, y, o } = p, window = !o.kind || o.kind === 'window' || o.kind === 'hatch', reach = o.w / 2 + (o.awning ? AWNING.side : CASING), frame = o.awning ? AWNING.up : CASING;
       const ground = Math.max(...(window ? [-1, 0, 1] : [0]).map((s) => { const [x, , z] = wall.w.at(a + (s * o.w) / 2, 0, 0.15); return sampleGrid(terrain, x, z) - b.base; }));
-      const others = placed.filter((q) => q !== p && q.deep === undefined && q.wall === wall && Math.abs(q.a - a) < q.o.w / 2 + reach), eaves = Math.min(...[-1, 1].map((s) => wallTopAt(wall, a + s * reach, b, parts)));
+      const others = placed.filter((q) => q !== p && q.deep === undefined && q.wall === wall && Math.abs(q.a - a) < q.o.w / 2 + reach), eaves = Math.min(...[-1, 1].map((s) => wallTopAt(wall, a + s * reach, b, parts, a)));
       const top = (o.kind === 'open' ? Math.min(eaves, b.height) : eaves) - frame - OVER, roof = Math.min(top, ...others.filter((q) => q.y >= y + o.h).map((q) => q.y - 2 * CASING)), under = Math.max(ground + (window ? SILL : CLEAR), ...others.filter((q) => q.y + q.o.h <= y).map((q) => q.y + q.o.h + 2 * CASING));
       let low = ground < y ? y : ground + (window ? SILL : CLEAR), h: number = o.h;
       if (low > y) h = Math.min(h, Math.max(window ? 0 : DOOR, roof - low));
@@ -196,7 +197,7 @@ export const mainGate = (placed: readonly Placed[]): Placed | undefined =>
 export function openHoles(b: GenBuilding, placed: readonly Placed[], ground?: (x: number, z: number) => number): OpenWing[] {
   const out: OpenWing[] = [];
   for (const p of placed.filter((q) => q.o.kind === 'open').sort((q, r) => q.a - r.a)) {
-    const a0 = Math.max(0.05, p.a - p.o.w / 2, ...out.filter((o) => o.edge === p.wall.i).map((o) => o.a1 + 0.05)), a1 = Math.min(p.wall.L - 0.05, p.a + p.o.w / 2), y1 = Math.min(p.y + p.o.h, b.height - 0.08), deep = openDepth(b, p);
+    const a0 = Math.max(0.05, p.a - p.o.w / 2, ...out.filter((o) => o.edge === p.wall.i).map((o) => o.a1 + 0.05)), a1 = Math.min(p.wall.L - 0.05, p.a + p.o.w / 2), y1 = Math.min(p.y + p.o.h, Math.min(b.height, wallTopAt(p.wall, p.a, b, [])) - 0.08), deep = openDepth(b, p);
     if (a1 - a0 < 0.4 || y1 - p.y < 1) continue;
     const floor = (a: number, o: number) => { const [x, , z] = p.wall.w.at(a, 0, o); return Math.max(p.y, Math.min(p.y + 0.8, (ground?.(x, z) ?? -Infinity) - b.base + 0.05)); };
     out.push({ edge: p.wall.i, a0, a1, y0: p.y, y1, deep, floor: [floor(a0, 0), floor(a1, 0), floor(a0, -deep), floor(a1, -deep)] });
@@ -281,9 +282,10 @@ export function garageOpenings(m: MeshBuilder, b: GenBuilding, doorEdge: number)
 /** Draws them. */
 export const addGarageOpenings = (m: MeshBuilder, b: GenBuilding, doorEdge: number, trim: Color) => garageOpenings(m, b, doorEdge).forEach((p, k) => draw(p, b, { trim }, k));
 
-/** How high over the floor the wall goes at `a`: to the eaves, and up in a gable that stands on it. */
-export function wallTopAt(e: Edge, a: number, b: GenBuilding, parts: readonly RoofPart[]): number {
-  const [x, , z] = e.w.at(a, 0);
+/** How high over the floor the wall goes at `a`: to the roof of a low part (low-part.ts; an opening is in the part its middle, `mid`, is in), to the eaves, and up in a gable that stands on it. */
+export function wallTopAt(e: Edge, a: number, b: GenBuilding, parts: readonly RoofPart[], mid = a): number {
+  const [x, , z] = e.w.at(a, 0), low = b.flatEnd && lowOver(b, e, mid);
+  if (low !== undefined) return low;
   let up = 0;
   for (const p of parts) for (const [u, d, open] of [[p.u0, -1, p.open[0]], [p.u1, 1, p.open[1]]] as const) {
     const c = Math.cos(p.angle), s = Math.sin(p.angle), [pu, pv] = inPart(p, x, z);
@@ -291,6 +293,12 @@ export function wallTopAt(e: Edge, a: number, b: GenBuilding, parts: readonly Ro
   }
   return b.height + up;
 }
+
+/** How high the wall goes at `a` where that is a low part's. */
+export const lowOver = (b: GenBuilding, e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0); return lowAt(lowParts(b), x, z); };
+
+/** Where a wall is a low part's, along it: the board along the house's eaves doesn't go on there. */
+const lowOn = (b: GenBuilding, e: Edge) => stretches(lowParts(b), b.footprint[e.i]!, b.footprint[(e.i + 1) % b.footprint.length]!).flatMap((s) => (s.top === undefined ? [] : [[s.a0, s.a1] as const]));
 
 /** Battens up the walls and a board along the eaves, clear of what is in the wall. */
 function addBattens(m: MeshBuilder, b: GenBuilding, placed: readonly Placed[], parts: readonly RoofPart[], style: number) {
@@ -310,7 +318,7 @@ function addBattens(m: MeshBuilder, b: GenBuilding, placed: readonly Placed[], p
     }
     if (band) {
       // (not over a door as high as the wall; it stands out from the wall, where the roof is lower: it ends under it)
-      const y0 = b.height - 0.3, cuts = mine.filter((p) => p.y - CASING < b.height && p.y + p.o.h + CASING > y0).map((p) => [p.a - p.o.w / 2 - CASING, p.a + p.o.w / 2 + CASING] as const).sort((p, q) => p[0] - q[0]);
+      const y0 = b.height - 0.3, cuts = mine.filter((p) => p.y - CASING < b.height && p.y + p.o.h + CASING > y0).map((p) => [p.a - p.o.w / 2 - CASING, p.a + p.o.w / 2 + CASING] as const).concat(b.flatEnd ? lowOn(b, e) : []).sort((p, q) => p[0] - q[0]);
       let a = 0;
       for (const [c0, c1] of [...cuts, [e.L, e.L] as const]) { if (c0 - a > 0.05) e.w.rect(a, c0, y0, b.height - 0.05, 0.034, band); a = Math.max(a, c1); }
     }

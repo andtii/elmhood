@@ -64,8 +64,9 @@ export type GenBuilding = {
   yard?: HomeYard;
 };
 
-/** So many metres of a house, at that end as seen from the street, have a flat roof (looks.ts). */
-export type FlatEnd = { side: 'left' | 'right'; w: number };
+/** So many metres of a house, at that end as seen from the street, or at its back, have a flat roof (looks.ts); `h`: that end is lower than the
+ *  house, its roof so high over the ground in front (m). */
+export type FlatEnd = { side: 'left' | 'right' | 'back'; w: number; h?: number };
 
 /** A shed dormer as it was seen (looks.ts): its middle from the front's left corner as seen from the street, its width (m), its boards' colour. */
 export type SeenDormer = {

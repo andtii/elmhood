@@ -1,7 +1,7 @@
 // Where a generated building's pitched roof goes. A rectangular house has one ridge over its
 // oriented box; an L, T or U shaped one is cut into rectangles, each with a gable roof of the same
 // slope, whose ridges run into the roof they stand against. Pure, tested.
-import type { GenBuilding, XZ } from './types.ts';
+import type { FlatEnd, GenBuilding, XZ } from './types.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
 /** One gable roof: ridge along u (angle), walls at v = ±W, from u0 to u1 about (cx, cz). */
@@ -115,10 +115,17 @@ export function cutRects(ring: XZ[], body?: { v0: number; v1: number }, main?: X
   }
 }
 
+/** The way out of a house at that end of it, as seen from the street (right: against the front's bearing). */
+export function endWay(b: Pick<GenBuilding, 'front'>, side: FlatEnd['side']): XZ {
+  const t = ((b.front ?? 0) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+  return side === 'right' ? [-c, -s] : side === 'left' ? [c, s] : [-s, c];
+}
+/** Its flat-roofed ends. */
+export const flatEnds = ({ flatEnd: e }: Pick<GenBuilding, 'flatEnd'>): readonly FlatEnd[] => (!e ? [] : 'side' in e ? [e] : e);
+
 /** The house without its flat-roofed end (looks.ts): the outline cut off there, and the box round what is left. */
-function withoutEnd<B extends Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'front'>>(b: B, end: { side: 'left' | 'right'; w: number }): B {
-  // (right as seen from the street, against the front's bearing)
-  const t = ((b.front ?? 0) * Math.PI) / 180, k = end.side === 'right' ? 1 : -1, rx = -Math.cos(t) * k, rz = -Math.sin(t) * k;
+function withoutEnd<B extends Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'front'>>(b: B, end: FlatEnd): B {
+  const [rx, rz] = endWay(b, end.side);
   const at = b.footprint.map(([x, z]) => x * rx + z * rz), most = Math.max(...at) - end.w;
   const footprint = b.footprint.map(([x, z], i): XZ => { const over = Math.max(0, at[i] - most); return [x - rx * over, z - rz * over]; });
   const c = Math.cos(b.obb.angle), s = Math.sin(b.obb.angle), us = footprint.map(([x, z]) => x * c + z * s), vs = footprint.map(([x, z]) => -x * s + z * c);
@@ -153,7 +160,7 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
   const { cx, cz, angle, len, wid } = b.obb;
   const whole: RoofPart = { cx, cz, angle, u0: -len / 2, u1: len / 2, W: wid / 2, h: b.roof.height, open: [true, true] };
   if (!(b.roof.height > 0)) return null;
-  if (b.flatEnd) return roofParts(('side' in b.flatEnd ? [b.flatEnd] : b.flatEnd).reduce(withoutEnd, b));
+  if (b.flatEnd) return roofParts(flatEnds(b).reduce(withoutEnd, b));
   const c = Math.cos(angle), s = Math.sin(angle), body = b.rowBody;
   // a home cut out of a row (split-rows.ts): its main roof lies over the row's own body and goes on over the next home
   if (body) {
