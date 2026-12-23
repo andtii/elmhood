@@ -10,6 +10,8 @@ export const light = new Light();
 export const seasonLook = { value: new Vector4(1, 0, 0, 0) };
 /** x: seconds (wrapped), y: how far the wind bends a tree top, metres (world/nature/materials.ts). */
 export const windSway = { value: new Vector2() };
+/** The colour of the sky's light on plants. */
+export const AMBIENT_SKY = new Color('#b9cfe6');
 /** Light on plants' shaded side: 1 at noon (world/nature/materials.ts). */
 export const plantLight = { value: new Color(1, 1, 1) };
 /** The sky's light on the land far off (world/mid/BlockLayer.tsx), whose material takes none by itself: without it whatever

@@ -18,7 +18,7 @@ import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { RoadBatch } from './roadBatch.ts';
 import { HouseBatch } from './houseBatch.ts';
-import { buildTrees, undergrowth } from '../nature/trees.ts';
+import { buildTrees, meadow, undergrowth } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { siteBuilds } from './siteBuild.ts';
 import { cellCorner, cellHeight, YOUNG, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
@@ -128,6 +128,10 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             const trees: GenTile['trees'] = [];
             for (let t = 0; t < cell.trees.length; t += 3) { const s = cell.trees[t + 2]!; trees.push([cell.trees[t]!, cell.trees[t + 1]!, Math.abs(s), s < -YOUNG ? 'tb' : s < 0 ? 'y' : 'f']); }
             like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
+        },
+        () => {
+            const grass = go() && like && meadow(like, cell.meadow);
+            if (grass) { group.add(grass.object); parts.push(grass); }
         },
         () => {
             // the forest's trees

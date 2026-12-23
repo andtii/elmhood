@@ -2,7 +2,7 @@
 // ferns, and stones with moss on them. By the forest's trees and the place alone, so everyone sees the same; of the
 // crowns' own material, and only round the camera. Low and never solid: one walks through it, and mushrooms
 // (svamp/patches.ts), which stand nearer the trunks, are seen.
-import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { TOUCH } from '../../device.ts';
 import { seasonLook } from '../../sky/materials.ts';
@@ -46,11 +46,14 @@ function rough(fern: boolean): BufferGeometry {
     return g.geometry();
 }
 
+/** Makes room for at most so many of a model, drawn with the crowns' material (trees.ts Stand) or `mat`, `tinted` each its own colour. */
+export type PutStand = (most: number, geo: BufferGeometry, tinted?: boolean, mat?: Material) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void };
+
 let made: Record<'berries' | 'rough' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
  *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
-export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: (most: number, geo: BufferGeometry) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void }): (() => void) | null {
+export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: PutStand): (() => void) | null {
     if (!list.length) return null;
     const models = made ??= { berries: berries(), rough: rough(true), bare: rough(false), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
     // (in winter the ferns are gone and the sedge is straw)
