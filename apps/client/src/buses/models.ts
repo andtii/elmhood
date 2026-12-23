@@ -97,6 +97,8 @@ function build(s: Spec): BusModel {
         if (k === BELT && z < f + 0.16) return s.paint;
         return z > slant ? s.dark : s.paint;
     };
+    /** Panes one sees the driver through. */
+    const cab = (draw: () => void) => b.glazed(f + 1.05, s.winLo + 0.72, 0.62, draw);
     const skin = (cut: [number, number][], rows: number[], far: boolean) => {
         const rings = cut.map(([z, y]) => ring(z, y));
         for (let i = 0; i + 1 < cut.length; i++) {
@@ -107,7 +109,10 @@ function build(s: Spec): BusModel {
                     const k = rows[c]!, n = rows[c + 1]!;
                     if (!far && k <= WINDOWS && inDoor(zm, sx)) continue;
                     const up = k > 5 ? 1 : 0;
-                    b.quad(m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!), far && k <= WINDOWS && inDoor(zm, sx) ? WINDSCREEN : surfaceAt(k, zm, sx, far), [sx * (1 - up), up + 0.02, 0]);
+                    const surf = far && k <= WINDOWS && inDoor(zm, sx) ? WINDSCREEN : surfaceAt(k, zm, sx, far);
+                    const draw = () => b.quad(m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!), surf, [sx * (1 - up), up + 0.02, 0]);
+                    // (the windscreen goes on round the corners: the same driver behind it)
+                    if (surf === WINDSCREEN && zm < w0) cab(draw); else draw();
                 }
             });
             if (far) { const p = rings[i]![0]!, q = rings[i + 1]![0]!; b.quad([-p[0], p[1], p[2]], p, q, [-q[0], q[1], q[2]], UNDER, [0, -1, 0]); }
@@ -125,7 +130,7 @@ function build(s: Spec): BusModel {
                         : back ? (k === BELT && edge ? TAILLAMP : k === WINDOWS && !edge ? WINDSCREEN : k > 5 ? s.roof : s.dark)
                         : k === SKIRT ? (edge ? s.paint : s.paint) : k === BELT ? s.paint : k === WINDOWS ? WINDSCREEN : k < 6 ? GLOSS : s.roof;
                     const draw = () => b.quad(at(q[k]!, ts[i]!), at(q[k]!, ts[i + 1]!), at(q[n]!, ts[i + 1]!), at(q[n]!, ts[i]!), surf, out);
-                    if (surf === WINDSCREEN && !back) b.glazed(f + 1.05, s.winLo + 0.72, 0.62, draw); else if (surf === WINDSCREEN) b.glazed(0, 0, 0, draw);
+                    if (surf === WINDSCREEN && !back) cab(draw); else if (surf === WINDSCREEN) b.glazed(0, 0, 0, draw);
                     // (near by the rear lamps have what is behind their glass: from the middle of the bus outwards)
                     else if (surf === TAILLAMP && !far) { const i0 = ts[i]! < 0 ? i + 1 : i, i1 = ts[i]! < 0 ? i : i + 1; b.lens([at(q[k]!, ts[i0]!), at(q[k]!, ts[i1]!), at(q[n]!, ts[i1]!), at(q[n]!, ts[i0]!)], [0, 1], surf, out); }
                     else draw();
