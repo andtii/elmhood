@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { CarportWall, FlatEnd, GenBuilding, GenTile, SeenBalcony, SeenChimney, SeenRoom, SeenDormer, SeenSides, SeenSolar } from './types.ts';
+import type { CarportWall, FlatEnd, GenBuilding, GenTile, SeenBalcony, SeenBand, SeenChimney, SeenRoom, SeenDormer, SeenSides, SeenSolar } from './types.ts';
 import { sampleGrid } from '../../protocol/src/pastEdge.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -111,7 +111,8 @@ export type TileLook = {
   openings?: OpeningsSaid;
   /** upright battens on the walls about every metre, '#rrggbb', and a board along the eaves */
   battens?: string;
-  band?: string;
+  /** (or one or more at a height of their own: between the storeys) */
+  band?: string | SeenBand | readonly SeenBand[];
   /** so many metres of the house at that end, as seen from the street, have a flat roof (a garage, a carport beside the gable); a list: at both ends */
   flat?: FlatEnd | readonly FlatEnd[];
   /** how high the gutter hangs over the ground in front (m), as one sees it; the ridge stays where the laser measured it. Give `roofHeight`,

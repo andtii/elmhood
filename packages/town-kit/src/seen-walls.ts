@@ -6,7 +6,8 @@ import type { MeshBuilder } from './mesh-builder.ts';
 import { sampleGrid } from '../../protocol/src/pastEdge.ts';
 import { r2 } from '../../protocol/src/num.ts';
 import type { GenBuilding, GenTile } from './types.ts';
-import { inPart, roofParts, type RoofPart } from './wings.ts';
+import { OVER_HOME, inPart, roofParts, type RoofPart } from './wings.ts';
+import { facadeCode, masonryOf, withCode } from './seen-facade.ts';
 import { lowIn, lowParts, stretches, topAt } from './low-part.ts';
 import type { HouseLook } from './house-look.ts';
 import { wallsOf } from './block-details.ts';
@@ -40,6 +41,9 @@ export type Opening = {
   deep?: number; back?: readonly Opening[]; rail?: string;
   /** the leaf's colour, '#rrggbb' (the walls' own for a hatch) */
   colour?: string;
+  /** a hatch that is no hatch but a part of the wall of another material, in its colour: boards from the sills up, a pier of brick. It lies under what is in the
+   *  wall there, and goes up to the eaves where it nearly does. `boards`: how its boards run (as the house's) */
+  walls?: 'wood' | 'brick' | 'render'; boards?: 'standing' | 'lying';
   /** panes beside each other in a window (1), or small ones at the top of a door (none) */
   panes?: number;
   /** a bar across a window too */
@@ -223,15 +227,39 @@ function drawRound(w: Wall, a: number, y: number, o: Opening, trim: Color, seed:
   if (half) w.block(a - R - 0.02, a + R + 0.02, y - CASING, y, 0, 0.08, trim);
 }
 
+/** The facade style of a house's boards, whatever its other walls are of. */
+export const boardStyle = (b: GenBuilding, boards = b.boards) => withCode(FacadeStyle.House, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards }));
+/** And of a wall, or a part of one, of that material and colour. */
+export const wallStyle = (b: GenBuilding, walls: 'wood' | 'brick' | 'render', colour: string | undefined, boards = b.boards) =>
+  walls === 'wood' ? boardStyle(b, boards) : withCode(FacadeStyle.BrickHouse, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour }, masonryOf(walls, true, colour)));
+
+/** A field goes on up to the eaves when it ends no farther under them (m); and it lies so far out from the wall, under its windows' casings. */
+const FIELD = { near: 0.35, out: 0.02 };
+/** A part of a wall that is of another material. */
+function drawField({ a, y, o, wall: { w, L } }: Placed, b: GenBuilding, k: number) {
+  const top = y + o.h, y1 = Math.abs(b.height - top) < FIELD.near ? b.height : top, style = wallStyle(b, o.walls!, o.colour ?? b.colour, o.boards), seed = chance(b.id, `op${k}`);
+  // (a length below nothing: without windows, as a gable)
+  w.rect(Math.max(0, a - o.w / 2), Math.min(L, a + o.w / 2), y, y1, FIELD.out, new Color(o.colour ?? b.colour ?? '#888'), (u, h) => [u, h, -L, 0, style, 2.8, b.height, seed]);
+}
+
 /** A bay's walls go so far past its window (m): to the sides, over it and under it; and its roof falls so much from the wall, and reaches so far over. */
 const BAY = { side: 0.2, up: 0.2, under: 0.45, fall: 0.22, over: 0.1 };
+/** How high a bay's walls go and how much its roof falls: under the wall's top, lower and flatter where that is near; `through`: so far (m) its head is up in the house's
+ *  own eaves all the same (`parts`: its roofs; a gable has none in the way). */
+export function bayHead(p: Placed, b: GenBuilding, parts: readonly RoofPart[]): { y1: number; fall: number; through: number } {
+  const hw = p.o.w / 2 + BAY.side, room = Math.min(...[-1, 0, 1].map((k) => wallTopAt(p.wall, Math.max(0.05, Math.min(p.wall.L - 0.05, p.a + k * hw)), b, parts, p.a))), head = p.y + p.o.h + CASING;
+  const y1 = Math.max(head, Math.min(p.y + p.o.h + BAY.up, room - BAY.fall - 0.1)), fall = Math.max(0.04, Math.min(BAY.fall, room - y1 - 0.1)), main = parts[0];
+  // (the eaves hang down over it as far as they reach)
+  const slope = !main || lowOver(b, p.wall, p.a) || wallTopAt(p.wall, p.a, b, parts) > b.height + 0.05 ? 0 : main.h / main.W;
+  return { y1, fall, through: head - (b.height - slope * Math.min(OVER_HOME, p.o.out ?? 0)) };
+}
 export const isBay = (o: Opening) => (o.kind ?? 'window') === 'window' && !!o.out && !o.round;
 /** Its box, on a wall: from where to where along it, and how high. */
-const bayBox = ({ a, y, o }: Placed, foot: number) => ({ a0: a - o.w / 2 - BAY.side, a1: a + o.w / 2 + BAY.side, y0: o.from === undefined ? y - BAY.under : foot + o.from - (o.from > 0 ? 0 : 0.5), y1: y + o.h + BAY.up });
+const bayBox = ({ a, y, o }: Placed, foot: number) => ({ a0: a - o.w / 2 - BAY.side, a1: a + o.w / 2 + BAY.side, y0: o.from === undefined ? y - BAY.under : foot + o.from - (o.from > 0 ? 0 : 0.5), y1: y + o.h + CASING });
 
 /** A bay without its window: its walls with a pane in each side, and a roof that leans on the house. */
-function drawBay(p: Placed, b: GenBuilding, trim: Color, seed: number, style: number) {
-  const { wall: { w }, y, o } = p, out = o.out!, { a0, a1, y0, y1 } = bayBox(p, b.foot ?? 0), roof = o.roof ? new Color(o.roof) : trim, [l, r, d, m] = [a0 - BAY.over, a1 + BAY.over, out + BAY.over, w.m];
+function drawBay(p: Placed, b: GenBuilding, trim: Color, seed: number, style: number, parts: readonly RoofPart[]) {
+  const { wall: { w }, y, o } = p, out = o.out!, { a0, a1, y0 } = bayBox(p, b.foot ?? 0), { y1, fall } = bayHead(p, b, parts), roof = o.roof ? new Color(o.roof) : trim, [l, r, d, m] = [a0 - BAY.over, a1 + BAY.over, out + BAY.over, w.m];
   const col = new Color(o.colour ?? b.colour ?? '#888');
   // (of what the house's walls are of: boards, brick, render; a length below nothing: without windows, as a gable)
   const face = (on: Wall, L: number, l0 = 0) => on.rect(l0, l0 + L, y0, y1, 0, col, (a, h) => [a - l0, h, -L, 0, style, 2.8, Math.max(y1, 2.8), seed]);
@@ -245,16 +273,17 @@ function drawBay(p: Placed, b: GenBuilding, trim: Color, seed: number, style: nu
     s.rect(0.08, out - 0.08, y - 0.06, y + o.h + 0.06, 0.02, trim);
     s.pane(0.14, out - 0.14, y, y + o.h, 0.035, seed);
   }
-  const at = (a: number, e: number, up = 0) => w.at(a, y1 + (e ? 0 : BAY.fall) + up, e), T = 0.07;
-  m.quad(at(l, 0, T), at(r, 0, T), at(r, d, T), at(l, d, T), roof, [w.n[0] * BAY.fall, d, w.n[2] * BAY.fall]);
+  const at = (a: number, e: number, up = 0) => w.at(a, y1 + (e ? 0 : fall) + up, e), T = 0.07;
+  m.quad(at(l, 0, T), at(r, 0, T), at(r, d, T), at(l, d, T), roof, [w.n[0] * fall, d, w.n[2] * fall]);
   m.quad(at(l, d), at(r, d), at(r, d, T), at(l, d, T), roof, w.n);
   m.quad(w.at(l, y1, 0), w.at(r, y1, 0), at(r, d), at(l, d), trim, [0, -1, 0]);
   for (const [a, k] of [[l, -1], [r, 1]] as const) m.quad(w.at(a, y1, 0), at(a, d), at(a, d, T), at(a, 0, T), roof, w.f.N(w.tu * k, w.tv * k, 0));
 }
 
-function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number, style: number = FacadeStyle.House) {
+function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number, style: number = FacadeStyle.House, parts: readonly RoofPart[] = []) {
+  if (p.o.kind === 'hatch' && p.o.walls) return drawField(p, b, k);
   // (a bay's window is in the wall it has out there)
-  if (isBay(p.o)) drawBay(p, b, look.trim, chance(b.id, `op${k}`), style);
+  if (isBay(p.o)) drawBay(p, b, look.trim, chance(b.id, `op${k}`), style, parts);
   const inward = isBay(p.o) ? -p.o.out! : p.deep;
   const { a, y, o, wall } = p, w = inward ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -inward), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
   if (kind === 'open') return;
@@ -288,6 +317,7 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
 export function addBlockOpenings(m: MeshBuilder, b: GenBuilding, trim: Color) {
   placeOpenings(m, b).forEach((p, k) => {
     const { a, y, o, wall: { w } } = p, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, seed = (i: number) => chance(b.id, `op${k}:${i}`), n = o.panes ?? 1;
+    if (kind === 'hatch' && o.walls) return drawField(p, b, k);
     if (kind === 'hatch' && o.colour) return w.rect(a - hw, a + hw, y, top, 0.025, new Color(o.colour));
     if (kind === 'door' && o.panes) {
       w.rect(a - hw - CASING, a + hw + CASING, y - 0.1, top + CASING, 0.04, o.colour ? new Color(o.colour) : trim);
@@ -335,10 +365,17 @@ export const lowOver = (b: GenBuilding, e: Edge, a: number) => { const [x, , z] 
 /** Where a wall is a low part's, along it: the board along the house's eaves doesn't go on there. */
 const lowOn = (b: GenBuilding, e: Edge) => stretches(lowParts(b), b.footprint[e.i]!, b.footprint[(e.i + 1) % b.footprint.length]!).flatMap((s) => (!s.low ? [] : [[s.a0, s.a1] as const]));
 
+/** From where to where along a wall its gable is at least so high (m over the floor); null where none is. */
+function gableRun(e: Edge, y: number, b: GenBuilding, parts: readonly RoofPart[]): readonly [number, number] | null {
+  const on = Array.from({ length: Math.floor(e.L / 0.1) + 1 }, (_, i) => i * 0.1).filter((a) => wallTopAt(e, a, b, parts) > y);
+  return on.length > 5 ? [on[0]!, on[on.length - 1]!] : null;
+}
+
 /** Battens up the walls and a board along the eaves, clear of what is in the wall. */
 function addBattens(m: MeshBuilder, b: GenBuilding, placed: readonly Placed[], parts: readonly RoofPart[], style: number) {
   // (battens as the walls catch the light and throw a shadow: a shade off)
-  const col = b.battens ? new Color(b.battens).multiplyScalar(b.battens === b.colour ? 0.86 : 1) : null, band = b.band ? new Color(b.band) : null, foot = Math.max(0.38, b.foot ?? 0), hw = 0.06;
+  const col = b.battens ? new Color(b.battens).multiplyScalar(b.battens === b.colour ? 0.86 : 1) : null, foot = Math.max(0.38, b.foot ?? 0), hw = 0.06;
+  const said = b.band, bands = !said ? [] : typeof said === 'string' ? [{ col: new Color(said), y0: b.height - 0.3, y1: b.height - 0.05 }] : ('y' in said ? [said] : said).map((s) => ({ col: new Color(s.colour), y0: s.y + (b.foot ?? 0), y1: s.y + (b.foot ?? 0) + (s.h ?? 0.3) }));
   for (const e of wallsOf(m, b)) {
     if (e.L < 0.8) continue;
     const mine = placed.filter((p) => p.wall.i === e.i && p.deep === undefined), n = Math.max(1, Math.round(e.L / 1.05)), bays = Math.max(1, Math.floor(e.L / bayWidth(style) + 0.5)), bay = e.L / bays;
@@ -351,11 +388,14 @@ function addBattens(m: MeshBuilder, b: GenBuilding, placed: readonly Placed[], p
       for (const c of cuts) { if (c.y - CASING - y > 0.1) e.w.rect(a - hw, a + hw, y, c.y - CASING, 0.022, col); y = Math.max(y, c.y + c.o.h + CASING); }
       if (top - y > 0.1) e.w.rect(a - hw, a + hw, y, top, 0.022, col);
     }
-    if (band) {
+    for (const { col: band, y0, y1 } of bands) {
+      // (over the eaves: where a gable stands on the wall, between its slopes)
+      const high = y1 > b.height + 0.01 ? gableRun(e, y1, b, parts) : [0, e.L] as const;
+      if (!high) continue;
       // (not over a door as high as the wall; it stands out from the wall, where the roof is lower: it ends under it)
-      const y0 = b.height - 0.3, cuts = mine.filter((p) => p.y - CASING < b.height && p.y + p.o.h + CASING > y0).map((p) => [p.a - p.o.w / 2 - CASING, p.a + p.o.w / 2 + CASING] as const).concat(b.flatEnd ? lowOn(b, e) : []).sort((p, q) => p[0] - q[0]);
-      let a = 0;
-      for (const [c0, c1] of [...cuts, [e.L, e.L] as const]) { if (c0 - a > 0.05) e.w.rect(a, c0, y0, b.height - 0.05, 0.034, band); a = Math.max(a, c1); }
+      const cuts = mine.filter((p) => !(p.o.kind === 'hatch' && p.o.walls) && p.y - CASING < Math.max(y1, Math.min(b.height, y1 + 0.05)) && p.y + p.o.h + CASING > y0).map((p) => [p.a - p.o.w / 2 - CASING, p.a + p.o.w / 2 + CASING] as const).concat(b.flatEnd ? lowOn(b, e) : []).sort((p, q) => p[0] - q[0]);
+      let a = high[0];
+      for (const [c0, c1] of [...cuts, [high[1], high[1]] as const]) { const to = Math.min(c0, high[1]); if (to - a > 0.05) e.w.rect(a, to, y0, y1, 0.034, band); a = Math.max(a, c1); }
     }
   }
 }
@@ -382,7 +422,7 @@ export function addSeenWalls(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding,
   if (!b.openings && !b.battens && !b.band) return;
   const placed = placeOpenings(m, b), main = mainDoor(b, placed);
   placed.forEach((p, k) => {
-    draw(p, b, look, k, style);
+    draw(p, b, look, k, style, parts ?? []);
     if (p.o.rail) openRail(solid, p, main);
     if (isBay(p.o)) { const { a0, a1, y0, y1 } = bayBox(p, b.foot ?? 0); p.wall.w.block(a0, a1, y0, y1, 0, p.o.out!, STEP, solid); }
     if (p.o.kind === 'door' && p !== main && p.deep === undefined) for (const t of new Set([m, solid])) p.wall.w.block(p.a - p.o.w / 2 - 0.15, p.a + p.o.w / 2 + 0.15, (b.foot ?? 0) - 0.4, p.y, 0, 0.5, STEP, t);
