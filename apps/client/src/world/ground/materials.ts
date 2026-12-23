@@ -3,7 +3,7 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { lakeWeather, LAP } from '../water/material.ts';
 import { PLOUGH_GLSL } from './plough.ts';
@@ -71,13 +71,38 @@ vec3 sedum(vec2 m, vec4 dt) {
     }
     return c * (0.5 + dt.b);
 }
+// a railway's ballast: crushed stone 4..7 cm across, each piece with a facet that is lit and one that is not, its own
+// grey or brown, some large ones on top of the small, dark on the side away from the light; where a stone is smaller
+// than a pixel, the gravel's grain. (A triangle is of one type, so
+// the four pixels a derivative is taken over are all in here.)
+// (three numbers for a cell without a sine, which costs as much as a texture read; the cells begin anew every 30 m)
+vec3 hash3(vec2 c) { vec3 p = fract(mod(c, 512.0).xyx * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yzz) * p.zyx); }
+vec3 crushed(vec2 m, float grain) {
+    vec2 q = m / 0.058, cell = floor(q), at = vec2(0.0);
+    float px = max(fwidth(q.x), fwidth(q.y)), near = 1.0 - smoothstep(0.35, 1.0, px), a = 9.0, b = 9.0;
+    vec3 far = vec3(0.41 + 0.55 * (grain - 0.5)), h = vec3(0.0);
+    if (near <= 0.0) return far;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+        vec2 c = cell + vec2(float(i), float(j));
+        vec3 r = hash3(c);
+        vec2 o = q - c - 0.12 - 0.76 * r.xy;
+        float d = max(abs(o.x) + 0.35 * abs(o.y), abs(o.y) + 0.25 * abs(o.x)) - 0.34 * r.z; // (straight edges: crushed, not worn round)
+        if (d < a) { b = a; a = d; at = o; h = r; } else b = min(b, d);
+    }
+    float lum = 0.34 + 0.22 * fract(h.x * 7.0 + h.y * 3.0) + 0.14 * smoothstep(-0.02, 0.02, dot(at, h.yx - 0.5));
+    // its lower side goes down into shade, its upper one shows nearly to its edge
+    lum *= mix(0.4, 1.0, smoothstep(0.0, mix(0.1, 0.42, smoothstep(0.15, -0.35, dot(at, vec2(-0.6, 0.8)))) + px * 0.3, b - a));
+    vec3 c = lum * mix(vec3(1.0), vec3(1.09, 0.99, 0.88), step(0.6, fract(h.z * 5.0 + h.x)));
+    return mix(far, c, near);
+}
 `;
 const FRAG_COLOUR = /* glsl */`
 {
     vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 mc = texture2D(uMacro, vWxz * 0.019);
     float t = vSurf.x;
-    if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
+    if (t > 8.5) diffuseColor.rgb *= crushed(vTuv, dt.b) * 2.0 * (0.86 + 0.28 * mc.r);
+    else if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
     else {
     float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv) + 0.1 * (dt.r - 0.5);
     float tone = 0.88 + 0.24 * mc.r;
@@ -120,7 +145,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-8';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-9';
     return m;
 }
 
