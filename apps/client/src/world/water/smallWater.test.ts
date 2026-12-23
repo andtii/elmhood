@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { withPonds } from './tileLevels.ts';
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { tileId } from '@elmhood/protocol';
+import { genOf } from '../../../../../tools/scripts/loadedTiles.ts';
+import { DRIVE } from '../ground/carriageway.ts';
+import { pondGap, tileLevels, withPonds } from './tileLevels.ts';
 import { OUTSIDE } from './townLakes.ts';
-import { streams } from './streams.ts';
-import { waterQuads } from './lake.ts';
 
 const grid = (x = 0) => ({ origin: [x, 0] as XZ, n: 5, step: 5, heights: Array<number>(25).fill(100) });
 const pond = () => ({
@@ -31,26 +34,34 @@ describe('small water', () => {
         expect(withPonds(t)).toBeUndefined();
     });
 
-    it('the same narrow current crosses a cell edge downhill, on the ground triangles', () => {
-        const wet = (_x: number, z: number) => z === 5;
-        const edge = (left: number) => {
-            const s = streams(grid(left), 10, wet, (x) => -x)!;
-            const at = new Set<number>();
-            for (let k = 0; k < s.phase.length; k++) {
-                const x = s.position[k * 3]!, y = s.position[k * 3 + 1]!, z = s.position[k * 3 + 2]!;
-                expect(Math.abs(z - 5)).toBeLessThan(2.2);
-                if (x === 20) { at.add(z); expect(s.phase[k]).toBeGreaterThan(10); }
-                expect(y).toBeLessThanOrEqual(100.046);
+    it('keeps the new beds clear of mapped buildings, paths and hedges, including across tile edges', () => {
+        const root = resolve(process.cwd(), '../..');
+        let count = 0, building = Infinity, path = Infinity, road = Infinity, hedge = Infinity;
+        for (const id of readdirSync(resolve(root, 'town/tiles'))) {
+            const t = genOf(root, id);
+            if (!t) continue;
+            const old = tileLevels(id), levels = withPonds(t, old);
+            if (!levels || levels === old) continue;
+            const areas = t.areas.filter((a) => a.kind === 'water');
+            for (const [k, l] of levels.entries()) {
+                if (l === null || old?.[k] != null) continue;
+                count++;
+                const { ring } = areas[k]!;
+                for (let x = t.tx - 1; x <= t.tx + 1; x++) for (let y = t.ty - 1; y <= t.ty + 1; y++) {
+                    const n = genOf(root, tileId(x, y));
+                    if (!n) continue;
+                    for (const b of n.buildings) building = Math.min(building, pondGap(ring, b.footprint, true));
+                    for (const b of n.barriers ?? []) if (b.kind === 'hedge') hedge = Math.min(hedge, pondGap(ring, b.pts));
+                    for (const r of n.roads) if (!r.tunnel && !r.bridge) {
+                        const gap = pondGap(ring, r.pts) - r.width / 2;
+                        if (DRIVE.has(r.kind)) road = Math.min(road, gap);
+                        else path = Math.min(path, gap);
+                    }
+                }
             }
-            return [...at].sort();
-        };
-        expect(edge(0)).toEqual(edge(20));
-        expect(edge(0).length).toBeGreaterThan(1);
-        const s = streams(grid(), 10, wet, (x) => x)!;
-        expect(Math.min(...s.phase)).toBeCloseTo(2);
-        const lake = waterQuads(0, 0, new Float32Array([101]), 1, 10, s);
-        expect(lake.position.length).toBe(12 + s.position.length);
-        expect(lake.index[6]).toBe(4);
-        expect(streams(grid(), 10, () => false, () => 0)).toBeUndefined();
-    });
+        }
+        console.log({ count, building, path, hedge, road });
+        expect(count).toBeGreaterThan(0);
+        expect(Math.min(building, path, hedge, road)).toBeGreaterThan(0);
+    }, 60_000);
 });

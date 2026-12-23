@@ -122,17 +122,10 @@ skier meets. Foam and spray share the same buffers. `surfaceAt` adds the
 passing crests to the wind surface for swimmers. The hull samples only
 the wind so it cannot lift itself on its own wake.
 
-### Streams and ponds
+### Small ponds
 
 A small pond in town can have a complete outline but no entry in the lake
 table. Follow its bank and any islands across the ground triangles. Set
 the surface two centimetres below the lowest crossing and use the lake
 bed and material already drawn in town. Leave incomplete outlines and
 crossing paths alone.
-
-Between towns the map gives a brook ten metres at a time. Leave the damp
-grass that wide, run a narrow strip through the connected pixels, round
-its bends and tuck its edges into the grass. The moving highlights follow
-the local fall of the ground, an estimate where the land is flat. These
-are ankle-deep, walkable channels. They add no swimming boundary or server
-data. Gaps in the map and at 5 km block edges can interrupt a brook.

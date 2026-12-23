@@ -12,14 +12,27 @@ const TILES = (lakesFile as { tiles: Record<string, (number | null)[]> }).tiles;
 /** Its water areas' levels in their order (null: none), or undefined: no lake with a level in this tile. */
 export const tileLevels = (id: string): (number | null)[] | undefined => TILES[id];
 
+/** Distance from a pond to a mapped line (close the line for a building). */
+export function pondGap(ring: [number, number][], pts: [number, number][], closed = false) {
+    if (closed && inRing(pts, ...ring[0]!)) return 0;
+    let gap = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]!;
+        if (inRing(ring, ...p)) return 0;
+        if (!i && !closed) continue;
+        const q = pts[i ? i - 1 : pts.length - 1]!;
+        for (let j = 0; j < ring.length; j++) gap = Math.min(gap, segSegDist(ring[j]!, ring[(j + 1) % ring.length]!, p, q));
+    }
+    return gap;
+}
+
 /** Only a complete bank can set a level. Leave a crossed path or rail as it was.
  * The tile may also be used for painting without a height grid. */
 export function wholePond(t: GenTile, { ring }: GenTile['areas'][number]) {
     const { minX, maxX, minZ, maxZ } = t.bounds;
     if (ring.some(([x, z]) => x <= minX || x >= maxX || z <= minZ || z >= maxZ)) return false;
-    const crosses = (pts: [number, number][], gap: number) => pts.some(([x, z], i) =>
-        inRing(ring, x, z) || (i > 0 && ring.some((a, j) => segSegDist(a, ring[(j + 1) % ring.length]!, pts[i - 1]!, pts[i]!) <= gap)));
-    return !t.roads.some((r) => !r.tunnel && !r.bridge && crosses(r.pts, r.width / 2)) && !t.rails.some((r) => crosses(r.pts, 3));
+    return !t.roads.some((r) => !r.tunnel && !r.bridge && pondGap(ring, r.pts) <= r.width / 2) &&
+        !t.rails.some((r) => pondGap(ring, r.pts) <= 3);
 }
 
 /** Fill only gaps in the lake table. A clipped pond has an unknown opposite bank.

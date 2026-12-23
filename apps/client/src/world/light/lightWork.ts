@@ -12,7 +12,6 @@ import type { MidBlock } from '../mid/format.ts';
 import { cleared, padded, padLevel, type Site } from './sites.ts';
 import { onHouse, type FarHouse, type Keep } from './houses.ts';
 import type { Packed, Trimesh } from '../packed.ts';
-import { streams, type Streams } from '../water/streams.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
@@ -58,7 +57,6 @@ export type LightCell = {
     /** LAKE_N × LAKE_N: the water's level over each lake pixel and the pixels round a lake (the water surface is
      *  drawn there; the bank hides it on land), NaN elsewhere */
     water: Float32Array;
-    streams?: Streams;
     /** per vertex (as `heights`): the shore band's (level × near, near), water/lake.ts setShore */
     shore: Float32Array;
     /** its roads laid on its ground (roads.ts), or null */
@@ -228,7 +226,11 @@ const OPEN_CLASS: Partial<Record<number, OpenKind>> = { [CLASS.open]: 'base', [C
 function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes, mown: readonly [number, number][][]): number[] {
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
     const k = classAt(b, classes, x, z);
-    if (k === CLASS.water && !isLake(b, classes, x, z)) return STREAM_RGB;
+    if (k === CLASS.water) {
+        let n = 0;
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
+        if (n < LAKE_PX) return STREAM_RGB;
+    }
     const open = OPEN_CLASS[k];
     return open && !mown.some((r) => inRing(r, x, z)) ? grassAt(open, x, z, homes) : RGB[k] ?? RGB[0]!;
 }
@@ -403,11 +405,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    const channels = streams({ origin: [c.x, c.z], n: LIGHT_N, step: LIGHT_STEP, heights }, PX, (x, z) =>
-        Math.floor(x / b.size) === b.bx && Math.floor(-z / b.size) === b.by &&
-        classAt(b, classes, x, z) === CLASS.water && !isLake(b, classes, x, z) &&
-        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), (x, z) => blockHeight(b, x, z));
-    return { tx, ty, heights, colour, streams: channels, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
         roads: near.parts.length || overpasses.length || banks.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
             // a deck is drawn by the cell its middle is in, with what holds it up standing on the ground there
             overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),
