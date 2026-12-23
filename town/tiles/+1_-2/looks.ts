@@ -36,7 +36,7 @@ export const looks: HouseLooks = {
     // (the garage in its cellar, 2.3 m wide at 8.9 of the right wall, is left out: its drive goes to the lane beside the house, which no word says yet)
     openings: {
       left: door(BROWN),
-      front: [{ at: 1.05, w: 1.5, h: 1.45, y: 1.65, panes: 2 }, { at: 3.95, w: 1.35, h: 0.55, y: 0.15, panes: 2 }, { at: 5.2, w: 0.9, h: 1.4, y: 1.75 }, { at: 4.9, w: 0.8, h: 2, y: 3.85, kind: 'door', colour: WHITE }, { at: 5.75, w: 0.75, h: 1.2, y: 4.6 }],
+      front: [{ at: 1.05, w: 1.5, h: 1.45, y: 1.65, panes: 2 }, { at: 3.95, w: 1.35, h: 0.55, y: 0.15, panes: 2 }, { at: 5.2, w: 0.9, h: 1.4, y: 1.75 }, { at: 4.9, w: 0.8, h: 2, y: 3.85 }, { at: 5.75, w: 0.75, h: 1.2, y: 4.6 }],
       right: [{ at: 2.3, w: 1.4, h: 1.4, y: 2.1 }, { at: 5.7, w: 0.65, h: 0.65, y: 2.85 }, { at: 5.7, w: 0.9, h: 0.9, y: 0.1 }],
     },
     balconies: [{ wall: 'front', at: 5.3, w: 2.1, y: 3.8, colour: '#33363a', bars: true }], garden: { street: [{ fence: 0.9, colour: BLACK, iron: true, m: 2 }, { path: 'slabs', m: 1.5 }, { fence: 0.9, colour: BLACK, iron: true, m: 12 }], plants: [[8, 3, 'bush', 1.3]] } },
