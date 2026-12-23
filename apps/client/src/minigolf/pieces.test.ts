@@ -90,6 +90,18 @@ describe('floors that lean, rock, and come and go', () => {
         expect(on.water).toBe(true); expect(on.time).toBeGreaterThan(5); expect(on.y).toBeGreaterThan(3); expect(on.y).toBeLessThan(4);
         expect(floorAt(h, 0, 3.5)).toBeNull();
     });
+    it('winds: not through a wall between two floors, nor at the side of one that lies higher', () => {
+        // side by side, the way from one to the other round by the top
+        const line: [number, number][] = [[0, 0.5], [0, 3.5], [1, 3.5], [1, 0.8]], base = { ...hole({}), winds: true, tee: [0, 0.5] as [number, number], cup: [1, 0.8] as [number, number], line, cupDeck: 'b' };
+        const a = { id: 'a', ring: [[-0.5, 0], [0.5, 0], [0.5, 3], [0.5, 4], [-0.5, 4]] as [number, number][] }, b = { id: 'b', ring: [[0.5, 0], [1.5, 0], [1.5, 4], [0.5, 4], [0.5, 3]] as [number, number][] };
+        expect(setup({ ...base, decks: [{ ...a, open: [2] }, { ...b, open: [3] }] }, 0, 0.5).aim).toBeCloseTo(0, 6);
+        // the same with every wall between them gone: straight at the cup
+        expect(setup({ ...base, decks: [{ ...a, open: [1, 2] }, { ...b, open: [3, 4] }] }, 0, 0.5).aim).toBeCloseTo(Math.atan2(1, 0.3), 6);
+        // but not when the other floor lies higher there; from it down over the edge it may
+        const up = { ...base, decks: [{ ...a, open: [1, 2] }, { ...b, open: [3, 4], h: 0.4 }] };
+        expect(setup(up, 0, 0.5).aim).toBeCloseTo(0, 6);
+        expect(setup({ ...up, line: [...line].reverse(), tee: [1, 0.8], cup: [0, 0.5], cupDeck: 'a' }, 1, 0.8, 1).aim).toBeCloseTo(Math.atan2(-1, -0.3), 6);
+    });
     it('winds: pointed round the bend, not through the wall at the flag, with strength for the climb', () => {
         const line: [number, number][] = [[0, 0.5], [0, 3], [1.6, 3], [1.6, 6]], h: Hole = { ...hole({}), tee: [0, 0.5], cup: [1.6, 6], line, cupDeck: 'a', decks: [{ id: 'a', ring: lane([[0, 0], [0, 3], [1.6, 3], [1.6, 6.5]], 0.45), zones: [{ k: 'rise', from: [1.6, 4], to: [1.6, 5], h: 0.1 }] }] };
         expect(setup(h, 0, 3).aim).toBeCloseTo(Math.atan2(1.6, 3), 6);
