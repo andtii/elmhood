@@ -11,10 +11,10 @@ export default look({
     teeLift: [1.55, 0.83],
     rides: { drift: { as: 'none' }, powder: { as: 'gutter', colour: snow, colour2: shade, legs: false } },
     cuts: [
-        { on: 'drift', eye: [0.36, 0.83, 1.94], for: 0.88 },
-        { on: 'drift', after: 0.88, eye: [-0.56, -1.13, 0.94], follow: true, for: 3.09 },
+        { on: 'drift', eye: [0.19, 0.84, 2.19], for: 0.88 },
+        { on: 'drift', after: 0.88, eye: [-0.49, -1.58, 1.21], follow: true, for: 3.09 },
         { on: 'drift', after: 3.97, eye: [0.52, 4.88, 1.67], at: [0.69, 5.95, 0.38], for: 1.85 },
-        { on: 'powder', eye: [0.98, 1.12, 2.79], at: [0.54, 2.83, 0.98], for: 2 },
+        { on: 'powder', eye: [1.12, 1.45, 2.56], at: [0.63, 2.79, 1.18], for: 2 },
     ],
     build(k) {
         hillside(k);
@@ -64,7 +64,7 @@ function hillside(k: Kit) {
                 const width = Math.min(0.73, z * 0.6, Math.max(0.08, 7.6 - y), Math.max(0.19, y + 0.08), 2.29 - Math.abs(x));
                 const bump = 0.024 * Math.sin(6 * x + 3 * y);
                 const slope = (w: number, h: number) => at(x + w * d.x, y + w * d.y, h);
-                apron.push([slope(-0.037, z - 0.004), slope(0, z + 0.027), slope(0.061, z + 0.033),
+                apron.push([slope(-0.053, z - 0.025), slope(-0.033, z + 0.023), slope(0.061, z + 0.038 + bump * 0.45),
                     slope(width * 0.39, z * 0.89 + bump), slope(width * 0.76, z * 0.26), slope(width, -0.086)]);
             }
             strips(apron, [snow, snow, '#e3f7ff', shade, '#75a9d8', '#c4e7fc']);
@@ -119,7 +119,7 @@ function fork(k: Kit) {
     const heap = k.part((b) => {
         for (let i = 0; i < 7; i++) {
             const { at: [x, h, z] } = k.along('powder', 0.18 + i * 0.041);
-            b.oval(i % 2 ? '#f5fbff' : '#dbedff', [x - 0.92, h - 1.52, z + 2.62], [0.25, 0.176, 0.26], undefined, 1);
+            b.oval(i % 2 ? '#f5fbff' : '#dbedff', [x - 0.98, h - 1.52, z + 2.62], [0.19, 0.176, 0.228], undefined, 1);
         }
         for (let j = 0; j < 5; j++) b.oval(snow, [-0.17, 0.047 * Math.sin(j), 0.1 - j * 0.094], [0.129, 0.126, 0.132], undefined, 1);
     }, at(0.92, 2.62, 1.36));
@@ -133,7 +133,7 @@ function fork(k: Kit) {
 
     // An open arch of pressed snow at the crest, striped on its inside.
     const arch = k.part((b) => {
-        for (const [r, w, c] of [[0.232, 0.087, snow], [0.171, 0.025, '#17639a']] as const)
+        for (const [r, w, c] of [[0.232, 0.08, snow], [0.159, 0.031, '#17639a']] as const)
             b.add(new T.TorusGeometry(r, w, 7, 22, Math.PI), c, [0, 0, 0]);
         for (const s of [-1, 1]) {
             b.oval(snow, [s * 0.241, -0.096, 0], [0.096, 0.181, 0.126], undefined, 1);
@@ -144,10 +144,18 @@ function fork(k: Kit) {
     }, at(1.09, 2.41, 1.42));
     arch.rotation.y = -0.67;
     const show = k.fade(arch);
-    k.each((n) => show(n.ball.y > 2.19 && n.ball.y < 4.55 && n.ball.x > 0.56 ? 0.045 : 1));
-    for (let i = 0; i < 5; i++) {
-        const x = 0.735 + 0.052 * i, y = 2.068 - 0.026 * i;
-        m.oval(i % 2 ? snow : orange, at(x, y, k.floor(x, y) + 0.005), [0.022, 0.004, 0.017], [0, -0.55, 0]);
+    k.each((n) => show(n.ball.y > 2.28 && n.ball.y < 4.85 && n.ball.x > 0.56 ? 0.02 : 1));
+    // Paint the lip in short bands that follow the cross-slope.
+    for (let i = 0; i < 7; i++) {
+        const g = new T.PlaneGeometry(0.055, 0.079, 3, 5);
+        const p = g.getAttribute('position');
+        for (let j = 0; j < p.count; j++) {
+            const u = p.getX(j) + 0.057 * (i - 3), v = p.getY(j);
+            const x = 0.848 + 0.84 * u + 0.54 * v, y = 1.94 - 0.54 * u + 0.84 * v;
+            p.setXYZ(j, x, k.floor(x, y) + 0.016, -y);
+        }
+        g.computeVertexNormals();
+        m.add(g, i % 2 ? snow : '#ff4121', [0, 0, 0]);
     }
 }
 
@@ -184,12 +192,12 @@ function snowman(k: Kit, i: number, f: number) {
         m.oval(wool, [0, 0.118, 0], [0.045, 0.045, 0.045]);
     });
     const finish = k.along('drift', 0.91).at;
-    let hit = false, breath = 0;
+    let hit = false, breath = 0, reversed = false;
     k.each((n) => {
         const t = n.on('drift'), u = t < 0 ? -1 : k.carried('drift', t);
         const d = (u - f + 0.065) * 4.7;
         if (d >= 0 && !hit) {
-            k.fx.puff([x, h + 0.17, z], { colours: [snow, shade], n: 24, size: 0.13, speed: 1.21, life: 0.49 });
+            k.fx.puff([x + s * 0.107, h + 0.21, z], { colours: [snow, shade], n: 15, size: 0.094, speed: 1.21, life: 0.49 });
             k.fx.crumbs([x, h + 0.17, z], { colours: [snow, ice], n: 20, size: 0.054, speed: 1.9 });
             k.sound.hiss(0.22, 0.33, 850, 1);
             k.sound.tone(236 - i * 44, 0.29, 0.33, 'triangle', 0, 0.44);
@@ -199,21 +207,23 @@ function snowman(k: Kit, i: number, f: number) {
         const back = clamp((t - 4.47 - i * 0.089) * 1.9);
         const fly = clamp(d / 0.91), out = clamp(d * 7) * (1 - back);
         const arc = Math.sin(Math.PI * fly) * (n.calm ? 0.24 : 1);
-        const angle = -0.34 + (i === 1 ? back * Math.PI : 0);
+        if (i === 1 && back === 1) reversed = true;
+        if (n.ball.y < 1) reversed = false;
+        const angle = -0.34 + (i === 1 ? (reversed ? 1 : back) * Math.PI : 0);
         body.rotation.y = -0.34;
         body.scale.setScalar(1 - out);
-        head.position.set(x + s * 0.27 * out, h + 0.36 + arc * 0.36 - out * 0.27, z);
+        head.position.set(x + s * 0.27 * out, h + 0.36 + arc * 0.29 - out * 0.27, z);
         head.rotation.set(arc * 3, angle, -s * arc * 1.6);
         head.scale.setScalar(1 - out * clamp((fly - 0.64) * 3));
-        nose.position.set(head.position.x + Math.sin(angle) * 0.124 - s * out * 0.47, head.position.y + arc * 0.21, z + Math.cos(angle) * 0.124);
+        nose.position.set(head.position.x + Math.sin(angle) * 0.124 - s * out * 0.65, head.position.y + arc * 0.10, z + Math.cos(angle) * 0.124);
         nose.rotation.set(arc * 4, angle, 0);
         nose.scale.copy(head.scale);
-        scarf.position.set(x - s * 0.39 * out, h + 0.245 + arc * 0.29, z - out * 0.23);
+        scarf.position.set(x - s * 0.285 * out, h + 0.245 + arc * 0.29, z - out * 0.23);
         scarf.rotation.set(arc * 2, arc * 4 - 0.34, arc);
         scarf.scale.copy(head.scale);
         const land = i === 2 ? clamp(d / 1.23) * (1 - back) : 0;
-        hat.position.set(x + (finish[0] - x) * land + s * arc * 0.25,
-            h + 0.454 + (i === 2 ? Math.sin(Math.PI * land) : arc) * 0.32 + (finish[1] + 0.03 - h - 0.454) * land, z + (finish[2] - z) * land);
+        hat.position.set(x + (finish[0] - x) * land - s * arc * 0.41,
+            h + 0.454 + (i === 2 ? Math.sin(Math.PI * land) : arc) * 0.157 + (finish[1] + 0.03 - h - 0.454) * land, z + (finish[2] - z) * land);
         hat.rotation.set(0, fly * tau, s * (0.13 + arc * 1.3));
         hat.scale.setScalar(i === 2 ? 1 - Math.sin(Math.PI * back) : head.scale.x);
         if (!hit && !n.calm && n.t >= breath) {
@@ -232,14 +242,6 @@ function avalanche(k: Kit) {
         }
     });
     k.fade(ball)(0.56);
-    const trail = k.part((m) => {
-        for (let i = 0; i < 50; i++) {
-            const [x, h, z] = k.along('drift', 0.16 + i * 0.015).at;
-            m.oval(snow, [x, h, z], [0.035 + i * 0.002, 0.012, 0.063]);
-        }
-    });
-    const trace = (trail.children[0] as T.Mesh).geometry;
-    const count = trace.index?.count ?? trace.getAttribute('position').count;
     k.when('drift', () => {
         k.sound.tone(102, 3.64, 0.21, 'triangle', 0.47, 0.42);
         k.sound.hiss(3.43, 0.13, 184, 1.8);
@@ -252,8 +254,6 @@ function avalanche(k: Kit) {
         ball.scale.setScalar(r);
         ball.position.set(n.ball.x, n.ball.z + r * 0.72, -n.ball.y);
         ball.rotation.x = n.calm ? 0 : -f * 39;
-        trace.setDrawRange(0, Math.floor(50 * clamp((f - 0.16) / 0.75)) * count / 50);
-        trail.visible = t > 0 && t < 4.77;
         if (f > 0.89 && !broken) {
             k.fx.puff(k.at(n.ball.x, n.ball.y, n.ball.z + 0.09), { n: 19, colours: [snow, ice], speed: 1.04, size: 0.088 });
             k.sound.tone(463, 0.26, 0.28, 'sine', 0, 2);
@@ -288,9 +288,10 @@ function winter(k: Kit) {
         bird.position.set(-0.74 - 0.23 * hop, 1.51 + hop * 0.31, -0.62);
         bird.rotation.y = 1.02 - hop;
     });
-    const lamps = [[1.36, 1.45, 1.85], [-1.83, 3.48, 1.55], [0.97, 4.99, 1.04]] as const;
+    const lamps = [[1.36, 1.45, 1.85], [-1.83, 3.48, 1.55], [-0.58, 4.89, 0.96]] as const;
     for (const [x, y, h] of lamps) {
         const arm = -Math.sign(x) * 0.236;
+        k.pool(x + arm * 2.15, y, 0.268, '#ffab3a', 'run').material.opacity = 0.44;
         m.stick(wood, at(x, y, -0.075), at(x, y, h + 0.05), 0.043);
         m.stick(wood, at(x, y, h), at(x + arm * 1.21, y, h), 0.035);
         m.stick(wood, at(x, y, h - 0.175), at(x + arm * 0.56, y, h), 0.019);
@@ -322,27 +323,42 @@ function winter(k: Kit) {
     });
 
     // A ribbon drawn from the actual putt, including off-centre runs.
-    const tracks = k.part((b) => {
-        for (let j = 0; j < 116; j++) b.block(snow, [0, 0, 0], [0.035, 0.002, 0.035]);
-    });
+    const tracks = k.part((b) => b.add(new T.PlaneGeometry(1, 1, 1, 256), snow, [0, 0, 0], undefined, [-Math.PI / 2, 0, 0]));
     const mesh = tracks.children[0] as T.Mesh, geo = mesh.geometry;
-    const vertices = geo.getAttribute('position'), per = vertices.count / 116;
-    const original = vertices.array.slice();
+    const vertices = geo.getAttribute('position');
     mesh.frustumCulled = false;
-    let last = -1, index = 0;
+    let connected = false, last = -1, index = 0, px = 0, py = 0, pz = 0, width = 0;
     k.each((n) => {
         if (n.since < last) { last = -1; index = 0; }
-        const { x, y, z } = n.ball;
-        if (n.since > last + 0.038 && y > 1.3 && y < 5.13 && n.on('drift') < 0 && n.on('powder') < 0) {
-            last = n.since;
-            if (Math.abs(k.floor(x, y) - z) < 0.02) {
-                for (let j = 0; j < per; j++) vertices.setXYZ(index * per + j, x + original[3 * j]!, z + 0.013 + original[3 * j + 1]!, -y + original[3 * j + 2]!);
+        const { x, y, z } = n.ball, t = n.on('drift');
+        const f = t < 0 ? 0 : k.carried('drift', t);
+        const mark = t >= 0 ? f > 0.145 && f < 0.902 :
+            y > 1.3 && y < 5.13 && n.on('powder') < 0 && Math.abs(k.floor(x, y) - z) < 0.02;
+        if (mark && n.since > last + 0.021 && index < 256) {
+            const length = Math.hypot(x - px, y - py);
+            const w = t >= 0 ? 0.041 + f * 0.092 : 0.019;
+            if (last > 0 && n.since - last < 0.085 && length > 0.001 && length < 0.24) {
+                const rx = (y - py) / length, rz = (x - px) / length;
+                const j = 6 * index++;
+                if (j && connected) {
+                    vertices.copyAt(j, vertices, j - 4);
+                    vertices.copyAt(j + 1, vertices, j - 1);
+                } else {
+                    vertices.setXYZ(j, px - rx * width, pz + 0.012, -py - rz * width);
+                    vertices.setXYZ(j + 1, px + rx * width, pz + 0.012, -py + rz * width);
+                }
+                vertices.setXYZ(j + 2, x - rx * w, z + 0.012, -y - rz * w);
+                vertices.copyAt(j + 3, vertices, j + 2);
+                vertices.copyAt(j + 4, vertices, j + 1);
+                vertices.setXYZ(j + 5, x + rx * w, z + 0.012, -y + rz * w);
                 vertices.needsUpdate = true;
-                index = (index + 1) % 116;
-                if (!n.calm && index % 3 === 0) k.fx.puff(at(x, y, z + 0.02), { colours: [snow, shade], n: 4, size: 0.047, speed: 0.45, life: 0.34 });
-            }
+                if (!n.calm && index % 4 === 0) k.fx.puff(at(x, y, z + 0.02), { colours: [snow, shade], n: 4, size: 0.047, speed: 0.45, life: 0.34 });
+                connected = true;
+            } else connected = false;
+            last = n.since;
+            px = x; py = y; pz = z; width = w;
         }
         tracks.visible = n.since >= 0 && n.since < last + 0.95;
-        geo.setDrawRange(0, index * per);
+        geo.setDrawRange(0, index * 6);
     });
 }
