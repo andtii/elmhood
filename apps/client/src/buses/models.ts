@@ -6,6 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { beamGeometry } from '../sky/headlights.ts';
+import { WELL } from './seats.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
 export type BusModel = {
@@ -45,6 +46,7 @@ const FRAME = surface('#1d2022', 0.5);
 const WALL = surface('#5f656a', 0.8, 0, INSIDE), LINO = surface('#4a4d50', 0.8, 0, INSIDE);
 const RAIL = surface('#e2b21c', 0.5), EDGE = surface('#e2b21c', 0.8);
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE);
+const RUBBER = surface('#101112', 0.6), REFLECTOR = surface('#c9731a', 0.35);
 const WIPER = surface('#0a0a0b', 0.8);
 
 export const TOWN: Spec = {
@@ -121,7 +123,10 @@ function build(s: Spec): BusModel {
                         : back ? (k === BELT && edge ? TAILLAMP : k === WINDOWS && !edge ? WINDSCREEN : k > 5 ? s.roof : s.dark)
                         : k === SKIRT ? (edge ? s.paint : s.paint) : k === BELT ? s.paint : k === WINDOWS ? WINDSCREEN : k < 6 ? GLOSS : s.roof;
                     const draw = () => b.quad(at(q[k]!, ts[i]!), at(q[k]!, ts[i + 1]!), at(q[n]!, ts[i + 1]!), at(q[n]!, ts[i]!), surf, out);
-                    if (surf === WINDSCREEN && !back) b.glazed(f + 1.05, s.winLo + 0.72, 0.62, draw); else if (surf === WINDSCREEN) b.glazed(0, 0, 0, draw); else draw();
+                    if (surf === WINDSCREEN && !back) b.glazed(f + 1.05, s.winLo + 0.72, 0.62, draw); else if (surf === WINDSCREEN) b.glazed(0, 0, 0, draw);
+                    // (near by the rear lamps have what is behind their glass: from the middle of the bus outwards)
+                    else if (surf === TAILLAMP && !far) { const i0 = ts[i]! < 0 ? i + 1 : i, i1 = ts[i]! < 0 ? i : i + 1; b.lens([at(q[k]!, ts[i0]!), at(q[k]!, ts[i1]!), at(q[n]!, ts[i1]!), at(q[n]!, ts[i0]!)], [0, 1], surf, out); }
+                    else draw();
                 }
             }
         }
@@ -143,13 +148,14 @@ function build(s: Spec): BusModel {
 
     // underneath, and the wells over the wheels
     b.into = 'near';
-    const deep = hx - 0.68;
+    const deep = WELL(s);
     b.quad([-deep, s.floor, f + 0.05], [deep, s.floor, f + 0.05], [deep, s.floor, r - 0.05], [-deep, s.floor, r - 0.05], UNDER, [0, -1, 0]);
     both((sx, m) => {
         for (let i = 0; i + 1 < edge.length; i++) {
             const [z0, y0] = edge[i]!, [z1, y1] = edge[i + 1]!, zm = (z0 + z1) / 2, x0 = half(z0) * 0.98, x1 = half(z1) * 0.98;
             const a = Math.abs(zm - s.axles[0]) < Math.abs(zm - s.axles[1]) ? s.axles[0] : s.axles[1], arch = Math.abs(zm - a) < wheelArch;
             b.quad(m([x0, y0, z0]), m([x1, y1, z1]), m([deep, y1, z1]), m([deep, y0, z0]), UNDER, arch ? [0, s.wheelR - (y0 + y1) / 2, a - zm] : [0, -1, 0]);
+            if (arch) b.lip(sx * (hx + 0.006), [z0, y0], [z1, y1], [a, s.wheelR], 0.07, RUBBER);
             if (arch) b.quad(m([deep, s.floor, z0]), m([deep, s.floor, z1]), m([deep, y1, z1]), m([deep, y0, z0]), UNDER, [sx, 0, 0]);
         }
     });
@@ -182,16 +188,56 @@ function build(s: Spec): BusModel {
 
     // lamps in front: a pair a side, round the corners; the indicators; at the back, on the sides of the window
     const nose = (x: number) => f - 0.09 * (1 - (x / half(f)) ** 2) - 0.012;
+    const lampY = s.floor + 0.34, amber = (sx: number) => AMBER[sx < 0 ? 0 : 1];
+    /** a patch on the front, from x0 to x1 and y0 to y1, as bowed as it is */
+    const ahead = (x0: number, x1: number, y0: number, y1: number, surf: Surface, off = 0, n = 1) => {
+        for (let i = 0; i < n; i++) {
+            const a = x0 + (x1 - x0) * i / n, e = x0 + (x1 - x0) * (i + 1) / n, za = nose(a) - off, ze = nose(e) - off;
+            b.quad([a, y0, za], [e, y0, ze], [e, y1, ze], [a, y1, za], surf, [0, 0, -1]);
+        }
+    };
+    b.into = 'far';
+    both((sx) => { ahead(sx * 0.58, sx * 1.0, lampY, lampY + 0.17, HEADLAMP); ahead(sx * 0.79, sx * 1.0, lampY - 0.06, lampY - 0.02, amber(sx)); });
+    b.into = 'near';
+    both((sx, m) => {
+        const x0 = 0.5, x1 = 1.03, y1 = lampY + 0.19, za = nose(x0) - 0.008, ze = nose(x1) - 0.008;
+        b.lens([m([x0, lampY, za]), m([x1, lampY, ze]), m([x1, y1, ze]), m([x0, y1, za])], [0, 1], HEADLAMP, [0, 0, -1]);
+        ahead(sx * 0.74, sx * x1, lampY - 0.055, lampY - 0.015, amber(sx), 0.008);
+    });
     b.into = 'both';
     both((sx, m) => {
-        const lamp = (x0: number, x1: number, y0: number, y1: number, surf: Surface) => b.quad(m([x0, y0, nose(x0)]), m([x1, y0, nose(x1)]), m([x1, y1, nose(x1)]), m([x0, y1, nose(x0)]), surf, [0, 0, -1]);
-        const y = s.floor + 0.34;
-        lamp(0.58, 0.76, y, y + 0.15, HEADLAMP);
-        lamp(0.79, 1.0, y, y + 0.17, HEADLAMP);
-        lamp(0.52, 1.02, y + 0.18, y + 0.205, HEADLAMP);
-        lamp(0.79, 1.0, y - 0.06, y - 0.02, AMBER[sx < 0 ? 0 : 1]);
-        b.quad(m([0.9, belt + 0.02, r + 0.02]), m([1.12, belt + 0.02, r + 0.02]), m([1.12, belt + 0.1, r + 0.02]), m([0.9, belt + 0.1, r + 0.02]), AMBER[sx < 0 ? 0 : 1], [0, 0, 1]);
-        b.quad(m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.floor + 0.35, r + 0.02]), m([1.12, belt - 0.06, r + 0.02]), m([0.95, belt - 0.06, r + 0.02]), TAILLAMP, [0, 0, 1]);
+        b.quad(m([0.9, belt + 0.02, r + 0.02]), m([1.12, belt + 0.02, r + 0.02]), m([1.12, belt + 0.1, r + 0.02]), m([0.9, belt + 0.1, r + 0.02]), amber(sx), [0, 0, 1]);
+const low: [V3, V3, V3, V3] = [m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.floor + 0.35, r + 0.02]), m([1.12, belt - 0.06, r + 0.02]), m([0.95, belt - 0.06, r + 0.02])];
+        b.into = 'near'; b.lens(low, [0.3, 1], TAILLAMP, [0, 0, 1]);
+        b.into = 'far'; b.quad(...low, TAILLAMP, [0, 0, 1]);
+        b.into = 'both';
+    });
+    b.into = 'near';
+    // the front: a dark bumper, an air intake between the lamps, the black band under the windscreen, the hatch over it all
+    const hatch = s.winLo - 0.15, low = lampY + 0.24;
+    ahead(-1.05, 1.05, s.floor + 0.12, lampY - 0.075, RUBBER, 0.004, 6);
+    ahead(-0.42, 0.42, lampY + 0.01, lampY + 0.17, GLOSS, 0, 2);
+    for (const y of [lampY + 0.05, lampY + 0.1]) ahead(-0.42, 0.42, y, y + 0.018, FRAME, 0.006, 2);
+    ahead(-1.05, 1.05, hatch, s.winLo + 0.01, GLOSS, 0, 6);
+    for (let i = 0; i < 4; i++) { const a = -0.86 + 0.43 * i; b.seam([a, low, nose(a)], [a + 0.43, low, nose(a + 0.43)], 0.012, [0, 0, -1]); }
+    for (const x of [-0.86, 0.86]) b.seam([x, low, nose(x)], [x, hatch, nose(x)], 0.012, [0, 0, -1]);
+    // the sides: the panels' joints, a latch on each lower one, reflectors, the rubber under the windows
+    const across = s.floor + 0.46, bend = Math.sqrt(Math.max(0, (wheelArch * 1.07) ** 2 - (across - s.wheelR) ** 2)) + 0.01;
+    both((sx) => {
+        const x = (z: number) => sx * (half(z) + 0.005), out: V3 = [sx, 0, 0];
+        const gaps: [number, number][] = [...s.axles.map((a): [number, number] => [a - bend, a + bend]), ...(sx > 0 ? s.doors : [])].sort((p, q) => p[0] - q[0]);
+        let from = f + 0.5;
+        for (const [g0, g1] of [...gaps, [r - 0.28, r] as const]) { if (g0 > from + 0.05) b.seam([x(from), across, from], [x(g0), across, g0], 0.01, out); from = Math.max(from, g1); }
+        for (const [z0, z1] of sx > 0 ? [[w0, s.doors[0]![0]], [s.doors[0]![1], s.doors[1]![0]], [s.doors[1]![1], w1]] as const : [[w0, w1]] as const)
+            if (z1 > z0 + 0.05) b.quad([x(z0), s.winLo - 0.035, z0], [x(z1), s.winLo - 0.035, z1], [x(z1), s.winLo + 0.005, z1], [x(z0), s.winLo + 0.005, z0], RUBBER, out);
+        joints.forEach((z, i) => {
+            if (inDoor(z, sx) || inDoor(z - 0.06, sx) || inDoor(z + 0.06, sx) || s.axles.some((a) => Math.abs(z - a) < wheelArch * 1.07 + 0.04)) return;
+            b.seam([x(z), s.floor + 0.12, z], [x(z), s.winLo - 0.035, z], 0.01, out);
+            const l = z + 0.12;
+            if (i % 2 || inDoor(l, sx) || s.axles.some((a) => Math.abs(l - a) < wheelArch + 0.15)) return;
+            b.quad([x(l), across - 0.09, l], [x(l), across - 0.09, l + 0.05], [x(l), across - 0.04, l + 0.05], [x(l), across - 0.04, l], RUBBER, out);
+            b.quad([x(l), s.floor + 0.16, l], [x(l), s.floor + 0.16, l + 0.1], [x(l), s.floor + 0.2, l + 0.1], [x(l), s.floor + 0.2, l], REFLECTOR, out);
+        });
     });
     // what stands on the roof
     for (const [z0, z1] of s.pods) {
@@ -204,8 +250,11 @@ function build(s: Spec): BusModel {
     // the engine's grille and the plate at the back; plate in front, wipers
     const zr = r + 0.045;
     for (let k = 0; k < 5; k++) b.quad([-0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.46 + k * 0.07, zr], [-0.55, s.floor + 0.46 + k * 0.07, zr], GLOSS, [0, 0, 1]);
+    b.quad([-1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.34, zr - 0.006], [-1.2, s.floor + 0.34, zr - 0.006], RUBBER, [0, 0, 1]);
+    b.seam([-0.72, s.winLo - 0.03, zr], [0.72, s.winLo - 0.03, zr], 0.012, [0, 0, 1]);
+    for (const x of [-0.72, 0.72]) b.seam([x, s.floor + 0.34, zr - 0.01], [x, s.winLo - 0.03, zr - 0.01], 0.012, [0, 0, 1]);
     b.sheet([[-0.26, s.floor + 0.2, zr], [0.26, s.floor + 0.2, zr], [0.26, s.floor + 0.31, zr], [-0.26, s.floor + 0.31, zr]], WHITE_PLATE, [0, 0, 1]);
-    b.sheet([[0.26, s.floor + 0.14, f - 0.11], [-0.26, s.floor + 0.14, f - 0.11], [-0.26, s.floor + 0.25, f - 0.11], [0.26, s.floor + 0.25, f - 0.11]], WHITE_PLATE, [0, 0, -1]);
+    b.sheet([[0.26, s.floor + 0.14, f - 0.115], [-0.26, s.floor + 0.14, f - 0.115], [-0.26, s.floor + 0.25, f - 0.115], [0.26, s.floor + 0.25, f - 0.115]], WHITE_PLATE, [0, 0, -1]);
     for (const x of [-0.85, 0.12]) {
         const y = s.winLo + 0.05, z = f - 0.115;
         b.wiper([x, y, z], () => b.quad([x, y, z], [x + 0.75, y, z], [x + 0.75, y + 0.025, z], [x, y + 0.025, z], WIPER, [0, 0, -1]));

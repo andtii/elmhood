@@ -11,7 +11,8 @@
 // the bus and its way: vehicles/sitters.ts), the display (its own canvas). Bus frame as models.ts.
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { sittersGeometry, SITS, type Sitter } from '../vehicles/sitters.ts';
-import { seatPlan, CUSHION, SEAT_H, SEAT_W, type BusSpec, type SeatPlan } from './seats.ts';
+import { SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../vehicles/coat.ts';
+import { seatPlan, WELL, CUSHION, SEAT_H, SEAT_W, type BusSpec, type SeatPlan } from './seats.ts';
 
 /** What a triangle is, for the shader: plain, moquette, a ceiling lamp, a stop button, a screen. */
 const PLAIN = 0, MOQUETTE = 1, LAMP = 2, BUTTON = 3, SCREEN = 4;
@@ -76,7 +77,7 @@ const YELLOW = '#e9b318', LINO = '#4b5056', LINO_DOT = '#5a5f66', PANEL = '#c9cc
 const SHELL = '#3a3e43', DARK = '#1e2124', CAB = '#2b2e31', RED = '#c8241d', BLUE = '#1f5aa8';
 
 /** Draws one seat: frame, cushion, back (moquette on the side one sits on), a grab handle on the aisle corner. */
-function seat(m: Shell, x: number, z: number, y: number, fold: boolean, aisleSide: number) {
+function seat(m: Shell, x: number, z: number, y: number, fold: boolean, aisleSide: number, leg = true) {
     const hw = SEAT_W / 2 - 0.02;
     if (fold) {
         // folded up against the wall: a flat panel and its hinge
@@ -85,7 +86,7 @@ function seat(m: Shell, x: number, z: number, y: number, fold: boolean, aisleSid
         return;
     }
     const top = y + SEAT_H;
-    m.box(x - 0.05, x + 0.05, y, top - 0.08, z + 0.12, z + 0.3, DARK, PLAIN, 't');      // the leg
+    if (leg) m.box(x - 0.05, x + 0.05, y, top - 0.08, z + 0.12, z + 0.3, DARK, PLAIN, 't');      // the leg
     m.box(x - hw, x + hw, top - 0.08, top - 0.02, z, z + CUSHION, SHELL);              // the shell under the cushion
     m.box(x - hw + 0.01, x + hw - 0.01, top - 0.02, top, z + 0.01, z + CUSHION - 0.02, '#26325a', MOQUETTE, 'b');
     // the back, leaning back a little: moquette in front, the grey shell behind
@@ -104,7 +105,11 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     const f = -s.len / 2, r = s.len / 2;
     const doors = s.doors;
     // the floor: lino with a few flecks of lighter, yellow edges at the doors
-    m.quad([-w, fl, front], [w, fl, front], [w, fl, rear], [-w, fl, rear], LINO, [0, 1, 0]);
+    // (none in the wells of the wheels, which come up through it: they are seen from outside, round the wheels)
+    const well = WELL(s), half = s.wheelR + 0.1, top = s.wheelR * 2 + 0.13;
+    m.quad([-well, fl, front], [well, fl, front], [well, fl, rear], [-well, fl, rear], LINO, [0, 1, 0]);
+    const beside: [number, number][] = [[front, s.axles[0] - half], [s.axles[0] + half, s.axles[1] - half], [s.axles[1] + half, rear]];
+    for (const sx of [-1, 1]) for (const [a, b] of beside) m.quad([sx * well, fl, a], [sx * w, fl, a], [sx * w, fl, b], [sx * well, fl, b], LINO, [0, 1, 0]);
     for (let z = front + 0.4; z < rear; z += 1.1) m.quad([-0.08, fl + 0.002, z], [0.08, fl + 0.002, z], [0.08, fl + 0.002, z + 0.04], [-0.08, fl + 0.002, z + 0.04], LINO_DOT, [0, 1, 0]);
     for (const [a, b] of doors) {
         m.quad([w - 0.12, fl + 0.003, a], [w + 0.07, fl + 0.003, a], [w + 0.07, fl + 0.003, b], [w - 0.12, fl + 0.003, b], YELLOW, [0, 1, 0]);
@@ -112,12 +117,14 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     // the rear podium (the engine under it), with a yellow edge on its step
     m.box(-w, w, fl, fl + p.podium, bench - 0.08, rear, LINO, PLAIN, 'b');
     m.quad([-w, fl + p.podium + 0.002, bench - 0.08], [w, fl + p.podium + 0.002, bench - 0.08], [w, fl + p.podium + 0.002, bench - 0.02], [-w, fl + p.podium + 0.002, bench - 0.02], YELLOW, [0, 1, 0]);
-    // podiums over the wheels, under the seats there
+    // over each wheel its housing, and round it the podium the seats there stand on
     for (const a of s.axles) for (const sx of [-1, 1]) {
-        const x0 = sx < 0 ? -w : 0.27, x1 = sx < 0 ? -0.27 : w;
-        const z0 = a - 0.75, z1 = a + 0.75;
+        const z0 = a - 0.75, z1 = a + 0.75, h0 = a - half, h1 = a + half, x = (q: number, e: number): [number, number] => sx < 0 ? [-e, -q] : [q, e];
+        const hides = sx < 0 ? 'bl' : 'br';   // (nothing of it towards the wheel)
+        m.box(...x(well, w), fl, top, h0, h1, LOWER, PLAIN, hides);
         if (sx > 0 && doors.some(([d0, d1]) => z1 > d0 && z0 < d1)) continue;
-        m.box(x0, x1, fl, fl + p.podium, z0, z1, LOWER, PLAIN, 'b');
+        m.box(...x(0.27, well), fl, fl + p.podium, z0, z1, LOWER, PLAIN, hides);
+        for (const [q, e] of [[z0, h0], [h1, z1]] as const) m.box(...x(well, w), fl, fl + p.podium, q, e, LOWER, PLAIN, hides);
     }
     // walls: below the windows, between them (the pillars) and above, to the ceiling
     const w0 = f + 0.5, w1 = r - 0.55, panes = Math.round((w1 - w0) / 1.5), pane = (w1 - w0) / panes;
@@ -181,7 +188,8 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     // seats
     for (const st of p.seats) {
         const aisle = st.fold || st.z >= bench - 0.01 ? 0 : Math.abs(st.x) < 0.6 ? -Math.sign(st.x) : 0;
-        seat(m, st.x, st.z, st.y, st.fold, aisle);
+        // (one over a wheel stands on its housing)
+        seat(m, st.x, st.z, st.y, st.fold, aisle, Math.abs(st.x) < well || s.axles.every((a) => st.z + 0.3 < a - half || st.z + 0.12 > a + half));
     }
     // the pram place: a padded board against the wall, a bar along it and the blue sign on the floor
     m.box(-w, -w + 0.06, fl + 0.45, fl + 1.25, pram[0] + 1.2, pram[1] - 0.1, '#26325a', MOQUETTE);
@@ -260,6 +268,18 @@ material.customProgramCacheKey = () => 'bus-inside-1';
 
 const glassMaterial = new MeshStandardMaterial({ color: '#1a2a30', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false, side: FrontSide });
 glassMaterial.defines = { NO_WEATHER: '' };
+// the sky in it, as in the cars' panes (vehicles/coat.ts): more the flatter one looks at it, and there less is seen through it
+glassMaterial.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, skyUniforms());
+    s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>\n${SKY_UNIFORMS}\n${SKY_TO}`)
+        .replace('#include <emissivemap_fragment>', `${SKY_IN_IT}
+vec3 gv = normalize( vViewPosition );
+float gf = 0.1 + 0.9 * pow( 1.0 - saturate( dot( normal, gv ) ), 4.0 );
+totalEmissiveRadiance += skyIn( gv ) * uGlassLight * ( 0.35 + 0.65 * gf );
+diffuseColor.a = mix( diffuseColor.a, 0.88, gf );`);
+};
+glassMaterial.customProgramCacheKey = () => 'bus-glass';
 
 /** The windows from outside: a faint tint and the sky's shine (the fleet's own panes are left out on a hollow bus). */
 function buildGlass(s: BusSpec): BufferGeometry {

@@ -15,6 +15,9 @@ export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4, SLID
 export type Surface = { c: Color; kind: number; rough: number; metal: number };
 export const surface = (c: string, rough = 0.6, metal = 0, kind = PLAIN): Surface => ({ c: new Color(c), kind, rough, metal });
 
+/** The dark of a joint between panels, a door's edge. */
+export const SEAM = surface('#15161a', 0.7);
+
 /** Where a part turns: the wheel's middle (x, height = radius, z), and how; a door's leaf: how far along it slides (x). */
 type Part = { x: number; y: number; z: number; how: number };
 const STILL: Part = { x: 0, y: 0, z: 0, how: BODY };
@@ -83,6 +86,20 @@ export class VehicleBuilder {
         this.tri(a, b, c, s, out, [[u0, 0], [u1, 0], [u1, 1]]);
         this.tri(a, c, d, s, out, [[u0, 0], [u1, 1], [u0, 1]]);
         this.part = STILL;
+    }
+
+    /** A joint between two panels: a dark line from a to b, `w` wide, on a face that looks towards `out` (put it a few millimetres off that). */
+    seam(a: V3, b: V3, w: number, out: V3) {
+        const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const c: V3 = [out[1] * d[2] - out[2] * d[1], out[2] * d[0] - out[0] * d[2], out[0] * d[1] - out[1] * d[0]], k = w / 2 / (Math.hypot(...c) || 1);
+        const off = (p: V3, q: number): V3 => [p[0] + c[0] * q, p[1] + c[1] * q, p[2] + c[2] * q];
+        this.quad(off(a, -k), off(b, -k), off(b, k), off(a, k), SEAM, out);
+    }
+
+    /** One stretch of a wheel arch's dark lip, on the side at x: the arch's edge from p to q ([z, y]), round the wheel's middle (z, y), `wide` of its radius wide. */
+    lip(x: number, p: readonly [number, number], q: readonly [number, number], [cz, cy]: readonly [number, number], wide: number, s: Surface) {
+        const far = ([z, y]: readonly [number, number]): V3 => [x, cy + (y - cy) * (1 + wide), cz + (z - cz) * (1 + wide)];
+        this.quad([x, p[1], p[0]], [x, q[1], q[0]], far(q), far(p), s, [Math.sign(x), 0, 0]);
     }
 
     /** An axis-aligned box, without its underside unless asked. */

@@ -3,7 +3,7 @@
 // on it. Built twice: in full, and in few triangles for far off.
 // `d` is metres back from the nose, so z = d - len / 2; the body is the same on both sides.
 import type { V3 } from '@elmhood/town-kit';
-import { GLASS, HEAD, LEFT_LAMP, PAINT, PLATE, RIGHT_LAMP, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
+import { GLASS, HEAD, LEFT_LAMP, PAINT, PLATE, RIGHT_LAMP, SEAM, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
 
 type Line = readonly (readonly [d: number, y: number])[];
 
@@ -38,7 +38,6 @@ const PLASTIC = surface('#2b2c2e', 0.8);
 const UNDER = surface('#111213', 0.95);
 const GRILLE = surface('#131416', 0.45, 0.3);
 const CHROME = surface('#c9ced1', 0.18, 0.9);
-const SEAM = surface('#15161a', 0.7);
 const HEADLAMP = surface('#dfe6ea', 0.12, 0.2, HEAD);
 const TAILLAMP = surface('#7c0f0d', 0.15, 0, TAIL);
 const AMBER = [surface('#d07a26', 0.2, 0, LEFT_LAMP), surface('#d07a26', 0.2, 0, RIGHT_LAMP)] as const;
@@ -148,8 +147,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             b.quad(m([deep, s.sill, z(d0)]), m([deep, s.sill, z(d1)]), m(i1), m(i0), UNDER, [sx, 0, 0]);
             if (s.cladding) {
                 // the dark edge of the arch
-                const rim = ([d, y]: [number, number]): V3 => [hw + 0.012, s.wheel.r + (y - s.wheel.r) * 1.16, z(axle + (d - axle) * 1.16)];
-                b.quad(m([hw + 0.012, y0, z(d0)]), m([hw + 0.012, y1, z(d1)]), m(rim([d1, y1])), m(rim([d0, y0])), PLASTIC, [sx, 0, 0]);
+                b.lip(sx * (hw + 0.012), [z(d0), y0], [z(d1), y1], [z(axle), s.wheel.r], 0.16, PLASTIC);
                 b.quad(m(a), m(c), m([hw + 0.012, y1, z(d1)]), m([hw + 0.012, y0, z(d0)]), PLASTIC, [0, s.wheel.r - (y0 + y1) / 2, axle - (d0 + d1) / 2]);
             }
         }
