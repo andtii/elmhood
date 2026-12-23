@@ -87,6 +87,9 @@ export function treads(u: number, l: number, rise: number): number {
     return (rise * (i + f * f * (3 - 2 * f))) / n;
 }
 
+/** How high one is `u` (0..1) of the way along `l` m that go from `a` to `b` m over the ground: even, or on the treads where it is as steep as steps. */
+export const liftAt = (a: number, b: number, l: number, u: number) => (a - b > STEEP * l ? b + treads(1 - u, l, a - b) : b - a > STEEP * l ? a + treads(u, l, b - a) : a + (b - a) * u);
+
 /** Where the path is after `s` metres, and which way it goes there (`y`: NaN on the terrain). */
 export function pathAt(p: Path, s: number, out: Spot): Spot {
     const n = p.cum.length;
@@ -100,8 +103,7 @@ export function pathAt(p: Path, s: number, out: Spot): Spot {
     const dx = p.x[i + 1] - p.x[i], dz = p.z[i + 1] - p.z[i];
     out.x = p.x[i] + dx * u; out.z = p.z[i] + dz * u;
     if (l > 0) out.yaw = Math.atan2(-dx, -dz);
-    out.lift = p.lift[i] - p.lift[i + 1] > STEEP * l ? p.lift[i + 1] + treads(1 - u, l, p.lift[i] - p.lift[i + 1])
-        : p.lift[i + 1] - p.lift[i] > STEEP * l ? p.lift[i] + treads(u, l, p.lift[i + 1] - p.lift[i]) : p.lift[i] + (p.lift[i + 1] - p.lift[i]) * u;
+    out.lift = liftAt(p.lift[i], p.lift[i + 1], l, u);
     out.y = p.y[i] + (p.y[i + 1] - p.y[i]) * u; // NaN unless both ends are off the terrain
     return out;
 }

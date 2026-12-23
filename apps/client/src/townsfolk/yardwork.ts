@@ -3,7 +3,9 @@
 // whoever comes out is one of the townsfolk's figures. The places are worked out in the tile worker (world/gardens/room.ts). Pure, tested.
 import { sitsOut } from '../sky/season.ts';
 import { hashString, wrapAngle } from '@elmhood/protocol';
-import type { GenTile, XZ } from '@elmhood/town-kit';
+import { buildingFacade, houseLook, isHouse, outOfDoor, type GenTile, type XZ } from '@elmhood/town-kit';
+import { liftAt } from '@elmhood/walk';
+import { sampleGrid } from '../../../../packages/protocol/src/pastEdge.ts';
 import { gardenRoom } from '../world/gardens/room.ts';
 import type { Garden } from '../world/gardens/plan.ts';
 import { rng } from '../world/nature/rand.ts';
@@ -15,9 +17,9 @@ import { EACH, piecesOn, restIn, washing, type Line, type Table } from './terrac
 
 /** With what one works. */
 export type Work = 'shovel' | 'broom' | 'rake' | 'can' | 'mower' | 'wash' | 'sit';
-/** A garden as somebody works in it: before its door; places on its lawn, each seen from the door and from the others; two ends of a
+/** A garden as somebody works in it: before its door, and the way there from right outside it, over its landing and down its steps (each point's third: m over the ground); places on its lawn, each seen from the door and from the others; two ends of a
  *  strip of lawn to mow, and the way to its side; places along its path or drive, from the house out. */
-export type Yard = { id: string; door: XZ; lawn: XZ[]; mow: { a: XZ; b: XZ; side: XZ } | null; way: XZ[]; table?: Table; line?: Line };
+export type Yard = { id: string; door: XZ; out?: [number, number, number][]; lawn: XZ[]; mow: { a: XZ; b: XZ; side: XZ } | null; way: XZ[]; table?: Table; line?: Line };
 
 const PLACES = 6, TRIES = 50;
 /** So wide is a swath (m), so many are mown side by side, and so much room the mower wants beside its middle. */
@@ -67,10 +69,18 @@ export function yardsOf(t: Pick<GenTile, 'bounds' | 'buildings'>, gardens: reado
         }
         const { cx, cz, len, wid, angle } = t.buildings.find((b) => b.id === g.id)!.obb, c = Math.cos(angle), s = Math.sin(angle);
         const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([p, q]): XZ => { const u = p! * (len / 2 + ROUND), v = q! * (wid / 2 + ROUND); return [cx + u * c - v * s, cz + u * s + v * c]; });
-        const rest = restIn(g, room, door, lawn, corners);
-        if (lawn.length >= 3 || way.length || rest.table || rest.line) out.push({ id: g.id, door, lawn: lawn.length >= 3 ? lawn : [], mow, way, ...rest });
+        const rest = restIn(g, room, door, lawn, corners), out0 = wayOut(t.buildings.find((b) => b.id === g.id)!, site);
+        const from = out0 && room.passes([out0.at(-1)![0], out0.at(-1)![1]], door) ? { out: out0 } : {};
+        if (lawn.length >= 3 || way.length || rest.table || rest.line) out.push({ id: g.id, door, ...from, lawn: lawn.length >= 3 ? lawn : [], mow, way, ...rest });
     }
     return out;
+}
+
+/** From right outside the front door of `b` to the foot of its steps; null: nobody knows. */
+function wayOut(b: GenTile['buildings'][0], site: Site): Yard['out'] | null {
+    if (!isHouse(b) || !site.terrain) return null;
+    const how = site.door(b), f = buildingFacade(b, { ...how, style: houseLook(b).style });
+    return (f && outOfDoor(b, f, how))?.map(({ x, z, y }) => [x, z, y === null ? 0 : Math.max(0, b.base + y - sampleGrid(site.terrain!, x, z))]) ?? null;
 }
 
 /** They may come out once in so long (ms), and are out for so long at most. */
@@ -88,7 +98,7 @@ export function workNow(month: number, a: Pick<Weather, 'rain' | 'snowfall' | 's
     return [['mower', month === 4 ? 0.04 : 0.09], ['can', 0.09], ['rake', 0.03], ...(sitsOut(month) && a.airTemperature >= 15 && a.wind < 9 && a.rain < 0.02 ? [['sit', a.airTemperature >= 19 ? 0.14 : 0.08] as [Work, number]] : [])];
 }
 
-export type Leg = { a: XZ; b: XZ; from: number; until: number; /** at it, not just on their way */ works: boolean; yaw: number; /** sits down on it (1), sits (0) or gets up (-1) */ sits?: 1 | 0 | -1 };
+export type Leg = { a: XZ; b: XZ; from: number; until: number; /** at it, not just on their way */ works: boolean; yaw: number; /** m over the ground at either end, by the front door */ up?: [number, number]; /** sits down on it (1), sits (0) or gets up (-1) */ sits?: 1 | 0 | -1 };
 /** Somebody out in a garden, from `start` (ms) on, along `legs` (s from then). */
 export type Outing = { key: string; yard: Yard; work: Work; start: number; legs: Leg[]; seed: number; /** the washing is taken in, not hung up */ fetch?: boolean; /** at which chair */ chair?: number };
 const WALK = 1.15, MOWS = 0.75;
@@ -134,16 +144,19 @@ export function hanging(line: Line, w: { hung: boolean; out: Outing | null }, t:
 
 function legsOf(y: Yard, work: Work, r: () => number, chair = 0): Leg[] {
     const legs: Leg[] = [];
-    let at: XZ = y.door, s = 0, yaw = 0;
-    const go = (b: XZ, works = false, v = WALK) => {
+    const way = y.out ?? [];
+    let at: XZ = way.length ? [way[0]![0], way[0]![1]] : y.door, s = 0, yaw = 0;
+    const go = (b: XZ, works = false, v = WALK, up?: [number, number]) => {
         const d = Math.hypot(b[0] - at[0], b[1] - at[1]);
         if (d < 0.01) return;
         yaw = Math.atan2(at[0] - b[0], at[1] - b[1]);
-        legs.push({ a: at, b, from: s, until: s += d / v, works, yaw });
+        legs.push({ a: at, b, from: s, until: s += d / v, works, yaw, ...(up && { up }) });
         at = b;
     };
     const stay = (time: number, turn = 0) => { yaw += turn; legs.push({ a: at, b: at, from: s, until: s += time, works: true, yaw }); };
-    const home = 45, last = OUT / 1000 - home;
+    way.forEach(([x, z, up], i) => i && go([x, z], false, WALK, [way[i - 1]![2], up]));
+    if (way.length) go(y.door, false, WALK, [way.at(-1)![2], 0]);
+    const home = 60, last = OUT / 1000 - home;
     if (work === 'sit') {
         const { way, beside, seat, yaw: faces } = y.table!.chairs[chair]!, to = 9 * 60 + r() * 6 * 60;
         for (const p of way) go(p);
@@ -189,10 +202,11 @@ function legsOf(y: Yard, work: Work, r: () => number, chair = 0): Leg[] {
         }
     }
     go(y.door);
+    for (let i = way.length - 1, up = 0; i >= 0; i--) { const p = way[i]!; go([p[0], p[1]], false, WALK, [up, p[2]]); up = p[2]; }
     return legs;
 }
 
-export type At = { x: number; z: number; yaw: number; speed: number; works: boolean; /** out of the door, and in again (0..1) */ out: number; /** sits (0..1) */ sit: number };
+export type At = { x: number; z: number; yaw: number; speed: number; works: boolean; /** out of the door, and in again (0..1) */ out: number; /** m along their way from the front door, or back to it; Infinity: not by one */ home: number; /** on their way in again */ back: boolean; /** m over the ground */ lift: number; /** sits (0..1) */ sit: number };
 /** Where they are `ms` into it; false: not out. They turn from one leg to the next in a moment. */
 export function gardenerAt(o: Outing, ms: number, out: At): boolean {
     const s = ms / 1000, { legs } = o, end = legs.at(-1)!.until;
@@ -206,6 +220,9 @@ export function gardenerAt(o: Outing, ms: number, out: At): boolean {
     out.works = l.works;
     out.sit = l.sits === undefined ? 0 : l.sits === 0 ? 1 : l.sits > 0 ? u * u * (3 - 2 * u) : 1 - u * u * (3 - 2 * u);
     if (l.sits !== undefined) out.speed = 0;
+    out.lift = l.up ? liftAt(l.up[0], l.up[1], Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]), u) : 0;
+    out.home = o.yard.out ? Math.min(s, end - s) * WALK : Infinity;
+    out.back = s > end / 2;
     out.out = Math.min(1, s / 0.7, (end - s) / 0.7);
     return true;
 }
