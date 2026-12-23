@@ -104,6 +104,24 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
     }
     return col;
 }
+// Behind a lamp's glass at q (builder.ts lens): what is there, and how much of its light comes out there.
+// In front two round lamps in a dark housing with a strip of light under them; behind, red over all with
+// the lamp that is always lit as a bar, and the white one for backing.
+vec3 lampAt( vec2 q, bool front, out float lit ) {
+    float soft = max( fwidth( q.y ), 0.02 ), edge = smoothstep( 0.0, 0.05 + soft, min( q.y, 1.0 - q.y ) );
+    if ( front ) {
+        vec2 c = vec2( q.x < 0.52 ? 0.29 : 0.74, 0.58 );
+        float d = length( ( q - c ) * vec2( 2.5, 1.0 ) ), lens = 1.0 - smoothstep( 0.33 - soft, 0.33 + soft, d );
+        float strip = smoothstep( 0.05, 0.05 + soft, q.y ) * ( 1.0 - smoothstep( 0.17, 0.17 + soft, q.y ) );
+        lit = lens * ( 1.25 - 1.6 * d ) * 1.5 + strip * 1.1 + 0.05;
+        vec3 bowl = mix( vec3( 0.62, 0.66, 0.7 ), vec3( 0.16, 0.18, 0.2 ), smoothstep( 0.05, 0.3, d ) ) + 0.35 * ( 1.0 - smoothstep( 0.0, 0.1, d ) );
+        return mix( mix( vec3( 0.035, 0.038, 0.042 ), vec3( 0.5, 0.53, 0.56 ), 0.75 * strip ), bowl, lens ) * ( 0.4 + 0.6 * edge );
+    }
+    float bar = smoothstep( 0.2, 0.2 + soft, q.y ) * ( 1.0 - smoothstep( 0.44, 0.44 + soft, q.y ) ), rib = 0.86 + 0.14 * cos( q.y * 44.0 ) * ( 1.0 - smoothstep( 0.03, 0.09, soft ) );
+    float white = ( 1.0 - smoothstep( 0.24, 0.24 + soft, q.x ) ) * smoothstep( 0.5, 0.5 + soft, q.y );
+    lit = ( 0.55 + 1.1 * bar ) * edge * ( 1.0 - white );
+    return mix( vec3( 0.32, 0.016, 0.012 ) * rib + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
+}
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
 `;
 
@@ -151,6 +169,10 @@ if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vS
 #ifdef WORLD_SHADING
 wxSnow = vSnow;
 #endif
+float lampLit = 1.0;
+if ( vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) diffuseColor.rgb = lampAt( vSheet, vSurf.x == ${HEAD}.0, lampLit );
+// less of the sky's light the nearer the ground
+else if ( vSurf.x < ${GLASS}.0 ) diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.12, 0.75, vSpot.y );
 if ( vSurf.x == ${PLATE}.0 ) {
     float ink = 0.0, t = ( vSheet.x - 0.14 ) / 0.82 * 6.6, i = floor( t < 3.0 ? t : t - 0.6 );
     bool gap = t > 3.0 && t < 3.6;
@@ -175,13 +197,18 @@ if ( vSurf.x == ${SALOON}.0 ) {
 } else if ( vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) {
     diffuseColor.rgb = vec3( 0.02 );
     totalEmissiveRadiance += cabin( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight, vSurf.w ) * ( 0.04 + 0.5 * uGlassLight );
-} else totalEmissiveRadiance += vGlow;
-if ( vSurf.x == ${GLASS}.0 || vSurf.x == ${SALOON}.0 ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts)
+} else totalEmissiveRadiance += vGlow * lampLit;
+if ( vSurf.x > 0.5 && vSurf.x < 4.5 || vSurf.x == ${SALOON}.0 ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts), in the lamps' glass and the clear coat
     vec3 gv = normalize( vViewPosition );
     vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
     float gf = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, gv ) ), 5.0 );
     vec3 gs = mix( uSkyGround, mix( uSkyHorizon, uSkyZenith, saturate( gr.y * 1.4 ) ), smoothstep( -0.08, 0.06, gr.y ) );
-    totalEmissiveRadiance += gs * ( 0.1 + 0.65 * gf ) * 0.9 * uGlassLight;
+    if ( vSurf.x == ${PAINT}.0 ) {
+        // the coat over the paint: a sharp picture of the sky, stronger the flatter one looks at it, and the paint darker under it
+        gf = 0.07 + 0.75 * pow( 1.0 - saturate( dot( normal, gv ) ), 3.0 );
+        diffuseColor.rgb *= 1.0 - 0.75 * gf;
+        totalEmissiveRadiance += gs * gf * 0.85 * uGlassLight;
+    } else totalEmissiveRadiance += gs * ( 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight;
 }
 `;
 
@@ -219,4 +246,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
         .replace('#include <emissivemap_fragment>', GLOW);
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-5';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-6';
