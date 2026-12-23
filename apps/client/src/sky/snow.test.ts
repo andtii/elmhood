@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ShaderChunk } from 'three';
+import { ShaderChunk, ShaderLib } from 'three';
 import './worldShading.ts';
 
 describe('snow on the ground', () => {
@@ -19,5 +19,12 @@ describe('snow on the ground', () => {
         for (const p of [0.5, 1]) expect(0.97 * 1.35 - p).toBeGreaterThanOrEqual(0.3);
         const drifts = text.slice(text.indexOf('#ifdef SNOW_DRIFTS'), text.indexOf('#endif', text.indexOf('#ifdef SNOW_DRIFTS')));
         expect(drifts).toContain('tDrifts'); expect(drifts).not.toMatch(/\b(sin|cos|normalize)\(/);
+    });
+    it('gets into the sides of a hedge by names three.js still has there', () => {
+        // (nature/materials.ts, snowInLeaves: its shader is put together in the browser only)
+        expect(ShaderChunk.map_fragment).toContain('vec4 sampledDiffuseColor = texture2D( map, vMapUv );');
+        const { fragmentShader } = ShaderLib.lambert, map = fragmentShader.indexOf('#include <map_fragment>');
+        expect(map).toBeGreaterThan(0);
+        expect(fragmentShader.indexOf('#include <normal_fragment_maps>')).toBeGreaterThan(map);
     });
 });
