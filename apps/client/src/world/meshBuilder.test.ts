@@ -36,7 +36,7 @@ describe('a builder\'s geometry', () => {
         expect(DataUtils.fromHalfFloat(plain.array[17]!)).toBeCloseTo(2.8, 2);
     });
     it('lights what is round out from its middle, and all else as flat as it is', () => {
-        const m = built(1), flat = numbers(built(1).geometry()), from = m.triangles;
+        const m = built(1), flat = [...built(1).geometry().attributes.normal!.array], from = m.triangles;
         // two sides of a stone at an angle, with an edge in common
         m.tri([-1, 0, 0], [0, 0, 1], [0, 1, 0], GREY, [-1, 1, 1]);
         m.tri([1, 0, 0], [0, 0, 1], [0, 1, 0], GREY, [1, 1, 1]);
@@ -49,7 +49,7 @@ describe('a builder\'s geometry', () => {
             // the corners on the common edge are written once
             expect(p.count).toBe(first + 4);
             for (let v = first; v < p.count; v++) expect([n.getX(v), n.getY(v), n.getZ(v)]).toEqual([p.getX(v), p.getY(v), p.getZ(v)]);
-            expect([...n.array].slice(at * 12, first * 4)).toEqual(flat.normal);
+            expect([...n.array].slice(at * 12, first * 4)).toEqual(flat);
         }
         expect(m.soft.size).toBe(0);
     });
