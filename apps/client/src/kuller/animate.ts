@@ -119,10 +119,12 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         aW = approach(aW, isBounce(anim) ? 1 : 0, 9, dt);
         const over = turning.update(dt, anim), rising = smooth(-3, 4, rise);
         const swimming = isSwim(anim), curled = anim === 'swim-bomb', afloat = anim === 'swim-float';
-        zW = approach(zW, swimming && !curled && !afloat ? 1 : 0, 6, dt);
-        oW = approach(oW, afloat ? 1 : 0, 6, dt);
+        // Stay stretched out through the glide, then tread water as drag slows us.
+        const coast = afloat ? smooth(0.25, 1.15, Math.abs(speed)) : 0;
+        zW = approach(zW, swimming && !curled && !afloat ? 1 : coast, 6, dt);
+        oW = approach(oW, afloat ? 1 - coast : 0, 6, dt);
         nW = approach(nW, curled ? 1 : 0, 10, dt);
-        lay = approach(lay, !swimming || curled || afloat ? 0 : anim === 'swim-dive' ? 2.3 : anim === 'swim-under' ? 1.75 : 1.2, 5, dt);
+        lay = approach(lay, !swimming || curled ? 0 : afloat ? 1.2 * coast : anim === 'swim-dive' ? 2.3 : anim === 'swim-under' ? 1.75 : 1.2, 5, dt);
         const wet = Math.max(zW, oW), tuck = Math.max(over.tuck, nW);
         fW = approach(fW, flying ? 1 : 0, 5, dt);
         dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
@@ -333,7 +335,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         const root = bones[FB.root], mid = dims.top * 0.5;
         const tip = over.x - lay;
         root.rotation.set(tip, over.y, roll);
-        root.position.y += mid * (1 - Math.cos(tip)) + 0.2 * k * (anim === 'swim' ? zW : 0);
+        root.position.y += mid * (1 - Math.cos(tip)) + 0.2 * k * (anim === 'swim' || afloat ? zW : 0);
         root.position.z = -mid * Math.sin(tip);
     }
 
