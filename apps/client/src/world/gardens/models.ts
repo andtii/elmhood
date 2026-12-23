@@ -38,6 +38,11 @@ function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
         g.fan([p, q, [q[0] * k, y + 0.02, q[2] * k], [p[0] * k, y + 0.02, p[2] * k]], [0, 1, 0], c);
     }
 }
+/** A small wheel about (x, r, z), its axle along x. */
+function wheel(g: Geo, x: number, z: number, r: number) {
+    g.tube([x - 0.02, r, z], [x + 0.02, r, z], r, r, 8, DARK);
+    for (const s of [1, -1]) g.fan(Array.from({ length: 8 }, (_, i): V3 => [x + s * 0.02, r + Math.cos(s * i * 0.785) * r, z + Math.sin(s * i * 0.785) * r]), [s, 0, 0], dim(DARK, 1.8));
+}
 /** A letterbox of folded sheet on (x, y, 0), `hw` its half width: a lid that slopes to the front and hangs over the slot, and a door with its lock. */
 function letterbox(g: Geo, x: number, y: number, hw: number, c: Color) {
     const D = 0.13, FRONT = 0.27, BACK = 0.32, lid = dim(c, 0.88), door = dim(c, 1.12);
@@ -311,11 +316,41 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
     },
     grill(g, v) {
         if (v < 0.6) {
-            g.blob([0, 0.8, 0], [0.28, 0.24, 0.28], 1, 0, () => 0.5, () => DARK);
-            for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.28; g.tube([Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3], [Math.cos(a) * 0.12, 0.7, Math.sin(a) * 0.12], 0.015, 0.015, 4, STEEL); }
+            // a kettle: its bowl, the lid on it with a rim where they meet, a handle, three legs, two wheels
+            const c = at([DARK, hex('#6e2620'), DARK, hex('#2f4a3c')], (v * 5) % 1), N = 10;
+            const profile = [[0.05, 0.56], [0.2, 0.62], [0.28, 0.76], [0.295, 0.785], [0.295, 0.805], [0.265, 0.9], [0.17, 0.985], [0, 1.015]] as const;
+            for (let k = 0; k + 1 < profile.length; k++) {
+                const [r0, y0] = profile[k]!, [r1, y1] = profile[k + 1]!, up = r0 - r1, col = k === 3 ? STEEL : c;
+                // (each corner faces out by its own way round, so that it looks round)
+                const from = g.count;
+                for (let i = 0; i <= N; i++) { const a = (i / N) * 6.2832, x = Math.cos(a), z = Math.sin(a), n: V3 = [x * (y1 - y0), up, z * (y1 - y0)]; g.vert([x * r0, y0, z * r0], n, 0, 0, col); g.vert([x * r1, y1, z * r1], n, 0, 0, col); }
+                for (let i = 0; i < N; i++) { const q = from + i * 2; g.idx.push(q, q + 1, q + 2); if (r1) g.idx.push(q + 1, q + 3, q + 2); }
+            }
+            const feet = [0, 1, 2].map((i): V3 => { const a = 0.52 + i * 2.094; return [Math.cos(a) * 0.3, i === 2 ? 0 : 0.07, Math.sin(a) * 0.3]; });
+            for (const f of feet) g.tube(f, [f[0] * 0.55, 0.64, f[2] * 0.55], 0.012, 0.012, 4, STEEL);
+            for (const f of feet.slice(0, 2)) wheel(g, f[0], f[2], 0.07);
+            ring(g, 0.13, 0.3, 8, dim(STEEL, 0.8));   // (the pan for the ashes)
+            g.box([-0.07, 1.045, -0.014], [0.07, 1.068, 0.014], WOOD);
+            for (const e of [-0.055, 0.055]) g.box([e - 0.006, 0.99, -0.006], [e + 0.006, 1.045, 0.006], STEEL);
         } else {
-            g.box([-0.55, 0.1, -0.25], [0.55, 0.85, 0.25], DARK);
-            g.box([-0.38, 0.85, -0.25], [0.38, 1.1, 0.25], dim(STEEL, 0.6));
+            // a gas one: a cupboard with two doors on wheels, a hood, a shelf on each side
+            const steel = dim(STEEL, 0.62), front = 0.24;
+            g.box([-0.36, 0.1, -0.22], [0.36, 0.78, front], DARK);
+            for (const s of [-1, 1]) {
+                g.box([s * 0.18 - 0.165, 0.14, front], [s * 0.18 + 0.165, 0.68, front + 0.012], dim(DARK, 1.7));
+                g.box([s * 0.04 - 0.008, 0.36, front + 0.012], [s * 0.04 + 0.008, 0.54, front + 0.03], STEEL);
+                g.box([s * 0.5 - 0.15, 0.76, -0.2], [s * 0.5 + 0.15, 0.79, 0.2], steel);
+                wheel(g, s * 0.385, 0.08, 0.09);
+                g.box([s * 0.3 - 0.02, 0, -0.18], [s * 0.3 + 0.02, 0.1, -0.14], DARK);
+            }
+            g.box([-0.36, 0.72, front], [0.36, 0.82, front + 0.03], steel);
+            for (const x of [-0.22, 0, 0.22]) g.box([x - 0.02, 0.75, front + 0.03], [x + 0.02, 0.79, front + 0.05], DARK);
+            // the hood, rounded over from its front to its back
+            const hood = [[0.24, 0.82], [0.235, 0.95], [0.15, 1.07], [-0.02, 1.11], [-0.2, 1.02], [-0.22, 0.78]] as const;
+            for (let k = 0; k + 1 < hood.length; k++) { const [z0, y0] = hood[k]!, [z1, y1] = hood[k + 1]!; g.fan([[-0.35, y0, z0], [0.35, y0, z0], [0.35, y1, z1], [-0.35, y1, z1]], [0, z0 - z1, y1 - y0], k < 3 ? steel : dim(steel, 0.85)); }
+            for (const s of [1, -1]) { const p = hood.map(([z, y]): V3 => [s * 0.35, y, z]); g.fan(s > 0 ? p : p.reverse(), [s, 0, 0], DARK); }
+            g.box([-0.24, 0.93, 0.27], [0.24, 0.95, 0.29], STEEL);
+            for (const s of [-1, 1]) g.box([s * 0.22 - 0.01, 0.93, 0.23], [s * 0.22 + 0.01, 0.95, 0.27], STEEL);
         }
     },
     sandbox(g) {
