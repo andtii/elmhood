@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackSide, BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
+import { type Material, BackSide, BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
 import { drawnMeanwhile } from '@elmhood/town-kit';
 import { ahead, atOnce, shaderOf, shadersAhead, shadersFor, waits } from './shadersAhead.ts';
 
@@ -263,5 +263,13 @@ describe('something plainer meanwhile', () => {
         s.compiled[0]!.ready(); await settled();
         s.wait(900); s.it.step(camera, 5);
         expect([s.frame(m).length, s.compiled.length]).toEqual([1, 1]);
+    });
+    it('makes the long one here and now where the browser cannot compile beside the page, and nothing plainer', () => {
+        const long = new MeshStandardMaterial(), plain = new MeshLambertMaterial(), m = new Mesh(geo, long), asked: Material[] = [];
+        drawnMeanwhile(long, plain);
+        const s = made(() => ({ extensions: { has: () => false }, properties: { get: () => ({}) }, compile: (o: { traverse(f: (x: Mesh) => void): void }) => { o.traverse((x) => asked.push(x.material as Material)); return new Set([long]); } }));
+        s.scene.add(m); s.frame(m);
+        s.it.step(camera, 5); s.wait(2000); s.it.step(camera, 5);
+        expect([asked, s.frame(m).length, s.used.at(-1)]).toEqual([[long], 1, long]);
     });
 });

@@ -656,6 +656,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
   mat.customProgramCacheKey = () => 'elmhood-building-facade-22';
-  drawnMeanwhile(mat, plainFacade());
+  drawnMeanwhile(mat, plainFacade(buildingUniforms));
   return mat;
 }
