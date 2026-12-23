@@ -12,6 +12,7 @@
 // A tap on one selects it; "Ta mig dit" jumps to just before its door or entrance, facing it
 // (`land`; map/landing.ts finds a clear spot there). Nothing is opened or started from the map:
 // one enters at the place, as one does walking there.
+import type { Hall } from '../hall/types.ts';
 import type { Bath } from '../swim/places.ts';
 import type { Stop } from '../boat/route.ts';
 import type { GameKind, TownPlace } from '@elmhood/protocol';
@@ -192,6 +193,10 @@ export function bathPois(baths: readonly Bath[]): Poi[] {
     return baths.map(({ id, name, decks: [j] }) => ({ id: `bath:${id}`, group: 'spel', icon: '🏊', name, what: 'Bad', x: j!.x, z: j!.z,
         land: { x: j!.x + Math.sin(j!.yaw) * 1.5, z: j!.z + Math.cos(j!.yaw) * 1.5, yaw: j!.yaw }, prio: 3, bg: '#2f7ea6', ink: '#ffffff' }));
 }
+
+/** The halls with a pool (hall/types.ts `pool`): a mark at its way in, which stands for its building; one lands there, facing in. */
+export const poolPois = (halls: readonly Hall[]): Poi[] => halls.flatMap(({ id, name, pool, out }) => (pool && out
+    ? [{ id: `pool:${id}`, group: 'spel' as const, icon: '🏊', name, what: 'Simhall', x: out.x - Math.sin(out.yaw) * 2, z: out.z - Math.cos(out.yaw) * 2, land: out, prio: 3, bg: '#2f7ea6', ink: '#ffffff' }] : []));
 
 /** The moose park (wildlife/park.ts): a mark at its glade; one lands on the path by the sign, facing in. */
 export const mooseParkPoi = (at: { x: number; z: number }, land: Poi['land']): Poi =>

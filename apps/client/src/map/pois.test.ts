@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import type { Hall } from '../hall/types.ts';
 import type { GenTile } from '@elmhood/town-kit';
 import type { TownPlace } from '@elmhood/protocol';
 import { rinkAt, type Rink } from '../skating/rink.ts';
-import { EXTRA, gamePois, hillPois, isMade, parkPois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, withRooms, type Poi } from './pois.ts';
+import { EXTRA, gamePois, hillPois, isMade, parkPois, rinkPois, layoutPois, MARK, placePois, poolPois, sightOf, STATIONS, stationPois, withRooms, type Poi } from './pois.ts';
 import { GAME_SPOTS, TABLE_DOORS, gameSpots } from '../games/spots.ts';
 import { BOARDS } from '../games/boards.ts';
 import { onHill, SLED_HILLS } from '../sledding/sled.ts';
@@ -53,8 +54,8 @@ describe('the places on the map: only those with a room one can go into', () => 
     const tiles = readdirSync(`${process.cwd()}/../../town/tiles`).filter((id) => existsSync(`${process.cwd()}/../../town/tiles/${id}/halls.ts`));
     const roomsP = Promise.all(tiles.map(async (id) => {
         const t = town(`tiles/${id}/tile.gen.json`) as GenTile;
-        const m = (await import(`../../../../town/tiles/${id}/halls.ts`)) as { halls(t: GenTile): { floor: [number, number][]; mark?: false }[] };
-        return [...withRooms(t.buildings, m.halls(t).filter((h) => h.mark !== false).map((h) => h.floor))];
+        const m = (await import(`../../../../town/tiles/${id}/halls.ts`)) as { halls(t: GenTile): Hall[] };
+        return [...withRooms(t.buildings, m.halls(t).filter((h) => h.mark !== false && !h.pool).map((h) => h.floor))];
     })).then((l) => new Set(l.flat()));
     const marks = async (f: string) => { const rooms = await roomsP; return placePois(places(f), hand, (p) => !!p.b && rooms.has(p.b)); };
 
@@ -74,6 +75,13 @@ describe('the places on the map: only those with a room one can go into', () => 
             expect(names, n).not.toContain(n);
         for (const f of ['places.gen.json', 'areas/dio/places.gen.json', 'areas/liatorp/places.gen.json'])
             for (const p of await marks(f)) expect(['Kyrka', 'Skola', 'Hotell', 'Vandrarhem', 'Bibliotek', 'Sporthall', 'Vårdcentral', 'Varuhus'], `${f} ${p.name}`).not.toContain(p.what);
+    });
+    it('a hall with a pool has a mark of its own, at its door, facing in', () => {
+        const pool = { x: 0, z: 0, yaw: 0, len: 25, wid: 12.5, y: 0, depth: [1.3, 3] as [number, number], lanes: 5 }, hall: Hall = { id: 'bad', name: 'Badet', floor: [], floorY: 0, ceilingY: 5, boards: [], doors: [], out: { x: 10, z: 4, yaw: Math.PI / 2 } };
+        expect(poolPois([hall])).toEqual([]);
+        const [p] = poolPois([{ ...hall, pool }]);
+        expect([p!.name, p!.what, p!.land]).toEqual(['Badet', 'Simhall', hall.out]);
+        expect([p!.x, p!.z]).toEqual([expect.closeTo(8), expect.closeTo(4)]);
     });
     it('a place comes on the map by itself once its building has a hall: nothing to list', () => {
         const all = places('places.gen.json'), sight = all.find((p) => sightOf(p) && p.b && hand(p.tile, p.b) && p.kind === 'church')!;
