@@ -12,6 +12,7 @@ import { lane } from './lane.ts';
 import type { table } from './view.ts';
 import { dress, lookOf, type Dressed, type Look } from './look.ts';
 import { playing, type Playing } from './tempo.ts';
+import { ANSWER, heard } from './heard.ts';
 import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -155,8 +156,8 @@ export const Minigolf = component((ctx) => {
     // a round: the server's card (a game at a board) says whose turn, which hole and where each
     // ball lies; a putt rolls on every player's screen from the same lie, aim, speed and clock
     let putted: Playing | null = null, shotMine = false, shotBy = -1, shotHole = -1, seenShot = '';
-    /** where the last putt stopped, shown until the card moves on (its `v` then) */
-    let rest: { x: number; y: number; s: number; v: number } | null = null;
+    /** where the last putt stopped, shown until the card moves on (its `v` then), or no answer comes: the server didn't take it */
+    let rest: { x: number; y: number; s: number; v: number; until: number } | null = null;
     /** how far the hole's clock is behind everybody's (s): a putt played back slowly, or another's that came late */
     let lag = 0;
     const holeClock = () => (clockNow() - lag + 86400) % 86400;
@@ -245,7 +246,7 @@ export const Minigolf = component((ctx) => {
         }
         else if (n + 1 > MOST && shotBy === play.myId) note(`${MOST} slag: bollen plockas upp`, 2.4);
         // shown where it stopped until the card says so: by whoever putted, or while the card still has the putt rolling
-        rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, s: s.s, v: c?.v ?? -1 };
+        rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, s: s.s, v: c?.v ?? -1, until: performance.now() + ANSWER };
         putted = null; shotMine = false;
     };
     // the summer course: its own picture over the town's, which isn't drawn meanwhile
@@ -367,21 +368,21 @@ export const Minigolf = component((ctx) => {
         if (meP) { const s = meP.strokes; if (s.length !== mini.strokes.length || s.some((n, i) => n !== mini.strokes[i])) mini.strokes = [...s]; }
         const turnName = c.turn === play.myId ? '' : nameIn(c, c.turn);
         if (mini.turnName !== turnName) mini.turnName = turnName;
-        // another player's putt: roll it here too
+        // another player's putt: roll it here too; and mine, when its end never got to the server
         if (c.shot) {
-            const key = `${c.game}:${c.shot.id}:${c.shot.at}`;
-            if (key !== seenShot) {
-                seenShot = key;
-                if (!(c.shot.id === play.myId && shotMine)) {
+            const news = heard(c.game, c.shot, play.myId, shotMine, seenShot);
+            if (news.key !== seenShot) {
+                seenShot = news.key;
+                if (news.roll) {
                     roll(c.hole, putting(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t, c.shot.s ?? 0), now - Math.max(0, serverNow() - c.shot.at));
-                    shotMine = false;
+                    shotMine = news.mine;
                     mini.rolling = true;
                     sounds.putt(c.shot.v / V_MAX);
                     shotBy = c.shot.id; shotHole = c.hole; rest = null;
                 }
             }
         }
-        if (rest && rest.v !== c.v && !c.shot) rest = null;
+        if (rest && !c.shot && (rest.v !== c.v || now > rest.until)) rest = null;
         // the ball: rolling along its putt, or lying where the one whose turn it is left it
         const active = k === c.hole ? c.players.find((p) => p.id === c.turn) ?? null : null;
         let at: Sample | null = null, s = 0, since = 0, who = active?.id ?? -1, ht = t;
