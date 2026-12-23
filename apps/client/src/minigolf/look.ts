@@ -33,9 +33,9 @@ export type Now = {
  *  `follow`: it goes along with the ball, `eye` from it (right, ahead, up in the hole's frame). `tilt`: the picture leans so many degrees to the
  *  right (below 0: to the left), 12 at most. */
 export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean; tilt?: number };
-/** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, or nothing (its look
- *  draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
-export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'none';
+/** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, that
+ *  track with a floor of coloured glass between its edges (the ball is seen from below and behind too), or nothing (its look draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
+export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'glassTrack' | 'none';
 
 export type Look = {
     colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
@@ -312,6 +312,10 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             } else if (s.as === 'gutter') add(swept(w, half(9), 0.05, true, true), colour);
             else if (s.as === 'slide') { panes.parts.push(painted(swept(w, bowl(7), 0.07, false, true), clearGlass)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.009, 4, x, 0.026), 0.07, true, true), colour); }
             else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
+            else if (s.as === 'glassTrack') {
+                panes.parts.push(painted(swept(w, [[-0.066, -BALL_R], [0.066, -BALL_R], [0.066, -BALL_R - 0.01], [-0.066, -BALL_R - 0.01]], 0.05, true), colour));
+                for (const edge of [[-0.085, -0.07, -0.064], [0.07, 0.085, 0.085]]) add(swept(w, [[edge[0]!, 0], [edge[1]!, 0], [edge[2]!, -BALL_R - 0.012], [edge[0]! < 0 ? -0.085 : 0.064, -BALL_R - 0.012]], 0.05, true), colour);
+            }
             else {
                 rails(w, { colour, colour2 });
             }
