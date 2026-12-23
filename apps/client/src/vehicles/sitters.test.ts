@@ -21,17 +21,19 @@ describe('who sits in a bus', () => {
     it('changes at the stop: off first, then on one by one, and nobody after the doors have shut', () => {
         for (let bus = 0; bus < 20; bus++) for (let leg = 0; leg < 8; leg++) {
             const seed = bus / 20, before = key(whoSits(seats, seed, drives(leg))), after = key(whoSits(seats, seed, drives(leg + 1)));
-            const early = key(whoSits(seats, seed, drives(leg, { stay: 0 })));
-            expect(early).toEqual(before.filter((k) => after.includes(k)));
-            let was = early.length;
-            for (let stay = 0; stay <= 1; stay += 0.05) { const l = key(whoSits(seats, seed, drives(leg, { stay }))); expect(l.length).toBeGreaterThanOrEqual(was); was = l.length; }
+            const mid = key(whoSits(seats, seed, drives(leg, { stay: 0.3 })));
+            expect(mid).toEqual(before.filter((k) => after.includes(k)));
+            let was = before.length;
+            for (let stay = 0; stay < 0.3; stay += 0.03) { const l = key(whoSits(seats, seed, drives(leg, { stay }))); expect(l.length).toBeLessThanOrEqual(was); was = l.length; for (const k of l) expect(before).toContain(k); }
+            was = mid.length;
+            for (let stay = 0.3; stay <= 1; stay += 0.05) { const l = key(whoSits(seats, seed, drives(leg, { stay }))); expect(l.length).toBeGreaterThanOrEqual(was); was = l.length; }
             expect(key(whoSits(seats, seed, drives(leg, { stay: 1 })))).toEqual(after);
         }
     });
     it('is nobody before the first stop and after the last', () => {
         expect(whoSits(seats, 0.4, drives(0, { starts: true }))).toEqual([]);
         expect(whoSits(seats, 0.4, drives(0, { starts: true, stay: 1 }))).toEqual(whoSits(seats, 0.4, drives(1)));
-        expect(whoSits(seats, 0.4, drives(9, { ends: true, stay: 0 }))).toEqual([]);
+        expect(whoSits(seats, 0.4, drives(9, { ends: true, stay: 0.3 }))).toEqual([]);
         expect(onSeat(0.4, 3, 5)).toBe(onSeat(0.4, 3, 5));
     });
 });

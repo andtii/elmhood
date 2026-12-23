@@ -2,9 +2,10 @@
 // (docs/design/townsfolk.md, "The bus"). Everything follows from the timetable, the date and the place, so every
 // client has the same people at the same stop. Pure, tested; busFolk.ts
 // asks for these near the player.
-import { hashString, swedishDay, townTime } from '@elmhood/protocol';
+import { hashString, swedishDay } from '@elmhood/protocol';
 import { delayAt, leadsOn, onSet, pointAt, prevDate, runKey, schedOf, serviceBase, tripsOn, MIN_DWELL, type Live, type Point, type Prepared } from '@elmhood/buses';
-import type { Net } from '@elmhood/walk';
+import type { Net, Place } from '@elmhood/walk';
+import { LOOKS } from './looks.ts';
 import { rng } from '../world/nature/rand.ts';
 import { pickNear, walk, type Person, type Walk } from './plan.ts';
 
@@ -18,27 +19,16 @@ const MIN = 60_000;
 const EARLY = 6 * MIN, REACH = 420;
 /** Calls are looked for so far ahead: the longest walk there and the longest wait (ms). */
 export const AHEAD = 15 * MIN;
-/** At most so many get on, or off, at a stop: they are through the door before it shuts. */
-export const MOST = 5;
+/** At most so many get on, or off, at a stop: they are through the door before it shuts; more where the bus stands long, at the ends of its way. */
+export const MOST = 5, AT_ENDS = 12;
+/** For how many of `n` passengers there is time to get on or off at a call. */
+export function inTime(p: Prepared, c: Call, n: number): number {
+    const sc = schedOf(p, c.trip);
+    // a short stop between the towns: two at most are through the door
+    return Math.min(n, c.first || c.last ? AT_ENDS : sc.dep[c.k]! - sc.arr[c.k]! < MIN_DWELL - 1 ? 2 : MOST);
+}
 /** From the middle of the bus's way: the row they wait in, and the next one behind it (m); how far back from the front door they stand. */
 const ROWS = [2.75, 3.6] as const, BACK = 4.6;
-
-/** How full the buses are at this hour of a weekday (0..1); at weekends a third. */
-export function busy(ms: number): number {
-    const { day, min } = townTime(ms), h = min / 60;
-    const f = h < 5.5 || h > 23 ? 0 : h < 6.5 ? 0.5 : h < 8.5 ? 1 : h < 13 ? 0.45 : h < 17.5 ? 0.9 : h < 20 ? 0.45 : 0.25;
-    return day > 4 ? f / 3 : f;
-}
-
-/** How many wait at a call, or get off there: more where more buses go, most at the station. */
-export function howMany(p: Prepared, c: Call, off: boolean): number {
-    const s = p.tt.stops[schedOf(p, c.trip).stop[c.k]!]!, r = rng(hashString(`${off ? 'off' : 'on'}:${c.id}`));
-    const pull = 0.35 + Math.min(1.1, s.deps / 40) + (/station/i.test(s.name) ? 1.6 : 0);
-    const n = Math.min(MOST, Math.floor(busy(c.due) * pull * (0.5 + r()) + r()));
-    // a short stop between the towns: two at most are through the door in time
-    const sc = schedOf(p, c.trip);
-    return !c.first && !c.last && sc.dep[c.k]! - sc.arr[c.k]! < MIN_DWELL - 1 ? Math.min(2, n) : n;
-}
 
 const at: Point = { x: 0, z: 0, dx: 0, dz: -1 };
 /** The calls within `view` m of (x, z) whose bus hasn't gone yet and is due within AHEAD. */
@@ -85,7 +75,7 @@ export type Stand = (x: number, z: number) => number | null;
 export function waitSpots(c: Pick<Call, 'id' | 'x' | 'z' | 'dx' | 'dz'>, n: number, stand: Stand): { x: number; y: number; z: number; yaw: number }[] {
     const out: { x: number; y: number; z: number; yaw: number }[] = [], r = rng(hashString(`spot:${c.id}`));
     const rx = -c.dz, rz = c.dx, road = Math.atan2(rx, rz);   // to the right of the bus's way; facing the road
-    for (let j = 0; j < 14 && out.length < n; j++) {
+    for (let j = 0; j < 26 && out.length < n; j++) {
         const back = 0.4 + ((j >> 1) / 6) * BACK + r() * 0.35, side = ROWS[j & 1]! + r() * 0.3, turn = (r() - 0.5) * 1.1;
         const x = c.x - c.dx * back + rx * side, z = c.z - c.dz * back + rz * side;
         if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 0.75)) continue;
@@ -96,6 +86,8 @@ export function waitSpots(c: Pick<Call, 'id' | 'x' | 'z' | 'dx' | 'dz'>, n: numb
 }
 
 const MOVE = 1.35;
+/** Somebody who lives at `home` today, and looks like number `who` of a bus's passengers (buses/passengers.ts), if they are one. */
+const as = (p: Person, home: Place, who: number | undefined): Person => ({ ...p, home, look: who === undefined ? p.look : who % LOOKS });
 type Who = (id: number) => Person | null;
 /** A grown resident for a draw, or null. */
 function someone(person: Who, people: number, r: () => number): Person | null {
@@ -103,15 +95,15 @@ function someone(person: Who, people: number, r: () => number): Person | null {
     return null;
 }
 
-/** Those who come to take the bus at call `c`: from a door near the stop's vertex `v`, to wait each on their spot. `shift`: from the buses' clock to the townsfolk's (ms). */
-export function comers(net: Net, person: Who, people: number, c: Call, v: number, spots: ReturnType<typeof waitSpots>, shift: number): Walk[] {
+/** Those who come to take the bus at call `c`: from a door near the stop's vertex `v`, to wait each on their spot. `looks`: which of the bus's passengers they are. `shift`: from the buses' clock to the townsfolk's (ms). */
+export function comers(net: Net, person: Who, people: number, c: Call, v: number, spots: ReturnType<typeof waitSpots>, shift: number, looks: readonly number[] = []): Walk[] {
     const doors = net.places.filter((p) => p.k !== 'bench' && Math.hypot(net.x[p.v]! - net.x[v]!, net.z[p.v]! - net.z[v]!) > 20), out: Walk[] = [];
     spots.forEach((s, i) => {
         const r = rng(hashString(`on:${c.id}:${i}`)), p = someone(person, people, r), from = pickNear(net, doors, v, r, REACH);
         if (!p || !from) return;
         const span = Math.hypot(net.x[from.v]! - net.x[v]!, net.z[from.v]! - net.z[v]!), there = c.due - (1 + r() * (EARLY / MIN - 1)) * MIN;
         out.push(walk({
-            id: `b${c.id}.${i}`, p: { ...p, home: from }, from: from.v, to: from.v, via: [v], day: 0, must: true, speed: p.speed, hurry: 1,
+            id: `b${c.id}.${i}`, p: as(p, from, looks[i]), from: from.v, to: from.v, via: [v], day: 0, must: true, speed: p.speed, hurry: 1,
             start: there - ((span * MOVE) / p.speed) * 1000 + shift, until: c.due + 75 * MIN + shift, back: 0, stand: { x: s.x, z: s.z, yaw: s.yaw, y: s.y },
             bus: { key: c.key, base: c.base, k: c.k, i, off: false, there: there + shift }, span: span * 2, near: 0,
         }));
@@ -123,13 +115,13 @@ export function comers(net: Net, person: Who, people: number, c: Call, v: number
 export const TURN = (i: number) => 2 + i * 1.25;
 
 /** Those who get off at call `c` by the door at `door` (the floor's height there): home, or where they are going. `came`: when the bus came (ms, the townsfolk's clock). */
-export function leavers(net: Net, person: Who, people: number, c: Call, v: number, n: number, door: { x: number; y: number; z: number }, came: number): Walk[] {
+export function leavers(net: Net, person: Who, people: number, c: Call, v: number, n: number, door: { x: number; y: number; z: number }, came: number, looks: readonly number[] = []): Walk[] {
     const doors = net.places.filter((p) => p.k !== 'bench' && Math.hypot(net.x[p.v]! - net.x[v]!, net.z[p.v]! - net.z[v]!) > 20), out: Walk[] = [];
     for (let i = 0; i < n; i++) {
         const r = rng(hashString(`off:${c.id}:${i}`)), p = someone(person, people, r), to = pickNear(net, doors, v, r, REACH);
         if (!p || !to) continue;
         out.push(walk({
-            id: `o${c.id}.${i}`, p: { ...p, home: to }, from: v, to: to.v, day: 0, must: true, speed: p.speed, hurry: 1, start: came + TURN(i) * 1000,
+            id: `o${c.id}.${i}`, p: as(p, to, looks[i]), from: v, to: to.v, day: 0, must: true, speed: p.speed, hurry: 1, start: came + TURN(i) * 1000,
             stand: { x: door.x, z: door.z, yaw: 0, y: door.y }, bus: { key: c.key, base: c.base, k: c.k, i, off: true, there: came }, span: Math.hypot(net.x[to.v]! - net.x[v]!, net.z[to.v]! - net.z[v]!), near: 0,
         }));
     }
