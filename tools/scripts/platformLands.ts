@@ -5,6 +5,7 @@ import region from '../../town/region.json' with { type: 'json' };
 import { HALLANDSBRON, deckPoint } from '../../packages/protocol/src/bridge.ts';
 import { parseTileId, tileBounds, tileId } from '../../packages/protocol/src/grid.ts';
 import { platformThings, type Platform, type PlatformThings } from '../../apps/client/src/world/platformThings.ts';
+import { getCatenary } from '../../apps/client/src/world/rail/catenary.ts';
 import type { RailData } from '../../apps/client/src/world/rail/railData.ts';
 import { lineDist } from '../../packages/protocol/src/segment.ts';
 import { areaKey, townOfTile } from '../../apps/client/src/world/stream/towns.ts';
@@ -29,8 +30,9 @@ export function platformLands(root: string): Record<string, PlatformThings> {
         if (!data) continue;
         const tracks = data.edges.map((e) => ({ n: e.track, line: e.pts.map(([x, , z]): XZ => [x, z]) }));
         const columns = key ? [] : HALLANDSBRON.bents.flatMap((x) => HALLANDSBRON.columns.map((u) => { const [cx, cz] = deckPoint(HALLANDSBRON, x, u); return { x: cx, z: cz, r: 1.1 }; }));
+        const masts = getCatenary(data).masts.map(({ x, z }) => ({ x, z, r: 0.9 }));
         const ours = (x: number, z: number) => key !== '' || BY_HAND.every((t) => { const { tx, ty } = parseTileId(t), b = tileBounds(tx, ty); return x < b.minX - OFF || x > b.maxX + OFF || z < b.minZ - OFF || z > b.maxZ + OFF; });
-        const all = platformThings({ id, station: region.towns.find((t) => areaKey(t.name) === key)?.name ?? 'Älmhult', pieces, ours, keep: columns, track: (x, z) => { const e = tracks.map((o) => ({ n: o.n, d: lineDist(o.line, x, z) })).sort((p, q) => p.d - q.d)[0]!; return e.d < EDGE ? e : null; } });
+        const all = platformThings({ id, station: region.towns.find((t) => areaKey(t.name) === key)?.name ?? 'Älmhult', pieces, ours, keep: [...columns, ...masts], track: (x, z) => { const e = tracks.map((o) => ({ n: o.n, d: lineDist(o.line, x, z) })).sort((p, q) => p.d - q.d)[0]!; return e.d < EDGE ? e : null; } });
         const of = ([x, z]: XZ) => (out[tileId(Math.floor(x / 250), Math.floor(-z / 250))] ??= { props: [], things: [], signs: [] });
         for (const p of all.props) of(p.p).props.push(p);
         for (const t of all.things) of(t.p).things.push(t);

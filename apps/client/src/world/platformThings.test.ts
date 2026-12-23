@@ -10,7 +10,7 @@ import { CLEAR, layOf, platformThings, turns } from './platformThings.ts';
 import { SurfaceBuilder } from './ground/builder.ts';
 import { buildPlatforms } from './ground/platforms.ts';
 import { surfaceTops } from './ground/tops.ts';
-import { getCatenary } from './rail/trackMesh.ts';
+import { getCatenary } from './rail/catenary.ts';
 import type { RailData } from './rail/railData.ts';
 
 const ROOT = resolve(process.cwd(), '../..'), lands = platformLands(ROOT);

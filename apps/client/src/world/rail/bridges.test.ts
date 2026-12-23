@@ -12,7 +12,7 @@ import type { FarRoad } from '../light/roads.ts';
 import { sampleGrid } from '../terrain.ts';
 import { buildRailBridges, decksOf, trackFloor } from './bridges.ts';
 import type { RailData } from './railData.ts';
-import { getCatenary } from './trackMesh.ts';
+import { getCatenary } from './catenary.ts';
 
 const root = resolve(process.cwd(), '../..'), read = (f: string) => JSON.parse(readFileSync(resolve(root, f), 'utf8'));
 const tileFile = (id: string) => resolve(root, 'town/tiles', id, 'tile.gen.json');
