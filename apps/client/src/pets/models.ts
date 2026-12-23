@@ -17,6 +17,8 @@ export type PetModel = {
     body: BufferGeometry; head: BufferGeometry; leg: BufferGeometry; tail: BufferGeometry | null;
     size: number;
     neck: V3; root: V3;
+    /** where its breath comes out (world/breath.ts), once somebody has asked */
+    muzzle?: { y: number; z: number; big: number };
     /** where a leg hangs from (left fore; the others mirrored) */
     at: { x: number; y: number; z: number };
     /** it lies down on folded legs instead of sitting up */
