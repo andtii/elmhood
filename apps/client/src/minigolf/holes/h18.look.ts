@@ -10,7 +10,7 @@ const tile = '#b84634', red = '#ee5436', pine = '#11746d', water = '#34c7db', li
 export default look({
     colours: { felt: '#9a9187', wall: '#34445d', top: '#edd2a6', flag: '#ff593b', sign: '#173a53', accent: gold, sky: '#373865' },
     decks: { town: { sand: '#a8998a' }, roof: { felt: '#4f8ba5', top: ivory } },
-    teeLift: [2.05, 1.96], smooth: true, stay: 5.3,
+    teeLift: [2.1, 2.09], smooth: true, stay: 5.3,
     rides: { gun: { as: 'none' }, west: { as: 'none' }, east: { as: 'none' }, hay: { as: 'none' },
         tower: { as: 'gutter', colour: water, colour2: gold } },
     cuts: [
@@ -19,9 +19,9 @@ export default look({
         { on: 'tower', snap: true, eye: [-1.34, 6.43, 2.45], at: [-1.12, 6.72, 0.35], for: 1.7 },
         { on: 'street', eye: [-0.62, 1.18, 3.77], at: [-0.28, 3.88, 0.29], for: 1.98 },
         { on: 'cup', eye: [0, 3.86, 1.61], at: [0, 6.16, 0.02], for: 0.92 },
-        { on: 'cup', after: 0.92, eye: [-0.56, 3.52, 1.94], at: [-1.57, 5.47, 0.24], for: 1.4 },
-        { on: 'cup', after: 2.32, eye: [0.03, 2.25, 1.94], at: [1.31, 4.24, 0.62], for: 1.4 },
-        { on: 'cup', after: 3.72, eye: [0, 0.45, 2.07], at: [0, 5.36, 0.35], for: 1.7 },
+        { on: 'cup', after: 0.92, eye: [-1.28, 2.93, 1.47], at: [-1.55, 5.19, 0.415], for: 1.4 },
+        { on: 'cup', after: 2.32, eye: [0.57, 2.11, 2.29], at: [1.115, 4.14, 0.72], for: 1.4 },
+        { on: 'cup', after: 3.72, eye: [0, 0.63, 2.23], at: [0, 5.31, 0.52], for: 1.7 },
     ],
     slow: [{ on: 'gun:end', for: 1.15, rate: 0.66 }],
     build(k) {
@@ -115,8 +115,8 @@ function yard(k: Kit) {
         }
     }
     // A round emplacement outside the yard, and a pyramid of spare shot.
-    m.add(new T.CylinderGeometry(0.437, 0.51, 0.605, 16), navy, at(1.504, 1.781, 0.202));
-    m.add(new T.CylinderGeometry(0.46, 0.46, 0.045, 16), gold, at(1.504, 1.781, 0.515));
+    m.add(new T.CylinderGeometry(0.437, 0.51, 0.605, 16), navy, at(1.48, 1.89, 0.202));
+    m.add(new T.CylinderGeometry(0.46, 0.46, 0.045, 16), gold, at(1.48, 1.89, 0.515));
     m.block(iron, at(1.58, 1.076, 0.203), [0.546, 0.601, 0.55]);
     m.block(ink, at(1.58, 1.076, 0.522), [0.573, 0.046, 0.568]);
     for (let l = 0; l < 3; l++) for (let i = 0; i < 3 - l; i++) for (let j = 0; j < Math.min(2, 3 - l); j++)
@@ -255,7 +255,7 @@ function gunner(k: Kit) {
             b.add(new T.CircleGeometry(0.067, 14), water, [s * 0.085, 0.673, 0.21]);
             b.block(ivory, [s * 0.085 - 0.017, 0.69, 0.214], [0.018, 0.055, 0.008], [0, 0, -0.55]);
         }
-    }, k.at(1.305, 2.045, 0.541));
+    }, k.at(1.213, 2.13, 0.541));
     const arms = [-1, 1].map((s) => k.part((b) => {
         b.oval(coat, [0, 0.103, 0], [0.053, 0.136, 0.055], undefined, 1);
         b.add(new T.CylinderGeometry(0.064, 0.067, 0.044, 10), ivory, [0, 0.195, 0]);
@@ -312,11 +312,8 @@ function square(k: Kit) {
             b.block(i % 2 ? lit : gold, [-0.074, 0.139 * Math.cos(a), 0.139 * Math.sin(a)], [0.012, 0.119, 0.012], [a, 0, 0.5]);
         }
     }, at(2.093, 5.69, 0.39));
-    const cap = k.part((b) => {
-        b.add(new T.ConeGeometry(0.107, 0.108, 12), red, [0, 0, 0]);
-        b.oval(gold, [0, 0.067, 0], [0.036, 0.036, 0.036]);
-        b.block(ink, [0.098, 0.066, 0], [0.11, 0.018, 0.016]);
-    }, at(-1.277, 6.579, 0.936));
+    m.add(new T.ConeGeometry(0.107, 0.108, 12), red, at(-1.277, 6.579, 0.936));
+    m.oval(gold, at(-1.277, 6.579, 1.003), [0.036, 0.036, 0.036]);
     m.stick(ink, at(-1.277, 6.579, 0.666), at(-1.277, 6.579, 0.967), 0.04);
     m.add(new T.CylinderGeometry(0.288, 0.294, 0.62, 16), '#527e99', at(-1.12, 6.72, 0.316));
     for (const h of [0.094, 0.466, 0.603]) m.add(new T.CylinderGeometry(0.305, 0.305, 0.035, 16), ivory, at(-1.12, 6.72, h));
@@ -325,7 +322,6 @@ function square(k: Kit) {
         m.block(lit, at(-1.12 + 0.295 * Math.sin(a), 6.72 - 0.295 * Math.cos(a), 0.531), [0.073, 0.078, 0.014], [0, a, 0]);
     }
     k.each((n) => {
-        cap.rotation.y = n.calm ? 0 : sat(n.on('gun:end')) * tau;
         const t = sat(n.on('hay') * 1.53);
         bale.position.y = 0.39 + (n.calm ? 0 : 0.199 * Math.sin(Math.PI * t));
         bale.rotation.z = t * Math.PI * 2;
@@ -405,7 +401,7 @@ function town(k: Kit, home: () => number) {
         [-1.48, 6.14, 0.28], [0.68, 6.89, 0.39], [-0.51, 6.98, 0.281], [-1.37, 1.99, 0.216],
     ], '#ffbb52', 'town');
     k.glow.oval(lit, at(-1.936, 3.174, 0.975), [0.075, 0.098, 0.075]);
-    for (const [px, py] of [[-1.947, 6.55], [0.519, 7.437], [1.982, 6.442]] as const) {
+    for (const [px, py] of [[-1.749, 6.826], [0.519, 7.437], [1.982, 6.442]] as const) {
         m.stick(ink, at(px, py, -0.03), at(px, py, 0.51), 0.019);
         k.glow.oval(lit, at(px, py, 0.51), [0.071, 0.094, 0.071]);
         m.add(new T.ConeGeometry(0.103, 0.078, 8), navy, at(px, py, 0.614));
@@ -424,7 +420,7 @@ function town(k: Kit, home: () => number) {
             tint.needsUpdate = true;
             state = wave;
         }
-        lights.material.opacity = 0.09 + 0.79 * sat(t) + 0.23 * sat(1 - Math.hypot(n.ball.x + 1.55, n.ball.y - 3.18));
+        lights.material.opacity = 0.05 + 0.52 * sat(t) + 0.23 * sat(1 - Math.hypot(n.ball.x + 1.55, n.ball.y - 3.18));
         door.rotation.y = n.calm ? 0 : -0.94 * sat(1.48 - 2 * Math.hypot(n.ball.x + 0.12, n.ball.y - 4.63));
     });
     railway(k, home);
@@ -457,10 +453,10 @@ function railway(k: Kit, home: () => number) {
         b.block(ink, [0, 0.038, 0], [0.119, 0.031, 0.257]);
         b.add(new T.CylinderGeometry(0.051, 0.051, 0.147, 8), pine, [0, 0.098, 0.039], undefined, [Math.PI / 2, 0, 0]);
         b.block(red, [0, 0.113, -0.079], [0.122, 0.124, 0.089]);
-        b.block(lit, [0, 0.129, -0.08], [0.126, 0.052, 0.052]);
+        glow.block(lit, [0, 0.129, -0.08], [0.126, 0.052, 0.052]);
         b.block(ink, [0, 0.182, -0.079], [0.141, 0.019, 0.119]);
         b.add(new T.CylinderGeometry(0.035, 0.021, 0.06, 7), ink, [0, 0.16, 0.068]);
-        glow.oval(lit, [0, 0.1, 0.119], [0.038, 0.038, 0.01]);
+        glow.oval(lit, [0, 0.1, 0.136], [0.038, 0.038, 0.01]);
         for (const z of [-0.078, 0.077]) b.add(new T.CylinderGeometry(0.031, 0.031, 0.125, 8), red, [0, 0.037, z], undefined, [0, 0, Math.PI / 2]);
     });
     const bar = k.part((b) => {
@@ -468,11 +464,11 @@ function railway(k: Kit, home: () => number) {
         for (let j = 0; j < 6; j++) b.block(j % 2 ? ivory : red, [0, 0.038 + j * 0.069, 0], [0.038, 0.069, 0.039]);
     }, k.at(1.425, 4.616, 0.334));
     k.each((n) => {
-        const t = n.since - home(), s = sat((t - 1.21) / 3.78);
-        const q = run(n.calm && s < 1 ? 0 : s);
+        const t = n.since - home(), s = sat((t - 1.21) / 2.91) + 0.126 * sat((t - 4.12) / 0.96);
+        const q = run(n.calm ? 0 : s % 1);
         engine.position.set(...q.at);
         engine.rotation.y = Math.atan2(q.way[0], q.way[2]);
-        bar.rotation.z = t > 1 && t < 2 ? 1.38 : n.calm ? 0 : 0.13 * sat(1 - Math.abs(n.ball.y - 4.86) * 4) * Math.sin(n.t * 37);
+        bar.rotation.z = (t > 1 && t < 2) || t > 4.21 ? 1.38 : n.calm ? 0 : 0.13 * sat(1 - Math.abs(n.ball.y - 4.86) * 4) * Math.sin(n.t * 37);
     });
 }
 
@@ -534,14 +530,20 @@ function finale(k: Kit, home: () => number) {
     rabbit.scale.setScalar(1.35);
     cake.scale.setScalar(1.18);
     k.when('cup', () => {
-        k.sound.tone(741, 0.42, 0.12, 'triangle', 3.65, 1.06);
-        k.sound.hiss(0.34, 0.1, 3890, 3, 3.65);
+        k.sound.tone(741, 0.42, 0.12, 'triangle', 4.1, 1.06);
+        k.sound.hiss(0.34, 0.1, 3890, 3, 4.1);
         [392, 494, 587, 659, 784, 988, 1175].forEach((hz, i) => {
             k.sound.tone(hz, i === 6 ? 0.6 : 0.176, 0.12, 'sine', 1.05 + i * 0.529);
         });
     });
     k.each((n) => {
         const t = n.since - home(), flip = sat((t - 2.56) / 0.93);
+        // Each close view has its own pool of warm lamplight.
+        if (t >= 0.94 && t < 3.88) {
+            const left = t < 2.35, u = left ? t - 0.94 : t - 2.35;
+            const beam = sat(u * 5) * sat((1.41 - u) * 4);
+            k.fx.flash(left ? at(-1.46, 4.84, 0.965) : at(1.35, 3.76, 1.22), '#ffdfac', 0.52 * beam, 1);
+        }
         mill.rotation.z = 0.58 + (n.calm ? 0 : sat((t - 1.04) / 1.68) * 2 * tau);
         cake.position.y = 0.692 + Math.sin(flip * Math.PI) * (n.calm ? 0.11 : 0.53);
         cake.rotation.x = n.calm ? 0 : flip * tau;
