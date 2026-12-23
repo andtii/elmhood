@@ -11,6 +11,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, Texture, Vector3, LinearFilter, SRGBColorSpace, type Material } from 'three';
 import { useTimedFrame } from '../../meter/timing.ts';
+import { farLight } from '../../sky/materials.ts';
 import { me } from '../../state.ts';
 import { heightAt } from '../terrain.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
@@ -58,15 +59,19 @@ export function parseBlockId(id: string) {
     return { bx: Number(m[1]), by: Number(m[2]) };
 }
 
-/** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex). */
+/** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex), and lights what is left by the sky too. */
 function hiding(mat: Material, hide: { value: Int32Array }) {
     mat.onBeforeCompile = (s) => {
         s.uniforms.uHide = hide;
+        s.uniforms.uFarLight = farLight;
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\nattribute float cell;\nuniform int uHide[${HIDE_WORDS}];`)
             .replace('#include <project_vertex>', '#include <project_vertex>\n{ int c = int(cell + 0.5); if (((uHide[c >> 5] >> (c & 31)) & 1) == 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } }');
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform vec3 uFarLight;')
+            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uFarLight;');
     };
-    mat.customProgramCacheKey = () => 'block-hide';
+    mat.customProgramCacheKey = () => 'block-hide-2';
 }
 
 function geometryOf(m: MidMesh): BufferGeometry {

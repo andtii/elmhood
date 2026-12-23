@@ -12,5 +12,8 @@ export const seasonLook = { value: new Vector4(1, 0, 0, 0) };
 export const windSway = { value: new Vector2() };
 /** Light on plants' shaded side: 1 at noon (world/nature/materials.ts). */
 export const plantLight = { value: new Color(1, 1, 1) };
+/** The sky's light on the land far off (world/mid/BlockLayer.tsx), whose material takes none by itself: without it whatever
+ *  is turned from the sun there is black. */
+export const farLight = { value: new Color(0, 0, 0) };
 /** Light on the flat-shaded figures, cars and buses: 1 at noon (kuller/material.ts). */
 export const figureLight = { value: new Color(1, 1, 1) };
