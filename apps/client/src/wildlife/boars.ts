@@ -6,6 +6,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
 import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
+import { ringArea } from '../../../../packages/town-kit/src/facade.ts';
 
 /** Green areas boar root in. */
 const GREEN = new Set(['grass', 'park', 'village_green', 'meadow', 'recreation_ground']);
@@ -13,18 +14,13 @@ const MIN_AREA = 1500;    // m²: smaller lawns are someone's garden
 const STEP = 7;           // metres between candidate spots inside a green area
 const OPTS: HerdOpts = { clear: 4, spread: [1.2, 2], jitter: [0, 2.5], tries: 4, period: [55, 50] };
 
-function ringArea(ring: XZ[]) {
-    let a = 0;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += (ring[j][0] + ring[i][0]) * (ring[j][1] - ring[i][1]);
-    return Math.abs(a / 2);
-}
 
 /** Candidate spots on a grid inside the tile's larger green areas (and by its park trees); another
  *  species may ask for other kinds of area, larger ones and no park trees (the moose: fields). */
 export function greenSpots(t: GenTile, kinds: ReadonlySet<string> = GREEN, minArea = MIN_AREA, parkTrees = true, step = STEP): XZ[] {
     const out: XZ[] = [];
     for (const a of t.areas) {
-        if (!kinds.has(a.kind) || ringArea(a.ring) < minArea) continue;
+        if (!kinds.has(a.kind) || Math.abs(ringArea(a.ring)) < minArea) continue;
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
         // grid aligned to the world, so a lawn split across tiles gets the same points
