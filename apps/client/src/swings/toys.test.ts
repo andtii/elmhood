@@ -52,7 +52,7 @@ describe('what one can play on', () => {
         expect(top).toBeCloseTo(11.3, 1);
         expect(time).toBeGreaterThan(2.5);
         const mid = [t.x + Math.cos(t.angle), t.z + Math.sin(t.angle)] as const;
-        expect(slideLean(t, ...mid)).toBeLessThan(-0.3);
+        expect(slideLean(t, ...mid)).toBeLessThan(-0.15);
     });
 });
 

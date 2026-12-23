@@ -96,15 +96,17 @@ export class Slide {
             this.u = Math.min(way[way.length - 1]![0], this.u + this.v * Math.cos(down) * dt);
         }
         const s = slideAt(this.u);
-        this.lean += ((this.slides ? -s.down : 0) - this.lean) * Math.min(1, dt * 9);
+        this.lean += ((this.slides ? -s.down * LEAN : 0) - this.lean) * Math.min(1, dt * 9);
         return put(this.u + Math.sin(this.lean) * SIT_TOP, s.y - Math.cos(this.lean) * SIT_TOP, this.lean);
     }
 }
 /** The climb, and a look down before one goes (s). */
 const CLIMB = 1.5, LOOK = 0.45;
+/** How much of the slide's slope one leans with: the rest one leans back. */
+const LEAN = 0.5;
 
 /** How somebody seen at (x, z) on a slide leans. */
 export function slideLean(t: Toy, x: number, z: number): number {
     const u = (x - t.x) * Math.cos(t.angle) + (z - t.z) * Math.sin(t.angle);
-    return u < way[0]![0] - 0.05 ? 0 : -slideAt(u + 0.15).down;
+    return u < way[0]![0] - 0.05 ? 0 : -slideAt(u + 0.1).down * LEAN;
 }
