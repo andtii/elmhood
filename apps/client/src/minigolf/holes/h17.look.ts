@@ -12,6 +12,8 @@ function soft(m: Model, c: string, p: V, size: V, tilt?: V) {
 
 // The rolls of baked dough wrap the outside of each wall, right up to the icing.
 function crust(k: Kit) {
+    // A solid core below the inner turn fills the gap between the two coils.
+    k.still.add(new T.CylinderGeometry(1.13, 1.17, 0.61, 36), '#a44912', k.at(0, 4.42, 0.211));
     return k.part(m => {
         // Adjacent decks share their end section, including the direction of the icing.
         const joins = new Map<string, V[]>();
@@ -138,28 +140,42 @@ function bakery(k: Kit) {
     soft(m, gold, [bx, 0.399, -3.48], [0.35, 0.039, 0.35]);
     const whisk = k.part(a => {
         for (let i = 0; i < 3; i++) a.add(new T.TorusGeometry(1, 0.056, 4, 12), '#d0e3de', [0.07, 0.08, 0], [0.115, 0.24, 0.115], [0, i * PI / 3, -0.41]);
-        a.stick(red, [0.17, 0.3, 0], [0.35, 0.68, 0], 0.041);
+        a.stick(red, [0.17, 0.3, 0], [0.263, 0.51, 0], 0.041);
     }, k.at(bx, 3.48, 0.41));
     let target = 0, tick = 0;
     k.when('wall', () => { target += PI; });
     k.each(n => {
         whisk.rotation.y += min(target - whisk.rotation.y, n.dt * 10);
         const near = min(1, hypot(n.ball.x, n.ball.y - 4.42) / 4);
-        if (n.since < 0) tick = 0;
-        else if ((tick -= n.dt) <= 0 && near > 0.02) {
+        if (n.since < 0 || near <= 0.02) tick = 0;
+        else if ((tick -= n.dt) <= 0) {
             k.sound.tone(740, 0.037, 0.026, 'triangle', 0, 0.6);
             tick = 0.16 + near * 0.72;
         }
-        timer.rotation.z = n.calm ? 0 : 0.075 * max(0, 0.16 - tick) * sin(50 * n.t) * 6;
+        timer.rotation.z = n.calm || n.since < 0 ? 0 : 0.055 * max(0, 1 - tick / 0.16) * sin(36 * n.t);
     });
 }
 
 function baker(k: Kit) {
-    const skin = '#f8b37c', hair = '#492331', pink = '#fa7561';
+    const skin = '#f8b37c', hair = '#dbc69f', pink = '#fa7561';
+    // Each face of the quilting keeps the smooth normal of the rounded mitten.
+    function checked(m: Model, p: V, size: V, tilt: V = [0, 0, 0]) {
+        const g = new T.SphereGeometry(1, 16, 10).toNonIndexed();
+        const uv = g.getAttribute('uv');
+        m.add(g, '#1865a9', p, size, tilt);
+        const colour = g.getAttribute('color'), white = new T.Color('#fffdf3');
+        for (let i = 0; i < colour.count; i += 3) {
+            const u = uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2);
+            const v = uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2);
+            if ((Math.floor(u * 8 / 3) + Math.floor(v * 5 / 3)) % 2) {
+                for (let j = i; j < i + 3; j++) colour.setXYZ(j, white.r, white.g, white.b);
+            }
+        }
+    }
     k.still.block('#9b461f', [-0.15, -0.04, -6.99], [0.92, 0.106, 0.64]);
     const cook = k.part(m => {
         for (const s of [-1, 1]) {
-            soft(m, hair, [s * 0.193, 0.11, 0.08], [0.174, 0.123, 0.235]);
+            soft(m, dark, [s * 0.193, 0.11, 0.08], [0.174, 0.123, 0.235]);
             soft(m, blue, [s * 0.185, 0.34, 0], [0.14, 0.28, 0.14]);
             soft(m, cream, [s * 0.423, 0.88, 0.092], [0.19, 0.313, 0.19], [0, 0, s * 0.36]);
         }
@@ -167,7 +183,7 @@ function baker(k: Kit) {
         soft(m, blue, [0, 0.725, 0.1], [0.441, 0.469, 0.303]);
         for (let i = 0; i < 14; i++) m.oval(cream, [0.164 * sin(i * 7), 0.7 + 0.12 * cos(i * 13), 0.395 - 0.027 * sin(i * 7) ** 2], [0.014 + 0.012 * cos(i), 0.021, 0.009]);
         for (const s of [-1, 1]) {
-            soft(m, red, [s * 0.127, 1.124, 0.277], [0.17, 0.08, 0.065], [0, 0, s * 0.38]);
+            checked(m, [s * 0.127, 1.124, 0.277], [0.17, 0.08, 0.065], [0, 0, s * 0.38]);
             soft(m, skin, [s * 0.405, 1.43, 0], [0.109, 0.129, 0.081]);
         }
         soft(m, skin, [0, 1.477, 0], [0.441, 0.431, 0.399]);
@@ -175,21 +191,24 @@ function baker(k: Kit) {
         for (let j = -3; j <= 3; j++) soft(m, hair, [j * 0.114, 1.786 - 0.016 * j * j, 0.25 - 0.019 * j * j], [0.132, 0.114, 0.13]);
         for (const s of [-1, 1]) {
             soft(m, pink, [s * 0.26, 1.387, 0.302], [0.099, 0.047, 0.032], [0, s * 0.53, 0]);
-            soft(m, hair, [s * 0.172, 1.621, 0.355], [0.084, 0.019, 0.022], [0, 0, -s * 0.15]);
-            soft(m, hair, [s * 0.094, 1.325, 0.39], [0.122, 0.059, 0.052], [0, 0, s * 0.21]);
+            soft(m, '#ae805e', [s * 0.172, 1.657, 0.355], [0.084, 0.019, 0.022], [0, 0, -s * 0.15]);
+            m.add(new T.TorusGeometry(0.113, 0.013, 5, 20), blue, [s * 0.146, 1.511, 0.417], undefined, [0, s * 0.13, 0]);
+            m.stick(blue, [s * 0.258, 1.51, 0.402], [s * 0.412, 1.493, 0.044], 0.012);
+            for (let j = 0; j < 3; j++) soft(m, cream, [s * (0.223 + 0.03 * j), 1.376 + 0.016 * (j % 2), 0.351 - 0.017 * j], [0.015, 0.015, 0.013]);
         }
-        soft(m, pink, [0, 1.425, 0.41], [0.108, 0.09, 0.104]);
-        soft(m, hair, [0, 1.24, 0.328], [0.076, 0.052, 0.034]);
+        m.stick(blue, [-0.037, 1.52, 0.434], [0.037, 1.52, 0.434], 0.013);
+        soft(m, skin, [0, 1.422, 0.406], [0.062, 0.06, 0.076]);
+        m.add(new T.TorusGeometry(0.083, 0.016, 6, 14, 2.4), dark, [0, 1.37, 0.37], undefined, [0, 0, -2.77]);
+        soft(m, hair, [-0.281, 1.923, -0.105], [0.206, 0.205, 0.181]);
     }, k.at(-0.15, 6.99));
     const eyes = [-1, 1].map(s => k.part(m => {
-        soft(m, hair, [0, 0, 0], [0.043, 0.067, 0.04]);
+        soft(m, dark, [0, 0, 0], [0.043, 0.067, 0.04]);
         soft(m, cream, [-0.009, 0.017, 0.038], [0.013, 0.015, 0.009]);
     }, [s * 0.164, 1.516, 0.369]));
     const mitts = [-1, 1].map(s => k.part(m => {
-        soft(m, red, [0, 0, 0], [0.149, 0.199, 0.119]);
-        soft(m, red, [-s * 0.11, -0.023, 0.034], [0.087, 0.11, 0.084]);
+        checked(m, [0, 0, 0], [0.149, 0.199, 0.119]);
+        soft(m, '#1865a9', [-s * 0.11, -0.023, 0.034], [0.087, 0.11, 0.084]);
         soft(m, cream, [0, -0.15, 0], [0.156, 0.057, 0.122]);
-        for (let i = -1; i <= 1; i++) m.stick('#ff8371', [i * 0.055, -0.083, 0.095], [i * 0.055, 0.082, 0.095], 0.009);
     }));
     const hat = k.part(m => {
         m.add(new T.CylinderGeometry(0.145, 0.167, 0.171, 14), cream, [0, 0, 0]);
@@ -385,7 +404,7 @@ function finish(k: Kit, rolls: T.Group) {
 
 export default look({
     teeLift: [3.08, 1.28], smooth: true, stay: 4,
-    colours: {felt: '#ffd588', wall: toast, top: cream, flag: red, sign: blue, accent: gold, sky: '#c3dec3'},
+    colours: {felt: '#ffd588', wall: '#692708', top: cream, flag: red, sign: blue, accent: gold, sky: '#c3dec3'},
     decks: {tray: {felt: '#ffe4a8', sand: '#ffce83', wall: blue, top: '#adc6bf'}, rest: {sand: '#f4b859'}},
     rides: {boing: {as: 'none'}, short: {as: 'none'}},
     slow: ['boing:end', 'short:end'].map(on => ({on, for: 1.13, rate: 0.43})),
