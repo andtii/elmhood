@@ -60,13 +60,14 @@ test('the town has homes, work, shops, food and schools, and one can walk betwee
 });
 
 test("people come out of the door one sees, along its garden's own way, and through no hedge, fence, car or neighbour's wall", () => {
-    const doors = new Map(tiles.flatMap((t) => [...t.doors!.ways.values()].flat()).map((w) => [w[0]!.slice(0, 2).map((v) => v.toFixed(1)).join(), w]));
+    const cm = (p: readonly number[]) => `${Math.round(p[0]! * 100)},${Math.round(p[1]! * 100)}`;
+    const doors = new Map(tiles.flatMap((t) => [...t.doors!.ways.values()].flat()).map((w) => [cm(w[0]!), w]));
     const cells = new Map<string, [XZ, XZ][]>(), at = (a: XZ, b: XZ) => { const out: string[] = []; for (let x = Math.floor(Math.min(a[0], b[0]) / 25); x <= Math.floor(Math.max(a[0], b[0]) / 25); x++) for (let z = Math.floor(Math.min(a[1], b[1]) / 25); z <= Math.floor(Math.max(a[1], b[1]) / 25); z++) out.push(`${x},${z}`); return out; };
     for (const t of tiles) for (const f of t.doors!.fences) for (let i = 1; i < f.length; i++) for (const k of at(f[i - 1]!, f[i]!)) (cells.get(k) ?? cells.set(k, []).get(k)!).push([f[i - 1]!, f[i]!]);
     const homes = net.places.filter((p) => p.k === 'home'), through: string[] = [], steep: string[] = [];
     let own = 0, walls = 0;
     for (const p of homes) {
-        const v = outOf(net, p.v), pts = v.map((i): XZ => [net.x[i]!, net.z[i]!]), seen = doors.has(pts[0]!.map((n) => n.toFixed(1)).join());
+        const v = outOf(net, p.v), pts = v.map((i): XZ => [net.x[i]!, net.z[i]!]), seen = doors.has(cm(pts[0]!));
         if (seen) own++;
         // down its steps no steeper than steps are
         for (let i = 1; i < v.length; i++) if (net.lift[v[i - 1]!]! - net.lift[v[i]!]! > 0.25 + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1])) steep.push(`${pts[i]}: ${net.lift[v[i - 1]!]!.toFixed(2)} to ${net.lift[v[i]!]!.toFixed(2)}`);
