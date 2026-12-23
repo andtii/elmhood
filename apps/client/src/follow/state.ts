@@ -2,52 +2,62 @@
 // the button (Follow.tsx). Nothing is sent: the one followed sees an ordinary player walking after them.
 import { signal } from 'sigx';
 import { poseAt, remotes } from '../net/net.ts';
-import { teleport, travel } from '../state.ts';
-import { besideOf, followStep, type Spot } from './follow.ts';
+import { jumpWait, teleport, travel } from '../state.ts';
+import { busy, playing } from '../games/state.ts';
+import { isBlockedId } from '../safety/store.ts';
+import { isFriend } from '../friends/isFriend.ts';
+import { say } from '../hud/say.ts';
+import { followStep, gate, type Gate, type Spot } from './follow.ts';
 
 type Who = { id: number; name: string };
-export const follow = signal({ near: null as Who | null, target: null as Who | null, said: '' });
+export const follow = signal({ near: null as Who | null, target: null as Who | null });
 
-let walking = false, saidAt = 0, goneAt = 0;
 /** Gone this long (ms; a reconnect clears everybody for a moment) before one stops following them. */
 const GONE_MS = 5000;
-export function say(text: string): void { follow.said = text; saidAt = performance.now(); }
-/** The last word, for a few seconds. */
-export const said = () => (follow.said && performance.now() - saidAt < 4000 ? follow.said : '');
+let walking = false, goneAt = 0;
 
-// (the word first: the button redraws when the target changes, and then shows it)
-export function startFollow(w: Who): void { walking = false; goneAt = 0; say(`Du följer ${w.name}. Gå själv för att sluta.`); follow.target = { ...w }; }
+/** What the rest of the game says about following player `id` now. */
+export function gateOf(id: number): Gate {
+    return { friend: isFriend(remotes.get(id)?.pid ?? ''), blocked: isBlockedId(id), busy: busy(), jumpWait: jumpWait() };
+}
+
+export function startFollow(w: Who): void { walking = false; goneAt = 0; follow.target = { ...w }; say(`Du följer ${w.name}. Gå själv för att sluta.`, 3500); }
 export function stopFollow(why = ''): void {
-    if (!follow.target) return;
-    say(why || `Du slutade följa ${follow.target.name}.`);
+    const t = follow.target;
+    if (!t) return;
     follow.target = null; walking = false;
+    say(why || `Du slutade följa ${t.name}.`, 3500);
 }
 
 const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
-/** Where the one followed is now, or null when they are gone. */
-export function targetPose(): typeof pose | null {
-    const t = follow.target, r = t ? remotes.get(t.id) : undefined;
-    return r && r.samples.length ? poseAt(r, performance.now(), pose) : null;
-}
+const still = (yaw: number) => ({ yaw, ahead: 0, run: false });
 
 /** One frame of following, from the player: what to do instead of the stick, or null (not following,
- *  or it just ended: the player's own walking, being on a bicycle or a board, or the one followed left). */
+ *  or it just ended: the player's own walking, being on a bicycle or a board, a game, a block, or the
+ *  one followed left or, not being a friend, got too far off). */
 export function followTick(me: Spot, yaw: number, dt: number, ownInput: boolean, afoot: boolean): { yaw: number; ahead: number; run: boolean } | null {
     const t = follow.target;
     if (!t) return null;
-    if (ownInput) { stopFollow(); return null; }
-    if (!afoot) { stopFollow(`Du slutade följa ${t.name}.`); return null; }
-    const p = targetPose();
-    if (!p) {
+    if (ownInput || !afoot) { stopFollow(); return null; }
+    const r = remotes.get(t.id);
+    if (!r?.samples.length) {
         const now = performance.now();
         if (!goneAt) goneAt = now;
         if (now - goneAt > GONE_MS) { stopFollow(`${t.name} har lämnat stan.`); return null; }
-        return { yaw, ahead: 0, run: false };
+        return still(yaw);
     }
     goneAt = 0;
-    if (travel.target) return { yaw, ahead: 0, run: false };
+    if (travel.target) return still(yaw);
+    const p = poseAt(r, performance.now(), pose);
     const s = followStep(me, yaw, p, dt, walking);
     walking = s.walking;
-    if (s.jump) { const b = besideOf(p); teleport(b.x, b.z, b.yaw, 'beside'); return { yaw, ahead: 0, run: false }; }
-    return { yaw: s.yaw, ahead: s.ahead, run: s.run };
+    switch (gate(s.far, gateOf(t.id))) {
+        case 'blocked': stopFollow(); return null;
+        case 'busy': stopFollow(playing() ? 'Inget följande under kurragömma.' : 'Inget följande under spelet.'); return null;
+        case 'far': stopFollow(`${t.name} kom för långt bort. Bara vänner kan man följa på tåg, buss och kartan.`); return null;
+        case 'wait': return still(yaw);
+        // the landing finds a free spot beside them, facing them (map/landing.ts besideSpot)
+        case 'jump': teleport(p.x, p.z, yaw, 'beside'); return still(yaw);
+        default: return { yaw: s.yaw, ahead: s.ahead, run: s.run };
+    }
 }

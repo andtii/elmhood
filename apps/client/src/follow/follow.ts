@@ -1,7 +1,9 @@
 // Following another player (Follow.tsx, state.ts): whom one may follow, and how to walk after them
 // (pure, tested in follow.test.ts). One walks with one's own body, so walls, water and houses stop
-// one as they stop anybody; only when they get far ahead (a bus, a train, a flight, the map) does one
-// jump to their side.
+// one as they stop anybody; only after a friend who gets far ahead (a bus, a train, the map) does
+// one jump to their side, by the map's rules.
+import { wrapAngle } from '@elmhood/protocol';
+import { yawTo } from '../games/hub.ts';
 
 export type Spot = { x: number; y: number; z: number };
 export type Other = Spot & { id: number; name: string };
@@ -12,8 +14,8 @@ export const NEAR = 4;
 export const KEEP = 2.2, GO = 3;
 /** Beyond this (m) one runs. */
 export const RUN_AT = 7;
-/** Beyond this (m), or this much higher or lower (on a train, up a floor), one jumps to their side. */
-export const JUMP_AT = 30, JUMP_UP = 4;
+/** Beyond this (m), or this much higher or lower (on a train, up a floor), one can't walk after them. */
+export const FAR = 30, FAR_UP = 4;
 /** How fast one turns towards them (rad/s). */
 export const TURN = 5;
 
@@ -27,26 +29,31 @@ export function nearest(me: Spot, others: readonly Other[], within = NEAR): Othe
     return best;
 }
 
-/** The way one faces (three.js rotation.y; one walks along (-sin, -cos)) to look from `a` at `b`. */
-export const yawTo = (a: Spot, b: Spot) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-
-export type Step = { yaw: number; ahead: number; run: boolean; jump: boolean; walking: boolean };
+export type Step = { yaw: number; ahead: number; run: boolean; far: boolean; walking: boolean };
 /** One step after `them`: which way to face, how hard to push ahead (0..1), whether to run, and
- *  whether to jump to their side instead. `walking`: whether one was walking after them last step
- *  (so one doesn't start and stop at the same distance). */
+ *  whether they are too far to walk after (`far`). `walking`: whether one was walking after them last
+ *  step (so one doesn't start and stop at the same distance). */
 export function followStep(me: Spot, yaw: number, them: Spot, dt: number, walking: boolean): Step {
     const d = Math.hypot(them.x - me.x, them.z - me.z);
-    if (d > JUMP_AT || Math.abs(them.y - me.y) > JUMP_UP) return { yaw, ahead: 0, run: false, jump: true, walking: false };
+    if (d > FAR || Math.abs(them.y - me.y) > FAR_UP) return { yaw, ahead: 0, run: false, far: true, walking: false };
     const go = walking ? d > KEEP : d > GO;
-    if (!go) return { yaw, ahead: 0, run: false, jump: false, walking: false };
-    const off = wrap(yawTo(me, them) - yaw), turn = Math.sign(off) * Math.min(Math.abs(off), TURN * dt);
+    if (!go) return { yaw, ahead: 0, run: false, far: false, walking: false };
+    const off = wrapAngle(yawTo(me.x, me.z, them.x, them.z) - yaw), turn = Math.sign(off) * Math.min(Math.abs(off), TURN * dt);
     // mostly turn on the spot first when they are behind
     const ahead = Math.abs(off) > 1.2 ? 0.2 : 1;
-    return { yaw: yaw + turn, ahead, run: d > RUN_AT, jump: false, walking: true };
+    return { yaw: yaw + turn, ahead, run: d > RUN_AT, far: false, walking: true };
 }
 
-/** Where to land beside them when jumping: a little behind where they face, on the ground there. */
-export function besideOf(them: Spot & { yaw: number }): { x: number; z: number; yaw: number } {
-    return { x: them.x + Math.sin(them.yaw) * KEEP, z: them.z + Math.cos(them.yaw) * KEEP, yaw: them.yaw };
+/** What the rest of the game says about following them now. */
+export type Gate = { friend: boolean; blocked: boolean; busy: boolean; jumpWait: number };
+/** Whether one may start following (the button shows): not someone one blocked, not during a game. */
+export const canFollow = (g: Gate) => !g.blocked && !g.busy;
+/** What to do this step: walk on (`go`), stop (blocked, in a game, or a stranger too far off: one
+ *  jumps only after friends), wait for the map's one jump a second, or jump to their side. */
+export function gate(far: boolean, g: Gate): 'go' | 'jump' | 'wait' | 'blocked' | 'busy' | 'far' {
+    if (g.blocked) return 'blocked';
+    if (g.busy) return 'busy';
+    if (!far) return 'go';
+    if (!g.friend) return 'far';
+    return g.jumpWait > 0 ? 'wait' : 'jump';
 }

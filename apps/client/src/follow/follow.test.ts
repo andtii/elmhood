@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
-import { besideOf, followStep, GO, JUMP_AT, KEEP, NEAR, nearest, RUN_AT, yawTo } from './follow.ts';
+import { canFollow, FAR, followStep, gate, GO, KEEP, NEAR, nearest, RUN_AT, type Gate } from './follow.ts';
 
 const at = (x: number, z: number, y = 0) => ({ x, y, z });
+const ok: Gate = { friend: true, blocked: false, busy: false, jumpWait: 0 };
 
 test('one may follow the nearest player close by, not one far off or a floor up', () => {
     const me = at(0, 0);
@@ -12,21 +13,13 @@ test('one may follow the nearest player close by, not one far off or a floor up'
     expect(nearest(me, [{ id: 4, name: 'Upp', ...at(1, 0, 4) }])).toBeNull();
 });
 
-test('facing them: one walks along (-sin, -cos) of the yaw', () => {
-    const y = yawTo(at(0, 0), at(0, -10));      // north is -z
-    expect(y).toBeCloseTo(0, 9);
-    const e = yawTo(at(0, 0), at(10, 0));
-    expect(-Math.sin(e)).toBeCloseTo(1, 9);
-});
-
 test('walks after them, stops behind them, and does not start and stop at the same distance', () => {
     const me = at(0, 0), dt = 0.1;
-    let s = followStep(me, 0, at(0, -10), dt, false);
-    expect(s).toMatchObject({ ahead: 1, run: true, jump: false, walking: true });
+    let s = followStep(me, 0, at(0, -10), dt, false);   // north is -z, yaw 0 faces north
+    expect(s).toMatchObject({ yaw: 0, ahead: 1, run: true, far: false, walking: true });
     s = followStep(me, 0, at(0, -5), dt, false);
     expect(s.run).toBe(false);
     expect(RUN_AT).toBeGreaterThan(5);
-    // between KEEP and GO: walking on goes on, standing stays
     const mid = at(0, -(KEEP + GO) / 2);
     expect(followStep(me, 0, mid, dt, true).walking).toBe(true);
     expect(followStep(me, 0, mid, dt, false).walking).toBe(false);
@@ -39,10 +32,28 @@ test('turns towards them a little at a time, mostly on the spot when they are be
     expect(s.ahead).toBeLessThan(0.5);
 });
 
-test('far ahead or a floor away: jump to their side, behind where they face', () => {
-    expect(followStep(at(0, 0), 0, at(0, -(JUMP_AT + 1)), 0.1, true).jump).toBe(true);
-    expect(followStep(at(0, 0), 0, at(0, -5, 6), 0.1, true).jump).toBe(true);
-    const b = besideOf({ ...at(10, -10), yaw: 0 });              // facing north
-    expect(b.x).toBeCloseTo(10, 9);
-    expect(b.z).toBeCloseTo(-10 + KEEP, 9);                       // just south of them
+test('far ahead or a floor away is too far to walk after', () => {
+    expect(followStep(at(0, 0), 0, at(0, -(FAR + 1)), 0.1, true).far).toBe(true);
+    expect(followStep(at(0, 0), 0, at(0, -5, 6), 0.1, true).far).toBe(true);
+});
+
+test('(1) no following during a game, and the map\'s one jump a second holds', () => {
+    expect(canFollow({ ...ok, busy: true })).toBe(false);
+    expect(gate(false, { ...ok, busy: true })).toBe('busy');
+    expect(gate(true, { ...ok, busy: true })).toBe('busy');           // no jump into a hiding place
+    expect(gate(true, { ...ok, jumpWait: 400 })).toBe('wait');
+    expect(gate(true, ok)).toBe('jump');
+    expect(gate(false, ok)).toBe('go');
+});
+
+test('(3) one jumps only after friends: a stranger who gets far off is let go', () => {
+    const stranger = { ...ok, friend: false };
+    expect(gate(false, stranger)).toBe('go');                         // walking after anyone is as today
+    expect(gate(true, stranger)).toBe('far');
+});
+
+test('(4) blocking them ends it, and one can\'t start following someone one blocked', () => {
+    expect(canFollow({ ...ok, blocked: true })).toBe(false);
+    expect(gate(false, { ...ok, blocked: true })).toBe('blocked');
+    expect(gate(true, { ...ok, blocked: true })).toBe('blocked');
 });
