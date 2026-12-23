@@ -1,7 +1,7 @@
 // A tile as the game has it: its data (tile.gen.json) with what was seen of its houses, streets and paths. The page does it as a
 // tile loads (tileIndex.ts), and whatever looks at the town without a page (tools/scripts: the audit, the mid blocks, the ways over
 // the tiles' edges) does the same. Its lakes, clearings and benches come beside it. Pure.
-import { isMown } from './mown.ts';
+import { isMown, stripsIn } from './mown.ts';
 import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf, type Line } from '../../../../packages/protocol/src/pavements.ts';
@@ -12,6 +12,7 @@ import type { fromMiddle } from './stream/towns.ts';
 import { lotWays, type LotStreets } from './lotWays.ts';
 import { withLand, type Land } from './worksLand.ts';
 import { DRIVE } from './ground/carriageway.ts';
+import { offPaths } from './nature/offPaths.ts';
 
 /** By street: is it on built-up land (frontage.ts), and its whole line (pavements.ts); of a tile, where its own piece of the street says other. */
 export type WholeStreets = Readonly<Record<string, { built?: boolean; line?: Line }>>;
@@ -62,7 +63,7 @@ export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
     const done: GenTile = { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: roomsFit(openingsFit(refined(tile.buildings, tile, k), t.terrain[0]), t.terrain[0], tile.roads) };
     // (no tree stands in a garage the map lacks)
     const more = done.buildings.filter((b) => isBeside(b.id)), trees = more.length ? done.trees.filter(([x, z]) => !more.some((b) => Math.abs(b.obb.cx - x) < 20 && Math.abs(b.obb.cz - z) < 20 && outsideDist(b.footprint, x, z) < TRUNK)) : done.trees;
-    // the works' yards on what is left (worksLand.ts)
-    const all = withLand(lotWays({ ...done, trees }, DRIVE, k.streets), k.land);
-    return { ...all, areas: all.areas.map((a) => (a.kind === 'grass' && isMown(a.id) ? { ...a, mown: true as const } : a)) };
+    // (nor one of the map's in a path) and the works' yards on what is left (worksLand.ts)
+    const all = withLand(lotWays({ ...done, trees: offPaths(trees, done.roads, DRIVE, done.props) }, DRIVE, k.streets), k.land);
+    return { ...all, areas: [...all.areas.map((a) => (a.kind === 'grass' && isMown(a.id) ? { ...a, mown: true as const } : a)), ...stripsIn(all.bounds)] };
 }

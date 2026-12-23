@@ -1,9 +1,10 @@
 // Draws railway cars: for each type one InstancedMesh near and one far, made when the first such car
 // comes, one draw call each however many there are. What a car's doors, bogies, wheels, lamps and
 // display do is in its instance attributes (cars/material.ts); nothing is allocated per frame.
-import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute, type Matrix4 } from 'three';
+import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute, type Material, type Matrix4 } from 'three';
 import { LITE } from '../device.ts';
 import { marksPainted } from './cars/atlas.ts';
+import { paneGlass, panesOf } from './cars/glass.ts';
 import { trainMaterial } from './cars/material.ts';
 import { INSIDES, type Room } from './inside/rooms.ts';
 import { CAR_TYPES, type CarType } from './models.ts';
@@ -38,14 +39,14 @@ class Pool {
     private attrs: BufferAttribute[];
     private n = 0;
 
-    constructor(model: BufferGeometry, near: boolean, private cap: number, shadow = true) {
+    constructor(model: BufferGeometry, near: boolean, private cap: number, shadow = true, material: Material = trainMaterial()) {
         for (const [k, a] of Object.entries(model.attributes)) this.geo.setAttribute(k, a);
         this.geo.setIndex(model.index);
         this.geo.setAttribute('iMove', (this.move = dynamic(cap)));
         this.geo.setAttribute('iTrain', (this.train = dynamic(cap)));
         const [from, count] = model.userData[near ? 'near' : 'far'] as [number, number], far = model.userData.far as [number, number];
         this.geo.setDrawRange(from, count);
-        const m = (this.mesh = new InstancedMesh(this.geo, trainMaterial(), cap));
+        const m = (this.mesh = new InstancedMesh(this.geo, material, cap));
         m.instanceMatrix.setUsage(35048);
         this.attrs = [m.instanceMatrix, this.move, this.train];
         for (const a of this.attrs) a.updateRanges.push({ start: 0, count: 0 });
@@ -88,6 +89,7 @@ export class TrainFleet {
     private far: (Pool | null)[] = CAR_TYPES.map(() => null);
 
     private rooms = new Map<Room, Pool>();
+    private panes = new Map<CarType, Pool>();
 
     constructor() { this.root.name = 'trains'; }
 
@@ -114,10 +116,23 @@ export class TrainFleet {
         this.rooms.set(r.room, p); this.root.add(p.mesh);
         return p;
     }
+    /** The glass in the windows of a car one looks into (HOLLOW: its own panes are left open). */
+    glass(type: CarType, m: Matrix4, o: Motion) {
+        let p = this.panes.get(type);
+        if (!p) {
+            const model = carModel(type);
+            if (!model) return;
+            p = new Pool(panesOf(model.geo), true, ROOMS, false, paneGlass());
+            p.mesh.name = 'train-glass'; p.mesh.receiveShadow = false; p.mesh.renderOrder = 2;
+            this.panes.set(type, p); this.root.add(p.mesh);
+        }
+        p.push(m, o);
+    }
     flush() {
         for (const p of this.near) p?.flush();
         for (const p of this.far) p?.flush();
         for (const p of this.rooms.values()) p.flush();
+        for (const p of this.panes.values()) p.flush();
     }
-    dispose() { for (const p of [...this.near, ...this.far, ...this.rooms.values()]) p?.dispose(); }
+    dispose() { for (const p of [...this.near, ...this.far, ...this.rooms.values(), ...this.panes.values()]) p?.dispose(); }
 }

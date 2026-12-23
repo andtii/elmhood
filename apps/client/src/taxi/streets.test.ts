@@ -1,19 +1,8 @@
 // @vitest-environment happy-dom
 // The taxi driven through the middle of town against its real colliders: along the lanes, as somebody who
 // keeps to them, it never stops for good in an empty street, falls through it or leaves it.
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-
-// the tiles' textures are painted on canvases at import; only the colliders matter here
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData'
-            ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h })
-            : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
+import '../world/paintsNothing.ts';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';

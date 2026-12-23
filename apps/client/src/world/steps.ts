@@ -35,5 +35,5 @@ export function inParts(ctx: { onUnmounted(f: () => void): void }, root: Object3
     if (first.done) return Promise.resolve(show());
     handBuilt.pending++;
     const over = () => { handBuilt.pending--; };
-    return stepThrough(parts, () => gone, (f) => timed('handgjort', f, what)).then((ok) => { over(); return ok && !gone ? show() : false; }, (e) => { over(); throw e; });
+    return stepThrough(parts, () => gone, (f) => timed('handgjort', f, what), true).then((ok) => { over(); return ok && !gone ? show() : false; }, (e) => { over(); throw e; });
 }

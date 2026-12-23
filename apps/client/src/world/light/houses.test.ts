@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
+import { LAWN_EACH } from '../nature/lawnPlan.ts';
 import { decodeMid } from '../mid/format.ts';
 import { keepOf, lightCell, pngIndices, railsNear, type LightCell } from './lightWork.ts';
 import { housesNear, houseCell, ringOf, TREE_ROOM, type FarHouse, type Keep } from './houses.ts';
@@ -79,6 +80,12 @@ async function cellAt(tx: number, ty: number, houses: FarHouse[] = []): Promise<
     const rails = railsNear(line.edges, tx, ty);
     return { cell: lightCell(b, px, tx, ty, rails, {}, {}, undefined, roads, [], houses), keep: keepOf(b, px, tx, ty, rails, undefined, roads, []) };
 }
+it('flowers grow in the lawn by a house out there, off its walls, and nowhere without one', async () => {
+    const h = house('w1', -795, -5335), { cell } = await cellAt(-4, 21, [h]), n = cell.lawn.length / LAWN_EACH, at = Array.from({ length: n }, (_, i) => [cell.lawn[i * LAWN_EACH]!, cell.lawn[i * LAWN_EACH + 1]!] as const);
+    expect(n).toBeGreaterThan(40);
+    expect(at.every(([x, z]) => outsideDist(ringOf(h), x, z) > 1 && Math.hypot(x + 795, z + 5335) < 80)).toBe(true);
+    expect((await cellAt(-4, 21)).cell.lawn.length).toBe(0);
+});
 const fingerprint = (c: LightCell) => {
     const h = createHash('sha256');
     for (const a of [c.heights, c.colour, c.trees, c.normals, c.lake, c.water, c.shore]) h.update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));

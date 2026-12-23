@@ -1,169 +1,37 @@
-// What stands round each hole by its theme (drawn once, into the course's mesh), and the things
-// that move: their models and how each is posed from the clock (sim.ts's moverAt, so what is
-// drawn is what the ball meets).
+// The things that move: their models and how each is posed from the clock (sim.ts's moverAt, so
+// what is drawn is what the ball meets).
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
-import { bar, frameBox, lathe, MeshBuilder, openBox } from '@elmhood/town-kit';
+import { bar, MeshBuilder } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
-import { circlesOf, heightOf, moverAt } from './sim.ts';
+import { heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
-import { board, type Labels } from './labels.ts';
 
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
-
-// ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
-
-const box = (m: MeshBuilder, f: HoleFrame, x0: number, x1: number, y0: number, y1: number, h0: number, h1: number, col: Color) => frameBox(m, f.kit(), x0, x1, -y1, -y0, h0, h1, col);
-const cyl = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, h0: number, h1: number, col: Color, n = 12) => lathe(m, f.kit(x, y), 0, 0, [[r, h0], [r, h1], [0, h1]], col, n);
-const ball = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, hc: number, col: Color, n = 10) => {
-    const prof: [number, number][] = [];
-    for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 6; prof.push([Math.max(0, Math.cos(a) * r), hc + Math.sin(a) * r]); }
-    prof[0]![0] = 0;
-    lathe(m, f.kit(x, y), 0, 0, prof, col, n);
-};
-const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: number, hh: number, bg: string, fg: string, text: string, small: string[] = [], back = false) => {
-    const a = back ? f.P(x + w / 2, y, h) : f.P(x - w / 2, y, h), b = back ? f.P(x - w / 2, y, h) : f.P(x + w / 2, y, h);
-    labels.add(a, b, hh, board(bg, fg, text, small), w / hh > 3 ? 2 : 1);
-};
-
-type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
-
-const DECO: Record<string, Deco> = {
-    rabbits(m, f, h, L) {
-        // the rabbits' holes, a deer watching, tufts of grass
-        for (const mv of h.movers ?? []) lathe(m, f.kit(mv.p0[0], mv.p0[1]), 0, 0, [[0.11, 0.003], [0, 0.003]], c('#2b2116'), 10);
-        const dx = 1.7, dy = 4.2;
-        bar(m, f.P(dx, dy - 0.25, 0.55), f.P(dx, dy + 0.25, 0.55), 0.13, c('#a8784a'), 8);
-        for (const [a, b] of [[-0.06, -0.2], [0.06, -0.2], [-0.06, 0.2], [0.06, 0.2]]) bar(m, f.P(dx + a, dy + b, -0.1), f.P(dx + a, dy + b, 0.5), 0.022, c('#8a603a'), 4);
-        bar(m, f.P(dx, dy - 0.25, 0.6), f.P(dx, dy - 0.38, 0.85), 0.05, c('#a8784a'), 6);
-        ball(m, f, dx, dy - 0.42, 0.07, 0.88, c('#a8784a'), 8);
-        for (const [x, y] of [[-1.6, 1.0], [-1.7, 3.0], [1.6, 1.5], [-1.5, 6.0], [1.5, 6.8]]) for (let k = 0; k < 4; k++) bar(m, f.P(x + k * 0.04, y, -0.05), f.P(x + k * 0.06 - 0.05, y + 0.03, 0.18), 0.01, LEAF, 3);
-        sign(f, L, -1.6, 4.5, 0.1, 0.8, 0.2, '#4f7a30', '#fff', 'Rådjur och kaniner');
-    },
-    bus(m, f, h, L) {
-        // the street's dashed line, a bus stop with its sign, the shelter (the wall)
-        for (let x = -1.3; x < 1.3; x += 0.4) box(m, f, x, x + 0.2, 3.69, 3.71, 0.0, 0.003, WHITE);
-        for (const y of [3.05, 4.35]) box(m, f, -1.4, 1.4, y - 0.01, y + 0.01, 0.0, 0.003, YELLOW);
-        const w = h.walls![0]!;
-        box(m, f, w[0]![0], w[1]![0], w[0]![1] - 0.02, w[0]![1] + 0.25, 0.0, 0.5, c('#9fc4dd'));
-        box(m, f, w[0]![0] - 0.02, w[1]![0] + 0.02, w[0]![1] - 0.04, w[0]![1] + 0.3, 0.5, 0.53, c('#2d8a4e'));
-        bar(m, f.P(-1.6, 5.0, -0.1), f.P(-1.6, 5.0, 0.8), 0.015, STEEL, 4);
-        sign(f, L, -1.6, 4.99, 0.62, 0.3, 0.3, '#2d8a4e', '#f2c14e', '1', ['Linje']);
-    },
-    radio(m, f, h, L) {
-        // loudspeakers whose sound pushes the ball, bumpers that light up, the radio mast
-        const cols = [PINK, YELLOW, c('#36d6b8'), ORANGE, c('#8a5bb8')];
-        circlesOf(h).forEach(([x, y, r], i) => {
-            lathe(m, f.kit(x, y), 0, 0, [[r, -0.01], [r, 0.12], [r * 0.8, 0.15], [0, 0.15]], cols[i % cols.length]!, 14);
-            cyl(m, f, x, y, r * 0.45, 0.15, 0.17, WHITE, 10);
-        });
-        for (const z of h.zones ?? []) if (z.k === 'boost') {
-            const left = z.ax > 0, x = left ? z.box[0] - 0.3 : z.box[2] + 0.3, y = (z.box[1] + z.box[3]) / 2;
-            box(m, f, x - 0.18, x + 0.18, y - 0.3, y + 0.3, -0.1, 0.6, BLACK);
-            for (const hh of [0.18, 0.42]) lathe(m, f.kit(left ? x + 0.185 : x - 0.185, y), 0, 0, [[0.1, hh - 0.1], [0.1, hh + 0.1]], GREY, 10);
-        }
-        for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; bar(m, f.P(1.8 + Math.cos(a) * 0.12, 6.6 + Math.sin(a) * 0.12, -0.1), f.P(1.8, 6.6, 1.9), 0.012, k % 2 ? RED : WHITE, 3); }
-        ball(m, f, 1.8, 6.6, 0.04, 1.92, RED, 6);
-        sign(f, L, -1.75, 6.2, 0.15, 0.8, 0.3, '#2E3A5C', '#36d6b8', 'Möckeln FM', ['♪ 103,1 ♪']);
-    },
-    square(m, f, h, L) {
-        // the fountain (a post), benches, lamp posts and the event screen
-        const [x, y, r] = circlesOf(h)[0]!;
-        lathe(m, f.kit(x, y), 0, 0, [[r, -0.01], [r, 0.16], [r * 0.9, 0.16], [r * 0.9, 0.06], [0, 0.06]], c('#b3aca3'), 24);
-        lathe(m, f.kit(x, y), 0, 0, [[r * 0.88, 0.1], [0, 0.1]], WATERC, 24);
-        cyl(m, f, x, y, 0.07, 0.1, 0.42, c('#b3aca3'), 10);
-        lathe(m, f.kit(x, y), 0, 0, [[0.2, 0.42], [0.22, 0.46], [0, 0.46]], c('#b3aca3'), 14);
-        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; bar(m, f.P(x, y, 0.46), f.P(x + Math.cos(a) * 0.35, y + Math.sin(a) * 0.35, 0.12), 0.01, SKY, 3); }
-        for (const s of [-1, 1]) { box(m, f, s * 1.1 - 0.25, s * 1.1 + 0.25, 5.03, 5.15, 0.0, 0.14, WOOD); bar(m, f.P(s * 1.75, 2.0, -0.1), f.P(s * 1.75, 2.0, 1.0), 0.02, BLACK, 4); ball(m, f, s * 1.75, 2.0, 0.07, 1.03, CREAM, 8); }
-        box(m, f, 1.6, 2.2, 6.2, 6.4, -0.1, 0.35, GREY);
-        sign(f, L, 1.9, 6.18, 0.36, 0.7, 0.42, '#111', '#f2c14e', 'STORTORGET', ['Hole in one = 🎉']);
-    },
-    bun(m, f, h) {
-        // pearl sugar along the bun's spiral wall, a swirl of cinnamon on the plate's rim
-        const sp = h.walls![0]!;
-        for (let i = 0; i < sp.length; i += 3) { const [x, y] = sp[i]!; box(m, f, x - 0.02, x + 0.02, y - 0.02, y + 0.02, 0.11, 0.14, WHITE); }
-        const r = h.rings![0]!;
-        for (let i = 2; i < r.length; i += 2) { const [x, y] = r[i]!; ball(m, f, x * 1.06, 4.6 + (y - 4.6) * 1.06, 0.07, 0.04, c('#a5652c'), 6); }
-        lathe(m, f.kit(1.9, 0.6), 0, 0, [[0.25, -0.1], [0.3, 0.12], [0.22, 0.2], [0, 0.22]], c('#c88a4a'), 14);
-        for (let k = 0; k < 7; k++) ball(m, f, 1.9 + Math.cos(k) * 0.14, 0.6 + Math.sin(k) * 0.14, 0.02, 0.21, WHITE, 4);
-    },
-    finale(m, f, _h, L) {
-        // the town sign over the lane, flags along it
-        for (const s of [-1, 1]) bar(m, f.P(s * 1.15, 2.4, -0.1), f.P(s * 1.15, 2.4, 1.15), 0.035, STEEL, 6);
-        sign(f, L, 0, 2.38, 0.85, 2.3, 0.32, '#1d4f9e', '#fff', 'Välkommen till Älmhult', [], false);
-        const flags = [BLUE, YELLOW, RED, c('#36d6b8'), PINK];
-        for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
-            const y = 3.0 + i * 0.75;
-            bar(m, f.P(s * 1.3, y, -0.1), f.P(s * 1.3, y, 0.85), 0.01, WHITE, 3);
-            m.tri(f.P(s * 1.3, y, 0.85), f.P(s * 1.3, y, 0.68), f.P(s * 1.3, y + 0.22, 0.77), flags[(i + (s > 0 ? 2 : 0)) % flags.length]!, f.N(s, 0, 0));
-            m.tri(f.P(s * 1.3, y, 0.85), f.P(s * 1.3, y + 0.22, 0.77), f.P(s * 1.3, y, 0.68), flags[(i + (s > 0 ? 2 : 0)) % flags.length]!, f.N(-s, 0, 0));
-        }
-    },
-};
-
-/** What stands round a hole. */
-export function decorate(m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) {
-    DECO[h.theme]?.(m, f, h, labels);
-}
-
-// ---- the things that move
-
-/** A model in its own frame: x along the capsule, y up, −z the hole's +y turned by its angle. */
-type Model = (m: MeshBuilder, mv: Mover) => void;
-const mball = (m: MeshBuilder, x: number, y: number, z: number, r: number, col: Color) => bar(m, [x, y - r, z], [x, y + r, z], r, col, 6);
-
-const MODELS: Record<string, Model> = {
-    leg: (m, mv) => {
-        bar(m, [0, -0.01, 0], [0, 0.78, 0], mv.r, c('#4a3420'), 6);
-        openBox(m, -mv.r, mv.r, -0.01, 0.05, -mv.r * 1.3, mv.r, BLACK);
-    },
-    rabbit: (m) => {
-        mball(m, 0, 0.07, 0, 0.075, c('#8a7a68'));
-        mball(m, 0, 0.16, -0.05, 0.045, c('#8a7a68'));
-        for (const s of [-1, 1]) openBox(m, s * 0.025 - 0.01, s * 0.025 + 0.01, 0.18, 0.28, -0.055, -0.035, c('#a89888'));
-        mball(m, 0, 0.08, 0.075, 0.025, WHITE);
-    },
-    bus: (m, mv) => {
-        const L = mv.len + mv.r * 0.8, W = mv.r;
-        openBox(m, -L, L, 0.04, 0.42, -W, W, c('#2d8a4e'));
-        openBox(m, -L * 0.95, L * 0.95, 0.24, 0.38, -W - 0.005, W + 0.005, c('#1d2a33'));
-        openBox(m, L, L + 0.005, 0.24, 0.38, -W * 0.8, W * 0.8, c('#1d2a33'));
-        openBox(m, -L, L, 0.42, 0.44, -W, W, c('#f2c14e'));
-        for (const x of [-L * 0.65, L * 0.65]) for (const z of [-W, W]) bar(m, [x, 0.06, z * 0.98], [x, 0.06, z * 1.06], 0.06, BLACK, 6);
-    },
-};
+const GREY = c('#8d9196');
 
 export type MoverView = { object: Group; update: (t: number) => void; dispose: () => void };
 
-/** A moving thing's model, posed from the clock like the ball sees it. */
+/** A moving thing, a plain bar, posed from the clock like the ball sees it. */
 export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): MoverView {
     const object = new Group(), geos: BufferGeometry[] = [];
     const m = new MeshBuilder();
-    (MODELS[mv.look] ?? ((mm: MeshBuilder, v: Mover) => bar(mm, [-v.len, 0.06, 0], [v.len, 0.06, 0], v.r, GREY, 6)))(m, mv);
+    bar(m, [-mv.len, 0.06, 0], [mv.len, 0.06, 0], mv.r, GREY, 6);
     const g = m.geometry(); geos.push(g);
     const mesh = new Mesh(g, mat);
     mesh.castShadow = true;
     object.add(mesh);
     const end = [0, 0, 0, 0];
-    let shown = 1;
     return {
         object,
         update: (t) => {
             const cap = moverAt(mv, t, end);
-            const ph = ((((t + (mv.phase ?? 0)) % mv.period) + mv.period) % mv.period), on = mv.on ?? mv.period;
-            if (mv.k === 'gate') {
-                // a rabbit ducks down: eased round the window's edges
-                const into = Math.min(ph, on - ph), out = Math.min(ph - on, mv.period - ph);
-                shown = cap ? Math.min(1, 0.5 + into / 0.5) : Math.max(0, 0.5 - out / 0.5);
-            } else shown = cap ? 1 : 0;
             const cx = mv.p0[0], cy = mv.p0[1];
             const mx = cap ? (cap[0]! + cap[2]!) / 2 : cx, my = cap ? (cap[1]! + cap[3]!) / 2 : cy;
             const ang = cap ? Math.atan2(cap[3]! - cap[1]!, cap[2]! - cap[0]!) : mv.ang ?? 0;
-            object.visible = shown > 0.01;
-            const [x, y, z] = f.P(mx, my, heightOf(h, mx, my) - (mv.look === 'rabbit' ? (1 - shown) * 0.3 : 0));
+            object.visible = cap !== null;
+            const [x, y, z] = f.P(mx, my, heightOf(h, mx, my));
             object.position.set(x, y, z);
             object.rotation.set(0, f.p.yaw + ang, 0);
-            if (mv.look === 'rabbit') object.visible = shown > 0.01;
         },
         dispose: () => geos.forEach((g2) => g2.dispose()),
     };

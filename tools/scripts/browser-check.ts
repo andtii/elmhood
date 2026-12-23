@@ -90,6 +90,9 @@ import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
 import { closingsOf, WARN_FULL, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
+import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
+import { swedishDay } from '../../packages/protocol/src/civil.ts';
+import { ordinaryDay } from '../../packages/buses/src/ordinary.ts';
 import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, twoFar, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
@@ -662,7 +665,9 @@ async function checkSky(a: P) {
         log(`sky "${q}": shown ${shown} s, first frames ${warm} s, picture ${pictured} s, frame cost ${lap()} s`);
         return { pic, ms };
     };
-    const day = await show(new URLSearchParams(NOON).toString(), 13);
+    // (no clouds: one that passes the sun between the first picture and the last made them differ)
+    const noon = new URLSearchParams(NOON).toString(), bare = `${noon}&clouds=off`;
+    const day = await show(bare, 13);
     const snow = await show('time=13&date=2026-12-21&weather=snow', 13, false);   // only its picture, to compare the evening with
     const night = await show('time=20&date=2026-12-21&weather=snow', 20);
     writeFileSync(join(OUT, 'sky-noon.png'), Buffer.from(day.pic.png!, 'base64'));
@@ -671,9 +676,10 @@ async function checkSky(a: P) {
     const dark = night.pic.mean < snow.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
     report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (the same snow at 13:00 ${snow.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
     report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
-    // back to noon as the other steps expect it, its image-based light baked anew too
-    const back = await show(new URLSearchParams(NOON).toString(), 13, false);
+    // back at noon, its image-based light baked anew too
+    const back = await show(bare, 13, false);
     report('sky', Math.abs(back.pic.mean - day.pic.mean) < 8, `back at noon: brightness ${back.pic.mean.toFixed(0)} (noon before ${day.pic.mean.toFixed(0)}; within 8)`);
+    await probe(a, (e, s) => e.sky(s as string), noon);   // with its clouds, as the other steps have it
     await a.page.setViewportSize(size);
 }
 
@@ -1975,16 +1981,13 @@ async function checkChat(a: P, b: P) {
     }
 }
 
-/** A town bus that waits at its first stop in town on the next Tuesday–Thursday morning: its trip,
+/** A town bus that waits at its first stop in town on the page's morning under ?buses=H (`ordinaryDay`): its trip,
  *  where that stop is, and the hour the buses' clock is to be at (?buses=H): shortly before it stands there
  *  as itself, a minute or more before it leaves (the page's clock starts at H and runs on). */
 function waitingBus(): { trip: number; x: number; z: number; hour: number; dep: number; arr: number; stop: string } | null {
-    const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as {
-        dates: string[]; services: number[][]; routes: { town: boolean }[]; stops: { name: string; x: number; z: number }[];
-        trips: { r: number; svc: number; c: number[] }[];
-    };
-    const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const di = tt.dates.findIndex((d) => d >= today && [2, 3, 4].includes(new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay()));
+    const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as BusTimetable;
+    // (the page's own rule for the day)
+    const di = tt.dates.indexOf(ordinaryDay(tt, swedishDay(Date.now())) ?? '');
     if (di < 0) return null;
     let best: { trip: number; dep: number; vis: number; cost: number } | null = null;
     const runs = tt.trips.filter((t) => tt.services[t.svc]!.includes(di));

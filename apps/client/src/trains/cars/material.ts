@@ -12,6 +12,10 @@ import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
 export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
 
+/** Inside a rounded box where it is below 0; and a pane's glass, within its rubber. */
+export const BOXED = 'float boxed( vec2 q, vec2 h, float r ) { vec2 e = abs( q ) - h + r; return length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ) - r; }';
+export const IN_PANE = 'boxed( vData.xy, vData.zw, min( 0.1, vData.z * 0.45 ) ) < -0.035';
+
 const glsl = (c: string) => { const { r, g, b } = new Color(c); return `vec3( ${[r, g, b].map((v) => v.toFixed(5)).join(', ')} )`; };
 
 const VERT = /* glsl */ `
@@ -44,7 +48,7 @@ uniform sampler2D tAtlas;
 ${SKY_UNIFORMS}
 ${SKY_TO}
 float lit( float d ) { return clamp( 0.5 - d / max( fwidth( d ), 1e-4 ), 0.0, 1.0 ); }   // inside a shape whose edge is at 0, smooth at any distance
-float boxed( vec2 q, vec2 h, float r ) { vec2 e = abs( q ) - h + r; return length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ) - r; }
+${BOXED}
 vec3 shine = vec3( 0.0 );
 float glassy = 0.0;
 
@@ -352,7 +356,7 @@ const COLOUR = /* glsl */ `
 {
     float kind = vWhat.x;
     bool lamps = mod( vWhat.z, 8.0 ) > 3.5;
-    if ( vWhat.z > 7.5 && ( kind == ${INSIDE}.0 || ( kind == ${PANE}.0 && vData.z > 0.0 && boxed( vData.xy, vData.zw, min( 0.1, vData.z * 0.45 ) ) < -0.035 ) ) ) discard;
+    if ( vWhat.z > 7.5 && ( kind == ${INSIDE}.0 || ( kind == ${PANE}.0 && vData.z > 0.0 && ${IN_PANE} ) ) ) discard;
     if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
     else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );

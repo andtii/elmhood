@@ -210,6 +210,8 @@ export function boatPois(stops: readonly Stop[], baths: readonly Bath[]): Poi[] 
 
 /** Water skiing (waterski/): a mark out on the lake where they go; one lands at the jetty's foot. */
 export const waterskiPoi = (bath: Bath): Poi => ({ id: 'waterski', group: 'spel', icon: '🎿', name: 'Vattenskidor', what: 'Från bryggan i Bökhult', x: -480, z: -2150, land: bathPois([bath])[0]!.land, prio: 3, bg: '#2f7ea6', ink: '#ffffff' });
+/** The jump plane's (airplane/): when it goes next; one lands on the grass before its door, facing it. */
+export const planePoi = (h: { x: number; z: number }, when: string): Poi => ({ id: 'flygplan', group: 'plats', icon: '✈️', name: 'Flygplanet', what: when, x: h.x, z: h.z, land: { x: h.x, z: h.z - 3.3, yaw: 2.69 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK });
 /** The balloon's field (balloon/): when it flies next, all month long; one lands on the grass before its gate, facing it. */
 export const balloonPoi = (f: { x: number; z: number }, when: string): Poi => ({ id: 'ballong', group: 'plats', icon: '🎈', name: 'Luftballongen', what: when, x: f.x, z: f.z, land: { x: f.x - 6, z: f.z, yaw: -Math.PI / 2 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK });
 

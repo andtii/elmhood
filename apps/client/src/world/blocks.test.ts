@@ -51,8 +51,8 @@ describe('blocks', () => {
     });
     it('flats nobody has looked at keep their stacks, patios and downpipes, those with seen balconies their downpipes', () => {
         const low = { ...flats, ground: 9.9, front: 0 }, count = (b: GenBuilding) => draw(b, true).m.triangles;
-        // (w3 has no balconies; so many triangles each before seen balconies came, #1292)
-        expect(['w1', 'w2', 'w3', 'w4'].map((id) => count({ ...low, id }))).toEqual([804, 854, 212, 864]);
+        // (w3 has no balconies; so many triangles each)
+        expect(['w1', 'w2', 'w3', 'w4'].map((id) => count({ ...low, id }))).toEqual([948, 998, 212, 1008]);
         const spots = (b: GenBuilding) => patios(b, buildingFacade(b, {})!, {}).length;
         expect(spots({ ...low, id: 'w1' })).toBeGreaterThan(0);
         expect(spots({ ...low, id: 'w1', balconies: [] })).toBe(0);

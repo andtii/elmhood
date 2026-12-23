@@ -1,6 +1,6 @@
 // The dogs the townsfolk walk (townsfolk/company.ts): what one does as its walker goes on or stands (pure, tested), and drawing them all,
 // a draw call for each part, as the dogs that follow a player are (pets/drawn.ts).
-import { Color, Matrix4, type Group } from 'three';
+import { Color, Matrix4, Vector3, type Group } from 'three';
 import type { Doing } from '../pets/models.ts';
 import { Drawn } from '../pets/drawn.ts';
 import { newLungs, type Lungs } from '../world/breath.ts';
@@ -44,10 +44,11 @@ export function dogGoes(d: Dog, dt: number, speed: number) {
 
 export class Dogs extends Drawn {
     private readonly base = new Matrix4();
+    private readonly size = new Vector3();
     constructor(root: Group, room: number) { super('dog', root, room); }
-    /** One standing at (x, z) beside its walker, who is at `m`; `d` m from the player, `dt` s since the last picture. */
-    walks(dog: Dog, m: Matrix4, x: number, z: number, d: number, dt: number) {
+    /** One standing at (x, z) beside its walker, who is at `m`, `y` over the walker's feet and its nose up by `slope`; `d` m from the player, `dt` s since the last picture. */
+    walks(dog: Dog, m: Matrix4, x: number, y: number, z: number, slope: number, d: number, dt: number) {
         const k = dog.size;
-        this.push(dog, this.base.makeScale(k, k, k).setPosition(x, 0, z).premultiply(m), dog.t * 0.7, dog.tint, dog.lungs, d, dt);
+        this.push(dog, this.base.makeRotationX(slope).scale(this.size.set(k, k, k)).setPosition(x, y, z).premultiply(m), dog.t * 0.7, dog.tint, dog.lungs, d, dt);
     }
 }

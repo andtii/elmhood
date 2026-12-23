@@ -2,11 +2,12 @@
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
 import { wornCostume } from '../adventure/wear.ts';
+import { behindCars } from '../buses/behindCars.ts';
 import { shining } from '../flashlight/state.ts';
 import { myAdvLevel } from '../adventure/store.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
-import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
+import { friendsOnClose, friendsOnWelcome, onInviteError, onNotice } from '../friends/store.ts';
 import { safetyOnClose, safetyOnWelcome } from '../safety/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, StateSends, TICK_HZ, type ClientMessage, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
@@ -35,8 +36,11 @@ import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { mustReload, newVersion } from '../version/watch.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
-import { hear, type Sample } from './samples.ts';
-export { INTERP_DELAY, poseAt } from './samples.ts';
+import { hear, poseAt as poseOver, type Sample } from './samples.ts';
+import { heightAt } from '../world/terrain.ts';
+export { INTERP_DELAY } from './samples.ts';
+/** Where somebody is drawn at `now` (samples.ts), never sunk into the town's ground. */
+export const poseAt: typeof poseOver = (r, now, out) => poseOver(r, now, out, heightAt);
 import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
@@ -269,6 +273,7 @@ function onMessage(m: ServerMessage) {
             break;
         case 'bikes': onBikes(m.list); break;
         case 'online': hud.players = m.players; break;
+        case 'queue': behindCars.rooms = m.rooms; break;
         case 'roster': onRoster(m); break;
         case 'notice': onNotice(m); break;
         case 'call': onCallState(m); break;
@@ -298,6 +303,7 @@ function onMessage(m: ServerMessage) {
             if (m.code === 'staff') hud.notice = said;
             if (performance.now() - lastGameAction < 3000) play.note = said;
             if (performance.now() - golfWire.lastSent < 3000) golf.note = said;
+            onInviteError(m.message, said);
             onGameRefused(said);
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);

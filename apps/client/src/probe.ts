@@ -61,6 +61,7 @@
 //   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
 //                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
 //   __elmhood.waterski()     water skiing (waterski/): the prompt, the line, the anim, the motorboats drawn
+//   __elmhood.airplane()     the jump plane (airplane/): our ride, where it is, the line where it stands
 //   __elmhood.balloon()      the hot-air balloon (balloon/): our ride, where it is, the line on its field, how many others are aboard
 //   __elmhood.konsert()      the concert in the park (konsert/): the stage there, what is played, the line, dancing, how loud and where in the song
 //   __elmhood.boat()         the boat over Möckeln (boat/): our ride, where both are, when the next ones go from each jetty
@@ -74,7 +75,8 @@
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
 //   __elmhood.glide()        Vattentornet (glide/): what the prompt offers, the gear worn, flying or in the lift, the
-//                            screen's dark, height over the ground and speed (km/h) while flying
+//                            screen's dark, height over the ground and speed (km/h) while flying; glide(yaw, up): out into the
+//                            air here, `up` m higher, as from the jump plane
 //   __elmhood.seats()        sitting (seats/): what Z offers, the seat we sit on, the anim, the seats on offer near
 //   __elmhood.elljus()       the lit track (elljus/): ski tracks or not, what the player does on one ('' / jog / ski), the anim
 //   __elmhood.snowmen()      the snowmen (snowmen/): the season, whether the player may be thrown at, those near [key, x, z, m away, where it faces (rad)], balls thrown, hits
@@ -164,6 +166,7 @@ import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
 import { boatProbe } from './boat/riding.ts';
 import { skiBoats, skiUi } from './waterski/state.ts';
+import { planeProbe } from './airplane/riding.ts';
 import { balloonProbe } from './balloon/riding.ts';
 import { konsertProbe } from './konsert/state.ts';
 import { konsertDrawn } from './konsert/Konsert.tsx';
@@ -190,7 +193,7 @@ import { makePerf } from './perf.ts';
 import { now as meterNow } from './meter/meter.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
-import { glideUi } from './glide/ui.ts';
+import { glideUi, skyJump } from './glide/ui.ts';
 import { seatsOnOffer, seatUi } from './seats/state.ts';
 import { sitting } from './seats/sitting.ts';
 import { elljus } from './elljus/state.ts';
@@ -332,6 +335,7 @@ export function installProbe() {
         bus: busProbe,
         boat: boatProbe,
         waterski: () => ({ ...skiUi, anim: me.anim, boats: skiBoats.map((b) => ({ ...b })) }),
+        airplane: planeProbe,
         balloon: balloonProbe,
         konsert: () => ({ ...konsertProbe(), stage: konsertDrawn.stage, band: !!konsertDrawn.band, sound: konsertDrawn.sound?.probe() ?? null }),
         busSkipTo,
@@ -339,7 +343,7 @@ export function installProbe() {
         rideView: rideViewProbe,
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
-        glide: () => ({ ...glideUi }),
+        glide: (fall?: number, up = 0) => { if (fall !== undefined) Object.assign(skyJump, { go: true, yaw: fall, up }); return { ...glideUi }; },
         seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, others: [...remotes.values()].map((r) => r.samples[r.samples.length - 1]?.e.seat ?? '').filter(Boolean), offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
         elljus: () => ({ ...elljus, anim: me.anim }),
         snowmen: () => ({ on: snowmen.on, aim: snowmen.aim, near: snowmen.items.slice(0, snowmen.n).map((s) => [s.key, Math.round(s.x), Math.round(s.z), Math.round(s.d), Math.round(s.yaw * 100) / 100]), thrown: snowmen.thrown, hits: snowmen.hits }),

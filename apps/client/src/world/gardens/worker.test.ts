@@ -1,6 +1,14 @@
 // The gardens are made in the tile worker with their plan (tileWork.ts): the page only puts the
 // meshes together (drawGardens), as it does the ground and the buildings.
 import { describe, expect, it, vi } from 'vitest';
+import { covered } from './models.ts';
+import { gardenGeo } from './gardenGeo.ts';
+import { planGardens } from './plan.ts';
+import { sampleGrid } from '../terrain.ts';
+import { LAWN_EACH, LAWN_PATCH } from '../nature/lawnPlan.ts';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { environment } from '../../sky/environment.ts';
+import { dayOfYear } from '../../sky/season.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Mesh } from 'three';
@@ -22,7 +30,7 @@ const counts = (o: { object: { children: { children: unknown[] }[] } }) => (o.ob
 
 describe('the gardens', () => {
     const t = tile('+1_+0');
-    const work = workTile({ tile: t, hand: [], shops: [], gardens: true });
+    const work = workTile({ tile: t, hand: [], shops: [], gardens: true, day: dayOfYear(environment.date) });   // (the day the page has, as tileJob gives it)
 
     it('come from the worker ready to draw, their buffers handed over with the rest', () => {
         expect(work.gardens.length).toBeGreaterThan(10);
@@ -42,6 +50,30 @@ describe('the gardens', () => {
         expect(drawGardens(t, null)).toBeNull();
         here.dispose(); drawn.dispose();
     });
+});
+
+it('no lawn grows up through a deck, a shed or another thing that covers its ground', () => {
+    let checked = 0, was = 0;
+    const into: string[] = [];
+    for (const id of ['+2_+1', '-4_-2', '+3_+0']) {
+        const { lawn, gardens } = workTile({ tile: tile(id), hand: [], shops: [], gardens: true }), ground = covered(gardens);
+        was += ground.length;
+        for (let i = 0; i < lawn.length; i += LAWN_EACH) for (const { a, b, w } of ground) if (Math.hypot(lawn[i]! - a[0], lawn[i + 1]! - a[1]) < 8) { checked++; if (segDist(lawn[i]!, lawn[i + 1]!, a, b) < w / 2 + LAWN_PATCH * lawn[i + 3]! * 0.6) into.push(`${id} ${a}`); }
+    }
+    expect(into).toEqual([]);
+    expect(was).toBeGreaterThan(100);
+    expect(checked).toBeGreaterThan(500);
+}, 60_000);
+
+it('a flower bed follows the ground on a slope', () => {
+    const t = tile('-5_-4'), grid = t.terrain[0]!, steep = (x: { x: number; z: number }) => Math.max(...[[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => Math.abs(sampleGrid(grid, x.x + a!, x.z + b!) - sampleGrid(grid, x.x, x.z))));
+    const [bed] = planGardens(t).flatMap((g) => g.things).filter((x) => x.kind === 'flowers').sort((a, b) => steep(b) - steep(a));
+    expect(steep(bed!)).toBeGreaterThan(0.2);
+    const { at, things } = gardenGeo(t, [{ id: 'one', plot: [], fences: [], strips: [], things: [bed!] }], 20)!, p = things!.attributes.position!.array;
+    for (let i = 0; i < p.length; i += 3) {
+        const over = p[i + 1]! - sampleGrid(grid, p[i]! + at[0], p[i + 2]! + at[1]);
+        expect(over).toBeGreaterThan(-0.2); expect(over).toBeLessThan(0.2);   // (its stones' feet in the ground, its cut stalks over it)
+    }
 });
 
 describe('the thujas', () => {

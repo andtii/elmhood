@@ -5,6 +5,7 @@ import { wrapAngle } from '@elmhood/protocol';
 import type { PerspectiveCamera, Vector3 } from 'three';
 import { seatPress, seatUi } from '../seats/state.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
+import { beside, JustIn, type Other, type Place } from '../player/beside.ts';
 import { camPull, inside, toLocal, toWorld, type Cabin, type CabinFrame, type P3 } from './cabin.ts';
 
 /** What the player's tick turns the player by: to a yaw (`set`, NaN: no) and along with the vehicle (`add`). */
@@ -13,6 +14,8 @@ export type Turn = { set: number; add: number };
 export type SeatAction = '' | 'sit' | 'up';
 /** The vehicle as its rider needs it: where it is this tick, and which seats somebody has. */
 export type Ridden = { f: CabinFrame; taken: Set<number> };
+/** The floor one gets on to: its middle, where one can stand on it, and who else is there now (vehicles/others.ts). */
+export type Floor = { mid: Place; ok(p: Place): boolean; others(): readonly Other[] };
 
 const w = { x: 0, y: 0, z: 0 };
 
@@ -26,6 +29,18 @@ export class Rider {
     enter(b: PlayerBody, key: string, f: CabinFrame, at: P3) {
         this.put(b, f, at);
         this.key = key; this.seat = -1;
+    }
+
+    /** In through its door or gate, to `at` or beside whoever stands there. */
+    board(b: PlayerBody, key: string, f: CabinFrame, at: P3, floor: Floor) {
+        this.enter(b, key, f, { ...beside(at, floor.mid, floor.others(), floor.ok), y: at.y });
+        this.justIn.start();
+    }
+    private readonly justIn = new JustIn();
+    /** Standing in it, a tick: aside for somebody who got on in the same moment and was first. */
+    makeRoom(b: PlayerBody, f: CabinFrame, floor: Floor, walks: boolean, dt: number) {
+        const at = toLocal(f, b.curr.x, b.curr.y, b.curr.z, { x: 0, y: 0, z: 0 }), to = this.justIn.tick(dt, walks, at, floor.mid, floor.others, floor.ok);
+        if (to) this.put(b, f, { x: to.x, y: at.y, z: to.z });
     }
 
     sit(v: Ridden, seat: number, turn: Turn) {
@@ -83,10 +98,13 @@ export class Rider {
 }
 
 /** A kind of vehicle the player may ride: its rider, where the one ridden is drawn, and what its displays say comes next. */
-export type Vehicle = { kind: 'bus' | 'boat' | 'balloon'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string;
+export type Vehicle = { kind: 'bus' | 'boat' | 'balloon' | 'plane'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string;
+    /** the player isn't in it any more, wherever they are: its seat is free, and their state says so */ letGo(): void;
     /** its size outside, when it has a roof and walls (the weather stays out: sky/dryRide.ts) */ shell?(key: string): { len: number; width: number; height: number } | undefined };
 const kinds: Vehicle[] = [];
 export function rides(v: Vehicle) { kinds.push(v); }
+/** Before any jump (player/Player.tsx): out of whatever one rides, or a shut gate or a seat takes one back to it from where one lands. */
+export function letGo() { for (const v of kinds) if (v.rider.key !== '') v.letGo(); }
 /** What the local player rides now, standing or seated; and only when seated. */
 export const ridden = (): Vehicle | null => kinds.find((v) => v.rider.key !== '') ?? null;
 export const seated = (): Vehicle | null => kinds.find((v) => v.rider.key !== '' && v.rider.seat >= 0) ?? null;

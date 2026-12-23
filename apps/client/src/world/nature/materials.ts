@@ -8,6 +8,7 @@
 import { DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { AMBIENT_SKY, plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
+import { TURNED, TURN_GLSL } from './turn.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
 import { BARS_GAP, BARS_U, BLOCK_U, BOARD, BRICK_U, COPING_U, STONE_U, BOARDS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U, WOOD_U } from './barrierGeo.ts';
 
@@ -102,7 +103,7 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far', 
             #ifdef USE_INSTANCING
                 at = instanceMatrix[3].xz;
             #endif
-            float h1 = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.37), h3 = fract(h1 * 337.1);
+            ${TURN_GLSL}
             float bare = step(uSeason.x, h1 * 0.98 + 0.01), sheds = ${bush ? 'step(0.2, fract(h1 * 173.3))' : '1.0'};
             bare *= sheds;
             vTree = broad * vec3(bare, sheds * smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), ${bush ? 'mix(-1.0, h3, sheds)' : 'h3'});
@@ -115,7 +116,7 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far', 
         .replace('#include <color_fragment>', `#include <color_fragment>
         {
             float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-            vec3 turned = vTree.z < 0.45 ? vec3(1.9, 1.35, 0.22) : vTree.z < 0.75 ? vec3(2.0, 0.95, 0.2) : vTree.z < 0.9 ? vec3(1.7, 0.5, 0.18) : vec3(1.2, 1.05, 0.5);
+            vec3 turned = ${TURNED.map(([to, ...c], k) => (k < TURNED.length - 1 ? `vTree.z < ${to} ? ` : '') + `vec3(${c.map((v) => v.toFixed(2)).join(', ')})`).join(' : ')};
             diffuseColor.rgb = mix(diffuseColor.rgb, l * turned * 1.25, vTree.y * 0.9);
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * step(0.001, vTree.z) * (1.0 - vTree.y));
             ${bush ? `if (vTree.z < 0.0) {

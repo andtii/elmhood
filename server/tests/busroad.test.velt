@@ -1,6 +1,6 @@
 // The buses the cars keep clear of: where the pages have them, and what the server does without a timetable.
-import { backSummary, busSummary, checkTimetable, checkLive, checkTime } from "../../packages/buses/src/check";
-import { BACK_FIXTURE, BUS_FIXTURE } from "../../packages/buses/src/check.fixture";
+import { backSummary, busSummary, roomSummary, checkTimetable, checkLive, checkTime } from "../../packages/buses/src/check";
+import { BACK_FIXTURE, BUS_FIXTURE, ROOM_FIXTURE } from "../../packages/buses/src/check.fixture";
 import { prepare } from "../../packages/buses/src/plan";
 import { BusRoad, loadBusRoad } from "../src/busroad";
 import { loadTraffic, loadCrossings, findTown } from "../src/traffic";
@@ -26,6 +26,16 @@ export function test_one_that_backs_is_where_the_pages_have_it() {
   let worst = 0.0;
   for (let i: usize = 0; i < got.length; i++) {
     worst = Math.max(worst, Math.abs(got[i] - BACK_FIXTURE[i]));
+  }
+  assert(worst < 0.0001);
+}
+
+export function test_one_behind_cars_at_a_closed_crossing_is_where_the_pages_have_it() {
+  const got = roomSummary();
+  assertEq(got.length, ROOM_FIXTURE.length);
+  let worst = 0.0;
+  for (let i: usize = 0; i < got.length; i++) {
+    worst = Math.max(worst, Math.abs(got[i] - ROOM_FIXTURE[i]));
   }
   assert(worst < 0.0001);
 }
@@ -104,4 +114,25 @@ export async function test_one_who_stands_still_alone_is_somebody() {
   assert(sent < 5);
   w.leave(1);
   assert(!w.anybody());
+}
+
+export async function test_everybody_hears_where_the_buses_stand_once_and_so_does_who_comes_later() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const w = new World();
+  const ann: Who = { pid: "", name: "Ann", guest: true, look: "" };
+  const bo: Who = { pid: "", name: "Bo", guest: true, look: "" };
+  assertEq(w.join(1, ann, await connectWebSocket(url)).error, "");
+  assertEq(w.queueTick().length, 0);
+  w.queue([{ trip: "7", date: "20270113", crossing: "skanevagen", warn: 1799822760000, back: 13.2, after: 3800 }]);
+  const heard = w.queueTick();
+  assertEq(heard.length, 1);
+  assertEq(heard[0].rooms.length, 1);
+  assertEq(heard[0].rooms[0].back, 13.2);
+  assertEq(w.queueTick().length, 0);
+  assertEq(w.join(2, bo, await connectWebSocket(url)).error, "");
+  assertEq(w.queueTick().length, 1);
+  assertEq(w.queueTick().length, 0);
+  // no traffic: no cars anywhere
+  assertEq(w.carsRound([0, 0]).length, 0);
 }

@@ -9,7 +9,14 @@ import { useTimedFrame } from '../meter/timing.ts';
 import {
     BufferGeometry, type CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
 } from 'three';
-import { isOpen, type TownPlace } from '@elmhood/protocol';
+import { REFUSE_EACH, hashString, isOpen, type TownPlace } from '@elmhood/protocol';
+import { carry } from '../ambience/mix.ts';
+import { synth } from '../ambience/synth.ts';
+import { newFrame } from '../buses/frame.ts';
+import { serverNow } from '../net/clock.ts';
+import { renderTime } from '../physics/loop.ts';
+import { EDGE, KNOCKS, binAt, leftAs, type Stand } from '../refuse/bins.ts';
+import { truckAt, truckTime, turnOf } from '../refuse/state.ts';
 import { canvasPicture, MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { environment } from '../sky/environment.ts';
@@ -24,7 +31,7 @@ const FAR = 90, MAX_BINS = 120, EVERY = 0.5, MAX_BOARDS = 10;
 const UNSEEN = 25;
 
 /** For checks (probe.ts): bins drawn and how many of them are out, boards out, the van there. */
-export const routineProbe = { bins: 0, out: 0, boards: 0, van: false };
+export const routineProbe = { bins: 0, out: 0, boards: 0, van: false, emptied: 0 };
 
 // the picture: cells of 256 × 256 (boards and signs), the last one white
 const CELLS = { lunch: 0, fika: 1, in: 2, fish: 3, books: 4, white: 5 };
@@ -50,7 +57,7 @@ function picture(): CanvasTexture {
         cell('in', '#23303a', '#f4f0e2', [['Välkommen', 50], ['in!', 84]]);
         cell('fish', '#1f5f8b', '#ffffff', [['FISK', 104], ['färsk & rökt', 40]]);
         cell('books', '#3b4a52', '#ffffff', [['Bok-', 56], ['inlämning', 52]]);
-    })!;
+    }, 4, 'seen')!;
 }
 
 /** Quads with a picture and a colour each, in a frame standing on the ground. */
@@ -126,24 +133,37 @@ function bookReturn(t: Things) {
     t.quad([[-0.36, 0.2, 0.31], [0.36, 0.2, 0.31], [0.36, 0.92, 0.31], [-0.36, 0.92, 0.31]], WHITE, 'books');
 }
 
-/** A wheelie bin at the origin, facing +z. */
-function binGeometry(): BufferGeometry {
+/** How far its lid is open (radians). */
+const LIDS = { shut: 0, ajar: 0.17, open: 2 } as const;
+
+/** A wheelie bin at the origin, facing +z, its hinge and its wheels behind. */
+function binGeometry(open: number): BufferGeometry {
     const m = new MeshBuilder(), body = new Color('#3c4247'), lid = new Color('#2f6b45'), tyre = new Color('#1b1d1f');
-    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color, taper = 0) => {
-        const t = taper, lo: V3[] = [[x0 + t, y0, z0], [x1 - t, y0, z0], [x1 - t, y0, z1 - t], [x0 + t, y0, z1 - t]], hi: V3[] = [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color, taper = 0, turn = 0) => {
+        const s = Math.sin(turn), k = Math.cos(turn), by = ([x, y, z]: V3): V3 => (turn ? [x, 1 + (y - 1) * k + (z + 0.4) * s, -0.4 + (z + 0.4) * k - (y - 1) * s] : [x, y, z]);
+        const t = taper, lo: V3[] = [[x0 + t, y0, z0], [x1 - t, y0, z0], [x1 - t, y0, z1 - t], [x0 + t, y0, z1 - t]].map((p) => by(p as V3)), hi: V3[] = [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]].map((p) => by(p as V3)), way = (n: V3): V3 => [n[0], n[1] * k + n[2] * s, n[2] * k - n[1] * s];
         const out: V3[] = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
-        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(lo[i], lo[j], hi[j], hi[i], c, out[i]); }
-        m.quad(hi[0], hi[1], hi[2], hi[3], c, [0, 1, 0]);
+        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(lo[i], lo[j], hi[j], hi[i], c, way(out[i])); }
+        m.quad(hi[0], hi[1], hi[2], hi[3], c, way([0, 1, 0]));
+        if (turn) m.quad(lo[0], lo[1], lo[2], lo[3], c, way([0, -1, 0]));
     };
     // (it stands on its body's front edge and its wheels, a hair into the ground)
     box(-0.31, 0.31, -0.03, 1.0, -0.36, 0.36, body, 0.06);
-    box(-0.33, 0.33, 1.0, 1.07, -0.4, 0.39, lid);
+    box(-0.33, 0.33, 1.0, 1.07, -0.4, 0.39, lid, 0, open);
+    if (open) m.quad([-0.28, 1.002, -0.32], [0.28, 1.002, -0.32], [0.28, 1.002, 0.32], [-0.28, 1.002, 0.32], tyre, [0, 1, 0]);      // (what one sees down into)
     box(-0.3, 0.3, 0.93, 0.99, -0.44, -0.36, lid);                   // the handle
     for (const s of [-1, 1]) box(s * 0.3 - 0.03, s * 0.3 + 0.03, 0, 0.24, -0.42, -0.2, tyre);
     return m.geometry();
 }
 
 type Bin = Bins & { y: number | null; out: [boolean, boolean] | null };
+const tipped = new Matrix4(), truck = newFrame();
+const { tone, hiss } = synth({ tone: 0.003, hiss: 0.004 }, true);
+/** A bin against the lift, `d` metres off. */
+function knock(d: number) {
+    const g = carry(d, 60);
+    if (g > 0.02) { hiss(0.16, 0.16 * g, 420, 0.8); tone(95, 0.12, 0.14 * g, 'triangle', 0, 0.6); }
+}
 type Solid = { key: string; x: number; y: number; z: number; r: number; h: number };
 
 export const Routine = component((ctx) => {
@@ -154,7 +174,11 @@ export const Routine = component((ctx) => {
     const mat = new MeshStandardMaterial({ map: texture, vertexColors: true, roughness: 0.75 });
     const things = new Mesh(new BufferGeometry(), mat);
     const binMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-    const bins = new InstancedMesh(binGeometry(), binMat, MAX_BINS);
+    const bins = new InstancedMesh(binGeometry(LIDS.shut), binMat, MAX_BINS);
+    // those the refuse truck has emptied, and the one or two at its lift, their lids open: made when there are any (refuse/)
+    let ajar: InstancedMesh | null = null, open: InstancedMesh | null = null;
+    const show = (q: InstancedMesh, n: number) => { q.count = n; q.visible = n > 0; q.instanceMatrix.needsUpdate = true; };
+    const another = (lid: keyof typeof LIDS, most: number) => { const q = new InstancedMesh(binGeometry(LIDS[lid]), binMat, most); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; root.add(q); return q; };
     for (const m of [things, bins]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; root.add(m); }
 
     let fronts: Front[] = [], fishVans: TownPlace[] = [], libraries: TownPlace[] = [];
@@ -167,41 +191,67 @@ export const Routine = component((ctx) => {
     const byTile = new Map<string, { from: Bins[]; bins: Bin[] }>(), near: Front[] = [];
     const solids: Solid[] = [], binSolids: Solid[] = [], body = feed('routine');
     const m = new Matrix4();
-    let clock = 0, built = '', binsBuilt = '';
+    let clock = 0, built = '', binsBuilt = '', shut = 0, emptied = 0;
+    /** the bins in their turn at the truck now, and which knock of it was last heard */
+    const turning: { id: string; at: Stand; side: number; chance: number; heard: number }[] = [];
 
     /** The bins near the player: where each stands now. */
     function drawBins() {
         const px = me.position.x, pz = me.position.z;
         for (const [id, from] of tileBins) if (byTile.get(id)?.from !== from) byTile.set(id, { from, bins: from.map((b) => ({ ...b, y: null, out: null })) });
         let state = '';
-        const show: Bin[] = [];
-        for (const [id, { bins: list }] of byTile) {
+        const list: Bin[] = [], tau = truckTime(renderTime() ?? serverNow());
+        /** 1: its turn at the truck is now (or in a moment), 2: it is emptied */
+        const turn = (b: Bin) => { const s = tau === null ? null : turnOf(b.id, tau); return s === null || s < -EVERY - 0.2 ? 0 : s < REFUSE_EACH ? 1 : 2; };
+        for (const [id, { bins: here }] of byTile) {
             if (!tileBins.has(id)) { byTile.delete(id); continue; }
-            for (const b of list) {
+            for (const b of here) {
                 const d = Math.hypot(b.road[0] - px, b.road[1] - pz);
                 if (d > FAR) { b.out = null; continue; }
                 if (!b.out || d > UNSEEN) b.out = [binOut(b, 0, environment.date, environment.hour), binOut(b, 1, environment.date, environment.hour)];
-                show.push(b);
-                state += `${b.id}${b.out[0] ? 1 : 0}${b.out[1] ? 1 : 0}`;
+                list.push(b);
+                state += `${b.id}${b.out[0] ? 1 : 0}${b.out[1] ? 1 : 0}${turn(b)}`;
             }
         }
         if (state === binsBuilt) return;
         binsBuilt = state;
-        show.sort((a, b) => Math.hypot(a.road[0] - px, a.road[1] - pz) - Math.hypot(b.road[0] - px, b.road[1] - pz));
-        let n = 0;
+        list.sort((a, b) => Math.hypot(a.road[0] - px, a.road[1] - pz) - Math.hypot(b.road[0] - px, b.road[1] - pz));
+        shut = emptied = 0;
+        const before = turning.splice(0);
         binSolids.length = routineProbe.out = 0;
-        for (const b of show) for (const k of [0, 1] as const) {
-            if (n >= MAX_BINS) break;
+        for (const b of list) for (const k of [0, 1] as const) {
+            if (shut + emptied >= MAX_BINS) break;
             const out = b.out![k], [x, z] = out ? b.road : b.home, yaw = out ? b.yaw : b.homeYaw, side = (k ? 1 : -1) * APART;
             const bx = x + Math.cos(yaw) * side, bz = z - Math.sin(yaw) * side, y = heightAt(bx, bz);
             if (y === null) { binsBuilt = ''; continue; }            // its ground isn't there yet: look again
-            bins.setMatrixAt(n++, m.makeRotationY(yaw + (out ? 0.12 * (b.early - 0.5) : 0)).setPosition(bx, y + 0.02, bz));
-            binSolids.push({ key: `${b.id}${k}`, x: bx, y, z: bz, r: 0.34, h: 1.07 });
+            const at: Stand = { x: bx, y: y + 0.02, z: bz, yaw: yaw + (out ? 0.12 * (b.early - 0.5) : 0) }, now = out ? turn(b) : 0;
             if (out) routineProbe.out++;
+            if (now === 1) { turning.push(before.find((q) => q.id === b.id) ?? { id: b.id, at, side: hashString(b.id) % 2 ? 1 : -1, chance: b.early, heard: 0 }); continue; }     // (not solid meanwhile)
+            if (now === 2) (ajar ??= another('ajar', MAX_BINS)).setMatrixAt(emptied++, m.makeRotationY(leftAs(at, b.early).yaw).setPosition(at.x, at.y, at.z));
+            else bins.setMatrixAt(shut++, m.makeRotationY(at.yaw).setPosition(at.x, at.y, at.z));
+            binSolids.push({ key: `${b.id}${k}`, x: bx, y, z: bz, r: 0.34, h: 1.07 });
         }
-        bins.count = routineProbe.bins = n;
-        bins.visible = n > 0;
-        bins.instanceMatrix.needsUpdate = true;
+        routineProbe.bins = shut + emptied + turning.length; routineProbe.emptied = emptied;
+        drawTurning();
+    }
+
+    /** The bins at the truck's lift, where they are in this picture. */
+    function drawTurning() {
+        let a = shut, b = emptied, c = 0;
+        const t = renderTime() ?? serverNow(), tau = turning.length ? truckTime(t) : null;
+        if (tau !== null && truckAt(t, truck)) for (const q of turning) {
+            const s = turnOf(q.id, tau)!, p = binAt(s, q.at, truck, q.side, q.chance);
+            m.makeRotationY(p.yaw);
+            if (p.tip) m.multiply(tipped.makeTranslation(0, EDGE.y, EDGE.z)).multiply(tipped.makeRotationX(p.tip)).multiply(tipped.makeTranslation(0, -EDGE.y, -EDGE.z));
+            m.elements[12]! += p.x; m.elements[13]! += p.y; m.elements[14]! += p.z;
+            if (p.lid === 'shut') bins.setMatrixAt(a++, m);
+            else if (p.lid === 'ajar') (ajar ??= another('ajar', MAX_BINS)).setMatrixAt(b++, m);
+            else if (c < 4) (open ??= another('open', 4)).setMatrixAt(c++, m);
+            while (q.heard < KNOCKS.length && s >= KNOCKS[q.heard]!) if (s < KNOCKS[q.heard++]! + 0.3) knock(Math.hypot(p.x - me.position.x, p.z - me.position.z));
+        }
+        show(bins, a);
+        if (ajar) show(ajar, b);
+        if (open) show(open, c);
     }
 
     /** The boards, the van and the book return near the player. */
@@ -258,6 +308,7 @@ export const Routine = component((ctx) => {
     useTimedFrame('butiker', (_, dt) => {
         clock += dt;
         if (clock > EVERY) { clock = 0; drawBins(); drawThings(); }
+        else if (turning.length) drawTurning();
         body.n = 0; body.t = performance.now();
         for (const list of [solids, binSolids]) for (const s of list) {
             if (Math.abs(s.x - me.position.x) < FEED_RANGE / 2 && Math.abs(s.z - me.position.z) < FEED_RANGE / 2) feedPush(body, s.key, s.x, s.y, s.z, s.r, s.h);
@@ -268,7 +319,8 @@ export const Routine = component((ctx) => {
         unPlaces();
         body.n = 0;
         things.geometry.dispose(); mat.dispose(); texture.dispose();
-        bins.geometry.dispose(); bins.dispose(); binMat.dispose();
+        for (const q of [bins, ajar, open]) { q?.geometry.dispose(); q?.dispose(); }
+        binMat.dispose();
     });
     return () => <primitive object={root} />;
 });

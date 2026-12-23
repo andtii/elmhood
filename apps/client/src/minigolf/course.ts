@@ -60,11 +60,13 @@ export type Zone =
  * with the same two points in both rings. `h`: how high it lies. `legs`: it stands on legs, so the ball can roll under it (else it is solid
  * down to the ground, and its side stops the ball). `clock`: there only while that is on (a ferry, a drawbridge). No ball is left lying
  * on such a floor: it waits, and falls when the floor goes, so let it lean (a `ramp`) towards where one is going.
+ * `drain`: a round hole in it, wherever a ride goes down through the floor. Only drawn: a ride's mouth wider than it takes the ball, always
+ * (no `need`, `most` or `clock`), or the ball would roll over the hole.
  */
 export type Deck = {
     id: string; ring: P2[]; h?: number;
     open?: number[]; walls?: P2[][]; zones?: Zone[];
-    legs?: boolean; when?: When; clock?: Clock;
+    legs?: boolean; when?: When; clock?: Clock; drain?: Circle;
 };
 
 /** A round post, `tall` m high. `kick`: throws the ball off at so many m/s at least. `id`: a switch too;
@@ -107,7 +109,8 @@ export type Mover = {
  * `until`: carried only so many metres of the way, then on by its own weight (a lift, then a slide): `<id>:free` is set off there.
  * `clock`: the mouth is open only then. `leaves`: it waits at the start until the beginning of that clock's next period.
  * `need`: slower than this it isn't taken in; `most`: faster than this it rolls on over the mouth. `drag`: how it slows (m/s², 0.3). `out`: its speed when let go; `throws`: thrown instead,
- * number floor(t / every) of them. The ball is seen all the way, and a ride is short (6 s at most: the others wait). A switch by its id when it begins, by `<id>:end` when it is over.
+ * number floor(t / every) of them as it leaves; with several ways, the one with its way's number (a cannon that fires as it pointed when the ball rolled in,
+ * however long the fuse burns). The ball is seen all the way, and a ride is short (6 s at most: the others wait). A switch by its id when it begins, by `<id>:end` when it is over.
  */
 export type Ride = {
     id: string; mouth: Circle; deck?: string;
@@ -172,6 +175,12 @@ export type Hole = {
     cup: P2;
     /** a lane that winds: a lie is pointed along the line of play, as far as one sees, not at the flag, with strength for the whole way and its climb */
     winds?: boolean;
+    /** the strength (m/s) a putt from the tee is set to at first, where the whole lane leans against one and the usual one only rolls back;
+     *  it is then pointed at `line`'s second point, on a lane that `winds` too */
+    teeV?: number;
+    /** the strength (m/s) set at first for a ball that lies by each leg of `line` (the first: from its first point to its second), where the way on
+     *  takes more than one can reckon from its length and climb (round a spiral, along a bank); left out, or a leg's 0: as reckoned */
+    legV?: number[];
     /** the line of play from the tee to the cup (the sign's length, and what the solver follows) */
     line: P2[];
 };

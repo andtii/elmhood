@@ -2,11 +2,13 @@
 // (server/tests/busroad.test.velt): both must have them at the places in check.fixture.ts. Made-up streets and
 // trips: one on time, one late by its GPS, one late by a prediction, one held at a closed level crossing, two at one
 // stop. Plain TypeScript Velt compiles.
-import type { BusLive, BusTimetable, BusTrip } from '../../protocol/src/buses.ts';
+import type { BusLive, BusTimetable, BusTrip, QueueRoom } from '../../protocol/src/buses.ts';
 import type { Closing, Crossing } from '../../protocol/src/crossings.ts';
 import { refuseTimetable } from '../../protocol/src/refuse.ts';
 import { liveDelays, prepare, serviceBase, type Live } from './plan.ts';
 import { BusPlaces } from './road.ts';
+import { askedAt, settleRoom } from './room.ts';
+import type { CarThere } from '../../traffic/src/sim.ts';
 import { BusWaits } from './waits.ts';
 
 const DATE = '20270113', EIGHT = 8 * 3600;
@@ -66,11 +68,33 @@ export function backSummary(): number[] {
     line(20, 1000, 0);
     line(3, -200, 0); line(1, -200, -80); line(1, -140, -140); line(1, -80, -200); line(10, 0, -500);
     line(10, 0, 500); line(1, -80, 200); line(1, -140, 140); line(1, -200, 80); line(10, -1000, 0);
-    const p = prepare(refuseTimetable({ pts, back: [20, 36], stops: [EIGHT + 30, EIGHT + 39, 203.4, EIGHT + 85, EIGHT + 97, 268, EIGHT + 125, EIGHT + 125, 420], from: EIGHT, at: 3.4 }, 'check', DATE));
+    const p = prepare(refuseTimetable({ pts, back: [20, 36], stops: [EIGHT + 30, EIGHT + 39, 203.4, EIGHT + 85, EIGHT + 97, 268, EIGHT + 125, EIGHT + 125, 420], from: EIGHT, at: 3.4, homes: [], by: [] }, 'check', DATE));
     const live: Live = { delay: new Map<string, number>(), canceled: new Set<string>() }, places = new BusPlaces(1000), out: number[] = [];
     for (let s = 1; s < 125; s += 3.3) {
         for (const b of places.at(p, Math.floor(checkTime(s)), live)) { out.push(b.id); out.push(b.x); out.push(b.z); out.push(b.vx); out.push(b.vz); }
         out.push(0);
+    }
+    return out;
+}
+
+/** Two cars that stand before the crossing's line and a third that comes up to them, with one beside the road and one the other way: `s` seconds after eight. */
+export function checkCars(s: number): CarThere[] {
+    const car = (x: number, z: number, dz: number, len: number, v: number): CarThere => ({ x, z, dx: 0, dz, len, v });
+    return [car(610, -205.7, -1, 4.6, 0), car(610.3, -198.9, -1, 5, 0), car(610, Math.max(-192, -s * 1.6 - 20), -1, 4.2, 1.6), car(614, -200, -1, 4.6, 0), car(609.5, -190, 1, 4.6, 9)];
+}
+/** `a` that morning with those cars before the crossing: what is settled, and its places every two seconds as it comes there, stands and goes on. */
+export function roomSummary(): number[] {
+    const tt = checkTimetable(), p = prepare(tt), out: number[] = [], places = new BusPlaces(), closed: Closing[] = [{ id: 'x', warn: checkTime(95), down: checkTime(105), from: checkTime(130), to: checkTime(150), up: checkTime(158) }];
+    const told: { rooms: QueueRoom[] } = { rooms: [] }, waits = new BusWaits([CROSSING], () => closed, () => told.rooms);
+    const live: Live = { delay: new Map<string, number>(), canceled: new Set<string>(), waits };
+    for (let k = 0; k < 230; k++) {
+        const s = 85 + k * 0.5, t = Math.floor(checkTime(s));
+        for (const b of places.at(p, t, live)) if (k % 4 === 0 && b.id >= -2) { out.push(b.x); out.push(b.z); out.push(b.vz); }
+        if (askedAt(p, waits, t).length === 0) continue;
+        const more = settleRoom(p, waits, t, checkCars(s));
+        if (more.length === 0) continue;
+        told.rooms = more;
+        out.push(s); out.push(more.length); out.push(more[0].back); out.push(more[0].after);
     }
     return out;
 }

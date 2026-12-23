@@ -119,3 +119,7 @@ export type BusLive = {
     vehicles: BusVehicle[];
     updates: BusUpdate[];
 };
+
+/** How much room the cars before it take where bus `trip` of `date` stands at `crossing`, closed since `warn` (ms): so many metres
+ *  farther back, and so many ms later off. The server's to say, once for each (packages/buses room.ts). */
+export type QueueRoom = { trip: string; date: string; crossing: string; warn: number; back: number; after: number };

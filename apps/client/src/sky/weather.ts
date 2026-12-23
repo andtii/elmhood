@@ -25,6 +25,9 @@ export function fairWeather(month: number): Weather {
     return { airTemperature: MONTH_TEMP[month - 1] ?? 8, wind: 3, windDirection: 225, cloudCover: 0.35, rain: 0, snowfall: 0, snowCover: 0, wetness: 0, ice: 0, fog: 0 };
 }
 
+/** Weather `w` of month `now` as it is shown in month `month` (?date=): as warm as that one is. */
+export const asIn = (w: Weather, month: number, now: number): Weather => (month === now ? w : { ...w, airTemperature: fairWeather(month).airTemperature });
+
 const HOUR = 3_600_000;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -196,6 +199,7 @@ export function weatherOverride(name: string | null): (Partial<Weather> & { show
         case 'snow': return { ...dry, cloudCover: 1, snowfall: 0.7, snowCover: 1, airTemperature: -3, wind: 3, fog: 0.2 };
         // after the snow: a white town under a clear sky
         case 'winter': return { ...dry, cloudCover: 0.1, snowCover: 1, airTemperature: -6, wind: 2 };
+        case 'haze': return { ...dry, cloudCover: 1, fog: 0.35, wind: 1 };
         case 'fog': return { ...dry, cloudCover: 1, fog: 0.85, wind: 1, wetness: 0.3 };
         default: return null;
     }

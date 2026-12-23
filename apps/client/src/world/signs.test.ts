@@ -62,6 +62,9 @@ describe('Signs', () => {
         expect(s.meshes).toEqual([boards, letters]);   // asked again: the same
         expect([boards!.material, letters!.material].map((m) => [(m as MeshStandardMaterial).transparent, (m as MeshStandardMaterial).alphaTest])).toEqual([[false, 0], [true, 0.05]]);
         expect(letters!.geometry.index!.count / 3).toBe(4 + 2);
+        // (painted when three.js asks for it)
+        expect(drawn).toHaveLength(0);
+        for (const m of [boards!, letters!]) void (m.material as MeshStandardMaterial).map!.image;
         // the second board's lower left corner shows the lower left corner of what was drawn second
         const { position, uv } = boards!.geometry.attributes, [canvas, x, y] = drawn[1]! as [{ width: number; height: number }, number, number];
         expect(position.getX(4)).toBe(20);

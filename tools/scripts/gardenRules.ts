@@ -11,12 +11,24 @@ export type Gardens = {
     gardens: readonly Garden[]; houses: readonly { id: string; kind: string; footprint: XZ[] }[];
     /** the map's hedges, fences and walls, as drawn */ barriers: readonly { id: string; kind: string; pts: XZ[] }[];
     bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
-    ground(x: number, z: number): number; parking(x: number, z: number): boolean; /** on a pavement, a path or a cycle path */ walked(x: number, z: number): boolean; /** on a works' or a shop's hard ground, where a door needs no path */ yard(x: number, z: number): boolean;
+    ground(x: number, z: number): number; parking(x: number, z: number): boolean; /** on a pavement, a path or a cycle path */ walked(x: number, z: number): boolean; /** on a works' or a shop's hard ground, where a door needs no path */ yard(x: number, z: number): boolean; /** on paving in the next tile, which a door by the edge may open on */ past?(x: number, z: number): boolean;
 };
 const STEP = 0.25, CAR = 2.1;
 /** Whose garden: a part of one in the next tile goes by its house there. */
 const nameOf = (g: Garden) => g.id || (g.house?.id ?? 'a house in the next tile');
 const points = (pts: readonly XZ[]): XZ[] => pts.slice(1).flatMap((b, i) => { const a = pts[i]!, n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)); return Array.from({ length: n + 1 }, (_, k): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+
+/** What one goes or parks on, for treeFaults: lines with half their width, and bays. */
+export type Ways = { drives: readonly { a: XZ; b: XZ; w: number; kind: string; of: string }[]; paths: readonly { pts: readonly XZ[]; half: number }[]; roads: readonly { pts: readonly XZ[]; half: number }[]; bays: readonly { w: number; l: number; no?: readonly number[]; at: readonly [number, number, number][] }[] };
+/** The trees whose trunk stands in one of them: its middle and most of it. `mapped`: OpenStreetMap has just this tree; else the pipeline or a garden put it there. */
+export function treeFaults(tile: string, trees: readonly { x: number; z: number; mapped: boolean }[], w: Ways): Fault[] {
+    return trees.flatMap(({ x, z, mapped }) => {
+        const d = w.drives.find((s) => segDist(x, z, s.a, s.b) < s.w / 2), bay = () => w.bays.some((b) => b.at.some(([bx, bz, yaw], i) => { const dx = x - bx, dz = z - bz, s = Math.sin(yaw), c = Math.cos(yaw); return !b.no?.includes(i) && Math.abs(dx * s + dz * c) < b.l / 2 && Math.abs(dx * c - dz * s) < b.w / 2; }));
+        const on = (l: Ways['paths']) => l.some((p) => lineDist(p.pts, x, z) < p.half);
+        const where = d ? `the ${d.kind} of ${d.of}` : on(w.roads) ? 'a roadway' : on(w.paths) ? 'a path' : bay() ? 'a parking bay' : null;
+        return where ? [{ kind: 'tree-way' as const, tile, x, z, size: 1, what: `a ${mapped ? 'mapped' : 'made-up'} tree in ${where}` }] : [];
+    });
+}
 
 export function gardenFaults(tile: string, t: Gardens): Fault[] {
     const out: Fault[] = [], say = (kind: Kind, [x, z]: XZ, size: number, what: string) => out.push({ kind, tile, x, z, size, what });
@@ -58,7 +70,7 @@ export function gardenFaults(tile: string, t: Gardens): Fault[] {
             if (house && house.id === g.id && !doors.some((d) => d.r > 0.9 && Math.hypot(d.x - s.a[0], d.z - s.a[1]) < d.r + s.w / 2)) say('drive-wall', s.a, s.w, `the drive of ${g.id} ends at its wall`);
         }
         const door = doors[0];
-        if (door && !t.yard(door.x, door.z) && !g.strips.some((s) => segDist(door.x, door.z, s.a, s.b) < s.w / 2 + 0.3)) say('path-door', [door.x, door.z], 1, `no path to the door of ${g.id}`);
+        if (door && !t.yard(door.x, door.z) && !t.past?.(door.x + (door.nx ?? 0), door.z + (door.nz ?? 0)) && !g.strips.some((s) => segDist(door.x, door.z, s.a, s.b) < s.w / 2 + 0.3)) say('path-door', [door.x, door.z], 1, `no path to the door of ${g.id}`);
     }
     // (each by the tile it is in: things past the edge are the next one's)
     return out.filter((f) => f.x >= t.bounds.minX && f.x < t.bounds.maxX && f.z >= t.bounds.minZ && f.z < t.bounds.maxZ);

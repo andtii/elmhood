@@ -7,7 +7,6 @@ import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { carFleet, carModels, modelOf, paintOf, seedOf } from '../traffic/models.ts';
 import { levelAt } from '../vehicles/fleet.ts';
-import { underCar } from '../world/contact.ts';
 import { gardenCars } from './parked.ts';
 import { OFF, nearby, refresh, type Parked } from './nearby.ts';
 
@@ -36,7 +35,7 @@ export const ParkedCars = component((ctx) => {
         if (OFF) return;
         left -= dt;
         const p = me.position;
-        for (const c of nearby) underCar(c.m, models[modelOf(c.kind, c.stall.seed)]!, Math.hypot(c.x - p.x, c.z - p.z));
+        for (const c of nearby) fleet.under(c.m, models[modelOf(c.kind, c.stall.seed)]!, Math.hypot(c.x - p.x, c.z - p.z));
         if (left > 0 && tiles === loaded() && Math.hypot(p.x - ax, p.z - az) < STEP) {
             if (moved(p.x, p.z)) { fleet.park(write); fleet.flush(); }
             return;

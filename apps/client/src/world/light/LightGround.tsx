@@ -3,6 +3,7 @@
 // own ground material (grass, field, forest floor, road by the land's colour; the season), with the
 // forest's trees. Drawn only, for now: nothing is solid out there yet. Streamed like the tiles
 // (stream/plan.ts), each cell made in the light worker; the far layer hides under them (MidLayer.tsx).
+import { atOnce } from '../shadersAhead.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
@@ -19,7 +20,7 @@ import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { RoadBatch } from './roadBatch.ts';
 import { HouseBatch } from './houseBatch.ts';
-import { buildTrees, drifts, litter, meadow, undergrowth } from '../nature/trees.ts';
+import { buildTrees, drifts, lawn, litter, meadow, undergrowth } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { logColliders } from '../nature/undergrowthPlan.ts';
 import { siteBuilds } from './siteBuild.ts';
@@ -65,7 +66,8 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     const handles: number[] = [];
     const id = tileId(cell.tx, cell.ty), later = `light ${id} ${++serial}`;
     const box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
-    const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
+    // (nothing of nothing: a cell with bushes and no trunks has an empty mesh of them, which the physics refuses)
+    const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid && i.length) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
     let gone = false;
     const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, houses: cell.houses, dispose() {
         gone = true;
@@ -104,7 +106,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
-            const mat = terrainMaterial(tex, [], true);
+            const mat = atOnce(terrainMaterial(tex, [], true));
             const mesh = new Mesh(geo, mat);
             mesh.receiveShadow = true;
             mesh.name = `light ${cell.tx}_${cell.ty}`;
@@ -129,11 +131,13 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
             for (let t = 0; t < cell.trees.length; t += 3) { const s = cell.trees[t + 2]!; trees.push([cell.trees[t]!, cell.trees[t + 1]!, Math.abs(s), s < -YOUNG ? 'tb' : s < 0 ? 'y' : 'f']); }
-            like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
+            like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], homes: cell.homes, bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
         },
         () => {
             const grass = go() && like && meadow(like, cell.meadow);
             if (grass) { group.add(grass.object); parts.push(grass); }
+            const flowers = go() && like && cell.lawn.length && lawn(like, cell.lawn);
+            if (flowers) { group.add(flowers.object); parts.push(flowers); }
         },
         () => {
             // the forest's trees
@@ -189,7 +193,7 @@ export const LightGround = component((ctx) => {
     root.name = 'light ground';
     // every cell's roads in one mesh (roadBatch.ts)
     const roads = new RoadBatch();
-    root.add(roads.mesh, roads.decks);
+    root.add(roads.mesh, roads.decks, roads.crosses);
     // every cell's houses in one mesh (houseBatch.ts)
     const houses = new HouseBatch();
     root.add(houses.mesh);

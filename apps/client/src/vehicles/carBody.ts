@@ -3,7 +3,7 @@
 // on it. Built twice: in full, and in few triangles for far off.
 // `d` is metres back from the nose, so z = d - len / 2; the body is the same on both sides.
 import type { V3 } from '@elmhood/town-kit';
-import { GLASS, HEAD, LEFT_LAMP, PAINT, PLATE, RIGHT_LAMP, SEAM, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
+import { GLASS, HEAD, LEFT_LAMP, MIRRORS, PAINT, PLATE, RIGHT_LAMP, SEAM, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
 
 type Line = readonly (readonly [d: number, y: number])[];
 
@@ -40,6 +40,8 @@ const BODY = surface('#ffffff', 0.3, 0.2, PAINT);
 const SHADED = surface('#6a6a6a', 0.5, 0.1, PAINT), CREASE = surface('#b0b0b0', 0.5, 0.1, PAINT);
 const FOG = surface('#aab2b8', 0.15, 0.4), REFLECTOR = surface('#8a1512', 0.3);
 const WINDOW = surface('#12181c', 0.08, 0, GLASS);
+/** A door mirror's glass, told from the windows by how smooth it is (material.ts). */
+const MIRROR = surface('#12181c', MIRRORS, 0, GLASS);
 const GLOSS = surface('#0c0d0e', 0.25);
 const PLASTIC = surface('#2b2c2e', 0.8);
 const UNDER = surface('#111213', 0.95);
@@ -48,6 +50,8 @@ const CHROME = surface('#c9ced1', 0.18, 0.9);
 const HEADLAMP = surface('#dfe6ea', 0.12, 0.2, HEAD);
 const TAILLAMP = surface('#7c0f0d', 0.15, 0, TAIL);
 const AMBER = [surface('#d07a26', 0.2, 0, LEFT_LAMP), surface('#d07a26', 0.2, 0, RIGHT_LAMP)] as const;
+/** ... and beside the headlamp, darker while it is out. */
+const CORNER = [surface('#7a431c', 0.2, 0, LEFT_LAMP), surface('#7a431c', 0.2, 0, RIGHT_LAMP)] as const;
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE), TAXI_PLATE = surface('#f2c53a', 0.5, 0, PLATE);
 const TAXI_SIGN = surface('#f4cf4a', 0.5, 0, SIGN);
 
@@ -101,7 +105,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         if (k === 0 && b.into === 'near' && (s.cladding || d < s.axles[0] - R || d > s.axles[1] + R)) return PLASTIC;
         if (k === 2 && s.face && b.into === 'near') return BODY;
         if (k === 2 && d < 0.2) return HEADLAMP;
-        if (k === 2 && d < 0.28) return AMBER[sx < 0 ? 0 : 1];
+        if (k === 2 && d < 0.28) return CORNER[sx < 0 ? 0 : 1];
         if (k === 2 && d > L - 0.17) return TAILLAMP;
         if (k > 3 && s.bed && d > s.bed[0] && d < s.bed[1]) return PLASTIC;
         return BODY;
@@ -118,7 +122,8 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                     const s0 = paintAt(k, (d0 + d1) / 2, sx), out: V3 = [sx * (1 - up), up + 0.01, 0];
                     const face: [V3, V3, V3, V3] = [m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!)];
                     // (the lamps go on round the corners)
-                    if (b.into === 'near' && (s0 === HEADLAMP || s0 === TAILLAMP)) b.lens(face, s0 === HEADLAMP ? [1 + d0 * 1.6, 1 + d1 * 1.6] : [1 + (L - d0) * 1.6, 1 + (L - d1) * 1.6], s0, out);
+                    if (b.into === 'near' && (s0 === HEADLAMP || s0 === TAILLAMP || s0 === CORNER[0] || s0 === CORNER[1])) b.lens(face, s0 !== TAILLAMP ? [1 + d0 * 1.6, 1 + d1 * 1.6] : [1 + (L - d0) * 1.6, 1 + (L - d1) * 1.6], s0, out, true);
+                    else if (s0 === TAILLAMP) b.farTail(() => b.quad(...face, s0, out));
                     else b.quad(...face, s0, out);
                 }
             });
@@ -133,8 +138,9 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                 const front = z(tail ? L : 0), l1: V3 = [lo[0] * inner, lo[1], front], h1: V3 = [hi[0] * inner, hi[1], front];
                 b.quad([-l1[0], l1[1], l1[2]], l1, h1, [-h1[0], h1[1], h1[2]], centre, out);
                 sides((_, m) => {
-                    if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out);
-                    else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? (tail ? TAILLAMP : HEADLAMP) : k === 0 ? PLASTIC : dark ? GRILLE : BODY, out);
+                    if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out, true);
+                    else if (lamp && tail) b.farTail(() => b.quad(m(l1), m(lo), m(hi), m(h1), TAILLAMP, out));
+                    else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? HEADLAMP : k === 0 ? PLASTIC : dark ? GRILLE : BODY, out);
                 });
             }
         }
@@ -311,17 +317,30 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             const rx = t[1]![0], ry = t[1]![1], from = mid([rx * 0.6, ry, z(L)], t[1]!, 0.25), to = mid([rx * 0.6, ry, z(L)], t[1]!, 0.75);
             b.quad(m([from[0], ry + 0.012, from[2] + 0.008]), m([to[0], ry + 0.012, to[2] + 0.008]), m([to[0], ry + 0.042, to[2] + 0.008]), m([from[0], ry + 0.042, from[2] + 0.008]), REFLECTOR, [0, 0, 1]);
         }
-        // mirrors
-        const dm = first - 0.02, ym = at(s.deck, dm) + 0.02, xm = width(dm) * 0.93, hi = s.van ? 0.24 : 0.14, z0 = z(dm), zb = z0 + 0.12;
-        const shell: [V3, V3, V3, V3] = [[xm + 0.05, ym, zb], [xm + 0.25, ym + 0.02, zb], [xm + 0.24, ym + hi, zb], [xm + 0.06, ym + hi, zb]];
-        const tip: [V3, V3, V3, V3] = [[xm + 0.07, ym + 0.02, z0], [xm + 0.2, ym + 0.04, z0 + 0.03], [xm + 0.19, ym + hi - 0.03, z0 + 0.03], [xm + 0.08, ym + hi - 0.02, z0]];
-        for (let i = 0; i < 4; i++) {
-            const j = (i + 1) % 4, o: V3 = i === 0 ? [0, -1, 0] : i === 1 ? [sx, 0, 0] : i === 2 ? [0, 1, 0] : [-sx, 0, 0];
-            b.quad(m(shell[i]!), m(shell[j]!), m(tip[j]!), m(tip[i]!), s.cladding || s.van ? PLASTIC : BODY, o);
+        // mirrors: a rounded case on a dark foot, its glass sunk in behind a rim, and the indicator at its outer end
+        const dm = first - 0.02, ym = at(s.deck, dm) + 0.02, xm = width(dm) * 0.93, hi = s.van ? 0.24 : 0.14, z0 = z(dm), shell = s.cladding || s.van ? PLASTIC : BODY;
+        // (in full only while the wheels are: a plain one of four corners farther off)
+        for (const [into, n] of [['wheels', 10], ['mid', 4]] as const) {
+            b.into = into;
+            /** Corner `i` of the case's outline, `k` of its size, at `zz`; swept back towards its outer end. */
+            const rim = (i: number, k: number, zz: number, sweep = 0): V3 => {
+                const a = ((i + 0.5) / n) * Math.PI * 2, square = (v: number) => Math.sign(v) * Math.abs(v) ** 0.6, x = square(Math.cos(a)) * k;
+                return [xm + 0.155 + x * 0.1, ym + 0.01 + hi / 2 + (square(Math.sin(a)) * k * hi) / 2, z0 + zz + sweep * (x + 1)];
+            };
+            const full = into === 'wheels', nose: V3 = [xm + 0.145, ym + 0.01 + hi / 2, z0 - 0.005], glass = full ? 0.116 : 0.122;
+            for (let i = 0; i < n; i++) {
+                const a = ((i + 1) / n) * Math.PI * 2, o: V3 = [sx * Math.cos(a), Math.sin(a), 0], b0 = rim(i, 1, 0.12), b1 = rim(i + 1, 1, 0.12), f0 = rim(i, 0.78, 0.02, 0.012), f1 = rim(i + 1, 0.78, 0.02, 0.012), g0 = rim(i, 0.88, glass), g1 = rim(i + 1, 0.88, glass);
+                b.quad(m(b0), m(b1), m(f1), m(f0), shell, o);
+                b.tri(m(f0), m(f1), m(nose), shell, [o[0] * 0.5, o[1] * 0.5, -1]);
+                if (full) b.quad(m(b0), m(b1), m(rim(i + 1, 0.88, 0.12)), m(rim(i, 0.88, 0.12)), shell, behind);
+                b.tri(m(g0), m(g1), m([nose[0] + 0.01, nose[1], z0 + glass]), MIRROR, behind);
+            }
+            if (!full) continue;
+            const out = (i: number, k: number): V3 => { const q = mid(rim(i, 0.79, 0.02, 0.012), rim(i, 1, 0.12), k); return m([q[0] + 0.003, q[1], q[2] - 0.002]); }, x = [sx * (xm - 0.03), sx * (xm + 0.12)];
+            b.quad(out(n - 1, 0.1), out(0, 0.1), out(0, 0.5), out(n - 1, 0.5), AMBER[sx > 0 ? 1 : 0], [sx, 0, -0.5]);
+            b.box(Math.min(...x), Math.max(...x), ym - 0.012, ym + 0.025, z0 + 0.03, z0 + 0.09, PLASTIC, true);
         }
-        b.quad(m(tip[0]), m(tip[1]), m(tip[2]), m(tip[3]), s.cladding || s.van ? PLASTIC : BODY, [0, 0, -1]);
-        b.quad(m(shell[0]), m(shell[1]), m(shell[2]), m(shell[3]), WINDOW, [0, 0, 1]);
-        b.quad(m([xm - 0.02, ym, z0 + 0.05]), m([xm + 0.08, ym + 0.03, z0 + 0.05]), m([xm + 0.08, ym + 0.06, z0 + 0.05]), m([xm - 0.02, ym + 0.04, z0 + 0.05]), PLASTIC, [0, 0, -1]);
+        b.into = 'near';
         // lamps up the rear pillars
         if (s.tallLamps) {
             const p = between(rear, end, 0.25), q = between(rear, end, 1);

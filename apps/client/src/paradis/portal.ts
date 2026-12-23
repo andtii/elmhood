@@ -11,8 +11,11 @@ export const PORTAL = { x: hill.x - 25, z: hill.z, yaw: -Math.PI / 2, r: 2.2 } a
 const place = placeOf({ ...PORTAL, half: PORTAL.r * 0.8 });
 /** How far (x, z) is before its face; near enough to be offered it; in its ring. */
 export const portalLocal = place.local, atPortal = place.at, inPortal = place.inside;
-/** Where one stands on coming back: before it, facing the top. */
-export const BACK = { ...place.before(4), yaw: PORTAL.yaw + Math.PI };
+/** Where one stands on coming back: before it, facing the top, so walking on takes one away from it; and so far out that the camera behind one
+ *  is before it too, not looking through its light. */
+export const BACK = { ...place.before(9), yaw: PORTAL.yaw };
+/** Where the map puts one: before it, facing it. */
+export const FRONT = { ...place.before(4), yaw: PORTAL.yaw + Math.PI };
 /** No filler trees round it. */
 const behind = place.before(-4), ahead = place.before(9);
 export const PORTAL_CLEARINGS: Clearing[] = [{ pts: [[behind.x, behind.z], [ahead.x, ahead.z]], r: 7 }];

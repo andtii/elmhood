@@ -37,7 +37,6 @@ export const sounds = {
     note: (i: number) => safe(() => tone([523, 587, 659, 784, 880, 1047][i % 6]!, 0.35, 0.18, 'triangle')),
     bell: () => safe(() => { for (let k = 0; k < 3; k++) { tone(392, 1.6, 0.18, 'sine', k * 0.7); tone(784, 1.0, 0.06, 'sine', k * 0.7); } }),
     crossing: () => safe(() => { for (let k = 0; k < 6; k++) tone(1250, 0.12, 0.08, 'square', k * 0.25); }),
-    horn: () => safe(() => { tone(330, 0.3, 0.12, 'square'); tone(415, 0.3, 0.1, 'square'); }),
     goal: () => safe(() => { hiss(1.6, 0.35, 700, 0.4); hiss(1.2, 0.2, 1800, 0.6, 0.1); tone(1800, 0.25, 0.1, 'sine', 0, 1.2); tone(1800, 0.5, 0.1, 'sine', 0.3, 1.2); }),   // (the summer course's)
     whistle: () => safe(() => tone(1800, 0.5, 0.1, 'sine', 0, 1.3)),
     fanfare: (big: boolean) => safe(() => {
@@ -49,7 +48,6 @@ export const sounds = {
 /** A theme's own sound when the ball meets its thing (a mover or the theme's tunnel). */
 export function themeSound(theme: string, look: string) {
     if (look === 'boom') sounds.crossing();
-    else if (look === 'bus') sounds.horn();
     else if (look === 'keeper') sounds.whistle();
     else sounds.mover();
 }

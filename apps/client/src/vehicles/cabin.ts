@@ -52,6 +52,12 @@ export function inside(p: Cabin, l: P3): boolean {
     return Math.abs(l.x) < p.wall + 0.05 && l.z > p.front - 0.1 && l.z < p.rear + 0.1 && l.y > p.floor - 0.35 && l.y < p.ceil;
 }
 
+/** `p` (its frame) on its floor, clear of its walls: put back against one that leans, a body has no floor under it, and would be put back there for ever. */
+export function clearOf({ wall, floor, front, rear }: Cabin, p: P3): P3 {
+    const x = wall - 0.45;
+    return { x: Math.max(-x, Math.min(x, p.x)), y: floor, z: Math.max(front + 0.4, Math.min(rear - 0.4, p.z)) };
+}
+
 /** A seat: its middle across (x), the front edge of its cushion (z), the floor it stands on (y); `fold`: folded away, nobody's. */
 export type CabinSeat = P3 & { fold?: boolean };
 /** Within this of a seat (m) one may sit down on it. */

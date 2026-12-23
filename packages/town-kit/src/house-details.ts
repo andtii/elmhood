@@ -161,6 +161,23 @@ export function stepsFoot(b: GenBuilding, f: WallFacade, site: HouseSite): { at:
   return { at: w.at(way * far, 0.3), far };
 }
 
+/** How one walks out of a home's front door: from right before it over its landing to the foot of its steps, each point with its height
+ *  over the floor; null: there is no door. With nothing under the door the last one lies on the ground (`y` null). */
+export function outOfDoor(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; y: number | null }[] | null {
+  const door = frontDoor(b, f);
+  if (!door) return null;
+  const w = wayUp(b, f, site), step = 0.35;
+  if (!w) return [{ x: door.x + door.nx * step, z: door.z + door.nz * step, y: null }];
+  const at = (a: number, o: number, y: number | null) => { const [x, z] = w.at(a, o); return { x, z, y }; };
+  if (w.side) {
+    const { way, hw, deep, blocks } = w.side;
+    if (way) return [at(0, step, w.SILL), at(0, deep / 2, w.SILL), at(way * hw, deep / 2, w.SILL), at(way * (Math.max(...blocks.map(([a0, a1]) => (way > 0 ? a1 : -a0))) + 0.3), deep / 2, null)];
+    return [at(0, step, w.SILL), at(0, deep, w.SILL), at(0, Math.max(...blocks.map((k) => k[5])) + 0.3, null)];
+  }
+  if (w.beside || w.rise < 0.08) return [at(0, step, null)];
+  return [at(0, step, w.SILL), at(0, w.deep, w.SILL), at(0, w.deep + treads(w.rise) * 0.3 + 0.3, null)];
+}
+
 /** Whether (x, z) lies on a home's front steps, their landing or porch, or within `more` m of them; null: it has none. */
 export function onFrontSteps(b: GenBuilding, f: WallFacade, site: HouseSite): ((x: number, z: number, more: number) => boolean) | null {
   const w = wayUp(b, f, site);

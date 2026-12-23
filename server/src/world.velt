@@ -27,7 +27,9 @@ import { BK_WATCH } from "../../packages/protocol/src/basket";
 import { BOWL_WATCH } from "../../packages/protocol/src/bowling";
 import { BOULE_WATCH } from "../../packages/protocol/src/boule";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
-import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
+import { Traffic, Spot, Thing, CarBatch, CarThere } from "../../packages/traffic/src/sim";
+import { QueueRoom } from "../../packages/protocol/src/buses";
+import { LONGEST } from "../../packages/buses/src/room";
 import { People } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
@@ -96,6 +98,7 @@ type Member = {
   signalAt: number;
   mapOpen: bool; // the town map is open: send the roster
   rosterAt: number; // ms (performance.now) of the last roster sent
+  queueHeard: i64; // which of `queueVer` it has been told (0: none)
   onlineHeard: i64; // how many are online, as this client was last told (-1: never)
   bikesHeard: bool; // this client has been told of every bicycle away from home
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
@@ -130,6 +133,7 @@ export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: s
 export const ROSTER_EVERY: number = 1000;
 
 /** How many are online, for one client that has heard another number. */
+export type QueueOutgoing = { socket: WebSocket; rooms: QueueRoom[] };
 export type OnlineOutgoing = { socket: WebSocket; players: number };
 
 /** One roster for one client with the map open (`hidden`: it plays a running kurragömma round). */
@@ -282,6 +286,9 @@ export class World {
   private crowd: People = new People();
   /** when the level crossings are closed for a train (trains.velt closingsNow): cars stop there then */
   closings: Closing[] = [];
+  /** what is settled of the buses behind cars at closed level crossings (busroad.velt), and how often it has changed */
+  private rooms: QueueRoom[] = [];
+  private queueVer: i64 = 0;
   /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
   private away: Map<string, Away> = new Map<string, Away>();
   /** whether rounds a server before this one saved have been taken (once only) */
@@ -421,6 +428,18 @@ export class World {
     return out;
   }
 
+  /** Älmhult's cars round the places `at` (x, z, x, z ...), for the buses that come up behind them (busroad.velt). */
+  carsRound(at: number[]): CarThere[] {
+    const tr = this.traffic;
+    return tr == null ? [] : tr.carsRound(at, LONGEST);
+  }
+
+  /** What is settled of the buses behind cars at closed level crossings: everybody is to hear it. */
+  queue(rooms: QueueRoom[]) {
+    this.rooms = rooms;
+    this.queueVer++;
+  }
+
   /** Moves the traffic on to `now` (epoch ms), cars driving at `pace` of their usual speed, and
    *  lists what each client must hear about it: Älmhult's cars, then each town's (a town's cars
    *  start only near a player there: sim.ts, within 2 tiles). `buses`: where the buses are (busroad.velt). */
@@ -541,6 +560,7 @@ export class World {
       signalAt: 0,
       mapOpen: false,
       rosterAt: 0,
+      queueHeard: 0,
       onlineHeard: -1,
       bikesHeard: false,
       chatsHeard: "",
@@ -1782,6 +1802,21 @@ export class World {
         continue;
       }
       out.push({ socket: m.socket, call: r.call as number, sender: f.pid.clone(), senderName: f.name.clone(), size: r.size as number });
+    }
+    return out;
+  }
+
+  /** Who is to hear what is settled of the buses at closed level crossings: everybody at each change, and whoever has come since. */
+  queueTick(): QueueOutgoing[] {
+    const out: QueueOutgoing[] = [];
+    if (this.queueVer == 0) {
+      return out;
+    }
+    for (const [_id, m] of this.members) {
+      if (m.queueHeard != this.queueVer) {
+        m.queueHeard = this.queueVer;
+        out.push({ socket: m.socket, rooms: this.rooms });
+      }
     }
     return out;
   }

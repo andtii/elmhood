@@ -20,6 +20,7 @@ import { inSlots } from '../slots.ts';
 import { letGo } from '../letGo.ts';
 import { drawInView } from '../inView.ts';
 import { onRedraw } from '../redraw.ts';
+import { atOnce } from '../shadersAhead.ts';
 import { LEAF_ROOM, type MidMesh, type MidOptions } from './mesh.ts';
 import { makeMid } from './midWorker.ts';
 
@@ -59,6 +60,8 @@ export function parseBlockId(id: string) {
     return { bx: Number(m[1]), by: Number(m[2]) };
 }
 
+/** So wide is a tree seen from above (m). */
+const CROWN = 5.5;
 /** A wood's colour through the year: uSeason is how many trees have their leaves, how far they have turned, how fresh they are. */
 const WOODS = `#include <color_vertex>
     {
@@ -68,10 +71,36 @@ const WOODS = `#include <color_vertex>
         c *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * (1.0 - uSeason.y));
         c = mix(l * vec3(0.85, 0.7, 0.62), c, uSeason.x);
         vColor.rgb = mix(vColor.rgb, c, leafy);
+        vWood = vec3(position.xz / ${CROWN.toFixed(1)}, step(0.01, leafy));
+    }`;
+/** A wood from the air is its trees, light crowns and dark between them, as near by, and together the same colour as before: gone where they are
+ *  narrower than a pixel or two, and so from the ground. */
+const TREES = `#include <color_fragment>
+    vec2 woodW = fwidth(vWood.xy);   // (outside the if: Direct3D wants it so)
+    if (vWood.z > 0.5) {
+        wxSnow = 0.5;   // (on the crowns, not between them)
+        // (on its top, not down its sides)
+        float near = (1.0 - smoothstep(0.3, 0.8, max(woodW.x, woodW.y))) * smoothstep(0.55, 0.85, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+        if (near > 0.0) {
+            // the nearest crown of the four squares round, each with its own anywhere in it: no rows
+            vec2 from = floor(vWood.xy - 0.5), h = vec2(0.5);
+            float far = 9.0;
+            for (int k = 0; k < 4; k++) {
+                vec2 at = from + vec2(k & 1, k >> 1);
+                vec3 p = fract(at.xyx * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33);
+                vec2 r = fract((p.xx + p.yz) * p.zy);
+                float d = length(vWood.xy - at - 0.1 - 0.8 * r);
+                if (d < far) { far = d; h = r; }
+            }
+            float crown = 1.0 - smoothstep(0.3, 0.62, far);
+            wxSnow = mix(wxSnow, mix(0.4, 0.55 + 0.35 * h.x, crown), near);
+            diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.78, 0.6, 0.62), mix(vec3(0.95, 1.4, 1.5), vec3(1.9, 1.75, 0.9), step(0.72, h.x)) * (0.85 + 0.3 * h.y), crown), near);
+        }
     }`;
 
 /** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex), and lights what is left by the sky too.
- *  Ground: its water (the one thing bluer than it is green) has the sky low down in it too, and no snow lies on it.
+ *  Ground: its water (the one thing bluer than it is green) has the sky low down in it too, the less the steeper one looks down on it, as the
+ *  near water mirrors it (from the air the two met in a hard edge), and no snow lies on it.
  *  Solids: what of a wood sheds its leaves (mesh.ts `leafyCell`) turns yellow and stands bare as the trees near by do (nature/materials.ts), worked out per vertex. */
 function hiding(mat: Material, hide: { value: Int32Array }, woods: boolean) {
     mat.onBeforeCompile = (s) => {
@@ -79,7 +108,7 @@ function hiding(mat: Material, hide: { value: Int32Array }, woods: boolean) {
         s.uniforms.uFarLight = farLight;
         if (woods) {
             s.uniforms.uSeason = seasonLook;
-            s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSeason;').replace('#include <color_vertex>', WOODS);
+            s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nvarying vec3 vWood;').replace('#include <color_vertex>', WOODS);
         }
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\nattribute float cell;\nuniform int uHide[${HIDE_WORDS}];`)
@@ -87,17 +116,19 @@ function hiding(mat: Material, hide: { value: Int32Array }, woods: boolean) {
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', '#include <common>\nuniform vec3 uFarLight;')
             .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uFarLight;');
-        if (!woods) {
+        if (woods) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWood;').replace('#include <color_fragment>', TREES);
+        else {
             s.uniforms.uFarWater = farWater;
             s.fragmentShader = s.fragmentShader
                 .replace('uniform vec3 uFarLight;', 'uniform vec3 uFarLight, uFarWater;')
                 .replace('#include <color_fragment>', `#include <color_fragment>
                 float water = smoothstep(0.01, 0.045, diffuseColor.b - diffuseColor.g);
                 wxSnow = 1.0 - water;`)
-                .replace('* uFarLight;', '* uFarLight + uFarWater * water;');
+                .replace('reflectedLight.indirectDiffuse += diffuseColor.rgb * uFarLight;', `float along = exp2(-9.28 * max(0.0, dot(normalize(vViewPosition), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) - 0.03));
+                reflectedLight.indirectDiffuse += diffuseColor.rgb * uFarLight * (1.0 - 0.7 * water * (1.0 - along)) + uFarWater * water * along;`);
         }
     };
-    mat.customProgramCacheKey = () => `block-hide-4${woods}`;
+    mat.customProgramCacheKey = () => `block-hide-5${woods}`;
 }
 
 const NONE = new Float32Array(0), NO_INDEX = new Uint32Array(0);
@@ -151,7 +182,7 @@ export function blockLayer(spec: BlockLayerSpec) {
                     spec.hidden(w.bx, w.by, hide.value);
                     const tex = w.picture ? new Texture(w.picture) : null;
                     if (tex) { tex.flipY = false; tex.colorSpace = SRGBColorSpace; tex.minFilter = LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; }
-                    const gm = new MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x7f9355 });
+                    const gm = atOnce(new MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x7f9355 }));
                     const sm = new MeshLambertMaterial({ vertexColors: true });
                     hiding(gm, hide, false); hiding(sm, hide, true);
                     const gg = geometryOf(w.ground), sg = geometryOf(w.solids);

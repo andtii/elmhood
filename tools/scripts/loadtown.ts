@@ -61,7 +61,7 @@ export function grounded(net: NetJson, ground: Ground): NetJson {
 }
 
 export function buildLoadTown(root: string): TownFile {
-    const { roads, tiles, places, opts } = readTown(root), byId = new Map(tiles.map((t) => [t.id, t as unknown as GenTile]));
+    const { roads, tiles, places, opts } = readTown(root, '', false), byId = new Map(tiles.map((t) => [t.id, t as unknown as GenTile]));
     const ground: Ground = (x, z) => {
         const t = tileOfWorld(x, z), g = byId.get(tileId(t.tx, t.ty));
         return g ? sampleGrid(g.terrain[0], x, z) : 140;

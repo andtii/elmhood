@@ -1,6 +1,6 @@
 // The bus shelter (town-kit's parts/bus-shelter.ts): the streets' and those a tile stands up by hand are one part.
 import { describe, expect, it } from 'vitest';
-import { MeshBuilder, busShelter, shelterSolid } from '@elmhood/town-kit';
+import { MeshBuilder, SHELTER_LAMP, SHELTER_PANE, UNDER_ROOF, busShelter, shelterSolid } from '@elmhood/town-kit';
 import { THING_SOLID, thingModels } from './props/streetThings.ts';
 
 const made = (l?: number, w?: number, y = 0) => {
@@ -23,5 +23,20 @@ describe('a bus shelter', () => {
         // nothing solid in the front's middle
         for (const [u, v, hu, hv] of shelterSolid(4.6, 1.7)) expect(v + hv < 0.3 || Math.abs(u) - hu > 2, `${u}, ${v}`).toBe(true);
         expect(reach(s.glass, 0)[1]).toBeLessThan(2.3);
+    });
+    it('has a sheet of glass at the back and at each end, each corner knowing where on it it is', () => {
+        const g = thingModels().shelterPanes!, p = g.attributes.position!, c = g.attributes.color!;
+        expect(g.index!.count / 3).toBe(6);
+        for (let i = 0; i < c.count; i++) {
+            // (up from its floor, and never past its pane's end)
+            expect(c.getY(i)).toBeCloseTo(p.getY(i), 2);
+            expect([SHELTER_PANE[0], SHELTER_PANE[1]].some((y) => Math.abs(y - c.getY(i)) < 0.01)).toBe(true);
+            expect(Math.min(c.getX(i), Math.abs(c.getX(i) - c.getZ(i)))).toBeLessThan(0.01);
+        }
+    });
+    it('has its lamp and all but its roof lower than where the snow stops', () => {
+        expect(SHELTER_LAMP[1]).toBeLessThan(UNDER_ROOF);
+        const p = thingModels().shelter!.attributes.position!;
+        for (let i = 0; i < p.count; i++) expect(p.getY(i) < 2.31 || p.getY(i) > UNDER_ROOF).toBe(true);
     });
 });

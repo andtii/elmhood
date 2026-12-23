@@ -54,6 +54,20 @@ float leftOnRoof( float up ) {
 }
 `;
 
+/** The snow on one that has stood in it, near by. `slid`: how much of it is left on a windscreen or a rear window at `p`: it has slid down from the top of most, each its own way, and
+ *  left a ragged edge. `lumps`: how its surface leans, sideways and up as one looks at it. Need `vSeed`, and stand where DIRT does. */
+export const SNOW_ON = /* glsl */ `
+float slid( vec3 p, float top ) {
+    float own = fract( vSeed * 43.71 );
+    float ragged = sin( p.x * 6.3 + own * 40.0 ) + 0.5 * sin( p.x * 17.0 + own * 90.0 ) + 0.25 * sin( p.x * 41.0 );
+    float to = top - 0.32 * max( own - 0.3, 0.0 ) + 0.035 * ragged * step( 0.3, own );
+    return 1.0 - smoothstep( to, to + 0.012, p.y );
+}
+vec2 lumps( vec3 p ) {
+    return vec2( sin( p.x * 9.0 + 2.0 * sin( p.z * 5.0 + vSeed * 40.0 ) ), sin( p.z * 8.0 + 2.0 * sin( p.x * 6.0 + vSeed * 70.0 ) ) );
+}
+`;
+
 /** Declares `bead` (how much of a drop is here, 0..1) and tilts `normal` as it: for a fragment main where `normal` is ready, at the place `p` (m) on the vehicle; `wiped`: how clean the wipers have it there, reads `dn`, which way the face looks (not of length 1). */
 export const DROPS = (p: string, wiped = '0.0') => /* glsl */ `
 float bead = 0.0;

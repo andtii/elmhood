@@ -2,10 +2,11 @@
 // doors on industry, an entrance canopy on schools, offices and shops, and on every flat roof an
 // edge with vents and plant on it. All from the building's id. `solid` gets what you can bump into.
 import { Color } from 'three';
-import { MeshBuilder } from './mesh-builder.ts';
+import { MeshBuilder, type V3 } from './mesh-builder.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { HouseSite } from './house-details.ts';
+import { balconyLook, blockBalcony } from './block-balcony.ts';
 import { FacadeStyle, bayWidth } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance, weighted } from './house-look.ts';
@@ -14,8 +15,8 @@ import { plainStyle } from './seen-facade.ts';
 import { steps } from './parts/steps.ts';
 import { downpipe } from './parts/downpipe.ts';
 import type { RoofPart } from './wings.ts';
-import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings } from './seen-walls.ts';
-import { officesOf, worksDetails, worksDoors, worksGates, type Gate } from './works-details.ts';
+import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings, type DoorFace } from './seen-walls.ts';
+import { officesOf, worksDetails, worksDoors, worksGates, worksLamps, type Gate } from './works-details.ts';
 import { plate, raisedOf } from './hall-roof.ts';
 import { backDoors } from './back-doors.ts';
 import { barnGate, barnGates } from './barn-details.ts';
@@ -106,9 +107,9 @@ const HIGHEST = 3;
 /** A gate has a ramp up to so high over the ground (m), steps over that. */
 const RAMP = 1.5;
 
-/** A concrete ramp from the ground (`g` under the floor) up to a gate at `a`, 1 in 6. */
-function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder) {
-  const out = 0.4 - 6 * g, foot = g - 0.4, lo = g + 0.02, side = (s: number) => w.f.N(s * w.tu, s * w.tv, 0);
+/** A concrete ramp from the ground (`g` under the floor) up to a gate at `a`, `out` long: 1 in 6 if nobody says. */
+export function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder, out = 0.4 - 6 * g) {
+  const foot = g - 0.4, lo = g + 0.02, side = (s: number) => w.f.N(s * w.tu, s * w.tv, 0);
   for (const m of new Set([w.m, solid])) {
     const p = (s: number, y: number, o: number) => w.at(a + s * hw, y, o);
     m.quad(p(-1, 0.02, 0), p(1, 0.02, 0), p(1, lo, out), p(-1, lo, out), CONCRETE, [0, 1, 0]);
@@ -135,6 +136,12 @@ export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): WayOut[
   return [...[...(own ? [own] : []), ...worksGates(b, walls, door, around)].map(out(LORRY, 3)), ...before.map(out(6, 2)), ...worksDoors(b, walls, door, own?.a ?? 0, around).map(out(2.6, 1.2))];
 }
 
+/** Where the lamps over a works' gates and steel doors shine from, those that are on (world). */
+export function gateLamps(b: GenBuilding, f: WallFacade, site: HouseSite): V3[] {
+  const walls = wallsOf(new MeshBuilder(), b), door = walls.find((e) => e.i === f.doorEdge), mid = door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(plainStyle(f.style))) : 0;
+  return worksLamps(b, walls, door, mid, aroundOf(b, site)).map(({ e, a, y, out }) => e.w.at(a, y, out) as V3);
+}
+
 /** Where the stairwell doors of a block of flats stand along wall `door`, the shader's own (`main`) among them. */
 function stairsAt(door: Edge, f: WallFacade): { at: number[]; main: number } {
   const at: number[] = [], main = bayAt(door.L, door.L * (f.doorAt ?? 0.5), 2.7), n = Math.max(1, Math.round(door.L / 18));
@@ -157,10 +164,16 @@ function entrancesOf(b: GenBuilding, f: WallFacade, walls: readonly Edge[]): Ent
   return at.map((a) => ({ e, a, hw: 1.2, sill: 0.02, top: 2.55, main: a === main, seen: false, roof: a >= 1.6 && a <= e.L - 1.6 }));
 }
 
-/** The doors of a block of flats that one can get out of: where each is and the way out of it, and how high its roof is over the floor. */
-export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number; roof?: number }[] {
+/** The doors of a block of flats that one can get out of: where each is and the way out of it, its sill (`y`), the wall it is in and where along it, whether the shader draws it, the opening that was seen, and how high its roof is over the floor. */
+export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number; y: number; edge: number; a: number; main: boolean; seen: boolean; roof?: number }[] {
   const { free } = aroundOf(b, site);
-  return entrancesOf(b, f, wallsOf(new MeshBuilder(), b)).filter((d) => free(d.e, d.a, 1.4) && (d.main || d.seen || d.roof)).map(({ e, a, top, roof, seen }) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], ...(roof || !seen ? { roof: top } : {}) }; });
+  return entrancesOf(b, f, wallsOf(new MeshBuilder(), b)).filter((d) => free(d.e, d.a, 1.4) && (d.main || d.seen || d.roof)).map(({ e, a, sill, top, main, roof, seen }) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], y: sill, edge: e.i, a, main, seen, ...(roof || !seen ? { roof: top } : {}) }; });
+}
+
+/** How one walks out of stairwell door `d`, the ground before it `rise` over the floor: over its landing and down its steps, as `outOfDoor` has a home's. */
+export function outOfStairs(d: { x: number; z: number; nx: number; nz: number; y: number }, rise: number): { x: number; z: number; y: number | null }[] {
+  const at = (o: number, y: number | null) => ({ x: d.x + d.nx * o, z: d.z + d.nz * o, y }), up = d.y - rise;
+  return up < 0.17 ? [at(0.35, null)] : [at(0.35, d.y), at(0.8, d.y), at(0.8 + (Math.ceil(up / 0.18 - 1e-6)) * 0.3, null)];
 }
 
 type Around = ReturnType<typeof aroundOf>;
@@ -181,6 +194,24 @@ const seenStacks = (b: GenBuilding, walls: readonly Edge[]) => {
   const named = namedWalls(b, walls);
   return (b.balconies ?? []).flatMap((o, i) => { const e = named[o.wall ?? 'front']; if (!e) return []; const { a, wide } = onWall(e, o.at, o.w ?? 3.1); return [{ e, i, a, hw: wide / 2, o }]; });
 };
+
+/** A block with more balconies than this (a hotel) has them simpler. */
+const MANY = 40;
+/** A balcony: its wall, middle along it and half width, its floor over the house's, how deep it is, its colour where that was seen, whether it is its stack's highest, and a key of its own. */
+export type Balcony = { e: Edge; a: number; hw: number; y: number; deep: number; colour?: string; top: boolean; key: string };
+/** Those of `stacks`. As they were seen: each at the storey nearest its height, or one at every storey over the ground's. */
+function balconiesIn(b: GenBuilding, f: WallFacade, stacks: readonly (Stack & { o?: NonNullable<GenBuilding['balconies']>[number] })[], rise: Around['rise']): Balcony[] {
+  const lh = f.levelHeight, levels = Math.round(b.height / lh), all = Array.from({ length: Math.max(0, levels - 1) }, (_, k) => k + 1);
+  return stacks.flatMap(({ e, i, a, hw, o }) => (o?.y === undefined ? all : [Math.min(levels - 1, Math.max(0, Math.round((o.y + rise(e, a)) / lh)))]).map((k): Balcony => ({
+    // (in a wall whose openings were seen it is just as high as it was seen, as they are)
+    e, a, hw, y: o?.y !== undefined && f.blind?.has(e.i) ? o.y + (b.foot ?? 0) : k * lh + 0.08, deep: o?.deep ?? 1.35, colour: o?.colour, top: k === levels - 1, key: o ? `bd${i}:${k}` : `bd${e.i}:${i}:${k}`,
+  })));
+}
+/** The balconies of a block of flats nobody has made by hand, on its walls as `m` has them. */
+export function balconiesOf(m: MeshBuilder, b: GenBuilding, f: WallFacade, site: HouseSite): Balcony[] {
+  const walls = wallsOf(m, b), door = walls.find((e) => e.i === f.doorEdge), { free, rise } = aroundOf(b, site);
+  return balconiesIn(b, f, b.balconies ? seenStacks(b, walls) : stacksOf(b, f, walls, entrancesOf(b, f, walls).filter((d) => d.e === door).map((d) => d.a), free), rise);
+}
 
 /** So far out a patio under them goes (m). */
 const PATIO = 1.8;
@@ -206,6 +237,10 @@ export function addBlockRoof(m: MeshBuilder, b: GenBuilding, parts: readonly Roo
     if (u + L / n / 2 < main.u1 - 1) frameBox(m, fr, u + L / n / 2 - 0.12, u + L / n / 2 + 0.12, -side - 0.12, -side + 0.12, y - 0.4, y + 0.4, STEEL);
   }
 }
+
+/** The two leaves of a made-up stairwell door (heights over the floor), in their frame. */
+export const STAIR_GLASS: readonly DoorFace[] = [{ x0: -0.85, x1: -0.04, glass: 0.3 }, { x0: 0.04, x1: 0.85, glass: 0.35 }].map((f) => ({ ...f, y0: 0.1, y1: 2.35, out: 0.07, c: new Color(0, 0, 0) }));
+export const STAIR_FRAME = DARK;
 
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false, shop: (x: number, z: number) => boolean = () => false) {
   const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
@@ -241,7 +276,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   }
 
   if (style === FacadeStyle.Apartments) {
-    const levels = Math.round(top / f.levelHeight), lh = f.levelHeight;
+    const levels = Math.round(top / f.levelHeight);
     // the openings that were seen, and the stairwell doors, each under a canopy
     if (b.openings) addBlockOpenings(m, b, b.trimColour ? new Color(b.trimColour) : LIGHT);
     const doors = bare ? [] : entrancesOf(b, f, walls), at = doors.filter((d) => d.e === door).map((d) => d.a);
@@ -252,34 +287,27 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       if (!seen && !roof) { if (main && low) up(e, a, room); continue; }
       if (!main && !seen) { // (the shader draws that one's door)
         w.block(a - 1, a + 1, -0.6, 2.5, 0, 0.06, DARK);
-        w.pane(a - 0.85, a - 0.04, 0.1, 2.35, 0.07, 0.3);
-        w.pane(a + 0.04, a + 0.85, 0.1, 2.35, 0.07, 0.35);
+        for (const f of STAIR_GLASS) w.pane(a + f.x0, a + f.x1, f.y0, f.y1, f.out, f.glass!);
       }
       if (roof) w.block(a - hw - 0.2, a + hw + 0.2, over + 0.07, over + 0.23, 0, 1.3, chance(id, 'canopy') < 0.5 ? DARK : CONCRETE);
       if (seen ? low : rise(e, a) < 0.1) up(e, a, seen ? room : hw, sill);
     }
-    /** One at the storey `k`, `hw` to each side of `a`, the door out to it towards one end. */
-    const balcony = (e: Edge, a: number, hw: number, k: number, deep: number, rail: Color, seed: string, at?: number) => {
-      const y = at ?? k * lh + 0.08, d = Math.min(1.11, hw - 0.44);
-      e.w.block(a - hw, a + hw, y - 0.16, y, 0, deep, LIGHT);
+    const look = balconyLook(id, !!b.balconies);
+    /** One with its door, towards one end. */
+    const balcony = ({ e, a, hw, y, deep, key }: Balcony, rail: Color, roof?: number) => {
+      const d = Math.min(1.11, hw - 0.44);
+      blockBalcony(e.w, a, hw, y, deep, rail, look, roof, stacks.length * (levels - 1) > MANY);
       e.w.rect(a + d - 0.39, a + d + 0.39, y, y + 2.15, 0.02, LIGHT);
-      e.w.pane(a + d - 0.31, a + d + 0.31, y + 0.1, y + 2.07, 0.03, chance(id, seed));
-      e.w.block(a - hw, a + hw, y + 0.04, y + 1, deep - 0.07, deep - 0.01, rail);
-      for (const s of [-1, 1]) e.w.block(a + s * hw - 0.03, a + s * hw + 0.03, y + 0.04, y + 1, 0, deep - 0.05, rail);
+      e.w.pane(a + d - 0.31, a + d + 0.31, y + 0.1, y + 2.07, 0.03, chance(id, key));
     };
     // balconies, in stacks, on the other long sides (or over the entrances' wall, between the doors)
     const rail = new Color(weighted([['#e9e7e0', 3], ['#8f9ba0', 2], ['#a65a44', 1], ['#6f8a6a', 1], ['#c9a25a', 1], ['#4b5156', 2]], chance(id, 'rail')));
     const seen = b.balconies && seenStacks(b, walls), stacks = seen ?? stacksOf(b, f, walls, at, free), low = patiosAt(b, stacks, rise);
-    // as they were seen: each at the storey nearest its height, or one at every storey over the ground's
-    for (const { e, i, a, hw, o } of seen ?? []) {
-      const ks = o.y === undefined ? Array.from({ length: levels - 1 }, (_, k) => k + 1) : [Math.min(levels - 1, Math.max(0, Math.round((o.y + rise(e, a)) / lh)))];
-      // (in a wall whose openings were seen it is just as high as it was seen, as they are)
-      for (const k of ks) balcony(e, a, hw, k, o.deep ?? 1.35, new Color(o.colour), `bd${i}:${k}`, o.y !== undefined && f.blind?.has(e.i) ? o.y + (b.foot ?? 0) : undefined);
-    }
-    if (!seen) for (const { e, i, a, hw } of stacks) {
-        for (let k = 1; k < levels; k++) balcony(e, a, hw, k, 1.35, rail, `bd${e.i}:${i}:${k}`);
-        // the top one has a little roof
-        if (chance(id, 'broof') < 0.5) e.w.block(a - hw - 0.05, a + hw + 0.05, top - 0.25, top - 0.17, 0, 1.4, STEEL);
+    // the top one has a little roof, on its posts
+    const roof = !seen && chance(id, 'broof') < 0.5 ? top - 0.25 : undefined;
+    for (const q of balconiesIn(b, f, stacks, rise)) balcony(q, new Color(q.colour ?? rail), q.top ? roof : undefined);
+    if (roof !== undefined) for (const { e, a, hw } of stacks) {
+        e.w.block(a - hw - 0.05, a + hw + 0.05, top - 0.25, top - 0.17, 0, 1.4, STEEL);
     }
     // on the ground floor a door out to a patio of slabs
     for (const { e, i, a, hw } of low) {
@@ -298,7 +326,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
         if (free(e, a, 0.3) && !stacks.some((q) => q.e === e && Math.abs(q.a - a) < q.hw + 0.15) && !(e === door && at.some((q) => Math.abs(q - a) < 1.5))) downpipe(e.w, a, Math.min(0, rise(e, a)) - 0.1, top - 0.05, pipe);
     }
   } else if (style === FacadeStyle.Industrial) {
-    worksDetails(m, b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise }, up);
+    worksDetails(m, b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise }, up, solid);
   } else if (b.kind === 'barn' && !b.openings && !b.garageDoor) {
     for (const g of barnGates(b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise })) {
       const low = rise(g.e, g.a);

@@ -21,7 +21,7 @@ it('is drawn in four parts, however many there are; its nose reaches down toward
     const root = new Group(), dogs = new Dogs(root, 2), d = newDog(0);
     for (const low of [0, 1]) {
         d.low = low; d.look = 0;
-        for (let i = 0; i < 5; i++) dogs.walks(d, new Matrix4(), -0.45, -0.75, 5, 0);
+        for (let i = 0; i < 5; i++) dogs.walks(d, new Matrix4(), -0.45, 0, -0.75, 0, 5, 0);
         dogs.flush();
         const meshes = root.children as InstancedMesh[];
         expect(meshes.length).toBe(4);

@@ -10,7 +10,8 @@ import { decodeMid } from '../mid/format.ts';
 import { lightCell, pngIndices, railsNear, roadsNear, blockHeight, cellCorner } from '../light/lightWork.ts';
 import type { FarRoad } from '../light/roads.ts';
 import { sampleGrid } from '../terrain.ts';
-import { buildRailBridges, decksOf, trackFloor } from './bridges.ts';
+import type { Samples } from '../ground/cut.ts';
+import { buildRailBridges, decksOf, overBridge, trackFloor } from './bridges.ts';
 import type { RailData } from './railData.ts';
 import { getCatenary } from './catenary.ts';
 
@@ -85,6 +86,32 @@ describe('the railway\'s own bridges', () => {
             const g = s.geometry()!, tris = g.index!.count / 3;
             expect(tris / decks.length).toBeLessThan(450);
             expect(s.trimesh()).not.toBeNull();
+        });
+
+        it('has no gravel over the gap between its decks, and a floor under them that lies on the ground', async () => {
+            const row = decks[0]!, { tx, ty } = tileOfWorld(...row.o);
+            await ground(...row.o);
+            const g = grids.get(tileId(tx, ty)) as unknown as Samples, bare = new SurfaceBuilder(), s = new SurfaceBuilder();
+            const here = (x: number, z: number) => decks.some((d) => d.o[0] === x && d.o[1] === z);
+            buildRailBridges(bare, data, here); buildRailBridges(s, data, here, g);
+            if (b.under === 'river') expect(s.triangles).toBe(bare.triangles);
+            else {
+                expect(s.triangles).toBeGreaterThan(bare.triangles);
+                for (let k = bare.pos.length; k < s.pos.length; k += 3) {
+                    const [x, y, z] = [s.pos[k]!, s.pos[k + 1]!, s.pos[k + 2]!];
+                    expect(y - sampleGrid(g, x, z)).toBeCloseTo(0.045, 2);
+                    if (b.under === 'road') expect(underLine(b, x, z).d).toBeGreaterThan(3);
+                }
+            }
+            for (const [i, d] of decks.entries()) {
+                expect(overBridge(...d.at(0, d.half + 1), d.top(d.o))).toBe(true);
+                expect(overBridge(...d.at(d.end + 4, 0), d.top(d.o))).toBe(false);
+                // between two decks a wall stands in the abutments' line, up to the decks
+                const e = decks[i + 1];
+                if (!e) continue;
+                const p = d.at(b.open + 0.02, d.half - 0.08), q = e.at(b.open + 0.02, 0.08 - e.half);
+                for (const [x, z] of [p, q]) expect(bare.pos.some((_, k) => k % 3 === 0 && Math.hypot(bare.pos[k]! - x, bare.pos[k + 2]! - z) < 0.01 && bare.pos[k + 1]! > d.top(d.o) - 0.3)).toBe(true);
+            }
         });
     });
 

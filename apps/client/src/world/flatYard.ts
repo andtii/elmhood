@@ -12,7 +12,8 @@ import { distToLine } from './nature/clearings.ts';
 import { plant } from './gardens/seen.ts';
 import { doorPath } from './gardens/doorPath.ts';
 import { openFences, wayOut } from './gardens/wayIn.ts';
-import type { Garden, Thing } from './gardens/plan.ts';
+import type { DoorPaths } from './gardens/overEdges.ts';
+import type { Garden, Strip, Thing } from './gardens/plan.ts';
 import type { Site } from './site.ts';
 import { hasRoom, type Spot } from './yardSpot.ts';
 
@@ -36,29 +37,48 @@ const PLAY = 55, REFUSE = 60, SMALL = 45;
 const MADE = new Set(['+0_-1', '+0_-2']);
 const BOARDS = ['#7d4a36', '#8b8378', '#59655a', '#a58a5f'].map((c) => new Color(c));
 
-export function flatYards(t: GenTile, skipped: (id: string) => boolean, site: Site, gardens: readonly Garden[]): FlatYards {
-    const out: FlatYards = { gardens: [], props: [], racks: [], things: [] }, taken: { x: number; z: number; r: number }[] = [], sides = new StreetSides(t, DRIVE), play: XZ[] = [], refuse: XZ[] = [];
-    const { minX, maxX, minZ, maxZ } = t.bounds, flats = MADE.has(t.id) ? [] : t.buildings.filter((b) => !skipped(b.id) && facadeStyle(b) === FacadeStyle.Apartments);
-    // (their paths first, all of them: what is put out afterwards keeps clear of every one)
-    const all = flats.flatMap((b) => {
+type Flat = { b: GenBuilding; g: Garden; doors: ReturnType<typeof stairDoors>; low: ReturnType<typeof patios> };
+type Door = Flat['doors'][number] & { r: number };
+
+/** The path from stairwell door `d` of the flats `b`, or none. `gardens`: all that lies round it, `theirs` what the flats have of it, whose paths it may come to. */
+export function stairPath(b: GenBuilding, d: Door, t: Pick<GenTile, 'buildings' | 'bounds'>, site: Site, gardens: readonly Garden[], theirs: readonly Garden[]): Strip[] {
+    const g = theirs.find((o) => o.id === b.id)!, way = wayOut(site, t.bounds, [...gardens, ...theirs], g, [d.x + d.nx, d.z + d.nz], 1.6, theirs.flatMap((o) => o.strips));
+    if (way) return way.map((p, i) => ({ a: i ? way[i - 1]! : [d.x, d.z], b: p, w: 1.6, kind: 'path', v: chance(b.id, 'path'), paving: 'asphalt' }));
+    // (no way that wide: as from a villa's door)
+    const own: Garden = { ...g, doors: [d], strips: [], things: [] };
+    doorPath(b, own, t, site, [...gardens, ...theirs.filter((o) => o !== g), own]);
+    return own.strips;
+}
+
+/** The flats of a tile with the paths to their doors. `known`: those that go on over the tile's edge (gardens/overEdges.ts `doors`). `lost`: the doors with none that comes to anything here, those past the edge too. */
+export function flatPaths(t: GenTile, skipped: (id: string) => boolean, site: Site, gardens: readonly Garden[], known: DoorPaths = {}): { all: Flat[]; lost: { b: GenBuilding; d: Door }[] } {
+    const { minX, maxX, minZ, maxZ } = t.bounds, flats = MADE.has(t.id) ? [] : t.buildings.filter((b) => !skipped(b.id) && facadeStyle(b) === FacadeStyle.Apartments), lost: { b: GenBuilding; d: Door }[] = [];
+    const wide = (d: Flat['doors'][number]): Door => ({ ...d, r: 0.7 });
+    const all = flats.flatMap((b): Flat[] => {
         const how = site.door(b), f = buildingFacade(b, how);
         if (!f) return [];
-        const g: Garden = { id: b.id, plot: [...b.footprint], fences: [], strips: [], things: [] }, doors = stairDoors(b, f, how);
-        // (one that opens on paving needs no path; before one past the tile's edge the ground is the next tile's, which isn't known here)
-        const open = doors.filter((d) => d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ && !site.near(d.x, d.z, 4).onPaving(d.x + d.nx, d.z + d.nz)).map((d) => ({ ...d, r: 0.7 }));
-        g.doors = open;
-        out.gardens.push(g);
-        return [{ b, g, doors, open, low: patios(b, f, how) }];
-    });
-    for (const { b, g, open } of all) for (const d of open) {
-        const way = wayOut(site, t.bounds, [...gardens, ...out.gardens], g, [d.x + d.nx, d.z + d.nz], 1.6, out.gardens.flatMap((o) => o.strips));
-        for (let i = 0, p: XZ = [d.x, d.z]; way && i < way.length; p = way[i++]!) g.strips.push({ a: p, b: way[i]!, w: 1.6, kind: 'path', v: chance(b.id, 'path'), paving: 'asphalt' });
-        if (way) continue;
-        // (no way that wide: as from a villa's door)
-        const own: Garden = { ...g, doors: [d], strips: [], things: [] };
-        doorPath(b, own, t, site, [...gardens, ...out.gardens.filter((o) => o !== g), own]);
-        g.strips.push(...own.strips);
+        const doors = stairDoors(b, f, how);
+        return [{ b, doors, low: patios(b, f, how), g: { id: b.id, plot: [...b.footprint], fences: [], strips: [...(known[b.id] ?? [])], things: [], doors: [] } }];
+    }), theirs = all.map(({ g }) => g);
+    // (one that opens on paving needs no path; before one past the tile's edge the ground is the next tile's, which isn't known here)
+    const open = all.map(({ b, doors }) => doors.filter((d) => {
+        if (!(d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ)) { lost.push({ b, d: wide(d) }); return false; }
+        return !site.near(d.x, d.z, 4).onPaving(d.x + d.nx, d.z + d.nz);
+    }).map(wide));
+    for (const [i, { g }] of all.entries()) g.doors = open[i]!;
+    for (const [i, { b, g }] of all.entries()) for (const d of open[i]!) {
+        if (known[b.id]?.some((s) => Math.hypot(s.a[0] - d.x, s.a[1] - d.z) < 0.02)) continue;
+        const strips = stairPath(b, d, t, site, gardens, theirs);
+        if (!strips.length || strips.some((s) => s.worn)) lost.push({ b, d });
+        g.strips.push(...strips);
     }
+    return { all, lost };
+}
+
+export function flatYards(t: GenTile, skipped: (id: string) => boolean, site: Site, gardens: readonly Garden[], known?: DoorPaths): FlatYards {
+    // (their paths first, all of them: what is put out afterwards keeps clear of every one)
+    const { all } = flatPaths(t, skipped, site, gardens, known), out: FlatYards = { gardens: all.map(({ g }) => g), props: [], racks: [], things: [] };
+    const taken: { x: number; z: number; r: number }[] = [], sides = new StreetSides(t, DRIVE), play: XZ[] = [], refuse: XZ[] = [], { minX, maxX, minZ, maxZ } = t.bounds;
     const strips = [...gardens, ...out.gardens].flatMap((g) => g.strips);
     for (const { b, g, doors, low } of all) yard(b, g, doors, low);
     return out;

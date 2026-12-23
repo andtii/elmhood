@@ -5,16 +5,18 @@
 // Built lazily for stops near the player (their tile's terrain must be loaded for the height).
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { BufferAttribute, BufferGeometry, type CanvasTexture, Group, Mesh, MeshBasicMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, type CanvasTexture, Group, Mesh, MeshStandardMaterial } from 'three';
 import { canvasPicture } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
+import { reflective } from '../sky/reflex.ts';
 import { signSpot } from '../world/props/signSpot.ts';
 import { busStopPole } from '../world/props/signs.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { ownPole } from './ownPole.ts';
 import { footOf } from './stopFoot.ts';
 import { busPlan, startBuses, BUSES_OFF } from './store.ts';
-import { project, pointAt, type Prepared } from '@elmhood/buses';
+import { BAYS, project, pointAt, STATION, type Prepared } from '@elmhood/buses';
 
 const NEAR = 300, FAR = 420;            // build within / drop beyond (m)
 const PLATE_W = 0.62, PLATE_H = 0.2, PLATE_Y = 1.74;   // under the map's sign plate (2.3 m ± 0.35)
@@ -25,18 +27,23 @@ type Sign = { key: string; x: number; z: number; a: number; own: boolean; label:
 /** One sign per pole (several GTFS stops may share one, e.g. the station's platforms). */
 function signsOf(p: Prepared): Sign[] {
     const by = new Map<string, { x: number; z: number; a: number; own: boolean; name: string; codes: string[] }>();
-    for (const s of p.tt.stops) {
+    for (const [i, s] of p.tt.stops.entries()) {
         let x = s.x, z = s.z, a = 0, own = true;
-        if (s.pole.length === 3) { [x, z, a] = s.pole; own = false; }
+        // (the feed has the terminal's bays all at one place)
+        const bay = s.name === STATION ? BAYS[s.code as keyof typeof BAYS] : undefined;
+        if (bay) { [x, z, a] = bay.sign; own = false; }
+        else if (s.pole.length === 3) { [x, z, a] = s.pole; own = false; }
         else {
-            // our own sign: the plate faces along the nearest bus shape (traffic sees it coming)
+            // our own sign, facing whoever comes along: beside where its buses stop, but for those between the towns, which have their place
             let best = Infinity;
             const o = { x: 0, z: 0, dx: 0, dz: -1 };
             for (const l of p.lines) {
                 const pr = project(l, s.x, s.z, best);
                 if (pr.off < best) { best = pr.off; pointAt(l, pr.s, o); }
             }
-            a = Math.atan2(o.dx, o.dz);
+            a = Math.atan2(-o.dx, -o.dz);
+            const at = p.between.has(i) ? null : ownPole(p, i);
+            if (at) ({ x, z, a } = at);
         }
         const key = `${x.toFixed(1)},${z.toFixed(1)}`;
         const e = by.get(key);
@@ -67,7 +74,7 @@ function atlas(signs: Sign[]): CanvasTexture {
             while (fs > 14 && g.measureText(s.label).width > CELL_W - 20) { fs -= 2; g.font = `bold ${fs}px system-ui, sans-serif`; }
             g.fillText(s.label, x0 + CELL_W / 2, y0 + CELL_H / 2 + 1);
         }
-    })!;
+    }, 4, 'seen')!;
 }
 
 /** The plate, both faces (text reads the right way from both sides), in the sign's frame (+z front). */
@@ -92,7 +99,9 @@ export const BusStops = component((ctx) => {
     root.name = 'bus-stops';
     let signs: Sign[] | null = null;
     let tex: CanvasTexture | null = null, rows = 1;
-    const plateMat = new MeshBasicMaterial({ toneMapped: false });
+    // (lit by the street lamps as the sign over it is, and shining back at one's own: it was as white at midnight as at noon)
+    const plateMat = reflective(new MeshStandardMaterial({ roughness: 0.5 }));
+    plateMat.defines = { ...plateMat.defines, NO_WEATHER: '' };
     let pole: ReturnType<typeof busStopPole> | null = null;
     const built = new Map<string, { g: Group; plate: BufferGeometry; sure: boolean; s: Sign }>();
     let tick = 0, drawnPlan: unknown = null;

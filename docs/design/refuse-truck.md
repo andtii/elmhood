@@ -13,7 +13,7 @@ Counted on the tiles as the game has them, with today's rule for which day a nei
 | Diö, homes | 309 | 110 | 69 | 78 | 0 | 52 |
 | Liatorp, homes | 172 | 6 | 12 | 19 | 18 | 117 |
 
-- One truck is enough. At some 12 s a home Thursday's emptying takes 2.6 h, and the driving comes on top. It starts at 07:00 and must be done by 14:00, when the first bins go home. A test holds that. As made, Thursday's is 76 km and done at 12:41. The other towns' take a quarter of an hour to an hour and a quarter, so they start at 11:00, when more are up to see them.
+- One truck is enough. At some 12 s a home Thursday's emptying takes 2.6 h, and the driving comes on top. It starts at 07:00 and must be done by 14:00, when the first bins go home. A test holds that. As made, Thursday's is 76 km and done just before one. The other towns' take a quarter of an hour to an hour and a quarter, so they start at 11:00, when more are up to see them.
 - A town with no bins on a day has no truck that day.
 - **972 of Älmhult's 2248 homes are in streets one can't drive through** (128 of 309 in Diö). The truck must back there, or it misses nearly half of the bins.
 
@@ -26,7 +26,9 @@ Counted on the tiles as the game has them, with today's rule for which day a nei
 
 ## Which bins
 
-Those that `binOut` has out that day, one a home, by the day and week it has now. When the truck has passed a bin it stands a little askew with its lid not quite shut, until it goes home in the afternoon as before. When it passes follows from the way, so it is worked out on the page and not kept.
+Those that `binOut` has out that day, one a home. The way's file says which homes the truck comes to and at which stop, so each has its turn of six seconds by the shared clock: the bin rolls to the lift at the back, goes up and over with its lid open, is shaken, comes down and rolls back. Then it stands a little askew with its lid not quite shut, until it goes home in the afternoon as before. It stops anew for homes more than 6 m apart, so that the bin has only a few metres to roll.
+
+Nobody walks beside the truck: the bins roll by themselves.
 
 ## What it looks like
 
@@ -43,7 +45,7 @@ A long queue behind a truck that stops every 30 m would be a nuisance, so `traff
 | | |
 |---|---|
 | The page | nothing without a truck in the town. With one: one place a frame, one or two draw calls near it, its model made when it first comes near |
-| To fetch | the day's way, at most 56 kB compressed (Älmhult's Thursday), once the player stands, only in that town on a weekday between seven and three |
+| To fetch | the day's way, at most 61 kB compressed (Älmhult's Thursday), once the player stands, only in that town on a weekday between seven and three |
 | To make ready | 50 ms of a desktop's time for the longest, so in a worker |
 | The server | two more places a tick, worked out twice a second |
 | Messages | none |

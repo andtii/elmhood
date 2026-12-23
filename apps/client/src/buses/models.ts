@@ -6,7 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { beamGeometry } from '../sky/headlights.ts';
-import { WELL, WIPERS, WIPER_LONG } from './seats.ts';
+import { BEHIND, WELL, WIPERS, WIPER_LONG, leavesOf } from './seats.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
 export type BusModel = {
@@ -43,10 +43,13 @@ const HEADLAMP = surface('#e8ecec', 0.15, 0.2, HEAD);
 const TAILLAMP = surface('#7d1512', 0.2, 0, TAIL);
 const AMBER = [surface('#d07a26', 0.2, 0, LEFT_LAMP), surface('#d07a26', 0.2, 0, RIGHT_LAMP)] as const;
 const FRAME = surface('#1d2022', 0.5);
+/** The window on the entrance's far side, as it is drawn in a bus without a real inside. */
+const BEYOND = surface('#171f24', 0.3, 0, INSIDE);
 const WALL = surface('#5f656a', 0.8, 0, INSIDE), LINO = surface('#4a4d50', 0.8, 0, INSIDE);
 const RAIL = surface('#e2b21c', 0.5), EDGE = surface('#e2b21c', 0.8);
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE);
 const RUBBER = surface('#101112', 0.6), REFLECTOR = surface('#c9731a', 0.35);
+const REVERSING = surface('#b9bdbd', 0.2), RED_REFLECTOR = surface('#6d100d', 0.3);
 const WIPER = surface('#0a0a0b', 0.8);
 
 export const TOWN: Spec = {
@@ -95,6 +98,8 @@ function build(s: Spec): BusModel {
         if (k === BELT && z < f + 0.16) return s.paint;
         return z > slant ? s.dark : s.paint;
     };
+    /** Panes one sees the driver through. */
+    const cab = (draw: () => void) => b.glazed(f + 1.05, s.winLo + 0.72, 0.62, draw);
     const skin = (cut: [number, number][], rows: number[], far: boolean) => {
         const rings = cut.map(([z, y]) => ring(z, y));
         for (let i = 0; i + 1 < cut.length; i++) {
@@ -105,7 +110,10 @@ function build(s: Spec): BusModel {
                     const k = rows[c]!, n = rows[c + 1]!;
                     if (!far && k <= WINDOWS && inDoor(zm, sx)) continue;
                     const up = k > 5 ? 1 : 0;
-                    b.quad(m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!), far && k <= WINDOWS && inDoor(zm, sx) ? WINDSCREEN : surfaceAt(k, zm, sx, far), [sx * (1 - up), up + 0.02, 0]);
+                    const surf = far && k <= WINDOWS && inDoor(zm, sx) ? WINDSCREEN : surfaceAt(k, zm, sx, far);
+                    const draw = () => b.quad(m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!), surf, [sx * (1 - up), up + 0.02, 0]);
+                    // (the windscreen goes on round the corners: the same driver behind it)
+                    if (surf === WINDSCREEN && zm < w0) cab(draw); else draw();
                 }
             });
             if (far) { const p = rings[i]![0]!, q = rings[i + 1]![0]!; b.quad([-p[0], p[1], p[2]], p, q, [-q[0], q[1], q[2]], UNDER, [0, -1, 0]); }
@@ -113,19 +121,19 @@ function build(s: Spec): BusModel {
         // the front and the back: rows across, bowed
         for (const back of [false, true]) {
             const q = rings[back ? rings.length - 1 : 0]!, out: V3 = [0, 0, back ? 1 : -1], bow = back ? 0.03 : -0.09;
-            const ts = far ? [-1, 1] : [-1, -0.62, 0, 0.62, 1];
             for (let c = 0; c + 1 < rows.length; c++) {
                 const k = rows[c]!, n = rows[c + 1]!;
+                // (the lowest row is behind the bumpers)
+                const ts = far ? [-1, 1] : k === 0 ? [-1, 0, 1] : [-1, -BEHIND, 0, BEHIND, 1];
                 const at = (p: V3, t: number): V3 => [p[0] * t, p[1], p[2] + bow * (1 - t * t)];
                 for (let i = 0; i + 1 < ts.length; i++) {
                     const edge = Math.abs(ts[i]! + ts[i + 1]!) > 1;
                     const surf = k === 0 ? DARK
-                        : back ? (k === BELT && edge ? TAILLAMP : k === WINDOWS && !edge ? WINDSCREEN : k > 5 ? s.roof : s.dark)
+                        : back ? (k === WINDOWS && !edge ? WINDSCREEN : k > 5 ? s.roof : s.dark)
                         : k === SKIRT ? (edge ? s.paint : s.paint) : k === BELT ? s.paint : k === WINDOWS ? WINDSCREEN : k < 6 ? GLOSS : s.roof;
                     const draw = () => b.quad(at(q[k]!, ts[i]!), at(q[k]!, ts[i + 1]!), at(q[n]!, ts[i + 1]!), at(q[n]!, ts[i]!), surf, out);
-                    if (surf === WINDSCREEN && !back) b.glazed(f + 1.05, s.winLo + 0.72, 0.62, draw); else if (surf === WINDSCREEN) b.glazed(0, 0, 0, draw);
-                    // (near by the rear lamps have what is behind their glass: from the middle of the bus outwards)
-                    else if (surf === TAILLAMP && !far) { const i0 = ts[i]! < 0 ? i + 1 : i, i1 = ts[i]! < 0 ? i : i + 1; b.lens([at(q[k]!, ts[i0]!), at(q[k]!, ts[i1]!), at(q[n]!, ts[i1]!), at(q[n]!, ts[i0]!)], [0, 1], surf, out); }
+                    if (surf === WINDSCREEN && !back) cab(draw); // (nobody behind it; a bus with a real inside has a pane of its own there)
+                    else if (surf === WINDSCREEN) b.glazed(0, -1, 0, draw);
                     else draw();
                 }
             }
@@ -171,19 +179,22 @@ function build(s: Spec): BusModel {
         b.quad([x, sill, z0], [inner, sill, z0], [inner, lintel, z0], [x, lintel, z0], WALL, [0, 0, 1]);
         b.quad([x, sill, z1], [inner, sill, z1], [inner, lintel, z1], [x, lintel, z1], WALL, [0, 0, -1]);
         b.quad([inner, sill, z0], [inner, sill, z1], [inner, lintel, z1], [inner, lintel, z0], WALL, [1, 0, 0]);
-        b.quad([inner + 0.01, s.winLo, z0], [inner + 0.01, s.winLo, z1], [inner + 0.01, s.winHi - 0.1, z1], [inner + 0.01, s.winHi - 0.1, z0], WINDSCREEN, [1, 0, 0]);
+        b.quad([inner + 0.01, s.winLo, z0], [inner + 0.01, s.winLo, z1], [inner + 0.01, s.winHi - 0.1, z1], [inner + 0.01, s.winHi - 0.1, z0], BEYOND, [1, 0, 0]);
         // a pole to hold on to
         for (const [px, pz] of [[x - 0.25, z0 + 0.07], [x - 0.25, z1 - 0.07], [0.15, zm]] as const)
             for (const [dx, dz] of [[0.017, 0], [-0.017, 0], [0, 0.017], [0, -0.017]] as const)
                 b.quad([px + dx - dz, sill, pz + dz + dx], [px + dx + dz, sill, pz + dz - dx], [px + dx + dz, lintel, pz + dz - dx], [px + dx - dz, lintel, pz + dz + dx], RAIL, [dx, 0, dz]);
-        for (const [a, e, way] of [[z0, zm, -1], [zm, z1, 1]] as const) b.slides(way * (e - a) * 0.96, () => {
-            const o = hx + 0.004, y0 = s.floor + 0.05, y1 = lintel, p = a + 0.06, q = e - 0.06;
-            b.quad([o, y0, a + 0.008], [o, y0, e - 0.008], [o - 0.02, y1, e - 0.008], [o - 0.02, y1, a + 0.008], FRAME, [1, 0, 0]);
-            b.quad([o + 0.006, y0 + 0.16, p], [o + 0.006, y0 + 0.16, q], [o - 0.012, y1 - 0.08, q], [o - 0.012, y1 - 0.08, p], WINDSCREEN, [1, 0, 0]);
-            // (its back, seen when it is open)
-            b.quad([o - 0.02, y0, a + 0.008], [o - 0.02, y0, e - 0.008], [o - 0.04, y1, e - 0.008], [o - 0.04, y1, a + 0.008], FRAME, [-1, 0, 0]);
-            for (const g of [a + 0.008, e - 0.008]) b.quad([o, y0, g], [o - 0.02, y0, g], [o - 0.04, y1, g], [o - 0.02, y1, g], FRAME, [0, 0, g === e - 0.008 ? 1 : -1]);
-        });
+        for (const { far, a, e, y0, y1, pane: [p, q, lo, hi] } of leavesOf(s, z0, z1)) {
+            // (it leans in a little towards its top)
+            const at = (back: number, y: number, z: number): V3 => [hx + 0.004 - back - (0.02 * (y - y0)) / (y1 - y0), y, z];
+            const sheet = (back: number, l0: number, l1: number, h0: number, h1: number, c: Surface, out: number) => b.quad(at(back, h0, l0), at(back, h0, l1), at(back, h1, l1), at(back, h1, l0), c, [out, 0, 0]);
+            b.slides(far, () => {
+                // a frame round its glass, in front and at the back
+                for (const [back, out] of [[0, 1], [0.02, -1]] as const) for (const [l0, l1, h0, h1] of [[a, e, y0, lo], [a, e, hi, y1], [a, p, lo, hi], [q, e, lo, hi]] as const) sheet(back, l0, l1, h0, h1, FRAME, out);
+                for (const g of [a, e]) b.quad(at(0, y0, g), at(0.02, y0, g), at(0.02, y1, g), at(0, y1, g), FRAME, [0, 0, g === e ? 1 : -1]);
+            });
+            b.slides(far, () => sheet(0.004, p, q, lo, hi, WINDSCREEN, 1), true);
+        }
     }
 
     // lamps in front: a pair a side, round the corners; the indicators; at the back, on the sides of the window
@@ -204,13 +215,20 @@ function build(s: Spec): BusModel {
         b.lens([m([x0, lampY, za]), m([x1, lampY, ze]), m([x1, y1, ze]), m([x0, y1, za])], [0, 1], HEADLAMP, [0, 0, -1]);
         ahead(sx * 0.74, sx * x1, lampY - 0.055, lampY - 0.015, amber(sx), 0.008);
     });
-    b.into = 'both';
+    // at the back, a side: in one dark housing up the corner the indicator, the red lamp and under it the reversing lamp, and a reflector lower down
     both((sx, m) => {
-        b.quad(m([0.9, belt + 0.02, r + 0.02]), m([1.12, belt + 0.02, r + 0.02]), m([1.12, belt + 0.1, r + 0.02]), m([0.9, belt + 0.1, r + 0.02]), amber(sx), [0, 0, 1]);
-const low: [V3, V3, V3, V3] = [m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.floor + 0.35, r + 0.02]), m([1.12, belt - 0.06, r + 0.02]), m([0.95, belt - 0.06, r + 0.02])];
-        b.into = 'near'; b.lens(low, [0.3, 1], TAILLAMP, [0, 0, 1]);
-        b.into = 'far'; b.quad(...low, TAILLAMP, [0, 0, 1]);
+        const x0 = 0.92, x1 = 1.13, y0 = s.floor + 0.4, y1 = Math.max(belt + 0.12, y0 + 0.62), z = r + 0.02, h = y1 - y0, gap = 0.014;
+        const plate = (a: number, e: number, lo: number, hi: number, out: number): [V3, V3, V3, V3] => [m([a, lo, z + out]), m([e, lo, z + out]), m([e, hi, z + out]), m([a, hi, z + out])];
         b.into = 'both';
+        b.quad(...plate(x0 - gap, x1 + gap, y0 - gap, y1 + gap, -0.004), GLOSS, [0, 0, 1]);
+        for (const [lo, hi, surf] of [[0, 0.2, REVERSING], [0.2, 0.7, TAILLAMP], [0.7, 1, amber(sx)]] as const) {
+            const q = plate(x0, x1, y0 + h * lo + gap / 2, y0 + h * hi - gap / 2, 0);
+            // (near by they have what is behind their glass)
+            b.into = 'near'; if (surf === REVERSING) b.quad(...q, surf, [0, 0, 1]); else b.lens(q, [0.3, 1], surf, [0, 0, 1]);
+            b.into = 'far'; b.quad(...q, surf, [0, 0, 1]);
+        }
+        b.into = 'near';
+        b.quad(...plate(x0 + 0.02, x1 - 0.02, y0 - 0.1, y0 - 0.04, 0), RED_REFLECTOR, [0, 0, 1]);
     });
     b.into = 'near';
     // the front: a dark bumper, an air intake between the lamps, the black band under the windscreen, the hatch over it all
@@ -249,7 +267,9 @@ const low: [V3, V3, V3, V3] = [m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.f
     b.into = 'near';
     // the engine's grille and the plate at the back; plate in front, wipers
     const zr = r + 0.045;
-    for (let k = 0; k < 5; k++) b.quad([-0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.46 + k * 0.07, zr], [-0.55, s.floor + 0.46 + k * 0.07, zr], GLOSS, [0, 0, 1]);
+    // (as far apart as there is room for under the hatch's upper seam)
+    const slat = Math.min(0.09, (s.winLo - 0.03 - 0.1 - (s.floor + 0.47)) / 3);
+    for (let k = 0; k < 4; k++) { const y = s.floor + 0.42 + k * slat; b.quad([-0.55, y, zr], [0.55, y, zr], [0.55, y + slat * 0.55, zr], [-0.55, y + slat * 0.55, zr], GLOSS, [0, 0, 1]); }
     b.quad([-1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.34, zr - 0.006], [-1.2, s.floor + 0.34, zr - 0.006], RUBBER, [0, 0, 1]);
     b.seam([-0.72, s.winLo - 0.03, zr], [0.72, s.winLo - 0.03, zr], 0.012, [0, 0, 1]);
     for (const x of [-0.72, 0.72]) b.seam([x, s.floor + 0.34, zr - 0.01], [x, s.winLo - 0.03, zr - 0.01], 0.012, [0, 0, 1]);
@@ -287,6 +307,9 @@ const low: [V3, V3, V3, V3] = [m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.f
     };
 }
 
+/** The part of the signs' picture the line's number has to itself: all that is on the sign at the back. */
+export const LINE_SHARE = 0.27;
+
 /** The signs' planes: the whole picture in front and on the side, its left end (the line) at the back. */
 function signGeometry(s: Spec, sign: { w: number; h: number }): BufferGeometry {
     const f = -s.len / 2, r = s.len / 2, hx = s.width / 2, pos: number[] = [], uv: number[] = [], index: number[] = [];
@@ -300,7 +323,7 @@ function signGeometry(s: Spec, sign: { w: number; h: number }): BufferGeometry {
     };
     plane([0, (s.winHi + s.height - 0.2) / 2 + 0.04, f - 0.105], [-1, 0, 0], sign.w, sign.h, 1);
     plane([hx + 0.004, s.winHi - 0.16, s.doors[0]![1] + 0.95], [0, 0, -1], 1.3, 0.2, 1);
-    plane([0.75, s.winHi - 0.16, r + 0.045], [1, 0, 0], 0.42, 0.24, 0.27);
+    plane([0.75, s.winHi - 0.16, r + 0.045], [1, 0, 0], 0.42, 0.24, LINE_SHARE);
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new Float32BufferAttribute(uv, 2));

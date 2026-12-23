@@ -7,6 +7,9 @@ import { Color } from 'three';
 import { DOOR_PALETTE, FacadeStyle, KNEE_H, KNEE_V, MeshBuilder, TRIM_PALETTE, addBuilding, addGable, applyLooks, buildingFacade, facadeCode, frontDoor, homesOf, readCode, roofParts, houseLook, houseType, isHouse, refineBuildings, withCode, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { hasTile, loadTile, lookLoaders } from './tileIndex.ts';
 
+// (worked out from every tile there is, some 25 s of it: nothing here goes by it)
+vi.mock('virtual:edge-ways', () => ({ default: {} }));
+
 const TILES = resolve(process.cwd(), '../../town/tiles');
 
 const house = (over: Partial<GenBuilding> = {}): GenBuilding => ({
@@ -158,11 +161,11 @@ describe('looks', () => {
     });
     it('glazing bars, trim, door and boards ride in the facade style, as the vertices keep it', () => {
         const all = { windows: 'cross', trimColour: TRIM_PALETTE[2], doorColour: DOOR_PALETTE[4], boards: 'lying' } as const;
-        expect(readCode(withCode(1, facadeCode(all)))).toEqual({ style: 1, mull: 3, trim: 3, door: 5, lying: true, brick: false, laid: false });
+        expect(readCode(withCode(1, facadeCode(all)))).toEqual({ style: 1, mull: 3, trim: 3, door: 5, lying: true, brick: false, laid: false, asBoards: false });
         // a house of brick or render goes as a house, the code saying so
-        expect(readCode(withCode(13, facadeCode({ windows: 'plain' }, true)))).toEqual({ style: 1, mull: 1, trim: 0, door: 0, lying: false, brick: true, laid: false });
+        expect(readCode(withCode(13, facadeCode({ windows: 'plain' }, true)))).toEqual({ style: 1, mull: 1, trim: 0, door: 0, lying: false, brick: true, laid: false, asBoards: false });
         // a house's facade data stays 32-bit (mesh-builder.ts: its windows are scattered by the seed)
-        for (let c = 1; c < 768; c++) for (const s of [1, 7, 8]) {
+        for (let c = 1; c < 1152; c++) for (const s of [1, 7, 8]) {
             expect(readCode(Math.fround(withCode(s, c))), `code ${c}`).toEqual(readCode(withCode(s, c)));
             expect(Math.floor(withCode(s, c) + 0.5)).toBe(s);
             expect(withCode(s, c)).toBeGreaterThan(s - 0.5);
@@ -173,7 +176,7 @@ describe('looks', () => {
         // a garage or a shed keeps its own style, with its trim and lying boards
         for (const style of [FacadeStyle.Garage, FacadeStyle.Shed]) {
             const [g] = applyLooks([house()], { w1: { plain: true, wall: '#3a2a22', trim: '#1c2124', boards: 'lying' } });
-            expect(readCode(Math.fround(buildingFacade(g, { style })!.style)), `style ${style}`).toEqual({ style, mull: 0, trim: 2, door: 0, lying: true, brick: false, laid: false });
+            expect(readCode(Math.fround(buildingFacade(g, { style })!.style)), `style ${style}`).toEqual({ style, mull: 0, trim: 2, door: 0, lying: true, brick: false, laid: false, asBoards: false });
         }
         // and is of brick or render where that was seen, its gable of boards if that was
         for (const walls of ['brick', 'render'] as const) {

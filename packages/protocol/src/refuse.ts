@@ -11,11 +11,14 @@ export const TRUCK = 9, TRUCK_WIDTH = 2.5;
 /** Between these hours there may be a truck: it drives from seven, or eleven, to one at the latest (tools/scripts/refuseWay.ts). */
 const FROM_MIN = 6 * 60 + 54, TO_MIN = 14 * 60 + 45;
 
-/** The weekday whose way it drives at epoch ms `t`, Monday 0, or -1: no truck then, nor on any day off (dayOff.ts), when no bins are out. */
-export function refuseDay(t: number): number {
+/** The weekday whose way it drives at epoch ms `t` (up to `until`, minutes after midnight), Monday 0, or -1: no truck then, nor on any day off (dayOff.ts), when no bins are out. */
+export function refuseDay(t: number, until: number = TO_MIN): number {
     const local = Math.floor(toSwedish(t) / 60000), day = Math.floor(local / 1440), min = local - day * 1440;
-    return min >= FROM_MIN && min < TO_MIN && !dayOff(day) ? (day + 3) % 7 : -1;
+    return min >= FROM_MIN && min < until && !dayOff(day) ? (day + 3) % 7 : -1;
 }
+
+/** For each home it stands so long (s): its bin is fetched, tipped and put back. */
+export const REFUSE_EACH = 6;
 
 export type RefuseWay = {
     /** the way of its middle, x and z in cm: the first point, then the steps from each to the next */
@@ -26,6 +29,8 @@ export type RefuseWay = {
     stops: number[];
     /** when it sets off (s after midnight) and how far along it is then (m) */
     from: number; at: number;
+    /** the homes whose bins it empties (their buildings' ids), in turn, and by which of its stops each is (the first one 0) */
+    homes: string[]; by: number[];
 };
 
 /** The timetable of `way` on the day `date` ("YYYYMMDD"). It has one stop in its list, which stands for all: nobody waits for it. */

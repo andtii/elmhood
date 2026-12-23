@@ -16,16 +16,19 @@ const HOW = TOUCH
     ? { chute: 'Spaken: fram fortare, bak bromsa, åt sidan sväng', wings: 'Spaken: fram dyk, bak stig, åt sidan sväng' }
     : { chute: 'W fortare · S bromsa · A/D eller musen svänger', wings: 'W dyk · S stig · A/D eller musen svänger' };
 
+const FALLS = TOUCH ? 'Hoppa öppnar fallskärmen · Spaken: fram fortare, åt sidan sväng' : 'Mellanslag öppnar fallskärmen · W fortare · S långsammare · A/D eller musen svänger';
+
 const press = tapX('glide');
 
 export const GlideHud = component((ctx) => {
     const ui = promptFree(ctx);
     return () => {
-        const g = glideUi, p = g.prompt;
+        const g = glideUi, p = g.prompt, over = g.lake ? 'vattnet' : 'marken';
         const line = g.lift ? `Hissen ${g.lift === 'up' ? 'upp' : 'ner'} · ${g.floor} m${TOUCH ? '' : ' · X hoppar över'}`
-            : g.flying && g.gear ? `${NAME[g.gear]} · ${g.height} m över marken · ${g.speed} km/h`
+            : g.falling ? `Fritt fall · ${g.height} m över ${over} · ${g.speed} km/h`
+            : g.flying && g.gear ? `${NAME[g.gear]} · ${g.height} m över ${over} · ${g.speed} km/h`
             : g.gear && !p ? `${NAME[g.gear]} på · ta sats och hoppa från kanten` : '';
-        const how = (g.flying || (g.gear && !p)) && g.gear ? HOW[g.gear] : '';
+        const how = g.falling ? FALLS : (g.flying || (g.gear && !p)) && g.gear ? HOW[g.gear] : '';
         return (
             <>
                 {g.black > 0.001 && <div class="glide-dark" data-hud-free style={{ opacity: String(g.black) }} />}

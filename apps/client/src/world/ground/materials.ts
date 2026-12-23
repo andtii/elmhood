@@ -3,7 +3,7 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast; 5.3: a kerb's), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { lakeWeather, LAP } from '../water/material.ts';
 import { PLOUGH_GLSL } from './plough.ts';
@@ -35,13 +35,13 @@ varying vec3 vSurf;
 varying vec2 vWxz;
 // small granite setts (smågatsten) in rows, each a little lighter or darker, earth and moss in the
 // joints; far off, where a stone is smaller than a pixel, their mean
-float setts(vec2 m) {
+float setts(vec2 m, vec2 wide) {
     vec2 p = m / vec2(0.13, 0.11);
     p.y += 0.18 * sin(p.x * 0.37);
     float row = floor(p.y);
     p.x += fract(sin(row * 12.9898) * 43758.5453);
     vec2 id = floor(p), f = abs(fract(p) - 0.5);
-    float px = max(fwidth(m.x), fwidth(m.y)) / 0.11;
+    float px = max(wide.x, wide.y) / 0.11;
     float stone = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
     float edge = max(f.x * 1.04, f.y);
     float joint = smoothstep(0.36 - px * 0.5, 0.47 + px * 0.5, edge);
@@ -78,10 +78,11 @@ const FRAG_COLOUR = /* glsl */`
     vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 mc = texture2D(uMacro, vWxz * 0.019);
     float t = vSurf.x;
+    vec2 wide = fwidth(vTuv); // (how much ground a pixel covers: read here, for in a branch a derivative is undefined)
     if (t > 8.5) diffuseColor.rgb *= texture2D(uBallast, vTuv * ${(1 / BALLAST_PERIOD).toFixed(5)}).rgb * (1.55 + 0.9 * dt.b) * (0.86 + 0.28 * mc.r); // (the gravel's grain, for where its stones are too small to see)
     else if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
     else {
-    float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv) + 0.1 * (dt.r - 0.5);
+    float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv, wide) + 0.1 * (dt.r - 0.5);
     float tone = 0.88 + 0.24 * mc.r;
     if (t < 0.5) {
         // a darker band of grime along the kerb (what has been mended is laid on it: mends.ts)
@@ -93,6 +94,11 @@ const FRAG_COLOUR = /* glsl */`
         tone *= 1.0 + (0.1 * (1.0 - smoothstep(0.15, 0.55, abs(lane - 0.76))) - 0.07 * (1.0 - smoothstep(0.1, 0.5, lane))) * step(vSurf.z, 7.0);
     } else if (t > 3.5 && t < 4.5) {
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
+    } else if (t > 5.1 && t < 5.5) {
+        // a kerb of stones a metre long: each a little lighter or darker, a joint between them that is gone before it is too thin to be drawn steadily
+        float w = max(wide.x, 1e-4), at = abs(fract(vTuv.x + 0.5) - 0.5);
+        tone *= 1.0 + 0.17 * (fract(sin(floor(vTuv.x) * 12.9898) * 43758.5453) - 0.5) * (1.0 - smoothstep(0.15, 0.45, w));
+        tone *= 1.0 - 0.55 * clamp((0.009 - at) / w + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.07, w));
     } else if (t > 6.5) {
         diffuseColor.rgb *= mix(vec3(0.95, 0.91, 0.84), vec3(1.03), smoothstep(0.3, 0.65, texture2D(uMacro, vWxz * 0.14).b)); // earth between the stones
     }
@@ -125,7 +131,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-12';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-13';
     return m;
 }
 
@@ -148,9 +154,10 @@ const TERRAIN_FRAG = /* glsl */`
     // the tips are yellower than what is down between the blades
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 0.94), vec3(1.14, 1.0, 0.86), smoothstep(0.3, 0.7, grass)), green);
     // patches of drier / lusher grass
-    // in winter the grass is dull and straw-coloured
+    // in winter the grass is dull and straw-coloured, but where moss grows in it, down between the clumps, in soft patches: that stays green
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-    diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), green * uSeason.w * 0.75);
+    float moss = smoothstep(0.02, 0.15, 0.5 - d2.a + (mc.b - 0.5) * 0.45);
+    diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), vec3(0.86, 1.05, 0.38), moss), green * uSeason.w * 0.75);
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.85, 0.95, 0.85), vec3(1.15, 1.05, 0.78), smoothstep(0.35, 0.7, mc.g)), green);
 }
 `;

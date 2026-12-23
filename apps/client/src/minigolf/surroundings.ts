@@ -101,6 +101,7 @@ export function surroundings(sky: string) {
     const all = new T.Group();
     all.name = 'surroundings';
     const wall = new T.Mesh(new T.CylinderGeometry(FAR, FAR, 13, 48, 1, true), new T.MeshBasicMaterial({ map: evening(sky), side: T.BackSide, fog: false }));
+    wall.name = 'wall';
     wall.position.set(0, GROUND + 4.1, MID);
     const floor = new T.Mesh(new T.CircleGeometry(FAR, 40), new T.MeshLambertMaterial({ map: clearing(sky) }));
     floor.rotation.x = -Math.PI / 2;

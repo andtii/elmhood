@@ -46,3 +46,12 @@ it('draws whoever says their place in it there, however late that comes', () => 
     expect(alongVehicle({ samples: [{ t: now - 3000, e: e(2) }] }, now, pose, 120)).toBe(true);
     expect([pose.x, pose.speed]).toEqual([expect.closeTo(52, 6), 0]);
 });
+
+it('a rider whose own page has the lift far from ours is not drawn in ours', () => {
+    ridesAlong({ all: () => ['l'], key: () => 'l', apart: 3, cabin: () => ({ floor: 0, ceil: 2.3, wall: 0.8, front: -0.8, rear: 0.8 }), frame: (): CabinFrame => ({ x: 5, y: 101, z: 5, yaw: 0, slope: 0 }) });
+    const at = (floor: number) => ({ samples: [{ t: now - 200, e: { x: 5, y: floor + 0.5, z: 5, yaw: 0, aboard: placeAboard('l', { x: 0.1, y: 0.5, z: 0 }, 0, -1) } }] });
+    const pose = { x: 9, y: 9, z: 9, yaw: 9 };
+    expect(alongVehicle(at(106), now, pose, 120)).toBe(false);
+    expect(alongVehicle(at(100), now, pose, 120)).toBe(true);
+    expect(pose.y).toBeCloseTo(101.5, 6);
+});

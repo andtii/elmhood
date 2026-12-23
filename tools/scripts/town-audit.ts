@@ -28,8 +28,10 @@ import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
 import { OVER } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
-import { frontsOf, withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { frontsOf, withPast, withoutFelled } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { stepsUp } from '../../apps/client/src/world/handSteps.ts';
+import { drawnFronts } from '../../apps/client/src/places/fronts.ts';
+import type { TownPlace } from '../../packages/protocol/src/places.ts';
 import { RIGHT, isRight } from './auditRight.ts';
 import { Heights } from '../../apps/client/src/world/triangles.ts';
 import { YARD } from '../../apps/client/src/world/gardens/ways.ts';
@@ -38,7 +40,10 @@ import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds, areaKey, townKeys, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
 import { edgeWays } from './edgeWays.ts';
-import { gardenFaults } from './gardenRules.ts';
+import { gardenFaults, treeFaults } from './gardenRules.ts';
+import { beforeGarage } from '../../apps/client/src/parking/parked.ts';
+import { scattered } from '../../apps/client/src/world/nature/clearings.ts';
+import { isPath } from '../../apps/client/src/world/nature/offPaths.ts';
 import { airFaults, beforeDoor, hangFaults, madeDoorFaults, met, piecesOf, wayFaults } from './madeRules.ts';
 import { openWorkshop, type HandMade, type Workshop } from '../pipeline/src/hand-made.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
@@ -67,7 +72,7 @@ function tileOf(id: string): Loaded | null {
     if (v !== undefined) return v;
     v = loadedTile(ROOT, id, frontsOf((over ??= edgeWays(ROOT))[id]));
     // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
-    if (v) v = { ...v, t: { ...withPast(v.t, over[id]), roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
+    if (v) v = { ...v, t: { ...withoutFelled(withPast(v.t, over[id]), over[id]), roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
     held.set(id, v);
     return v;
 }
@@ -82,19 +87,23 @@ const ofTown = <T>(key: string, file: string) => json<T>(join(ROOT, 'town', key 
 const NAMES = new Map(json<{ towns: { name: string }[] }>(join(ROOT, 'town/region.json'))!.towns.map((t) => [areaKey(t.name), t.name]));
 const townOf = new Map([...TOWNS].flatMap(([key, ids]) => ids.map((id) => [id, key] as const)));
 
-/** The shops' own doors, by building: their fronts (places/Shops.tsx) have one on the ground there. */
-const shops = Map.groupBy([...TOWNS.keys()].flatMap((key) => ofTown<{ places: { b?: string; door?: { x: number; z: number } }[] }>(key, 'places.gen.json').places).filter((p) => p.b && p.door), (p) => p.b!);
-const fronts = (b: string): XZ[] => (shops.get(b) ?? []).map((p) => [p.door!.x, p.door!.z]);
+/** The places, by building, and the doors of those that have a front drawn (places/Shops.tsx), on the ground there. */
+const inBuilding = Map.groupBy([...TOWNS.keys()].flatMap((key) => ofTown<{ places: TownPlace[] }>(key, 'places.gen.json').places).filter((p) => p.b && p.door), (p) => p.b!);
+const fronts = (b: GenBuilding): XZ[] => drawnFronts(inBuilding.get(b.id) ?? [], [b]);
 
-const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true, edges: over?.[id] }); };
+const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap(fronts), doors: t.buildings.flatMap((b) => (inBuilding.get(b.id) ?? []).map((p): XZ => [p.door!.x, p.door!.z])), gardens: true, edges: over?.[id] }); };
 /** What in a tile's gardens can't be so: on its streets as auditTile has it, and by itself (gardenRules.ts). */
 function auditGardens(id: string): Fault[] {
     const { t } = tileOf(id)!, parks = t.areas.filter((a) => a.kind === 'parking'), seenOnes = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id)), work = made(id);
     const ways = (t.roads as Road[]).filter((e) => !e.h && !e.bridge && !e.tunnel).filter((e) => !DRIVE.has(e.kind)).map((e) => ({ pts: e.pts, half: e.width / 2 }));
     const near = new StreetSides(t, DRIVE);
-    return [...auditTile(id, work).filter((f) => /garden|^the /.test(f.what) && /of [wr]\d/.test(f.what)), ...gardenFaults(id, {
+    const open = (t.roads as Road[]).filter((e) => !e.h && !e.bridge && !e.tunnel), line = (e: Road) => ({ pts: e.pts, half: e.width / 2 });
+    const trees = [...t.trees.map(([x, z, , hint]) => ({ x, z, mapped: !scattered(hint) })), ...work.gardens.flatMap((g) => g.things.filter((q) => q.kind === 'tree').map(({ x, z }) => ({ x, z, mapped: false })))];
+    const inWays = treeFaults(id, trees, { drives: work.gardens.flatMap((g) => g.strips.map((s) => ({ ...s, of: g.id || (g.house?.id ?? '') }))), roads: open.filter((e) => DRIVE.has(e.kind)).map(line), paths: open.filter((e) => isPath(e, DRIVE)).map(line), bays: [...(tileOf(id)!.streets?.bays ?? []).filter((r) => !beforeGarage(r)), ...work.garageCars.map((c) => ({ w: 2.5, l: 5, at: [[c.x, c.z, c.yaw] as [number, number, number]] }))] });
+    return [...inWays, ...auditTile(id, work).filter((f) => /garden|^the /.test(f.what) && /of [wr]\d/.test(f.what)), ...gardenFaults(id, {
         gardens: work.gardens, houses: t.buildings, barriers: t.barriers ?? [], bounds: t.bounds, ground: (x, z) => sampleGrid(t.terrain[0]!, x, z),
         yard: (x, z) => t.areas.some((a) => YARD.test(a.kind) && inRing(a.ring, x, z)),
+        past: (x, z) => { const n = idAt([x, z]), l = n === id ? null : tileOf(n); return !!l && siteOf(l.t).onPaving(x, z); },
         parking: (x, z) => parks.some((a) => inRing(a.ring, x, z) && edgeDist(a.ring, x, z) > 0.2),
         walked: (x, z) => !!near.near([x - 1, z - 1, x + 1, z + 1]).into(x, z, -0.15) || ways.some((e) => lineDist(e.pts, x, z) < e.half - 0.15),
     })].map((f) => { const g = /([wr]\d+(?:~\d+)?)/.exec(f.what)?.[1]; return g && seenOnes.has(g) ? { ...f, what: `${f.what} (seen)` } : f; });
@@ -209,7 +218,7 @@ function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at:
     if (!f || b.area < 45 || /shed|garage|carport|roof|hut|greenhouse|silo|tank|barn|farm_auxiliary|transformer|service/.test(b.kind)) return [];
     const d = frontDoor(b, f);
     if (!d) return doorFaults(id, b, [cx, cz], null, { sill: 0, before: 0 });
-    if (fronts(b.id).some((p) => Math.hypot(p[0] - d.x, p[1] - d.z) < FRONT)) return [];
+    if (fronts(b).some((p) => Math.hypot(p[0] - d.x, p[1] - d.z) < FRONT)) return [];
     const out = (m: number): XZ => [d.x + d.nx * m, d.z + d.nz * m], [x, z] = out(0.5), sill = b.base + (house ? f.doorY ?? SILL : 0);
     let before = at(x, z);
     // steps, if it has any: the house's own, as drawn

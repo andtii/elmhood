@@ -1,14 +1,17 @@
 // The light ground's roads (roads.ts) of every cell shown, in one mesh: one draw for all of them, made again
 // when a cell comes or goes (a few thousand vertices put together: well under a millisecond). The bridges' decks
 // are a second mesh, which throws a shadow (on the rails and the ground under them; a car on a deck is shadowed by
-// it): a few hundred triangles, one more draw in the shadow map.
-import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+// it): a few hundred triangles, one more draw in the shadow map. The crosses at its level crossings are a third, there only
+// where one is near: they shine back at one's lamps (crossings/paint.ts).
+import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
+import { crossingPaint } from '../../crossings/paint.ts';
 import { surfaceMaterial } from '../ground/materials.ts';
 import type { RoadMesh, RoadParts } from './roads.ts';
 
 export class RoadBatch {
     readonly mesh: Mesh;
     readonly decks: Mesh;
+    readonly crosses: Mesh;
     private cells = new Map<string, RoadMesh>();
     private dirty = false;
 
@@ -22,11 +25,15 @@ export class RoadBatch {
         this.decks.castShadow = true;
         this.decks.receiveShadow = true;
         this.decks.visible = false;
+        this.crosses = new Mesh(new BufferGeometry(), crossingPaint());
+        this.crosses.name = 'light crosses';
+        this.crosses.castShadow = this.crosses.receiveShadow = true;
+        this.crosses.visible = false;
     }
 
     set(id: string, m: RoadMesh | null) { if (m) this.cells.set(id, m); else this.cells.delete(id); this.dirty = true; }
     delete(id: string) { if (this.cells.delete(id)) this.dirty = true; }
-    get triangles() { let t = 0; for (const m of this.cells.values()) t += (m.idx.length + (m.deck?.idx.length ?? 0)) / 3; return t; }
+    get triangles() { let t = 0; for (const m of this.cells.values()) t += (m.idx.length + (m.deck?.idx.length ?? 0) + (m.crosses?.idx.length ?? 0)) / 3; return t; }
 
     /** Once a frame: puts the cells' roads together when they have changed. */
     update() {
@@ -35,9 +42,10 @@ export class RoadBatch {
         const cells = [...this.cells.values()];
         put(this.mesh, cells);
         put(this.decks, cells.flatMap((m) => (m.deck ? [m.deck] : [])));
+        put(this.crosses, cells.flatMap((m) => (m.crosses ? [m.crosses] : [])));
     }
 
-    dispose() { this.mesh.geometry.dispose(); this.decks.geometry.dispose(); this.cells.clear(); }
+    dispose() { this.mesh.geometry.dispose(); this.decks.geometry.dispose(); this.crosses.geometry.dispose(); (this.crosses.material as Material).dispose(); this.cells.clear(); }
 }
 
 /** `parts` put together into `mesh`'s geometry (none: hidden). */

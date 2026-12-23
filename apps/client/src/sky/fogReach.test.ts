@@ -10,11 +10,20 @@ describe('fog reach', () => {
     });
 });
 
-describe('what fog and rain take of the view', () => {
-    const left = (d: number, fog: number, rain: number) => { const v = veilOf(fog, rain, 2000); return Math.exp(-d * v.per) * v.share + 1 - v.share; };
+describe('what fog, rain and snow take of the view', () => {
+    const left = (d: number, fog: number, rain: number, snowfall = 0) => { const v = veilOf(fog, rain, snowfall, 2000); return Math.exp(-d * v.per) * v.share + 1 - v.share; };
     it('is nothing on a dry day and next to nothing in a drizzle', () => {
-        expect(veilOf(0, 0, 4000)).toEqual({ share: 0, per: 0 });
+        expect(veilOf(0, 0, 0, 4000)).toEqual({ share: 0, per: 0 });
         expect(left(300, 0, 0.12)).toBeGreaterThan(0.97);
+    });
+    it('in snow takes the end of the street, not the houses next door, and far more than rain does', () => {
+        expect(left(300, 0, 0, 0.06)).toBeGreaterThan(0.97);
+        expect(left(20, 0, 0, 0.7)).toBeGreaterThan(0.85);
+        expect(left(400, 0, 0, 0.7)).toBeLessThan(0.15);
+        for (let k = 0.05; k < 1; k += 0.05) {
+            expect(left(200, 0, 0, k + 0.05)).toBeLessThanOrEqual(left(200, 0, 0, k));
+            expect(left(200, 0, 0, k)).toBeLessThanOrEqual(left(200, 0, k));
+        }
     });
     it('in rain takes the far hills, not the street one stands in, and more the harder it falls', () => {
         expect(left(40, 0, 0.7)).toBeGreaterThan(0.9);

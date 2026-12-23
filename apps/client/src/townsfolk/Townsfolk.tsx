@@ -5,6 +5,8 @@ import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Euler, Group, Matrix4, Vector3, type Mesh, type SkinnedMesh } from 'three';
 import type { CarPose } from '@elmhood/traffic';
+import { light } from '../sky/materials.ts';
+import { DOORWAY, doorOf, doorways, HomeDoors, inside, WAITS, waitsAt } from './homeDoors.ts';
 import { environment } from '../sky/environment.ts';
 import { FB } from '../kuller/figure.ts';
 import { poseAt, remotes } from '../net/net.ts';
@@ -15,6 +17,7 @@ import { traffic } from '../traffic/store.ts';
 import { taxis } from '../taxi/taxis.ts';
 import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { heightAt } from '../world/terrain.ts';
+import { buildingMaterial } from '../world/tileMeshes.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
@@ -55,6 +58,8 @@ const BUDGET = LITEST ? { figures: 16, near: 60, view: 160 } : LITE ? { figures:
 const SPARE = 12;
 /** Beyond this a figure's animation runs every other frame (m). */
 const DETAIL = 35;
+/** Half as long as a dog or a pram is from its fore feet to its hind ones (m). */
+const HALF = 0.26;
 /** Within this a figure throws a shadow (m). */
 const SHADOW = LITE ? 22 : 40;
 /** Furthest a person steps aside (m), and from how far ahead (m). */
@@ -80,6 +85,8 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     rare: number;
     /** getting on a bus: how far still to go (m; else 1) */
     in: number;
+    /** their own door stands open for them */
+    door: boolean;
     /** the post: at a mailbox since so long (ms), or -1 */
     gives: number;
     /** what they have stopped for (pauses.ts), or null; talks with this one until then (performance.now()) */
@@ -124,7 +131,8 @@ export const Townsfolk = component((ctx) => {
     const root = new Group();
     root.name = 'townsfolk';
     const pawns = new Pawns(root, 200);
-    const dogs = new Dogs(root, 6), carried = new Carried(root);
+    const dogs = new Dogs(root, 6), carried = new Carried(root), doors = new HomeDoors(root, buildingMaterial), { turns } = doorways;
+    doorways.doors = doors;
     const seen = new Map<string, Seen>();
     const list: Seen[] = [];
     const spare: Figure[] = [];
@@ -236,8 +244,8 @@ export const Townsfolk = component((ctx) => {
             for (let j = i + 1; j < list.length; j++) {
                 const b = list[j]!;
                 if (Math.abs(a.x - b.x) > NEAR || Math.abs(a.z - b.z) > NEAR || b.speed === 0 || ms < b.until + 30_000 && b.until > 0) continue;
-                // (nobody stands in a street, nor on or by a level crossing)
-                if ([a, b].some((e) => e.k.lag > 20_000 || e.rare >= 0 || byTracks(e.k.tracks, e.s) || e.k.path.cross.some((c) => e.s > c.from - 2 && e.s < c.to + 1))) continue;
+                // (nobody stands in a street, nor on or by a level crossing, nor in the way at a front door)
+                if ([a, b].some((e) => e.k.lag > 20_000 || e.rare >= 0 || e.door || byTracks(e.k.tracks, e.s) || e.k.path.cross.some((c) => e.s > c.from - 2 && e.s < c.to + 1))) continue;
                 const long = meeting({ w: a.k.w, x: a.x, z: a.z, yaw: a.k.yaw }, { w: b.k.w, x: b.x, z: b.z, yaw: b.k.yaw });
                 if (!long) continue;
                 a.meets = b.k.w.id; b.meets = a.k.w.id; a.until = b.until = ms + long;
@@ -262,6 +270,7 @@ export const Townsfolk = component((ctx) => {
         const passed = Math.max(0, Math.min(5000, now - lastNow));
         lastNow = now;
         frame++;
+        turns.next();
         since += dt;
         if (since > 0.5) { since = 0; gatherForEvents(t); postRounds(t, px, pz, BUDGET.view); if (state.fixed === null) busFolk(town, t, now, px, pz, BUDGET.view); town.refresh(t, px, pz, BUDGET.view); }
         town.step(t);
@@ -289,6 +298,9 @@ export const Townsfolk = component((ctx) => {
             if (busy && !k.w.bike) { held = true; slow = 0; }
             // ... or for a word with somebody they have met
             if (known && ms < known.until) { held = true; slow = 0; }
+            // one at a time through a door that opens (one still inside waits there)
+            const near = Number.isNaN(k.s) ? s : Math.max(0, k.s), mine = k.w.bike || near > DOORWAY && k.path.len - near > WAITS ? null : near < k.path.len / 2 ? doorOf(k.path.x[0]!, k.path.z[0]!) : doorOf(k.path.x.at(-1)!, k.path.z.at(-1)!);
+            if (mine && s >= 0 && s < k.path.len && waitsAt(near < k.path.len / 2 ? near : Infinity, near < k.path.len / 2 ? Infinity : k.path.len - near, () => turns.may(mine, id))) { held = true; slow = 0; }
             if (held) k.lag += passed * (1 - slow);
             else if (k.lag > 0) {
                 k.lag = Math.max(0, k.lag - dt * 1000 * CATCH_UP);
@@ -308,6 +320,8 @@ export const Townsfolk = component((ctx) => {
             const stop = pausing && k.w.bus ? k.w.bus : null;
             if (stop && !waits(town, k, stop, t, now, Math.min(rawDt, 1))) continue;
             const gone = s < 0 || s >= k.path.len || k.lag - k.shut > PATIENCE;
+            // (their door is on its way open as they come)
+            if (s < 0 && s > -1 && !k.w.bike) { const door = doorOf(k.path.x[0]!, k.path.z[0]!); if (door) doors.wants(door); }
             if (!gone) pathAt(k.path, s, spot);
             const d = gone ? Infinity : Math.hypot(spot.x - px, spot.z - pz);
             let e = seen.get(id);
@@ -315,10 +329,13 @@ export const Townsfolk = component((ctx) => {
                 if (e) { dropFigure(e); seen.delete(id); }
                 continue;
             }
+            // at their own front door, which opens for them: they come from the hall behind it
+            const home = k.s < 3.2 ? 0 : k.path.len - k.s < 3.2 ? k.path.x.length - 1 : -1, door = home < 0 || k.w.bike || d > 40 ? null : doorOf(k.path.x[home]!, k.path.z[home]!);
+            if (door && (home ? k.path.len - k.s < 2.2 : k.s < 1.9)) doors.wants(door);
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1, gives: -1, does: null, meets: '', until: 0 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, door: false, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1, gives: -1, does: null, meets: '', until: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             const stood = k.sniffs && sniffing(k.sniffs, s);
             e.speed = pausing || stood ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
@@ -343,6 +360,8 @@ export const Townsfolk = component((ctx) => {
                     y += (foot + SIT_LIFT - y) * down;
                 }
             } else e.give = NaN;
+            e.door = !!door;
+            if (door) { const back = inside(home ? k.path.len - k.s : k.s); e.x -= door.nx * back; e.z -= door.nz * back; }
             if (stop && atStop.on) { e.x = atStop.x; y = atStop.y; e.z = atStop.z; e.speed = atStop.speed; }
             // out of a bus: down from its floor
             e.in = stop && atStop.on ? atStop.left : 1;
@@ -394,7 +413,7 @@ export const Townsfolk = component((ctx) => {
             if (snow || i >= BUDGET.figures + 3 || e.d > BUDGET.near + 8) dropFigure(e);
             else if (!e.figure && !made && i < BUDGET.figures && e.d < BUDGET.near) made = takeFigure(e);
             // in and out of doors
-            const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR, e.in / DOOR));
+            const size = Math.max(0.02, Math.min(1, e.door ? 1 : Math.min(e.s, p.len - e.s) / DOOR, e.in / DOOR));
             const brolly = (environment.rain > 0.12 || environment.snowfall > 0.3) && umbrella(e.k.w.p.id, e.k.w, environment.rain, environment.snowfall);
             if (snow) {
                 // a throw turns them to the player and holds them still, as a wave does
@@ -411,9 +430,19 @@ export const Townsfolk = component((ctx) => {
                 if (e.figure.with?.post) e.figure.with.post.at = e.gives;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
                 const under = e.figure.with?.under;
+                // on a slope what they have along stands on its own ground, not on the walker's (a bicycle has its own: bikes/pose.ts)
+                const own = under ?? e.figure.with?.by;
+                let up = 0, lean = 0;
+                if (own && !e.k.w.bike && e.d < DETAIL) {
+                    const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y), h = (z: number) => heightAt(e.x + own.x * c + z * s, e.z + z * c - own.x * s), here = heightAt(e.x, e.z), fore = h(own.z - HALF), hind = h(own.z + HALF);
+                    if (here !== null && fore !== null && hind !== null) { up = Math.max(-0.4, Math.min(0.4, (fore + hind) / 2 - here)); lean = Math.max(-0.5, Math.min(0.5, Math.atan2(fore - hind, 2 * HALF))); }
+                    const { group, dog } = e.figure.with!;
+                    group.rotation.x = dog || !under ? 0 : lean;
+                    group.position.y = up + own.z * Math.sin(group.rotation.x);
+                }
                 if (under && e.d < SMALL_FAR) {
                     g.updateWorldMatrix(true, false);
-                    contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
+                    contacts.push(m.makeTranslation(under.x, up, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
                 }
                 const dog = e.figure.with?.dog;
                 // (two out with their dogs pass each other: the dogs greet)
@@ -422,22 +451,22 @@ export const Townsfolk = component((ctx) => {
                     meets(dog, wrapAngle(Math.atan2(e.x - q.x, e.z - q.z) - g.rotation.y));
                     break;
                 }
-                if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
-                const f = e.figure, up = brolly && !hello && !rare;
-                if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
-                if (f.umbrella) f.umbrella.visible = up;
-                if (up && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
+                if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, up, under.z, lean, e.d, dt); }
+                const f = e.figure, shelters = brolly && !hello && !rare;
+                if (shelters && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
+                if (f.umbrella) f.umbrella.visible = shelters;
+                if (shelters && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
                 // (no cup in the hand that holds the umbrella or waves)
                 const { holds } = e.k.w;
-                if (e.does === 'phone' && f.mesh && !up && !hello && !rare && e.d < SEEN) {
+                if (e.does === 'phone' && f.mesh && !shelters && !hello && !rare && e.d < SEEN) {
                     const child = e.k.w.p.role === 'child', { bones } = f.mesh.skeleton;
                     if (step) carried.hold('phone', bones, 0, 0, child ? 0.8 : 1);
                     carried.push('phone', bones, 0, 0, child);
                 }
-                if (holds && f.mesh && !rare && size > 0.9 && e.d < SEEN && !(holds === 'cup' && (up || hello))) {
+                if (holds && f.mesh && !rare && size > 0.9 && e.d < SEEN && !(holds === 'cup' && (shelters || hello))) {
                     const child = e.k.w.p.role === 'child', { bones } = f.mesh.skeleton;
                     if (step) carried.hold(holds, bones, now / 1000, e.k.w.p.id);
-                    carried.push(holds, bones, now / 1000, e.k.w.p.id, child, holds === 'bag' && !up && !hello && e.does !== 'phone' && lookOf(e.k.w.p.look).accessories.includes('bag'));
+                    carried.push(holds, bones, now / 1000, e.k.w.p.id, child, holds === 'bag' && !shelters && !hello && e.does !== 'phone' && lookOf(e.k.w.p.look).accessories.includes('bag'));
                 }
             } else {
                 const grown = e.k.w.p.role === 'child' ? 0.7 : 1, tall = grown * size;
@@ -455,6 +484,7 @@ export const Townsfolk = component((ctx) => {
         pawns.flush();
         dogs.flush();
         carried.flush();
+        doors.update(dt, light.night);
     });
 
     state.drawn = () => list.map((e) => [e.k.w.id, e.x, e.z]);
@@ -467,6 +497,8 @@ export const Townsfolk = component((ctx) => {
         pawns.dispose();
         dogs.dispose();
         carried.dispose();
+        doors.dispose();
+        doorways.doors = null;
     });
     return () => <primitive object={root} />;
 });

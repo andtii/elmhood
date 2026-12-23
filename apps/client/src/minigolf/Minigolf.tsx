@@ -12,6 +12,7 @@ import { lane } from './lane.ts';
 import type { table } from './view.ts';
 import { dress, lookOf, type Dressed, type Look } from './look.ts';
 import { playing, type Playing } from './tempo.ts';
+import { ANSWER, heard } from '../games/heard.ts';
 import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -154,9 +155,9 @@ export const Minigolf = component((ctx) => {
 
     // a round: the server's card (a game at a board) says whose turn, which hole and where each
     // ball lies; a putt rolls on every player's screen from the same lie, aim, speed and clock
-    let putted: Playing | null = null, shotMine = false, shotBy = -1, shotHole = -1, seenShot = '';
-    /** where the last putt stopped, shown until the card moves on (its `v` then) */
-    let rest: { x: number; y: number; s: number; v: number } | null = null;
+    let putted: Playing | null = null, shotMine = false, struckAs = -1, shotBy = -1, shotHole = -1, seenShot = '';
+    /** where the last putt stopped, shown until the card moves on (its `v` then), or no answer comes: the server didn't take it */
+    let rest: { x: number; y: number; s: number; v: number; until: number } | null = null;
     /** how far the hole's clock is behind everybody's (s): a putt played back slowly, or another's that came late */
     let lag = 0;
     const holeClock = () => (clockNow() - lag + 86400) % 86400;
@@ -186,7 +187,7 @@ export const Minigolf = component((ctx) => {
     /** Plays a putt back, slowly through its big moment unless one wants less motion or looks from above. */
     const roll = (k: number, s: Putt, start: number) => {
         const p0 = s.shot.path[0]!;
-        putted = playing(s, start, mini.survey || matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : looks.get(k)?.slow);
+        putted = playing(s, start, mini.survey || matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : looks.get(k)?.slow, looks.get(k)?.stay);
         view?.event('hit', p0.x, p0.y, p0.z);
     };
     const board = () => BOARDS.find((b) => b.kind === 'minigolf') ?? null;
@@ -196,7 +197,7 @@ export const Minigolf = component((ctx) => {
     const putt = (k: number, lie: Lie, aim: number, v: number) => {
         const t = holeClock();
         roll(k, putting(HOLES[k]!, lie.x, lie.y, aim, v, t, lie.s), performance.now());
-        shotMine = true; shotBy = play.myId; shotHole = k; rest = null;
+        shotMine = true; shotBy = struckAs = play.myId; shotHole = k; rest = null;
         mini.rolling = true; mini.ready = false;
         sendMini({ type: 'minigolf', action: 'hit', x: lie.x, y: lie.y, aim, v, t, holed: false, water: false, s: lie.s, ...(lie.lost && { lost: true }) });
     };
@@ -227,24 +228,26 @@ export const Minigolf = component((ctx) => {
     };
     if (import.meta.env.DEV) (window as unknown as { __minigolf: unknown }).__minigolf = { mini, miniCard, get built() { return built; }, solo: () => pressGame('minigolf', 'solo', board()), quit, move: (x: number, y: number, z: number, yaw: number) => { miniMove.to = { x, y, z, yaw }; }, hit: (p: number) => hit(p), auto: () => autoHole() };
 
+    /** Whose putt it is that rolls on hole `k`, for a line about it, and how many strokes they have there. */
+    const putter = (c: MiniCard | null, k: number) => ({ n: c?.players.find((p) => p.id === shotBy)?.strokes[k] ?? 0, who: shotBy === play.myId ? '' : `${c ? nameIn(c, shotBy) : ''}: ` });
+    /** The ball is in the cup: said and heard at once, though the hole may stay a while. */
+    const holed = (c: MiniCard | null, k: number) => { const { n, who } = putter(c, k); note(who + scoreWord(n, HOLES[k]!.par), 2.6); sounds.fanfare(n === 1); inCup = true; };
     /** The putt rolling has come to its end: who putted reports it; everyone hears and sees it. */
     const finish = (s: Shot, c: MiniCard | null) => {
         const k = shotHole, h = HOLES[k]!;
         mini.rolling = false;
+        if (shotMine) struckAs = play.myId;
         if (shotMine) sendMini({ type: 'minigolf', action: 'rest', x: s.x, y: s.y, aim: 0, v: 0, t: 0, holed: s.holed, water: s.water, s: s.s });
-        const n = c?.players.find((p) => p.id === shotBy)?.strokes[k] ?? 0, who = shotBy === play.myId ? '' : `${c ? nameIn(c, shotBy) : ''}: `;
-        if (s.holed) {
-            note(who + scoreWord(n, h.par), 2.6);
-            sounds.fanfare(n === 1);
-            inCup = true;
-        } else if (s.water) { const wet = s.events.at(-1)?.k === 'splash' ? 'Plask!' : 'Över kanten!'; note(shotBy === play.myId ? `${wet} +1 slag, tillbaka dit du slog` : `${who}${wet} +1 slag`, 2.2); }
+        const { n, who } = putter(c, k);
+        if (s.holed) { /* `holed` has said it */ }
+        else if (s.water) { const wet = s.events.at(-1)?.k === 'splash' ? 'Plask!' : 'Över kanten!'; note(shotBy === play.myId ? `${wet} +1 slag, tillbaka dit du slog` : `${who}${wet} +1 slag`, 2.2); }
         else if (Math.hypot(s.x-h.cup[0],s.y-h.cup[1])<.24 && n < MOST) {
             note(who+'Så nära!',1.4);
             sounds.near();
         }
         else if (n + 1 > MOST && shotBy === play.myId) note(`${MOST} slag: bollen plockas upp`, 2.4);
         // shown where it stopped until the card says so: by whoever putted, or while the card still has the putt rolling
-        rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, s: s.s, v: c?.v ?? -1 };
+        rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, s: s.s, v: c?.v ?? -1, until: performance.now() + ANSWER };
         putted = null; shotMine = false;
     };
     // the summer course: its own picture over the town's, which isn't drawn meanwhile
@@ -366,27 +369,28 @@ export const Minigolf = component((ctx) => {
         if (meP) { const s = meP.strokes; if (s.length !== mini.strokes.length || s.some((n, i) => n !== mini.strokes[i])) mini.strokes = [...s]; }
         const turnName = c.turn === play.myId ? '' : nameIn(c, c.turn);
         if (mini.turnName !== turnName) mini.turnName = turnName;
-        // another player's putt: roll it here too
+        // another player's putt: roll it here too; and mine, when its end never got to the server
         if (c.shot) {
-            const key = `${c.game}:${c.shot.id}:${c.shot.at}`;
-            if (key !== seenShot) {
-                seenShot = key;
-                if (!(c.shot.id === play.myId && shotMine)) {
+            const news = heard(c.game, c.shot, play.myId, { rolling: shotMine, as: struckAs }, seenShot);
+            if (news.key !== seenShot) {
+                seenShot = news.key;
+                if (news.roll) {
                     roll(c.hole, putting(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t, c.shot.s ?? 0), now - Math.max(0, serverNow() - c.shot.at));
-                    shotMine = false;
+                    shotMine = news.mine;
+                    if (news.mine) struckAs = play.myId;
                     mini.rolling = true;
                     sounds.putt(c.shot.v / V_MAX);
                     shotBy = c.shot.id; shotHole = c.hole; rest = null;
                 }
             }
         }
-        if (rest && rest.v !== c.v && !c.shot) rest = null;
+        if (rest && !c.shot && (rest.v !== c.v || now > rest.until)) rest = null;
         // the ball: rolling along its putt, or lying where the one whose turn it is left it
         const active = k === c.hole ? c.players.find((p) => p.id === c.turn) ?? null : null;
         let at: Sample | null = null, s = 0, since = 0, who = active?.id ?? -1, ht = t;
         const rolling = putted;
         if (rolling) {
-            const p = rolling.step(now, (e) => { view?.event(e); soundOf(h, e); if (e.k === 'lip') note('På hålkanten!', 1); });
+            const p = rolling.step(now, (e) => { view?.event(e); soundOf(h, e); if (e.k === 'lip') note('På hålkanten!', 1); else if (e.k === 'cup') holed(c, k); });
             at = p.ball; since = p.since; who = shotBy;
             // what moves goes by the ball's own time while it rolls
             ht = rolling.shot.t0 + since;

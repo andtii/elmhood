@@ -4,6 +4,8 @@
 import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, type BufferAttribute, type Color, type Material } from 'three';
 import { LITE } from '../device.ts';
 import { inView, mayBeInView, mayThrow } from '../world/asSeen.ts';
+import { underCar } from '../world/contact.ts';
+import { shadersFor } from '../world/shadersAhead.ts';
 
 /** Drawn in full within this distance of the player (m). */
 export const NEAR = LITE ? 28 : 40;
@@ -135,6 +137,8 @@ export class Fleet {
     private pools: Pool[][];
     /** each pool once */
     private list: Pool[];
+    /** its shader is made, so what is pushed is drawn (world/shadersAhead.ts) */
+    private ready = false;
 
     /** `cap.mid` 0: no middle level, those vehicles are drawn in full (buses). */
     constructor(name: string, models: BufferGeometry[], material: Material, cap: { near: number; mid?: number; far: number }) {
@@ -144,6 +148,7 @@ export class Fleet {
         this.pools = [near, mid, models.map((m) => new Pool(m, material, cap.far, FAR, !LITE))];
         this.list = [...new Set(this.pools.flat())];
         for (const p of this.list) this.root.add(p.mesh);
+        void shadersFor(this.root).then(() => { this.ready = true; });
     }
 
     /** One vehicle this frame at `level` (IN_FULL, MIDDLE, FAR; or near: true for in full, false for far): its place, paint, wheels' turn and steering (radians), lamps, snow on it, how its body hangs, and a number of its own, 0..1 (its plate); how far its doors are open. */
@@ -151,6 +156,9 @@ export class Fleet {
         const l = level === true ? IN_FULL : level === false ? FAR : level;
         this.pools[l]![model]!.push(m, paint, spin, steer, lamps, snow, up, pitch, roll, seed, doors);
     }
+    /** The dark patch under a vehicle, every frame, `d` metres from the player (world/contact.ts): none until the vehicles themselves are drawn. A patch is drawn at once,
+     *  they wait for their shader, and the parked cars' fleet for the traffic, which has it in the scene: their patches lay in empty bays. */
+    under(m: Matrix4, size: { width: number; len: number }, d: number) { if (this.ready) underCar(m, size, d, this.root); }
     /** The parked ones anew: `write` pushes them all. */
     park(write: () => void) {
         for (const p of this.list) p.restart();

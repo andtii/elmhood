@@ -1,14 +1,7 @@
 // @vitest-environment happy-dom
 // The gardens' bushes: as large near as far, broad on the ground, few triangles, flowers on their leaves; and every one in a garden is drawn, once.
-import { describe, expect, it, vi } from 'vitest';
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData' ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h }) : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
+import '../paintsNothing.ts';
+import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import { Triangle, Vector3, type BufferGeometry, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';

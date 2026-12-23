@@ -3,8 +3,9 @@
 // at: a works in any small Swedish town. All from the building's id. Used by block-details.ts.
 import { Color } from 'three';
 import type { MeshBuilder } from './mesh-builder.ts';
+import { numberPlate, plateWide } from './number-plate.ts';
 import type { GenBuilding } from './types.ts';
-import type { Wall } from './hand.ts';
+import { LocalFrame, type Wall } from './hand.ts';
 import { FacadeStyle, bayWidth } from './facade.ts';
 import { chance } from './house-look.ts';
 import { firmColour, ladder, plate } from './hall-roof.ts';
@@ -63,12 +64,43 @@ export function worksDoors(b: GenBuilding, walls: readonly WorksWall[], door: Wo
   }).flat()));
 }
 
+/** The gate the shader draws in wall `door` at `mid`, as the others: it gets the same leaf over it. */
+const ownGate = (b: GenBuilding, door: WorksWall | undefined, mid: number): Gate[] => (door && door.L > 4.2 ? [{ e: door, a: mid, hw: 2.05, y: 0.03, h: Math.min(4.2, b.height - 0.6) - 0.03, dock: false }] : []);
+/** A gate's number is so many times as large as a house's. */
+const BIG = 3.2;
+/** Where a gate's lamp hangs: under its little roof, over a dock's seal; how high its foot is and how far out from the wall. */
+const lampOf = (g: Gate) => ({ y: g.y + g.h + (g.dock ? 0.4 : 0.29), out: g.dock ? 0.14 : 0.55 });
+/** Which of the lamps over its gates and steel doors are on in the dark, and where each shines from (along its wall, over the floor, out from it): a guess, by the building's id.
+ *  In a row of docks every other one. */
+export function worksLamps(b: GenBuilding, walls: readonly WorksWall[], door: WorksWall | undefined, mid: number, around: Around): { e: WorksWall; a: number; y: number; out: number }[] {
+  const docks = new Map<WorksWall, number>(), on = (k: string) => chance(b.id, k) < 0.8;
+  const gates = [...ownGate(b, door, mid), ...worksGates(b, walls, door, around)].filter((g, i) => { if (!g.dock) return on(`gate lamp ${i}`); const n = docks.get(g.e) ?? 0; docks.set(g.e, n + 1); return n % 2 === 0; });
+  return [...gates.map((g) => { const at = lampOf(g); return { e: g.e, a: g.a, y: at.y - 0.05, out: at.out + 0.1 }; }), ...worksDoors(b, walls, door, mid, around).flatMap(({ e, a }, i) => (on(`steel lamp ${i}`) ? [{ e, a, y: 2.38, out: 0.22 }] : []))];
+}
+
 /** Draws them all. `mid`: where along `door` the shader's own gate stands; `up`: steps up to a door. */
-export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly WorksWall[], door: WorksWall | undefined, mid: number, around: Around, up: (e: WorksWall, a: number, hw: number) => void) {
+export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly WorksWall[], door: WorksWall | undefined, mid: number, around: Around, up: (e: WorksWall, a: number, hw: number) => void, solid: MeshBuilder = m) {
   const id = b.id, top = b.height, { free, rise } = around, gates = worksGates(b, walls, door, around), col = chance(id, 'dockc') < 0.5 ? LIGHT : new Color('#56789a');
-  for (const g of gates) gate(g, col, chance(id, 'gatek'));
-  // (the shader's own gets the same leaf over it)
-  if (door && door.L > 4.2) gate({ e: door, a: mid, hw: 2.05, y: 0.03, h: Math.min(4.2, top - 0.6) - 0.03, dock: false }, col, chance(id, 'gatek'));
+  const all = [...ownGate(b, door, mid), ...gates];
+  all.forEach((g, i) => {
+    gate(g, col, chance(id, 'gatek'));
+    const at = lampOf(g);
+    g.e.w.block(g.a - 0.22, g.a + 0.22, at.y, at.y + 0.1, at.out - 0.12, at.out + 0.12, LAMP);
+    // posts that keep the lorries off its frame, yellow with a black band, where the ground there is free
+    if (!g.dock) for (const s of [-1, 1]) {
+      const a = g.a + s * (g.hw + 0.28), y = rise(g.e, a);
+      if (a < 0.2 || a > g.e.L - 0.2 || Math.abs(y - g.y) > 0.6 || !free(g.e, a, 0.6)) continue;
+      for (const q of new Set([m, solid])) g.e.w.block(a - 0.07, a + 0.07, y - 0.15, y + 0.95, 0.38, 0.52, MARK, q);
+      g.e.w.block(a - 0.075, a + 0.075, y + 0.5, y + 0.68, 0.375, 0.525, DARK);
+    }
+    // its number, where there are several: beside it, else over it
+    const text = `${i + 1}`, wide = plateWide(text, BIG) / 2, off = g.hw + 0.3 + wide, high = g.y + Math.min(2.6, g.h - 0.4);
+    if (all.length < 2) return;
+    const a = [g.a - off, g.a + off].find((q) => q > wide + 0.1 && q < g.e.L - wide - 0.1 && !all.some((o) => o !== g && o.e === g.e && Math.abs(o.a - q) < o.hw + wide + 0.1));
+    if (a === undefined) return;
+    const [x, , z] = g.e.w.at(a, 0, 0.03);   // (over a lower wall of brick)
+    numberPlate(m, new LocalFrame(x, z, Math.atan2(g.e.w.n[2], g.e.w.n[0]) - Math.PI / 2, b.base), 0, high, text, BIG);
+  });
   if (b.lower) lowerWalls(b, b.lower, walls, door, mid);
   if (b.area < 120 || top < 3) return;
   // a stripe under the roof's edge, in the firm's colour or a plain one

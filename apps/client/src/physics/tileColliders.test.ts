@@ -2,19 +2,8 @@
 // The station tiles' real colliders (the same buildTile + trunks the game loads in Tile.tsx):
 // the player runs at the nearest town tree, garden tree, lamp post, bench, signs, waste basket
 // and bike rack from four sides and never ends up inside one.
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-
-// the tile's textures are painted on canvases at import; only the colliders matter here
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData'
-            ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h })
-            : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
+import '../world/paintsNothing.ts';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -82,6 +71,23 @@ describe('the station tile is solid', () => {
         }, 60000);
     }
 });
+
+// Where others saw one sink: walking on against a house's corner by Stortorget, touching its wall (T-810).
+it('one who walks on against a wall or something low stands there, and has no falling speed to tell', () => {
+    const from: [number, number, [number, number]][] = [[53.3, -113.4, [0, -1]]];
+    for (const p of t.props) if (['bench', 'waste_basket', 'bicycle_parking'].includes(p.kind)) for (const d of DIRS) from.push([p.p[0] - d[0] * 3, p.p[1] - d[1] * 3, d]);
+    const bad: string[] = [];
+    for (const [x, z, d] of from) {
+        const p = new PlayerBody(RAPIER, world);
+        p.place(x, sampleGrid(t.terrain[0], x, z) + 0.2, z);
+        for (let i = 0; i < 90; i++) {
+            world.step(); p.step(DT, { x: d[0] * 4, z: d[1] * 4, jump: false });
+            if (p.vel.y < -3 && p.curr.y > p.prev.y - 0.01) { bad.push(`${x}, ${z}: ${p.vel.y.toFixed(1)} m/s at tick ${i}`); break; }
+        }
+        p.dispose();
+    }
+    expect(bad).toEqual([]);
+}, 60000);
 
 // PHYS_BENCH=1: the cost of a tick (world step + the player) walking through the densest forest
 // (+4_+6 and its 8 neighbours, as loaded in the game): no trunks, the trunks as one trimesh per

@@ -6,7 +6,7 @@ import { Rider, rides } from '../vehicles/rider.ts';
 import { dryRide, inBox } from './dryRide.ts';
 
 const rider = new Rider(), f = { x: 100, y: 140, z: -50, yaw: 0.7, slope: 0 };
-rides({ kind: 'bus', rider, frame: () => f, next: () => '', shell: () => ({ len: 12, width: 2.5, height: 3.1 }) });
+rides({ kind: 'bus', rider, frame: () => f, next: () => '', letGo: () => rider.forget(), shell: () => ({ len: 12, width: 2.5, height: 3.1 }) });
 afterEach(() => { rider.key = ''; rideView.on = false; rideUi.inside = false; trainRide.room.half = 0; });
 
 describe('where it is dry in a vehicle', () => {

@@ -1,9 +1,11 @@
 // What stands in the streets besides signs and lamps (`things` in streets.gen.json, made by
 // tools/pipeline/src/street-things.ts): bus shelters, refuge islands, bollards and barriers,
 // bicycle stands. Models face +z, like the rest of the furniture.
-import { DoubleSide, MeshStandardMaterial, type BufferGeometry } from 'three';
+import type { BufferGeometry } from 'three';
 import { MeshBuilder, busShelter, shelterSolid, type XZ } from '@elmhood/town-kit';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
+
+export { shelterGlass as glass } from './shelterGlass.ts';
 
 export type Thing = { k: 'shelter' | 'island' | 'bollard' | 'block' | 'hoop' | 'rack'; p: XZ; a: number; /** its own height, on a platform */ y?: number };
 
@@ -11,7 +13,6 @@ const STEEL = hsl(0.6, 0.05, 0.22), GALV = hsl(0.58, 0.05, 0.62), STONE = hsl(0.
 /** Half a shelter's width and depth, a refuge's half width and half length (as the pipeline places them). */
 const SW = 1.6, SD = 0.7, IW = 0.45, IL = 0.8;
 
-export const glass = new MeshStandardMaterial({ color: '#bcd2d8', transparent: true, opacity: 0.28, roughness: 0.1, side: DoubleSide, forceSinglePass: true, depthWrite: false });
 
 /** The tile furniture's models of these things, by name. */
 export function thingModels(): Record<string, BufferGeometry> {

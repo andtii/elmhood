@@ -14,7 +14,6 @@ import { beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
 import { toSwedish } from '@elmhood/protocol';
-import { underCar } from '../world/contact.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { LITE } from '../device.ts';
@@ -26,7 +25,7 @@ import { seedOf, sitting } from './passengers.ts';
 import { displayText, nextCall } from './next.ts';
 import { OPEN } from './board.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
-import { busModels, type BusModel } from './models.ts';
+import { LINE_SHARE, busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
 import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { ride as myRide } from './riding.ts';
@@ -60,8 +59,12 @@ function signTexture(line: string, head: string, w: number, h: number): CanvasTe
     g.textBaseline = 'middle';
     const fs = Math.round(c.height * 0.72);
     g.font = `bold ${fs}px system-ui, sans-serif`;
-    g.fillText(line, c.height * 0.25, c.height / 2);
-    const lw = g.measureText(line).width + c.height * 0.6;
+    // (the number in a field of its own, as the sign at the back shows that alone)
+    const field = c.width * LINE_SHARE;
+    g.textAlign = 'center';
+    g.fillText(line, field / 2, c.height / 2, field - 8);
+    g.textAlign = 'left';
+    const lw = field + c.height * 0.1;
     g.font = `${Math.round(fs * 0.85)}px system-ui, sans-serif`;
     let text = head;
     while (text.length > 3 && g.measureText(text).width > c.width - lw - 8) text = text.slice(0, -2) + '…';
@@ -263,9 +266,10 @@ export const Buses = component((ctx) => {
             }
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
+            if (v.inside) v.inside.open = v.open;
             v.night(light.night > 0.05);
             if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside, v.dist, dt);
-            underCar(v.group.matrix, busModels()[kind], v.dist);
+            fleet.under(v.group.matrix, busModels()[kind], v.dist);
             const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
             v.was = fr.v;
             if (dark) {

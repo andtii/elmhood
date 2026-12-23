@@ -1,0 +1,11 @@
+{
+  "title": "Dörrmattor och husnummer",
+  "text": "Vid villornas dörrar ligger nu en dörrmatta eller ett galler på trappan, och de hus som har en adress på kartan har fått sitt husnummer på väggen.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 607,
+    "z": -351,
+    "yaw": 2.8
+  },
+  "kind": "life"
+}

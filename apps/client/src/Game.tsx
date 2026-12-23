@@ -276,6 +276,8 @@ export const Game = component((ctx) => {
                         <Swim />
                         <Late of="Boat" before />
                         <Late of="Balloon" before />
+                        <Late of="Field" before />
+                        <Late of="Airplane" before />
                         <Late of="Konsert" before />
                         <Skateparks />
                         <Late of="GraffitiWall" before />
@@ -311,6 +313,7 @@ export const Game = component((ctx) => {
                     <RemotePlayers />
                     <Late of="Pets" />
                     <Late of="Trampolines" />
+                    <Late of="KitBushes" />
                     <Late of="SelfieCamera" />
                     <Late of="Bikes" />
                     <Late of="Commuters" />
@@ -337,6 +340,7 @@ export const Game = component((ctx) => {
                 </Canvas>
                 <TouchControls />
                 <Hud />
+                <Late of="Follow" />
                 {creator.open && <Creator />}
                 {hud.replaced && <Replaced />}
                 {hud.notice && !hud.out && <Notice />}

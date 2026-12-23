@@ -1,12 +1,14 @@
 // The local player at Vattentornet: the lift up and down, the gear from the roof's rack, and
-// flying with it once they leave the roof. Player.tsx owns the body and the camera and asks this
+// flying with it once they leave the roof; and the jump from the plane, with the same parachute from
+// higher up (`jump`). Player.tsx owns the body and the camera and asks this
 // what to do with them; the flying itself is flight.ts, the ride lift.ts, the places site.ts.
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { FOOT } from '../physics/playerBody.ts';
 import { PLAYER_QUERY_GROUPS } from '../physics/groups.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
-import { bankOf, boundAim, stepFlight, takeOff, velocity, type Flight, type Gear } from './flight.ts';
+import { STAND } from '../swim/rules.ts';
+import { bankOf, boundAim, falling, stepFlight, takeOff, toLand, velocity, type Flight, type Gear } from './flight.ts';
 import { LIFT, liftCamera, liftDone, liftView, type LiftRide, type LiftView } from './lift.ts';
 import { ARRIVE, DOOR, onRoof, placeAt, type Spot } from './site.ts';
 import { glideUi } from './ui.ts';
@@ -17,8 +19,10 @@ type R = typeof RAPIER;
 const CLEAR = 4;
 /** How long in the air (s) before the gear comes out. */
 const AIR = 0.2;
+/** From upright to lying on the air (s). */
+const LIE = 0.6;
 
-export type Stick = { ahead: number; aim: number; pull: boolean };
+export type Stick = Parameters<typeof stepFlight>[1];
 
 export class Pilot {
     gear: '' | Gear = '';
@@ -33,8 +37,23 @@ export class Pilot {
     private readonly vel = { x: 0, y: 0, z: 0 };
     private readonly want = { x: 0, y: 0, z: 0 };
     private readonly down = { x: 0, y: -1, z: 0 };
+    /** the last place flown over that isn't deep water, and the ground there: the town's data may be on its way */
+    private readonly land0 = { x: 0, z: 0, y: 0 };
 
-    constructor(private readonly R: R, private readonly world: RAPIER.World) {}
+    /** `water`: the lakes' level at a place, null where there is none; `ground`: the terrain. */
+    constructor(private readonly R: R, private readonly world: RAPIER.World, private readonly water: (x: number, z: number) => number | null = () => null, private readonly ground = heightAt) {}
+
+    /** Out of the plane's door, at the speed (vx, vz) it goes: a long fall, and then the tower's parachute. */
+    jump(b: PlayerBody, yaw: number, vx: number, vz: number) {
+        this.stop();
+        this.gear = 'chute';
+        this.flight = takeOff('chute', yaw, vx, 0, vz, true);
+        this.from(b, 600);
+    }
+    /** In the air from here, some `high` m over the ground if that isn't known. */
+    private from(b: PlayerBody, high: number) { const { x, y, z } = b.curr, l = this.land0; l.x = x; l.z = z; l.y = this.ground(x, z) ?? y - high; }
+    /** How high over the ground or the water (m); the last ground known where it isn't there yet. */
+    private over(x: number, y: number, z: number) { return y - Math.max(this.ground(x, z) ?? this.land0.y, this.water(x, z) ?? -1e9); }
 
     /** In the lift or in the air: the body is this module's, not the walking motor's. */
     get busy() { return !!this.ride || !!this.flight; }
@@ -73,6 +92,7 @@ export class Pilot {
         if (this.air < AIR || this.below(b) < CLEAR) return;
         this.flight = takeOff(this.gear, yawOf(b, yaw), b.vel.x, b.vel.y, b.vel.z);
         this.air = 0;
+        this.from(b, 50);
     }
 
     /** Leave whatever this is doing: a jump to an address, fly mode, a game. The gear goes back. */
@@ -88,7 +108,7 @@ export class Pilot {
     anim(): string | null {
         const f = this.flight;
         if (!f) return null;
-        return f.gear === 'wings' ? 'wings' : f.open > 0 ? 'chute' : 'fly';
+        return f.gear === 'wings' ? 'wings' : f.open > 0 ? 'chute' : f.free ? 'fall' : 'fly';
     }
 
     /** Positions are not kept while on the tower or in the air: a reload would stand in the shaft
@@ -102,6 +122,8 @@ export class Pilot {
         if (!f) { rig.pose(figure, yaw, 0, 0, ''); return; }
         const bank = bankOf(f) * f.open;
         if (f.gear === 'wings') rig.pose(figure, yaw, (-Math.PI / 2 + f.path) * Math.min(1, f.open * 1.5), bank, 'wings');
+        // belly down on the air from the plane, and swung up on one's feet as the parachute opens
+        else if (f.free && f.open < 1) rig.pose(figure, yaw, (-Math.PI / 2) * Math.min(1, f.t / LIE) * (1 - f.open), 0, '');
         else rig.pose(figure, yaw, 0, bank * 0.6, 'chute');
     }
 
@@ -119,6 +141,7 @@ export class Pilot {
     flightCam(): { dist: number; up: number; over: number } | null {
         const f = this.flight;
         if (!f) return null;
+        if (falling(f)) return { dist: 5, up: 1, over: 2.2 };
         return f.gear === 'chute' ? { dist: 4.5 + 5.5 * f.open, up: 1.5 + 2.8 * f.open, over: 0 } : { dist: 6.5, up: 1.5 - 0.6 * f.open, over: 2.4 * f.open };
     }
 
@@ -127,11 +150,13 @@ export class Pilot {
         const f = this.flight, lift = this.ride ? (this.ride.up ? 'up' : 'down') : '';
         if (glideUi.gear !== this.gear) glideUi.gear = this.gear;
         if (glideUi.flying !== !!f) glideUi.flying = !!f;
+        if (glideUi.falling !== (!!f && falling(f))) glideUi.falling = !!f && falling(f);
         if (glideUi.lift !== lift) glideUi.lift = lift;
         if (this.ride) glideUi.floor = Math.round(this.view.p * 49);
         if (f) {
-            const h = heightAt(b.curr.x, b.curr.z);
-            glideUi.height = h == null ? 0 : Math.max(0, Math.round(b.curr.y - h));
+            glideUi.height = Math.max(0, Math.round(this.over(b.curr.x, b.curr.y, b.curr.z)));
+            const l = this.water(b.curr.x, b.curr.z), lake = l != null && l > (this.ground(b.curr.x, b.curr.z) ?? 1e9);
+            if (glideUi.lake !== lake) glideUi.lake = lake;
             glideUi.speed = Math.round(Math.hypot(b.vel.x, b.vel.y, b.vel.z) * 3.6);
         }
         windFor(f ? Math.hypot(b.vel.x, b.vel.y, b.vel.z) : 0);
@@ -156,15 +181,21 @@ export class Pilot {
     // ---- flying
 
     private fly(b: PlayerBody, s: Stick, dt: number) {
-        const f = this.flight!;
+        const f = this.flight!, c = b.curr, home = this.land0;
+        s.over = this.over(c.x, c.y, c.z);
         stepFlight(f, s, dt);
         const v = velocity(f, this.vel), w = this.want;
+        const l = this.water(c.x, c.z), bed = this.ground(c.x, c.z), deep = l != null && bed != null && l - bed > STAND;
+        if (deep) { if (f.open > 0) toLand(v, c.x - home.x, c.z - home.z, s.over, -v.y); }
+        else if (bed != null) { home.x = c.x; home.z = c.z; home.y = bed; }
         w.x = v.x * dt; w.y = v.y * dt; w.z = v.z * dt;
         const flags = this.R.QueryFilterFlags.EXCLUDE_SENSORS;
         b.controller.computeColliderMovement(b.collider, w, flags, PLAYER_QUERY_GROUPS);
         const m = b.controller.computedMovement(), p = b.collider.translation();
         let x = p.x + m.x, y = p.y + m.y, z = p.z + m.z;
-        const ground = heightAt(x, z);
+        // into the lake: the gear is gone, and one swims (swim/)
+        if (deep && y - FOOT < l - 0.3) { b.moveTo(x, y, z, dt); this.land(b, f, 0); return; }
+        const ground = this.ground(x, z);
         const under = ground != null && y - FOOT < ground;
         if (under) y = ground + FOOT;
         b.moveTo(x, y, z, dt);

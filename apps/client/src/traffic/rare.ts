@@ -10,7 +10,8 @@ import { band, roundLamps } from '../vehicles/trim.ts';
 import { Fleet } from '../vehicles/fleet.ts';
 import type { Words } from '../sightings.ts';
 import { vehicleMaterial } from '../vehicles/material.ts';
-import { axles, carModels, modelFrom, modelOf, type CarModel } from './models.ts';
+import { whole } from '../world/slots.ts';
+import { axles, carModels, modelOf, modelParts, type CarModel } from './models.ts';
 
 /** One driving car in so many is rare. */
 export const ONE_IN = 45;
@@ -163,9 +164,15 @@ export const RARE: readonly RareCar[] = [
 /** Which rare car `id` of this `kind` is, or -1: nearly all are not. */
 export const rareOf = (kind: number, id: number): number => (ALL || mix(id % 999983, 7919) % ONE_IN === 0 ? (kind >> 4) % MODELS : -1);
 
-const made: (CarModel | undefined)[] = [];
-export function rareModel(i: number): CarModel {
-    return made[i] ??= modelFrom(RARE[i]!.spec, (b, z) => RARE[i]!.more(b, RARE[i]!.spec, z));
+const made: (CarModel | undefined)[] = [], making: (Generator<void, CarModel> | undefined)[] = [];
+const partsOf = (i: number) => modelParts(RARE[i]!.spec, (b, z) => RARE[i]!.more(b, RARE[i]!.spec, z));
+export const rareModel = (i: number): CarModel => made[i] ??= whole(partsOf(i));
+/** Is model `i` made? Else one part more of it is, for who asks in every picture: the first of a kind comes in sight far off, and took 40 ms at once. */
+export function rareReady(i: number): boolean {
+    if (made[i]) return true;
+    const s = (making[i] ??= partsOf(i)).next();
+    if (s.done) { made[i] = s.value; making[i] = undefined; }
+    return !!s.done;
 }
 /** The model a driving car is drawn with and bumped into. */
 export function drivenModel(kind: number, id: number): CarModel {

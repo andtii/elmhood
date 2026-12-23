@@ -7,6 +7,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
 import { haloTexture } from '../sky/lamps.ts';
+import { lensMaterial } from '../world/lensMaterial.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -18,6 +19,7 @@ import { townRails } from '../world/rail/towns.ts';
 import { onRedraw } from '../world/redraw.ts';
 import { layoutOf, lampsAt, type Layout } from './layout.ts';
 import { armGeo, armMatrix, lampGeo, railsIn, standing } from './model.ts';
+import { crossingPaint } from './paint.ts';
 import { closings, crossingNear, CROSSINGS_OFF } from './store.ts';
 
 /** The tracks over `c`: its town's, once they are here. */
@@ -36,14 +38,15 @@ function groundOf(l: Layout): ((x: number, z: number) => number) | null {
     return (x, z) => at.get(`${x},${z}`)!;
 }
 
-type Made = { crossing: Crossing; layout: Layout; roads: number[]; arms: InstancedMesh[]; of: [number, number][]; lamps: Record<'red1' | 'red2' | 'white', Mesh>; glow: Record<'red1' | 'red2', Points>; root: Group; rails?: Mesh; dispose(): void };
+type Made = { crossing: Crossing; layout: Layout; roads: number[]; arms: InstancedMesh[]; of: [number, number][]; lamps: Record<'red1' | 'red2' | 'white', Mesh>; glow: Record<'red1' | 'red2', Points>; root: Group; rails?: Mesh; laying?: Generator<void, BufferGeometry>; dispose(): void };
 
 const OFF_RED = new Color('#2c0808'), OFF_WHITE = new Color('#3a3a36'), ON_RED = new Color(1.6, 0.06, 0.04), ON_WHITE = new Color(1.3, 1.25, 1.1);
 
 export const Crossings = component((ctx) => {
     const root = new Group(), m = new Matrix4();
     root.name = 'crossings';
-    const prop = propMaterial(0.45), inStreet = propMaterial(0.8);
+    // (the red and the yellow, of the booms and the crosses, are the signs' sheet: they shine back at one's lamps)
+    const prop = crossingPaint(), inStreet = propMaterial(0.8);
     // (what lies in the street is drawn as much nearer as the street is, or that covers it from some metres off)
     ({ polygonOffset: inStreet.polygonOffset, polygonOffsetFactor: inStreet.polygonOffsetFactor, polygonOffsetUnits: inStreet.polygonOffsetUnits } = surfaceMaterial);
     inStreet.polygonOffsetFactor -= 1; inStreet.polygonOffsetUnits -= 1;
@@ -68,7 +71,7 @@ export const Crossings = component((ctx) => {
         const n = lens.map(() => 0);
         for (const a of layout.arms) { const k = lens.indexOf(a.len); of.push([k, n[k]!++]); }
         const lamp = (kind: 'red1' | 'red2' | 'white') => {
-            const { geo, at } = lampGeo(layout, kind, y), mat = new MeshBasicMaterial({ toneMapped: false }), mesh = new Mesh(geo, mat);
+            const { geo, at } = lampGeo(layout, kind, y), mat = lensMaterial(), mesh = new Mesh(geo, mat);
             trash.push(geo, mat); g.add(mesh);
             return { mesh, at };
         };
@@ -99,11 +102,18 @@ export const Crossings = component((ctx) => {
         }
         if (!made) return;
         // the rails in the street, once its surface is solid: they lie on it
-        if (!made.rails && acc === 0 && standOn(made.crossing.x, made.crossing.z)?.sure && graphOf(made.crossing)) {
-            const rails = made.rails = new Mesh(railsIn(made.crossing, graphOf(made.crossing)!.edges.map((e) => line(e.pts)), (x, z) => {
+        if (!made.rails && !made.laying && acc === 0 && standOn(made.crossing.x, made.crossing.z)?.sure && graphOf(made.crossing)) {
+            made.laying = railsIn(made.crossing, graphOf(made.crossing)!.edges.map((e) => line(e.pts)), (x, z) => {
                 const s = standOn(x, z)?.y ?? 0;
                 return s - (heightAt(x, z) ?? s) > 0.02 ? s : null;
-            }, (x, z) => heightAt(x, z) ?? 0, made.layout.stops), inStreet);
+            }, (x, z) => heightAt(x, z) ?? 0, made.layout.stops);
+        }
+        // (a little a frame: thousands of rays, 50 ms at once)
+        for (const t0 = performance.now(); made.laying && performance.now() - t0 < 3;) {
+            const s = made.laying.next();
+            if (!s.done) continue;
+            made.laying = undefined;
+            const rails = made.rails = new Mesh(s.value, inStreet);
             rails.receiveShadow = true;
             made.root.add(rails);
         }

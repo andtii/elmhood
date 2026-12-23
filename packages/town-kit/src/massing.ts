@@ -18,8 +18,8 @@ import { PLASTIC, trolleyShelter } from './parts/car-park.ts';
 import { addGlassRooms } from './glass-room.ts';
 import { addBalconies, addBalcony, addCarport, addOpenWing, carportWall, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
-import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
-import { TRIM_PALETTE, facadeCode, masonryOf, plainStyle, withCode } from './seen-facade.ts';
+import { CANOPY_KINDS, DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
+import { TRIM_PALETTE, cutsWindows, facadeCode, masonryOf, plainStyle, readCode, trimOf, withCode } from './seen-facade.ts';
 import { cutOutline, lowParts, topAt, stretches, type LowPart } from './low-part.ts';
 import { segDist } from '../../protocol/src/segment.ts';
 import { boardWall } from './parts/board-wall.ts';
@@ -45,7 +45,7 @@ export type WallFacade = {
   /** door position along that edge as a fraction of its length (default 0.5) */
   doorAt?: number;
   /** boards of another colour from this height over the base (a house of brick below and wood above) */
-  upper?: { y: number; colour: Color; style: number };
+  upper?: { y: number; colour: Color; style: number; /** where they begin in the midst of a row of windows: the style of either, with the same windows in both */ cut: { below: number; style: number } };
   /** where a wall is open: to a carport in the wing behind it, or to what somebody saw there (seen-walls.ts), from the wall's start */
   open?: readonly OpenWing[];
   /** walls of another colour or material than the rest, by wall (looks.ts `sides`) */
@@ -81,8 +81,10 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
     }
     // (one that is low from end to end keeps its made-up windows, as that height has them)
     const least = tops?.length === 1 && tops[0].low ? Math.min(tops[0].y0!, tops[0].y1!) : 0, fits = least >= LEAST_WALL;
-    const own = facade.sides?.get(i), as = own ? { ...facade, style: own.style, upper: undefined } : facade, f = fits ? { ...as, wallTop: least, levelHeight: Math.min(as.levelHeight, least) } : as;
+    const own = facade.sides?.get(i), as = own ? { ...facade, style: own.style, upper: undefined } : facade, g = fits ? { ...as, wallTop: least, levelHeight: Math.min(as.levelHeight, least) } : as;
     const up = Math.min(facade.lift?.get(i) ?? 0, fits ? least - LEAST_WALL : Infinity), len = Math.hypot(dx, dz), wall = own?.colour ?? colour;
+    // (boards that begin in the midst of a row of windows: the wall under them has the same ones, or each would draw half of its own)
+    const f = g.upper && !g.blind?.has(i) && cutsWindows(g.upper.y - up, g.levelHeight * (1 - up / g.wallTop), g.doorEdge === i) ? { ...g, style: g.upper.cut.below, upper: { ...g.upper, style: g.upper.cut.style } } : g;
     const door = f.blind?.has(i) ? -2 : f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
     const piece = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare = false, doorAt = door): void => {
       if (tops?.some((s) => s.low)) {
@@ -270,7 +272,10 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   // painted boards over the ground floor: from the upper storey, or over the windows of a single tall one
   if (house && b.upperColour) {
     const y = b.upperFrom !== undefined ? b.upperFrom + (b.foot ?? 0) : levels > 1 ? f.levelHeight : 2.55;
-    if (b.height - y > 0.7) f.upper = { y, colour: new Color(b.upperColour), style: boardStyle(b) };
+    if (b.height - y > 0.7) {
+      const colour = new Color(b.upperColour), same = { windows: b.windows, trimColour: b.trimColour ?? trimOf(colour, seed), doorColour: b.doorColour }, own = readCode(f.style), brick = own.brick || own.style === FacadeStyle.BrickHouse;
+      f.upper = { y, colour, style: boardStyle(b), cut: { below: withCode(FacadeStyle.House, facadeCode({ ...same, boards: own.lying ? 'lying' : undefined }, own.laid ? 'laid' : brick, brick)), style: withCode(FacadeStyle.House, facadeCode({ ...same, boards: b.boards })) } };
+    }
   }
   if (house && b.sides) f.sides = new Map([...sidesSaid(b)].map(([i, o]) => [i, { colour: new Color(o.wall), style: o.walls ? wallStyle(b, o.walls, o.wall) : f.style, ...(o.gable && { gable: new Color(o.gable) }) }]));
   if ((house || style === FacadeStyle.Apartments) && b.openings) {
@@ -330,7 +335,6 @@ function outbuildingCode(b: GenBuilding, boards = b.boards, masonry = b.walls ==
 /** (for walls that are only measured) */
 const NOTHING = new MeshBuilder();
 
-const CANOPY_KINDS = new Set(['roof', 'carport']);
 const POST = new Color('#26282a');
 
 /**

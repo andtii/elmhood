@@ -1,0 +1,8 @@
+/* the follow button: in the buttons round the jump button (zone K), left of the torch's place and below
+   the prompts in the middle (--prompt-bottom), so it covers neither; the same place on a computer.
+   The layer is a .hud, so the overlap check (hud/boxes.ts) sees the button */
+.hud.follow { position: absolute; inset: 0; pointer-events: none; }
+.follow-btn { position: absolute; right: calc(204px + env(safe-area-inset-right)); bottom: calc(98px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 236px - env(safe-area-inset-right)); height: 44px; padding: 0 14px 0 10px; border: 2px solid #F6EFE480; border-radius: 999px; background: #2E3A5Cd9; color: #F6EFE4; font: 700 15px Nunito, system-ui, sans-serif; box-shadow: 0 4px 14px #0004; touch-action: none; cursor: pointer; pointer-events: auto; }
+.follow-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.follow-btn.on { background: #C9503Ad9; border-color: #F6EFE4b3; }
+.follow-btn:active { filter: brightness(1.15); }

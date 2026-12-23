@@ -1,7 +1,7 @@
 // Which places show a front on the street (an Öppet/Stängt plate, a lit sign), which of them are
 // near enough to draw, and where their things hang. Pure, tested.
 import { inRing, type PlaceKind, type TownPlace } from '@elmhood/protocol';
-import type { GenTile } from '@elmhood/town-kit';
+import type { GenBuilding, GenTile } from '@elmhood/town-kit';
 
 /** Kinds that have customers walking in from the street. */
 const FRONT = new Set<PlaceKind>(['grocery', 'shop', 'hair', 'cafe', 'restaurant', 'fastfood', 'bank', 'pharmacy', 'library', 'museum', 'culture']);
@@ -88,6 +88,13 @@ export function shopSize(p: Front, ring: XZ[], eaves: number, others: Front[]): 
     }
     const top = Math.min(3.05, eaves - 0.15);
     return hw >= 0.7 && top >= 2.6 ? { hw, top } : null;
+}
+
+/** The doors in `buildings` where a whole front is drawn (Shops.tsx), of all the places in `list`: there a generated building has no steps, porch or lamp of its own. */
+export function drawnFronts(list: TownPlace[], buildings: readonly Pick<GenBuilding, 'id' | 'footprint' | 'base' | 'ground' | 'height'>[]): XZ[] {
+    const by = new Map(buildings.map((b) => [b.id, b])), all = frontsOf(list);
+    // (the eaves a hand higher: the ground by the door isn't known here, and a front with steps through it is worse than a door without any)
+    return all.flatMap((p): XZ[] => { const b = by.get(p.b!); return b && shopSize(p, b.footprint, b.base + b.height - (b.ground ?? b.base) + 0.15, all) ? [[p.door.x, p.door.z]] : []; });
 }
 
 // ---------- which place you look at ----------

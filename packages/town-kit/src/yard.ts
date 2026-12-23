@@ -6,6 +6,7 @@
 import { Color } from 'three';
 import { LocalFrame, frameBox } from './hand.ts';
 import { bikePlaces, type BikePlace } from './bike-places.ts';
+import { kitShrubs } from './shrub-places.ts';
 import { trampolines } from './trampolines.ts';
 import type { MeshBuilder, V3 } from './mesh-builder.ts';
 import { cylinder } from './parts/cylinder.ts';
@@ -463,11 +464,12 @@ export function grill(b: Yard, x: number, z: number) {
     for (let i = 0; i < 3; i++) bar(b.m, f.P(Math.cos(i * 2.1) * 0.32, Math.sin(i * 2.1) * 0.32, 0), f.P(Math.cos(i * 2.1) * 0.1, Math.sin(i * 2.1) * 0.1, 0.68), 0.016, STEEL);
 }
 
-/** Round shrubs in a row between two points. */
+/** Round shrubs in a row between two points. In the game they are the gardens' bushes (shrub-places.ts). */
 export function shrubs(b: Yard, from: UV, to: UV, n: number, r = 0.55, flowers: Color | null = null) {
     for (let i = 0; i < n; i++) {
         const t = n > 1 ? i / (n - 1) : 0.5, x = from[0] + (to[0] - from[0]) * t, z = from[1] + (to[1] - from[1]) * t, k = r * (0.8 + 0.4 * placeChance(x, z));
-        leaves(b, spot(b, x, z, 0), 0, 0, k, k, -0.05, k * 1.7, green(b), summer(b) ? flowers : null, 7);
+        if (kitShrubs.take) kitShrubs.take({ x, y: b.y(x, z), z, r: k, flowers });
+        else leaves(b, spot(b, x, z, 0), 0, 0, k, k, -0.05, k * 1.7, green(b), summer(b) ? flowers : null, 7);
     }
 }
 

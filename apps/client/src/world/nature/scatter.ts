@@ -6,7 +6,8 @@ import { asSeen, inView, mayBeInView } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
 import type { PutStand } from './undergrowth.ts';
 
-export type Lying = { x: number; z: number; yaw: number; s: number };
+/** `y`: the height it lies at, where that isn't the ground's. */
+export type Lying = { x: number; z: number; yaw: number; s: number; y?: number };
 
 /** Has `list` drawn by `put` within `reach` m of the camera, shrinking to nothing over the last `grows`; one is `wide` m from its middle at `s` 1. What it gives takes it away.
  *  `tint` writes one's colour, asked as it comes near (white else); `low`: how far down in the ground all of them are now, in metres at `s` 1. */
@@ -35,7 +36,7 @@ export function scatter(t: GenTile, list: readonly Lying[], put: ReturnType<PutS
                 done[i] = 1;
                 tint?.(l, c, i * 3);
                 slope.set(at(l.x - 1, l.z) - at(l.x + 1, l.z), 2, at(l.x, l.z - 1) - at(l.x, l.z + 1)).normalize();
-                one.compose(p.set(l.x, at(l.x, l.z), l.z), q.setFromUnitVectors(up, slope).multiply(turn.setFromAxisAngle(up, l.yaw)), sv.setScalar(l.s)).toArray(whole, i * 16);
+                one.compose(p.set(l.x, l.y ?? at(l.x, l.z), l.z), q.setFromUnitVectors(up, slope).multiply(turn.setFromAxisAngle(up, l.yaw)), sv.setScalar(l.s)).toArray(whole, i * 16);
             }
             const s = Math.min(1, (reach - d) / grows);
             for (let j = 0; j < 16; j++) m[i * 16 + j] = whole[i * 16 + j]! * (j < 12 ? s : 1);

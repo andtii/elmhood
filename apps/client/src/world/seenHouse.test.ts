@@ -1,10 +1,11 @@
 // A house and its garden as they were seen (looks.ts): the openings of its walls, battens, a flat-roofed end, a floor by the ground in
 // front (town-kit's seen-walls.ts, tile-looks.ts), and what stands between it and the street (gardens/seen.ts).
+import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cellarGate, roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, bayHead, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, readCode, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { cellarGate, roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, bayHead, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, readCode, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ, houseLook } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -758,6 +759,14 @@ describe('the garden before it', () => {
         for (const s of path) for (const k of [0.3, 0.6, 0.9]) expect(site.inHouse(s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k)).toBe(false);
         expect(shapeGround(t, undefined, g.strips).surface!.getAttribute('position')!.count).toBeGreaterThan(shapeGround(t).surface!.getAttribute('position')!.count);
     });
+    it('has a walk right by the wall its door is in, not out before the garage', () => {
+        // the front in three steps, the garage's foremost: the door is in the wall at the back
+        const b = house({ footprint: [[0, 0], [16, 0], [16, 15], [10, 15], [10, 10], [5, 10], [5, 5], [0, 5]] }), out = (deep: number) => {
+            const g = planGardens(tile(seen({ openings: { front3: [{ at: 2.5, w: 1, h: 2, kind: 'door', main: true }] }, garden: { street: [{ open: true, m: 6 }, { drive: 'asphalt', m: 10, deep }], walk: 'slabs' } }, b)), () => false).find((q) => q.id === 'w1')!;
+            return Math.max(...g.strips.filter((s) => s.kind === 'path').flatMap((s) => [s.a[1], s.b[1]]));
+        };
+        expect(out(99)).toBeCloseTo(5.9);
+    });
 });
 
 describe('every committed line', () => {
@@ -782,6 +791,35 @@ describe('every committed line', () => {
         }
         expect(bad).toEqual([]);
     });
+    it('with boards over its brick draws every made-up window whole: the same ones over and under the line', async () => {
+        const root = resolve(process.cwd(), '../..'), bad: string[] = [];
+        let houses = 0, cut = 0;
+        for (const id of readdirSync(`${root}/town/tiles`)) {
+            const looks = (await lookLoaders.get(id)?.()) as HouseLooks | undefined, said = Object.entries(looks ?? {}).filter(([, l]) => l.upper).map(([w]) => w);
+            if (!said.length) continue;
+            for (const b of loadedTile(root, id)!.t.buildings.filter((q) => said.includes(q.id.split('~')[0]!))) {
+                const m = new MeshBuilder(), { style } = houseLook(b);
+                addBuilding(m, b, { style });
+                const g = m.geometry(), [A, B] = [g.getAttribute('facadeA')!, g.getAttribute('facadeB')!], walls = new Map<string, Map<string, [number, number]>>();
+                for (let i = 0; i < A.count; i++) {
+                    const c = readCode(B.getX(i)), [v, len, door] = [A.getY(i), A.getZ(i), A.getW(i)];
+                    if ((c.style !== FacadeStyle.House && c.style !== FacadeStyle.BrickHouse) || len <= 0 || door < -1.5) continue;
+                    const k = [len, door, B.getY(i), B.getZ(i)].map((q) => q.toFixed(2)).join(), l = walls.get(k) ?? new Map<string, [number, number]>(), windows = `${c.mull},${c.trim},${c.door},${(c.brick || c.style === FacadeStyle.BrickHouse) && !c.asBoards}`, to = l.get(windows) ?? [Infinity, -Infinity];
+                    l.set(windows, [Math.min(to[0], v), Math.max(to[1], v)]); walls.set(k, l);
+                    if (c.asBoards) cut++;
+                }
+                houses++;
+                for (const [k, l] of walls) for (const [, top] of [...l.values()].sort((p, q) => p[1] - q[1]).slice(0, -1)) {
+                    const lv = Math.max(+k.split(',')[2]!, 2.2), v = top % lv;
+                    // (the sill of the lowest hangs 0.64 m up, the highest ends 0.45 m under the next floor)
+                    if (top > 0 && v > 0.64 && v < Math.min(2.35, lv - 0.45)) bad.push(`${id} ${b.id}: the boards begin ${v.toFixed(2)} m over a floor, in the midst of its windows`);
+                }
+            }
+        }
+        expect(bad).toEqual([]);
+        expect(houses).toBeGreaterThan(20);
+        expect(cut).toBeGreaterThan(100);
+    }, 120000);
     it('names walls the house has, has a door, and its openings are in their walls', async () => {
         const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
         for (const id of readdirSync(root)) {

@@ -1,15 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData'
-            ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h })
-            : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
+import '../paintsNothing.ts';
+import { describe, expect, it } from 'vitest';
 import { Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { fitSeen, inView, lookFrom, sortSeen } from '../asSeen.ts';

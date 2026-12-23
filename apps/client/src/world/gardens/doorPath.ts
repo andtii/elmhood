@@ -4,7 +4,7 @@ import { chance, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-k
 import { distToLine } from '../nature/clearings.ts';
 import type { Site } from '../site.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
-import type { Garden, Thing } from './plan.ts';
+import type { Garden, Strip, Thing } from './plan.ts';
 import { wayOut } from './wayIn.ts';
 import { SHUT, YARD } from './ways.ts';
 
@@ -23,8 +23,8 @@ export function clearDoors(gardens: readonly Garden[]): void {
     for (const g of gardens) g.things = g.things.filter((x) => /^(car|stone|tree|thuja|flowers|bush)$/.test(x.kind) || !doors.some((d) => Math.hypot(d[0] - x.x, d[1] - x.z) < room(x)));
 }
 
-/** Lays it in garden `g` of house `b`, unless the door has a path all the way. */
-export function doorPath(b: GenBuilding, g: Garden, t: GenTile, site: Site, gardens: readonly Garden[]): void {
+/** Lays it in garden `g` of house `b`, unless the door has a path all the way. `known`: the tile's part of one that comes to its street in the next (overEdges.ts `doors`). */
+export function doorPath(b: GenBuilding, g: Garden, t: Pick<GenTile, 'buildings' | 'bounds'>, site: Site, gardens: readonly Garden[], known?: readonly Strip[]): void {
     const d = g.doors?.[0], loose = g.strips.some((s) => s.kind === 'path' && s.open);
     if (!d || !loose && g.strips.some((s) => distToLine([d.x, d.z], [s.a, s.b]) < s.w / 2 + 0.3)) return;
     /** `u` metres out from the door and `v` to the side. */
@@ -34,6 +34,7 @@ export function doorPath(b: GenBuilding, g: Garden, t: GenTile, site: Site, gard
     const porch = t.buildings.find((o) => o.id !== b.id && o.area < PORCH && o.kind !== 'garage' && (inside(o, 0.9) || inside(o, 0.4)));
     if (porch) { let u = 8; while (u > 0.4 && !inside(porch, u)) u -= 0.1; [d.x, d.z] = at(u + 0.1); }
 
+    if (known) { g.strips = [...g.strips.filter((s) => s.kind !== 'path'), ...known]; return; }
     const goals = g.strips.filter((s) => !s.open && (!loose || s.kind === 'drive')), near = site.near(d.x, d.z, FRONT + 2);
     const way = (w: number) => { const l = wayOut(site, t.bounds, gardens, g, at(0.9), w, goals); return l && { l, w }; };
     /** Straight out, `v` to the side: how far one gets before something stands there, and whether that is a street. */

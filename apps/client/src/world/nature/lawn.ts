@@ -21,7 +21,7 @@ const SNOWED = 0.2;
 
 // Colours are laid on the lawn's own, about 1; a flower's is divided by a lawn's middle colour, so it comes out its own.
 const own = (red: number, green: number, blue: number) => new Color(red / 0.16, green / 0.275, blue / 0.076);
-const WHITE = own(0.82, 0.82, 0.78), SUN = own(0.85, 0.55, 0.02), CLOCK = own(0.6, 0.6, 0.56), PINK = own(0.72, 0.6, 0.62), STEM = new Color(0.85, 1, 0.8), DARK = new Color(0.68, 0.8, 0.66), LEAF = new Color(0.5, 0.72, 0.75);
+const WHITE = own(0.82, 0.82, 0.78), SUN = own(0.85, 0.55, 0.02), CLOCK = own(0.6, 0.6, 0.56), PINK = own(0.72, 0.6, 0.62), STEM = new Color(0.85, 1, 0.8), DARK = new Color(0.8, 0.95, 0.74), LEAF = new Color(0.5, 0.72, 0.75);
 
 class Lawn extends Blades {
     /** `n` places spread over the patch, closer in its middle. */
@@ -81,8 +81,10 @@ export function buildLawn(t: GenTile, patches: Float32Array, stand: PutStand): (
         if (look) (by.get(look) ?? by.set(look, []).get(look)!).push({ x: patches[i]!, z: patches[i + 1]!, yaw: patches[i + 2]!, s: patches[i + 3]! });
     }
     // the lawn's own colour, gone to straw in winter as the ground is (ground/materials.ts)
+    // (without its roads and tracks: no patch is on one)
+    const land = { areas: t.areas, rails: [], roads: [], homes: t.homes, buildings: t.buildings };
     const tint = (l: Lying, out: Float32Array, at: number) => {
-        const [r, g, b] = groundColourAt(t, l.x, l.z);
+        const [r, g, b] = groundColourAt(land, l.x, l.z);
         linear.setRGB(r / 255, g / 255, b / 255, 'srgb');
         const grey = linear.r * 0.3 + linear.g * 0.59 + linear.b * 0.11;
         out[at] = linear.r + (grey * 1.5 - linear.r) * dull; out[at + 1] = linear.g + (grey * 1.15 - linear.g) * dull; out[at + 2] = linear.b + (grey * 0.7 - linear.b) * dull;

@@ -4,18 +4,21 @@
 //
 //   node tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
-import { chance, homesIn, isVilla, nearBox, openShare, type GenTile } from '../../packages/town-kit/src/index.ts';
+import { FacadeStyle, chance, facadeStyle, homesIn, isVilla, nearBox, openShare, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/garageDrives.ts';
-import { frontsOf, outAt, withHomes, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { comingIn, frontsOf, goesOn, outAt, treeAt, withHomes, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { cut, hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
 import { packPast, sampleGrid } from '../../packages/protocol/src/pastEdge.ts';
 import { onSunk } from '../../packages/protocol/src/sunk.ts';
 import { hasFront } from '../../apps/client/src/world/asLoaded.ts';
+import { flatPaths, stairPath } from '../../apps/client/src/world/flatYard.ts';
+import { doorPath } from '../../apps/client/src/world/gardens/doorPath.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
-import { standingIn } from '../../apps/client/src/world/standing.ts';
+import { scattered } from '../../apps/client/src/world/nature/clearings.ts';
+import { byHand, standingIn } from '../../apps/client/src/world/standing.ts';
 import { lookAgain } from './lookAgain.ts';
 import { piecesOf } from './cutTiles.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
@@ -31,6 +34,8 @@ type XZ = [number, number];
 const ACROSS = 0.25;
 /** A way over the edge comes from no house farther from it than this, and meets no garden farther in (m). */
 const NEAR = 60;
+/** A door no farther from an edge than this may have its street past it (m): as far as a path is looked for (gardens/wayIn.ts). */
+const BEYOND = 45;
 /** A draw in two digits that still picks the same of three or of four pavings (ground/shape.ts). */
 const coarse = (v: number) => Math.round(((Math.floor(v * 12) + 0.5) / 12) * 100) / 100;
 const within = ({ bounds: b }: GenTile, [x, z]: XZ) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
@@ -42,7 +47,7 @@ type Tile = Loaded & { site: ReturnType<typeof siteOf>; plots: XZ[][]; posts: Ma
 const edgesOf = (d: NonNullable<Garden['down']>): [XZ, XZ][] => [-1, 1].map((k) => [onSunk(d, 0, (k * d.w) / 2), onSunk(d, Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]), (k * d.w) / 2)]);
 
 /** Garden `g` of a house in tile `from`, cut at the tiles' edges: what lies in each. */
-function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map<string, Garden> {
+function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Loaded>): Map<string, Garden> {
     const out = new Map<string, Garden>(), two = (v: number) => Math.round(v * 100) / 100, { id: name, footprint, obb } = tiles.get(from)!.t.buildings.find((b) => b.id === g.id)!;
     const part = (id: string): Garden | undefined => {
         const t = tiles.get(id)?.t;
@@ -68,15 +73,52 @@ function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map
     return out;
 }
 
-/** The seen gardens near an edge of tile `id`, laid out by the houses and the streets of the tiles round it too. */
-function seenOver(id: string, tiles: ReadonlyMap<string, Tile>): Garden[] {
-    const l = tiles.get(id)!, { minX, maxX, minZ, maxZ } = l.t.bounds, own = new Set(l.t.buildings.filter((b) => b.garden && b.front !== undefined && !l.hand.has(b.id) && Math.min(b.obb.cx - minX, maxX - b.obb.cx, b.obb.cz - minZ, maxZ - b.obb.cz) < NEAR).map((b) => b.id));
-    if (!own.size) return [];
+/** Tile `id` with what stands in the tiles round it, as one. */
+function roundOf<T extends Loaded>(id: string, tiles: ReadonlyMap<string, T>): { all: T[]; t: GenTile; site: ReturnType<typeof siteOf> } {
+    const l = tiles.get(id)!, { minX, maxX, minZ, maxZ } = l.t.bounds;
     const { tx, ty } = l.t, all = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, y]) => tiles.get(tileId(tx + x!, ty + y!)) ?? []), there = (x: number, y: number) => (tiles.has(tileId(tx + x, ty + y)) ? 250 : 0);
     const t = { ...l.t, bounds: { minX: minX - there(-1, 0), maxX: maxX + there(1, 0), minZ: minZ - there(0, 1), maxZ: maxZ + there(0, -1) }, ...Object.fromEntries((['buildings', 'roads', 'areas', 'barriers', 'trees', 'props', 'rails'] as const).map((k) => [k, all.flatMap((o) => (o.t[k] ?? []) as unknown[])])) } as GenTile;
+    return { all, t, site: siteOf(t, all.flatMap((o) => (o.streets ? standingIn(o.streets) : []))) };
+}
+
+/** The seen gardens near an edge of tile `id`, laid out by the houses and the streets of the tiles round it too. */
+function seenOver(id: string, tiles: ReadonlyMap<string, Loaded>): Garden[] {
+    const l = tiles.get(id)!, { minX, maxX, minZ, maxZ } = l.t.bounds, own = new Set(l.t.buildings.filter((b) => b.garden && b.front !== undefined && !l.hand.has(b.id) && Math.min(b.obb.cx - minX, maxX - b.obb.cx, b.obb.cz - minZ, maxZ - b.obb.cz) < NEAR).map((b) => b.id));
+    if (!own.size) return [];
+    const { all, t, site } = roundOf(id, tiles);
     const inside = ([x, z]: XZ) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
-    return layOut(t, (b) => all.some((o) => o.hand.has(b)), siteOf(t, all.flatMap((o) => (o.streets ? standingIn(o.streets) : []))), undefined, (b) => own.has(b.id), { full: true }).out
+    return layOut(t, (b) => all.some((o) => o.hand.has(b)), site, undefined, (b) => own.has(b.id), { full: true }).out
         .filter((g) => ![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x): XZ => [x.x, x.z]), ...(g.down ? edgesOf(g.down).flat() : [])].every(inside));
+}
+/** The paths from tile `id`'s doors that come to nothing in it but to a street past its edge, by their house: laid by the same rules on the ground of the tiles round it too. */
+function doorsOver(id: string, tiles: ReadonlyMap<string, Tile>, edges: Readonly<Record<string, Edges>>): Map<string, Strip[][]> {
+    const l = tiles.get(id)!, { minX, maxX, minZ, maxZ } = l.t.bounds, skip = (b: string) => l.hand.has(b), out = new Map<string, Strip[][]>();
+    const near = (d: { x: number; z: number }) => Math.min(d.x - minX, maxX - d.x, d.z - minZ, maxZ - d.z) < BEYOND, stops = (g: Garden) => !g.strips.some((s) => s.kind === 'path') || g.strips.some((s) => s.worn || s.open);
+    const villas = l.laid.flatMap((g) => { const b = g.id && g.doors?.[0] && near(g.doors[0]) && l.t.buildings.find((o) => o.id === g.id); return b && !b.garden && stops(g) ? [{ b, g }] : []; });
+    // (only where a block of flats stands so near an edge that a door of it may)
+    const blocks = l.t.buildings.some((b) => facadeStyle(b) === FacadeStyle.Apartments && !skip(b.id) && b.footprint.some(([x, z]) => near({ x, z })));
+    const flats = blocks ? flatPaths(l.t, skip, l.site, l.laid) : { all: [], lost: [] }, lost = flats.lost.filter(({ d }) => near(d));
+    if (!villas.length && !lost.length) return out;
+    const { all, t, site } = roundOf(id, tiles), theirs = flats.all.map(({ g }) => g), leaves = (l: readonly Strip[]) => l.some((s) => !s.worn && !s.open && piecesOf(s.a, s.b).some((p) => p.tile !== id));
+    // the gardens round those doors, with the fences and all that stands in them: a path goes along no neighbour's fence
+    const ends = [...villas.map(({ g }) => g.doors![0]!), ...lost.map(({ d }) => d)], laid = all.flatMap((o) => {
+        const { out: gardens, guests } = layOut(o.t, (b) => o.hand.has(b), o.site, goesOn(edges[o.t.id]), ({ obb }) => ends.some((d) => Math.hypot(d.x - obb.cx, d.z - obb.cz) < BEYOND + 25), { full: true, parts: edges[o.t.id]?.seen });
+        return [...gardens, ...guests];
+    });
+    const add = (b: string, way: Strip[]) => { if (leaves(way) && !way.some((s) => s.worn || s.open)) out.set(b, [...(out.get(b) ?? []), way]); };
+    for (const { b, g } of villas) {
+        const own: Garden = { ...g, doors: g.doors!.map((d) => ({ ...d })), strips: g.strips.filter((s) => !s.worn) };
+        doorPath(b, own, t, site, [...laid.filter((o) => o.id !== b.id), own]);
+        add(b.id, own.strips.filter((s) => s.kind === 'path'));
+    }
+    for (const { b, d } of lost) if (!site.near(d.x, d.z, 4).onPaving(d.x + d.nx, d.z + d.nz)) add(b.id, stairPath(b, { ...d }, t, site, laid, theirs));
+    return out;
+}
+/** The seen gardens that reach over an edge, each tile its part of them. */
+export function seenParts(tiles: ReadonlyMap<string, Loaded>): Map<string, Garden[]> {
+    const out = new Map<string, Garden[]>();
+    for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (out.get(to) ?? out.set(to, []).get(to)!).push(part);
+    return out;
 }
 /** The ways over the edges of the tiles `ids`, by tile. `loaded`: gets the tiles as they were loaded for it. */
 export function edgeWays(root: string, ids: readonly string[] = townTileIds(root), loaded = new Map<string, Loaded>()): Record<string, Edges> {
@@ -113,8 +155,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
     for (const [id, again] of Object.entries(lookAgain(root))) if (loaded.has(id)) of(id).again = again;
     for (const id of loaded.keys()) { const land = landOf(root, id); if (land) of(id).land = land; }
     for (const [id, l] of loaded) tiles.set(id, { ...l, site: siteOf(l.t, l.streets ? standingIn(l.streets) : []), plots: [], posts: posts.get(id)!, laid: [] });
-    // the seen gardens that reach over an edge, each tile its part
-    for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (of(to).seen ??= []).push(part);
+    for (const [id, parts] of seenParts(tiles)) of(id).seen = parts;
     // first all that leave their tile, and every garden's ground: a way goes through nobody's
     for (const [id, l] of tiles) l.plots = lay(id, (s) => {
         const d = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, to = tileId(Math.floor((s.b[0] + ((s.b[0] - s.a[0]) / d) * 0.3) / 250), Math.floor(-(s.b[1] + ((s.b[1] - s.a[1]) / d) * 0.3) / 250));
@@ -148,6 +189,16 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
             const rest = g.strips[g.strips.length - 1]?.on && g.strips.some((s) => s.kind === 'path') && hasMail(g.id) && !tiles.get(id)!.t.buildings.find((b) => b.id === g.id)?.garden && rests[rests.length - 1];
             if (rest) rest[rest.length - 1]!.mail = Math.round(chance(g.id, 'mailcol') * 100) / 100;
         }
+    }
+    // the doors whose path comes to nothing in their own tile: to a street past its edge
+    const doors = [...tiles.keys()].map((id) => [id, doorsOver(id, tiles, out)] as const);
+    for (const [id, houses] of doors) for (const [b, paths] of houses) for (const path of paths) {
+        const parts = path.flatMap((s) => piecesOf(s.a, s.b).map((p, i, l) => ({ tile: p.tile, s: { ...s, a: r2(p.a), b: r2(p.b), v: coarse(s.v), ...(i ? { over: 'a' as const } : l.length > 1 ? { over: 'b' as const, on: true } : {}) } })));
+        const own = parts.filter((p) => p.tile === id).map((p) => p.s), last = parts[parts.length - 1]!;
+        if (own.length) { const all = (of(id).doors ??= {}) as Record<string, Strip[]>; (all[b] ??= []).push(...own); tiles.get(id)!.laid.push({ id: '', plot: [], fences: [], strips: own, things: [] }); }
+        // (a villa's mailbox by the street, as above)
+        if (last.tile !== id && hasMail(b) && isVilla(tiles.get(id)!.t.buildings.find((o) => o.id === b)!)) last.s.mail = Math.round(chance(b, 'mailcol') * 100) / 100;
+        for (const p of parts) if (p.tile !== id && tiles.has(p.tile)) of(p.tile).in.push(p.s);
     }
     // the ground past the edges that something stands on: what the houses and their doors asked of it, and along the paths and drives
     for (const [id, l] of tiles) {
@@ -197,7 +248,23 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         const edge = edgeSquares(t.bounds.minX, t.bounds.minZ, 250, wood, (x, z) => free(x, z, 1.5));
         if (edge.length) of(id).edge = packEdge(edge, t.bounds);
     }
+    // the trees the pipeline scattered over garden land that stand in a drive or a path
+    for (const [id, l] of tiles) { const gone = inTheWays(id, l, out[id]); if (gone.length) of(id).felled = gone.flatMap(([x, z]) => treeAt(l.t, x, z)); }
     return out;
 }
+
+/** A tree is asked of the ways of the houses so near it (m, each way): a way may be long. */
+const BY = 40;
+/** The scattered trees in the ways of a tile's gardens, by their middle. Only the ways are laid out: some 3 s for all the towns, where whole gardens take 9. */
+function inTheWays(id: string, l: Tile, e: Edges | undefined): XZ[] {
+    const trees = l.t.trees.filter((q) => scattered(q[3])).map(([x, z]): XZ => [x, z]);
+    if (!trees.length) return [];
+    const skip = (b: string) => l.hand.has(b), site = siteOf(l.t, [...(l.streets ? standingIn(l.streets) : []), ...byHand(id)]), on = goesOn(e);
+    const { out, guests } = layOut(l.t, skip, site, on, ({ obb }) => trees.some(([x, z]) => Math.abs(x - obb.cx) < BY && Math.abs(z - obb.cz) < BY), { parts: e?.seen }), all = [...out, ...guests];
+    const ways = [...all, ...garageDrives(garagesOf(l.streets), l.t, skip, site, all, on), ...comingIn(e)].flatMap((g) => g.strips);
+    return trees.filter(([x, z]) => ways.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + CLEAR));
+}
+/** So far from a drive's edge a trunk's middle stands (m). */
+const CLEAR = 0.2;
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) console.log(JSON.stringify(edgeWays(resolve(import.meta.dirname, '../..'))));

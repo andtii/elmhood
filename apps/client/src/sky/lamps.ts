@@ -6,6 +6,7 @@
 // (a tile's street lamps, a hall's ceiling light, a shop front).
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Points, PointsMaterial } from 'three';
 import { outsideDist } from '../../../../packages/protocol/src/segment.ts';
+import { smooth } from './light.ts';
 import { LAMP_SPAN, LAMP_TEXELS, LAMP_Y0, lampMap, lampTexture } from './worldShading.ts';
 
 /** A lamp: where its light comes from (world), how far it reaches along the ground (m), how bright (1: a street lamp). */
@@ -150,12 +151,23 @@ export function lampAt(x: number, z: number): number {
     return i >= 0 && i < N && j >= 0 && j < N ? Math.min(1, acc[(j * N + i) * 4]!) : 0;
 }
 
-/** Once a frame: how bright the lamps are (0 by day), and the map round the player. */
-export function updateLamps(x: number, z: number, night: number) {
+/** How large the glow round a lamp is and how strong, in haze `k` (0 none .. 1 thick fog), as shares of a clear night's: fog lights up all
+ *  round a lamp, wide and soft. */
+export const glowIn = (k: number) => ({ size: 1 + 1.8 * k, strong: 1 - 0.3 * k });
+/** What hangs in the air for a lamp to light up, as so much fog (0..1): falling snow a good deal, rain a little. */
+export const aloft = (a: { fog: number; rain: number; snowfall: number }) => Math.max(a.fog, 0.6 * a.snowfall, 0.3 * a.rain);
+/** How hazy the air is for the lamps now, 0..1 (the cars' too: headlights.ts). */
+export const hazy = { value: 0 };
+
+/** Once a frame: how bright the lamps are (0 by day), how much glows round them (0..1: `aloft`), and the map round the player. */
+export function updateLamps(x: number, z: number, night: number, fog = 0) {
     lampMap.w = night;
-    haloMaterial.opacity = 0.95 * night;
+    hazy.value = smooth(fog, 0.05, 0.7);
+    const { size, strong } = glowIn(hazy.value);
+    haloMaterial.size = HALO * size; doorMaterial.size = DOOR_HALO * size;
+    haloMaterial.opacity = 0.95 * night * strong;
     haloMaterial.visible = doorHalos.visible = night > 0.02;
-    doorMaterial.opacity = 0.9 * night;
+    doorMaterial.opacity = 0.9 * night * strong;
     bulb.value.setRGB(1, 0.84, 0.58).multiplyScalar(0.5 + 0.7 * night);
     if (night <= 0.001) return;
     if (!dirty && Math.abs(x - cx) < MOVE && Math.abs(z - cz) < MOVE) return;
@@ -178,12 +190,28 @@ export function haloTexture() {
     }
     return new CanvasTexture(c);
 }
+/** How wide a street lamp's and a small lamp's glow is on a clear night (m). */
+const HALO = 5, DOOR_HALO = 1.8;
+/** A glow that grows in the fog (`clear`: its width on a clear night). Near by it would fill the picture, and cost as much: there it is no wider than
+ *  0.4 of its height, or than on a clear night. And far off in the fog it goes out in its own warm colour: three adds the fog's. */
+export function inFog(m: PointsMaterial, clear: number): PointsMaterial {
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize = min( gl_PointSize, scale * max( 0.8, ${clear.toFixed(1)} / - mvPosition.z ) );\n#include <logdepthbuf_vertex>`);
+        s.uniforms.uHazy = hazy;
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHazy;').replace('#include <fog_fragment>', `vec3 clearGlow = gl_FragColor.rgb;
+            #include <fog_fragment>
+            #ifdef USE_FOG
+                gl_FragColor.rgb = mix( gl_FragColor.rgb, clearGlow * ( 1.0 - 0.85 * fogFactor ), uHazy );
+            #endif`);
+    };
+    m.customProgramCacheKey = () => `in-fog-${clear}`;
+    return m;
+}
 /** The glow round a lamp's head, seen from far off. */
-const haloMaterial = new PointsMaterial({ map: haloTexture(), size: 5, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+const haloMaterial = inFog(new PointsMaterial({ map: haloTexture(), size: HALO, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false }), HALO);
 haloMaterial.visible = false;
 
 /** The glow of every small lamp round the player, in one draw call; none by day. */
-const MOST = 512, doorMaterial = new PointsMaterial({ map: haloMaterial.map, size: 1.8, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+const MOST = 512, doorMaterial = inFog(new PointsMaterial({ map: haloMaterial.map, size: DOOR_HALO, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false }), DOOR_HALO);
 export const doorHalos = new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(new Float32Array(MOST * 3), 3)), doorMaterial);
 doorHalos.name = 'door-halos';
 doorHalos.frustumCulled = doorHalos.visible = false;

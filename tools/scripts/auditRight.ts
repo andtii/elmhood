@@ -12,6 +12,7 @@ export const RIGHT: readonly { kind: Kind; at: [number, number]; why: string }[]
     { kind: 'door-away', at: [-1077.6, -409.8], why: 'the house has a street on every side, and a path from the door to its own' },
     { kind: 'door-away', at: [1558.4, -621.2], why: 'the row\'s doors are to the path between the rows' },
     { kind: 'pavement-ground', at: [64.8, 642.3], why: 'the narrow green between a car park and the street' },
+    { kind: 'path-door', at: [-1235.2, 1055.6], why: 'the drive of two strips of slabs to the open part its door is in is laid by hand (tile.tsx)' },
     // streets that end blunt in life too (looked at for #891, December 2026: from the street, or where none is shown from the air)
     { kind: 'path-nowhere', at: [-1639.4, -1347.5], why: 'Tubslingan: a new street that stops in cleared land (from the air)' },
     { kind: 'path-nowhere', at: [-1767.5, -366.2], why: 'Rekreationsgatan: not built farther yet (from the air)' },
@@ -31,6 +32,7 @@ export const RIGHT: readonly { kind: Kind; at: [number, number]; why: string }[]
     // the villages, looked at in the game (#891, December 2026)
     { kind: 'scrap', at: [-15520.2, 6983.8], why: 'grass between Hallaryd church\'s wall and the path round it' },
     { kind: 'scrap', at: [13331.8, -16420.7], why: 'the green middle of a fork in a street' },
+    { kind: 'scrap', at: [4698.8, -9996.2], why: 'the green in the fork of two paths by Möckeln' },
     { kind: 'tunnel-hollow', at: [5790.3, -10014.3], why: 'a track down through the wood: half a metre in ten, nothing one sees' },
 ];
 export const isRight = (f: Pick<Fault, 'kind' | 'x' | 'z'>) => RIGHT.some((r) => r.kind === f.kind && Math.hypot(r.at[0] - f.x, r.at[1] - f.z) < WITHIN);

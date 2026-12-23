@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { buildRideNet } from './ridenet.ts';
 import { buildWalkNet, readTown } from './walknet.ts';
-import { prepNet, Router } from '../../packages/walk/src/net.ts';
+import { outOf, prepNet, Router } from '../../packages/walk/src/net.ts';
 import { mountAt, ridePath } from '../../packages/walk/src/ride.ts';
 import { pathAt } from '../../packages/walk/src/walk.ts';
 
@@ -23,7 +23,9 @@ test('one can cycle from home to work, without a jump, across the town', () => {
         const route = r.route(from.a, to.b), p = route && ridePath(walk, ride, r, from, to, route);
         if (!p) continue;
         found++;
-        assert.ok(Math.abs(p.x[0] - walk.x[a.v]) < 1e-6 && Math.abs(p.z[p.z.length - 1] - walk.z[b.v]) < 1e-6);
+        // (from the door, or the foot of its steps)
+        const start = from.out[0]!, end = to.out[0]!;
+        assert.ok(outOf(walk, a.v).includes(start) && walk.lift[start]! < 0.2 && Math.abs(p.x[0] - walk.x[start]!) < 1e-6 && Math.abs(p.z[p.z.length - 1] - walk.z[end]!) < 1e-6);
         const o = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
         pathAt(p, 0, o);
         let x = o.x, z = o.z;

@@ -188,7 +188,8 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
         const mix = leafyCell(sub, LEAF_TREES);
         const first = out.pos.length / 3;
         const a = out.v(x0, up(i0, j0), z0, mix), bb = out.v(x1, up(i1, j0), z0, mix), c = out.v(x1, up(i1, j1), z1, mix), d = out.v(x0, up(i0, j1), z1, mix);
-        out.rgb(...g, 4);
+        // (its tone goes evenly from corner to corner: a tone a cell made squares of a wood, seen from the air)
+        for (const [i, j] of [[i0, j0], [i1, j0], [i1, j1], [i0, j1]] as const) { const t = (0.85 + 0.3 * noise(i + b.bx * 97, j + b.by * 89)) / k; out.rgb(g[0] * t, g[1] * t, g[2] * t, 1); }
         out.quad(a, d, c, bb);
         if (s * step <= CROWNED) crowns(out, a, bb, c, d, sub, g, noise(ci + b.bx * 131, cj + b.by * 57), s * step > 30 ? 4 : 2);
         // sides where the forest ends: down to the ground, a little darker

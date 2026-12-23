@@ -59,6 +59,7 @@ export function grassMaterial(from: number, to: number, soft: number) {
                         float shade = 1.0;
                         #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
                             // (the map's own four looks, softly between them, are enough for a corner)
+                            // (never textureLod: Direct3D has none for a shadow map in a vertex shader, and Windows lost the whole picture)
                             vec3 at = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
                             #ifdef USE_REVERSED_DEPTH_BUFFER
                                 at.z -= directionalLightShadows[ 0 ].shadowBias;
@@ -66,7 +67,7 @@ export function grassMaterial(from: number, to: number, soft: number) {
                                 at.z += directionalLightShadows[ 0 ].shadowBias;
                             #endif
                             if ( receiveShadow && all( greaterThanEqual( at.xy, vec2( 0.0 ) ) ) && all( lessThanEqual( at, vec3( 1.0 ) ) ) )
-                                shade = mix( 1.0, textureLod( directionalShadowMap[ 0 ], at, 0.0 ), directionalLightShadows[ 0 ].shadowIntensity );
+                                shade = mix( 1.0, texture( directionalShadowMap[ 0 ], at ), directionalLightShadows[ 0 ].shadowIntensity );
                         #endif
                         vLit += sun * max( dot( n, directionalLights[ 0 ].direction ), 0.0 ) * shade * RECIPROCAL_PI;
                     #endif

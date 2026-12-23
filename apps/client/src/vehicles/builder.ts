@@ -5,10 +5,13 @@
 // Vehicle frame: -z forward (like the players at yaw 0), x to the right, y up from the road.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
+import { whole } from '../world/slots.ts';
 import { Rows } from './rows.ts';
 
 /** What a surface is (material.ts). */
 export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7, PLATE = 8, SIGN = 9, INSIDE = 10;
+/** Glass this smooth or smoother is a mirror: all it shows is the sky and the street. */
+export const MIRRORS = 0.02;
 /** How a part moves: with the body, rolling, rolling and steering, steering only, fixed to the axle, a door's leaf, or a wiper. */
 export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4, SLIDES = 5, WIPES = 6;
 
@@ -49,9 +52,9 @@ export class VehicleBuilder {
     }
     quad(a: V3, b: V3, c: V3, d: V3, s: Surface, out: V3) { this.tri(a, b, c, s, out); this.tri(a, c, d, s, out); }
 
-    /** What `draw` draws is a door's leaf, which opens by coming out of the side and sliding `far` metres along it. */
-    slides(far: number, draw: () => void) {
-        this.part = { x: far, y: 0, z: 0, how: SLIDES };
+    /** What `draw` draws is a door's leaf, which opens by coming out of the side and sliding `far` metres along it; `pane`: its glass, left out of a bus with a real inside (material.ts HOLLOW). */
+    slides(far: number, draw: () => void, pane = false) {
+        this.part = { x: far, y: pane ? -1 : 0, z: 0, how: SLIDES };
         draw();
         this.part = STILL;
     }
@@ -63,9 +66,10 @@ export class VehicleBuilder {
     }
     /** What `draw` draws are a car's windows (or a bus's windscreen): behind them, seats at `z` whose occupants' heads are `head` up and the driver's `x` left of the middle. `foot`: it is the windscreen, whose wipers turn at this height (the shader has it as a tenth beside BODY). */
     glazed(z: number, head: number, x: number, draw: () => void, foot = 0) {
+        const was = this.part;
         this.part = { x: z, y: head, z: x, how: BODY + foot / 10 };
         draw();
-        this.part = STILL;
+        this.part = was;
     }
     /** What `draw` draws are the panes of a bus: between the heights [0] and [1], the seats' backs up to [2]. */
     paned([lo, hi, seat]: [number, number, number], draw: () => void) {
@@ -80,11 +84,18 @@ export class VehicleBuilder {
         this.tri(a, c, d, s, out, [[0, 0], [1, 1], [0, 1]]);
     }
 
-    /** A lamp's glass, with what is behind it drawn on it (material.ts): corners from the bottom at the car's middle; `u` how far across it they are, 0 at the middle, 1 at the corner of the car, over 1 round it. */
-    lens([a, b, c, d]: [V3, V3, V3, V3], [u0, u1]: V2, s: Surface, out: V3) {
-        this.part = { x: 0, y: 0, z: 1, how: BODY };
+    /** A lamp's glass, with what is behind it drawn on it (material.ts): corners from the bottom at the car's middle; `u` how far across it they are, 0 at the middle, 1 at the corner of the car, over 1 round it. `blinks`: a tail lamp with the indicator in it. */
+    lens([a, b, c, d]: [V3, V3, V3, V3], [u0, u1]: V2, s: Surface, out: V3, blinks = false) {
+        this.part = { x: 0, y: 0, z: blinks ? 2 : 1, how: BODY };
         this.tri(a, b, c, s, out, [[u0, 0], [u1, 0], [u1, 1]]);
         this.tri(a, c, d, s, out, [[u0, 0], [u1, 1], [u0, 1]]);
+        this.part = STILL;
+    }
+
+    /** What `draw` draws are a car's tail lamps as they are far off, plain: they blink, all of the lamp. */
+    farTail(draw: () => void) {
+        this.part = { x: 0, y: 0, z: 0.4, how: BODY };
+        draw();
         this.part = STILL;
     }
 
@@ -157,7 +168,9 @@ export class VehicleBuilder {
      * in the index. The middle one is the near one with plainer wheels: the index holds the near
      * body's and both's triangles a second time after its wheels, so each model is one range.
      */
-    geometry(): BufferGeometry {
+    geometry(): BufferGeometry { return whole(this.geometryParts()); }
+    /** The same, a list of its faces at a time. */
+    *geometryParts(): Generator<void, BufferGeometry> {
         const { wheels, near, both, far, mid } = this.lists;
         const pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], part: number[] = [], index: number[] = [];
         // the vertices there are, by everything they hold (rounded)
@@ -165,6 +178,7 @@ export class VehicleBuilder {
         const starts: number[] = [];
         for (const list of [wheels, near, both, far, mid]) {
             starts.push(index.length);
+            yield;
             // the faces that meet in each corner: smoothed over, but for those at an angle
             const corners = new Rows(6, list.length * 3), n = list.length;
             const face = new Float64Array(n * 3), length = new Float64Array(n), of = new Int32Array(n * 3);

@@ -14,6 +14,7 @@ To the west: the setts before the school, the black fence, benches, lamps, bike 
 ## Guessed
 
 - Where exactly lamps, bikes and shrubs stand, and the edges of the paving.
+- The row of shrubs behind the stone wall ends before the sports hall's north door, which leads into its room: one stood right in front of it.
 - The willow is drawn with the linden's shape: there is no willow among the trees.
 
 ## Bangolfen (minigolf.ts, halls.ts)

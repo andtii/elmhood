@@ -1,19 +1,8 @@
 // @vitest-environment happy-dom
 // A generated tile as the game makes it stands where three.js would have put it, through all that
 // is shown and hidden in it as somebody walks about, and three.js doesn't go through it again.
+import './paintsNothing.ts';
 import { expect, it, vi } from 'vitest';
-
-// the tile's textures are painted on canvases at import; only where things stand matters here
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData'
-            ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h })
-            : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LOD, PerspectiveCamera, Scene, type Object3D } from 'three';

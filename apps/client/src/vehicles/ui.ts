@@ -2,10 +2,10 @@
 // draws them. Written each tick by the vehicle the player is at (never two at once), pressed by X, the gamepad or a tap.
 import { signal } from 'sigx';
 
-/** What X does: get on, get off, ask it to stop. */
-export type Action = '' | 'on' | 'off' | 'stop';
+/** What X does: get on, get off, ask it to stop, jump out of it in the air. */
+export type Action = '' | 'on' | 'off' | 'stop' | 'jump';
 /** X's action, whether the player rides, and a line under the banner. */
-export const vehicleUi = signal({ icon: 'bus' as 'bus' | 'boat' | 'balloon', main: '' as Action, riding: false, note: '' });
+export const vehicleUi = signal({ icon: 'bus' as 'bus' | 'boat' | 'balloon' | 'plane', main: '' as Action, riding: false, note: '' });
 /** The prompt's button was pressed (until the player's tick takes it). */
 export const vehiclePress = { main: false };
 
@@ -18,7 +18,7 @@ export function sayTick(dt: number) {
     if (!left && vehicleUi.note) vehicleUi.note = '';
 }
 /** The prompt as this tick has it. */
-export function offer(icon: 'bus' | 'boat' | 'balloon', main: Action, riding: boolean) {
+export function offer(icon: 'bus' | 'boat' | 'balloon' | 'plane', main: Action, riding: boolean) {
     if (vehicleUi.icon !== icon) vehicleUi.icon = icon;
     vehicleUi.main = main; vehicleUi.riding = riding;
     vehiclePress.main = false;

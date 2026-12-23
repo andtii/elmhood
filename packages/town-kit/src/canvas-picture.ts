@@ -7,9 +7,10 @@ type Paint = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 const again = new WeakMap<CanvasTexture, () => void>();
 let all: WeakRef<CanvasTexture>[] = [], tidy = 64;
 
-/** `paint` gets an empty canvas each time it is asked, and paints all of it. Don't read the texture's `image`: its size is in
+/** `paint` gets an empty canvas each time it is asked, and paints all of it: at once, or with 'seen' when it is first drawn, and
+ *  till then it holds no canvas (a sign; not what takes long to paint, a tile's ground: it would hold that frame up). Don't read the texture's `image`: its size is in
  *  `userData.size`. Null where there is nothing to paint on (tests in Node). */
-export function canvasPicture(w: number, h: number, paint: Paint, anisotropy = 4): CanvasTexture | null {
+export function canvasPicture(w: number, h: number, paint: Paint, anisotropy = 4, when: 'now' | 'seen' = 'now'): CanvasTexture | null {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
     if (!g) return null;
@@ -17,12 +18,18 @@ export function canvasPicture(w: number, h: number, paint: Paint, anisotropy = 4
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = anisotropy;
     tex.userData.size = [w, h];
-    const draw = () => { canvas.width = w; canvas.height = h; paint(g, w, h); tex.needsUpdate = true; };
+    let painted = false;
+    const draw = () => { painted = true; canvas.width = w; canvas.height = h; paint(g, w, h); };
     const drop = () => { canvas.width = canvas.height = 0; };
-    draw();
+    drop();
+    // three.js asks for the picture only when it sends it: something behind the camera, or in a house nobody looks into,
+    // has none till then (a town's were some 50 MB)
+    Object.defineProperty(tex.source, 'data', { configurable: true, enumerable: true, get: () => { if (!painted) draw(); return canvas; } });
+    const ask = () => { if (when === 'now') draw(); else { painted = false; drop(); } tex.needsUpdate = true; };
+    ask();
     tex.onUpdate = drop;                       // three.js has just sent it
-    tex.addEventListener('dispose', () => { again.delete(tex); drop(); });
-    again.set(tex, draw);
+    tex.addEventListener('dispose', () => { again.delete(tex); painted = true; drop(); });
+    again.set(tex, ask);
     all.push(new WeakRef(tex));
     if (all.length > tidy) { all = living(); tidy = 2 * all.length + 64; }
     return tex;

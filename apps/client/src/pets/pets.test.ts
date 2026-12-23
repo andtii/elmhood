@@ -47,7 +47,7 @@ describe('the animals', () => {
     });
 
     it('wait for who rides or flies, and run along with who walks, skis or skates', () => {
-        for (const a of ['train', 'fly', 'chute', 'wings', 'sled', 'sb', 'sb-air', 'tramp', 'tramp-front']) expect(waits(a, 0), a).toBe(true);
+        for (const a of ['train', 'fly', 'chute', 'wings', 'fall', 'sled', 'sb', 'sb-air', 'tramp', 'tramp-front']) expect(waits(a, 0), a).toBe(true);
         for (const a of ['idle', 'walk', 'run', 'jog', 'ski', 'skate', 'wave']) expect(waits(a, 3), a).toBe(false);
         expect(waits('sit', 0)).toBe(false);
         expect(waits('sit', 4)).toBe(true);   // on the chairlift

@@ -14,3 +14,9 @@ near Norra Ringvägen, with parking and a bike rack and no outdoor terrace.
 - Outside: parking with bays (two blue disabled bays), a driveway to the road, tall lamps, bike hoops by the door, a bench, a bin,
   flower barrels, name signs on the facade and a road pylon.
 - Known gaps: no toilets, kitchen or staff rooms; the generated block's garden is not there (no building here in OSM).
+- The inside (`inside.ts`, `furnish.ts`), made up too: a blue carpet with sparks in it, blue walls over wooden panelling, a sofa for every two
+  lanes, low walls beside them, shoes on their shelves, a lounge under orange lamps. Its light is worked out from the hall's own lamps: the strips
+  in the ceiling, the pink and blue neon along the walls. One can sit on the sofas, chairs and stools. It is drawn only to those inside and to
+  whoever stands before the glass front (`hall/room.ts`); else dark panes stand behind the glass.
+- `clearings.ts` keeps the field's tall grass out of the hall.
+- Known gap inside: the lanes themselves (the game's, `apps/client/src/bowling/`) are lit by the sky, so by day they are greyer than the hall.

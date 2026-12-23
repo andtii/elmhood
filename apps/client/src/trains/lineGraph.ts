@@ -5,6 +5,7 @@ import { farAt } from '../world/light/state.ts';
 import region from '../../../../town/region.json';
 import { areaKey, boxDistance, type TownBox } from '../world/stream/towns.ts';
 import type { StationBoard } from '@elmhood/protocol';
+import { catenaryParts } from '../world/rail/catenary.ts';
 import type { RailData } from '../world/rail/railData.ts';
 import type { LineStop } from './line.ts';
 import grid from '../../../../town/grid.json';
@@ -32,10 +33,14 @@ export function followLine(x: number, z: number) {
 export function loadLine() {
     if (asked) return;
     asked = true;
-    void watched(() => import('../../../../town/line.gen.json'))().then((m) => {
+    void watched(() => import('../../../../town/line.gen.json'))().then(async (m) => {
         // rounded at its corners outside the towns' tracks: the trains and the light ground's drawing
         // both read this one (roundLine.ts)
-        lineGraph.data = roundLine(m.default as unknown as RailData & { stops: LineStop[] }, drawnAt);
+        const data = roundLine(m.default as unknown as RailData & { stops: LineStop[] }, drawnAt);
+        // its overhead line in short pieces before anybody has it (70 ms at once), as the signals and the first ground ask for it at once
+        let t = performance.now();
+        for (const parts = catenaryParts(data); !parts.next().done;) if (performance.now() - t > 5) { await new Promise((next) => { setTimeout(next); }); t = performance.now(); }
+        lineGraph.data = data;
         lineGraph.version++;
     }).catch(() => { asked = false; });
 }

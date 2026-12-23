@@ -92,19 +92,54 @@ export const deckThere = (d: Pick<Deck, 'when' | 'clock'>, on: Switches | null, 
 /** A floor that comes and goes is drawn by itself, and has no legs. */
 export const comesAndGoes = (d: Pick<Deck, 'when' | 'clock'>) => !!(d.when ?? d.clock);
 
-/** The nearest place on an open line: writes the distance and how far along it is (0..1). */
-function along(line: P2[], x: number, y: number, out: { d: number; k: number; l: number }) {
-    let best = Infinity, at = 0, len = 0;
-    for (let i = 0; i + 1 < line.length; i++) {
-        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+/** The nearest place on an open line: writes the distance, how far along it is (0..1), how long the line is and which leg it is on. */
+function along(line: P2[], x: number, y: number, out: { d: number; k: number; l: number; i: number }) {
+    const { from, legs, all } = laid(line);
+    let best = Infinity, at = 0, bx = 0, by = 0, on = 0;
+    for (let i = 0; i < legs.length; i++) {
+        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = legs[i]!;
         const s = l > 0 ? clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (l * l), 0, 1) : 0;
-        const d = Math.hypot(x - a[0] - dx * s, y - a[1] - dy * s);
-        if (d < best) { best = d; at = len + s * l; }
-        len += l;
+        const ex = x - a[0] - dx * s, ey = y - a[1] - dy * s, d = ex * ex + ey * ey;
+        if (d < best) { best = d; at = from[i]! + s * l; bx = ex; by = ey; on = i; }
     }
-    out.d = best; out.k = len > 0 ? at / len : 0; out.l = len;
+    out.d = Math.hypot(bx, by); out.k = all > 0 ? at / all : 0; out.l = all; out.i = on;
 }
-const near = { d: 0, k: 0, l: 0 };
+/**
+ * How far along an open line (0..1) a floor beside it is: by the cross sections of a lane laid along it, mitred at its bends, each as far on over all its
+ * width. (By the nearest place, as `along` has it, it jumps on the inside of a bend: a step in the floor.)
+ */
+function acrossLane(line: P2[], x: number, y: number): number {
+    const n = line.length - 1, { from, all, cuts } = laid(line);
+    along(line, x, y, near);
+    let i = near.i;
+    /** how far past the cross section at point j it is, measured along leg j, or along the one before */
+    const past = (j: number, before = false) => { const c = cuts[j]!; return ((x - line[j]![0]) * c.nx + (y - line[j]![1]) * c.ny) / (before ? c.before : c.after); };
+    // (outside a bend its corner is the nearest of both its legs: the one on this side of the cross section)
+    if (i + 1 < n && past(i + 1, true) > 0) i++; else if (i > 0 && past(i) < 0) i--;
+    const p = Math.max(0, past(i)), q = Math.max(0, -past(i + 1, true));
+    return all > 0 ? (from[i]! + (from[i + 1]! - from[i]!) * (p + q > 0 ? p / (p + q) : 0)) / all : 0;
+}
+/** A line's own numbers, worked out once: how long each leg is, how far on each point is, and the cross section there (it halves the bend). */
+interface Laid { legs: number[]; from: number[]; all: number; cuts: { nx: number; ny: number; before: number; after: number }[] }
+const lines = new WeakMap<P2[], Laid>();
+function laid(line: P2[]): Laid {
+    const known = lines.get(line);
+    if (known) return known;
+    const legs: number[] = [], from = [0], ways: P2[] = [];
+    for (let j = 0; j + 1 < line.length; j++) {
+        const dx = line[j + 1]![0] - line[j]![0], dy = line[j + 1]![1] - line[j]![1], l = Math.hypot(dx, dy);
+        legs.push(l); from.push(from[j]! + l); ways.push([dx / (l || 1e-9), dy / (l || 1e-9)]);
+    }
+    const cuts = line.map((_, j) => {
+        const a = ways[Math.max(0, j - 1)]!, b = ways[Math.min(ways.length - 1, j)]!, nx = a[0] + b[0], ny = a[1] + b[1];
+        const on = (w: P2) => Math.max(1e-6, w[0] * nx + w[1] * ny);
+        return { nx, ny, before: on(a), after: on(b) };
+    });
+    const l = { legs, from, all: from.at(-1)!, cuts };
+    lines.set(line, l);
+    return l;
+}
+const near = { d: 0, k: 0, l: 0, i: 0 };
 /** How far (x, y) is on the way from the line across `a` to the one across `b`: 0 at the first, 1 at the second. */
 function across(a: P2, b: P2, x: number, y: number) { const dx = b[0] - a[0], dy = b[1] - a[1]; return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); }
 
@@ -126,7 +161,7 @@ function shapeOf(zones: readonly Zone[], x: number, y: number): number {
         } else if (z.k === 'funnel') {
             const q = Math.hypot(x - z.c[0], y - z.c[1]) / z.c[2];
             if (q < 1) s -= z.h * (1 - q) * (1 - q);
-        } else if (z.k === 'climb') { along(z.line, x, y, near); s += z.rise * near.k; }
+        } else if (z.k === 'climb') s += z.rise * acrossLane(z.line, x, y);
         else if (z.k === 'trough') { along(z.line, x, y, near); const q = near.d / z.r; s += z.h * q * q * grown(z.ends ? clamp((Math.min(near.k, 1 - near.k) * near.l) / z.ends, 0, 1) : 1); }
     }
     return s;
@@ -183,6 +218,13 @@ export function wayAt(w: Way, s: number, out: { p: P3; d: P3 }) {
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (w.at[mid]! <= s) lo = mid; else hi = mid; }
     const a = w.p[lo]!, b = w.p[hi]!, l = w.at[hi]! - w.at[lo]!, k = l > 0 ? clamp((s - w.at[lo]!) / l, 0, 1) : 0;
     for (const j of [0, 1, 2] as const) { out.p[j] = a[j] + (b[j] - a[j]) * k; out.d[j] = l > 0 ? (b[j] - a[j]) / l : 0; }
+}
+/** The stretch of a way from `from` to `to` metres along it, below 0: from its end; the same way when that is all of it. */
+export function stretch(w: Way, from = 0, to = w.len): Way {
+    const a = clamp(from < 0 ? w.len + from : from, 0, w.len), b = clamp(to < 0 ? w.len + to : to, a, w.len);
+    if (a === 0 && b === w.len) return w;
+    const place = (s: number) => { const q = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 }; wayAt(w, s, q); return q.p; }, mid = w.at.flatMap((d, i) => (d > a + 1e-3 && d < b - 1e-3 ? [i] : []));
+    return { p: [place(a), ...mid.map((i) => w.p[i]!), place(b)], at: [0, ...mid.map((i) => w.at[i]! - a), b - a], len: b - a };
 }
 
 /** How thick a floor on legs is, and its legs (m). */
@@ -268,10 +310,10 @@ export const cupHeight = (h: Hole) => heightOn(ready(h).cup, h.cup[0], h.cup[1])
 export const onLane = (h: Hole, x: number, y: number, s = 0) => floorAt(h, x, y, s) !== null;
 
 /** Whether a ball that rolls from (x, y) on the floor to (tx, ty) gets there with nothing in its way: floor under all of its width, no wall, no
- *  step up (the side of a deck that lies higher). Down over an edge it goes. */
-export function rollsTo(h: Hole, x: number, y: number, tx: number, ty: number, s = 0): boolean {
+ *  post (but one that gives way when it is hit; `posts` false: none counts), no step up (the side of a deck that lies higher). Down over an edge it goes. */
+export function rollsTo(h: Hole, x: number, y: number, tx: number, ty: number, s = 0, posts = true): boolean {
     const l = Math.hypot(tx - x, ty - y), u = (tx - x) / l, v = (ty - y) / l, on = switchesOf(h, s), wide = 0.06, step = 0.08, spot = [0, 0];
-    const floors = ready(h).floors.filter((f) => deckThere(f.deck, on, 0));
+    const floors = ready(h).floors.filter((f) => deckThere(f.deck, on, 0)), pegs = ready(h).pegs.filter((p) => posts && !p.through && there(p.when, on, 0));
     let z = lieHeight(h, x, y, s);
     for (let k = 0.12; k < l; k += step) {
         const px = x + u * k, py = y + v * k, f = floorAt(h, px, py, s);
@@ -279,6 +321,7 @@ export function rollsTo(h: Hole, x: number, y: number, tx: number, ty: number, s
         const g = heightOn(f, px, py);
         if (g > z + WALL_H) return false;
         z = g;
+        if (pegs.some((p) => Math.hypot(px - p.x, py - p.y) < p.r + wide && z <= p.hi && z + 2 * BALL_R >= p.lo)) return false;
         if (floors.some((q) => q.walls.some((w) => {
             if (w[4] === 1) return false;
             closest(w[0]!, w[1]!, w[2]!, w[3]!, px, py, spot);
@@ -447,7 +490,7 @@ function* roll(shot: Shot, h: Hole, x: number, y: number, aim: number, v: number
             [x, y, z] = spot.p;
             if (gone >= way.len || back || (!carried && t >= wait && v === 0)) {
                 const k = back ? -1 : 1, sp = back ? Math.max(0.35, -v) : r.out ?? Math.max(v, 0.4);
-                if (r.throws && !back) [vx, vy, vz] = arc(r.throws[turnOf(r.throws.length, r.every, t)]!, x, y, z);
+                if (r.throws && !back) [vx, vy, vz] = arc(r.throws[ride.ways.length > 1 ? ride.ways.indexOf(way) % r.throws.length : turnOf(r.throws.length, r.every, t)]!, x, y, z);
                 else {
                     // out along the way: back out of the mouth it leaves flat
                     vx = spot.d[0] * sp * k; vy = spot.d[1] * sp * k; vz = back ? 0 : spot.d[2] * sp;

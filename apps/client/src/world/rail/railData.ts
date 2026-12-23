@@ -56,9 +56,10 @@ export function nearestTrack(x: number, z: number, max: number, skip?: (e: RailE
     let best: Near | null = null;
     // squared, a hair more: most segments are farther off, and cost no more than this comparison
     let far = max * max * (1 + 1e-9);
-    const r = Math.ceil(max / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
-        const list = g.get(cellKey(cx + i, cz + j));
+    // only the cells within `max`: mostly one, seldom four
+    const x1 = Math.floor((x + max) / CELL), z0 = Math.floor((z - max) / CELL), z1 = Math.floor((z + max) / CELL);
+    for (let i = Math.floor((x - max) / CELL); i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const list = g.get(cellKey(i, j));
         if (list) for (const s of list) {
             const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1;
             const u = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));
