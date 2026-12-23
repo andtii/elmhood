@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { ROOF_TINTS, roofTint } from '../../apps/client/src/world/mid/format.ts';
-import { coloursOf, isHouse, type GenBuilding } from '../../packages/town-kit/src/index.ts';
+import { coloursOf, houseLook, isHouse, raisedOf, type GenBuilding } from '../../packages/town-kit/src/index.ts';
+import { midShapes, wallAfar } from './midShapes.ts';
+import { midSolids } from '../../apps/client/src/world/mid/mesh.ts';
 import { buildMid, midBuilding, midIds, readMidTiles, wallRgb, type MidTile } from './midblocks.ts';
 import { MID_N, decodeMid } from '../../apps/client/src/world/mid/format.ts';
 
@@ -63,15 +65,46 @@ test('blocks are named from the tiles there are, four by four', () => {
 
 test('the town\'s houses are from afar as they are drawn near: walls, roof, and as high to the eaves', () => {
     const tiles = readMidTiles(resolve(import.meta.dirname, '../..'), -2, 0), block = decodeMid(buildMid(-2, 0, tiles)!);
-    const houses = tiles.flatMap((t) => t.buildings as unknown as GenBuilding[]).filter((b) => isHouse(b) && b.obb.len * b.obb.wid >= 12);
+    const houses = tiles.flatMap((t) => t.buildings as unknown as GenBuilding[]).filter((b) => isHouse(b) && b.obb.len * b.obb.wid >= 12 && b.rect >= 0.96);
     assert.ok(houses.length > 50);
     for (const b of houses) {
-        const m = block.buildings.find((o) => Math.abs(o.cx - b.obb.cx) < 0.01 && Math.abs(o.cz - b.obb.cz) < 0.01)!, { wall, roof } = coloursOf(b);
-        assert.equal((m.rgb[0] << 16) | (m.rgb[1] << 8) | m.rgb[2], wall.getHex(), b.id);
+        const m = block.buildings.find((o) => Math.abs(o.cx - b.obb.cx) < 0.01 && Math.abs(o.cz - b.obb.cz) < 0.01)!, { wall, roof } = coloursOf(b), w = wallAfar(wall, houseLook(b).style);
+        assert.equal((m.rgb[0] << 16) | (m.rgb[1] << 8) | m.rgb[2], w.getHex(), b.id);
         const t = ROOF_TINTS[m.tint! - 1]!, r = roof.getHex();
         assert.ok(Math.hypot(t[0] - (r >> 16), t[1] - ((r >> 8) & 255), t[2] - (r & 255)) < 45, b.id);
         assert.ok(Math.abs(m.height - b.height) < 0.01 && m.roof < 3, b.id);
     }
+});
+
+const hall = (more: object = {}) => ({ id: 'w7', kind: 'warehouse', footprint: sq(0, 0, 90, 40), base: 100, height: 7, levels: 1, area: 3600, rect: 1, roof: { shape: 'flat', height: 0 }, heightSource: 'default', obb: { cx: 45, cz: 20, angle: 0, len: 90, wid: 40 }, ...more }) as unknown as GenBuilding;
+const ground = (l: { len: number; wid: number }[]) => l.reduce((n, o) => n + o.len * o.wid, 0);
+
+test('a hall is from afar an outline of its own, with its higher part and its two kinds of wall', () => {
+    const cut = hall({ footprint: [[0, 0], [90, 0], [90, 20], [40, 20], [40, 40], [0, 40]], rect: 2600 / 3600, area: 2600, height: 11 }), l = midShapes(cut);
+    assert.equal(l.length, 2);
+    assert.ok(Math.abs(ground(l) - 2600) < 1);
+    assert.ok(!l[0]!.more && l[1]!.more);
+    let raised = 0;
+    for (let i = 0; i < 20; i++) {
+        const b = hall({ id: `w${i}` }), s = midShapes(b), up = raisedOf(b), top = Math.max(...s.map((o) => o.base + o.height));
+        assert.ok(Math.abs(top - 107 - (up?.up ?? 0)) < 0.01);
+        if (up) raised++;
+    }
+    assert.ok(raised > 4);
+    const two = midShapes(hall({ id: 'w1', height: 11, lower: { of: 'panels', colour: '#bdbab2', h: 4 } }));
+    assert.deepEqual(two.map((o) => [o.base, o.height]), [[100, 4], [104, 7]]);
+    assert.notDeepEqual(two[0]!.rgb, two[1]!.rgb);
+    // (a roof on posts is no block)
+    assert.ok(midShapes(hall({ kind: 'roof' }))[0]!.base > 106);
+});
+
+test('the boxes of one building stay together over a sub-cell\'s edge, through the bytes too', () => {
+    const b = hall({ id: 'w1', height: 11, footprint: [[200, -60], [290, -60], [290, -20], [250, -20], [250, -40], [200, -40]], rect: 2600 / 3600, obb: { cx: 245, cz: -40, angle: 0, len: 90, wid: 40 } });
+    const back = decodeMid(buildMid(0, 0, [tile(0, 0, { buildings: [{ ...b, far: midShapes(b) }] })])!);
+    assert.deepEqual(back.buildings.map((o) => !!o.more), [false, true]);
+    assert.ok(back.buildings.every((o) => o.tint! > 0 && o.roof === 0));
+    const cells = new Set(midSolids(back, { stride: 1 }).cell);
+    assert.equal(cells.size, 1);
 });
 
 test('a roof\'s colour is the nearest there is, and a block without any says so', () => {

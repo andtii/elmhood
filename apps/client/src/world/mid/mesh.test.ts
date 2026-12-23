@@ -77,6 +77,17 @@ describe('mid blocks', () => {
         expect(tris(g).filter((t) => Math.abs(t.n[1]!) > 1e-4).length).toBe(2 * 50);
     });
 
+    it('are read by a page from before too: a further box of a building is half a turn of itself, and a tint nobody knows is none', () => {
+        const bytes = encodeMid(block({ buildings: [house({ tint: 3 }), house({ cx: 140, more: true, tint: 3 })] })), back = decodeMid(bytes).buildings;
+        expect(back.map((b) => [!!b.more, b.len, b.wid, b.tint])).toEqual([[false, 12, 8, 3], [true, 12, 8, 3]]);
+        // (as the page before draws it: the lengths as they stand in the bytes)
+        const drawn = (l: MidBuilding) => { const m = midSolids(block({ buildings: [l] }), { stride: 1 }); return Array.from({ length: m.pos.length / 3 }, (_, k) => [0, 1, 2].map((j) => m.pos[3 * k + j]!.toFixed(2)).join()).sort(); };
+        expect(drawn(house({ len: -12, wid: -8 }))).toEqual(drawn(house()));
+        const at = bytes.length - 4 - block().png.length - 8;
+        bytes[at] = 1 + 4 * 40;
+        expect(decodeMid(bytes).buildings[0]!.tint).toBeUndefined();
+        expect(() => midSolids(decodeMid(bytes), { stride: 1 })).not.toThrow();
+    });
     it('build houses with walls facing out and roofs facing up', () => {
         for (const roof of [0, 1, 2]) {
             const m = midSolids(block({ buildings: [house({ roof, roofH: roof ? 3 : 0 })] }), { stride: 1 });
