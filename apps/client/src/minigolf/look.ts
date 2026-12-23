@@ -30,8 +30,9 @@ export type Now = {
 /** The camera's place in a big moment: from event `on` for `for` s of the ball's time, from `eye` at the ball (or at `at`).
  *  `round`: it goes along with the ball round that middle, and `eye` is how far from the ball: outwards, ahead (anticlockwise seen from above), up.
  *  Several with the same `on`, each with its `after`, follow one another.
- *  `follow`: it goes along with the ball, `eye` from it (right, ahead, up in the hole's frame). */
-export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean };
+ *  `follow`: it goes along with the ball, `eye` from it (right, ahead, up in the hole's frame). `tilt`: the picture leans so many degrees to the
+ *  right (below 0: to the left), 12 at most. */
+export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean; tilt?: number };
 /** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, or nothing (its look
  *  draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
 export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'none';
@@ -115,7 +116,7 @@ export type Dressed = {
     /** the camera's trembling, and its place now if a big moment has it */
     shake(): number;
     /** The camera's place now; `along`: it goes with the ball, so it must keep up. */
-    cut(): { eye: V; at: V | null; along?: boolean } | null;
+    cut(): { eye: V; at: V | null; along?: boolean; tilt?: number } | null;
     light: T.PointLight | null;
     dispose(): void;
 };
@@ -355,11 +356,11 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         cut() {
             const cut = calm ? undefined : cutting.findLast((q) => now >= q.at);
             if (!cut) return null;
-            const { eye, at: to, round, follow } = cut.c, a = to ? at(...to) : null;
-            if (follow && last) return { eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true };
-            if (!round || !last) return { eye: at(...eye), at: a };
+            const { eye, at: to, round, follow, tilt } = cut.c, a = to ? at(...to) : null;
+            if (follow && last) return { eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true, tilt };
+            if (!round || !last) return { eye: at(...eye), at: a, tilt };
             const l = Math.hypot(last.x - round[0], last.y - round[1]) || 1, ox = (last.x - round[0]) / l, oy = (last.y - round[1]) / l;
-            return { eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true };
+            return { eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true, tilt };
         },
         dispose() {
             object.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); });

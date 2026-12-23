@@ -212,7 +212,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         followY = 0,
         followZ = 0,
         fresh = true;
-    const target = new T.Quaternion();
+    const target = new T.Quaternion(), lean = new T.Quaternion(), AHEAD = new T.Vector3(0, 0, 1);
     const pivot = new T.Vector3(),
         eye = new T.Vector3(),
         from = new T.Vector3(),
@@ -409,7 +409,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             quake = dressed && !survey ? dressed.shake() : 0;
             shaken.set(Math.sin(t * 71), Math.sin(t * 83 + 1), 0).multiplyScalar(0.022 * quake);
             camera.position.add(shaken);
-            camera.quaternion.slerp(target.setFromRotationMatrix(matrix.lookAt(eye, pivot, camera.up)), ease);
+            target.setFromRotationMatrix(matrix.lookAt(eye, pivot, camera.up));
+            if (moment?.tilt) target.multiply(lean.setFromAxisAngle(AHEAD, (moment.tilt * Math.PI) / 180));
+            camera.quaternion.slerp(target, ease);
             fresh = false;
         },
         dispose() {
