@@ -124,10 +124,11 @@ function pane(net: boolean, g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: nu
  *  round (a clipped hedge is no box, its leaves stand out all ways). Its ends only where the hedge ends; its underside nobody sees. */
 function hedgePiece(g: Geo, a: XZ, c: XZ, ya: number, yc: number, ta: number, tc: number, hw: number, base: Color, wob: (p: XZ) => number, first: boolean, last: boolean) {
     const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, tx = (c[0] - a[0]) / L, tz = (c[1] - a[1]) / L, nx = -tz, nz = tx, low = base.clone().multiplyScalar(0.55);
-    /** the corner on side `s` (-1, 1) at the piece's end `e`, at its foot or its top; `out`: how far the normal points along the hedge */
-    const corner = (e: 0 | 1, s: number, top: boolean, out: number, u: number, v: number) => {
+    /** the corner on side `s` (-1, 1) at the piece's end `e`, at its foot or its top; `out`, `up`: how far the normal points along the hedge, and up (snow lies
+     *  where it does: on the top, not down the sides) */
+    const corner = (e: 0 | 1, s: number, top: boolean, out: number, u: number, v: number, up = top ? 0.22 : 0.1) => {
         const p = e ? c : a, w = hw * (top ? 0.86 : 1) * (1 + 0.09 * s * wob([p[1] + s * 3, p[0]])), y = top ? (e ? yc + tc : ya + ta) : (e ? yc : ya) - 0.2;
-        const n: [number, number, number] = [nx * s + tx * out, top ? 0.9 : 0.1, nz * s + tz * out];
+        const n: [number, number, number] = [nx * s + tx * out, up, nz * s + tz * out];
         return g.vert([p[0] + nx * s * w, y, p[1] + nz * s * w], n, u, v, top ? base : low);
     };
     const along = (e: 0 | 1) => { const p = e ? c : a; return (p[0] * tx + p[1] * tz) / LEAVES; };
@@ -136,7 +137,7 @@ function hedgePiece(g: Geo, a: XZ, c: XZ, ya: number, yc: number, ta: number, tc
         const k = ([[0, false], [1, false], [1, true], [0, true]] as const).map(([e, top]) => corner(e, s, top, 0, along(e), (top ? (e ? yc + tc : ya + ta) : (e ? yc : ya) - 0.2) / LEAVES));
         quad(s > 0 ? k : [k[1]!, k[0]!, k[3]!, k[2]!]);
     }
-    const t = ([[0, 1], [1, 1], [1, -1], [0, -1]] as const).map(([e, s]) => corner(e, s, true, 0, along(e), (s * hw) / LEAVES));
+    const t = ([[0, 1], [1, 1], [1, -1], [0, -1]] as const).map(([e, s]) => corner(e, s, true, 0, along(e), (s * hw) / LEAVES, 1.6));
     quad(t);
     for (const e of [0, 1] as const) {
         if (!(e ? last : first)) continue;
