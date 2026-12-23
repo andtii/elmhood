@@ -59,6 +59,9 @@ export function watchFolkan(changed: () => void): () => void {
 
 const pictures = new Pictures(() => told());
 
+/** Pictures asked for are still on their way. */
+export const folkanWaits = (): boolean => pictures.waiting;
+
 /** A show's picture once it has come (from our own server, so the canvas may read it), else null; those who watch are told
  *  when the ones asked for have. */
 export const folkanPicture = (show: FolkanShow): HTMLImageElement | null => (show.image ? pictures.get(show.image) : null);

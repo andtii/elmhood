@@ -6,7 +6,10 @@
 // tile) asks for its shaders first (`shadersFor`). Where the browser can't compile beside the page
 // (perhaps Safari on an iPad: the overlay's report tells, `waits`), they are compiled here, one at a time within the
 // frame's share, instead of all together in the frame that first draws them.
-import { Mesh, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three';
+// The same with its pictures (a sign, a poster, a board): three.js sends one to the graphics card when it first draws with
+// it, and round a corner a dozen came in one frame. One whose picture was never sent waits a frame once this one has spent
+// PICTURES on sending: at least one goes a frame, and what has been drawn once is never left out for it.
+import { Mesh, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 
 type Drawn = Object3D & { isInstancedMesh?: boolean; instanceColor?: unknown; geometry?: Mesh['geometry'] };
 type Renderer = Pick<WebGLRenderer, 'renderBufferDirect' | 'compileAsync' | 'getRenderTarget'>
@@ -20,10 +23,14 @@ export const ahead = { on: true };
 /** What the shaders have cost on this device, for the overlay's report: how many, whether the driver makes them
  *  beside the page, the longest one took from started to ready, and the longest the page stood still for one (ms):
  *  asking for it, or drawing with it the first time. */
-export const waits = { n: 0, beside: true, ready: 0, ask: 0, draw: 0 };
+export const waits = { n: 0, beside: true, ready: 0, ask: 0, draw: 0, /** pictures that waited a frame for others */ pictures: 0 };
 
 /** A shader still not ready after this (ms) is drawn with all the same: better a stall than nothing. */
 const PATIENCE = 4000;
+/** ms a frame for pictures sent the first time */
+const PICTURES = 6;
+/** In `known`, beside the kinds: its pictures are on the graphics card. */
+const SENT = 1 << 8;
 
 /** What three.js makes different shaders of one material for. */
 const kindOf = (o: Drawn) => (o.isInstancedMesh ? (o.instanceColor ? 3 : 1) : 0) + (o.geometry?.attributes.color?.itemSize === 4 ? 4 : 0);
@@ -51,7 +58,15 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
     /** the ready ones that nothing has been drawn with yet */
     const undrawn = new Set<string>();
     let first = false;
+    /** ms this frame has spent on things with a new picture */
+    let sending = 0;
 
+    /** `m` has a picture three.js would send now. */
+    const unsent = (m: Material): boolean => {
+        const all = m as Material & Record<string, unknown>;
+        for (const k in all) { const t = all[k] as Texture | null; if (t?.isTexture && t.version > 0 && !(t as { isRenderTargetTexture?: boolean }).isRenderTargetTexture && !(gl.properties!.get(t) as { __webglInit?: boolean }).__webglInit) return true; }
+        return false;
+    };
     const may = (m: Material, o: Drawn): boolean => {
         if ((m as { isShaderMaterial?: boolean }).isShaderMaterial) return true;   // our own, small: the sky
         const kind = kindOf(o), bits = known.get(m) ?? 0;
@@ -84,10 +99,21 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
         // (the shadow map above is drawn with no scene, and with small shaders)
         first = false;
         if ((sc as unknown) !== scene || !ahead.on || may(material, object) || gl.getRenderTarget()) {
-            if (!first) { direct.call(gl, camera, sc, geometry, material, object, group); return; }
+            let picture = false;
+            if (gl.properties) {
+                const bits = known.get(material) ?? 0;
+                if (!(bits & SENT) && (sc as unknown) === scene && ahead.on && !gl.getRenderTarget()) {
+                    picture = unsent(material);
+                    if (picture && sending >= PICTURES) { waits.pictures++; return; }
+                    if (!picture) known.set(material, bits | SENT);
+                }
+            }
+            if (!first && !picture) { direct.call(gl, camera, sc, geometry, material, object, group); return; }
             const t = now();
             direct.call(gl, camera, sc, geometry, material, object, group);
-            waits.draw = Math.max(waits.draw, now() - t);
+            const took = now() - t;
+            if (picture) sending += took;
+            if (first) waits.draw = Math.max(waits.draw, took);
         }
     };
     gl.renderBufferDirect = mine;
@@ -95,6 +121,8 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
     const here = (o: Object3D | null) => { for (; o; o = o.parent) if (o === scene) return true; return false; };
     return {
         waiting: () => waiting.size,
+        /** A new frame begins. */
+        frame() { sending = 0; },
         /** Starts compiling what waits, for about `ms`: one at least. */
         step(camera: Camera, ms: number) {
             const t0 = now();

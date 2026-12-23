@@ -122,8 +122,32 @@ describe('shadersAhead', () => {
         expect(s.frame(...ms)).toEqual(ms);
         expect(it2.waiting()).toBe(0);
     });
+    it('sends new pictures a few a frame, and leaves nothing out that has been drawn', async () => {
+        const sent = new Map<object, { __webglInit?: boolean }>(), drawn: object[] = [];
+        const get = (t: object) => { let v = sent.get(t); if (!v) sent.set(t, v = {}); return v; };
+        const s = made((h) => ({
+            properties: { get },
+            renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, m: MeshStandardMaterial, o: object) => {
+                drawn.push(o);
+                if (m.map && !get(m.map).__webglInit) { get(m.map).__webglInit = true; h.wait(4); }
+            },
+        }));
+        const pic = () => { const t = new Texture(); t.version = 1; return t; }, shared = pic();
+        const ms = [pic(), pic(), pic(), shared, shared].map((map) => new Mesh(geo, new MeshStandardMaterial({ map }))), plain = new Mesh(geo, new MeshStandardMaterial());
+        s.scene.add(...ms, plain);
+        s.frame(...ms, plain);
+        s.it.step(camera, 50);
+        for (const c of s.compiled) c.ready();
+        await Promise.resolve();
+        const frame = () => { drawn.length = 0; s.it.frame(); s.frame(...ms, plain); return [...drawn]; };
+        expect(frame()).toEqual([ms[0], ms[1], plain]);       // 4 ms each: two in a share of 6
+        expect(frame()).toEqual([...ms, plain]);              // the third, and one for the two that share it
+        (ms[0]!.material as MeshStandardMaterial).map!.version++;
+        (ms[1]!.material as MeshStandardMaterial).map = pic(); // another picture on what is there already: drawn, never gone
+        expect(frame()).toEqual([...ms, plain]);
+    });
     it('tells what they cost: to ready, asking for one, the first picture with one and not the next', async () => {
-        Object.assign(waits, { n: 0, ready: 0, ask: 0, draw: 0 });
+        Object.assign(waits, { n: 0, ready: 0, ask: 0, draw: 0, pictures: 0 });
         const s = made((h) => ({ renderBufferDirect: () => h.wait(cost) })), a = new Mesh(geo, new MeshStandardMaterial()), b = new Mesh(geo, new MeshStandardMaterial({ color: 'red' }));
         let cost = 40;
         s.scene.add(a, b);
@@ -135,7 +159,7 @@ describe('shadersAhead', () => {
         s.frame(a);
         cost = 90;
         s.frame(a, b);
-        expect(waits).toEqual({ n: 1, beside: true, ready: 203, ask: 0, draw: 40 });
+        expect(waits).toEqual({ n: 1, beside: true, ready: 203, ask: 0, draw: 40, pictures: 0 });
         const own = made((h) => ({ extensions: { has: () => false }, compile: () => { h.wait(7); return new Set([a.material]); }, properties: { get: () => ({ currentProgram: { getUniforms: () => h.wait(60) } }) } }));
         own.scene.add(a);
         own.frame(a);

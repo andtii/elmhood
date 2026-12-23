@@ -19,6 +19,7 @@ export const ShadersAhead = component((ctx) => {
     const it = shadersAhead(gl, three.scene as unknown as Scene);
     let first = true, next = 0;
     useTimedFrame('shaders i förväg', () => {
+        it.frame();
         if (!three.camera) return;
         // what is in the scene from the start but hidden until there is ground: the player's own figure
         if (first) { first = false; void it.all(three.scene as unknown as Scene); }
