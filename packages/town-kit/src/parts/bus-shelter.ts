@@ -41,9 +41,10 @@ export function busShelter(b: Yard, glass: MeshBuilder, x: number, z: number, an
     const e = -L + 0.1, c = -0.12;
     frameBox(m, f, e, e + 0.03, c - 0.27, c + 0.27, 0.95, 1.7, steel);
     const sheet = (v0: number, v1: number, y0: number, y1: number, out: number, col: Color) => m.quad(f.P(e + out, c + v0, y0), f.P(e + out, c + v1, y0), f.P(e + out, c + v1, y1), f.P(e + out, c + v0, y1), col, f.N(1, 0, 0));
-    sheet(-0.235, 0.235, 0.985, 1.665, 0.031, PAPER);
-    sheet(-0.235, 0.235, 1.58, 1.665, 0.033, BAND);
-    for (let i = 0; i < 6; i++) for (const [v0, v1] of [[-0.2, -0.13], [-0.09, i % 2 ? 0.12 : 0.19]] as const) sheet(v0, v1, 1.03 + i * 0.085, 1.055 + i * 0.085, 0.033, INK);
+    // (each so far off what is behind it that they don't flicker into each other from afar)
+    sheet(-0.235, 0.235, 0.985, 1.58, 0.038, PAPER);
+    sheet(-0.235, 0.235, 1.58, 1.665, 0.038, BAND);
+    for (let i = 0; i < 6; i++) for (const [v0, v1] of [[-0.2, -0.13], [-0.09, i % 2 ? 0.12 : 0.19]] as const) sheet(v0, v1, 1.03 + i * 0.085, 1.055 + i * 0.085, 0.045, INK);
     frameBox(m, f, -Math.min(0.6, L - 0.5), Math.min(0.6, L - 0.5), -0.05, 0.05, ...SHELTER_LAMP, PAPER);
     // the panes: the back and both ends, a sheet each. A corner's colour is where it is on its pane: how far along and how far up (m), and how long that is
     const pane = (u0: number, v0: number, u1: number, v1: number, n: V3) => {
