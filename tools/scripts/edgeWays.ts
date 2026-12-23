@@ -17,7 +17,7 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
 import { lookAgain } from './lookAgain.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
-import { FROM_ROAD, fieldWalls, packWalls } from '../../apps/client/src/world/fieldWalls.ts';
+import { fieldWalls, hasWalls, packWalls } from '../../apps/client/src/world/fieldWalls.ts';
 import { knownOf, loadedTile, type Loaded } from './loadedTiles.ts';
 import { townTileIds } from './midblocks.ts';
 
@@ -157,7 +157,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         for (let i = 0; i < homes.length; i += 3) if (nearBox(t.bounds, homes[i]!, homes[i + 1]!, homes[i + 2]!)) near.push(homes[i]! - t.bounds.minX, homes[i + 1]! - t.bounds.minZ, homes[i + 2]!);
         if (near.length) of(id).homes = near;
     }
-    // the walls along the villages' fields, by what stands in the tile and right past its edges
+    // the walls and fences between the villages' fields and the roads, by what stands in the tile and right past its edges
     for (const [id, l] of tiles) {
         const { t } = l, round = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => tiles.get(tileId(t.tx + x, t.ty + y)) ?? []));
         if (!knownOf(root, t).town) continue;
@@ -167,9 +167,9 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
             const own = near.find((o) => within(o.t, [x, z]));
             // (what the map calls something else than open ground, and what is mown)
             if (!own || own.t.areas.some((a) => !(a.kind === 'grass' && !a.mown || a.kind === 'farmland') && inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)))) return false;
-            return near.every(({ site }) => !site.inHouse(x, z) && !site.onRoad(x, z, 2) && !site.onTrack(x, z, 9) && !site.atBarrier(x, z, 15) && !site.atPoint(x, z, 1.3));
+            return near.every(({ site }) => !site.inHouse(x, z) && !site.onRoad(x, z, 0.8) && !site.onTrack(x, z, 9) && !site.atBarrier(x, z, 15) && !site.atPoint(x, z, 1.3));
         };
-        const walls = fieldWalls(t.bounds, free, (x, z) => near.some((o) => o.site.onRoad(x, z, FROM_ROAD, false)));
+        const walls = fieldWalls(t.bounds, t.roads.filter((r) => hasWalls(r.kind) && !r.bridge && !r.tunnel), free);
         if (walls.length) of(id).walls = packWalls(walls, t.bounds);
     }
     return out;
