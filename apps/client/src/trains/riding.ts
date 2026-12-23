@@ -18,6 +18,8 @@ import { areaKey, boxDistance, type TownBox } from '../world/stream/towns.ts';
 import { standAt } from '../world/terrain.ts';
 import { aboard, me, savedInstead, sendHold, teleport } from '../state.ts';
 import { remotes } from '../net/net.ts';
+import { othersIn } from '../net/others.ts';
+import { JustIn } from '../player/beside.ts';
 import { myGame } from '../games/state.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
 import { carFrame, currentPlans, newAt } from './carPose.ts';
@@ -25,9 +27,9 @@ import { carModel } from './modelWorker.ts';
 import { lineGraph, loadLine } from './lineGraph.ts';
 import { doorSide } from './doorSide.ts';
 import { seatPress, seatUi, type SeatAct } from '../seats/state.ts';
-import { LIFT } from './inside/plan.ts';
+import { floorAt, LIFT } from './inside/plan.ts';
 import { passengerOn } from './inside/people.ts';
-import { enter, insideOf, keep, refusal, seatNear, sit, stand, walk, type Open, type Spot } from './inside/walk.ts';
+import { along, enter, free, insideOf, keep, refusal, seatNear, sit, stand, walk, type Open, type Spot } from './inside/walk.ts';
 import type { Door } from './cars/shapes.ts';
 import type { CarType } from './models.ts';
 import { WAY_IN } from './route.ts';
@@ -212,6 +214,11 @@ let heading = NaN;
 /** the station where we were told that the train goes no farther for us */
 let told = '';
 
+/** whoever got on in the same moment as we did, and was first, stays where they are */
+const justIn = new JustIn();
+/** The other players in car `car` of a train, at their place in it. */
+const othersInCar = (train: string, car: number) => othersIn(({ aboard: a }) => (a?.t === train && a.c === car ? { x: a.x, z: a.z } : null));
+
 /** no seat is offered for this long after a refusal (s) */
 let noSeat = 0;
 
@@ -306,6 +313,8 @@ function aboardTick(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run
             }
         }
     }
+    const own = trainRide.spot!, to = own.seat < 0 && justIn.tick(dt, go.ahead !== 0, own, along(own), () => othersInCar(p.call.id, own.car), (q) => free(plan, q));
+    if (to) trainRide.spot = { ...own, x: to.x, z: to.z, y: floorAt(plan, to.x, to.z) };
     const out = inside(b, p, dt, go, open);
     if (out) trainRide.door = out.door;
     if (out || (main && ridePress.main)) { alight(b, p, !out); return ['', false, '']; }
@@ -361,7 +370,8 @@ function boardTick(b: PlayerBody): '' | 'on' | 'look' {
                     trainRide.hold = false;
                     savedInstead.at = trainRide.home;
                     const to = list[list.findIndex((s) => s.station === here) + 1];
-                    trainRide.spot = enter(p.cars, ci, di, side as 1 | -1);
+                    trainRide.spot = enter(p.cars, ci, di, side as 1 | -1, othersInCar(p.call.id, ci));
+                    justIn.start();
                     trainRide.type = trainRide.spot && p.cars[ci]!.type;
                     rideUi.inside = !!trainRide.spot;
                     heading = NaN; told = '';

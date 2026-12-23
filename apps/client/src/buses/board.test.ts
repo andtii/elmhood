@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { TOWN, REGIONAL } from './models.ts';
 import { seatPlan } from './seats.ts';
 import { camInside, camPull, inside as insideBus, seatNear, toLocal, toWorld } from '../vehicles/cabin.ts';
-import { actions, keepSolid, alightSpot, boardSpot, doorNear, nearestDoor, newFrame, putOff, seatSpot, standSpot, type Situation } from './board.ts';
+import { actions, keepSolid, alightSpot, boardSpot, doorNear, nearestDoor, newFrame, putOff, seatSpot, standsIn, standSpot, type Situation } from './board.ts';
+import { APART, beside, room, type Place } from '../player/beside.ts';
 
 const o = () => ({ x: 0, y: 0, z: 0 });
 
@@ -24,6 +25,16 @@ describe('the bus frame', () => {
 describe('getting on and off', () => {
     for (const [name, spec] of [['town', TOWN], ['regional', REGIONAL]] as const) {
         const p = seatPlan(spec);
+        it(`a ${name} bus: three through the same door stand beside each other, not in a seat`, () => {
+            spec.doors.forEach((_, i) => {
+                const on: Place[] = [], at = boardSpot(spec, p, i);
+                for (let k = 0; k < 3; k++) {
+                    const q = beside(at, { x: 0, z: (p.front + p.rear) / 2 }, on, (v) => standsIn(spec, p, v));
+                    expect(room(q, on)).toBeGreaterThanOrEqual(APART - 1e-9);
+                    on.push(q);
+                }
+            });
+        });
         it(`a ${name} bus: one gets on from beside a door, lands inside, and gets off onto the kerb`, () => {
             spec.doors.forEach(([a, b], i) => {
                 const z = (a + b) / 2;

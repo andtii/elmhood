@@ -3,7 +3,8 @@
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { Bounce, TOP, hopAt, type Hit, type Input } from './bounce.ts';
 import { FRAME_R, MAT_R, SOLID_HALF, matNear, type Mat } from './mats.ts';
-import { giveWay, roomOn, type Other } from './room.ts';
+import { giveWay, roomOn } from './room.ts';
+import type { Other } from '../player/beside.ts';
 import { downSound, matSound, trickSound, upSound } from './sound.ts';
 import { TRICKS, animOf } from './tricks.ts';
 

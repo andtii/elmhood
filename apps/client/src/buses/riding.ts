@@ -17,9 +17,10 @@ import { BusBodies } from './bodies.ts';
 import { seatUi } from '../seats/state.ts';
 import { ridesAlong } from '../vehicles/along.ts';
 import { inside, seatNear, toLocal } from '../vehicles/cabin.ts';
-import { camWithin, Rider, rides, type Turn } from '../vehicles/rider.ts';
+import { camWithin, Rider, rides, type Floor, type Turn } from '../vehicles/rider.ts';
+import { othersAboard } from '../vehicles/others.ts';
 import { offer, sayRide, sayTick, vehiclePress, vehicleUi, type Action } from '../vehicles/ui.ts';
-import { actions, keepSolid, alightSpot, boardSpot, doorNear, nearestDoor, OPEN, putOff, seatSpot, standSpot, type BusFrame } from './board.ts';
+import { actions, keepSolid, alightSpot, boardSpot, doorNear, nearestDoor, OPEN, putOff, seatSpot, standsIn, standSpot, type BusFrame } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
 import { endsInTown, nextCall, wayEnd } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
@@ -87,6 +88,12 @@ function busAround(x: number, y: number, z: number): Solid | null {
     return null;
 }
 
+/** Its floor, for whoever gets on. */
+function floor(s: Solid): Floor {
+    const { spec } = s.v.model, { plan } = s.v.inside!;
+    return { mid: { x: 0, z: (plan.front + plan.rear) / 2 }, ok: (p) => standsIn(spec, plan, p), others: () => othersAboard(s.f, plan) };
+}
+
 /** Is there a stop ahead for this bus (in town, or on its way on to the next town: buses/line.ts)? */
 function stopAhead(s: Solid): boolean {
     const p = busPlan();
@@ -128,6 +135,7 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
             return false;
         }
         toLocal(s.f, feet.x, feet.y, feet.z, p3);
+        if (ride.seat < 0) ride.makeRoom(b, s.f, floor(s), walk !== 0, dt);
         const near = ride.seat < 0 ? seatNear(plan, p3, s.taken) : -1;
         ({ main } = actions({ can, inside: true, atDoor: false, open, stopAhead: ahead, asked: ride.asked, seated: ride.seat >= 0, nearSeat: near >= 0 }));
         if (vehiclePress.main && main === 'off') { off(b, s); offer('bus', main, true); return false; }
@@ -144,7 +152,7 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
             if (!stopAhead(o)) { if (!endsHere(o)) sayRide(`Bussen lämnar ${leaves(o)}`); continue; }
             main = 'on';
             if (vehiclePress.main) {
-                ride.enter(b, o.v.key, o.f, boardSpot(o.v.model.spec, o.v.inside!.plan, d));
+                ride.board(b, o.v.key, o.f, boardSpot(o.v.model.spec, o.v.inside!.plan, d), floor(o));
                 ride.asked = false;
                 yaw.set = o.f.yaw + Math.PI / 2;     // facing in, across the bus
                 main = '';
