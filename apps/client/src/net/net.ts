@@ -35,8 +35,11 @@ import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { mustReload, newVersion } from '../version/watch.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
-import { hear, type Sample } from './samples.ts';
-export { INTERP_DELAY, poseAt } from './samples.ts';
+import { hear, poseAt as poseOver, type Sample } from './samples.ts';
+import { heightAt } from '../world/terrain.ts';
+export { INTERP_DELAY } from './samples.ts';
+/** Where somebody is drawn at `now` (samples.ts), never sunk into the town's ground. */
+export const poseAt: typeof poseOver = (r, now, out) => poseOver(r, now, out, heightAt);
 import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
