@@ -65,9 +65,10 @@ export class VehicleBuilder {
     }
     /** What `draw` draws are a car's windows (or a bus's windscreen): behind them, seats at `z` whose occupants' heads are `head` up and the driver's `x` left of the middle. `foot`: it is the windscreen, whose wipers turn at this height (the shader has it as a tenth beside BODY). */
     glazed(z: number, head: number, x: number, draw: () => void, foot = 0) {
+        const was = this.part;
         this.part = { x: z, y: head, z: x, how: BODY + foot / 10 };
         draw();
-        this.part = STILL;
+        this.part = was;
     }
     /** What `draw` draws are the panes of a bus: between the heights [0] and [1], the seats' backs up to [2]. */
     paned([lo, hi, seat]: [number, number, number], draw: () => void) {

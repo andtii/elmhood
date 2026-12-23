@@ -25,7 +25,7 @@ attribute vec4 iBody;   // body: up, pitch, roll; a number of its own (0..1)
 attribute vec4 iPaint;   // and how far its doors are open
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed, vHollow, vFoot;
+flat varying float vSnow, vSeed, vHollow, vFoot, vTurn;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -39,7 +39,7 @@ vec3 vehicleTurn( vec3 p ) {
 const FRAG = /* glsl */ `
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed, vHollow, vFoot;
+flat varying float vSnow, vSeed, vHollow, vFoot, vTurn;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -100,11 +100,13 @@ float cushion( vec3 p, vec3 d, vec3 c, vec3 r, float apart, float corner, inout 
 }
 vec3 clothesOf( float n ) { return 0.42 * vec3( fract( n * 37.7 ), fract( n * 91.3 ), fract( n * 13.1 ) ) + 0.04; }
 vec3 skinOf( float n ) { n = fract( n * 61.7 ); return mix( vec3( 0.56, 0.35, 0.24 ), vec3( 0.2, 0.11, 0.07 ), n * n * n ); }
-// Somebody who sits there, their head at c: whose clothes, hair and skin go by n.
-vec3 somebody( vec3 p, vec3 d, vec3 c, float n, inout float near, vec3 col ) {
+// Somebody who sits there, their head at c: whose clothes, hair and skin go by n; turned so far to the left (radians).
+vec3 somebody( vec3 p, vec3 d, vec3 c, float n, float turn, inout float near, vec3 col ) {
     if ( lump( p, d, c + vec3( 0.0, -0.4, 0.0 ), vec3( 0.22, 0.28, 0.15 ), near ) ) col = clothesOf( n );
     if ( lump( p, d, c + vec3( 0.0, 0.0, -0.02 ), vec3( 0.095, 0.13, 0.105 ), near ) ) {
         vec3 q = p + d * near - c;
+        vec2 to = vec2( sin( turn ), cos( turn ) );
+        q.xz = vec2( q.x * to.y - q.z * to.x, q.x * to.x + q.z * to.y );
         float k = fract( n * 37.7 );
         col = q.y > 0.05 || q.z > 0.02 ? mix( vec3( 0.04, 0.025, 0.015 ), vec3( 0.36, 0.23, 0.1 ), k * k ) : skinOf( n );
         // (the townsfolk's eyes: dark, upright and far apart)
@@ -132,17 +134,19 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
     if ( k > 0.0 && k < near ) {
         vec2 q = vec2( p.x + d.x * k + x, ( p.y + d.y * k - y + 0.36 ) * 1.08 );
         float r = dot( q, q );
+        vec2 to = vec2( sin( vTurn * 3.0 ), cos( vTurn * 3.0 ) );
+        q.y = q.y * to.y - q.x * to.x;
         if ( r < 0.036 && ( r > 0.025 || r < 0.003 || abs( q.y ) < 0.016 ) ) { near = k; col = vec3( 0.012 ); }
     }
     if ( mod( driven, 4.0 ) > 0.5 ) {
         vec3 sleeve = 0.8 * clothesOf( vSeed );
-        col = somebody( p, d, vec3( -x, y, z ), vSeed, near, col );
+        col = somebody( p, d, vec3( -x, y, z ), vSeed, vTurn * 1.3, near, col );
         // the arms, out to the wheel
         for ( float s = -1.0; s < 1.5; s += 2.0 )
-            if ( lump( p, d, vec3( s * 0.185 - x, y - 0.335, z - 0.245 ), vec3( 0.05, 0.055, 0.24 ), near ) ) col = p.z + d.z * near < z - 0.4 ? skinOf( vSeed ) : sleeve;
+            if ( lump( p, d, vec3( s * 0.185 - x, y - 0.335 + s * 0.13 * vTurn, z - 0.245 ), vec3( 0.05, 0.055, 0.24 ), near ) ) col = p.z + d.z * near < z - 0.4 ? skinOf( vSeed ) : sleeve;
     }
-    if ( mod( driven, 4.0 ) > 1.5 ) col = somebody( p, d, vec3( x, y - 0.02, z + 0.78 ), vSeed + 0.37, near, col );   // whoever it drives, behind on the right
-    if ( driven > 3.5 ) col = somebody( p, d, vec3( x, y - 0.03, z + 0.02 ), vSeed + 0.71, near, col );   // and somebody beside the driver
+    if ( mod( driven, 4.0 ) > 1.5 ) col = somebody( p, d, vec3( x, y - 0.02, z + 0.78 ), vSeed + 0.37, 0.0, near, col );   // whoever it drives, behind on the right
+    if ( driven > 3.5 ) col = somebody( p, d, vec3( x, y - 0.03, z + 0.02 ), vSeed + 0.71, vTurn * 0.7 + 0.5 * fract( vSeed * 23.1 ) - 0.1, near, col );   // and somebody beside the driver
     return col;
 }
 // Behind a lamp's glass at q (builder.ts lens): what is there, and how much of its light comes out there.
@@ -173,6 +177,7 @@ vHollow = mod( iCar.z, 64.0 ) > 31.5 ? 1.0 : 0.0;
 vSnow = aPart.w > 0.5 && aPart.w < 5.5 ? 0.0 : iCar.w;   // (the wipers have some, or they lie on top of it)
 vGlow = vec3( 0.0 );
 vSeed = iBody.w;
+vTurn = clamp( iCar.y, -0.6, 0.6 );
 vSheet = aPart.xy;
 if ( aSurf.x == ${PAINT}.0 ) vColor.rgb *= iPaint.rgb;
 else if ( aSurf.x > ${GLASS}.5 ) {
@@ -338,4 +343,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-16';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-17';
