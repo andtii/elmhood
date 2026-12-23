@@ -164,7 +164,7 @@ const SOFT = 10;
  *  reads as blue bands on dry land. Water with fewer than this many water pixels in the 5 × 5 round it is a
  *  stream, drawn as the damp green along it; lakes and ponds stay water. */
 const LAKE_PX = 12;
-const STREAM_RGB = hex('#4f6a3f');
+const STREAM_RGB = hex('#393e30');
 const NO_RAILS: RailSegs = new Float32Array(0);
 
 /** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m

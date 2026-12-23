@@ -113,7 +113,7 @@ export function waterMaterial(): MeshStandardMaterial {
                     // Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
                     shelf = smoothstep(.49,.94,abs(vAcross) + .088*fine.y + .068*crossWind);
                     float grit = pebbles(p + fine * .012);
-                    diffuseColor.rgb = mix(vec3(.032,.050,.036),mix(vec3(.138,.098,.058),vec3(.060,.055,.047),grit),shelf);
+                    diffuseColor.rgb = mix(vec3(.032,.050,.036),mix(vec3(.096,.085,.064),vec3(.053,.051,.046),grit),shelf);
                 } else diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
                 roughnessFactor = vFlow > 0. ? .155 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
             }

@@ -77,7 +77,7 @@ function layBank(piece: Poly, brook: Brook, i: number): Poly[] {
         }
         v[1] = y - depth * 1.39 * amount;
         // Let the wet margin fade into grass with distance up the slope.
-        const wet = Math.min(1, amount * (1.04 + .14 * Math.sin(x * 2.4 + z * 1.7)));
+        const wet = Math.min(1, amount * (.70 + .09 * Math.sin(x * 2.4 + z * 1.7)));
         v[8] = (y - depth) * wet; v[9] = wet;
         return v;
     }));
