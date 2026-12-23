@@ -4,13 +4,13 @@
 // else (sky, sounds, people, shops) just reads its fields.
 //
 // Dev, in any build: ?time=16.5 (Swedish local hour, stands still), ?date=2026-06-21,
-// ?weather=snow|rain|fog|clear|fair|cloudy|winter|frost. `now` stays the real shared clock, so trains and
+// ?weather=snow|rain|shower|fog|clear|fair|cloudy|winter|frost. `now` stays the real shared clock, so trains and
 // everything else that moves goes on as usual.
 import { WEATHER_PATH, fromSwedish, toSwedish, type WeatherReply } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { poll } from '../net/poll.ts';
 import { daylightOf, sunAt, type SkyPos } from './sun.ts';
-import { fairWeather, snowHere, weatherFrom, weatherOverride, wintry, type Weather } from './weather.ts';
+import { fairWeather, showerNow, snowHere, weatherFrom, weatherOverride, wintry, type Weather } from './weather.ts';
 
 export interface Environment {
     /** shared server time, ms (serverNow()) */
@@ -45,11 +45,13 @@ export interface Environment {
     ice: number;
     /** 0..1 */
     fog: number;
+    /** 0..1: how much of a shower is about, falling now or just gone (showerNow) */
+    shower: number;
 }
 
 const DAY = 86_400_000, HOUR = 3_600_000;
 
-export type Overrides = { hour: number | null; date: string | null; weather: Partial<Weather> | null };
+export type Overrides = { hour: number | null; date: string | null; weather: (Partial<Weather> & { shower?: number }) | null };
 
 /** The URL's ?time, ?date and ?weather (what isn't a time, a date or a weather is ignored). */
 export function parseOverrides(q: URLSearchParams): Overrides {
@@ -76,7 +78,7 @@ export function setOverrides(q: string) {
 }
 
 export const environment: Environment = {
-    now: 0, hour: 12, date: '1970-01-01', weekday: 4, sunElevation: 30, daylight: 1, ...fairWeather(6),
+    now: 0, hour: 12, date: '1970-01-01', weekday: 4, sunElevation: 30, daylight: 1, ...fairWeather(6), shower: 0,
 };
 
 /** The moment the sky shows (`environment.now` with ?time and ?date): for the sun and the moon. */
@@ -114,7 +116,7 @@ const KEYS = ['airTemperature', 'wind', 'windDirection', 'cloudCover', 'rain', '
 /** How fast shown weather follows the forecast (s): nothing in the sky changes in one frame. */
 const EASE = 20;
 const sun: SkyPos = { elevation: 0, azimuth: 0 };
-let target: Weather | null = null, settled = false;
+let target: Weather | null = null, shower = 0, settled = false;
 let nextLook = 0, dayNo = NaN, snowWas = false;
 
 /** Once a frame. Allocates only when the day or the weather it is heading for changes. */
@@ -139,6 +141,7 @@ export function updateEnvironment(dt: number, now = serverNow()) {
         const real = (reply && weatherFrom(reply, now)) ?? fairWeather(Number(e.date.slice(5, 7)));
         target = { ...(snowHere.on ? wintry(real) : real), ...overrides.weather };
         snowWas = snowHere.on;
+        shower = overrides.weather ? overrides.weather.shower ?? 0 : snowHere.on || !reply ? 0 : showerNow((m) => weatherFrom(reply!, now - m * 60_000)?.rain ?? 0);
     }
     if (!target) return;
     const snap = !settled, k = snap ? 1 : 1 - Math.exp(-Math.min(dt, 1) / EASE);
@@ -148,6 +151,7 @@ export function updateEnvironment(dt: number, now = serverNow()) {
             e[key] = (e[key] + turn * k + 360) % 360;
         } else e[key] += (target[key] - e[key]) * k;
     }
+    e.shower += (shower - e.shower) * k;
     // until the first forecast arrives there is nothing to ease from: take it as it comes
     settled = reply !== null;
 }

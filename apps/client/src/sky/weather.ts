@@ -171,8 +171,18 @@ export function windVector(speed: number, from: number, out: { x: number; z: num
     return out;
 }
 
+/** How long after the rain it may still stand there (min): as long as the shower is near enough to be lit. */
+export const LINGERS = 14;
+
+/** How much of a shower there is about, 0..1: what falls now or fell in the last minutes. `rain(m)`: how hard it rained `m` minutes ago. */
+export function showerNow(rain: (minutesAgo: number) => number): number {
+    let most = 0;
+    for (let m = 0; m < LINGERS; m += 2) most = Math.max(most, rain(m) * (1 - m / LINGERS));
+    return most;
+}
+
 /** `?weather=`: what the sky and the ground look like instead of the forecast. */
-export function weatherOverride(name: string | null): Partial<Weather> | null {
+export function weatherOverride(name: string | null): (Partial<Weather> & { shower?: number }) | null {
     const dry = { rain: 0, snowfall: 0, snowCover: 0, wetness: 0, ice: 0, fog: 0 };
     switch (name) {
         // a clear, cold morning: frost on the grass and ice on the streets
@@ -181,6 +191,8 @@ export function weatherOverride(name: string | null): Partial<Weather> | null {
         case 'fair': return { ...dry, cloudCover: 0.35, wind: 4 };
         case 'cloudy': return { ...dry, cloudCover: 1, wind: 5 };
         case 'rain': return { ...dry, cloudCover: 1, rain: 0.7, wetness: 1, wind: 7, fog: 0.15 };
+        // it has just rained, and the sun is out: a rainbow opposite it (rainbow.ts)
+        case 'shower': return { ...dry, cloudCover: 0.4, wetness: 0.9, wind: 5, shower: 0.7 };
         case 'snow': return { ...dry, cloudCover: 1, snowfall: 0.7, snowCover: 1, airTemperature: -3, wind: 3, fog: 0.2 };
         // after the snow: a white town under a clear sky
         case 'winter': return { ...dry, cloudCover: 0.1, snowCover: 1, airTemperature: -6, wind: 2 };

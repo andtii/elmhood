@@ -5,7 +5,7 @@ import { lowGround, mistOf, updateMist } from './mist.ts';
 import { mist } from './worldShading.ts';
 import type { Environment } from './environment.ts';
 
-const at = (o: Partial<Environment>): Environment => ({ now: 0, hour: 6.5, date: '2026-09-20', weekday: 7, sunElevation: 0, daylight: 0.5, ...fairWeather(9), wind: 1, cloudCover: 0.05, ...o });
+const at = (o: Partial<Environment>): Environment => ({ now: 0, hour: 6.5, date: '2026-09-20', weekday: 7, sunElevation: 0, daylight: 0.5, shower: 0, ...fairWeather(9), wind: 1, cloudCover: 0.05, ...o });
 
 describe('the morning mist', () => {
     it('is thick round sunrise on a clear, calm morning, and gone in the day', () => {
