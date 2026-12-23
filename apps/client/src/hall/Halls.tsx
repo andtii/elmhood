@@ -16,7 +16,7 @@ import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHa
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas, rowsFor } from './atlas.ts';
 import { heldRows, type Sheet } from './sheet.ts';
-import { wishes, wishesRev } from './wishes.ts';
+import { wishes, ticketsRev } from './wishes.ts';
 import type { Hall, HallBoard, HallDoor } from './types.ts';
 import { hallsByTile, hallsOf } from './found.ts';
 
@@ -59,7 +59,7 @@ const upOn = (b: HallBoard) => notes.list.filter((x) => x.board === b.id).slice(
 
 /** What its notes are drawn on, `d` metres off: made, kept or let go of; another one when they take more or fewer rows. */
 function holdNotes(v: BoardView, d: number) {
-    const rows = d < SHOW && v.rev !== notesRev.v + wishesRev.v ? rowsFor(upOn(v.board).length) : v.rows;
+    const rows = d < SHOW && v.rev !== notesRev.v + ticketsRev.v ? rowsFor(upOn(v.board).length) : v.rows;
     if (!heldRows(v, rows, d, SHOW, newAtlas)) return;
     const on = v.atlas;
     v.rev = -1;
@@ -100,7 +100,7 @@ function fillBoard(v: BoardView) {
     v.notes.geometry.dispose();
     v.notes.geometry = geo;
     tex.needsUpdate = true;
-    v.rev = notesRev.v + wishesRev.v;
+    v.rev = notesRev.v + ticketsRev.v;
 }
 
 function doorGroup(d: HallDoor): { group: Group; view: DoorView } {
@@ -210,7 +210,7 @@ export const Halls = component((ctx) => {
             v.group.visible = dist < SHOW;
             holdNotes(v, dist);
             if (!v.group.visible) continue;
-            if (v.rev !== notesRev.v + wishesRev.v) fillBoard(v);
+            if (v.rev !== notesRev.v + ticketsRev.v) fillBoard(v);
             const hit = aimAt(v.board, [eye.x, eye.y, eye.z], [dir.x, dir.y, dir.z], 7);
             if (hit) { aimed = v; au = hit.u; av = hit.v; }
             else if (dist < 4.5 && Math.abs(py - c[1]) < 3) by = v;
