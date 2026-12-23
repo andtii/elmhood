@@ -105,6 +105,27 @@ export function twins(a: XZ[], b: XZ[]): boolean {
     return Math.hypot(p[0] + p[2] - q[0] - q[2], p[1] + p[3] - q[1] - q[3]) / 2 < Math.max(6, Math.sqrt(t)) && s / t < 1.6 && t / s < 1.6;
 }
 
+/** So much of two outlines of the same house lies in both, laid as well on each other as they can be (of what lies in either). */
+export const ALIKE = 0.85;
+/** How far their outline of the same house lies from this one of the map's (m east and south): the way it is laid best on it. Their
+ *  shapes have to agree, or a carport that one of the two lacks would be taken for a house that lies off. Null: they have none such. */
+export function liesOff(ring: XZ[], theirs: Iterable<XZ[]>): XZ | null {
+    const area = Math.abs(signedArea(ring)), p = box(ring), from = (q: ReturnType<typeof box>): XZ => [(q[0] + q[2] - p[0] - p[2]) / 2, (q[1] + q[3] - p[1] - p[3]) / 2];
+    let best: { s: number; d: XZ } | null = null;
+    for (const t of theirs) {
+        const size = Math.abs(signedArea(t)), start = from(box(t));
+        if (Math.min(area, size) / Math.max(area, size) < ALIKE || Math.hypot(...start) > 7) continue;
+        const fit = (d: XZ) => { const both = shared(ring.map(([x, z]): XZ => [x + d[0], z + d[1]]), t); return both / (area + size - both); };
+        let d = start, s = fit(d);
+        for (const step of [0.8, 0.4, 0.2, 0.1]) for (let on = true, n = 0; on && n < 8; n++) {
+            on = false;
+            for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const q: XZ = [d[0] + i * step, d[1] + j * step], v = fit(q); if (v > s + 1e-6) { s = v; d = q; on = true; } }
+        }
+        if (s >= ALIKE && (!best || s > best.s)) best = { s, d };
+    }
+    return best && [Math.round(best.d[0] * 100) / 100, Math.round(best.d[1] * 100) / 100];
+}
+
 /** The same in our file: to the decimetre (they give half a metre's certainty at best), no needless corners. */
 export function tidy(ring: XZ[]): XZ[] {
     let r = cleanRing(ring.map(([x, z]): XZ => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]));

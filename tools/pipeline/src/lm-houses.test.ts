@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OsmData, XZ } from './osm.ts';
 import { pointInRing, signedArea } from './osm.ts';
-import { asArea, cutDrives, HALL, idOf, isOutbuilding, kindOf, lineToRing, missing, onStreet, polygonsOf, Rings, shared, tidy } from './lm-houses.ts';
+import { asArea, cutDrives, HALL, idOf, isOutbuilding, kindOf, liesOff, lineToRing, missing, onStreet, polygonsOf, Rings, shared, tidy } from './lm-houses.ts';
 import { HAND_DRAWN } from './hand-drawn.ts';
 
 const ROOT = join(import.meta.dirname, '../../..');
@@ -173,4 +173,12 @@ test('whether to keep one is asked only of those OSM lacks, so the ones left out
     missing([{ ring: rect(1, 1, 10, 8), type: 'Bostad', use: '' }, { ring: rect(60, 0, 12, 9), type: 'Bostad', use: '' }],
         [rect(0, 0, 10.7, 8)], (r) => { asked.push(Math.round(r[0]![0])); return true; });
     assert.deepEqual(asked, [60]);
+});
+
+test('how far their outline of the same house lies off: laid best on each other, and only where the shapes agree', () => {
+    const ell: XZ[] = [[0, 0], [14, 0], [14, 6], [8, 6], [8, 12], [0, 12]], by = (r: XZ[], x: number, z: number) => r.map((p): XZ => [p[0] + x, p[1] + z]);
+    const d = liesOff(ell, [by(ell, 40, 0), by([[0, 0], [7, 0], ...ell.slice(1)], 2.3, -1.1)])!;
+    assert.ok(Math.hypot(d[0] - 2.3, d[1] + 1.1) < 0.15, String(d));
+    // as large, but a box: another drawing of it, which says nothing of where it lies
+    assert.equal(liesOff(ell, [by([[0, 0], [11, 0], [11, 12], [0, 12]], 1, 0)]), null);
 });
