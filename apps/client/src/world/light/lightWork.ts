@@ -5,6 +5,7 @@
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import { grassAt, homeOf, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
+import { GROUND, ROAD } from '../../../../../packages/town-kit/src/palette.ts';
 import { fairwaysNear, mownBeyond } from '../mown.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { MidBlock } from '../mid/format.ts';
@@ -33,10 +34,10 @@ const PX = 10;
 /** Land classes of the far blocks' picture (tools/scripts/mapimage.ts PALETTE). */
 export const CLASS = { open: 0, residential: 1, industrial: 2, forest: 3, grass: 4, pitch: 5, cemetery: 6, farmland: 7, sand: 8, paved: 9, railway: 10, platform: 11, water: 12, casing: 13, path: 14, street: 15, main: 16, rail: 17, building: 18, edge: 19 } as const;
 
-/** The ground's colour for each class: the tiles' own (packages/town-kit/src/palette.ts GROUND and ROAD). */
+/** The ground's colour for each class: the tiles' own, so a lawn is as green on either side of a tile's edge. */
 export const CLASS_COLOUR: string[] = [
-    '#6f8f4e', '#7a9358', '#8a877f', '#3f6b35', '#6aa24c', '#4f9a4a', '#6d8a55', '#a3a05a', '#d4c59a', '#8f8b84',
-    '#7d756a', '#9a9894', '#3d6f8e', '#4a4b4d', '#a59f93', '#4a4b4d', '#4a4b4d', '#7d756a', '#8f8b84', '#8f8b84',
+    GROUND.base!, GROUND.residential!, GROUND.industrial!, GROUND.forest!, GROUND.grass!, GROUND.pitch!, GROUND.cemetery!, GROUND.farmland!, GROUND.sand!, GROUND.paved!,
+    GROUND.railway!, GROUND.platform!, GROUND.water!, ROAD.drive!, ROAD.walk!, ROAD.drive!, ROAD.drive!, GROUND.railway!, GROUND.paved!, GROUND.paved!,
 ];
 
 export type LightCell = {
