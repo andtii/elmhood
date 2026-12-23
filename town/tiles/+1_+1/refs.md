@@ -24,4 +24,7 @@ Looked at in Google Street View, imagery of May 2026, by eye and in words; no pi
 - **w553348572, w553348573, w553348574** (low terraces off Östergatan), from 50 to 84 m away, partly hidden. ...572: its colours, the red door to the car park and the hedge there; its windows are made up (its north gable showed none in the part one could see). ...573: the gable to Östergatan and the door in its north side; the window sills were hidden (0.9 m is a guess). ...574: the blank south gable, the glazed doors on the west side (the northern ones' places are guesses) and the board screens; its front door was not seen.
 - **w1409187411**: a garage at the end of a drive on Odengatan, open in front.
 - Not seen: the back of every one, and the coverings of the flat roofs.
-- Not done yet, no line: w552878076, w553348568 and the garages w1409450831.
+- **w552878076** (Prinsgatan, the white one): the street side and both gables; its garden's green wire fence is the map's fence, drawn red.
+- **w553348568** (the long block between Prinsgatan and Östergatan): the street side and the west gable. Of the east gable only its balconies, from afar.
+  Not drawn: the stair down to the cellar at the west gable with its black railing, and the hedges by the car park.
+- **w1409450831** (Handverksgatan), a row of carports: the gable to the street and the first bays of its north side. Not drawn: the posts' braces. Its far half is closed here, no door was made out; its south side was not seen.
