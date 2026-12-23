@@ -6,9 +6,10 @@ import { inKommun, tileId, type Kommun } from '@elmhood/protocol';
 import { windowOf } from '../world/water/farFiles.ts';
 import { lakeDepth } from '../world/water/lake.ts';
 import { cellCorner, lakesOf } from '../world/light/lightWork.ts';
-import { along, onJetty, type Jetty } from './jetty.ts';
+import { along, onJetty } from './jetty.ts';
+import { findsBy } from './finds.ts';
 import { BATHS } from './places.ts';
-import { DIVE_AT } from './rules.ts';
+import { DIVE_AT, REACH } from './rules.ts';
 
 const root = resolve(process.cwd(), '../..');
 const kommun = JSON.parse(readFileSync(resolve(root, 'town/kommun.gen.json'), 'utf8')) as Kommun;
@@ -17,15 +18,22 @@ it('every jetty goes from the shore out to where it is deep enough', async () =>
     expect(BATHS.length).toBeGreaterThan(2);
     expect(new Set(BATHS.map((b) => b.id)).size).toBe(BATHS.length);
     for (const { name, decks } of BATHS) {
-        const fieldAt = async (j: Jetty, a: number) => {
-            const [x, z] = onJetty(j, a, 0), tx = Math.floor(x / 250), ty = Math.floor(-z / 250), c = cellCorner(tx, ty);
+        const fieldAt = async ([x, z]: [number, number]) => {
+            const tx = Math.floor(x / 250), ty = Math.floor(-z / 250), c = cellCorner(tx, ty);
             return lakesOf(null, null, c.x, c.z, await windowOf(tx, ty)).at(x, z);
         };
-        const j = decks[0]!, foot = await fieldAt(j, 0), last = decks.at(-1)!, end = await fieldAt(last, last.len);
+        const j = decks[0]!, foot = await fieldAt(onJetty(j, 0, 0)), last = decks.at(-1)!, end = await fieldAt(onJetty(last, last.len, 0));
         expect(foot && foot.d, `${name}: the foot on land`).toBeGreaterThan(0);
         expect(foot && foot.d, `${name}: the foot by the shore`).toBeLessThan(6);
         expect(end && lakeDepth(-end.d), `${name}: deep at its end`).toBeGreaterThan(DIVE_AT);
         expect(inKommun(kommun, j.x, j.z), name).toBe(true);
+        const finds = findsBy(last);
+        expect(finds.map((f) => f.kind)).toEqual(['stone', 'paddle', 'boat']);
+        for (const f of finds) {
+            const lake = await fieldAt([f.x, f.z]);
+            expect(lake && lakeDepth(-lake.d), name + ' ' + f.kind).toBeGreaterThan(DIVE_AT);
+            expect(lake && -lake.d, name + ' ' + f.kind).toBeLessThan(REACH);
+        }
         // no house on it
         const [mx, mz] = onJetty(j, j.len / 2, 0), f = resolve(root, 'town/tiles', tileId(Math.floor(mx / 250), Math.floor(-mz / 250)), 'tile.gen.json');
         if (!existsSync(f)) continue;
