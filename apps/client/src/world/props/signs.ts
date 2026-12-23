@@ -3,7 +3,7 @@
 // one of the plates' fronts (one atlas for the whole town, drawn once) and one of street names (a small
 // atlas of the tile's own).
 import { type BufferGeometry, type CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, type Object3D } from 'three';
-import { canvasPicture } from '@elmhood/town-kit';
+import { TIMETABLE, canvasPicture } from '@elmhood/town-kit';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
@@ -85,6 +85,14 @@ function pole({ wide, fine }: Metal, top: number) {
     fine.tube([0, -0.1, 0], [0, 0.1, 0], 0.05, 0.034, 8, CLAMP);
 }
 
+/** The timetable on a bus stop's pole, under the plate with its name (buses/BusStops.tsx): the shelters' (town-kit), smaller. */
+function timetable(metal: Metal) {
+    const { w, h, deep, sheets } = TIMETABLE, k = 0.68, y = 1.33, z = OUT + deep;
+    metal.wide.box([(-w * k) / 2, y - (h * k) / 2, OUT], [(w * k) / 2, y + (h * k) / 2, z], CLAMP);
+    for (const { from: [a, b], to: [c, d], out, col } of sheets) metal.fine.fan([[a * k, y + b * k, z + out], [c * k, y + b * k, z + out], [c * k, y + d * k, z + out], [a * k, y + d * k, z + out]], [0, 0, 1], col);
+    for (const f of [0.3, -0.3]) held(metal, y + f * h * k, w * k * 0.7);
+}
+
 /** A picture's rectangle in the atlas. */
 const cell = (i: number): [number, number, number, number] => {
     const u = (i % COLS) / COLS, v = 1 - (Math.floor(i / COLS) + 1) / ROWS;
@@ -104,6 +112,7 @@ function signPole(kinds: readonly string[]) {
         for (const f of h > 0.4 ? [0.24, -0.2] : [0]) held(metal, y + f * h, w * (s === 'tri' ? (0.5 + f) * 0.8 : 0.62));
         at -= h + GAP;
     });
+    if (kinds[0] === 'bus_stop') timetable(metal);
     pole(metal, top - 0.02);
     const made = { front, metal, top };
     models.set(key, made);
