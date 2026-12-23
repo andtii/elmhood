@@ -1,9 +1,10 @@
 // What those who work in their gardens have in their hands (Gardeners.tsx), how it goes, and where on it the hands are: each one mesh in
 // the figure's own frame (it faces −z), the watering can's water one more while it runs.
-import { BoxGeometry, CylinderGeometry, Group, Matrix4, Mesh, SphereGeometry, Vector3, type Bone, type BufferGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Matrix4, Mesh, SphereGeometry, TorusGeometry, Vector3, type Bone, type BufferGeometry } from 'three';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, placed, rod } from '../world/painted.ts';
+import { sipAt } from './carry.ts';
 import type { Work } from './yardwork.ts';
 
 const WOOD = '#b98f5e', DARK = '#3a3d42', v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -12,6 +13,9 @@ const box = (w: number, h: number, d: number, at: [number, number, number], c: s
 const TOP = v(0.16, 1.16, -0.3), FOOT = v(0.02, 0.05, -1.12);
 const on = (k: number) => TOP.clone().lerp(FOOT, k);
 const LONG = [on(0.1), on(0.46)] as const;
+
+/** The cup before somebody at the garden's table, at their mouth, and as they walk with it; the hand a little out from it. */
+const CUP = v(0.2, 0.74, -0.52), LIPS = v(0.03, 0.98, -0.33), CARRIED = v(0.24, 0.95, -0.3), GRIP = v(0.06, 0, 0.02);
 
 type Tool = { make(): BufferGeometry; /** the right hand's place and the left's */ hands: readonly [Vector3, Vector3 | null] };
 const TOOLS: Record<Work, Tool> = {
@@ -37,9 +41,17 @@ const TOOLS: Record<Work, Tool> = {
             painted(rod(v(-0.24, 0.93, -0.34), v(0.24, 0.93, -0.34), 0.016), DARK),
         ]),
     },
+    // the basket: carried before them, on the grass beside them while they hang things up
+    wash: {
+        hands: [v(0.29, 0.86, -0.38), v(-0.29, 0.86, -0.38)],
+        make: () => joined([box(0.52, 0.03, 0.36, [0, 0.68, -0.38], '#5f8fa8'), ...[-1, 1].flatMap((s) => [box(0.02, 0.22, 0.38, [s * 0.27, 0.78, -0.38], '#5f8fa8', [0, 0, -s * 0.12]), box(0.54, 0.22, 0.02, [0, 0.78, -0.38 + s * 0.19], '#5f8fa8', [s * 0.12, 0, 0])]), box(0.46, 0.1, 0.32, [0, 0.8, -0.38], '#e8e4da')]),
+    },
+    sit: { hands: [CUP, null], make: () => joined([painted(new CylinderGeometry(0.042, 0.036, 0.095, 12), '#e9e2d2'), painted(new CylinderGeometry(0.037, 0.037, 0.004, 12).translate(0, 0.047, 0), '#4a3326'), painted(new TorusGeometry(0.026, 0.007, 5, 10).translate(0.055, 0, 0), '#e9e2d2')]) },
 };
-const shapes = new Map<Work | 'water', BufferGeometry>();
-const shapeOf = (k: Work | 'water', make: () => BufferGeometry) => { let g = shapes.get(k); if (!g) shapes.set(k, g = make()); return g; };
+/** A piece of the washing between the hands. */
+const cloth = () => painted(new BoxGeometry(0.46, 0.5, 0.012).translate(0, 1.48, -0.44), '#dfe6ea');
+const shapes = new Map<Work | 'water' | 'cloth', BufferGeometry>();
+const shapeOf = (k: Work | 'water' | 'cloth', make: () => BufferGeometry) => { let g = shapes.get(k); if (!g) shapes.set(k, g = make()); return g; };
 /** The water out of the can: drops in a few rows that bend down, `DROP` m from one to the next. */
 const DROP = 0.13;
 const water = () => joined([-2, -1, 0, 1, 2].flatMap((k) => Array.from({ length: 6 }, (_, i) => {
@@ -60,7 +72,7 @@ export class Held {
     constructor(readonly work: Work) {
         this.mesh = new Mesh(shapeOf(work, TOOLS[work].make), figureMaterial);
         this.group.add(this.mesh);
-        this.wet = work === 'can' ? new Mesh(shapeOf('water', water), figureMaterial) : null;
+        this.wet = work === 'can' ? new Mesh(shapeOf('water', water), figureMaterial) : work === 'wash' ? new Mesh(shapeOf('cloth', cloth), figureMaterial) : null;
         if (this.wet) this.group.add(this.wet);
     }
     /** `t`: s; `works`: at it (else carried); `bones`: the figure's, whose hands go where they hold it; `waves`: the right hand is theirs. */
@@ -68,6 +80,21 @@ export class Held {
         this.up += ((works ? 0 : 1) - this.up) * Math.min(1, dt * 5);
         const g = this.mesh, k = 1 - this.up, { work } = this, turn = t * (work === 'shovel' ? 1.9 : 2.7);
         g.position.set(0, 0, 0); g.rotation.set(0, 0, 0);
+        if (work === 'sit') {
+            const sip = sipAt(t, 0);
+            g.position.copy(CUP).lerp(LIPS, sip).lerp(CARRIED, this.up);
+            g.rotation.x = 0.7 * sip * k;
+            if (!waves && (sip > 0 || this.up > 0.3)) bones[FB.handR]!.position.copy(g.position).add(GRIP);
+            return;
+        }
+        if (work === 'wash') {
+            g.position.set(0.62 * k, -0.66 * k, 0.1 * k);
+            // (up to the line with it, and pegged there)
+            this.wet!.visible = k > 0.5 && !waves;
+            this.wet!.position.y = 0.05 * Math.sin(t * 1.3);
+            for (const s of [-1, 1]) if (s < 0 || !waves) bones[s < 0 ? FB.handL : FB.handR]!.position.set(s * (0.29 - 0.08 * k), 0.86 + (0.86 + this.wet!.position.y) * k, -0.38 - 0.05 * k);
+            return;
+        }
         if (work === 'rake' || work === 'broom') {
             // towards them along the ground, out again a little over it
             const s = Math.sin(turn), lift = Math.max(0, Math.cos(turn)) * 0.07;

@@ -13,38 +13,48 @@ import { dayOf } from './clock.ts';
 import { Cast, SHADOW } from './cast.ts';
 import { lookOf, LOOKS } from './looks.ts';
 import { dressed, wearAt } from './mood.ts';
+import { SIT_TOP } from '../seats/types.ts';
 import { state, townMoment, weatherAt } from './state.ts';
 import { gardenersHere, tileYards } from './tileYards.ts';
 import { Held } from './tools.ts';
-import { gardenerAt, outingAt, TURN, type At, type Outing, type Work, type Yard } from './yardwork.ts';
+import { environment } from '../sky/environment.ts';
+import { Laundry } from './laundry.ts';
+import { company, gardenerAt, hanging, outingAt, TURN, washOut, type At, type Outing, type Work, type Yard } from './yardwork.ts';
 
 /** For looking at them: `?gardeners=all`, at every house where there is room to; `?gardeners=mower` (or `rake`, `can`, `broom`, `shovel`), all with that. */
 const ONLY = new URLSearchParams(location.search).get('gardeners') as Work | 'all' | null;
 /** At most so many, no farther off than this (m). */
 const MOST = 3, VIEW = LITE ? 60 : 80;
 
+/** The seat of a garden chair over the ground its deck lies on (gardens/models.ts). */
+const SEAT = 0.5;
+
 export const Gardeners = component((ctx) => {
     const root = new Group();
     root.name = 'gardeners';
     /** with what each works, and how far behind the others' they are, held up by a wave (ms) */
-    const tools = new Map<string, { tool: Held; lag: number }>(), cast = new Cast(root, 'gardeners', (k) => { tools.delete(k); gardenersHere.delete(k); }), at: At = { x: 0, z: 0, yaw: 0, speed: 0, works: false, out: 0 };
+    const tools = new Map<string, { tool: Held; lag: number }>(), cast = new Cast(root, 'gardeners', (k) => { tools.delete(k); gardenersHere.delete(k); }), at: At = { x: 0, z: 0, yaw: 0, speed: 0, works: false, out: 0, sit: 0 }, laundry = new Laundry(root);
     /** what this turn has for each yard looked at: worked out once */
-    let turn = NaN, outings = new Map<Yard, Outing | null>(), near: { o: Outing; d: number }[] = [], since = 1;
+    let turn = NaN, outings = new Map<Yard, readonly Outing[]>(), washed = new Map<Yard, ReturnType<typeof washOut>>(), lines: Yard[] = [], near: { o: Outing; d: number }[] = [], since = 1;
 
     function look(t: number) {
         const n = Math.floor(t / TURN), px = me.position.x, pz = me.position.z;
-        if (n !== turn) { turn = n; outings = new Map(); }
-        near = [];
-        let when: { day: number; month: number; hour: number } | null = null, air: ReturnType<typeof weatherAt>;
+        if (n !== turn) { turn = n; outings = new Map(); washed = new Map(); }
+        near = []; lines = [];
+        const whens = new Map<number, { day: number; month: number; hour: number; air: ReturnType<typeof weatherAt> }>();
+        /** What turn `n` is like as it begins. */
+        const of = (n: number) => { let w = whens.get(n); if (!w) { const at = new Date(toSwedish(n * TURN)); whens.set(n, w = { day: dayOf(n * TURN), month: at.getUTCMonth() + 1, hour: at.getUTCHours(), air: weatherAt(n * TURN) }); } return w; };
         for (const yards of tileYards.values()) for (const y of yards) {
             const d = Math.hypot(y.door[0] - px, y.door[1] - pz);
             if (d > VIEW) continue;
             let o = outings.get(y);
             if (o === undefined) {
-                if (!when) { const at = new Date(toSwedish(n * TURN)); when = { day: dayOf(n * TURN), month: at.getUTCMonth() + 1, hour: at.getUTCHours() }; air = weatherAt(n * TURN); }
-                outings.set(y, o = outingAt(y, t, when, air!, ONLY));
+                const w = ONLY && ONLY !== 'wash' ? null : washOut(y, t, of, ONLY === 'wash'), one = w?.out ?? outingAt(y, t, of(n), of(n).air, ONLY), two = one && company(one);
+                washed.set(y, w);
+                outings.set(y, o = two ? [one, two] : one ? [one] : []);
             }
-            if (o && gardenerAt(o, t - o.start, at)) near.push({ o, d: d - (cast.here.has(o.key) ? 8 : 0) });
+            if (washed.get(y)) lines.push(y);
+            for (const one of o) if (gardenerAt(one, t - one.start, at)) near.push({ o: one, d: d - (cast.here.has(one.key) ? 8 : 0) });
         }
         near.sort((a, b) => a.d - b.d);
         near.length = Math.min(near.length, MOST);
@@ -68,11 +78,11 @@ export const Gardeners = component((ctx) => {
             // held up by a wave, and a little quicker after it
             has.lag = one.hello ? has.lag + dt * 1000 : Math.max(0, has.lag - dt * 120);
             if (!gardenerAt(o, t - o.start - has.lag, at)) { cast.drop(one); continue; }
-            const { x, z, yaw } = at, y = heightAt(x, z), speed = one.hello ? 0 : at.speed;
+            const { x, z, yaw } = at, deck = at.sit > 0 ? heightAt(...o.yard.table!.at) : null, ground = heightAt(x, z), y = ground === null || deck === null ? ground : ground + (deck + SEAT - SIT_TOP - ground) * at.sit, speed = one.hello ? 0 : at.speed;
             if (y === null) continue;
-            cast.stand(one, x, y, z, yaw, at.out, dt, { greets: true, speed, id: o.seed });
+            cast.stand(one, x, y, z, yaw, at.out, dt, { greets: at.sit === 0, speed, id: o.seed });
             has.tool.shadow = one.d < SHADOW;
-            one.a.update(dt, speed, one.hello ? 'wave' : speed > 0 ? 'walk' : 'still', 0);
+            one.a.update(dt, speed, one.hello ? 'wave' : at.sit > 0.4 ? 'sit' : speed > 0 ? 'walk' : 'still', 0);
             const clock = (t / 1000 + (o.seed % 100)) % 10_000;
             has.tool.update(dt, clock, at.works && !one.hello, one.a.bones, one.hello);
             let g = gardenersHere.get(o.key);
@@ -80,7 +90,13 @@ export const Gardeners = component((ctx) => {
             g.x = x; g.z = z; g.yaw = yaw; g.works = at.works && !one.hello; g.t = clock;
         }
         cast.end();
+        // (what hangs out in a shower has been taken in)
+        if (!state.off && environment.rain < 0.1) for (const y of lines) {
+            const w = washed.get(y), h = heightAt(...y.line!.at);
+            if (w && h !== null) laundry.push(y.id, y.line!, h, hanging(y.line!, w, t), environment.wind, performance.now() / 1000);
+        }
+        laundry.flush();
     });
-    ctx.onUnmounted(() => cast.dispose());
+    ctx.onUnmounted(() => { cast.dispose(); laundry.dispose(); });
     return () => <primitive object={root} />;
 });

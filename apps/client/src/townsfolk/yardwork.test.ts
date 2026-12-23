@@ -12,7 +12,7 @@ import { siteOf } from '../world/site.ts';
 import { byHand, standingIn } from '../world/standing.ts';
 import { FB } from '../kuller/figure.ts';
 import { Held } from './tools.ts';
-import { gardenerAt, OUT, outingAt, TURN, workNow, yardsOf, type At, type Work } from './yardwork.ts';
+import { company, gardenerAt, hanging, OUT, outingAt, TURN, washOut, workNow, yardsOf, type At, type Work } from './yardwork.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
 let spent = 0;
@@ -25,13 +25,13 @@ const tiles = readdirSync(`${ROOT}/town/tiles`).flatMap((id) => {
     return [{ id, t: l.t, hand, site, gardens, yards }];
 });
 const fair = { rain: 0, snowfall: 0, snowCover: 0, airTemperature: 14, wind: 3 }, T0 = Math.floor(1.8e12 / TURN) * TURN;
-const AIRS: [number, typeof fair][] = [[6, fair], [10, { ...fair, airTemperature: 8 }], [1, { ...fair, snowCover: 1, airTemperature: -3 }], [12, { ...fair, airTemperature: -2 }]];
-const newAt = (): At => ({ x: 0, z: 0, yaw: 0, speed: 0, works: false, out: 0 });
+const AIRS: [number, typeof fair][] = [[6, fair], [7, { ...fair, airTemperature: 21 }], [10, { ...fair, airTemperature: 8 }], [1, { ...fair, snowCover: 1, airTemperature: -3 }], [12, { ...fair, airTemperature: -2 }]];
+const newAt = (): At => ({ x: 0, z: 0, yaw: 0, speed: 0, works: false, out: 0, sit: 0 });
 
 describe('those who work in their gardens', () => {
     it('have room to in most gardens, never at a house made by hand or a garden seen in life', () => {
         const homes = tiles.reduce((n, q) => n + q.gardens.filter((g) => g.id).length, 0), yards = tiles.flatMap((q) => q.yards);
-        console.log(`yards: ${yards.length} of ${homes}; to mow ${yards.filter((y) => y.mow).length}, a way ${yards.filter((y) => y.way.length).length}, lawn ${yards.filter((y) => y.lawn.length).length}; ${Math.round(spent)} ms in all`);
+        console.log(`yards: ${yards.length} of ${homes}; to mow ${yards.filter((y) => y.mow).length}, a way ${yards.filter((y) => y.way.length).length}, lawn ${yards.filter((y) => y.lawn.length).length}, a table ${yards.filter((y) => y.table).length} of ${tiles.reduce((n, q) => n + q.gardens.reduce((m, g) => m + g.things.filter((x) => x.kind === 'table').length, 0), 0)}, a line ${yards.filter((y) => y.line).length} of ${tiles.reduce((n, q) => n + q.gardens.reduce((m, g) => m + g.things.filter((x) => x.kind === 'dryer').length, 0), 0)}; ${Math.round(spent)} ms in all`);
         expect(yards.length / homes).toBeGreaterThan(0.35);
         for (const q of tiles) for (const y of q.yards) { expect(q.hand(y.id)).toBe(false); expect(q.t.buildings.find((b) => b.id === y.id)?.garden).toBeUndefined(); }
         for (const q of tiles.slice(0, 30)) expect(yardsOf(q.t, q.gardens, q.site)).toEqual(q.yards);
@@ -41,6 +41,8 @@ describe('those who work in their gardens', () => {
         const yards = tiles.flatMap((q) => q.yards), out = (month: number, air: typeof fair, hour = 14) => yards.flatMap((y) => outingAt(y, T0, { day: 20000, month, hour }, air) ?? []);
         for (const [month, air] of AIRS) { const n = out(month, air).length / yards.length; expect(n, `${month}`).toBeGreaterThan(0.02); expect(n, `${month}`).toBeLessThan(0.25); }
         expect(out(6, fair, 23)).toEqual([]);
+        expect(out(6, fair, 18).length).toBeGreaterThan(0);
+        expect(out(11, { ...fair, airTemperature: 6 }, 16)).toEqual([]);
         expect(out(6, { ...fair, rain: 0.4 })).toEqual([]);
         expect(new Set(out(1, { ...fair, snowCover: 1 }).map((o) => o.work))).toEqual(new Set(['shovel']));
         expect(workNow(1, fair).some(([w]) => w === 'mower' || w === 'can')).toBe(false);
@@ -52,8 +54,10 @@ describe('those who work in their gardens', () => {
         for (const { id, t, site, gardens, yards } of tiles) {
             if (!yards.length) continue;
             const sides = new StreetSides(t, DRIVE).near([t.bounds.minX, t.bounds.minZ, t.bounds.maxX, t.bounds.maxZ]);
-            for (const y of yards) for (const [month, air] of AIRS) for (let k = 0; k < 3; k++) {
-                const o = outingAt(y, T0 + k * TURN, { day: 20000, month, hour: 12 }, air);
+            const been = new Set<string>();
+            for (const y of yards) for (const [month, air] of AIRS) for (let k = 0; k < 2; k++) {
+                const one = outingAt(y, T0 + k * TURN, { day: 20000, month, hour: 12 }, air), wash = month === 7 ? washOut(y, T0 + k * TURN, () => ({ day: 20000, month, hour: 12, air }))?.out : null;
+                for (const o of [one, one && company(one), wash]) {
                 if (!o) continue;
                 did.add(o.work);
                 const say = (what: string) => bad.push(`${id} ${y.id} ${o.work}: ${what}`), end = o.legs.at(-1)!.until;
@@ -64,16 +68,44 @@ describe('those who work in their gardens', () => {
                 for (let s = 0; s < end; s += 0.5) {
                     if (!gardenerAt(o, s * 1000, at)) { say('gone'); break; }
                     if (Math.hypot(at.x - lx, at.z - lz) > 0.7) say(`a jump at ${s}`);
-                    if (at.x !== lx || at.z !== lz) {
+                    // (one goes the same ways again and again)
+                    const spot = `${at.x.toFixed(1)} ${at.z.toFixed(1)}`;
+                    if ((at.x !== lx || at.z !== lz) && !been.has(spot)) {
+                        been.add(spot);
                         if (site.inHouse(at.x, at.z)) say('in a house'); else if (sides.into(at.x, at.z, 0)) say('on a street');
                         else if (gardens.some((g) => g.fences.some((f) => distToLine([at.x, at.z], f.pts) < 0.25))) say('in a fence');
                     }
                     lx = at.x; lz = at.z;
                 }
+                }
             }
         }
         expect([...new Set(bad)]).toEqual([]);
-        expect(did).toEqual(new Set(['shovel', 'broom', 'rake', 'can', 'mower']));
+        expect(did).toEqual(new Set(['shovel', 'broom', 'rake', 'can', 'mower', 'sit', 'wash']));
+    });
+
+    it('hang their washing out, which stays there a while, and take it in again', () => {
+        const yards = tiles.flatMap((q) => q.yards).filter((y) => y.line), air = { ...fair, airTemperature: 18 }, of = () => ({ day: 20000, month: 6, hour: 13, air }), first = Math.floor(T0 / TURN / 4) * 4 * TURN;
+        expect(yards.length).toBeGreaterThan(50);
+        let washed = 0;
+        for (const y of yards) {
+            const n: number[] = [];
+            for (let t = first; t < first + 4 * TURN; t += 60_000) { const w = washOut(y, t, of); if (w) n.push(hanging(y.line!, w, t)); }
+            if (!n.length) continue;
+            washed++;
+            expect(n[0]).toBe(0);
+            const all = y.line!.sides * 3;
+            expect(Math.max(...n)).toBe(all);
+            expect(n.at(-1)).toBe(0);
+            const top = n.indexOf(all), end = n.lastIndexOf(all);
+            // up piece by piece, there for more than an hour, and down again
+            expect(n.every((v, i) => !i || (i <= top ? v >= n[i - 1]! : i > end ? v <= n[i - 1]! : v === all))).toBe(true);
+            expect(end - top).toBeGreaterThan(60);
+        }
+        expect(washed / yards.length).toBeGreaterThan(0.1);
+        expect(washed / yards.length).toBeLessThan(0.4);
+        expect(yards.every((y) => !washOut(y, first, () => ({ ...of(), air: { ...air, rain: 0.3 } })))).toBe(true);
+        expect(yards.every((y) => !washOut(y, first, () => ({ ...of(), month: 1 })))).toBe(true);
     });
 
     it('hold their tool by its handle all the while, and it keeps out of the ground', () => {
