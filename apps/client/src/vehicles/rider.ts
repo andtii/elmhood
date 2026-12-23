@@ -5,6 +5,7 @@ import { wrapAngle } from '@elmhood/protocol';
 import type { PerspectiveCamera, Vector3 } from 'three';
 import { seatPress, seatUi } from '../seats/state.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
+import { beside, JustIn, type Other, type Place } from '../player/beside.ts';
 import { camPull, inside, toLocal, toWorld, type Cabin, type CabinFrame, type P3 } from './cabin.ts';
 
 /** What the player's tick turns the player by: to a yaw (`set`, NaN: no) and along with the vehicle (`add`). */
@@ -13,6 +14,8 @@ export type Turn = { set: number; add: number };
 export type SeatAction = '' | 'sit' | 'up';
 /** The vehicle as its rider needs it: where it is this tick, and which seats somebody has. */
 export type Ridden = { f: CabinFrame; taken: Set<number> };
+/** The floor one gets on to: its middle, where one can stand on it, and who else is there now (vehicles/others.ts). */
+export type Floor = { mid: Place; ok(p: Place): boolean; others(): readonly Other[] };
 
 const w = { x: 0, y: 0, z: 0 };
 
@@ -26,6 +29,18 @@ export class Rider {
     enter(b: PlayerBody, key: string, f: CabinFrame, at: P3) {
         this.put(b, f, at);
         this.key = key; this.seat = -1;
+    }
+
+    /** In through its door or gate, to `at` or beside whoever stands there. */
+    board(b: PlayerBody, key: string, f: CabinFrame, at: P3, floor: Floor) {
+        this.enter(b, key, f, { ...beside(at, floor.mid, floor.others(), floor.ok), y: at.y });
+        this.justIn.start();
+    }
+    private readonly justIn = new JustIn();
+    /** Standing in it, a tick: aside for somebody who got on in the same moment and was first. */
+    makeRoom(b: PlayerBody, f: CabinFrame, floor: Floor, walks: boolean, dt: number) {
+        const at = toLocal(f, b.curr.x, b.curr.y, b.curr.z, { x: 0, y: 0, z: 0 }), to = this.justIn.tick(dt, walks, at, floor.mid, floor.others, floor.ok);
+        if (to) this.put(b, f, { x: to.x, y: at.y, z: to.z });
     }
 
     sit(v: Ridden, seat: number, turn: Turn) {

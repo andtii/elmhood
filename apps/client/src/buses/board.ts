@@ -40,6 +40,13 @@ export function boardSpot(s: BusSpec, p: SeatPlan, i: number): P3 {
     return { x: p.wall - 0.55, y: p.floor, z: (a + b) / 2 };
 }
 
+/** Can one stand at (x, z), its frame: on the low floor behind the cab, not where a seat is? */
+export function standsIn(s: BusSpec, p: SeatPlan, { x, z }: { x: number; z: number }): boolean {
+    const [a, b] = s.doors[0]!;
+    return Math.abs(x) <= p.wall - 0.45 && z >= Math.min((a + b) / 2, a) && z <= Math.min(p.bench, p.rear) - 0.4
+        && !p.seats.some((q) => !q.fold && Math.abs(q.x - x) < 0.4 && z > q.z - 0.2 && z < q.z + 0.6);
+}
+
 /** Where one who gets off through door `i` stands (bus frame, on the road's level): out on the kerb. */
 export function alightSpot(s: BusSpec, i: number): P3 {
     const [a, b] = s.doors[i]!;

@@ -7,7 +7,8 @@ import { Color } from 'three';
 import { PlayerBody } from '../physics/playerBody.ts';
 import { Jumper, roomBehind } from './jumper.ts';
 import { allMats, layMats, matNear } from './mats.ts';
-import { APART, type Other } from './room.ts';
+import { APART } from './room.ts';
+import type { Other } from '../player/beside.ts';
 import { isBounce } from './tricks.ts';
 
 vi.mock('./sound.ts', () => ({ matSound() {}, upSound() {}, trickSound() {}, downSound() {} }));

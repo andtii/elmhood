@@ -4,6 +4,7 @@
 // sits where: the nearest seat, how one sits in it, where one stands up. Pure (walk.test.ts).
 import { wrapAngle } from '@elmhood/protocol';
 import type { Aboard } from '@elmhood/protocol';
+import { beside, type Place } from '../../player/beside.ts';
 import type { CarType } from '../models.ts';
 import { INSIDES } from './rooms.ts';
 import { floorAt, seatBox, yawOf, type Inside } from './plan.ts';
@@ -101,12 +102,14 @@ export function walk(cars: readonly Coach[], s: Spot, dx: number, dz: number, o:
     return { spot: { car, x, y: floorAt(p, x, z), z, yaw, seat: -1 }, out: null };
 }
 
-/** Through a door: where one stands just within it, looking in. */
-export function enter(cars: readonly Coach[], car: number, door: number, side: 1 | -1): Spot | null {
+/** Which way one makes room there: along the car, to its middle, not into the view of whoever looks in. */
+export const along = (at: Place): Place => ({ x: at.x > 0 ? at.x - 1 : at.x + 1, z: at.z });
+/** Through a door: where one stands just within it, looking in; beside the `others` who stand there. */
+export function enter(cars: readonly Coach[], car: number, door: number, side: 1 | -1, others: readonly Place[] = []): Spot | null {
     const p = insideOf(cars, car), d = p?.doors[door];
     if (!p || !d) return null;
-    const z = side * (p.half - BODY - 0.1);
-    return { car, x: d.x, y: floorAt(p, d.x, z), z, yaw: side > 0 ? -Math.PI / 2 : Math.PI / 2, seat: -1 };
+    const at = { x: d.x, z: side * (p.half - BODY - 0.1) }, { x, z } = beside(at, along(at), others, (q) => free(p, q));
+    return { car, x, y: floorAt(p, x, z), z, yaw: side > 0 ? -Math.PI / 2 : Math.PI / 2, seat: -1 };
 }
 
 /** The free seat nearest to somebody standing, within reach; -1: none. */

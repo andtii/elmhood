@@ -11,8 +11,9 @@ import { remotes } from '../net/net.ts';
 import { aboard, me } from '../state.ts';
 import { thinColliders } from '../world/ground/groundRay.ts';
 import { placeAboard, ridesAlong } from './along.ts';
-import { frameMatrix, inside, toLocal, type Cabin, type CabinFrame, type P3 } from './cabin.ts';
-import { Rider, rides, type Turn, type Vehicle } from './rider.ts';
+import { clearOf, frameMatrix, inside, toLocal, type Cabin, type CabinFrame, type P3 } from './cabin.ts';
+import { othersAboard } from './others.ts';
+import { Rider, rides, type Floor, type Turn, type Vehicle } from './rider.ts';
 import { offer, sayRide, sayTick, vehiclePress, type Action } from './ui.ts';
 
 /** `from`, `to`: two corners of a box (its frame, m). */
@@ -104,8 +105,11 @@ export class DeckRide<D extends Deck> {
     }
     drop(all: readonly D[]) { for (const d of all) { d.bodies?.dispose(); d.bodies = null; } }
 
-    /** `p` (its frame) on its floor, clear of its walls: put back against one that leans, a body has no floor under it, and would be put back there for ever. */
     private clear(p: P3): P3 { const { wall, floor, front, rear } = this.k.room, x = wall - 0.45; return { x: Math.max(-x, Math.min(x, p.x)), y: floor, z: Math.max(front + 0.4, Math.min(rear - 0.4, p.z)) }; }
+    private floor(d: D): Floor {
+        const { front, rear } = this.k.room;
+        return { mid: { x: 0, z: (front + rear) / 2 }, ok: ({ x, z }) => { const c = clearOf(this.k.room, { x, y: 0, z }); return c.x === x && c.z === z; }, others: () => othersAboard(d.f, this.k.room) };
+    }
     /** Out of it under way. */
     private leap(b: PlayerBody, d: D) { this.k.jump!.out(b, d); sayRide('', 0); offer(this.k.icon, '', false); }
 
@@ -139,7 +143,7 @@ export class DeckRide<D extends Deck> {
         // device so slow that it jumps at every picture) it has gone on: its floor takes along whoever stands on it (b.step,
         // after this), anybody else in it is put back where they stood
         const mine = can && rider.seat < 0 ? this.of(rider.key) : undefined, jumped = !!mine?.bodies && clock.snapped;
-        if (mine?.bodies && (jumped || (!d && !k.gateOpen(mine)))) { d = mine; if (!jumped || !mine.bodies.carries(b)) rider.enter(b, mine.key, mine.f, this.clear(this.last)); }
+        if (mine?.bodies && (jumped || (!d && !k.gateOpen(mine)))) { d = mine; if (!jumped || !mine.bodies.carries(b)) rider.enter(b, mine.key, mine.f, clearOf(k.room, this.last)); }
         sayTick(dt);
         if (rider.key && d?.key !== rider.key) {
             const old = this.of(rider.key);
@@ -155,7 +159,8 @@ export class DeckRide<D extends Deck> {
             if (jumped) Object.assign(l, this.last); else Object.assign(this.last, toLocal(d.f, feet.x, feet.y, feet.z, l));
             // the gate shuts on nobody: whoever stands in it is inside (leaning on it when it is shut, one's middle is 0.3 m from it)
             const { wall } = k.room;
-            if (rider.seat < 0 && !jumped && !k.gateOpen(d) && l.x * k.side > wall - 0.2) rider.enter(b, d.key, d.f, this.clear(l));
+            if (rider.seat < 0 && !jumped && !k.gateOpen(d) && l.x * k.side > wall - 0.2) rider.enter(b, d.key, d.f, clearOf(k.room, l));
+            if (rider.seat < 0 && !jumped) rider.makeRoom(b, d.f, this.floor(d), walk !== 0, dt);
             if (d.f.standing) main = 'off';
             else if (k.jump?.open(d)) {
                 if (vehiclePress.main) { this.letGo(); this.leap(b, d); return false; }
@@ -174,7 +179,7 @@ export class DeckRide<D extends Deck> {
             no = full(q);
             if (no) break;
             main = 'on';
-            if (vehiclePress.main) { rider.enter(b, q.key, q.f, k.on); this.stood = true; turn.set = q.f.yaw + k.side * (Math.PI / 2); main = ''; }
+            if (vehiclePress.main) { rider.board(b, q.key, q.f, k.on, this.floor(q)); this.stood = true; turn.set = q.f.yaw + k.side * (Math.PI / 2); main = ''; }
             break;
         }
         if (!main && !this.on) { const w = no || waits(); if (w) sayRide(w, 0.8); }
