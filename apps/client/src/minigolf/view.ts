@@ -255,7 +255,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             // (one who comes to the table in the midst of a putt sees it as that putt met it)
             if (dressed && (state === -1 || (!rolling && (mini.ready || state < 0))) && state !== s) { state = s; dressed.lie(s); }
             if (rolling) state = -2;
-            dressed?.update({ t: elapsed, x, y, z, hidden: !visible }, rolling ? elapsed : -1, t, dt);
+            dressed?.update({ t: elapsed, x, y, z, air, hidden: !visible }, rolling ? elapsed : -1, t, dt);
             for (const view of pieces.views) view.update(t);
             if (lights) lights.material.emissiveIntensity = reduced.matches ? 0.8 : 1 + 0.68 * Math.sin(t * 4);
             const ready = mini.ready;
