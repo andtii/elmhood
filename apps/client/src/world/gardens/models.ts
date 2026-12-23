@@ -6,7 +6,7 @@ import { LEAVES } from '../nature/barrierGeo.ts';
 import { Blades } from '../nature/blades.ts';
 import { rng } from '../nature/rand.ts';
 import { bedLook, type BedLook } from '../nature/lawnPlan.ts';
-import type { ThingKind } from './plan.ts';
+import type { Thing, ThingKind } from './plan.ts';
 
 const WHITE = hex('#e9e7e0'), WOOD = hex('#94683f'), GREY = hex('#8d8f90'), DARK = hex('#2b2d2f'), EARTH = hex('#4b3626');
 const STEEL = hex('#a9adb0'), GLASS = hex('#b9d3cf'), ROOF = hex('#3a3b3d'), LEAF = hex('#4d7a35');
@@ -333,6 +333,18 @@ export const SOLID: Partial<Record<ThingKind, readonly [number, number, number]>
     shed: [1.5, 2.6, 1.1], playhouse: [0.8, 1.6, 0.6], trampoline: [1.3, 0.75, 1.3], table: [0.75, 0.77, 0.45], greenhouse: [1.25, 2, 0.95],
     woodpile: [1.1, 1.1, 0.3], bins: [0.6, 1, 0.3], mailbox: [0.15, 1.25, 0.12], mailboxes: [1.2, 1.25, 0.15], car: [0.88, 1.4, 2.1], beds: [1, 0.36, 1.05], flagpole: [0.12, 8, 0.12],
 };
+
+/** What covers the grass it stands on: half its width and half its depth. */
+const COVERS: Partial<Record<ThingKind, readonly [number, number]>> = {
+    shed: [1.5, 1.1], playhouse: [0.8, 0.9], greenhouse: [1.25, 0.95], woodpile: [1.2, 0.3], beds: [1, 1.05], bins: [0.6, 0.3], table: [1.6, 1.3], sandbox: [0.83, 0.83], flowers: [0.7, 0.26], car: [0.88, 2.1],
+};
+/** The ground under a garden's things and decks, as strips: no lawn grows through them (nature/lawnPlan.ts). */
+export const covered = (gardens: readonly { things: readonly Thing[]; decks?: readonly { a: [number, number]; b: [number, number]; w: number }[] }[]) => gardens.flatMap((g) => [...(g.decks ?? []), ...g.things.flatMap((x) => {
+    const half = COVERS[x.kind];
+    if (!half) return [];
+    const c = Math.cos(x.yaw) * half[0] * x.s, n = Math.sin(x.yaw) * half[0] * x.s;
+    return [{ a: [x.x - c, x.z + n] as [number, number], b: [x.x + c, x.z - n] as [number, number], w: 2 * half[1] * x.s }];
+})]);
 
 /** A thing's middle and its corners, as big as what one bumps into; a small one's middle alone. */
 export function cornersOf(x: { kind: ThingKind; x: number; z: number; yaw: number }): [number, number][] {

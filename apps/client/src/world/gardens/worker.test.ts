@@ -1,6 +1,9 @@
 // The gardens are made in the tile worker with their plan (tileWork.ts): the page only puts the
 // meshes together (drawGardens), as it does the ground and the buildings.
 import { describe, expect, it, vi } from 'vitest';
+import { covered } from './models.ts';
+import { LAWN_EACH, LAWN_PATCH } from '../nature/lawnPlan.ts';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { environment } from '../../sky/environment.ts';
 import { dayOfYear } from '../../sky/season.ts';
 import { readFileSync } from 'node:fs';
@@ -45,6 +48,19 @@ describe('the gardens', () => {
         here.dispose(); drawn.dispose();
     });
 });
+
+it('no lawn grows up through a deck, a shed or another thing that covers its ground', () => {
+    let checked = 0, was = 0;
+    const into: string[] = [];
+    for (const id of ['+2_+1', '-4_-2', '+3_+0']) {
+        const { lawn, gardens } = workTile({ tile: tile(id), hand: [], shops: [], gardens: true }), ground = covered(gardens);
+        was += ground.length;
+        for (let i = 0; i < lawn.length; i += LAWN_EACH) for (const { a, b, w } of ground) if (Math.hypot(lawn[i]! - a[0], lawn[i + 1]! - a[1]) < 8) { checked++; if (segDist(lawn[i]!, lawn[i + 1]!, a, b) < w / 2 + LAWN_PATCH * lawn[i + 3]! * 0.6) into.push(`${id} ${a}`); }
+    }
+    expect(into).toEqual([]);
+    expect(was).toBeGreaterThan(100);
+    expect(checked).toBeGreaterThan(500);
+}, 60_000);
 
 describe('the thujas', () => {
     const t = tile('+1_-3'), made = workTile({ tile: t, hand: [], shops: [], gardens: true }).garden!;

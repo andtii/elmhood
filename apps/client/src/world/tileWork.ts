@@ -8,6 +8,7 @@ import { digOut, drawWalls } from './ground/cellarDrive.ts';
 import type { Sunk } from '../../../../packages/protocol/src/sunk.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
+import { covered } from './gardens/models.ts';
 import type { Edges } from './gardens/overEdges.ts';
 import { binsOf, type Bins } from '../places/routine.ts';
 import { inTheWay, looseProps } from '../physics/props/outOfTheWay.ts';
@@ -171,7 +172,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, d
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
         ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
-        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), shops), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, gardens.flatMap((q) => q.strips))), yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
+        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), shops), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: [...under, ...over], groundPieces: under.length,
         mass: block.triangles ? block.trimesh() : null,
