@@ -17,11 +17,15 @@ export const leafColour = (r: () => number) => hsl(0.22 + r() * 0.05, 0.3, 0.7 +
 export const LEAVES = 1.5;
 const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
 
+/** What a piece of timber says in its uvs, for the material that draws its grain (materials.ts `WOOD`): u from here on, in metres across it; v in metres
+ *  along it, from a number of its own on (`TIMBERS` of them, so far apart), so that no two next to each other are the same. */
+export const WOOD_U = 1, TIMBERS = 64, TIMBER = 8;
+
 /**
  * Oriented box along a -> b with half width hw; bottom at ya0/yb0, top at ya1/yb1 (so it
  * follows the slope). Appends render faces to `g` (if given) and collision triangles to `col`.
  */
-export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' = NO_UV, cTop?: Color, /** of the faces below, those drawn (all) */ shown?: readonly number[]) {
+export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' | { /** timber: which piece it is, and whether it stands (a post) or lies along a -> b */ wood: number; up?: boolean } = NO_UV, cTop?: Color, /** of the faces below, those drawn (all) */ shown?: readonly number[]) {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
     const nx = (-dz / L) * hw, nz = (dx / L) * hw;
     // corners: 0..3 bottom (a-, a+, b+, b-), 4..7 top
@@ -32,7 +36,7 @@ export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a:
     // faces as corner quads, wound counter-clockwise from outside: top, bottom, the two sides, the ends at a and at b
     const F: [number, number, number, number][] = [[4, 5, 6, 7], [0, 3, 2, 1], [0, 4, 7, 3], [1, 2, 6, 5], [0, 1, 5, 4], [3, 7, 6, 2]];
     if (g) {
-        const [u0, v0, u1, v1] = uv === 'world' ? NO_UV : uv;
+        const [u0, v0, u1, v1] = Array.isArray(uv) ? uv : NO_UV, wood = typeof uv === 'object' && 'wood' in uv ? uv : null;
         const uvs: [number, number][] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
         const e1 = new Vector3(), e2 = new Vector3(), n = new Vector3();
         for (const f of shown ? shown.map((i) => F[i]) : F) {
@@ -47,6 +51,12 @@ export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a:
                 if (uv === 'world') { // world-scaled, so the repeat-wrapped texture runs on across pieces
                     if (Math.abs(n.y) > 0.5) { u = q[0] / LEAVES; v = q[2] / LEAVES; }
                     else { u = (q[0] * -n.z + q[2] * n.x) / LEAVES; v = q[1] / LEAVES; }
+                }
+                if (wood) {
+                    // across it: over its width on what lies flat, else over its height, or a post's side; along it: its length
+                    const far = ci % 4 > 1 ? L : 0, side = ci % 4 === 1 || ci % 4 === 2 ? hw * 2 : 0, up = ci > 3 ? ya1 - ya0 : 0, flat = Math.abs(n.y) > 0.5;
+                    const across = wood.up ? (Math.abs(n.x * dx + n.z * dz) > 0.5 * L ? side : far) : flat ? side : up;
+                    u = WOOD_U + across; v = (wood.wood % TIMBERS) * TIMBER + (wood.up ? (flat ? side : up) : far);
                 }
                 g.vert(q, n, u, v, cTop && ci >= 4 ? cTop : c);
             });
@@ -95,15 +105,19 @@ export const NET_U = -BARS_U, NET_GAP = 0.075;
 
 /** And one of wooden pickets: u from here on; so far from one to the next (m), and this share of it the picket. */
 export const PICKETS_U = 20, PICKETS_GAP = 0.13, PICKET = 0.62;
+/** And one of boards edge to edge: u from here on; each so wide (m). */
+export const BOARDS_U = 200, BOARD = 0.14;
+/** Which picket or board a piece of fence begins with (they differ in tone by their number), from where it is. */
+const firstOf = (a: XZ, n: number) => Math.abs(Math.round(a[0] * 7.3 + a[1] * 11.9)) % n;
 /** A wooden fence higher than this (m) keeps people from looking in: of boards edge to edge, as one that is said to be. */
 const CLOSED = 1.4;
 
-/** Wooden pickets from a to b, `lo` to `hi` over the ground: a pane on either side of the rails, each seen from its own side only. */
-function picketPanes(g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: number, hi: number, c: Color) {
-    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, end = Math.max(1, Math.round(L / PICKETS_GAP)) * PICKETS_GAP;
+/** Wooden pickets from a to b, `lo` to `hi` over the ground, or boards edge to edge: a pane on either side of the rails, each seen from its own side only. */
+function woodPanes(boards: boolean, g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: number, hi: number, c: Color) {
+    const gap = boards ? BOARD : PICKETS_GAP, dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, from = (boards ? BOARDS_U : PICKETS_U) + firstOf(a, 1000) * gap, end = Math.max(1, Math.round(L / gap)) * gap, out = boards ? 0.012 : 0.03;
     for (const s of [1, -1]) {
-        const k = g.count, n = new Vector3((-dz / L) * s, 0, (dx / L) * s), ox = n.x * 0.03, oz = n.z * 0.03;
-        for (const [p, y, u, v] of [[a, ya, 0, lo], [b, yb, end, lo], [b, yb, end, hi], [a, ya, 0, hi]] as const) g.vert([p[0] + ox, y + v, p[1] + oz], n, PICKETS_U + u, v, c);
+        const k = g.count, n = new Vector3((-dz / L) * s, 0, (dx / L) * s), ox = n.x * out, oz = n.z * out;
+        for (const [p, y, u, v] of [[a, ya, 0, lo], [b, yb, end, lo], [b, yb, end, hi], [a, ya, 0, hi]] as const) g.vert([p[0] + ox, y + v, p[1] + oz], n, from + u, v, c);
         g.idx.push(...(s > 0 ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
     }
 }
@@ -178,7 +192,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             const metal = b.material === 'metal' || /chain|metal|mesh|railing|bars/.test(b.type ?? '');
             // painted white, falu red, or bare wood gone grey-brown
             const wood = b.colour ? paint(hex(b.colour)) : metal ? hsl(0.55, 0.05, 0.42) : r() < 0.35 ? hsl(0.1, 0.08, 0.86) : paint(r() < 0.5 ? picked(0.02, 0.5, 0.31) : picked(0.08, 0.16, 0.45));
-            if (b.gate) { const p = b.pts[0], y = H(p); obox(rest, null, [p[0] - 0.045, p[1]], [p[0] + 0.045, p[1]], y - 0.2, y - 0.2, y + h + 0.1, y + h + 0.1, 0.045, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
+            if (b.gate) { const p = b.pts[0], y = H(p); obox(rest, null, [p[0] - 0.045, p[1]], [p[0] + 0.045, p[1]], y - 0.2, y - 0.2, y + h + 0.1, y + h + 0.1, 0.045, wood, metal ? NO_UV : { wood: firstOf(p, TIMBERS), up: true }, undefined, [0, 2, 3, 4, 5]); }
             // (what it stands on: its own height is what is left over it)
             const foot = b.on ? b.on.wall + 0.03 : 0, net = b.type === 'net', iron = net || b.type === 'iron', stone = b.pillars && hex(b.pillars);
             if (b.on) wall(b.pts, b.on.wall, 0.11, hex(b.on.colour ?? '#a3a19a'), false);
@@ -193,16 +207,18 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
                 continue;
             }
             const ps = posts(b.pts, metal ? 2.5 : 2);
-            for (const p of ps) { const y = H(p) + foot; obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h - foot, y + h - foot, 0.05, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
+            for (const p of ps) { const y = H(p) + foot; obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h - foot, y + h - foot, 0.05, wood, metal ? NO_UV : { wood: firstOf(p, TIMBERS), up: true }, undefined, [0, 2, 3, 4, 5]); }
             const own = h - foot;
             const open = b.type === 'rails', rails = metal ? [0.15, 0.55, 0.97] : open ? [0.42, 0.88] : [0.3, 0.8], thick = open ? 0.06 : 0.04;
             for (const [a, c] of pieces(b.pts, 3)) {
                 const ya = H(a) + foot, yc = H(c) + foot;
-                for (const f of rails) obox(rest, null, a, c, ya + own * f - thick, yc + own * f - thick, ya + own * f + thick, yc + own * f + thick, metal ? 0.015 : 0.025, wood, NO_UV, undefined, [0, 1, 2, 3]); // (its ends are in the posts, or against the next one's)
+                for (const f of rails) obox(rest, null, a, c, ya + own * f - thick, yc + own * f - thick, ya + own * f + thick, yc + own * f + thick, metal ? 0.015 : 0.025, wood, metal ? NO_UV : { wood: firstOf(a, TIMBERS) + Math.round(f * 10) }, undefined, [0, 1, 2, 3]); // (its ends are in the posts, or against the next one's)
                 if (metal || open) continue;
-                if (b.type !== 'boards' && h <= CLOSED) picketPanes(rest, a, c, ya, yc, 0.08, own * 0.96, wood.clone().multiplyScalar(0.92));
+                if (b.type !== 'boards' && h <= CLOSED) woodPanes(false, rest, a, c, ya, yc, 0.08, own * 0.96, wood.clone().multiplyScalar(0.92));
                 else { // boards edge to edge
-                    obox(rest, null, a, c, ya + 0.08, yc + 0.08, ya + own * 0.9, yc + own * 0.9, 0.012, wood.clone().multiplyScalar(0.92), NO_UV, undefined, [0, 1, 2, 3]);
+                    const col = wood.clone().multiplyScalar(0.92);
+                    woodPanes(true, rest, a, c, ya, yc, 0.08, own * 0.9, col);
+                    obox(rest, null, a, c, ya + 0.08, yc + 0.08, ya + own * 0.9, yc + own * 0.9, 0.012, col, NO_UV, undefined, [0, 1]);
                 }
             }
             if (!b.gate) for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, 0.08);

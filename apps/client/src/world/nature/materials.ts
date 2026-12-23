@@ -9,7 +9,7 @@ import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, S
 import { plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
-import { BARS_GAP, BARS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U } from './barrierGeo.ts';
+import { BARS_GAP, BARS_U, BOARD, BOARDS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U, WOOD_U } from './barrierGeo.ts';
 
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
@@ -66,7 +66,7 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
+    m.customProgramCacheKey = () => `veg4:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
     return m;
 }
 
@@ -128,11 +128,21 @@ function barsOnly(s: WebGLProgramParametersWithUniforms) {
         // how much of the way from 0 to x is gaps between pickets
         float gapsTo( float x ) {
             return ( floor( x + 0.5 ) + clamp( ( fract( x + 0.5 ) - 0.5 ) / ${(1 - PICKET).toFixed(2)}, -0.5, 0.5 ) ) * ${(1 - PICKET).toFixed(2)};
+        }
+        // the grain of wood: fine streaks along it (q: metres across and along), as far as a streak is wider than a pixel (px)
+        float cellOf( vec2 c ) { vec3 p = fract( c.xyx * 0.1031 ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+        float grainOf( vec2 q, float px ) {
+            float near = 1.0 - smoothstep( 0.4, 1.2, px / 0.011 );
+            if ( near <= 0.0 ) return 1.0;
+            vec2 g = vec2( q.x / 0.011, q.y / 0.32 ), c = floor( g ), f = g - c;
+            f.y = f.y * f.y * ( 3.0 - 2.0 * f.y );
+            float n = mix( mix( cellOf( c ), cellOf( c + vec2( 1.0, 0.0 ) ), f.x ), mix( cellOf( c + vec2( 0.0, 1.0 ) ), cellOf( c + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+            return 1.0 + near * 0.3 * ( n - 0.55 );
         }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         // (a wooden fence's pickets, wider than the gaps between them. A gap is open only while it is a good two pixels wide: narrower ones would be hit in
         // one picture and missed in the next, and blink. From there on what is seen through it is a darker tone, by how much of the pixel the gap takes)
-        bool pickets = vBars.x > ${(PICKETS_U - 0.5).toFixed(1)};
+        bool boards = vBars.x > ${(BOARDS_U - 0.5).toFixed(1)}, pickets = !boards && vBars.x > ${(PICKETS_U - 0.5).toFixed(1)};
         float picketAt = ( vBars.x - ${PICKETS_U.toFixed(1)} ) / ${PICKETS_GAP.toFixed(3)}, picketW = max( fwidth( picketAt ), 1e-4 );
         if ( pickets ) {
             if ( picketW < ${((1 - PICKET) / 2).toFixed(3)} && abs( fract( picketAt ) - 0.5 ) > ${(PICKET / 2).toFixed(3)} ) discard;
@@ -146,7 +156,18 @@ function barsOnly(s: WebGLProgramParametersWithUniforms) {
         // (a net's wires go up both ways)
         vec2 barsAt = vBars.x > 0.0 ? vec2( ( vBars.x - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)} ) : vec2( vBars.x + vBars.y, vBars.x - vBars.y ) / ${NET_GAP.toFixed(3)};
         vec2 barsW = max( fwidth( barsAt ), vec2( 1e-4 ) );
-        if ( !pickets && abs( vBars.x ) > ${(BARS_U - 0.5).toFixed(1)} && !( vBars.x > 0.0 ? onBar( barsAt.x, barsW.x, 0.14, 1e3 ) : onBar( barsAt.x, barsW.x, 0.05, 2.0 ) || onBar( barsAt.y, barsW.y, 0.05, 2.0 ) ) ) discard;`);
+        if ( !pickets && !boards && abs( vBars.x ) > ${(BARS_U - 0.5).toFixed(1)} && !( vBars.x > 0.0 ? onBar( barsAt.x, barsW.x, 0.14, 1e3 ) : onBar( barsAt.x, barsW.x, 0.05, 2.0 ) || onBar( barsAt.y, barsW.y, 0.05, 2.0 ) ) ) discard;
+        // wood: each board and picket a little lighter or darker than the next, damp and dark at its foot, a joint between boards, and the grain near by
+        float woodPx = fwidth( vBars.x ), boardAt = ( vBars.x - ${BOARDS_U.toFixed(1)} ) / ${BOARD.toFixed(3)};
+        if ( pickets || boards ) {
+            float at = boards ? boardAt : picketAt, wide = woodPx / ( boards ? ${BOARD.toFixed(3)} : ${PICKETS_GAP.toFixed(3)} ), one = cellOf( vec2( floor( at ), 7.0 ) );
+            float tone = 1.0 + 0.26 * ( one - 0.5 ) * ( 1.0 - smoothstep( 0.35, 0.9, wide ) );
+            tone *= grainOf( vec2( vBars.x, vBars.y + 9.0 * one ), woodPx ) * mix( 0.78, 1.0, smoothstep( 0.05, 0.4, vBars.y ) );
+            // (a joint as wide as it is, or a pixel and paler; far off a tone of its own)
+            if ( boards ) tone *= 1.0 - 0.6 * mix( clamp( ( 0.035 - 0.5 + abs( fract( at ) - 0.5 ) ) / max( wide, 1e-4 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 0.07 / max( wide, 1e-4 ) ), 0.07, smoothstep( 0.35, 0.9, wide ) );
+            diffuseColor.rgb *= tone;
+        } else if ( vBars.x > ${(WOOD_U - 0.5).toFixed(1)} && vBars.x < ${(BARS_U - 0.5).toFixed(1)} )
+            diffuseColor.rgb *= grainOf( vBars, woodPx ) * ( 0.93 + 0.14 * cellOf( vec2( floor( vBars.y / 8.0 ), 3.0 ) ) );`);
 }
 
 /** Plain vertex-coloured material for man-made things (lamps, signs, benches, fences): cut away round the player. */
