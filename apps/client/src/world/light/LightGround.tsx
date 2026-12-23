@@ -5,7 +5,7 @@
 // (stream/plan.ts), each cell made in the light worker; the far layer hides under them (MidLayer.tsx).
 import { bedOf } from '../ground/trianglesAt.ts';
 import { drawInView, inParts } from '../inView.ts';
-import { exposedGround, groundGrid } from './groundGrid.ts';
+import { groundGrid } from './groundGrid.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
@@ -29,7 +29,8 @@ import { siteBuilds } from './siteBuild.ts';
 import { cellCorner, cellHeight, YOUNG, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
-import { levelBrookNormals } from '../water/streams.ts';
+import { asSeen } from '../asSeen.ts';
+import { BROOK_REACH, levelBrookNormals, nearWater } from '../water/streams.ts';
 import { waterQuads } from '../water/lake.ts';
 import { tickWater, setLakeRoom, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
@@ -91,7 +92,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             geo.setAttribute('normal', new BufferAttribute(normals, 3));
             geo.setAttribute('uv', new BufferAttribute(uv, 2));
             geo.setAttribute('aShore', new BufferAttribute(shore, 2));
-            geo.setIndex(new BufferAttribute(exposedGround(grid), 1));
+            geo.setIndex(new BufferAttribute(cell.cut ? index.slice() : index, 1));
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
@@ -114,12 +115,21 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             if (wq.index.length) {
                 const wg = new BufferGeometry();
                 wg.setAttribute('position', new BufferAttribute(wq.position, 3));
-                wg.setIndex(new BufferAttribute(wq.index, 1));
+                const drawn = cell.streams ? wq.index.slice() : wq.index;
+                wg.setIndex(new BufferAttribute(drawn, 1));
                 wg.computeVertexNormals();
                 if (cell.streams) levelBrookNormals(wg, cell.streams);
                 wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
-                const wm = new Mesh(cell.streams ? inParts(wg) : wg, waterMaterial());
-                if (cell.streams) drawInView(wm);
+                const wm = new Mesh(wg, waterMaterial());
+                if (cell.streams) {
+                    const lakes = wq.index.length - cell.streams.index.length;
+                    parts.push({ dispose: asSeen(box, BROOK_REACH, (x, z) => {
+                        const count = nearWater(wq.position, wq.index, lakes, x, z, drawn);
+                        wm.visible = count > 0;
+                        wg.setDrawRange(0, count);
+                        if (count > lakes) wg.index!.needsUpdate = true;
+                    }) });
+                }
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
             }
