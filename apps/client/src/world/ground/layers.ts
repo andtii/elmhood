@@ -20,18 +20,25 @@ const area = (p: Poly): number => {
     return Math.abs(s) / 2;
 };
 
-/** p without what lies under c; p itself where they don't meet, or where c is more than `clear` above it all over. */
-function without(p: Poly, c: Cutter, clear: number): Poly[] {
+/** p without what lies under c; null where they don't meet, or where c is more than `clear` above it all over. */
+function without(p: Poly, c: Cutter, clear: number): Poly[] | null {
+    // most of c's lie beside p: all of p on the outer side of one of its edges. Then nothing is cut
+    for (let i = 0; i < 3; i++) {
+        const a = c.p[i]!, b = c.p[i < 2 ? i + 1 : 0]!, dx = b[0] - a[0], dz = b[1] - a[1];
+        let k = 0;
+        while (k < p.length && dx * (p[k]![2]! - a[1]) - dz * (p[k]![0]! - a[0]) <= 0) k++;
+        if (k === p.length) return null;
+    }
     let rest = p;
     const out: Poly[] = [];
     for (let i = 0; i < 3; i++) {
         const a = c.p[i]!, b = c.p[(i + 1) % 3]!, off = side(rest, a, b, -1);
         if (off.length > 2 && area(off) > CRUMB) out.push(off);
         rest = side(rest, a, b, 1);
-        if (rest.length < 3 || area(rest) < CRUMB) return [p];
+        if (rest.length < 3 || area(rest) < CRUMB) return null;
     }
     const [ka, kb, kc] = c.plane;
-    if (rest.every((q) => ka * q[0]! + kb * q[2]! + kc - q[1]! > clear)) return [p];
+    if (rest.every((q) => ka * q[0]! + kb * q[2]! + kc - q[1]! > clear)) return null;
     return out;
 }
 
@@ -39,18 +46,20 @@ const holds = (c: Cutter, x: number, z: number) => c.p.every((a, i) => { const b
 
 /** The surfaces that show so far, the uppermost first: `lay` puts another under them. */
 export class Layers {
-    private readonly cells = new Map<string, Cutter[]>();
+    /** by cell: a number for each, as text for so many takes more memory than all that is cut */
+    private readonly cells = new Map<number, Cutter[]>();
 
     /** The triangles of `b` that lie (not a kerb's side) are in the way of what is laid from now on. */
     over(b: SurfaceBuilder): void {
         for (let i = 0; i < b.idx.length; i += 3) {
-            const [a, d, e] = [0, 1, 2].map((k) => { const v = b.idx[i + k]! * 3; return [b.pos[v]!, b.pos[v + 1]!, b.pos[v + 2]!] as const; }) as [Readonly<[number, number, number]>, Readonly<[number, number, number]>, Readonly<[number, number, number]>];
-            const ux = d[0] - a[0], uz = d[2] - a[2], vx = e[0] - a[0], vz = e[2] - a[2], k = ux * vz - uz * vx;
+            const a = b.idx[i]! * 3, d = b.idx[i + 1]! * 3, e = b.idx[i + 2]! * 3, { pos } = b;
+            const ax = pos[a]!, ay = pos[a + 1]!, az = pos[a + 2]!, dx = pos[d]!, dz = pos[d + 2]!, ex = pos[e]!, ez = pos[e + 2]!;
+            const ux = dx - ax, uz = dz - az, vx = ex - ax, vz = ez - az, k = ux * vz - uz * vx;
             if (Math.abs(k) < 1e-4) continue;
-            const ka = ((d[1] - a[1]) * vz - (e[1] - a[1]) * uz) / k, kb = ((e[1] - a[1]) * ux - (d[1] - a[1]) * vx) / k;
+            const uy = pos[d + 1]! - ay, vy = pos[e + 1]! - ay, ka = (uy * vz - vy * uz) / k, kb = (vy * ux - uy * vx) / k;
             if (Math.hypot(ka, kb) > 1) continue;
-            const c: Cutter = { p: (k > 0 ? [a, d, e] : [a, e, d]).map((q) => [q[0], q[2]]), plane: [ka, kb, a[1] - ka * a[0] - kb * a[2]] };
-            this.eachCell(c.p.map((q) => q[0]), c.p.map((q) => q[1]), (key) => { (this.cells.get(key) ?? this.cells.set(key, []).get(key)!).push(c); });
+            const c: Cutter = { p: k > 0 ? [[ax, az], [dx, dz], [ex, ez]] : [[ax, az], [ex, ez], [dx, dz]], plane: [ka, kb, ay - ka * ax - kb * az] };
+            this.eachCell([ax, dx, ex], [az, dz, ez], (key) => { (this.cells.get(key) ?? this.cells.set(key, []).get(key)!).push(c); });
         }
     }
 
@@ -70,7 +79,13 @@ export class Layers {
             const hits = new Set<Cutter>();
             this.eachCell(p.map((q) => q[0]!), p.map((q) => q[2]!), (key) => { for (const c of this.cells.get(key) ?? []) hits.add(c); });
             let parts: Poly[] = [p];
-            for (const c of hits) parts = parts.flatMap((q) => without(q, c, clear));
+            for (const c of hits) for (let k = 0; k < parts.length; k++) {
+                const cut = without(parts[k]!, c, clear);
+                if (!cut) continue;
+                if (parts.length === 1) { parts = cut; break; }
+                parts.splice(k, 1, ...cut);
+                k += cut.length - 1;
+            }
             if (parts.length === 1 && parts[0] === p) { to.tri(copy(vs[0]!), copy(vs[1]!), copy(vs[2]!)); continue; }
             for (const q of parts) {
                 const ids = q.map((pt) => {
@@ -111,8 +126,8 @@ export class Layers {
         return to.v(pt[0]!, pt[1]!, pt[2]!, pt[3]!, pt[4]!, pt[5]!, { r: b.col[v * 3]!, g: b.col[v * 3 + 1]!, b: b.col[v * 3 + 2]! }, pt[0]!, pt[2]!, b.srf[v * 3]!, b.srf[v * 3 + 1]!, b.srf[v * 3 + 2]!);
     }
 
-    private eachCell(xs: number[], zs: number[], f: (key: string) => void): void {
+    private eachCell(xs: number[], zs: number[], f: (key: number) => void): void {
         const x1 = Math.floor(Math.max(...xs) / CELL), z0 = Math.floor(Math.min(...zs) / CELL), z1 = Math.floor(Math.max(...zs) / CELL);
-        for (let x = Math.floor(Math.min(...xs) / CELL); x <= x1; x++) for (let z = z0; z <= z1; z++) f(`${x} ${z}`);
+        for (let x = Math.floor(Math.min(...xs) / CELL); x <= x1; x++) for (let z = z0; z <= z1; z++) f(x * 0x100000 + z);
     }
 }

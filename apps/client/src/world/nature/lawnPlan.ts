@@ -31,7 +31,11 @@ export function lawnMask(t: Land, homes: Homes, laid: { position: ArrayLike<numb
         if (a.holes?.length) { const out = new Uint8Array(size); for (const h of a.holes) fillRing(g, out, h); for (let k = from; k < to; k++) if (out[k]) one[k] = 0; }
         for (let k = from; k < to; k++) if (one[k]) { lawn[k] = is; kept[k] = a.mown ? 1 : 0; }
     }
-    if (laid) for (let i = 0; i < laid.index.length; i += 3) fillRing(g, hard, [0, 1, 2].map((q) => { const v = laid.index[i + q]! * 3; return [laid.position[v]!, laid.position[v + 2]!] as const; }));
+    const three: XZ[] = [[0, 0], [0, 0], [0, 0]];   // (the same for all of them: a tile has some fifty thousand)
+    if (laid) for (let i = 0; i < laid.index.length; i += 3) {
+        for (let q = 0; q < 3; q++) { const v = laid.index[i + q]! * 3; three[q]![0] = laid.position[v]!; three[q]![1] = laid.position[v + 2]!; }
+        fillRing(g, hard, three);
+    }
     for (const b of t.buildings) fillRing(g, hard, b.footprint);
     for (const s of strips) markLine(g, hard, [s.a, s.b], s.w / 2 + 0.3);
     for (const r of t.rails) markLine(g, hard, r.pts, 5);

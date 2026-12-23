@@ -93,7 +93,18 @@ export function cutTerrainCollider(pos: Float32Array, idx: number[], cuts: Cut[]
         put(a, ab, ca); put(ab, b, bc); put(ca, bc, c); put(ab, bc, ca);
     };
     if (!cuts.length) return { vertices: pos.slice(), indices: Uint32Array.from(idx) };
-    for (let k = 0; k < idx.length; k += 3) put(idx[k], idx[k + 1], idx[k + 2]);
+    // most triangles are farther from every cut's box than they are wide: those are kept as they are, and nothing more is asked of them
+    const boxes = cuts.map(({ a, b, hw }) => [Math.min(a[0], b[0]) - hw, Math.max(a[0], b[0]) + hw, Math.min(a[1], b[1]) - hw, Math.max(a[1], b[1]) + hw] as const);
+    const far = (a: number, b: number, c: number) => {
+        const x0 = Math.min(pos[a * 3], pos[b * 3], pos[c * 3]), x1 = Math.max(pos[a * 3], pos[b * 3], pos[c * 3]), z0 = Math.min(pos[a * 3 + 2], pos[b * 3 + 2], pos[c * 3 + 2]), z1 = Math.max(pos[a * 3 + 2], pos[b * 3 + 2], pos[c * 3 + 2]);
+        const wide = x1 - x0 + z1 - z0;
+        for (const [ax, bx, az, bz] of boxes) if (ax - x1 < wide && x0 - bx < wide && az - z1 < wide && z0 - bz < wide) return false;
+        return true;
+    };
+    for (let k = 0; k < idx.length; k += 3) {
+        if (far(idx[k], idx[k + 1], idx[k + 2])) indices.push(idx[k], idx[k + 1], idx[k + 2]);
+        else put(idx[k], idx[k + 1], idx[k + 2]);
+    }
     return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices) };
 }
 const WALL = 0.2;   // the ground's collider reaches this far into a trench's wall

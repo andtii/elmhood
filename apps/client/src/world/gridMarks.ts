@@ -23,6 +23,7 @@ export function fillRing(g: Grid, mask: Uint8Array, ring: readonly XZ[]) {
     let lo = Infinity, hi = -Infinity;
     for (const p of ring) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
     const j0 = Math.max(0, Math.ceil((lo - g.z0) / g.step)), j1 = Math.min(g.n - 1, Math.floor((hi - g.z0) / g.step));
+    if (j0 > j1) return;   // (between two rows: most of a street's small triangles)
     const xs: number[] = [];
     for (let j = j0; j <= j1; j++) {
         const z = g.z0 + j * g.step;
@@ -32,7 +33,8 @@ export function fillRing(g: Grid, mask: Uint8Array, ring: readonly XZ[]) {
             if ((a[1] > z) !== (b[1] > z)) xs.push(((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]);
         }
         if (!xs.length) continue;
-        xs.sort((u, v) => u - v);
+        if (xs.length > 2) xs.sort((u, v) => u - v);
+        else if (xs[0]! > xs[1]!) xs.reverse();
         // a vertex is inside when an odd number of crossings lie beyond it (x < crossing)
         let c = 0;
         for (let i = Math.max(0, Math.floor((xs[0]! - g.x0) / g.step)), end = Math.min(g.n - 1, Math.ceil((xs[xs.length - 1]! - g.x0) / g.step)); i <= end; i++) {
