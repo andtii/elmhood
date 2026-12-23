@@ -223,7 +223,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     const door1 = b.dormersSeen && main.h > 1.9 ? frontDoor(b, f) : null;
     if (door1) for (const d of dormersAt(b, main, frontSeen(b, door1))) put(broken ? 'frontis' : d.o.kind ?? b.dormer ?? 'gabled', d.u, d.side, d.hw, Math.round(d.u * 10), d.o.colour);
     const front = b.roofWindows || b.solar ? frontDoor(b, f) : null, solar = front && addSolar(m, b, parts!, front, busy);
-    if (solar) busy.push(solar);
+    if (solar) busy.push(...solar);
     if (front) addRoofWindows(m, b, parts!, front, busy);
     addVents(m, b, look, parts!, busy, stacks);
   }

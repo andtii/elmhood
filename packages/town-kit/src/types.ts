@@ -51,7 +51,7 @@ export type GenBuilding = {
   /** from the tile's looks.ts: the colour of the railings at the front door's steps */
   stepRail?: string;
   /** from the tile's looks.ts: solar panels, so many beside each other and above each other, and where */
-  solar?: SeenSolar;
+  solar?: SeenSolar | readonly SeenSolar[];
   roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string; balconies?: readonly SeenBalcony[]; glassRooms?: readonly SeenRoom[];
   /** from the tile's looks.ts: the openings of the walls that were seen (seen-walls.ts), battens on the walls and a board along the
    *  eaves in these colours, and the end of the house that has a flat roof, `w` m of it */
@@ -103,9 +103,9 @@ export type SeenRoom = { wall: WallName; at?: number; w?: number; deep?: number;
 export type SeenChimney = { at?: number; colour?: string; w?: number; side?: 'front' | 'left' | 'right' | 'back' };
 
 /** Solar panels in one slope of the main roof as they were seen (looks.ts): `cols` beside each other (each 1.05 m wide) and `rows` of them up the
- *  slope (1.75 m each; 2). `side`: the slope as `roofWindowSide` says it. `at`: the field's middle, metres from the front's left corner, or
+ *  slope (1.75 m each; 2); `lying`: they lie on their long side, 1.75 m wide and 1.05 up. `side`: the slope as `roofWindowSide` says it. `at`: the field's middle, metres from the front's left corner, or
  *  where the gable stands towards the street from that gable (left out: the middle of the roof). */
-export type SeenSolar = { cols: number; rows?: number; side?: 'left' | 'right' | 'back'; at?: number };
+export type SeenSolar = { cols: number; rows?: number; lying?: true; side?: 'left' | 'right' | 'back'; at?: number };
 
 export type GenTile = {
   id: string; tx: number; ty: number;
