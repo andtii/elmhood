@@ -1,7 +1,7 @@
 // Three strips per hull in one draw: port and starboard crests following
 // the actual course, and the broken trail between them. The drops by the
 // bow share the same buffers. Positions are in world metres.
-import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, MeshStandardMaterial } from 'three';
+import { type Camera, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, MeshStandardMaterial } from 'three';
 import { WAVE_PERIOD } from '../world/water/waves.ts';
 import { WATER_ORDER } from '../world/water/material.ts';
 import { LIFETIME, registerTrail, section, spread, sprayHeight, wakeAt, type Section, type Source } from '../world/water/wash.ts';
@@ -27,6 +27,7 @@ export class Wake {
     private colour = dynamic(4);
     private normal = dynamic(3);
     private bow = section();
+    private skip = false;
     readonly rows = Array.from({ length: ROWS }, section);
     active = false;
     private release: () => void;
@@ -65,7 +66,33 @@ export class Wake {
 
     hide() { this.active = this.mesh.visible = false; }
 
-    update(now: number, boat: Source, past: Passage, skis?: Source) {
+    draw(camera: Camera | null | undefined, now: number, boat: Source, past: Passage, skis?: Source) {
+        if (!camera) { this.hide(); return; }
+        // The hull can be behind us while we look down its wake. Check
+        // the curved trail too, allowing for its spread and the bend.
+        const m = camera.matrixWorld.elements;
+        const x = m[12], z = m[14], y = (this.level - m[13]) * m[9];
+        const dx = boat.x - x, dz = boat.z - z;
+        if (dx * m[8] + dz * m[10] + y > this.hull.l + 2) {
+            let behind = true;
+            for (let i = 1; i <= 4; i++) {
+                const age = LIFETIME * i / 4, q = past(age);
+                if ((q.x - x) * m[8] + (q.z - z) * m[10] + y <= this.hull.l + 5 + age * 3) {
+                    behind = false;
+                    break;
+                }
+            }
+            if (behind) { this.hide(); return; }
+        }
+        if (dx * dx + dz * dz > 120 ** 2 && this.mesh.visible && this.skip) {
+            this.skip = false;
+            return;
+        }
+        this.skip = true;
+        this.update(now, boat, past, skis);
+    }
+
+    private update(now: number, boat: Source, past: Passage, skis?: Source) {
         const h = this.hull;
         let energy = 0;
         for (let i = 0; i < ROWS; i++) {
@@ -101,16 +128,17 @@ export class Wake {
         for (let k = 0; k < (i < BOW ? 2 : 3); k++) {
             const side = k === 0 ? 1 : -1, centre = k === 2;
             const mid = centre ? 0 : side * ridge;
-            const span = centre ? this.hull.w + (i - BOW) * 0.044 : 2 * width;
             const px = x + mid * c, pz = z - mid * s;
             const base = this.level + 0.015;
             // Each lip rolls over in short, staggered arcs. Keep the centre
             // of the load-bearing ridge in place for the skis and swimmers.
             const along = x * s + z * c;
             const roll = Math.sin(along * 1.63 + side * 2.4 - t * 3.141593);
+            const swell = Math.sin(along * 0.54 + side * 1.8 - t * 1.178097);
+            const span = centre ? this.hull.w + (i - BOW) * 0.044 : width * (2 + 0.58 * swell);
             const breaker = Math.max(0, 0.48 + 0.48 * roll + 0.24 * Math.sin(along * 3.9 - t * 5.105088));
             const curl = centre ? 0 : side * width * (0.32 + 0.56 * roll);
-            const froth = centre ? foam : foam * (0.18 + 0.82 * breaker);
+            const froth = centre ? foam : foam * (0.12 + (0.73 + 0.33 * swell) * breaker);
             for (let j = 0; j < WIDTH; j++) {
                 const index = k * STRIP + i * WIDTH + j;
                 const u = 2 * j / (WIDTH - 1) - 1, d = u * span;

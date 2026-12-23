@@ -1,6 +1,7 @@
 // The boats on Möckeln drawn (one mesh each, and its gate while it is shut), their wake, their colliders, and a sign at
 // each jetty that says when the next one goes. Nothing is made before one is near, nor worked out but where the two are.
 import { component } from 'sigx';
+import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, type BufferGeometry as Geo } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -17,6 +18,7 @@ import { boatAt, byLake, departures, newBoatFrame, STOPS } from './route.ts';
 import { boats, boatTick, drawnAt, dropBoats, gateOpen, hour, LEVEL, SEEN, signSpot } from './riding.ts';
 
 export const Boat = component((ctx) => {
+    const three = useThree();
     const root = new Group();
     root.name = 'boat';
     const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -66,7 +68,7 @@ export const Boat = component((ctx) => {
             d.group.matrixWorldNeedsUpdate = true;
             d.gate.visible = !gateOpen(f);
             if ((f.x - me.position.x) ** 2 + (f.z - me.position.z) ** 2 < 320 ** 2)
-                d.wake.update(now / 1000, f, d.past);
+                d.wake.draw(three.camera, now / 1000, f, d.past);
             else d.wake.hide();
         }
     });

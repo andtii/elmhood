@@ -1,6 +1,7 @@
 // The motorboats and the ropes of those on water skis near, ours and the others': each boat is worked out from its skier
 // (track.ts `boatOf`), so nobody sends it. At most MOST at a time; nothing is made before somebody skis.
 import { component } from 'sigx';
+import { useThree } from '@sigx/three';
 import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
 import { plainBox, MeshBuilder } from '@elmhood/town-kit';
 import { LEVEL } from '../boat/riding.ts';
@@ -46,6 +47,7 @@ type Rig = { key: string; root: Group; boat: Group; rope: Mesh; bar: Mesh; wake:
 
 export const Waterski = component((ctx) => {
     const motion = { y: 0, slope: 0, roll: 0 };
+    const three = useThree();
     const root = new Group();
     root.name = 'waterski';
     let shapes: { boat: BufferGeometry; rope: BufferGeometry; bar: BufferGeometry; paint: MeshStandardMaterial; line: MeshStandardMaterial; foam: MeshStandardMaterial } | null = null;
@@ -128,7 +130,7 @@ export const Waterski = component((ctx) => {
             r.boat.position.set(tow.x, motion.y, tow.z);
             r.boat.rotation.set(motion.slope, tow.yaw, motion.roll, 'YXZ');
             skis.x = o.x; skis.z = o.z; skis.yaw = o.yaw; skis.v = r.v;
-            r.wake.update(serverNow() / 1000, r, r.past, go > 0.3 && !o.wait && o.y < LEVEL + 0.4 ? skis : undefined);
+            r.wake.draw(three.camera, serverNow() / 1000, r, r.past, go > 0.3 && !o.wait && o.y < LEVEL + 0.4 ? skis : undefined);
             // the rope, from the pole to the bar in their hands
             a.set(tow.tx, motion.y + PYLON * Math.cos(motion.slope) - TIED * Math.sin(motion.slope), tow.tz);
             b.set(o.x - Math.sin(o.yaw) * REACH, o.y + (o.wait ? 1.05 : HANDS), o.z - Math.cos(o.yaw) * REACH);
