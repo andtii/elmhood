@@ -2,7 +2,7 @@
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { CLASS, LIGHT, LIGHT_N, LIGHT_STEP, classAt, cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
+import { blockHeight, CLASS, LIGHT, LIGHT_N, LIGHT_STEP, classAt, cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
 import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
 import type { FarRoad } from './roads.ts';
@@ -10,14 +10,15 @@ import { lakesOf } from './lightWork.ts';
 import { sitesNear } from './sites.ts';
 import { SITES } from './siteData.ts';
 import listed from '../../../../../town/crossings.json';
-import { houseCell, housesNear, type FarHouse, type Keep } from './houses.ts';
+import { houseCell, housesNear, samples, type FarHouse, type Keep } from './houses.ts';
 import { fieldWalls, hasWalls, type FieldWall } from '../fieldWalls.ts';
 import { fairwaysNear, mownBeyond } from '../mown.ts';
 import { TREE_ROOM, onRoad, pointsOf } from './roads.ts';
 import { cleared } from './sites.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { homeOf, openShare } from '../../../../../packages/town-kit/src/open-ground.ts';
-import { houseMesh, standing } from './houseBuild.ts';
+import { houseMesh, standing, STEEPEST } from './houseBuild.ts';
+import { onPlace, placesIn, placesOf, type Place, type Places, type XZ } from './farms.ts';
 import { buffersOf } from '../packed.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
@@ -49,6 +50,8 @@ function blockOf(url: string) {
     while (blocks.size > KEEP) blocks.delete(blocks.keys().next().value!);
     return p;
 }
+
+const NOWHERE: Places = { places: [], barns: new Set(), faces: new Map() };
 
 /** Each far block's lakes' levels by pixel (water/levels.ts), worked out once per block: a few kept (a megabyte
  *  each), the latest used last out. A block that isn't there (404: beyond the region) has none; a fetch that
@@ -133,7 +136,7 @@ function housesOf(url: string): Promise<FarHouse[]> {
 }
 
 /** The stone walls and fences between a cell's fields and its roads (fieldWalls.ts), by what the cell knows. */
-export function wallsOf(b: MidBlock, classes: Uint8Array, tx: number, ty: number, keep: Keep, roads: FarRoad[], all: readonly FarHouse[]): FieldWall[] {
+export function wallsOf(b: MidBlock, classes: Uint8Array, tx: number, ty: number, keep: Keep, roads: FarRoad[], all: readonly FarHouse[], places: readonly Place[] = []): FieldWall[] {
     const c = cellCorner(tx, ty), box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
     // (not on a bridge; a road's own asphalt and 0.8 m beside it stay free)
     const by = roads.filter((r) => (!r.b || r.b === 'ground') && hasWalls(r.k)).map((r) => ({ pts: pointsOf(r), width: r.w })).filter((r) => r.pts.some((p, i) => { const q = r.pts[i + 1] ?? p; return Math.min(p[0], q[0]) < box.maxX + 9 && Math.max(p[0], q[0]) > box.minX - 9 && Math.min(p[1], q[1]) < box.maxZ + 9 && Math.max(p[1], q[1]) > box.minZ - 9; }));
@@ -142,8 +145,26 @@ export function wallsOf(b: MidBlock, classes: Uint8Array, tx: number, ty: number
     const homes = [...housesNear(all, tx, ty, 60).flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), ...fairwaysNear(box)], mown = mownBeyond(box);
     const open = (x: number, z: number) => { const k = classAt(b, classes, x, z); return k === CLASS.open || k === CLASS.grass || k === CLASS.farmland || k === CLASS.street || k === CLASS.main || k === CLASS.casing || k === CLASS.edge; };
     // (the picture is 10 m a pixel, the road beside it a class of its own: the ground a few metres off is asked too)
-    const free = (x: number, z: number) => [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !onRoad(asphalt, x, z) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
+    const free = (x: number, z: number) => [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !onRoad(asphalt, x, z) && !onPlace(places, x, z, 1) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
     return fieldWalls(box, by, free);
+}
+
+/** Each far block's places (farms.ts), worked out once from its houses and roads. */
+const placed = new WeakMap<readonly FarHouse[], Places>();
+export function placesAt(all: readonly FarHouse[], roads: FarRoad[], b: MidBlock, classes: Uint8Array): Places {
+    const wet = new Set<number>([CLASS.water, CLASS.rail, CLASS.railway, CLASS.platform]);
+    let p = placed.get(all);
+    if (!p) {
+        // (as houseBuild.ts `standing` has it, but for the few by a bridge's bank or a made shore)
+        const lines = roads.map((r) => ({ pts: pointsOf(r), w: r.w })), dry = (x: number, z: number) => !wet.has(classAt(b, classes, x, z));
+        const boxes = lines.map((l) => { const xs = l.pts.map((q) => q[0]), zs = l.pts.map((q) => q[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] as const; });
+        const stands = (ring: XZ[]) => {
+            const at = samples(ring), [x, z] = at[0]!, near = lines.filter((_, i) => { const q = boxes[i]!; return x > q[0] - 90 && x < q[1] + 90 && z > q[2] - 90 && z < q[3] + 90; }), ys = at.map((q) => blockHeight(b, ...q));
+            return Math.max(...ys) - Math.min(...ys) <= STEEPEST && at.every((q) => !onRoad(near, ...q));
+        };
+        placed.set(all, (p = placesOf(all, roads, dry, stands)));
+    }
+    return p;
 }
 
 export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
@@ -153,10 +174,12 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     const win = await lakeWindow(url, tx, ty), sites = sitesNear(SITES.values(), tx, ty);
     // the houses reaching into it (no tree on them), and those it draws: the ones whose middle lies in it
     const near = housesNear(all, tx, ty);
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings);
+    // (without its roads a block's places aren't known: they would come out another way)
+    const { places: every, barns, faces } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places);
     const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
-    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), c = cellCorner(tx, ty);
-    cell.houses = houseMesh(own.map((h) => standing(h, keep)).filter((h) => h !== null), wallsOf(b, classes, tx, ty, keep, roads, all), { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] });
+    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites);
+    cell.houses = houseMesh(own.map((h) => standing(h, keep, barns.has(h.i))).filter((h) => h !== null), wallsOf(b, classes, tx, ty, keep, roads, all, places), { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] }, { faces, near, places });
     return cell;
 }
 

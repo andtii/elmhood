@@ -11,6 +11,7 @@ import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { MidBlock } from '../mid/format.ts';
 import { cleared, padded, padLevel, type Site } from './sites.ts';
 import { onHouse, type FarHouse, type Keep } from './houses.ts';
+import { onPlace, type Place } from './farms.ts';
 import type { Packed, Trimesh } from '../packed.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
@@ -46,7 +47,7 @@ export type LightCell = {
     heights: Float32Array;
     /** COLOUR_N × COLOUR_N RGBA, a texel every COLOUR_STEP from the cell's corner, north row first */
     colour: Uint8Array;
-    /** trees as [x, z, scale] (forest, the pipeline's 'f') */
+    /** trees as [x, z, scale] (forest, the pipeline's 'f'; a scale below 0: a farm's yard tree) */
     trees: Float32Array;
     /** a unit normal at each vertex (as `heights`), from the ground round it, across the cell's edge too, so
      *  neighbouring cells are lit alike where they meet; made here so the main thread needn't */
@@ -326,7 +327,7 @@ export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w 
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). `listed`: the level crossings
  *  whose crosses and signals are drawn elsewhere (town/crossings.json). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = []): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = []): LightCell {
     const c = cellCorner(tx, ty);
     // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
     const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
@@ -389,8 +390,11 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (bankAt(banks, px, pz) > blockHeight(b, px, pz) - 0.5) continue;
         if (sites.length && cleared(sites, px, pz)) continue;
         if (houses.length && onHouse(houses, rings, px, pz)) continue;
+        if (places.length && onPlace(places, px, pz, 2.5)) continue;
         trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
+    // (a yard tree, a broad-leaved one: a scale below nothing)
+    for (const { tree } of places) if (tree && tree[0] >= c.x && tree[0] < c.x + LIGHT && tree[1] >= c.z && tree[1] < c.z + LIGHT) trees.push(tree[0], tree[1], -tree[2]);
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
     const at = (i: number, j: number) => {
         if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
@@ -406,13 +410,13 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
     return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
-        roads: near.parts.length || overpasses.length || banks.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
+        roads: near.parts.length || overpasses.length || banks.length || places.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
             // a deck is drawn by the cell its middle is in, with what holds it up standing on the ground there
             overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),
             rails, (x, z) => banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))),
             // the stone laid on the bank's front under each end of a deck
             overpasses.filter((o) => o.r.b === 'over').flatMap((o) => conesOf(o, rails, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))),
-            crossings, listed) : null };
+            crossings, listed, places) : null };
 }
 
 /** Ground height `h` at (x, z) with the banks over it, but not within RAIL_ROOM of a rail (a bank's front ends before:
