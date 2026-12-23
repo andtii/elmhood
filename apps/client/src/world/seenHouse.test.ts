@@ -296,6 +296,16 @@ describe('a house as it was seen', () => {
         expect(fit[0]!.h).toBeLessThan(2.4);
         expect(fit[1]!.h).toBeGreaterThan(fit[0]!.h);
     });
+    it('keeps its made-up windows in a wall that is low from end to end, laid out for that height', () => {
+        const wall = (h: number, o: Partial<TileLook> = {}) => { const m = new MeshBuilder(); addBuilding(m, seen({ openings: { front: LOOK.openings.front }, flat: { side: 'back', w: 3, h }, ...o }), { street: [8, 26] }); const g = m.geometry(), p = g.getAttribute('position')!, n = g.getAttribute('normal')!, a = g.getAttribute('facadeA')!, f = g.getAttribute('facadeB')!;
+            return Array.from({ length: p.count }, (_, i) => i).filter((i) => Math.abs(p.getZ(i)) < 1e-4 && n.getZ(i) < -0.9 && f.getX(i) > 0).map((i) => ({ door: a.getW(i), level: f.getY(i), top: f.getZ(i) })); };
+        const kept = wall(2.6), low = lowParts(seen({ flat: { side: 'back', w: 3, h: 2.6 } }))[0]!;
+        expect(kept.length).toBeGreaterThan(0);
+        for (const q of kept) { expect(q.door).toBe(-1); expect(q.top).toBeCloseTo(low.top, 4); expect(q.level).toBeLessThanOrEqual(q.top + 1e-4); }
+        // none where nothing was seen in it, nor where the wall is too low for a window
+        expect(wall(2.6, { openings: { ...LOOK.openings, back: [] } }).every((q) => q.door === -2)).toBe(true);
+        expect(wall(1.9).every((q) => q.door === -2)).toBe(true);
+    });
     it('is cut there along its own walls, though the front was read a few degrees off', () => {
         for (const front of [176, 180, 184]) expect(lowParts(seen({ front, flat: { side: 'right', w: 4, h: 2.4 } }))[0]!.n.map((v) => Math.round(v * 1e6) / 1e6 + 0)).toEqual([1, 0]);
     });

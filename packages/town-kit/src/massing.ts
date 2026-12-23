@@ -77,11 +77,14 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
       }
       continue;
     }
-    const own = facade.sides?.get(i), f = own ? { ...facade, style: own.style, upper: undefined } : facade, up = facade.lift?.get(i) ?? 0, len = Math.hypot(dx, dz), wall = own?.colour ?? colour;
+    // (one that is low from end to end keeps its made-up windows, as that height has them)
+    const least = tops?.length === 1 && tops[0].low ? Math.min(tops[0].y0!, tops[0].y1!) : 0, fits = least >= LEAST_WALL;
+    const own = facade.sides?.get(i), as = own ? { ...facade, style: own.style, upper: undefined } : facade, f = fits ? { ...as, wallTop: least, levelHeight: Math.min(as.levelHeight, least) } : as;
+    const up = Math.min(facade.lift?.get(i) ?? 0, fits ? least - LEAST_WALL : Infinity), len = Math.hypot(dx, dz), wall = own?.colour ?? colour;
     const door = f.blind?.has(i) ? -2 : f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
     const piece = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare = false, doorAt = door): void => {
       if (tops?.some((s) => s.low)) {
-        // (no made-up windows in the low part)
+        // (no made-up windows in a wall that is low along some of it only: the house's bays go on past it)
         for (const s of tops) {
           const p = Math.max(a0, s.a0), q = Math.min(a1, s.a1);
           if (q <= p) continue;
@@ -89,7 +92,7 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
           // (under a roof that slopes: cut where that crosses the piece's foot or its top)
           const top = (a: number) => f.base + s.y0! + ((s.y1! - s.y0!) * (a - s.a0)) / (s.a1 - s.a0), k = (top(q) - top(p)) / (q - p);
           const at = [p, ...(Math.abs(k) < 1e-6 ? [] : [lo, hi].map((y) => p + (y - top(p)) / k).filter((a) => a > p + 0.01 && a < q - 0.01)).sort((a, b) => a - b), q];
-          for (let j = 1; j < at.length; j++) if (top((at[j - 1] + at[j]) / 2) > lo) quad(at[j - 1], at[j], lo, Math.max(lo, Math.min(hi, top(at[j - 1]))), col, style, bare, -2, Math.max(lo, Math.min(hi, top(at[j]))));
+          for (let j = 1; j < at.length; j++) if (top((at[j - 1] + at[j]) / 2) > lo) quad(at[j - 1], at[j], lo, Math.max(lo, Math.min(hi, top(at[j - 1]))), col, style, bare, fits ? doorAt : -2, Math.max(lo, Math.min(hi, top(at[j]))));
         }
       } else quad(a0, a1, lo, hi, col, style, bare, doorAt);
     };
