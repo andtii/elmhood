@@ -11,3 +11,5 @@ export const ADDRESSES_FILE = join(TOWN, 'addresses.gen.json');
 export const PLACES_FILE = join(TOWN, 'places.gen.json');
 /** Älmhult's roofs as measured (build-lm-roofs.ts) */
 export const ROOFS_FILE = join(TOWN, 'roofs.gen.json');
+/** How far its houses are moved from where the map has them (build-house-offsets.ts) */
+export const OFFSETS_FILE = join(TOWN, 'house-offsets.gen.json');
