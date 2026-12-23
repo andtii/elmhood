@@ -43,6 +43,15 @@ const draw = (b: GenBuilding) => {
 const gutterOf = (b: GenBuilding, over = OVER_HOME) => b.base + b.height - (over * b.roof.height) / (roofParts(b)?.[0]?.W ?? b.obb.wid / 2);
 
 describe('a house as it was seen', () => {
+    it('a door seen in the short side of a veranda is its front door, garden and all; a made-up one never goes there', () => {
+        const narrow = { footprint: [[0, 0], [16, 0], [16, 11.7], [6, 11.7], [6, 10], [0, 10]] as XZ[] };
+        const door = { at: 0.85, w: 0.95, h: 2.05, kind: 'door', main: true } as const;
+        const b = seen({ openings: { front: [], left2: [door] } }, house(narrow)), d = frontDoor(b, buildingFacade(b, { street: [8, 26] })!)!;
+        expect([Math.round(d.x), Math.round(d.nx)]).toEqual([6, -1]);
+        expect(planGardens(tile(b)).length).toBe(1);
+        const made = house(narrow);
+        expect(frontDoor(made, { ...buildingFacade(made, { street: [8, 26] })!, doorEdge: 3 })).toBeNull();
+    });
     describe('a room of glass built onto a wall', () => {
         // on the right wall (x 16, z 0 to 15; seen from the street its left corner is the one by the street), out over the lawn to the east
         const room = { wall: 'right', at: 7.5, w: 4, deep: 3, h: 2.4 } as const, fit = (o: Partial<TileLook> = {}, others: GenBuilding[] = [], roads?: GenTile['roads']) => roomsFit([seen({ glassRooms: [room], ...o }), ...others], terrain, roads)[0]!;
