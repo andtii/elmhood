@@ -18,6 +18,7 @@ import { underCar } from '../world/contact.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { LITE } from '../device.ts';
+import { BRAKE_LAMP, RED_LAMP, WHITE_LAMP, mirrored, streaks } from '../sky/streaks.ts';
 import { cabinLight } from '../vehicles/insideMaterial.ts';
 import { Interior } from './interior.ts';
 import { seedOf, sitting } from './passengers.ts';
@@ -262,6 +263,11 @@ export const Buses = component((ctx) => {
             underCar(v.group.matrix, busModels()[kind], v.dist);
             const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
             v.was = fr.v;
+            if (dark) {
+                const y = m.spec.floor + 0.43, eye = camera.position;
+                mirrored(streaks(), v.group.matrix, 0.77, y, -m.len / 2, eye, WHITE_LAMP);
+                mirrored(streaks(), v.group.matrix, 1.03, y + 0.1, m.len / 2, eye, brakes ? BRAKE_LAMP : RED_LAMP);
+            }
             fleet.push(KINDS.indexOf(kind), v.dist < NEAR * 1.5, v.group.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
         }
         fleet.flush();
