@@ -34,6 +34,6 @@
 - **…533**: the ramp to the garage lies some 1.5 m under the lawn in life, 0.7 in the map, so the lawn's openings are given by the lawn and the garage's by the drive. Its glazed room is the
   outline's right 3.7 m under a flat roof at the gutter's height; in life its roof is lower and slopes, over 1.1 m of grey boards.
 - **…534**'s awnings are striped black and white in life, one grey here.
-- **…502**: three fields of solar panels in the slope to Västra Ringvägen and on the dormer, and two on the other slope; only the one by the gable is drawn. **Its black garage**, 7.2 m wide
+- **…502**: three fields of solar panels in the slope to Västra Ringvägen and on the dormer, and two on the other slope; the two in that slope are drawn, on both sides of the dormer (the one by the gable, stepped and four rows high in life, has room for two here). Those on the dormer's roof and on the other slope couldn't be counted. **Its black garage**, 7.2 m wide
   with a flat roof 6 m before the gable, is in no map: `garden.buildings` has it, with its open bay to the left; how deep it is is a guess.
 - **…503**'s green carport and store before the gable are in no map either: `garden.buildings` has them. The carport's height and the store's depth are guesses, and nobody saw the store's door. The boards of its gable begin at 2.4 m, the window behind the conifers was half hidden.
