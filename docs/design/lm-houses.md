@@ -91,10 +91,17 @@ Lantmäteriet's Laserdata Nedladdning, skog has points on the roofs themselves.
   ridge stays where it was measured. The laser's "top of the walls" lies higher than a seen gutter, as the slope goes on out over
   the wall, by up to a metre in life. A `roofHeight` beside `eaves` puts the ridge by eye: only where the laser has
   nothing or is wrong (a dormer or an extension taken for the roof), and `refs.md` says so.
-- **What isn't measured** keeps its default: a black roof gives few points back, a roof of many parts is none of the three
-  shapes, a tree may stand over it. A guess is never written as a measurement. A hand-made building keeps the block it was
+- **Where no roof fits most of the points** (a house of many parts, large dormers, a branch over it) the likeliest is taken (`likeliestRoof`, from 50 m²): of
+  all the flat and gabled roofs the game can draw on that outline, wings and all, the one that lies nearest the points on the whole, only when it lies clearly
+  nearer than the house as it is drawn without, no farther than 0.75 m off, and no tree is over it. Such a roof is marked `about`. Its height is right
+  within some decimetres, its shape a likeness. Tried on every fifth of the houses that are measured (439 it had an answer for): its ridge lay 0.16 m off the
+  measured one on the average, the default 1.8 m; 0.5 m worse than the default at one ridge and 13 eaves. Those are easier than the ones it is for.
+- **A house whose eaves and ridge have been seen** (`eaves` with `roofHeight`, or a flat roof, in `looks.ts`) because the laser said nothing keeps them: `--rest` measures none of those.
+- **What isn't measured after that** keeps its default: a black roof gives few points back, a tree may stand over it. A guess is never written as a measurement. A hand-made building keeps the block it was
   made on; one that only gives the generated house its colours (`buildHouse`) is measured.
 - OSM's outlines lie a metre or so beside the roofs (drawn from pictures taken at a slant). The measuring looks for the step; the outlines
   stay where OSM has them.
+- **The laser's files**: `pnpm run fetch lm-laser` (with the login in `server/.env`) fetches the 2.5 km squares Älmhult's buildings stand in, of each the newest
+  flight, and leaves those that are there. After a new square: `pnpm build-lm-roofs --rest` measures only the buildings without a roof, and leaves every other as it stands.
 - To measure anew the tiles must be without the old measurements (`withRoof` leaves a measured house alone): build them
   first, or take them as they were before.

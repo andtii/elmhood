@@ -18,10 +18,10 @@
   ],
   "rails": [],
   "buildings": [
-    {"id":"lm19446_-24703","kind":"shed","footprint":[[1944.6,-2474.4],[1947.2,-2473.5],[1944.7,-2466.2],[1942,-2467.1]],"base":146.79,"ground":146.51,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":1.9007},"heightSource":"default","rect":0.98,"obb":{"cx":1944.6,"cz":-2470.3,"angle":1.9007,"len":7.75,"wid":2.85},"area":21.64},
-    {"id":"w376313015","kind":"hangar","footprint":[[1972.36,-2473.88],[1960.02,-2478.42],[1968.51,-2501.42],[1980.86,-2496.87]],"base":147.32,"ground":147.12,"height":6,"levels":2,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":1,"obb":{"cx":1970.44,"cz":-2487.64,"angle":1.9244,"len":24.53,"wid":13.16},"area":322.48},
-    {"id":"w376313024","kind":"hangar","footprint":[[1964.26,-2454.06],[1955.47,-2457.25],[1959.45,-2468.15],[1968.24,-2464.94]],"base":147.21,"ground":146.86,"height":6,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":1,"obb":{"cx":1961.86,"cz":-2461.1,"angle":1.9209,"len":11.6,"wid":9.36},"area":108.46},
-    {"id":"w376313028","kind":"yes","footprint":[[1953.79,-2424.77],[1945.36,-2427.86],[1952.47,-2447.1],[1960.89,-2443.99]],"base":147.11,"ground":146.75,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":2.87,"ridge":1.9247},"heightSource":"default","rect":1,"obb":{"cx":1953.13,"cz":-2435.93,"angle":1.9247,"len":20.51,"wid":8.98},"area":184.04}
+    {"id":"lm19446_-24703","kind":"shed","footprint":[[1944.6,-2474.4],[1947.2,-2473.5],[1944.7,-2466.2],[1942,-2467.1]],"base":146.79,"ground":146.51,"height":2.51,"levels":1,"roof":{"shape":"gabled","height":0.4,"ridge":1.9007},"heightSource":"laser","rect":0.98,"obb":{"cx":1944.6,"cz":-2470.3,"angle":1.9007,"len":7.75,"wid":2.85},"area":21.64},
+    {"id":"w376313015","kind":"hangar","footprint":[[1972.36,-2473.88],[1960.02,-2478.42],[1968.51,-2501.42],[1980.86,-2496.87]],"base":147.32,"ground":147.12,"height":4.08,"levels":1,"roof":{"shape":"gabled","height":0.8,"ridge":0.3536},"heightSource":"laser","rect":1,"obb":{"cx":1970.44,"cz":-2487.64,"angle":0.3536,"len":13.16,"wid":24.53},"area":322.48},
+    {"id":"w376313024","kind":"hangar","footprint":[[1964.26,-2454.06],[1955.47,-2457.25],[1959.45,-2468.15],[1968.24,-2464.94]],"base":147.21,"ground":146.86,"height":3.49,"levels":1,"roof":{"shape":"gabled","height":1.4,"ridge":0.3501},"heightSource":"laser","rect":1,"obb":{"cx":1961.86,"cz":-2461.1,"angle":0.3501,"len":9.36,"wid":11.6},"area":108.46},
+    {"id":"w376313028","kind":"yes","footprint":[[1953.79,-2424.77],[1945.36,-2427.86],[1952.47,-2447.1],[1960.89,-2443.99]],"base":147.11,"ground":146.75,"height":2.89,"levels":1,"roof":{"shape":"gabled","height":1.9,"ridge":1.9247},"heightSource":"laser","rect":1,"obb":{"cx":1953.13,"cz":-2435.93,"angle":1.9247,"len":20.51,"wid":8.98},"area":184.04}
   ],
   "trees": [
     [1750.45,-2389.08,1.01,"f"],
