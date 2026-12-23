@@ -28,8 +28,8 @@ const MIX: Record<string, number[]> = {
 /** How many of a hint's lindens are oaks (a guess, by the place alone): in woods, parks and gardens, none of the map's own trees, which stand in avenues.
  *  They are picked out of the lindens, so every other tree is what and where it was. */
 const OAKS: Record<string, number> = { f: 0.6, fb: 0.5, g: 0.35, p: 0.45, y: 0.4 };
-/** Its crown is wide: none so near a house (m from its foot to the wall, at scale 1). */
-const ROOM = 6.2;
+/** Its boughs reach 6 m, those of the largest 15 % farther: none so near a wall (m from its foot, at scale 1), and by flats so much farther off, for their balconies. */
+const ROOM = 7, BALCONY = 1.5;
 
 // tint ranges per species (sRGB HSL), multiplied with texture / vertex colours
 const TINT: Record<Species, { h: [number, number]; s: [number, number]; l: [number, number] }> = {
@@ -48,8 +48,8 @@ export const isYoung = (hint: string | undefined) => hint === 'y';
  *  reference model horizontally / vertically; `hsl` is the crown tint. */
 export type TreeInst = { sp: Species; x: number; y: number; z: number; yaw: number; s: number; sy: number; hsl: [number, number, number]; /** one of a wood */ wood?: boolean };
 
-/** Whether a house stands within `far` m. */
-const byHouse = (t: GenTile, x: number, z: number, far: number) => (t.buildings ?? []).some(({ obb, footprint }) => Math.hypot(obb.cx - x, obb.cz - z) < far + (obb.len + obb.wid) / 2 && outsideDist(footprint, x, z) < far);
+/** Whether a house stands within `far` m, or flats a balcony farther. */
+const byHouse = (t: GenTile, x: number, z: number, far: number) => (t.buildings ?? []).some(({ obb, footprint, levels }) => { const room = far + (levels > 2 ? BALCONY : 0); return Math.hypot(obb.cx - x, obb.cz - z) < room + (obb.len + obb.wid) / 2 && outsideDist(footprint, x, z) < room; });
 
 export function placeTrees(t: GenTile): TreeInst[] {
     const g = t.terrain[0];
