@@ -8,6 +8,7 @@ import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { tileId, parseTileId } from '@elmhood/protocol';
+import { solidMesh } from '../../physics/solidMesh.ts';
 import { useTimedFrame } from '../../meter/timing.ts';
 import { hud, me } from '../../state.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../../config.ts';
@@ -181,7 +182,7 @@ export const LightGround = component((ctx) => {
     const rapier = useRapier();
     // a cell's colliders (as the tiles': one trimesh each for the ground, the trunks and the bed)
     const solid: Solid | null = rapier.world && rapier.rapier ? {
-        create: (v, i) => rapier.world!.createCollider(rapier.rapier!.ColliderDesc.trimesh(v, i)).handle,
+        create: (v, i) => solidMesh(rapier.world!, rapier.rapier!, { vertices: v, indices: i }),
         remove: (h) => dropCollider(rapier.world, h),
     } : null;
     const root = new Group();

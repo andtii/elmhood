@@ -4,6 +4,7 @@ import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { BufferGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial } from 'three';
 import { MeshBuilder } from '@elmhood/town-kit';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { VIEW } from '../config.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
@@ -50,7 +51,7 @@ export const Power = component((ctx) => {
         const m = new MeshBuilder();
         for (const p of by) if (!p.again) drawStand(m, p, false);
         const t = by.length ? m.trimesh() : null;
-        if (t) collider = rapier.world!.createCollider(rapier.rapier!.ColliderDesc.trimesh(t.vertices, t.indices)).handle;
+        if (t) collider = solidMesh(rapier.world!, rapier.rapier!, t);
     };
     // (a frame asks only how far one has gone, and once more while the physics isn't there)
     let waits = true;

@@ -10,6 +10,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, type PerspectiveCamera }
 import { useRapier } from '@sigx/three-rapier';
 import { discBaskets, MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { parseTileId, sampleGrid, tileBounds } from '@elmhood/protocol';
+import { solidMesh } from '../../physics/solidMesh.ts';
 import { useTimedFrame } from '../../meter/timing.ts';
 import { dropCollider } from '../../physics/dropCollider.ts';
 import { solidLater } from '../../physics/later.ts';
@@ -60,7 +61,7 @@ export const Courses = component((ctx) => {
         const col = p.walk.trimesh(), world = rapier.world!, R = rapier.rapier!;
         if (col.indices.length) {
             const handles: number[] = [];
-            solidLater.make(key, spot.box, () => { handles.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle); });
+            solidLater.make(key, spot.box, () => { handles.push(solidMesh(world, R, col)); });
             frees.push(() => { solidLater.cancel(key); for (const i of handles) dropCollider(rapier.world, i); });
             const solid = new Mesh(p.solid.geometry(), solidMat), signs = drawnBoards(p.boards, true), dark = nightLayer(key, p.lit);
             solid.castShadow = solid.receiveShadow = true;

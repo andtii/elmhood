@@ -6,6 +6,7 @@ import { useRapier } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { tagStrength } from '@elmhood/protocol';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { serverNow } from '../net/clock.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
@@ -54,7 +55,7 @@ export const GraffitiWall = component((ctx) => {
         const m = new MeshBuilder();
         standingBox(m, mid.x, mid.z, low, foot + WALL.h, WALL.w / 2, WALL.d / 2, o.z, -o.x, CONCRETE);
         standingBox(m, mid.x, mid.z, foot + WALL.h, foot + WALL.h + 0.07, WALL.w / 2 + 0.04, WALL.d / 2 + 0.04, o.z, -o.x, CAP);
-        const tm = m.trimesh(), collider = world.createCollider(R.ColliderDesc.trimesh(tm.vertices, tm.indices)).handle;
+        const tm = m.trimesh(), collider = solidMesh(world, R, tm);
         const mesh = new Mesh(m.geometry(), mat);
         mesh.castShadow = mesh.receiveShadow = true;
         const end = (a: number): V3 => { const p = wallPoint(a, 0.02); return [p.x, foot, p.z]; };

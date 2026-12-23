@@ -100,6 +100,8 @@ function hiding(mat: Material, hide: { value: Int32Array }, woods: boolean) {
     mat.customProgramCacheKey = () => `block-hide-4${woods}`;
 }
 
+const NONE = new Float32Array(0), NO_INDEX = new Uint32Array(0);
+/** Its geometry, which has the numbers from now on: `m` lets go of them, as whatever keeps `m` (a block's dispose) would keep them all. */
 function geometryOf(m: MidMesh): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(m.pos, 3));
@@ -110,6 +112,9 @@ function geometryOf(m: MidMesh): BufferGeometry {
     g.setIndex(new BufferAttribute(m.index, 1));
     g.computeBoundingSphere();
     g.userData.parts = m.parts;
+    m.pos = m.normal = m.cell = NONE; m.index = NO_INDEX;
+    if (m.uv) m.uv = NONE;
+    if (m.col) m.col = NONE;
     return g;
 }
 

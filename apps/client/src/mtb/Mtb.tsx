@@ -7,6 +7,7 @@ import { component } from 'sigx';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
 import { alongLine } from '../world/alongLine.ts';
@@ -159,7 +160,7 @@ export const Mtb = component((ctx) => {
         if (made.some((s) => !s)) { for (const s of made) if (s) dropPostSign(s); return; }
         for (const b of [pm, sm]) {
             const col = b.trimesh();
-            if (col) colliders.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle);
+            if (col) colliders.push(solidMesh(world, R, col));
         }
         dirt.geometry.dispose(); dirt.geometry = dm.geometry();
         posts.geometry.dispose(); posts.geometry = pm.geometry();
