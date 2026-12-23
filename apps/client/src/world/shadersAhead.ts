@@ -158,10 +158,10 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
             });
             return waiting.size > n;
         },
-        /** Resolves when all that is needed to draw what is under `root` is ready (it needn't be in the scene yet). */
-        async all(root: Object3D) {
+        /** Resolves when all that is needed to draw what is under `roots` is ready (it needn't be in the scene yet). */
+        async all(...roots: Object3D[]) {
             const asks: Promise<void>[] = [];
-            root.traverse((o: Drawn & { material?: Material | Material[] }) => {
+            for (const root of roots) root.traverse((o: Drawn & { material?: Material | Material[] }) => {
                 for (const m of [o.material ?? []].flat()) {
                     if (may(m, o)) continue;
                     const w = waiting.get(shaderOf(m, kindOf(o)))!;
@@ -182,5 +182,5 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
 
 let canvas: ReturnType<typeof shadersAhead> | null = null;
 export function setCanvas(it: typeof canvas) { canvas = it; }
-/** Has the shaders of what is under `root`, which is about to show, made ready first. */
-export const shadersFor = (root: Object3D): Promise<void> => canvas?.all(root) ?? Promise.resolve();
+/** Has the shaders of what is under `roots`, which are about to show, made ready first. */
+export const shadersFor = (...roots: Object3D[]): Promise<void> => canvas?.all(...roots) ?? Promise.resolve();
