@@ -53,11 +53,12 @@ describe('the ground textures', () => {
     });
     it("has a ballast that goes on over its edge, as light in the mean as the gravel it was", async () => {
         const { ballastPixels, BALLAST_SIZE: S } = await import('./pixels.ts'), d = ballastPixels();
-        let sum = 0, over = 0, within = 0;
+        let sum = 0;
         for (let i = 1; i < d.length; i += 4) sum += d[i]!;
         expect(sum / (d.length / 4) / 255).toBeGreaterThan(0.4);
         expect(sum / (d.length / 4) / 255).toBeLessThan(0.48);
-        for (let y = 0; y < S; y++) { over += Math.abs(d[(y * S + S - 1) * 4]! - d[y * S * 4]!); within += Math.abs(d[(y * S + 200) * 4]! - d[(y * S + 201) * 4]!); }
-        expect(over).toBeLessThan(within * 1.6);
+        // from one column to the next it changes most between two rows of stones (each 16 wide): over its edge no more than there
+        const change = (c: number) => { let k = 0; for (let y = 0; y < S; y++) k += Math.abs(d[(y * S + c) * 4]! - d[(y * S + ((c + 1) % S)) * 4]!); return k; };
+        expect(change(S - 1)).toBeLessThanOrEqual(Math.max(...Array.from({ length: 31 }, (_, k) => change(k * 16 + 15))));
     });
 });
