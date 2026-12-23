@@ -15,12 +15,12 @@ export function trianglesAt(pos: ArrayLike<number>, idx: ArrayLike<number>, size
 }
 
 /** Height on a triangle, or null outside it. a, b and c are offsets in xyz. */
-export function triangleY(v: ArrayLike<number>, a: number, b: number, c: number, x: number, z: number) {
+export function triangleY(v: ArrayLike<number>, a: number, b: number, c: number, x: number, z: number, tolerance = 1e-4) {
     const ax = v[a]!, az = v[a + 2]!, bx = v[b]!, bz = v[b + 2]!, cx = v[c]!, cz = v[c + 2]!;
     const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
     if (Math.abs(d) < 1e-7) return null;
     const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
-    if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) return null;
+    if (u < -tolerance || w < -tolerance || u + w > 1 + tolerance) return null;
     return u * v[a + 1]! + w * v[b + 1]! + (1 - u - w) * v[c + 1]!;
 }
 
