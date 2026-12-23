@@ -9,7 +9,7 @@ import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
+const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
 
 // ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
 
@@ -29,17 +29,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    rabbits(m, f, h, L) {
-        // the rabbits' holes, a deer watching, tufts of grass
-        for (const mv of h.movers ?? []) lathe(m, f.kit(mv.p0[0], mv.p0[1]), 0, 0, [[0.11, 0.003], [0, 0.003]], c('#2b2116'), 10);
-        const dx = 1.7, dy = 4.2;
-        bar(m, f.P(dx, dy - 0.25, 0.55), f.P(dx, dy + 0.25, 0.55), 0.13, c('#a8784a'), 8);
-        for (const [a, b] of [[-0.06, -0.2], [0.06, -0.2], [-0.06, 0.2], [0.06, 0.2]]) bar(m, f.P(dx + a, dy + b, -0.1), f.P(dx + a, dy + b, 0.5), 0.022, c('#8a603a'), 4);
-        bar(m, f.P(dx, dy - 0.25, 0.6), f.P(dx, dy - 0.38, 0.85), 0.05, c('#a8784a'), 6);
-        ball(m, f, dx, dy - 0.42, 0.07, 0.88, c('#a8784a'), 8);
-        for (const [x, y] of [[-1.6, 1.0], [-1.7, 3.0], [1.6, 1.5], [-1.5, 6.0], [1.5, 6.8]]) for (let k = 0; k < 4; k++) bar(m, f.P(x + k * 0.04, y, -0.05), f.P(x + k * 0.06 - 0.05, y + 0.03, 0.18), 0.01, LEAF, 3);
-        sign(f, L, -1.6, 4.5, 0.1, 0.8, 0.2, '#4f7a30', '#fff', 'Rådjur och kaniner');
-    },
     bus(m, f, h, L) {
         // the street's dashed line, a bus stop with its sign, the shelter (the wall)
         for (let x = -1.3; x < 1.3; x += 0.4) box(m, f, x, x + 0.2, 3.69, 3.71, 0.0, 0.003, WHITE);
@@ -110,18 +99,11 @@ export function decorate(m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) 
 
 /** A model in its own frame: x along the capsule, y up, −z the hole's +y turned by its angle. */
 type Model = (m: MeshBuilder, mv: Mover) => void;
-const mball = (m: MeshBuilder, x: number, y: number, z: number, r: number, col: Color) => bar(m, [x, y - r, z], [x, y + r, z], r, col, 6);
 
 const MODELS: Record<string, Model> = {
     leg: (m, mv) => {
         bar(m, [0, -0.01, 0], [0, 0.78, 0], mv.r, c('#4a3420'), 6);
         openBox(m, -mv.r, mv.r, -0.01, 0.05, -mv.r * 1.3, mv.r, BLACK);
-    },
-    rabbit: (m) => {
-        mball(m, 0, 0.07, 0, 0.075, c('#8a7a68'));
-        mball(m, 0, 0.16, -0.05, 0.045, c('#8a7a68'));
-        for (const s of [-1, 1]) openBox(m, s * 0.025 - 0.01, s * 0.025 + 0.01, 0.18, 0.28, -0.055, -0.035, c('#a89888'));
-        mball(m, 0, 0.08, 0.075, 0.025, WHITE);
     },
     bus: (m, mv) => {
         const L = mv.len + mv.r * 0.8, W = mv.r;
@@ -145,25 +127,17 @@ export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): Move
     mesh.castShadow = true;
     object.add(mesh);
     const end = [0, 0, 0, 0];
-    let shown = 1;
     return {
         object,
         update: (t) => {
             const cap = moverAt(mv, t, end);
-            const ph = ((((t + (mv.phase ?? 0)) % mv.period) + mv.period) % mv.period), on = mv.on ?? mv.period;
-            if (mv.k === 'gate') {
-                // a rabbit ducks down: eased round the window's edges
-                const into = Math.min(ph, on - ph), out = Math.min(ph - on, mv.period - ph);
-                shown = cap ? Math.min(1, 0.5 + into / 0.5) : Math.max(0, 0.5 - out / 0.5);
-            } else shown = cap ? 1 : 0;
             const cx = mv.p0[0], cy = mv.p0[1];
             const mx = cap ? (cap[0]! + cap[2]!) / 2 : cx, my = cap ? (cap[1]! + cap[3]!) / 2 : cy;
             const ang = cap ? Math.atan2(cap[3]! - cap[1]!, cap[2]! - cap[0]!) : mv.ang ?? 0;
-            object.visible = shown > 0.01;
-            const [x, y, z] = f.P(mx, my, heightOf(h, mx, my) - (mv.look === 'rabbit' ? (1 - shown) * 0.3 : 0));
+            object.visible = cap !== null;
+            const [x, y, z] = f.P(mx, my, heightOf(h, mx, my));
             object.position.set(x, y, z);
             object.rotation.set(0, f.p.yaw + ang, 0);
-            if (mv.look === 'rabbit') object.visible = shown > 0.01;
         },
         dispose: () => geos.forEach((g2) => g2.dispose()),
     };
