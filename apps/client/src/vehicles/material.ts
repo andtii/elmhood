@@ -3,7 +3,7 @@
 // says of itself (fleet.ts): no draw call, matrix or light of their own for any of it.
 import { CanvasTexture, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from './coat.ts';
-import { DIRT, DROPS } from './wear.ts';
+import { DIRT, DROPS, LEFT_ON_ROOF, SWING, WIPED } from './wear.ts';
 import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
 /** Lamps that are on (the sum). */
@@ -23,7 +23,7 @@ attribute vec4 iBody;   // body: up, pitch, roll; a number of its own (0..1)
 attribute vec4 iPaint;   // and how far its doors are open
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed, vHollow;
+flat varying float vSnow, vSeed, vHollow, vFoot;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -37,7 +37,7 @@ vec3 vehicleTurn( vec3 p ) {
 const FRAG = /* glsl */ `
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed, vHollow;
+flat varying float vSnow, vSeed, vHollow, vFoot;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -202,10 +202,16 @@ if ( vSurf.x == ${PLATE}.0 ) {
 
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
-${DROPS('vSpot')}
+${DROPS('vSpot', '( vFoot > 0.0 && vSurf.w > 0.5 ? wipedAt( vSpot, length( dn.xz ) / max( length( dn ), 1e-12 ), vFoot, ( vPane.z / 0.42 - 0.1 ) * vec2( -0.64, 0.08 ), ( vPane.z / 0.42 - 0.1 ) * 0.58 ) : 0.0 )')}
 float lies = 0.0;
 #ifdef WORLD_SHADING
 lies = wxLies;
+if ( vSurf.w > 0.5 && vSurf.x == ${PAINT}.0 && uGround.x >= 0.3 ) {
+    float left = leftOnRoof( inverseTransformDirection( normal, viewMatrix ).y );
+    lies = max( lies, left );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.89, 0.87 ), left );
+    roughnessFactor = mix( roughnessFactor, 0.85, left );
+}
 #endif
 float coat = vSurf.x == ${GLASS}.0 ? 0.12 : 0.0;
 bool ownSky = false;
@@ -264,13 +270,14 @@ vehicleMaterial.onBeforeCompile = (s) => {
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif ( aPart.w > 0.5 && aPart.w < 4.5 ) objectNormal = vehicleTurn( objectNormal );')
         .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
 if ( aPart.w > 5.5 ) {   // a wiper: to and fro in the rain, in a car that is driven
-    float a = mod( iCar.z, 32.0 ) > 15.5 && uWipe.y > 0.0 ? 1.75 * ( 0.5 - 0.5 * cos( uWipe.x + iBody.w * 40.0 ) ) : 0.0;
+    float a = mod( iCar.z, 32.0 ) > 15.5 && uWipe.y > 0.0 ? ${SWING} * ( 0.5 - 0.5 * cos( uWipe.x + iBody.w * 40.0 ) ) : 0.0;
     vec3 arm = transformed - aPart.xyz;
     transformed = aPart.xyz + arm * cos( a ) + cross( arm, normal ) * sin( a );
 } else if ( aPart.w > 4.5 ) transformed += vec3( 0.09 * smoothstep( 0.0, 0.3, iPaint.w ), 0.0, aPart.x * smoothstep( 0.2, 1.0, iPaint.w ) );
 if ( aPart.w > 0.5 && aPart.w < 4.5 ) transformed = vehicleTurn( transformed - aPart.xyz ) + aPart.xyz;
 else transformed += vec3( -iBody.z * ( position.y - ${SPRUNG_AT.toFixed(2)} ), iBody.x + iBody.z * position.x - iBody.y * position.z, iBody.y * ( position.y - ${SPRUNG_AT.toFixed(2)} ) );
 vPane = aPart.xyz;
+vFoot = aPart.w < 0.5 ? aPart.w * 10.0 : 0.0;
 vSpot = transformed;
 #ifdef USE_INSTANCING
 vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
@@ -278,7 +285,7 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
     s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${COAT}${FRAG}`)
         // (after the fog's: there the world's weather is declared)
-        .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${DIRT}`)
+        .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${DIRT}${WIPED}${LEFT_ON_ROOF}`)
         .replace('#include <color_fragment>', COLOUR_OF)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( vSurf.y, 0.95, dirt );')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
@@ -287,4 +294,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-12';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-13';

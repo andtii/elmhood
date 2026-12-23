@@ -12,9 +12,9 @@
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { insideMaterial as material, PLAIN, MOQUETTE, LAMP, BUTTON, SCREEN } from '../vehicles/insideMaterial.ts';
 import { sittersGeometry, SITS, type Sitter } from '../vehicles/sitters.ts';
-import { DROPS } from '../vehicles/wear.ts';
+import { DROPS, WIPED } from '../vehicles/wear.ts';
 import { SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../vehicles/coat.ts';
-import { seatPlan, WELL, CUSHION, SEAT_H, SEAT_W, type BusSpec, type SeatPlan } from './seats.ts';
+import { seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, type BusSpec, type SeatPlan } from './seats.ts';
 
 type V3 = [number, number, number];
 
@@ -238,17 +238,17 @@ glassMaterial.defines = { NO_WEATHER: '' };
 // the sky in it and the rain on it, as in the cars' panes (vehicles/coat.ts, wear.ts): more the flatter one looks at it, and there less is seen through it
 glassMaterial.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, skyUniforms());
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;\nflat varying float vFoot;\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvFoot = aKind;');
     s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vSpot;\n${SKY_UNIFORMS}\n${SKY_TO}`)
-        .replace('#include <emissivemap_fragment>', `${DROPS('vSpot')}
+        .replace('#include <common>', `#include <common>\nflat varying float vFoot;\nvarying vec3 vSpot;\n${SKY_UNIFORMS}\n${SKY_TO}\n${WIPED}`)
+        .replace('#include <emissivemap_fragment>', `${DROPS('vSpot', `( vFoot > 0.0 ? wipedAt( vSpot, 1.0, vFoot, vec2( ${WIPERS[0].toFixed(2)}, ${WIPERS[1].toFixed(2)} ), ${WIPER_LONG.toFixed(2)} ) : 0.0 )`)}
 ${SKY_IN_IT}
 vec3 gv = normalize( vViewPosition );
 float gf = 0.1 + 0.9 * pow( 1.0 - saturate( dot( normal, gv ) ), 4.0 );
 totalEmissiveRadiance += skyIn( gv ) * uGlassLight * ( 0.35 + 0.65 * gf );
 diffuseColor.a = mix( diffuseColor.a, 0.88, max( gf, 0.4 * bead ) );`);
 };
-glassMaterial.customProgramCacheKey = () => 'bus-glass-2';
+glassMaterial.customProgramCacheKey = () => 'bus-glass-3';
 
 /** The windows from outside: a faint tint and the sky's shine (the fleet's own panes are left out on a hollow bus). */
 function buildGlass(s: BusSpec): BufferGeometry {
@@ -257,7 +257,7 @@ function buildGlass(s: BusSpec): BufferGeometry {
     const spans: [number, number][] = [[w0, s.doors[0]![0]], [s.doors[0]![1], s.doors[1]![0]], [s.doors[1]![1], w1]];
     for (const [a, b] of spans) m.quad([hx, s.winLo, a], [hx, s.winLo, b], [hx, s.winHi, b], [hx, s.winHi, a], '#ffffff', [1, 0, 0]);
     m.quad([-hx, s.winLo, w0], [-hx, s.winLo, w1], [-hx, s.winHi, w1], [-hx, s.winHi, w0], '#ffffff', [-1, 0, 0]);
-    m.quad([-hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.height - 0.35, f - 0.06], [-hx * 0.9, s.height - 0.35, f - 0.06], '#ffffff', [0, 0, -1]);
+    m.quad([-hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.height - 0.35, f - 0.06], [-hx * 0.9, s.height - 0.35, f - 0.06], '#ffffff', [0, 0, -1], s.winLo + 0.05);   // (its kind: how high its wipers turn)
     return m.geometry();
 }
 

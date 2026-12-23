@@ -178,10 +178,12 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     };
     const fine = [-1, -0.91, -0.5, 0, 0.5, 0.91, 1], ahead: V3 = [0, 0.5, -1], behind: V3 = [0, 0.5, 1], above: V3 = [0, 1, 0];
     /** windows, with what is behind them */
-    const glass = (draw: () => void) => b.glazed(z(s.panes[0]![1] - 0.12), c.top[1] - 0.2, hw * 0.42, draw);
+    const glass = (draw: () => void, foot = 0) => b.glazed(z(s.panes[0]![1] - 0.12), c.top[1] - 0.2, hw * 0.42, draw, foot);
+    /** where the wipers sit: so far up the windscreen */
+    const WIPERS = 0.09;
     b.into = 'near';
     strip(screen, between(screen, front, 0.1), fine, GLOSS, BODY, ahead);
-    glass(() => strip(between(screen, front, 0.1), between(screen, front, 0.95), fine, WINDOW, BODY, ahead));
+    glass(() => strip(between(screen, front, 0.1), between(screen, front, 0.95), fine, WINDOW, BODY, ahead), point(between(screen, front, WIPERS), 0.3)[1]);
     strip(between(screen, front, 0.95), front, fine, roof, roof, ahead);
     strip(front, top, fine, roof, roof, above);
     strip(top, rear, fine, roof, roof, above);
@@ -232,7 +234,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     b.into = 'near';
     // wipers, lying along the windscreen's foot
     {
-        const low = between(screen, front, 0.09), p0 = point(screen, 0), p1 = point(front, 0), dy = p1[1] - p0[1], dz = p1[2] - p0[2], l = Math.hypot(dy, dz);
+        const low = between(screen, front, WIPERS), p0 = point(screen, 0), p1 = point(front, 0), dy = p1[1] - p0[1], dz = p1[2] - p0[2], l = Math.hypot(dy, dz);
         const out: V3 = [0, dz / l, -dy / l], up: V3 = [0, dy / l, dz / l];
         for (const t of [-0.64, 0.08]) {
             const a = point(low, t), q: V3 = [a[0], a[1] + out[1] * 0.035, a[2] + out[2] * 0.035], long = low.w * 0.58, w = 0.009;

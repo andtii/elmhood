@@ -25,13 +25,43 @@ vec3 dirtColour() {
 }
 `;
 
-/** Declares `bead` (how much of a drop is here, 0..1) and tilts `normal` as it: for a fragment main where `normal` is ready, at the place `p` (m) on the vehicle. */
-export const DROPS = (p: string) => /* glsl */ `
+/** How far round a wiper swings (radians), from lying along the windscreen's foot (material.ts turns them by it too). */
+export const SWING = 1.75;
+export const WIPED = /* glsl */ `
+// Whether the wipers sweep here: p on a windscreen whose upright share is steep, the wipers' own ends at the height foot and at x0 and x1, each arm long and lying towards +x.
+float wipedAt( vec3 p, float steep, float foot, vec2 xs, float arm ) {
+    float up = ( p.y - foot ) / max( steep, 0.2 ), all = 0.0;
+    for ( int i = 0; i < 2; i++ ) {
+        vec2 q = vec2( p.x - ( i == 0 ? xs.x : xs.y ), up );
+        float far = length( q ), round = atan( q.y, q.x );
+        all = max( all, smoothstep( arm, arm - 0.02, far ) * smoothstep( 0.12 * arm, 0.12 * arm + 0.02, far ) * smoothstep( - 0.03, 0.03, round ) * smoothstep( ${SWING + 0.03}, ${SWING - 0.03}, round ) );
+    }
+    return all;
+}
+`;
+
+/** The snow that is left on the roof of one in three that are driven on a snowy day, on its own places (`lies`, 0..1): `up`, how much the face looks up. Needs `vSpot` and `vSeed`. */
+export const LEFT_ON_ROOF = /* glsl */ `
+float leftOnRoof( float up ) {
+    #ifdef WORLD_SHADING
+    float own = fract( vSeed * 23.71 );
+    if ( own < 0.66 || uGround.x < 0.3 || vSpot.y < 1.25 || up < 0.8 ) return 0.0;
+    float n = 0.5 + 0.3 * sin( vSpot.x * 3.7 + own * 50.0 + 1.3 * sin( vSpot.z * 2.3 ) ) + 0.2 * sin( vSpot.z * 5.1 + 2.0 * sin( vSpot.x * 4.3 ) );
+    return smoothstep( 0.25, 0.5, n + 0.9 * ( own - 0.7 ) ) * smoothstep( 0.86, 0.96, up );
+    #else
+    return 0.0;
+    #endif
+}
+`;
+
+/** Declares `bead` (how much of a drop is here, 0..1) and tilts `normal` as it: for a fragment main where `normal` is ready, at the place `p` (m) on the vehicle; `wiped`: how clean the wipers have it there, reads `dn`, which way the face looks (not of length 1). */
+export const DROPS = (p: string, wiped = '0.0') => /* glsl */ `
 float bead = 0.0;
 #ifdef WORLD_SHADING
 if ( uRain.y > 0.02 ) {
     vec3 dp = cross( dFdx( ${p} ), dFdy( ${p} ) ), dn = abs( dp );
     float beads = smoothstep( ${DROPS_TO}.0, ${DROPS_TO / 3}, length( vViewPosition ) ) * ( 1.0 - wxLies );
+    if ( beads > 0.0 ) beads *= 1.0 - ${wiped};
     if ( beads > 0.0 ) {
         // on the face's own plane: seen from the side, from in front or from above; turned, so that they stand in no rows
         vec2 q = ( dn.x > dn.y && dn.x > dn.z ? ${p}.zy : dn.z > dn.y ? ${p}.xy : ${p}.xz ) * mat2( 27.0, 19.0, -19.0, 27.0 ), cell = floor( q );
