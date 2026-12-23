@@ -1799,6 +1799,7 @@ The same portal, another game: one large mountain, 790 m of it, ridden freely fr
 
 - **Nothing of it is fetched before one goes in** but the few lines that start the music, which plays from the very press on the portal while the rest loads.
 - **Touch screens get a lighter picture** (`GRADES` in `view/scene.ts`), a phone lighter still (`PHONE_SET`). Look at the calls, triangles and frame rate with `?matt` after a change to the drawing, with the avalanche going.
+- **The avalanche is only in `pnpm dev` for now** (`AVALANCHE` in `tricks.ts`; the idea is being worked on): a build has no start on Lavinsidan, no arches, contest or avalanche there, and the map leaves the run out. The slope itself stays, as untouched snow.
 - **Nothing is sent**: one player, and the records and best rides stay on this device. A rider is a few numbers moved by a pure `step`, so more players can come later through `packages/gamekit`.
 - **Keys**: A/D steer, and spin in the air; W and S speed and brake, and flip; hold Space and let go to jump; J K L I grab; R gets up, T to the top, G skis or board, F the map, Q looks back, N the next song, Esc pauses.
 
