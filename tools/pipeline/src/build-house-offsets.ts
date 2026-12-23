@@ -5,15 +5,20 @@
 //   node src/build-house-offsets.ts --list <id>...   writes nothing: how far each would go, the farthest first
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { parseTileId, tileId } from '../../../packages/protocol/src/grid.ts';
+import { KERBED_ROADS } from '../../../packages/protocol/src/frontage.ts';
+import { STREET } from '../../../packages/protocol/src/street.ts';
 import { frame, loadGrid } from './proj.ts';
 import { writeLines } from './lines.ts';
 import { OFFSETS_FILE, RAW, TILES } from './paths.ts';
 import { buildRoadGraph } from './roads.ts';
 import { laserHits } from './laser-hits.ts';
-import { houseOffsets, offsets, roofAt, type Fit, type Way } from './house-offsets.ts';
+import { houseOffsets, middled, offsets, roofAt, type Fit, type Way } from './house-offsets.ts';
 import type { GenBuilding } from './buildings.ts';
 import { centroid, loadOsm, type XZ } from './osm.ts';
+import { KOMMUNER, housesFile } from './fetch-lm-houses.ts';
+import { Rings, liesOff, polygonsOf } from './lm-houses.ts';
 
 const only = process.argv.includes('--list'), ids = process.argv.slice(2).filter((a) => a !== '--list');
 if (!ids.length) throw new Error('which tiles?');
@@ -23,8 +28,9 @@ const map = new Map(osm.areas.filter((a) => a.tags.building).map((a) => [a.id, c
 // with the tiles round them: their neighbours, and what they could meet
 const round = new Set(ids.flatMap((id) => { const { tx, ty } = parseTileId(id); return [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => tileId(tx + i, ty + j))); }));
 const mine = new Set<string>(), list: GenBuilding[] = [], is = new Map<string, 'hand' | 'lm'>();
-// the streets' and paths' lines as the map has them, not eased off houses that lie wrong (off-houses.ts)
-const ways: Way[] = buildRoadGraph({ ...osm, areas: [] }).edges.filter((r) => !r.tunnel && !r.bridge).map((r) => ({ pts: r.pts as XZ[], width: r.width, name: `${r.kind} ${r.id}` }));
+// the streets' and paths' lines as the map has them, not eased off houses that lie wrong (off-houses.ts), a street with room for its
+// pavements: an outline the map has drawn too large would have a corner in one, where the wall stands well behind it in life
+const ways: Way[] = buildRoadGraph({ ...osm, areas: [] }).edges.filter((r) => !r.tunnel && !r.bridge).map((r) => ({ pts: r.pts as XZ[], width: r.width + (KERBED_ROADS.has(r.kind) ? 2 * STREET.pavement : 0), name: `${r.kind} ${r.id}` }));
 for (const id of [...round].sort()) {
   const f = join(TILES, id, 'tile.gen.json');
   if (!existsSync(f)) continue;
@@ -38,12 +44,19 @@ for (const id of [...round].sort()) {
     else if (b.id.startsWith('lm')) is.set(b.id, 'lm');
   }
 }
+// Lantmäteriet's own outlines (pnpm run fetch lm-houses): only where they lie is read
+const { e, n } = loadGrid().origin, outlines: XZ[][] = [];
+for (const k of KOMMUNER) for (const r of new DatabaseSync(housesFile(k), { readOnly: true }).prepare('select geometri g from byggnad').all() as { g: Uint8Array }[]) {
+  for (const p of polygonsOf(r.g)) outlines.push(p[0]!.slice(0, -1).map(([x, y]): XZ => [x - e, n - y]));
+}
+const theirs = new Rings(outlines);
 const hits = await laserHits(list, process.env.LM_LASER ?? join(RAW, 'laserdata-skog'), loadGrid().origin);
-const fits: Fit[] = list.map((b) => {
+const measured = list.map((b) => {
   const at = roofAt(b.footprint, hits.get(b.id)!);
-  return { id: b.id, ring: b.footprint, area: b.area, s: at?.s ?? null, fit: at?.fit ?? 0, ...(is.has(b.id) && { is: is.get(b.id)! }) };
+  return { id: b.id, ring: b.footprint, area: b.area, s: at?.s ?? null, fit: at?.fit ?? 0, ...(is.has(b.id) && { is: is.get(b.id)! }), theirs: is.has(b.id) ? null : liesOff(b.footprint, theirs.near(b.footprint)) };
 });
-const { moves, listed } = offsets(fits, ways);
+const fits: Fit[] = process.env.LASER_ONLY ? measured : middled(measured), { moves, listed } = offsets(fits, ways);
+if (process.env.DUMP) writeFileSync(process.env.DUMP, JSON.stringify({ measured: measured.map(({ ring, ...m }) => ({ ...m, at: centroid(ring), mine: mine.has(m.id) })), moves, listed }));
 const out = [...before.filter((o) => !mine.has(o.id)), ...moves.filter((o) => mine.has(o.id))].sort((a, b) => (a.id < b.id ? -1 : 1));
 if (!only) writeFileSync(OFFSETS_FILE, writeLines({
   generated: 'tools/pipeline - do not edit', source: 'Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0',
