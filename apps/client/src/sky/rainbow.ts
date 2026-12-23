@@ -3,6 +3,7 @@
 // of its own, drawn only while it is there: the sky's shader (dome.ts) pays nothing for it.
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial, Vector3 } from 'three';
 import type { makeDome } from './dome.ts';
+import { HEAPS_GLSL } from './heaps.ts';
 import { smooth, type Light } from './light.ts';
 
 /** How clear the bow is, 0..1: a shower about, the sun out, neither too low nor too high. */
@@ -27,7 +28,7 @@ const FRAG = /* glsl */`
 uniform float uK, uCloud, uGrey;
 uniform vec2 uDrift;
 uniform sampler2D uNoise;
-varying float vAcross, vHigh;
+${HEAPS_GLSL}varying float vAcross, vHigh;
 varying vec3 vWay;
 float band(float at, float wide) { float x = (vAcross - at) / wide; return exp(-x * x); }
 void main() {
@@ -36,9 +37,8 @@ void main() {
     c *= smoothstep(0.0, 0.12, vAcross) * smoothstep(1.0, 0.88, vAcross) * smoothstep(0.0, 0.1, vHigh);
     // behind the clouds: the heaps where dome.ts draws them, as they are at their middle height, without their curls
     if (uCloud > 0.02 && vHigh > 0.0) {
-        vec2 at = vWay.xz / (vHigh + 0.11);
-        float edge = mix(0.86, 0.12, uCloud) + (texture2D(uNoise, at * 0.031 + uDrift * 0.4).g - 0.5) * 0.5 * (1.0 - uGrey);
-        c *= 1.0 - 0.85 * smoothstep(-0.02, 0.14, texture2D(uNoise, at * 0.13 + uDrift).r - edge);
+        vec2 at = cloudAt(vWay);
+        c *= 1.0 - 0.85 * smoothstep(-0.02, 0.14, cloudHeap(at, 1.0) - cloudEdge(cloudSwell(at)));
     }
     gl_FragColor = vec4(c * uK, 1.0);
     #include <colorspace_fragment>

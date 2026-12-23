@@ -1,5 +1,6 @@
 // A cloud that passes before the sun: how much of one is there now, looked up where the sun stands in the very clouds
 // that dome.ts draws. So it dims when one sees it go in, for everybody at once, and no pixel costs more. Pure, tested.
+import { HEAPS as H } from './heaps.ts';
 import { smooth } from './light.ts';
 
 type Clouds = { data: ArrayLike<number>; width: number };
@@ -15,10 +16,10 @@ function read({ data, width: S }: Clouds, u: number, v: number, k: number): numb
 /** How much cloud there is in the way `d` looks, 0 (none) .. 1: the lowest of dome.ts' three looks. */
 export function cloudIn(c: Clouds, d: Way, drift: { x: number; y: number }, cloud: number, grey: number): number {
     if (c.width < 2 || cloud <= 0.02 || d.y <= 0) return 0;
-    const u = d.x / (d.y + 0.11), v = d.z / (d.y + 0.11), near = smooth(d.y, 0.02, 0.22);
-    const curl = (read(c, u * 0.37 + drift.x * 3, v * 0.37 + drift.y * 3, 2) - 0.5) * 0.34 + (read(c, u * 1.3 + drift.x * 9, v * 1.3 + drift.y * 9, 2) - 0.5) * 0.16 * near;
-    const swell = read(c, u * 0.031 + drift.x * 0.4, v * 0.031 + drift.y * 0.4, 1) - 0.5;
-    return smooth(read(c, u * 0.115 + drift.x, v * 0.115 + drift.y, 0) + curl * 0.55 - (0.86 - 0.74 * cloud + swell * 0.5 * (1 - grey)), 0, 0.1);
+    const u = d.x / (d.y + H.rise), v = d.z / (d.y + H.rise), near = smooth(d.y, 0.02, 0.22);
+    const curl = (read(c, u * H.curl + drift.x * H.curlDrift, v * H.curl + drift.y * H.curlDrift, 2) - 0.5) * H.curls + (read(c, u * H.fine + drift.x * H.fineDrift, v * H.fine + drift.y * H.fineDrift, 2) - 0.5) * H.fines * near;
+    const swell = read(c, u * H.swell + drift.x * H.swellDrift, v * H.swell + drift.y * H.swellDrift, 1) - 0.5;
+    return smooth(read(c, u * H.size + drift.x, v * H.size + drift.y, 0) + curl * H.ragged - (H.none + (H.full - H.none) * cloud + swell * H.swells * (1 - grey)), 0, 0.1);
 }
 
 /** Round the sun: itself, and some 3 degrees off (the light doesn't go out as the first wisp touches it). */
