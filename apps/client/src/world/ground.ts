@@ -6,6 +6,7 @@ import { type CanvasTexture, LinearMipmapLinearFilter } from 'three';
 import { canvasPicture, GROUND, OPEN_STEP, type GenTile, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
 import { DRIVE, WEAR } from './ground/roads.ts';
+import { footShade, type Stands } from './ground/standsOn.ts';
 import type { OpenPictures } from './tileWork.ts';
 import { tileLevels } from './water/tileLevels.ts';
 
@@ -23,11 +24,20 @@ const meet = (p: Box, q: Box) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[
 
 /** Land-use colours for the terrain. Roads are geometry; underneath them we only paint a
  *  slightly narrower worn verge colour so nothing green shows through at their edges. */
-export function paintGround(t: GenTile, open: OpenPictures = {}): CanvasTexture {
+export function paintGround(t: GenTile, open: OpenPictures = {}, stands: readonly Stands[] = []): CanvasTexture {
     const S = GROUND_TEXTURE;
-    const tex = canvasPicture(S, S, (g) => paintLand(g, t, open), 8)!;
+    const tex = canvasPicture(S, S, (g) => { paintLand(g, t, open); paintFoot(g, t, stands); }, 8)!;
     tex.minFilter = LinearMipmapLinearFilter;
     return tex;
+}
+
+/** What stands is seen to stand: the ground darkens softly up to its foot (ground/standsOn.ts), by day, by night and
+ *  under a grey sky alike. */
+function paintFoot(g: CanvasRenderingContext2D, t: GenTile, stands: readonly Stands[]) {
+    if (!stands.length) return;
+    const c = pictureOf(footShade(t.bounds, stands));
+    g.drawImage(c, 0, 0, GROUND_TEXTURE, GROUND_TEXTURE);
+    c.width = c.height = 0;   // (its memory goes at once)
 }
 
 /** (exported for its test) */
