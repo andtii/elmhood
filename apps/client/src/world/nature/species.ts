@@ -20,13 +20,17 @@ export type Model = {
 
 // leaf atlas quarters: broad leaves, birch leaves, pine needles (their centres are opaque), a spruce's bough
 const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
-const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
-const UV_PINE: [number, number, number, number] = [1 / 2, 0, 3 / 4, 1];
+export const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
+/** (a hair inside its cell: a corner on the line between birch and pine counts as leaves, which turn and fall, materials.ts `seasonal`) */
+const UV_PINE: [number, number, number, number] = [1 / 2 + 0.002, 0, 3 / 4, 1];
 const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.035, 0.14];
 const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.035, 0.14];
 const CORE_PINE: [number, number] = [5 / 8, 0.5];
+/** A light spot inside the bough's root, where it is never seen on a tree: for what has colours of its own (undergrowth.ts). */
+export const WHITE: [number, number] = [3 / 4 + 0.006, 0.477];
 /** The bough lies along its quarter, from the trunk (left) to its tip, opaque along the middle. */
 const BOUGH_U0 = 3 / 4, BOUGH_U1 = 1, CORE_SPRUCE: [number, number] = [3 / 4 + 0.08, 0.5];
+export const BOUGH = [BOUGH_U0, BOUGH_U1] as const;
 
 /** A coarse crown has one card of a cluster, this much larger. */
 const MID_CARD = 1.55;

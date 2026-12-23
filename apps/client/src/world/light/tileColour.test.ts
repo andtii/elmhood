@@ -15,7 +15,7 @@ describe('the light ground\'s colours meet the tiles\'', () => {
         } as never;
         expect(groundColourAt(t, 200, 200)).toEqual(hex(GROUND.base!));
         expect(groundColourAt(t, 10, 60)).toEqual(hex(GROUND.farmland!));
-        expect(groundColourAt(t, 70, 70)).toEqual(hex(GROUND.forest!));
+        expect(groundColourAt(t, 70, 70)).toEqual(openColour('forest', 70, 70).map(Math.round));   // (a wood's floor, by the houses too)
         expect(groundColourAt(t, 30, 21)).toEqual(hex('#77706a'));
         // far from a house it is a field, not a lawn
         expect(groundColourAt(t, 60, 300)).toEqual(openColour('base', 60, 300).map(Math.round));

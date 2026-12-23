@@ -10,6 +10,8 @@ import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
+import { buildUndergrowth } from './undergrowth.ts';
+import type { Growth } from './undergrowthPlan.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
@@ -33,7 +35,7 @@ class Stand {
     /** the trees that throw a shadow: the first ones */
     private throwing = 0;
 
-    constructor(most: number, parts: { geo: BufferGeometry; mat: Material; tinted: boolean; shadow: boolean }[], parent: Group) {
+    constructor(most: number, parts: { geo: BufferGeometry; mat: Material; tinted: boolean; shadow: boolean }[], parent: Group, /** how far (m) one reaches from its foot */ private readonly reach = REACH) {
         this.matrix = new InstancedBufferAttribute(new Float32Array(most * 16), 16);
         this.colour = new InstancedBufferAttribute(new Float32Array(most * 3), 3);
         this.meshes = parts.map(({ geo, mat, tinted, shadow }) => {
@@ -68,7 +70,7 @@ class Stand {
             im.visible = n > 0;
             if (!n) continue;
             im.boundingSphere!.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-            im.boundingSphere!.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + REACH;
+            im.boundingSphere!.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + this.reach;
         }
     }
 }
@@ -87,6 +89,14 @@ type Trees = {
     object: Group;
     dispose(): void;
 };
+
+/** A wood's undergrowth (undergrowth.ts), of the crowns' material: `clear` says where nothing may stand. */
+export function undergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true): Trees | null {
+    const object = new Group(), stands: Stand[] = [];
+    object.name = 'undergrowth';
+    const off = buildUndergrowth(t, list, clear, (most, geo) => { const s = new Stand(most, [{ geo, mat: mats.leaves, tinted: false, shadow: false }], object, 2); stands.push(s); return s; });
+    return off && { object, dispose: () => { off(); stands.forEach((s) => s.meshes.forEach((im) => im.dispose())); } };
+}
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
     if (!trees.length) return null;

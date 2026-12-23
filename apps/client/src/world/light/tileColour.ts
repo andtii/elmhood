@@ -11,8 +11,8 @@ type Painted = Pick<GenTile, 'areas' | 'rails' | 'roads'> & Partial<Pick<GenTile
 
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 
-/** The tile's painted ground colour at (x, z), as paintGround paints it (later on top). */
-export function groundColourAt(t: Painted, x: number, z: number): [number, number, number] {
+/** What the tile's ground is painted as at (x, z): the land's kind and its colour (later on top); `kind` '' for track, a road, and what is mown. */
+function paintedAt(t: Painted, x: number, z: number): { c: string; kind: string } {
     let c = GROUND.base!, kind = 'base';
     for (const a of t.areas) {
         let n = inRing(a.ring, x, z) ? 1 : 0;
@@ -25,6 +25,15 @@ export function groundColourAt(t: Painted, x: number, z: number): [number, numbe
         const d = lineDist(r.pts, x, z);
         if (DRIVE.has(r.kind) ? d < (r.width + 1.2) / 2 : d < (r.width + 0.4) / 2) { c = DRIVE.has(r.kind) ? '#7d7a62' : '#7f7c62'; kind = ''; }
     }
+    return { c, kind };
+}
+
+/** Whether it is a wood's floor there, no house on it. */
+export const isWood = (t: Painted, x: number, z: number) => paintedAt(t, x, z).kind === 'forest' && !(t.buildings ?? []).some((b) => inRing(b.footprint, x, z));
+
+/** The tile's painted ground colour at (x, z), as paintGround paints it. */
+export function groundColourAt(t: Painted, x: number, z: number): [number, number, number] {
+    const { c, kind } = paintedAt(t, x, z);
     if (isOpenKind(kind)) { const [r, g, b] = grassAt(kind, x, z, t.homes ?? homesIn(t.buildings ?? [])); return [Math.round(r), Math.round(g), Math.round(b)]; }
     return hex(c);
 }
