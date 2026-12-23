@@ -10,11 +10,11 @@
 // All geometry goes into MeshBuilders: draw `body` with createBuildingMaterial() so wooden
 // walls (FacadeStyle.Boards) get board-and-batten shading and window panes (FacadeStyle.Glass)
 // get an interior and sky reflections; plain parts keep their vertex colour.
-import { Color } from 'three';
+import { Color, DataUtils } from 'three';
 import { MeshBuilder, type FacadeVertex, type V3 } from './mesh-builder.ts';
 import { FacadeStyle } from './facade.ts';
 import type { GenBuilding } from './types.ts';
-import { PANE, recordDoor, recordPane } from './doors.ts';
+import { LOW, PANE, recordDoor, recordPane, recordWindow } from './doors.ts';
 import { covering, roofCover } from './parts/roof-cover.ts';
 
 /** A 2D frame on the ground: P(u, v, y) -> world, origin (cx, cz) rotated by `angle`. */
@@ -263,7 +263,10 @@ export class Wall {
     const a0 = a - w / 2, a1 = a + w / 2, top = sill + h;
     const r = o.recess ?? 0.07, cw = o.casingW ?? 0.12, sw = 0.055;
     this.holes.push([a0, a1, sill, top]);
-    this.pane(a0, a1, sill, top, -r, o.seed ?? fract(a * 7.31 + sill * 3.7));
+    // (as the graphics card has it, in half precision: which are lit goes by it)
+    const seed = DataUtils.fromHalfFloat(DataUtils.toHalfFloat(o.seed ?? fract(a * 7.31 + sill * 3.7)));
+    this.pane(a0, a1, sill, top, -r, seed);
+    if (sill + h / 2 < LOW) recordWindow(this.at(a, sill + h / 2, 0), this.n, seed);
     this.reveal(a0, a1, sill, top, r, o.casing, UNDER);
     this.casing(a0, a1, sill, top, o.casing, cw, o.crown ?? true, true);
     // sash frames and glazing bars, just in front of the glass
