@@ -30,6 +30,7 @@ export * from './front-frame.ts';
 export * from './garden-buildings.ts';
 export * from './seen-walls.ts';
 export * from './low-part.ts';
+export * from './large-buildings.ts';
 export type * from './looks-garden.ts';
 export * from './split-rows.ts';
 export * from './country-look.ts';

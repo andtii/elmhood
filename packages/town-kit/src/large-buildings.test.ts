@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { barnGates } from './barn-details.ts';
+import { wallsOf } from './block-details.ts';
+import { FacadeStyle, facadeStyle } from './facade.ts';
+import { heightOf, largeBuildings, lowerOf, purposeOf } from './large-buildings.ts';
+import { MeshBuilder } from './mesh-builder.ts';
+import type { GenBuilding, GenTile, XZ } from './types.ts';
+
+const box = (id: string, cx: number, cz: number, len: number, wid: number, more: Partial<GenBuilding> = {}): GenBuilding => ({
+  id, kind: 'yes', footprint: [[cx - len / 2, cz - wid / 2], [cx + len / 2, cz - wid / 2], [cx + len / 2, cz + wid / 2], [cx - len / 2, cz + wid / 2]] as XZ[], base: 100, height: 7, levels: 2, area: len * wid, rect: 1,
+  roof: { shape: 'flat', height: 0 }, obb: { cx, cz, angle: 0, len, wid }, colour: undefined, heightSource: 'default', ...more,
+} as unknown as GenBuilding);
+const land = (kind: string): GenTile['areas'] => [{ kind, ring: [[-500, -500], [500, -500], [500, 500], [-500, 500]] }] as unknown as GenTile['areas'];
+const none = () => false, gabled = { roof: { shape: 'gabled', height: 3 } } as Partial<GenBuilding>;
+
+describe('large buildings', () => {
+  it('are what their land, size and neighbours say, and what the map says stands', () => {
+    const on = (k: string) => (q: string) => q === k;
+    expect(purposeOf(box('a', 0, 0, 30, 12), on('industrial'), 0)).toBe('industrial');
+    expect(purposeOf(box('a', 0, 0, 30, 12, gabled), on('commercial'), 0)).toBe('retail');
+    expect(purposeOf(box('a', 0, 0, 40, 14, gabled), none, 0)).toBe('barn');
+    expect(purposeOf(box('a', 0, 0, 40, 14), none, 0)).toBe('industrial');
+    expect(purposeOf(box('a', 0, 0, 40, 14, gabled), on('residential'), 9)).toBe('public');
+    expect(purposeOf(box('a', 0, 0, 12, 10, gabled), on('industrial'), 0)).toBeUndefined();
+    expect(purposeOf(box('a', 0, 0, 40, 14, { kind: 'school' }), on('industrial'), 0)).toBeUndefined();
+  });
+  it('get walls as high as such a one has, only where nobody measured them', () => {
+    const [guess, laser] = largeBuildings([box('a', 0, 0, 40, 20), box('b', 300, 0, 40, 20, { height: 9.1, heightSource: 'laser' })], land('industrial'), none);
+    expect(guess!.height).toBeGreaterThan(4.9); expect(guess!.height).toBeLessThan(7.1); expect(guess!.levels).toBe(1);
+    expect(laser!.height).toBe(9.1);
+    expect(heightOf({ id: 'a', kind: 'house', area: 300 }, FacadeStyle.House)).toBeNull();
+  });
+  it('leave alone those with a line or made by hand, the small ones, and a colour that is said', () => {
+    const list = [box('a', 0, 0, 40, 20), box('b', 100, 0, 12, 10), box('c', 200, 0, 40, 20, { colour: '#123456' })], out = largeBuildings(list, land('industrial'), (id) => id === 'a');
+    expect(out[0]).toBe(list[0]); expect(out[1]).toBe(list[1]); expect(out[2]!.colour).toBe('#123456');
+  });
+  it('are not of one colour side by side, and the same every time', () => {
+    const list = Array.from({ length: 60 }, (_, i) => box(`w${i}`, (i % 6) * 70 - 200, Math.floor(i / 6) * 70 - 300, 50, 20)), out = largeBuildings(list, land('industrial'), none);
+    let same = 0;
+    for (let i = 0; i < 60; i++) if (i % 6 && out[i]!.colour === out[i - 1]!.colour) same++;
+    expect(same).toBeLessThan(5);
+    expect(largeBuildings(list, land('industrial'), none)).toEqual(out);
+  });
+  it('have the lower part of their walls under the high windows', () => {
+    const got = Array.from({ length: 200 }, (_, i) => ({ height: 4 + (i % 50) / 10, l: lowerOf({ id: `w${i}`, area: 900, height: 4 + (i % 50) / 10 }) }));
+    for (const { height, l } of got) if (l) expect(l.h).toBeLessThanOrEqual(height - 2.05);
+    expect(new Set(got.map((g) => g.l?.of)).size).toBe(3);
+  });
+  it('a barn has a gate where one can drive up to it, clear of its door, and none where one can not', () => {
+    const b = box('barn1', 0, 0, 40, 14, { kind: 'barn', height: 4.4, ...gabled }), walls = wallsOf(new MeshBuilder(), b), door = walls[0]!;
+    expect(facadeStyle(b)).toBe(FacadeStyle.Shed);
+    const open = { free: () => true, rise: () => 0 };
+    const gates = barnGates(b, walls, door, 20, open);
+    expect(gates.length).toBeGreaterThan(0);
+    for (const g of gates) { expect(g.h).toBeLessThan(b.height); expect(g.a - g.hw).toBeGreaterThan(0); expect(g.a + g.hw).toBeLessThan(g.e.L); if (g.e === door) expect(Math.abs(g.a - 20)).toBeGreaterThan(g.hw + 0.5); }
+    expect(barnGates(b, walls, door, 20, { ...open, free: () => false })).toEqual([]);
+    expect(barnGates(b, walls, door, 20, { ...open, rise: () => -3 })).toEqual([]);
+  });
+});

@@ -6,7 +6,7 @@ import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf, type Line } from '../../../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../../../packages/protocol/src/villaFronts.ts';
-import { applyLooks, floorsUp, gardenBuildings, isBeside, isVilla, openingsFit, outBuildings, refineBuildings, roomsFit, splitRows, trolleySheds, type Again, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
+import { applyLooks, floorsUp, gardenBuildings, isBeside, largeBuildings, isVilla, openingsFit, outBuildings, refineBuildings, roomsFit, splitRows, trolleySheds, type Again, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
 import { outsideDist } from '../../../../packages/protocol/src/segment.ts';
 import type { fromMiddle } from './stream/towns.ts';
 import { lotWays, type LotStreets } from './lotWays.ts';
@@ -40,7 +40,7 @@ export type Known = {
 const TRUNK = 0.8;
 
 const homesOf = (t: GenTile, k: Known) => { const all = gardenBuildings(t.buildings, k.looks, t.terrain[0]!); return splitRows(floorsUp(applyLooks(all.list, all.looks, t.terrain[0]), t.terrain[0]!, k.hand), (b) => k.hand(b) || k.taken.has(b)); };
-const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(outBuildings(trolleySheds(homes, t.areas), t.areas, (id) => k.hand(id) || !!k.looks?.[id] || isBeside(id), k.village), k.hand, k.middle, k.again);
+const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(largeBuildings(outBuildings(trolleySheds(homes, t.areas), t.areas, (id) => k.hand(id) || !!k.looks?.[id] || isBeside(id), k.village), t.areas, (id) => k.hand(id) || !!k.looks?.[id.split('~')[0]!]), k.hand, k.middle, k.again);
 
 /** Is it a home with a garden before it, not paving? */
 export const hasFront = (b: GenBuilding, k: Pick<Known, 'hand' | 'taken'>) => isVilla(b) && !k.hand(b.id) && !k.taken.has(b.id);

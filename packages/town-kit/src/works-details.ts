@@ -7,6 +7,7 @@ import type { GenBuilding } from './types.ts';
 import type { Wall } from './hand.ts';
 import { FacadeStyle, bayWidth } from './facade.ts';
 import { chance, weighted } from './house-look.ts';
+import type { LowerWall } from './large-buildings.ts';
 
 const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), FRAME = new Color('#e4e4df'), LAMP = new Color('#d9d6c8');
 
@@ -51,6 +52,7 @@ export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly Wor
     if (dock) { for (const s of [-1, 1]) w.block(a + s * 1.4 - 0.15, a + s * 1.4 + 0.15, y - 0.6, y - 0.15, 0, 0.25, DARK); }
     else w.block(a - 2, a + 2, y + h + 0.4, y + h + 0.5, 0, 1.2, STEEL);
   }
+  if (b.lower) lowerWalls(b, b.lower, walls, door, mid);
   if (b.area < 120 || top < 3) return;
   // a stripe under the roof's edge, in the firm's colour or a plain one
   const stripe = chance(id, 'stripe') < 0.6 && top > 4 ? new Color(weighted([['#2c2f31', 3], ['#23456b', 3], ['#8c2f27', 2], ['#2f5a3f', 1], ['#d9d9d4', 2]], chance(id, 'stripec'))) : null;
@@ -88,6 +90,19 @@ export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly Wor
     w.block(a - 0.78, a + 0.78, y - 0.06, y + 1.36, 0, 0.09, FRAME);
     w.pane(a - 0.7, a - 0.03, y, y + 1.3, 0.1, chance(id, `ow${i}${y}`));
     w.pane(a + 0.03, a + 0.7, y, y + 1.3, 0.1, chance(id, `ow${i}${y}`));
+  }
+}
+
+/** The lower part of the walls of brick or of concrete elements, a hand's breadth out, round the gate the shader draws in `door` at `mid` (the others stand out over it). */
+function lowerWalls(b: GenBuilding, { of, colour, h }: LowerWall, walls: readonly WorksWall[], door: WorksWall | undefined, mid: number) {
+  const col = new Color(colour), foot = (b.ground ?? b.base) - b.base - 0.4, seed = chance(b.id, 'lowers');
+  for (const e of walls) for (const [a0, a1] of e === door ? [[0, mid - 1.95], [mid + 1.95, e.L]] as const : [[0, e.L]] as const) {
+    if (a1 - a0 < 0.1) continue;
+    // (elements some six metres long and one and a half high, as whole ones as the wall takes, their joints from the ground's floor up)
+    const n = Math.max(1, Math.round((a1 - a0) / 6)), pw = (a1 - a0) / n, ph = h / Math.max(1, Math.round(h / 1.5)), sunk = Math.ceil(-foot / ph) * ph;
+    e.w.rect(a0, a1, foot, h, 0.025, col, of === 'brick' ? (a, y) => [a, y, e.L, -1, FacadeStyle.Brick, 3, h, seed] : (a, y) => [a - a0, y + sunk, pw, ph, FacadeStyle.Panels, 3, h + sunk, seed]);
+    // (its upper edge)
+    e.w.m.quad(e.w.at(a0, h, 0), e.w.at(a1, h, 0), e.w.at(a1, h, 0.025), e.w.at(a0, h, 0.025), col, [0, 1, 0]);
   }
 }
 
