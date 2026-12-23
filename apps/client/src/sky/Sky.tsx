@@ -17,7 +17,7 @@ import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, overrides, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
-import { curtainOf, makeCurtain, shownHere } from './curtain.ts';
+import { curtainOf, makeCurtain, shownHere, ShownShower } from './curtain.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
 import { BakedLook, cloudBottom, fogReach, inCellar, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
@@ -68,7 +68,8 @@ export const Sky = component((ctx) => {
     const dome = makeDome(), u = dome.uniforms;
     // (a rainbow, and a shower far off, are made the first time there is one)
     const bowAt = new Group();
-    let bow: ReturnType<typeof makeRainbow> | null = null, curtain: ReturnType<typeof makeCurtain> | null = null, curtainK = -1, curtainWas = curtainOf(null, 0, { fog: 0, night: 0 });
+    let bow: ReturnType<typeof makeRainbow> | null = null, curtain: ReturnType<typeof makeCurtain> | null = null;
+    const shown = new ShownShower();
     // the image-based light comes from a dome of its own, sharing the uniforms
     const bakeDome = makeDome();
     bakeDome.mat.uniforms = { ...u, uZenith: { value: light.above }, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
@@ -121,15 +122,12 @@ export const Sky = component((ctx) => {
         u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
         u.uCloud.value = overrides.noClouds ? 0 : e.cloudCover;
-        // (what the radar has just seen comes over some seconds, and fades where it stood)
         const coming = shownHere(e.seen);
-        if (coming || curtainK > 0) {
-            const c = coming ? curtainOf(coming, e.windDirection, { fog: e.fog, night: l.night }) : curtainWas, k = coming ? c.k : 0;
-            curtainK = curtainK < 0 ? k : curtainK + (k - curtainK) * (1 - Math.exp(-dt / 6));
-            if (!coming && curtainK < 0.005) curtainK = 0;
-            if (curtainK > 0.01 && !curtain) { curtain = makeCurtain(u); bowAt.add(curtain.mesh); }
-            curtainWas = c;
-            curtain?.set(c, curtainK, l);
+        if (coming || shown.s) {
+            shown.step(dt, coming);
+            const c = curtainOf(shown.s, e.windDirection, { fog: e.fog, night: l.night }), k = c.k * shown.k;
+            if (k > 0.01 && !curtain) { curtain = makeCurtain(u); bowAt.add(curtain.mesh); }
+            curtain?.set(c, k, shown.s?.snow ?? 0, l);
         }
         const seen = bowOf({ sun: q.sun, shower: e.shower, fog: e.fog, before: q.before }, l);
         if (seen > 0.01 && !bow) { bow = makeRainbow(u); bowAt.add(bow.mesh); }
