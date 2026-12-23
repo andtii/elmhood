@@ -35,19 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    moose(m, f, _h, L) {
-        // the moose's body over the lane (its legs move: movers below), its head and antlers
-        lathe(m, f.kit(0, 3.8), 0, 0, [[0, 0.75], [0.2, 0.8], [0.26, 0.95], [0.22, 1.1], [0, 1.18]], c('#5b4128'), 10);
-        bar(m, f.P(0, 3.3, 0.95), f.P(0, 3.55, 0.95), 0.2, c('#5b4128'), 8);
-        bar(m, f.P(0, 3.25, 1.0), f.P(0, 3.05, 1.2), 0.08, c('#5b4128'), 6);
-        bar(m, f.P(0, 3.05, 1.2), f.P(0, 2.82, 1.1), 0.07, c('#6e5034'), 6);
-        for (const s of [-1, 1]) {
-            bar(m, f.P(s * 0.05, 3.05, 1.28), f.P(s * 0.3, 3.05, 1.45), 0.025, CREAM, 4);
-            for (let k = 0; k < 3; k++) bar(m, f.P(s * (0.15 + k * 0.07), 3.05, 1.35 + k * 0.03), f.P(s * (0.2 + k * 0.07), 3.0, 1.55), 0.015, CREAM, 3);
-        }
-        tree(m, f, -1.7, 1.2, 1.3); tree(m, f, 1.75, 2.1, 1.1); tree(m, f, -1.8, 6.3, 1.2); tree(m, f, 1.7, 6.9);
-        sign(f, L, 1.6, 5.0, 0.1, 0.8, 0.2, '#4a3520', '#fff', 'Varning för älg!');
-    },
     hide(m, f, h) {
         // a hedge across the lane with three pipes in it (the lamps over them light in the layer)
         box(m, f, -2.3, 2.3, 3.47, 4.2, -0.1, 0.45, GREEN);
