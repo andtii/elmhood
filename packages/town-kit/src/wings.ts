@@ -52,11 +52,37 @@ function squared(ring: XZ[]): XZ[] {
   return out.filter((p, i) => p !== out[(i + 1) % n]);
 }
 
-/** A right-angled outline as a grid: its lines, and which fields between them are inside; null if it isn't right-angled. */
-function gridOf(outline: XZ[]): { us: number[]; vs: number[]; free: boolean[][] } | null {
-  const ring = squared(outline);
+/** An outline too odd for that, made square all the same where its walls are only a little off (at most some 8°), or slant for a short way from one wall to
+ *  another beside it: each wall lies along its own middle. Null where one goes any other way. */
+const ASKEW = 0.15, STEP = 4;
+/** No more of its roofs than this share may stand out past its walls: a shed with slanting sides stays flat. */
+const PAST = 0.08;
+function within(ring: XZ[], rects: Rect[]): boolean {
+  const n = 12;
+  let out = 0, all = 0;
+  for (const r of rects) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = areaOf(r); all += a; if (!inRing(ring, r.u0 + ((r.u1 - r.u0) * (i + 0.5)) / n, r.v0 + ((r.v1 - r.v0) * (j + 0.5)) / n)) out += a; }
+  return out <= PAST * all;
+}
+function straightened(ring: XZ[]): XZ[] | null {
+  const n = ring.length, walls: { u: boolean; at: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], b = ring[(i + 1) % n], du = Math.abs(b[0] - a[0]), dv = Math.abs(b[1] - a[1]), u = du > dv;
+    if (Math.min(du, dv) > Math.max(SNAP, ASKEW * Math.max(du, dv))) { if (Math.hypot(du, dv) > STEP) return null; continue; }
+    walls.push({ u, at: u ? (a[1] + b[1]) / 2 : (a[0] + b[0]) / 2 });
+    // (a slanting piece, or none, between two that run the same way: a step half way along it)
+    let j = (i + 1) % n;
+    for (let k = 0; k < n; k++, j = (j + 1) % n) { const p = ring[j], q = ring[(j + 1) % n], eu = Math.abs(q[0] - p[0]), ev = Math.abs(q[1] - p[1]); if (Math.min(eu, ev) <= Math.max(SNAP, ASKEW * Math.max(eu, ev))) { if (eu > ev === u) { const c = ring[(i + 1) % n]; walls.push({ u: !u, at: u ? (c[0] + p[0]) / 2 : (c[1] + p[1]) / 2 }); } break; } }
+  }
+  if (walls.length < 4) return null;
+  return walls.map((w, i): XZ => { const next = walls[(i + 1) % walls.length]; return w.u ? [next.at, w.at] : [w.at, next.at]; });
+}
+
+/** A right-angled outline as a grid: its lines, and which fields between them are inside; null if it isn't right-angled. `odd`: one that is not quite. */
+function gridOf(outline: XZ[], odd = false): { us: number[]; vs: number[]; free: boolean[][] } | null {
+  const ring = odd ? straightened(outline) : squared(outline);
+  if (!ring) return null;
   const us = lines(ring.map((p) => p[0])), vs = lines(ring.map((p) => p[1]));
-  if (us.length < 2 || vs.length < 2 || us.length > 9 || vs.length > 9) return null;
+  if (us.length < 2 || vs.length < 2 || us.length > (odd ? 24 : 9) || vs.length > (odd ? 24 : 9)) return null;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length];
     const du = Math.abs(b[0] - a[0]), dv = Math.abs(b[1] - a[1]);
@@ -91,8 +117,8 @@ export function mainRects(ring: XZ[]): Rect[] {
 
 /** Cuts a right-angled outline into rectangles, the largest first (or `body`, from end to end, where there is one, or the one whose
  *  middle is nearest `main`, where the laser saw the main roof); null if it isn't right-angled. */
-export function cutRects(ring: XZ[], body?: { v0: number; v1: number }, main?: XZ): Rect[] | null {
-  const g = gridOf(ring);
+export function cutRects(ring: XZ[], body?: { v0: number; v1: number }, main?: XZ, odd = false): Rect[] | null {
+  const g = gridOf(ring, odd);
   if (!g) return null;
   const { us, vs, free } = g, nu = us.length - 1;
   const out: Rect[] = [];
@@ -171,8 +197,11 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
   }
   if (b.rect >= 0.96) return [whole];
   const local = ([x, z]: XZ): XZ => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c];
-  const rects = cutRects(b.footprint.map(local), body, b.roof.main && local(b.roof.main));
-  if (!rects) return b.rect >= 0.72 || body ? [whole] : null;
+  const ring = b.footprint.map(local), main = b.roof.main && local(b.roof.main), square = cutRects(ring, body, main);
+  if (!square && (b.rect >= 0.72 || body)) return [whole];
+  // (a mansard roof goes round its house, however odd that is)
+  const rects = square ?? (b.roof.shape === 'mansard' ? null : cutRects(ring, body, main, true));
+  if (!rects || !square && !within(ring, rects)) return null;
 
   const slope = b.roof.height / (wid / 2);
   type Placed = { r: Rect; alongU: boolean; W: number; h: number };
