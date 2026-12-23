@@ -4,9 +4,10 @@ import type { GenTile } from '../../packages/town-kit/src/index.ts';
 import region from '../../town/region.json' with { type: 'json' };
 import { HALLANDSBRON, deckPoint } from '../../packages/protocol/src/bridge.ts';
 import { parseTileId, tileBounds, tileId } from '../../packages/protocol/src/grid.ts';
-import { platformThings, type Platform, type PlatformThings } from '../../apps/client/src/world/platformThings.ts';
+import { platformFences, platformThings, type Platform, type PlatformThings } from '../../apps/client/src/world/platformThings.ts';
 import { getCatenary } from '../../apps/client/src/world/rail/catenary.ts';
 import type { RailData } from '../../apps/client/src/world/rail/railData.ts';
+import { inRing } from '../../packages/protocol/src/ring.ts';
 import { lineDist } from '../../packages/protocol/src/segment.ts';
 import { areaKey, townOfTile } from '../../apps/client/src/world/stream/towns.ts';
 import { genOf, json } from './loadedTiles.ts';
@@ -33,10 +34,16 @@ export function platformLands(root: string): Record<string, PlatformThings> {
         const masts = getCatenary(data).masts.map(({ x, z }) => ({ x, z, r: 0.9 }));
         const ours = (x: number, z: number) => key !== '' || BY_HAND.every((t) => { const { tx, ty } = parseTileId(t), b = tileBounds(tx, ty); return x < b.minX - OFF || x > b.maxX + OFF || z < b.minZ - OFF || z > b.maxZ + OFF; });
         const all = platformThings({ id, station: region.towns.find((t) => areaKey(t.name) === key)?.name ?? 'Älmhult', pieces, ours, keep: [...columns, ...masts], track: (x, z) => { const e = tracks.map((o) => ({ n: o.n, d: lineDist(o.line, x, z) })).sort((p, q) => p.d - q.d)[0]!; return e.d < EDGE ? e : null; } });
-        const of = ([x, z]: XZ) => (out[tileId(Math.floor(x / 250), Math.floor(-z / 250))] ??= { props: [], things: [], signs: [] });
+        const of = ([x, z]: XZ) => (out[tileId(Math.floor(x / 250), Math.floor(-z / 250))] ??= { props: [], things: [], signs: [], barriers: [] });
         for (const p of all.props) of(p.p).props.push(p);
         for (const t of all.things) of(t.p).things.push(t);
         for (const s of all.signs) of(s.p).signs.push(s);
+    }
+    for (const id of townTileIds(root)) {
+        const t = BY_HAND.includes(id) ? null : genOf(root, id), own = (t?.areas ?? []).filter((a) => a.kind === 'platform'), woods = (t?.areas ?? []).filter((a) => a.kind === 'forest');
+        if (!own.length || !woods.length) continue;
+        const b = own.flatMap((a) => platformFences(a, (x, z) => woods.some((w) => inRing(w.ring, x, z) && !w.holes?.some((h) => inRing(h, x, z))), (x, z) => t!.roads.some((r) => lineDist(r.pts, x, z) < r.width / 2 + 0.4)));
+        if (b.length) (out[id] ??= { props: [], things: [], signs: [], barriers: [] }).barriers.push(...b);
     }
     all.set(root, out);
     return out;

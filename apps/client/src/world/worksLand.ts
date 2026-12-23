@@ -105,6 +105,21 @@ function yardOf({ b, t, out, ours }: Works, all: Site, others: readonly XZ[][]):
     return { ring: box(u0, u1, v0, v1), wide: [box(u0, -len / 2, v0, v1), box(len / 2, u1, v0, v1), box(u0, u1, v0, -wid / 2), box(u0, u1, wid / 2, v1)].filter((_, k) => gone[k]! >= ROOM) };
 }
 
+/** Wire netting on steel posts. */
+export const NET = { kind: 'fence', type: 'net', material: 'metal', colour: '#7d8386' } as const;
+/** From where to where along a stretch from `a0` to `a1` it is `free`, in pieces over 3 m, each with the number of the step it ends at. */
+export function freeRuns(a0: number, a1: number, free: (a: number) => boolean, step = 0.5): [from: number, to: number, end: number][] {
+    const out: [number, number, number][] = [], n = Math.floor((a1 - a0) / step);
+    let from: number | null = null;
+    for (let j = 0; j <= n + 1; j++) {
+        const a = a0 + j * step;
+        if (j <= n && free(a)) { from ??= a; continue; }
+        if (from !== null && a - step - from > 3) out.push([from, a - step, j]);
+        from = null;
+    }
+    return out;
+}
+
 /** What stands round a yard: wire netting on steel posts, open where one drives in; or a low hedge just outside the side to the street; or nothing. */
 function edge({ b, ours }: Works, site: Site, ring: readonly XZ[], way: readonly XZ[] | undefined, barriers: Land['barriers']) {
     const k = chance(b.id, 'yardedge'), fence = k < 0.4;
@@ -119,14 +134,7 @@ function edge({ b, ours }: Works, site: Site, ring: readonly XZ[], way: readonly
             const [x, z] = spot(a);
             return ours(x, z) && !site.onRoad(x, z, fence ? 1.2 : 1) && !(way && (inRing(way, x, z) || lineDist([...way, way[0]!], x, z) < 1)) && !site.atBarrier(x, z, 0.8) && site.houses.every(({ it }) => Math.hypot(it.obb.cx - x, it.obb.cz - z) > it.obb.len / 2 + it.obb.wid / 2 + 3 || outsideDist(it.footprint, x, z) > 2);
         };
-        let from: number | null = null;
-        const step = 0.5, n = Math.floor((L - 0.7) / step);
-        for (let j = 0; j <= n + 1; j++) {
-            const a = 0.35 + j * step, ok = j <= n && free(a);
-            if (ok) { from ??= a; continue; }
-            if (from !== null && a - step - from > 3) barriers.push({ id: `yard:${b.id}:${i}:${j}`, pts: [spot(from), spot(a - step)], ...(fence ? { kind: 'fence', type: 'net', material: 'metal', h: 2, colour: '#7d8386' } : { kind: 'hedge', h: 0.9 }) } as NonNullable<GenTile['barriers']>[0]);
-            from = null;
-        }
+        for (const [from, to, j] of freeRuns(0.35, L - 0.35, free)) barriers.push({ id: `yard:${b.id}:${i}:${j}`, pts: [spot(from), spot(to)], ...(fence ? { ...NET, h: 2 } : { kind: 'hedge', h: 0.9 }) } as Land['barriers'][0]);
     }
 }
 
