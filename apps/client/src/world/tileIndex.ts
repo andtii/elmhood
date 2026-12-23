@@ -6,7 +6,7 @@ import { gapsInBays } from './lotWays.ts';
 import { asLoaded } from './asLoaded.ts';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
-import { frontsOf, withPast, type Edges } from './gardens/overEdges.ts';
+import { frontsOf, withHomes, withPast, type Edges } from './gardens/overEdges.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
@@ -106,7 +106,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(wet, town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, gapsInBays(s, tile));
-        return withBenches(clearTrees(withPast(tile, edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
+        return withBenches(clearTrees(withHomes(withPast(tile, edgeWays[id]), edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
     })();
 }
 

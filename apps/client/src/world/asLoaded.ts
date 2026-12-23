@@ -1,6 +1,7 @@
 // A tile as the game has it: its data (tile.gen.json) with what was seen of its houses, streets and paths. The page does it as a
 // tile loads (tileIndex.ts), and whatever looks at the town without a page (tools/scripts: the audit, the mid blocks, the ways over
 // the tiles' edges) does the same. Its lakes, clearings and benches come beside it. Pure.
+import { isMown } from './mown.ts';
 import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf } from '../../../../packages/protocol/src/pavements.ts';
@@ -44,5 +45,6 @@ export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
     const tile = { ...seen, roads: pathsOn(seen, DRIVE) };
     // a way in to the car parks the map has shut in (lotWays.ts), before the gardens and all else that keeps off asphalt
     const done: GenTile = { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: roomsFit(openingsFit(refined(tile.buildings, tile, k), t.terrain[0]), t.terrain[0], tile.roads) };
-    return lotWays(done, DRIVE, k.streets);
+    const all = lotWays(done, DRIVE, k.streets);
+    return { ...all, areas: all.areas.map((a) => (a.kind === 'grass' && isMown(a.id) ? { ...a, mown: true as const } : a)) };
 }

@@ -3,9 +3,10 @@
 // raised pavements, paths, markings, railway track and platforms (ground/shape.ts).
 // Per tile: terrain + surfaces + markings = 3 draw calls.
 import { type CanvasTexture, LinearMipmapLinearFilter } from 'three';
-import { canvasPicture, GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
+import { canvasPicture, GROUND, OPEN_STEP, type GenTile, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
 import { DRIVE, WEAR } from './ground/roads.ts';
+import type { OpenPictures } from './tileWork.ts';
 import { tileLevels } from './water/tileLevels.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
@@ -22,15 +23,15 @@ const meet = (p: Box, q: Box) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[
 
 /** Land-use colours for the terrain. Roads are geometry; underneath them we only paint a
  *  slightly narrower worn verge colour so nothing green shows through at their edges. */
-export function paintGround(t: GenTile): CanvasTexture {
+export function paintGround(t: GenTile, open: OpenPictures = {}): CanvasTexture {
     const S = GROUND_TEXTURE;
-    const tex = canvasPicture(S, S, (g) => paintLand(g, t), 8)!;
+    const tex = canvasPicture(S, S, (g) => paintLand(g, t, open), 8)!;
     tex.minFilter = LinearMipmapLinearFilter;
     return tex;
 }
 
 /** (exported for its test) */
-export function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
+export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPictures = {}) {
     const S = GROUND_TEXTURE;
     const { minX, minZ, maxX } = t.bounds;
     const k = S / (maxX - minX);
@@ -38,6 +39,9 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
 
     g.fillStyle = GROUND.base;
     g.fillRect(0, 0, S, S);
+    /** Its fields of one kind, where the ground just painted is that (`g` clipped to it). */
+    const fields = (kind: string) => { const p = open[kind as OpenKind]; if (p) g.drawImage(pictureOf(p), -OPEN_STEP * k, -OPEN_STEP * k, S + 2 * OPEN_STEP * k, S + 2 * OPEN_STEP * k); };
+    fields('base');
     noise(g, S, t.id, 0.05);
 
     const path = (ring: XZ[]) => { ring.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); };
@@ -73,6 +77,11 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
         for (const h of a.holes ?? []) path(h);
         g.fillStyle = colour;
         g.fill('evenodd');
+        if (a.mown || !open[a.kind as OpenKind]) return;
+        g.save();
+        g.clip('evenodd');
+        fields(a.kind);
+        g.restore();
     };
     // the verges are worn in grass alone: over the green ground, and under what is paved or gravelled and what lies on that, where the green has them again
     const over: typeof areas = [];
@@ -88,6 +97,14 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
         g.restore();
     }
     for (const r of t.rails) line(r.pts, 4.5, '#77706a'); // track bed (tracks are drawn by the railway code)
+}
+
+/** A worker's pixels as something to draw. */
+function pictureOf(p: Uint8ClampedArray<ArrayBuffer>): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.sqrt(p.length / 4);
+    c.getContext('2d')?.putImageData(new ImageData(p, c.width), 0, 0);
+    return c;
 }
 
 function noise(g: CanvasRenderingContext2D, S: number, seed: string, alpha: number) {

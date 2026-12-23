@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { GROUND } from '@elmhood/town-kit';
+import { GROUND, openColour } from '@elmhood/town-kit';
 import { blendColours, BLEND, COLOUR_N } from './lightWork.ts';
 import { groundColourAt, tileEdgeColours } from './tileColour.ts';
 
@@ -11,12 +11,14 @@ describe('the light ground\'s colours meet the tiles\'', () => {
     it('a tile\'s painted colour: its base, its areas in order, the track bed', () => {
         const t = {
             areas: [{ kind: 'farmland', ring: [[0, 0], [100, 0], [100, 100], [0, 100]] }, { kind: 'forest', ring: [[50, 50], [100, 50], [100, 100], [50, 100]] }],
-            rails: [{ pts: [[0, 20], [100, 20]] }], roads: [],
+            rails: [{ pts: [[0, 20], [100, 20]] }], roads: [], homes: [10, 60, 5, 200, 200, 5],
         } as never;
         expect(groundColourAt(t, 200, 200)).toEqual(hex(GROUND.base!));
         expect(groundColourAt(t, 10, 60)).toEqual(hex(GROUND.farmland!));
         expect(groundColourAt(t, 70, 70)).toEqual(hex(GROUND.forest!));
         expect(groundColourAt(t, 30, 21)).toEqual(hex('#77706a'));
+        // far from a house it is a field, not a lawn
+        expect(groundColourAt(t, 60, 300)).toEqual(openColour('base', 60, 300).map(Math.round));
     });
 
     it('a cell\'s edge takes the tile\'s colours and goes over to its own by 20 m in', () => {

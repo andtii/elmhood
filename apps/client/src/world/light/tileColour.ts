@@ -1,30 +1,31 @@
 // The colour a full tile paints its ground at a point (world/ground.ts paintGround: its base, its areas in
 // order, the track bed, the verges), without its noise; and those colours along the edges a light cell shares
 // with tiles, so the cell's colours can blend into them (lightWork.ts blendColours). Pure.
-import { GROUND, type GenTile } from '@elmhood/town-kit';
+import { GROUND, grassAt, homesIn, isOpenKind, type GenTile } from '@elmhood/town-kit';
 import { DRIVE } from '../ground/carriageway.ts';
 import { COLOUR_N, COLOUR_STEP, cellCorner, type EdgeColours } from './lightWork.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 
-type Painted = Pick<GenTile, 'areas' | 'rails' | 'roads'>;
+type Painted = Pick<GenTile, 'areas' | 'rails' | 'roads'> & Partial<Pick<GenTile, 'homes' | 'buildings'>>;
 
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 
 /** The tile's painted ground colour at (x, z), as paintGround paints it (later on top). */
 export function groundColourAt(t: Painted, x: number, z: number): [number, number, number] {
-    let c = GROUND.base!;
+    let c = GROUND.base!, kind = 'base';
     for (const a of t.areas) {
         let n = inRing(a.ring, x, z) ? 1 : 0;
         for (const h of a.holes ?? []) if (inRing(h, x, z)) n++;
-        if (n % 2 === 1) c = GROUND[a.kind] ?? GROUND.base!;
+        if (n % 2 === 1) { c = GROUND[a.kind] ?? GROUND.base!; kind = a.mown ? '' : a.kind; }
     }
-    for (const r of t.rails) if (lineDist(r.pts, x, z) < 2.25) c = '#77706a';
+    for (const r of t.rails) if (lineDist(r.pts, x, z) < 2.25) { c = '#77706a'; kind = ''; }
     for (const r of t.roads) {
         if (r.tunnel || (r as { h?: number[] }).h) continue;
         const d = lineDist(r.pts, x, z);
-        if (DRIVE.has(r.kind) ? d < (r.width + 1.2) / 2 : d < (r.width + 0.4) / 2) c = DRIVE.has(r.kind) ? '#7d7a62' : '#7f7c62';
+        if (DRIVE.has(r.kind) ? d < (r.width + 1.2) / 2 : d < (r.width + 0.4) / 2) { c = DRIVE.has(r.kind) ? '#7d7a62' : '#7f7c62'; kind = ''; }
     }
+    if (isOpenKind(kind)) { const [r, g, b] = grassAt(kind, x, z, t.homes ?? homesIn(t.buildings ?? [])); return [Math.round(r), Math.round(g), Math.round(b)]; }
     return hex(c);
 }
 
