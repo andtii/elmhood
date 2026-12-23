@@ -161,3 +161,13 @@ Feet and eyes share the complete bed. Moving water joins the lake mesh
 within about 64 m. Beyond that the bed alone carries the channel. A paler strip suggests the bed
 under the shallow edge. It stays opaque, and only the shader moves the
 current. No channel data goes to the server.
+
+On the phone profile (`LITEST`), a short straight reach between bends
+uses just its end sections. Bends and forks keep a midpoint. The phone
+uses this same cut for drawing and walking. The colour map supplies the
+peat bank without a second layer of gravel shading. Up to 96 plants and
+stones per cell stand in pairs or singly within 16 m. A tuft has four
+blades. The current still uses the shared clock, flow phase, tree cover
+and peat colours. The reflection uses the distant water's sky colour
+and the viewing angle. Lakes keep their ordinary lighting, even where
+they share a mesh with a brook.

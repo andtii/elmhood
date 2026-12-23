@@ -1,6 +1,8 @@
 // One opaque surface for town tiles and open water. The same four
 // active wave fronts tilt the reflected sky and carry the boats.
 import { BufferAttribute, Color, DoubleSide, MeshStandardMaterial, Vector4, type BufferGeometry } from 'three';
+import { LITEST } from '../../device.ts';
+import { farWater, plantLight } from '../../sky/materials.ts';
 import { PEBBLES } from '../ground/stone.ts';
 import type { Streams } from './streams.ts';
 import { lakeRoom } from './surface.ts';
@@ -54,6 +56,36 @@ uniform vec4 uLakeWeather;
 uniform vec4 uFronts[${active}];
 `;
 
+// Both pictures use the same flow phase and the same peat colours.
+const current = /* glsl */`
+float brookRun(float drift) {
+    return cos(6.2831853 * (vFlow - .625 * uLakeWeather.x) + drift);
+}
+vec3 brookColour(float edge, float grit) {
+    return mix(vec3(.032,.050,.036), mix(vec3(.096,.085,.064), vec3(.053,.051,.046), grit), edge);
+}
+`;
+
+// On phones the narrow channel takes its light from the shared sky colours.
+// Keep the lake path intact even where both share one draw.
+const phoneBrook = /* glsl */`
+if (vFlow > 0.) {
+    float wave = sin(dot(vWaterPos.xz, vec2(4.9, 3.8)) + uLakeWeather.x * 2.159845);
+    float run = brookRun(wave);
+    float edge = smoothstep(.5,.96, abs(vAcross) + .09 * wave);
+    vec3 bed = brookColour(edge, .17 + .13 * wave) * uBankLight;
+    vec3 view = normalize(cameraPosition - vWaterPos);
+    float sky = clamp(1. - abs(view.y) + .085 * run, 0., 1.);
+    sky *= sky;
+    vec3 reflection = uFarWater * sky * sky * (.53 - .34 * vRoom) * (1. - edge);
+    gl_FragColor = vec4(bed * (.88 + .10 * run) + reflection, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+    return;
+}
+`;
+
 export function waterMaterial(): MeshStandardMaterial {
     if (made) return made;
     const m = new MeshStandardMaterial({ color: new Color(WATER_RGB), roughness: 0.12, envMapIntensity: 1.1, side: DoubleSide });
@@ -70,8 +102,15 @@ export function waterMaterial(): MeshStandardMaterial {
                 vAcross = aRoom.x;
                 vFlow = aRoom.y;
                 vWaterPos = transformed;`);
+        if (LITEST) {
+            sh.uniforms.uFarWater = farWater;
+            sh.uniforms.uBankLight = plantLight;
+            sh.fragmentShader = sh.fragmentShader
+                .replace('#include <common>', '#include <common>\nuniform vec3 uFarWater, uBankLight;')
+                .replace('#include <normal_fragment_begin>', phoneBrook + '#include <normal_fragment_begin>');
+        }
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\n' + shared + PEBBLES + 'float darkBand = 0., shelf = 0.;')
+            .replace('#include <common>', '#include <common>\n' + shared + current + PEBBLES + 'float darkBand = 0., shelf = 0.;')
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
                 vec2 p = vWaterPos.xz;
@@ -87,7 +126,7 @@ export function waterMaterial(): MeshStandardMaterial {
                 vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477+crossWind),
                                  cos(dot(p,vec2(-4.9,8.2))+t*9.621128-1.6*crossWind));
                 if (vFlow > 0.) {
-                    float run = cos(6.2831853 * (vFlow - .625*t) + 1.4*crossWind + .55*fine.x);
+                    float run = brookRun(1.4*crossWind + .55*fine.x);
                     g = vec2(.024,-.032) * run + .024 * fine;
                 } else {
                     for (int i=0; i<${active}; ++i) {
@@ -113,7 +152,7 @@ export function waterMaterial(): MeshStandardMaterial {
                     // Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
                     shelf = smoothstep(.49,.94,abs(vAcross) + .088*fine.y + .068*crossWind);
                     float grit = pebbles(p + fine * .012);
-                    diffuseColor.rgb = mix(vec3(.032,.050,.036),mix(vec3(.096,.085,.064),vec3(.053,.051,.046),grit),shelf);
+                    diffuseColor.rgb = brookColour(shelf, grit);
                 } else diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
                 roughnessFactor = vFlow > 0. ? .155 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
             }
