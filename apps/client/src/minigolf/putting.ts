@@ -4,7 +4,7 @@ import { carry, climb, cupHeight, FELT, floorAt, heightOn, inBox, lieHeight, rol
 
 export const strength = (p: number) => MathUtils.clamp(p, 0, 1);
 
-/** Of a lane that winds: the point furthest along the line of play that the ball rolls straight to, clear of the walls; over a bridge that has
+/** Of a lane that winds: the point furthest along the line of play that the ball rolls straight to, clear of the walls and posts; over a bridge that has
  *  come down for this lie (`state`) too. */
 function ahead(h: Hole, x: number, y: number, state: number): readonly [number, number] {
     // along the line of play: how far on is the ball already?
@@ -13,9 +13,10 @@ function ahead(h: Hole, x: number, y: number, state: number): readonly [number, 
         const [ax, ay] = h.line[i]!, [bx, by] = h.line[i + 1]!, dx = bx - ax, dy = by - ay, k = MathUtils.clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(x - ax - dx * k, y - ay - dy * k);
         if (d < best) { best = d; near = i; }
     }
-    for (let i = h.line.length - 1; i > near; i--) {
+    // (behind a post, with no way past it to any of them: along the line all the same)
+    for (const posts of [true, false]) for (let i = h.line.length - 1; i > near; i--) {
         const [tx, ty] = h.line[i]!;
-        if (Math.hypot(tx - x, ty - y) >= 0.3 && rollsTo(h, x, y, tx, ty, state)) return [tx, ty];
+        if (Math.hypot(tx - x, ty - y) >= 0.3 && rollsTo(h, x, y, tx, ty, state, posts)) return [tx, ty];
     }
     return h.cup;
 }

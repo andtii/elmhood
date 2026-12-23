@@ -102,6 +102,15 @@ describe('floors that lean, rock, and come and go', () => {
         expect(setup(up, 0, 0.5).aim).toBeCloseTo(0, 6);
         expect(setup({ ...up, line: [...line].reverse(), tee: [1, 0.8], cup: [0, 0.5], cupDeck: 'a' }, 1, 0.8, 1).aim).toBeCloseTo(Math.atan2(-1, -0.3), 6);
     });
+    it('winds: past a post on the way, not at it; at one that gives way, or that is gone, straight on', () => {
+        const line: [number, number][] = [[0, 0.5], [0.4, 3], [0, 6]], post = { at: [0, 4] as [number, number], r: 0.15 };
+        const h = (p: object): Hole => ({ ...hole({}), winds: true, tee: [0, 0.5], cup: [0, 6], line, cupDeck: 'a', decks: [{ id: 'a', ring: lane([[0, 0], [0, 6.5]], 0.8) }], posts: [{ ...post, ...p }] });
+        expect(setup(h({}), 0, 1).aim).toBeCloseTo(Math.atan2(0.4, 2), 6);
+        expect(setup(h({ through: 0.5, id: 'tin' }), 0, 1).aim).toBeCloseTo(0, 6);
+        expect(setup(h({ when: { on: 'gone' } }), 0, 1).aim).toBeCloseTo(0, 6);
+        // right before it, with nothing else further on: along the line all the same
+        expect(setup(h({}), 0, 3.6).aim).toBeCloseTo(0, 6);
+    });
     it('winds: pointed round the bend, not through the wall at the flag, with strength for the climb', () => {
         const line: [number, number][] = [[0, 0.5], [0, 3], [1.6, 3], [1.6, 6]], h: Hole = { ...hole({}), tee: [0, 0.5], cup: [1.6, 6], line, cupDeck: 'a', decks: [{ id: 'a', ring: lane([[0, 0], [0, 3], [1.6, 3], [1.6, 6.5]], 0.45), zones: [{ k: 'rise', from: [1.6, 4], to: [1.6, 5], h: 0.1 }] }] };
         expect(setup(h, 0, 3).aim).toBeCloseTo(Math.atan2(1.6, 3), 6);
