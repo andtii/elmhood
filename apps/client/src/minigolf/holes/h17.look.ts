@@ -267,7 +267,7 @@ function mouse(k: Kit) {
 // Spring pad, with a hollow under the ball and a lip rising behind it.
 function cushion(k: Kit) {
     const pad = k.part(m => {
-        m.add(new T.LatheGeometry([[0, 0.048], [0.073, 0.053], [0.124, 0.09], [0.156, 0.102], [0.183, 0.079], [0.191, 0.041], [0.196, -0.005]].reverse().map(([r, h]) => new T.Vector2(r, h)), 24), '#ffbd50', [0, 0, 0]);
+        m.add(new T.LatheGeometry([[0.196, -0.005], [0.191, 0.041], [0.183, 0.079], [0.156, 0.102], [0.124, 0.09], [0.073, 0.053], [0, 0.048]].map(([r, h]) => new T.Vector2(r, h)), 24), '#ffbd50', [0, 0, 0]);
         for (let i = 0; i < 9; i++) soft(m, cream, [0.154 * cos(0.32 * i), 0.1, -0.154 * sin(0.32 * i)], [0.023, 0.007, 0.014]);
     }, k.at(-0.18, 2.2));
     const light = k.pool(-0.18, 2.2, 0.353, '#ffb326');
