@@ -146,7 +146,7 @@ export default component<TileLayerProps>((ctx) => {
     const root = new Group();
     root.name = 'tile -8_+1';
     // the hall inside, made and drawn only where one can look in
-    const room = useRoom({ name: 'OakValley bowling', halls: ['oakvalley'], door: [X1, DOOR_Z], out: [1, 0], place: '', lid: lid(), steps: roomSteps });
+    const room = useRoom({ name: 'OakValley bowling', door: [X1, DOOR_Z], out: [1, 0], place: '', lid: lid(), steps: roomSteps });
     root.add(mesh, lit, pane, ballMesh, ...signs.meshes, room.group);
     addLamps('oakvalley -8_+1', lamps);
     const col = s.trimesh();
