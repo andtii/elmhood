@@ -87,11 +87,13 @@ export async function lakeWindow(url: string, tx: number, ty: number): Promise<F
 
 /** A town tile's ground under its lakes and at their banks (water/townLakes.ts), worked out where the far blocks are:
  *  the parts of the tile it needs, its water areas' levels, its hand-made buildings' footprints. */
-export type LakeJob = { url: string; tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][]; shared?: Sides };
+export type LakeJob = { url: string | null; tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][]; shared?: Sides };
 /** Its ground's heights with its lakes and its vertices' shore band, or null: none of them changes it. */
 export async function workLakes({ url, tx, ty, tile, levels, hand, shared }: LakeJob): Promise<{ heights: Float32Array; shore: Float32Array } | null> {
-    const win = await lakeWindow(url, tx, ty), c = cellCorner(tx, ty);
-    const r = lakeGround(tile, levels, lakesOf(null, null, c.x, c.z, win).at, hand, shared);
+    // A tile with only small ponds needs no far block or changes beyond the bank.
+    const c = cellCorner(tx, ty);
+    const field = url ? lakesOf(null, null, c.x, c.z, await lakeWindow(url, tx, ty)).at : () => null;
+    const r = lakeGround(tile, levels, field, hand, shared);
     return r ? { heights: r.heights, shore: r.shore } : null;
 }
 
@@ -159,6 +161,7 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
 }
 
 export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer,
+    ...(c.streams ? [c.streams.position.buffer, c.streams.index.buffer, c.streams.phase.buffer] : []),
     ...(c.roads ? [c.roads.pos.buffer, c.roads.nrm.buffer, c.roads.col.buffer, c.roads.tuv.buffer, c.roads.srf.buffer, c.roads.idx.buffer] : []),
     ...(c.roads?.deck ? [c.roads.deck.pos.buffer, c.roads.deck.nrm.buffer, c.roads.deck.col.buffer, c.roads.deck.tuv.buffer, c.roads.deck.srf.buffer, c.roads.deck.idx.buffer] : []),
     ...(c.roads?.solid ? [c.roads.solid.v.buffer, c.roads.solid.i.buffer] : []),

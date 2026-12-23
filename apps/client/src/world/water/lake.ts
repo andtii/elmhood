@@ -74,7 +74,7 @@ export function shoreDistance(mask: Uint8Array, w: number, h: number, px: number
 /** The water surface over a grid of levels (`n` × `n` pixels of `px` m from (x0, z0), north row first; NaN: no
  *  water): one continuous mesh, its corners shared, each corner at the mean level of the pixels with water
  *  round it, so the surface has no seams. Positions and indices, for one mesh. */
-export function waterQuads(x0: number, z0: number, levels: Float32Array, n: number, px: number): { position: Float32Array; index: Uint32Array } {
+export function waterQuads(x0: number, z0: number, levels: Float32Array, n: number, px: number, streams?: import('./streams.ts').Streams): { position: Float32Array; index: Uint32Array } {
     const m = n + 1, vid = new Int32Array(m * m).fill(-1), pos: number[] = [], idx: number[] = [];
     const corner = (ci: number, cj: number) => {
         const k = cj * m + ci;
@@ -95,6 +95,11 @@ export function waterQuads(x0: number, z0: number, levels: Float32Array, n: numb
         const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1);
         // facing up (+y), as the ground's triangles
         idx.push(a, c, d, a, d, b);
+    }
+    if (streams) {
+        const base = pos.length / 3;
+        for (const v of streams.position) pos.push(v);
+        for (const i of streams.index) idx.push(base + i);
     }
     return { position: Float32Array.from(pos), index: Uint32Array.from(idx) };
 }

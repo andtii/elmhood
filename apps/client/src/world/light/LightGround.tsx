@@ -114,12 +114,12 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             // its houses (houses.ts): drawn with every cell's in one batch (houseBatch.ts), solid with the cell
             if (cell.houses) solidOf(cell.houses.solid.vertices, cell.houses.solid.indices);
             // its lakes' water (world/water/): one mesh, the game's one water material
-            const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
+            const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N, cell.streams);
             if (wq.index.length) {
                 const wg = new BufferGeometry();
                 wg.setAttribute('position', new BufferAttribute(wq.position, 3));
                 wg.setIndex(new BufferAttribute(wq.index, 1));
-                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg);
+                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams?.phase);
                 const wm = new Mesh(wg, waterMaterial());
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);

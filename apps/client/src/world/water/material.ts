@@ -32,15 +32,18 @@ export function tickWater() {
 
 /** Shared phase at the line between moving water and wet sand. */
 export const LAP = 'float lapAt(vec2 p) { return sin(dot(p,vec2(2.4,1.6))-uLakeWeather.x*2.159845); }';
-export function setLakeRoom(geometry: BufferGeometry) {
-    const p = geometry.getAttribute('position'), room = new Float32Array(p.count);
-    for (let i = 0; i < p.count; i++) room[i] = lakeRoom(p.getY(i));
-    geometry.setAttribute('aRoom', new BufferAttribute(room, 1));
+export function setLakeRoom(geometry: BufferGeometry, phase?: Float32Array) {
+    // A one-component attribute supplies zero for y on lake-only meshes.
+    const p = geometry.getAttribute('position'), step = phase ? 2 : 1, room = new Float32Array(p.count * step);
+    const start = p.count - (phase?.length ?? 0);
+    for (let i = 0; i < start; i++) room[i * step] = lakeRoom(p.getY(i));
+    if (phase) for (let i = start; i < p.count; i++) room[i * step + 1] = phase[i - start]!;
+    geometry.setAttribute('aRoom', new BufferAttribute(room, step));
 }
 
 const shared = `
 varying vec3 vWaterPos;
-varying float vRoom;
+varying float vRoom, vFlow;
 uniform vec4 uLakeWeather;
 uniform vec4 uFronts[${active}];
 `;
@@ -54,9 +57,10 @@ export function waterMaterial(): MeshStandardMaterial {
         sh.uniforms.uFronts = fronts;
         sh.uniforms.uLakeWeather = lakeWeather;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\n' + shared + 'attribute float aRoom;')
+            .replace('#include <common>', '#include <common>\n' + shared + 'attribute vec2 aRoom;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
-                vRoom = aRoom;
+                vRoom = aRoom.x;
+                vFlow = aRoom.y;
                 vWaterPos = transformed;`);
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', '#include <common>\n' + shared + 'float darkBand = 0.;')
@@ -81,6 +85,10 @@ export function waterMaterial(): MeshStandardMaterial {
                 g *= vRoom * (1.-smoothstep(20.,85.,d));
                 g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
                 g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
+                if (vFlow > 0.) {
+                    float run = cos(6.2831853 * (vFlow - .625*t) + .55*crossWind);
+                    g += vec2(.032,-.046) * run + .019 * fine;
+                }
                 if (uLakeWeather.z > 0. && d < 22.) {
                     vec2 cell = p * 3.;
                     float age = fract(t * 2. + fract(dot(floor(cell),vec2(.73,.39))));

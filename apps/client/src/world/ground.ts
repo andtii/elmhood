@@ -8,7 +8,7 @@ import { GROUND_TEXTURE } from '../config.ts';
 import { DRIVE, WEAR } from './ground/roads.ts';
 import { footShade, type Stands } from './ground/standsOn.ts';
 import type { OpenPictures } from './tileWork.ts';
-import { tileLevels } from './water/tileLevels.ts';
+import { tileLevels, wholePond } from './water/tileLevels.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
 
@@ -80,7 +80,7 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPic
     // its polygon's edge rises to between the grid's vertices, the ground is the shore's
     const levels = tileLevels(t.id);
     let wk = 0;
-    const areas = t.areas.map((a) => ({ a, box: boxOf(a.ring), colour: a.kind === 'water' && levels?.[wk++] != null ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base! }));
+    const areas = t.areas.map((a) => ({ a, box: boxOf(a.ring), colour: a.kind === 'water' && (levels?.[wk++] != null || wholePond(t, a)) ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base! }));
     const fill = ({ a, colour }: typeof areas[0]) => {
         g.beginPath();
         path(a.ring);
