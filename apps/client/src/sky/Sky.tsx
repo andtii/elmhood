@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { useThree, objectRef } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
 import {
-    ACESFilmicToneMapping, Color, Fog, PMREMGenerator, Scene, Vector3,
+    ACESFilmicToneMapping, Color, Fog, Group, PMREMGenerator, Scene, Vector3,
     type DirectionalLight, type HemisphereLight, type WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import { buildingUniforms } from '@elmhood/town-kit';
@@ -17,7 +17,8 @@ import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
-import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
+import { bowOf, makeRainbow } from './rainbow.ts';
+import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
 import { ground, rainfall, shelter, shelterY, thickFog } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
@@ -58,9 +59,6 @@ function shelterHere(): boolean {
     return inBox(r, me.position.x, me.position.y, me.position.z) || !!dryRide();
 }
 
-/** How far one goes in thick fog for it to take all but a third of the light, of the haze's end. */
-const FOG_REACH = 0.48;
-
 export const Sky = component((ctx) => {
     const three = useThree();
     const gl = three.gl as unknown as WebGLRenderer;
@@ -68,6 +66,9 @@ export const Sky = component((ctx) => {
     gl.toneMappingExposure = 0.5;
 
     const dome = makeDome(), u = dome.uniforms;
+    // (a rainbow is made the first time there is one)
+    const bowAt = new Group();
+    let bow: ReturnType<typeof makeRainbow> | null = null;
     // the image-based light comes from a dome of its own, sharing the uniforms
     const bakeDome = makeDome();
     bakeDome.mat.uniforms = { ...u, uZenith: { value: light.above }, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
@@ -116,6 +117,9 @@ export const Sky = component((ctx) => {
         u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
         u.uCloud.value = NO_CLOUDS ? 0 : e.cloudCover;
+        const seen = bowOf({ sun: q.sun, shower: e.shower, fog: e.fog, before: q.before }, l);
+        if (seen > 0.01 && !bow) { bow = makeRainbow(u); bowAt.add(bow.mesh); }
+        bow?.set(seen, sunDir);
         u.uSunDir.value.copy(sunDir); u.uSunK.value = smooth(q.sun, -1.5, 1) * (1 - l.grey);
         u.uMoonDir.value.copy(moonDir); u.uMoonK.value = smooth(q.moon, -1, 3) * (1 - l.grey) * (0.25 + 0.75 * l.night);
         u.uMoonRight.value.crossVectors(moonDir, up).normalize();
@@ -151,7 +155,8 @@ export const Sky = component((ctx) => {
         const indoors = shelterHere();
         // (none of it in a room, a bus or a train: the haze there is what one sees through the windows)
         outside = Math.max(0, Math.min(1, outside + (indoors ? -dt : dt) * 2));
-        thickFog.set(outside * smooth(e.fog, 0.2, 0.6), fog.near, fog.far, 1 / (fog.far * FOG_REACH));
+        const veil = veilOf(e.fog, e.rain, fog.far);
+        thickFog.set(outside * veil.share, fog.near, fog.far, veil.per);
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
@@ -204,12 +209,13 @@ export const Sky = component((ctx) => {
     // the graphics card was taken and given back: what was baked is gone
     gl.domElement.addEventListener('webglcontextrestored', bake);
 
-    ctx.onUnmounted(() => { gl.domElement.removeEventListener('webglcontextrestored', bake); env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); gl.shadowMap.autoUpdate = true; });
+    ctx.onUnmounted(() => { gl.domElement.removeEventListener('webglcontextrestored', bake); env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); bow?.dispose(); gl.shadowMap.autoUpdate = true; });
 
     return () => (
         <>
             <primitive object={dome.mesh} />
             <primitive object={doorHalos} />
+            <primitive object={bowAt} />
             <hemisphereLight ref={fill} args={['#dfeaf3', '#5f6b4a', 0.15]} />
             <directionalLight
                 ref={key}

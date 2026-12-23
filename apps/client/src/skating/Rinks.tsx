@@ -7,6 +7,7 @@ import { component } from 'sigx';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
@@ -131,7 +132,7 @@ export const Rinks = component((ctx) => {
             const top = surface(r, y, COURT, COURT_LINE), col = new MeshBuilder();
             col.append(top); col.append(s.m);
             const tm = col.trimesh();
-            const collider = world.createCollider(R.ColliderDesc.trimesh(tm.vertices, tm.indices)).handle;
+            const collider = solidMesh(world, R, tm);
             const group = new Group();
             const ice = new Mesh(surface(r, y + 0.01, ICE, ICE_LINE).geometry(), iceMat), court = new Mesh(top.geometry(), courtMat), rest = new Mesh(s.m.geometry(), solidMat);
             ice.receiveShadow = court.receiveShadow = rest.receiveShadow = true;

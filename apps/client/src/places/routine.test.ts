@@ -41,6 +41,9 @@ test('bins go out the evening before collection and come in the same afternoon, 
     const m = { ...b, day: 0 };
     expect(binOut(m, 0, '2026-06-14', 21) || binOut(m, 1, '2026-06-14', 21)).toBe(true);
     expect(binOut(m, 0, '2026-06-13', 21) || binOut(m, 1, '2026-06-13', 21)).toBe(false);
+    // no truck comes on a day off: none are out on Christmas Eve, a Thursday, nor on the evening before, but on the evening of Sunday the 27th they are
+    const either = (d: number, date: string, hour: number) => binOut({ ...b, day: d }, 0, date, hour) || binOut({ ...b, day: d }, 1, date, hour);
+    expect([either(3, '2026-12-23', 21), either(3, '2026-12-24', 8), either(0, '2026-12-27', 21), either(3, '2026-12-17', 8)]).toEqual([false, false, true, true]);
 });
 
 test('a board stands outside while the place is open', () => {
@@ -81,6 +84,8 @@ test('on every tile the bins stand clear of drives, paths, doors and garage door
             const p: [number, number] = [at[0] + Math.cos(yaw) * s, at[1] - Math.sin(yaw) * s];
             if (strips.some((q) => distToLine(p, [q.a, q.b]) < q.w / 2 + 0.25)) bad.push(`${id} ${b.id} on a drive or path`);
             if (doors.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < q.r + 0.25)) bad.push(`${id} ${b.id} before a door`);
+            const mail = gardens.find((g) => g.id === b.id)?.things.find((q) => q.kind === 'mailbox');
+            if (mail && Math.hypot(mail.x + Math.sin(mail.yaw) * 0.7 - p[0], mail.z + Math.cos(mail.yaw) * 0.7 - p[1]) < 0.5) bad.push(`${id} ${b.id} before its mailbox`);
         }
     }
     expect(bad).toEqual([]);

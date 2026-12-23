@@ -6,6 +6,7 @@ import { rng } from '../world/nature/rand.ts';
 import { at, weekend } from './clock.ts';
 import type { Net, Place } from '@elmhood/walk';
 import type { BusTie } from './riders.ts';
+import type { Box } from './post.ts';
 
 /** How many people live in Älmhult (a town of the region: as many to its homes, vite.config.ts). */
 export const POPULATION = 6000;
@@ -22,8 +23,12 @@ export const BENCH_REACH = 400, BENCH_ODDS = 0.25;
 export const BENCH_SEATS = 3;
 
 export type Role = 'worker' | 'home' | 'child';
-/** Who or what somebody has along. */
-export type Along = 'dog' | 'pram' | 'child';
+/** Who or what somebody has along (`post`: the post's trolley, post.ts). */
+export type Along = 'dog' | 'pram' | 'child' | 'post';
+/** What somebody carries (carry.ts): a bag from a shop, a cup from a café, a school bag. */
+export type Holds = 'bag' | 'cup' | 'pack';
+/** So many leave a shop with a bag, a café or the like by day with a cup (until so late, h), and go to school with a bag. */
+export const BAGS = 0.75, CUPS = 0.45, CUPS_UNTIL = 16.5, PACKS = 0.9;
 export type Person = {
     id: number; role: Role;
     home: Place;
@@ -53,6 +58,8 @@ export type Walk = {
     /** by way of these vertices (a round: home again) */
     via?: number[];
     along?: Along;
+    /** what they carry: from where they have been, or to school and back */
+    holds?: Holds;
     /** on a bicycle (no `via`) */
     bike?: boolean;
     /** sits on this bench (by way of its vertex, until `until`), on its place `seat` (0..2; seatBenches) */
@@ -61,6 +68,8 @@ export type Walk = {
     stand?: { x: number; z: number; yaw: number; y?: number };
     /** takes this bus, waiting for it at `stand`; or has got off it, by a door at `stand` (riders.ts) */
     bus?: BusTie;
+    /** goes to these mailboxes, one for each of `via` (post.ts) */
+    post?: readonly Box[];
     /** m as the crow flies, by way of `via` */
     span: number;
     /** about how far from the player now (m): whose route to look up first */
@@ -72,7 +81,7 @@ export type Walk = {
  *  again and each number read is a new object. So make walks here only, and add no field to one afterwards. */
 export const walk = (w: Walk): Walk => ({
     id: w.id, p: w.p, from: w.from, to: w.to, start: w.start, day: w.day, must: w.must, speed: w.speed, hurry: w.hurry, until: w.until, back: w.back,
-    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, stand: w.stand, bus: w.bus, span: w.span, near: w.near,
+    via: w.via, along: w.along, holds: w.holds, bike: w.bike, sit: w.sit, seat: w.seat, stand: w.stand, bus: w.bus, post: w.post, span: w.span, near: w.near,
 });
 
 const away = (net: Net, a: number, b: number) => Math.sqrt((net.x[a] - net.x[b]) ** 2 + (net.z[a] - net.z[b]) ** 2);
@@ -132,6 +141,7 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
     const shops = net.places.filter((p) => p.k === 'shop'), food = net.places.filter((p) => p.k === 'food');
     const errands = [...shops, ...food], sports = net.places.filter((p) => p.k === 'sport');
     const homes = net.places.filter((p) => p.k === 'home'), benches = net.places.filter((p) => p.k === 'bench');
+    const from = new Map<number, Place['k']>([...food, ...shops, ...net.places.filter((p) => p.k === 'school')].map((p) => [p.v, p.k]));
     const free = weekend(day), monday = (day + 3) % 7;
     const time = { day: monday, min: 0 };
     return (p) => {
@@ -140,13 +150,19 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
         // the benches' own draws, so that nobody else's day changes with them
         const rb = rng(hashString(`bench:${p.id}:${day}`));
         // when they are free again (hour), and where they are
-        let busy = 0, where = p.home.v;
+        let busy = 0, where = p.home.v, shopped = false;
         const add = (to: number, start: number, span: number, speed: number, along?: Along, via?: number[], must = false) => {
             const w = walk({ id: `${p.id}.${day}.${out.length}`, p, from: where, to, start: at(day, start), day, speed, hurry: 1, span, near: 0 });
             if (must) w.must = true;
             if (along) w.along = along;
             else if (p.bikes && !via && span > FAR) { w.bike = true; w.speed = 3.1 + p.speed; }
             if (via) w.via = via;
+            // (drawn from the walk's own name, so that nobody's day changes with it)
+            const been = from.get(where), u = rng(hashString(`holds:${w.id}`))();
+            if (where === p.home.v) shopped = false;
+            if (been === 'shop' && u < BAGS) shopped = true;
+            if (p.role === 'child') { if (p.work && (where === p.work.v || to === p.work.v) && rng(hashString(`pack:${p.id}`))() < PACKS) w.holds = 'pack'; }
+            else if (!along && !w.bike) { if (shopped) w.holds = 'bag'; else if (been === 'food' && u < CUPS && start < CUPS_UNTIL) w.holds = 'cup'; }
             out.push(w);
             // there after about the way round the streets (a little more, so walks don't overlap)
             busy = start + (span * 1.9 + 60) / w.speed / 3600;

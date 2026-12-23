@@ -14,6 +14,7 @@ import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
+    FacadeStyle,
     lowestRound, LocalFrame, MeshBuilder, TileWall, archWindow, createBuildingMaterial, footprintUV, frameBox, gableRoof, hipRoof, latticeRail, ringWalls, steps,
     wallFan, windowWithSill, type WindowOptions,
 } from '@elmhood/town-kit';
@@ -103,10 +104,10 @@ export default component<BuildingDetailProps>((ctx) => {
                 }
             }
             const W = (VW - VB) / 2, ridge = e + W * 0.7;
-            gableRoof(body, f.sub((UN + UM0) / 2, (VB + VW) / 2, 0), { u0: -(UM0 - UN) / 2, u1: (UM0 - UN) / 2, W, eave: e, ridge, over: 0.4, gableOver: [0.3, 0.05], thick: 0.16, colour: C.tile, under: C.trim, fascia: C.trim });
+            gableRoof(body, f.sub((UN + UM0) / 2, (VB + VW) / 2, 0), { u0: -(UM0 - UN) / 2, u1: (UM0 - UN) / 2, W, eave: e, ridge, over: 0.4, gableOver: [0.3, 0.05], thick: 0.16, colour: C.tile, cover: FacadeStyle.Tiles, under: C.trim, fascia: C.trim });
             // the wing back to the east
             const W2 = (-28.6 - UN) / 2;
-            gableRoof(body, f.sub((UN - 28.6) / 2, (-17.63 + VB) / 2, Math.PI / 2), { u0: -(VB + 17.63) / 2 - 0.3, u1: (VB + 17.63) / 2, W: W2, eave: e, ridge: e + W2 * 0.7, over: 0.4, gableOver: [0.3, 0.3], thick: 0.16, colour: C.tile, under: C.trim, fascia: C.trim });
+            gableRoof(body, f.sub((UN - 28.6) / 2, (-17.63 + VB) / 2, Math.PI / 2), { u0: -(VB + 17.63) / 2 - 0.3, u1: (VB + 17.63) / 2, W: W2, eave: e, ridge: e + W2 * 0.7, over: 0.4, gableOver: [0.3, 0.3], thick: 0.16, colour: C.tile, cover: FacadeStyle.Tiles, under: C.trim, fascia: C.trim });
             frameBox(body, f, UN + 14, UN + 14.7, 10, 10.7, ridge - 1, ridge + 0.8, C.door);
         }
 
@@ -142,10 +143,10 @@ export default component<BuildingDetailProps>((ctx) => {
             }
             wallFan(front, ac, e + 0.95, 0.5, 0, Math.PI * 2, 0.06, C.trim, 16);
             wallFan(front, ac, e + 0.95, 0.38, 0, Math.PI * 2, 0.07, C.door, 16);
-            gableRoof(body, f.sub(uc, VW - 2, Math.PI / 2), { u0: -1.5, u1: 2.25, W: pw, eave: e, ridge: e + ph, over: 0.3, gableOver: [0.05, 0.3], thick: 0.14, colour: C.tile, under: C.trim, fascia: C.trim });
+            gableRoof(body, f.sub(uc, VW - 2, Math.PI / 2), { u0: -1.5, u1: 2.25, W: pw, eave: e, ridge: e + ph, over: 0.3, gableOver: [0.05, 0.3], thick: 0.14, colour: C.tile, cover: FacadeStyle.Tiles, under: C.trim, fascia: C.trim });
             // the hipped roof, with an oeil-de-boeuf dormer and chimneys
             const W = (VW - VB) / 2, ridge = e + 2.6;
-            hipRoof(body, f.sub(0, (VB + VW) / 2, 0), { u0: UM0, u1: UM1, W, eave: e, ridge, over: 0.45, thick: 0.16, colour: C.tile, under: C.trim, fascia: C.trim });
+            hipRoof(body, f.sub(0, (VB + VW) / 2, 0), { u0: UM0, u1: UM1, W, eave: e, ridge, over: 0.45, thick: 0.16, colour: C.tile, cover: FacadeStyle.Tiles, under: C.trim, fascia: C.trim });
             for (const du of [-11, 11]) {
                 const [u, v] = [uc + du, VW - 1.6];
                 const d = new TileWall(body, f, u - 0.6, v, 1, 0, 0, 1, 1.2);

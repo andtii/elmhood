@@ -398,6 +398,18 @@ describe('a house as it was seen', () => {
         expect(lowParts(back)[0]!.n.map((v) => Math.round(v) + 0)).toEqual([0, -1]);
         expect(lowParts(back)[0]!.cut).toBeCloseTo(-3, 5);
     });
+    it('comes down low to the street along its front, and has a flat part behind', () => {
+        const box: Partial<GenBuilding> = { footprint: [[0, 0], [10, 0], [10, 14], [0, 14]], obb: { cx: 5, cz: 7, angle: 0, len: 10, wid: 14 }, height: 5.6, area: 140, rect: 1 };
+        const b = seen({ ridge: 90, openings: { front: [{ at: 3, w: 0.9, h: 2, kind: 'door' }] }, flat: [{ side: 'front', w: 6, h: 2.8, rise: 2.6 }, { side: 'back', w: 3, h: 2.8 }] }, house(box)), low = lowParts(b), m = new MeshBuilder();
+        expect(low.map((p) => p.n.map((v) => Math.round(v) + 0))).toEqual([[0, 1], [0, -1]]);
+        addBuilding(m, b, { street: [5, 26] });
+        const g = m.geometry().getAttribute('position')!, top = (z: number) => Math.max(...Array.from({ length: g.count }, (_, i) => i).filter((i) => Math.abs(g.getZ(i) - z) < 0.01 && Math.abs(g.getX(i) - 5) > 4.9 && g.getY(i) < b.base + low[0]!.top + 2.61).map((i) => g.getY(i)));
+        // low at the street, up to the house six metres in, whose own roof has its ridge over what is left between the two
+        expect(top(14)).toBeCloseTo(b.base + low[0]!.top, 2);
+        expect(top(8)).toBeCloseTo(b.base + low[0]!.top + 2.6, 2);
+        const [main] = roofParts(b)!;
+        expect([main!.cz, main!.W * 2]).toEqual([5.5, 5]);
+    });
     it('is open where it was seen open: a carport in the outline, for the eye and the feet, and the drive goes to it', () => {
         const front = [{ at: -2.9, w: 5, h: 2.3, kind: 'open' }] as const, b = seen({ openings: { ...LOOK.openings, front } }), f = buildingFacade(b, { groundAt: () => 9.4 })!;
         const [hole] = f.open!;

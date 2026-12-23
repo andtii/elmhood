@@ -4,7 +4,7 @@ import { Ray, Triangle, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { STREET, buildingFacade, houseLook, isHouse, refineBuildings, stepsFoot, type GenTile, type XZ } from '@elmhood/town-kit';
+import { STREET, buildingFacade, onFrontSteps, houseLook, isHouse, refineBuildings, stepsFoot, type GenTile, type XZ } from '@elmhood/town-kit';
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { cornersOf, thingModel } from './models.ts';
 import { Geo } from '../nature/geo.ts';
@@ -140,6 +140,22 @@ describe('gardens', () => {
         expect(sum(bare())).toBe(0);
         expect(sum(bare({ hedge: 1.2 }))).toBeGreaterThan(5);
     });
+    it('no mailbox stands on the front steps of its house, and each stands by a way out', () => {
+        const bad: string[] = [];
+        let n = 0;
+        tiles.forEach((t, i) => {
+            const site = siteOf(t);
+            for (const g of gardens[i]!) for (const x of g.things) if (x.kind === 'mailbox') {
+                const b = t.buildings.find((o) => o.id === g.id), f = b && buildingFacade(b, { ...site.door(b), style: houseLook(b).style });
+                n++;
+                if (f && onFrontSteps(b, f, site.door(b))?.(x.x, x.z, 0.3)) bad.push(`${t.id} ${g.id}: on the steps`);
+                if (!g.strips.some((s) => distToLine([x.x, x.z], [s.a, s.b]) < s.w / 2 + 2.8)) bad.push(`${t.id} ${g.id}: by no way`);
+            }
+        });
+        expect(n).toBeGreaterThan(1500);
+        expect(bad).toEqual([]);
+    });
+
     it('nothing made up stands in a drive or a path, nor on a pavement', () => {
         const bad: string[] = [];
         tiles.forEach((t, i) => {

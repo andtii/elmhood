@@ -4,6 +4,7 @@
 // once a park's ground has loaded and the player is near, let go when far; all of it is solid (one
 // trimesh a park) and its rails are known to the riding (parks.ts `built`). Also draws the boards
 // nobody rides: in the racks and lying loose. Mounted inside <Physics>.
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
 import { isOpen } from '../hud/panels.ts';
 import { SCHOOL } from './circuit.ts';
@@ -319,7 +320,7 @@ export const Skateparks = component((ctx) => {
             const b = build(p, school ? finish : undefined);
             if (!b) continue;
             const tm = b.m.trimesh();
-            const collider = world.createCollider(R.ColliderDesc.trimesh(tm.vertices, tm.indices)).handle;
+            const collider = solidMesh(world, R, tm);
             const geometry = b.m.geometry();
             const mesh = new Mesh(geometry, mat);
             const art = school ? finish : undefined;

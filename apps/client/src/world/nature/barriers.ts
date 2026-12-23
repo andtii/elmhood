@@ -13,7 +13,7 @@ import { addBarriers } from './barrierGeo.ts';
 export { addBarriers, type Barrier } from './barrierGeo.ts';
 
 type XZ = [number, number];
-export const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6, see: 'pixel' });
+export const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6, see: 'pixel', clipped: true });
 const restMat = propMaterial(0.45, true), restShadow = barsShadow();
 
 export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; collider: Trimesh | null; dispose(): void } | null {

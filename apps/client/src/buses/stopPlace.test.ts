@@ -10,7 +10,7 @@ import { AHEAD, BEHIND, INNER, OUTER, placeTop, RAMP, stopPlace, stopsOut } from
 import { TREE_ROOM } from '../world/light/roads.ts';
 
 /** A way due north along x = 0, 200 m long. */
-const north: Line = { xs: [0, 0], zs: [0, -200], s: [0, 200], len: 200, slow: [0, 200] };
+const north: Line = { xs: [0, 0], zs: [0, -200], s: [0, 200], len: 200, slow: [0, 200], back: [] };
 const pole = { line: north, x: 3.2, z: -100, behind: BEHIND }, flat = () => 100;
 
 describe('a place to stand at a stop between the towns', () => {

@@ -54,7 +54,15 @@ export function doorPath(b: GenBuilding, g: Garden, t: GenTile, site: Site, gard
         const clear = (p: XZ, u: number) => !near.atPoint(...p, 0.8) && !gardens.some((o) => (o !== g && u > LEAST && inRing(o.plot, ...p)) || o.things.some((x) => Math.hypot(x.x - p[0], x.z - p[1]) < room(x)));
         let far = 0;
         while (far < WORN && lines.every((r) => !r.street && r.u > far + 1) && clear(at(far + 1), far + 1)) far++;
-        if (far >= LEAST && !g.strips.some((s) => s.kind === 'path')) g.strips.push({ a: [d.x, d.z], b: at(far), w: 1.1, kind: 'path', v: 0.9, worn: true });
+        // (from the foot of steps along the wall, where a shed stands right before them: on along the wall, to a street if there is one)
+        let on = far >= LEAST ? at(far) : null, worn = true;
+        if (!on && d.along) for (let k = 0.5; k <= WORN && worn; k += 0.5) {
+            const p: XZ = [d.x + d.along[0] * k, d.z + d.along[1] * k];
+            if (near.onPaving(...p)) worn = false;
+            else if (near.inHouse(...p) || near.onArea(...p, SHUT) || near.atBarrier(...p, 0.4) || !clear(p, k)) break;
+            on = p;
+        }
+        if (on && !g.strips.some((s) => s.kind === 'path')) g.strips.push({ a: [d.x, d.z], b: on, w: 1.1, kind: 'path', v: 0.9, ...(worn && { worn }) });
         return;
     }
     // (not half round the block, along the very street the straight way comes to in the next tile)

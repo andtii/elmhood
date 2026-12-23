@@ -8,7 +8,7 @@ import { environment } from '../../sky/environment.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { asSeen, inView, lastLook, mayBeInView } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
-import { Geo } from './geo.ts';
+import { Blades } from './blades.ts';
 import { grassMaterial } from './grassMaterial.ts';
 import { MEADOW_CELL, MEADOW_N, kindOf, type MeadowMask } from './meadowPlan.ts';
 import { hashXZ, rng } from './rand.ts';
@@ -31,18 +31,8 @@ const SNOWED = 0.25;
 const own = (red: number, green: number, blue: number) => new Color(red / 0.21, green / 0.27, blue / 0.075);
 const HALF_CELL = MEADOW_CELL * 0.56;
 
-/** Blades and what stands on stems, in a patch as wide as a cell. A corner's uv is the way out to its blade's edge (grassMaterial.ts). */
-class Blades {
-    readonly g = new Geo();
-    constructor(readonly r: () => number, /** half its width (m) */ readonly half: number) {}
-    /** One blade: where, which way it leans, how high, how far out its tip hangs; `bent`: in two pieces, so that it hangs over. */
-    blade(x: number, z: number, a: number, h: number, lean: number, wide: number, foot: Color, tip: Color, bent: boolean) {
-        const { g } = this, cs = Math.cos(a), sn = Math.sin(a), turn = a + (this.r() - 0.5) * 2.2, sx = -Math.sin(turn) * wide, sz = Math.cos(turn) * wide, n: [number, number, number] = [cs * 0.35, 1, sn * 0.35], k = g.count;
-        for (const s of [-1, 1]) g.vert([x, 0, z], n, sx * s, sz * s, foot);
-        if (bent) { const c = foot.clone().lerp(tip, 0.55); for (const s of [-1, 1]) g.vert([x + cs * lean * 0.3, h * 0.62, z + sn * lean * 0.3], n, sx * s * 0.8, sz * s * 0.8, c); }
-        g.vert([x + cs * lean, h, z + sn * lean], n, 0, 0, tip);
-        if (bent) g.idx.push(k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 4); else g.idx.push(k, k + 1, k + 2);
-    }
+class Field extends Blades {
+    constructor(r: () => number, /** half its width (m) */ readonly half: number) { super(r); }
     /** Tussocks: high in the middle and leaning out all round, each of a tone of its own, a blade in seven gone to straw. They stand on a jittered lattice. */
     tussocks(n: number, blades: number, wide: number, /** one blade in so many is of two pieces (0: none) */ bent: number, ears: boolean) {
         const { r, half } = this, turned = r() * 6.28;
@@ -71,16 +61,11 @@ class Blades {
     }
     /** Daisies and buttercups, two flocks of them. */
     daisies() {
-        const { g, r } = this, at = [0, 1].map(() => [(r() - 0.5) * 2 * HALF_CELL, (r() - 0.5) * 2 * HALF_CELL] as const), sun = own(0.8, 0.5, 0.02), white = own(0.8, 0.8, 0.74), stem = new Color(0.8, 0.95, 0.7);
+        const { r } = this, at = [0, 1].map(() => [(r() - 0.5) * 2 * HALF_CELL, (r() - 0.5) * 2 * HALF_CELL] as const), sun = own(0.8, 0.5, 0.02), white = own(0.8, 0.8, 0.74), stem = new Color(0.8, 0.95, 0.7);
         for (let k = 0; k < 12; k++) {
             const m = at[k % 2]!, b = r() * 6.28, d = 0.75 * Math.sqrt(r()), x = m[0] + Math.cos(b) * d, z = m[1] + Math.sin(b) * d, h = 0.5 + r() * 0.3, yellow = k > 8, a = r() * 6.28, ox = x + Math.cos(a) * 0.04, oz = z + Math.sin(a) * 0.04;
             this.blade(x, z, a, h, 0.04, 0.6, stem, stem, false);
-            // a head: six corners, tilted a little to one side, and a daisy's yellow eye over them; a little larger from farther off, to be seen at all
-            const round = (n: number, size: number, more: number, over: number, c: Color) => {
-                const first = g.count;
-                for (let q = 0; q < n; q++) { const w = a + (q / n) * 6.283, cs = Math.cos(w), sn = Math.sin(w); g.vert([ox + cs * size, h + over - 0.45 * Math.cos(w - a) * size, oz + sn * size], [0, 1, 0], cs * more, sn * more, c); }
-                for (let q = 1; q + 1 < n; q++) g.idx.push(first, first + q + 1, first + q);
-            };
+            const round = (n: number, size: number, more: number, over: number, c: Color) => this.head(ox, h + over, oz, a, n, size, more, c);
             round(yellow ? 5 : 6, yellow ? 0.014 : 0.022, 0.6, 0, yellow ? sun : white);
             if (!yellow) round(3, 0.011, 0.25, 0.006, sun);
         }
@@ -102,7 +87,7 @@ class Blades {
     }
 }
 const grey = (k: number) => new Color(k, k, k);
-const patch = (seed: number, fill: (b: Blades) => void, half = HALF_CELL): BufferGeometry => { const b = new Blades(rng(seed), half); fill(b); return b.g.geometry(); };
+const patch = (seed: number, fill: (b: Field) => void, half = HALF_CELL): BufferGeometry => { const b = new Field(rng(seed), half); fill(b); return b.g.geometry(); };
 
 /** What stands near and far: a patch of each, and how far from the camera. */
 const MODELS = {

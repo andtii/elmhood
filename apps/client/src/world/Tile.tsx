@@ -1,6 +1,7 @@
 // One loaded tile: generated objects, static colliders, and any hand-detailed content.
 import { component, type Define } from 'sigx';
 import { objectRef, useThree } from '@sigx/three';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { timed, useTimedFrame } from '../meter/timing.ts';
 import { Group, type PerspectiveCamera } from 'three';
 import { useRapier } from '@sigx/three-rapier';
@@ -66,7 +67,7 @@ export const Tile = component<Props>((ctx) => {
         for (const b of t.buildings) if (details.has(b.id) && !own.has(b.id)) addBuilding(detailMass, b);
         if (!detailMass.triangles) return;
         const m = detailMass.trimesh();
-        massHandle = world.createCollider(R.ColliderDesc.trimesh(m.vertices, m.indices)).handle;
+        massHandle = solidMesh(world, R, m);
     };
     let gone = false;
 
@@ -79,7 +80,7 @@ export const Tile = component<Props>((ctx) => {
         if (gone) return;
         if (typeof m.collider === 'function') {
             const c = m.collider(gen);
-            handles.push(world.createCollider(R.ColliderDesc.trimesh(c.vertices, c.indices)).handle);
+            handles.push(solidMesh(world, R, c));
             own.add(bid);
             addMass();
         }
@@ -124,7 +125,7 @@ export const Tile = component<Props>((ctx) => {
             steps = doorSteps(t, t.buildings.filter((b) => details.has(b.id)), hand.current, topAt, (tileBins.get(t.id) ?? []).map((q) => q.home));
             void inSlots([...steps.parts, () => {
                 const col = !gone && steps!.finish(generated);
-                if (col) handles.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle);
+                if (col) handles.push(solidMesh(world, R, col));
             }]);
         }
         fitDetail(hand.current, three.camera as unknown as PerspectiveCamera, three.gl!.domElement!.height);

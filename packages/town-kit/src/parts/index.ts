@@ -72,3 +72,4 @@ export * from './window-with-sill.ts';
 export * from './works.ts';
 export * from './yard-goods.ts';
 export * from './round-bale.ts';
+export * from './roof-cover.ts';

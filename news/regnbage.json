@@ -1,0 +1,11 @@
+{
+  "title": "Regnbåge efter skuren",
+  "text": "När en regnskur just har dragit förbi och solen tittar fram kan det stå en regnbåge på himlen. Titta åt motsatt håll från solen.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 300,
+    "z": -300,
+    "yaw": -1.74
+  },
+  "kind": "sky"
+}

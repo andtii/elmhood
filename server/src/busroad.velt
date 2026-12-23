@@ -1,11 +1,13 @@
-// Älmhult's buses on the road, for the cars to keep clear of (docs/design/traffic.md, "Buses"): the pages'
+// Älmhult's buses and its refuse truck on the road, for the cars to keep clear of (docs/design/traffic.md, "Buses"): the pages'
 // own plan (packages/buses) with the same timetable, live feed and closings, so a bus is where it is drawn.
 import { exists, readFile } from "velt/fs";
 import { BusTimetable } from "../../packages/protocol/src/buses";
 import { Closing, CrossingFile } from "../../packages/protocol/src/crossings";
-import { prepare, liveDelays, Live, Prepared } from "../../packages/buses/src/plan";
-import { BusWaits } from "../../packages/buses/src/waits";
+import { prepare, schedOf, liveDelays, Live, Prepared } from "../../packages/buses/src/plan";
+import { BusWaits, linesOn } from "../../packages/buses/src/waits";
 import { BusPlaces } from "../../packages/buses/src/road";
+import { RefuseWay, refuseDay, refuseTimetable } from "../../packages/protocol/src/refuse";
+import { swedishDay } from "../../packages/protocol/src/civil";
 import { Spot } from "../../packages/traffic/src/people";
 import { BusLive } from "../../packages/protocol/src/buses";
 import { liveNow } from "./buses";
@@ -23,12 +25,44 @@ export class BusRoad {
   private live: Live;
   /** when the reply the delays are from was taken in */
   private updated: number = -1;
+  /** the refuse truck's days, by the weekday, all made ready before the first tick (one is up to 20 ms of a whole processor, and the live
+   *  server has a sixteenth of one); today's, and which date that is ("": none) */
+  private days: Map<number, Prepared> = new Map<number, Prepared>();
+  private truck: Prepared | null = null;
+  private truckDate: string = "";
+  private truckPlaces: BusPlaces = new BusPlaces(1000000);
+  private truckLive: Live;
 
   constructor(plan: Prepared, crossings: CrossingFile) {
     this.plan = plan;
     const told = new Closed();
     this.told = told;
     this.live = { delay: new Map<string, number>(), canceled: new Set<string>(), waits: new BusWaits(crossings.crossings, (t) => told.list) };
+    this.truckLive = { delay: new Map<string, number>(), canceled: new Set<string>(), waits: new BusWaits(crossings.crossings, (t) => told.list) };
+  }
+
+  /** The refuse truck's way on weekday `day` (Monday 0). */
+  round(day: number, way: RefuseWay, crossings: CrossingFile) {
+    const p = prepare(refuseTimetable(way, "almhult", ""));
+    linesOn(schedOf(p, 0), crossings.crossings);
+    this.days.set(day, p);
+  }
+
+  /** The places on the refuse truck at `now`; none when it isn't out. */
+  private truckAt(now: number): Spot[] {
+    const day = refuseDay(now);
+    const date = day < 0 ? "" : swedishDay(now);
+    if (date != this.truckDate) {
+      this.truckDate = date;
+      const p = this.days.get(day);
+      if (p != null) {
+        p.dateIdx.clear();
+        p.dateIdx.set(date, 0);
+      }
+      this.truck = p ?? null;
+    }
+    const p = this.truck;
+    return p == null ? [] : this.truckPlaces.at(p, now, this.truckLive);
   }
 
   /** The level crossings' closings, from a while back on (waits.ts REMEMBER). */
@@ -46,17 +80,21 @@ export class BusRoad {
     this.live = { delay: next.delay, canceled: next.canceled, ease: next.ease, waits: this.live.waits };
   }
 
-  /** The places on the buses at `now` (epoch ms). */
+  /** The places on the buses and the refuse truck at `now` (epoch ms). */
   at(now: number): Spot[] {
     this.hear(liveNow());
-    return this.places.at(this.plan, now, this.live);
+    const out = this.places.at(this.plan, now, this.live);
+    for (const s of this.truckAt(now)) {
+      out.push(s);
+    }
+    return out;
   }
 }
 
 /** The setting that turns it off (`off`) without a new build: a secret on Cloudflare, else the environment or server/.env. */
 const SETTING = "BUSES_IN_TRAFFIC";
 
-/** Älmhult's buses, or null when that is off or there is no timetable that can be read: the cars then drive as if there were none. */
+/** Älmhult's buses and refuse truck, or null when that is off or there is no timetable that can be read: the cars then drive as if there were none. */
 export async function loadBusRoad(dir: string, crossings: CrossingFile): Promise<BusRoad | null> {
   if ((await setting(SETTING)) == "off") {
     console.log(`traffic: ${SETTING}=off: the cars know nothing of the buses`);
@@ -69,7 +107,14 @@ export async function loadBusRoad(dir: string, crossings: CrossingFile): Promise
   try {
     const plan = prepare(JSON.parse<BusTimetable>(await readFile(path)));
     console.log(`traffic: cars keep clear of the buses of ${plan.tt.trips.length} trips`);
-    return new BusRoad(plan, crossings);
+    const road = new BusRoad(plan, crossings);
+    for (let day = 0; day < 5; day++) {
+      const way = `${dir}/refuse/almhult-${day}.json`;
+      if (await exists(way)) {
+        road.round(day, JSON.parse<RefuseWay>(await readFile(way)), crossings);
+      }
+    }
+    return road;
   } catch (e) {
     console.log(`traffic: could not read ${path}: ${e.message}`);
     return null;

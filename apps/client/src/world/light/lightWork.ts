@@ -20,7 +20,7 @@ import { withEnds, type Laid } from './roadEnds.ts';
 import { vergeOf } from './roadLook.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { crossingGround, levelCrossings } from './crossings.ts';
-import { powerNear } from '../../power/lines.ts';
+import { openedNear } from '../nature/opened.ts';
 import { inClearing } from '../nature/clearings.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 import { LIGHT, LAKE_N } from './size.ts';
@@ -243,7 +243,7 @@ function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
     const k = classAt(b, classes, x, z);
     // (a road is drawn on the ground: under it and beside it is its verge)
-    if (ROADS.has(k)) return vergeAt(x, z);
+    if (ROADS.has(k) || k === CLASS.railway) return vergeAt(x, z);
     if (k === CLASS.water) {
         let n = 0;
         for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
@@ -402,8 +402,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         land.set([r / w, g / w, bl / w], (j * LAND_N + i) * 3);
     }
     const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z)), verge = vergesOf(near.lines, c.x, c.z);
-    // (a power line through a wood: kept down, it is as green as a verge, and no tree stands in it)
-    const power = powerNear({ minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, 4), opened = vergesOf(power.map((p) => ({ pts: p.pts, w: 2 * (p.r - FADE), grass: 0 })), c.x, c.z);
+    // (under a power line and along the main line a wood is kept down: as green as a verge, and no tree stands there)
+    const strips = openedNear({ minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, 4), opened = vergesOf(strips.map((p) => ({ pts: p.pts, w: 2 * (p.r - FADE), grass: 0 })), c.x, c.z);
     for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
         const o = (j * COLOUR_N + i) * 4, under = opened[j * COLOUR_N + i]!, k = under > verge[j * COLOUR_N + i]! && classAt(b, classes, c.x + i * COLOUR_STEP, c.z + j * COLOUR_STEP) === CLASS.forest ? under : verge[j * COLOUR_N + i]!, a = (Math.floor(j / 2) * LAND_N + Math.floor(i / 2)) * 3, right = i % 2 ? 3 : 0, down = j % 2 ? LAND_N * 3 : 0;
         const v = k ? vergeAt(c.x + i * COLOUR_STEP, c.z + j * COLOUR_STEP) : null;
@@ -423,7 +423,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     const trees: number[] = [], rings = new Map<FarHouse, [number, number][]>();
     const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && clearOf(x, z);
     const clearOf = (x: number, z: number) => !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z, true)
-        && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5)) && !(power.length && inClearing([x, z], power));
+        && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5)) && !(strips.length && inClearing([x, z], strips));
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
         const px = keep(x + (hash01(x, z, 1) - 0.5) * TREE_GRID * 0.8, c.x), pz = keep(z + (hash01(x, z, 2) - 0.5) * TREE_GRID * 0.8, c.z);

@@ -4,6 +4,7 @@ import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import { MeshBuilder, standingBox } from '@elmhood/town-kit';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
@@ -57,7 +58,7 @@ export const MoosePark = component((ctx) => {
         const t = m.trimesh(), mesh = new Mesh(m.geometry(), wood);
         mesh.castShadow = mesh.receiveShadow = true;
         root.add(mesh, sign);
-        made = { sign, mesh, collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle };
+        made = { sign, mesh, collider: solidMesh(world, R, t) };
     };
     const drop = () => {
         if (!made) return;

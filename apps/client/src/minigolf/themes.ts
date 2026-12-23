@@ -9,10 +9,6 @@ const T = (felt: string, wall: string, top: string, post: string, flag: string, 
 };
 
 const THEMES: Record<string, Theme> = {
-    windmill: T('#5aa04a', '#b54b3a', '#e8dcc8', '#b54b3a', '#ffffff', '#9a3b2c', '#e8dcc8'),
-    loop: T('#7a3fb0', '#2c2c34', '#e94f9a', '#e94f9a', '#e94f9a', '#3a2a55', '#e94f9a'),
-    ice: T('#7fb4d6', '#ffffff', '#e8f4fb', '#ffffff', '#2f7fd6', '#4f8ab8', '#ffffff', true),
-    rabbits: T('#58a043', '#6b4f35', '#9b7a55', '#6b4f35', '#ffffff', '#4f7a30', '#f6e6c8'),
     bus: T('#4a4f57', '#2d8a4e', '#f2c14e', '#f2c14e', '#2d8a4e', '#2d8a4e', '#f2c14e'),
     radio: T('#24304e', '#36d6b8', '#9ff0e0', '#ff5aa5', '#36d6b8', '#2E3A5C', '#36d6b8', true),
     square: T('#8a8580', '#5d5a57', '#b8b2aa', '#9aa0a6', '#d23b2f', '#5d5a57', '#e8e2d8', true),

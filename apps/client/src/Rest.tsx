@@ -19,7 +19,9 @@ export { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx
 export { Trains } from './trains/Trains.tsx';
 export { Planes } from './planes/Planes.tsx';
 export { TrainBoard } from './trains/TrainBoard.tsx';
+import { WetLamps } from './vehicles/WetLamps.tsx';
 import { Buses } from './buses/Buses.tsx';
+import { RefuseTruck } from './refuse/RefuseTruck.tsx';
 import { BusStops } from './buses/BusStops.tsx';
 export { BusBoard } from './buses/BusBoard.tsx';
 import { PlaceTag } from './places/PlaceTag.tsx';
@@ -89,6 +91,7 @@ export { ParkedColliders } from './parking/ParkedColliders.tsx';
 import { Cars } from './traffic/Cars.tsx';
 import { startTraffic } from './traffic/store.ts';
 export { TaxiBodies } from './taxi/TaxiBodies.tsx';
+export { RefuseBody } from './refuse/RefuseBody.tsx';
 import { Trips } from './taxi/Trips.tsx';
 export { TaxiLine, TaxiOffer, TaxiPrompt } from './taxi/TaxiHud.tsx';
 export { CarColliders } from './traffic/CarColliders.tsx';
@@ -160,7 +163,9 @@ const LATER = [
     () => <Cars key="Cars" />,
     () => <Trips key="Trips" />,
     () => <Buses key="Buses" />,
+    () => <WetLamps key="WetLamps" />,
     () => <BusStops key="BusStops" />,
+    () => <RefuseTruck key="RefuseTruck" />,
     () => <Crossings key="Crossings" />,
     () => <PlatformSign key="PlatformSign" />,
     () => <PlatformClocks key="PlatformClocks" />,

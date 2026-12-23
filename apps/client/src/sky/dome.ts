@@ -3,6 +3,7 @@
 // from light.ts; what it draws along the horizon is the fog's colour, so the town fades into it.
 import { BackSide, BoxGeometry, Color, Mesh, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { cloudTexture } from '../world/ground/textures.ts';
+import { HEAPS, HEAPS_GLSL } from './heaps.ts';
 
 const VERT = /* glsl */`
 varying vec3 vDir;
@@ -18,7 +19,7 @@ uniform vec3 uZenith, uHorizon, uGlow, uFog, uSunDir, uMoonDir, uMoonRight, uMoo
 uniform float uGlowK, uGrey, uFogK, uStars, uMoonK, uSunK, uCloud;
 uniform vec2 uDrift;
 uniform sampler2D uNoise;
-
+${HEAPS_GLSL}
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
     p += dot(p, p.yxz + 33.33);
@@ -68,12 +69,12 @@ void main() {
     // clouds: heaps with flat bottoms, looked through at three heights. A look that meets nothing at the bottom goes on and
     // meets the side higher up, white in the sun: so a cloud shows its grey underside and its bright side
     if (uCloud > 0.02 && up > 0.0) {
-        vec2 uv = d.xz / (d.y + 0.11);
+        vec2 uv = cloudAt(d);
         float near = smoothstep(0.02, 0.22, up);   // (far off they are small: fine curls would only be grain there)
-        float curl = (texture2D(uNoise, uv * 0.37 + uDrift * 3.0).b - 0.5) * 0.34 + (texture2D(uNoise, uv * 1.3 + uDrift * 9.0).b - 0.5) * 0.16 * near;
+        float curl = cloudCurl(uv, near);
         // more of them here, fewer there
-        float swell = texture2D(uNoise, uv * 0.031 + uDrift * 0.4).g - 0.5;
-        float edge = mix(0.86, 0.12, uCloud) + swell * 0.5 * (1.0 - uGrey);
+        float swell = cloudSwell(uv);
+        float edge = cloudEdge(swell);
         float away = 0.5 - 0.5 * dot(flat2, sun2) * (1.0 - uSunDir.y);   // 1: one sees the side the sun is on
         // from the bottom up: a grey sky is all bottom, so there it looks no further (by the sky, not by the pixel: a look that
         // only some of four pixels take is blurred wrongly)
@@ -81,8 +82,8 @@ void main() {
         float mask = 0.0, through = 1.0;
         for (int i = 0; i < 3; i++) {
             float h = float(i);
-            float heap = texture2D(uNoise, uv * (1.0 + 0.13 * h) * 0.115 + uDrift).r;
-            float n = heap + curl * (0.55 + 0.27 * h) - edge - 0.03 * h * h;
+            float heap = cloudHeap(uv, h);
+            float n = heap + curl * (${HEAPS.ragged} + ${HEAPS.raggeder} * h) - edge - 0.03 * h * h;
             float m = smoothstep(0.0, 0.05 + 0.05 * near, n);
             if (i == 0) m = max(m, smoothstep(0.85, 0.98, uGrey));   // (no holes in it then)
             // the higher the whiter, more so on the sun's side; the bottom grey where it is thick

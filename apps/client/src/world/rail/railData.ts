@@ -1,7 +1,7 @@
 // The railway track graph from town/rail.gen.json (tools/pipeline/src/rail.ts): edges are
 // pieces of one track between switches / ends, pts = [x, y, z] with y = top of rail.
 // Shared by the track renderer (trackMesh.ts) and the train simulation (../../trains/).
-import railJson from '../../../../../town/rail.gen.json';
+import railJson from '../../../../../town/rail.gen.json' with { type: 'json' };
 
 export type P3 = [number, number, number];
 export type RailNode = { id: string; x: number; y: number; z: number; kind?: string; ref?: string };

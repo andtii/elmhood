@@ -73,8 +73,3 @@ export const POWER_CLEARINGS: Clearing[] = PIECES.flatMap((p) => {
     const n = Math.ceil(Math.hypot(b[0] - p.x, b[2] - p.z) / 60), at = (i: number): [number, number] => [p.x + ((b[0] - p.x) * i) / n, p.z + ((b[2] - p.z) * i) / n];
     return Array.from({ length: n }, (_, i): Clearing => ({ pts: [at(i), at(i + 1)], r: OPEN[p.what] }));
 });
-/** Those that reach within `more` m of a box. */
-export const powerNear = (b: { minX: number; maxX: number; minZ: number; maxZ: number }, more = 0) => POWER_CLEARINGS.filter(({ pts: [p, q], r }) => {
-    const m = r + more;
-    return Math.max(p![0], q![0]) > b.minX - m && Math.min(p![0], q![0]) < b.maxX + m && Math.max(p![1], q![1]) > b.minZ - m && Math.min(p![1], q![1]) < b.maxZ + m;
-});

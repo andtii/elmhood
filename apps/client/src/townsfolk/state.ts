@@ -13,6 +13,7 @@ import { nearTown, type TownBox } from '../world/stream/towns.ts';
 import { drawing, facing, gathersAt, venueAt, vertexBy } from './gather.ts';
 import { CROWD, LAND, STAGE } from '../konsert/place.ts';
 import { drawsCrowd } from '../konsert/state.ts';
+import { postHere } from './postHere.ts';
 import { Town, wayAt } from './town.ts';
 import { pathAt, type Spot } from '@elmhood/walk';
 import { watched } from '../version/watch.ts';
@@ -98,6 +99,11 @@ export function weatherAt(t: number): Weather {
         air = { ...((f && weatherFrom(f, at)) ?? fairWeather(new Date(t).getMonth() + 1)), ...overrides.weather };
     }
     return air;
+}
+
+/** The post on its rounds near (x, z) at the townsfolk's moment `t`. Now and then. */
+export function postRounds(t: number, x: number, z: number, view: number) {
+    if (state.town) postHere(state.town, here, t, x, z, view);
 }
 
 /** Where the concert's guests leave the way, and where each stands on the lawn, facing the stage. */

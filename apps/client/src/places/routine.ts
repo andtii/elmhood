@@ -1,7 +1,7 @@
 // The town's everyday routine: wheelie bins put out by the road for collection, pavement boards
 // out while a café or shop is open. Ordinary weeks only. Pure, tested; drawn by Routine.tsx.
 import { onDeck } from '../world/gardens/deck.ts';
-import { BUILT_UP_LAND, STREET, onBuiltUp, isOpen, nearestOnSeg, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
+import { BUILT_UP_LAND, STREET, dayOff, onBuiltUp, isOpen, nearestOnSeg, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
 import { isHouse as houseShaped, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import type { Garden } from '../world/gardens/plan.ts';
 import { distToLine } from '../world/nature/clearings.ts';
@@ -76,7 +76,9 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gar
     const room = (x: number, z: number, ux: number, uz: number, g: Garden | undefined, fences: boolean) => [-APART, APART].every((s) => {
         const p: XZ = [x + ux * s, z + uz * s];
         return !blocked(...p) && !g?.decks?.some((d) => onDeck(d, p, HALF)) && !strips.some((q) => distToLine(p, [q.a, q.b]) < q.w / 2 + HALF) && !doors.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < q.r + HALF)
-            && !g?.things.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < (q.kind === 'car' ? 2 : 0.4) + HALF) && !(fences && g?.fences.some((f) => distToLine(p, f.pts) < 0.3 + HALF));
+            && !g?.things.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < (q.kind === 'car' ? 2 : 0.4) + HALF
+                // (nor before a mailbox: the post comes there)
+                || q.kind === 'mailbox' && Math.hypot(q.x + Math.sin(q.yaw) * 0.7 - p[0], q.z + Math.cos(q.yaw) * 0.7 - p[1]) < 0.35 + HALF) && !(fences && g?.fences.some((f) => distToLine(p, f.pts) < 0.3 + HALF));
     });
     for (const b of tile.buildings) {
         if (!isHouse(b)) continue;
@@ -130,12 +132,14 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gar
 
 /**
  * Is a house's bin (0 or 1) out by the road? They are collected every other week, the two in
- * turn: out the evening before, home again in the afternoon. `date`: YYYY-MM-DD, `hour`: 0..24.
+ * turn: out the evening before, home again in the afternoon. None when that is a day off: no truck comes. `date`: YYYY-MM-DD, `hour`: 0..24.
  */
 export function binOut(b: Bins, bin: 0 | 1, date: string, hour: number): boolean {
     const day = Math.floor(Date.parse(date) / DAY) + 3;           // 0 on a Monday
     const of = b.day + 7 * ((b.week + bin) % 2), h = (((day - of) * 24 + hour) % 336 + 336) % 336;   // hours since the collection day began
-    return h >= 336 - 6 + b.early * 3 || h < 14 + b.early * 4;
+    if (h < 336 - 6 + b.early * 3 && h >= 14 + b.early * 4) return false;
+    // (the day they are collected: today, or tomorrow)
+    return !dayOff(day - 3 + (h < 14 + b.early * 4 ? 0 : 1));
 }
 
 // ---------- pavement boards ----------

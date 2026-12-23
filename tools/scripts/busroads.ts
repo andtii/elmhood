@@ -35,17 +35,17 @@ export type Depth = (x: number, z: number) => number | null;
 
 // ---------------------------------------------------------------- polylines
 
-type Poly = { pts: XZ[]; cum: number[]; len: number };
+export type Poly = { pts: XZ[]; cum: number[]; len: number };
 const dist = (a: XZ, b: XZ) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lerp = (a: XZ, b: XZ, u: number): XZ => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
 
-function poly(pts: XZ[]): Poly {
+export function poly(pts: XZ[]): Poly {
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1], pts[i]));
     return { pts, cum, len: cum[cum.length - 1] };
 }
 
-function at(p: Poly, s: number): XZ {
+export function at(p: Poly, s: number): XZ {
     s = Math.max(0, Math.min(p.len, s));
     let lo = 0, hi = p.pts.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p.cum[m] <= s) lo = m; else hi = m; }
@@ -54,7 +54,7 @@ function at(p: Poly, s: number): XZ {
 }
 
 /** Nearest place on a polyline to q, between s0 and s1 along it. */
-function nearest(p: Poly, q: XZ, s0 = -Infinity, s1 = Infinity): { s: number; d: number } {
+export function nearest(p: Poly, q: XZ, s0 = -Infinity, s1 = Infinity): { s: number; d: number } {
     let best = { s: 0, d: Infinity };
     let first = 1;
     for (let hi = p.pts.length - 1; s0 > 0 && first < hi;) { const m = (first + hi) >> 1; if (p.cum[m] < s0) first = m + 1; else hi = m; }
@@ -297,7 +297,7 @@ export function match(net: Net, all: Sample[]): Match {
 type Ref = { pts: XZ[]; s: number[] };         // s: of each asked-for place along it
 
 /** The lanes of a route as one line, cut where it starts and ends; places (step, s) on it as distances. */
-function reference(net: Net, route: number[], from: number, to: number, places: { step: number; s: number }[]): Ref {
+export function reference(net: Net, route: number[], from: number, to: number, places: { step: number; s: number }[]): Ref {
     const pts: XZ[] = [], first: number[] = [], t0s: number[] = [], lanes: Poly[] = [];
     route.forEach((k, i) => {
         const D = net.drives[k];
@@ -470,7 +470,7 @@ function pass(P: XZ[], s: number[], ref: XZ[], depth: Depth, stops: number[], fr
 }
 
 /** Douglas-Peucker. */
-function thin(pts: XZ[], tol: number): XZ[] {
+export function thin(pts: XZ[], tol: number): XZ[] {
     const keep = new Uint8Array(pts.length);
     keep[0] = keep[pts.length - 1] = 1;
     const stack: [number, number][] = [[0, pts.length - 1]];

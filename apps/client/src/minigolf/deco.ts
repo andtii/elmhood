@@ -2,30 +2,24 @@
 // that move: their models and how each is posed from the clock (sim.ts's moverAt, so what is
 // drawn is what the ball meets).
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
-import { bar, frameBox, lathe, MeshBuilder, openBox, type V3 } from '@elmhood/town-kit';
+import { bar, frameBox, lathe, MeshBuilder, openBox } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
 import { circlesOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
+const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
 
 // ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
 
 const box = (m: MeshBuilder, f: HoleFrame, x0: number, x1: number, y0: number, y1: number, h0: number, h1: number, col: Color) => frameBox(m, f.kit(), x0, x1, -y1, -y0, h0, h1, col);
 const cyl = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, h0: number, h1: number, col: Color, n = 12) => lathe(m, f.kit(x, y), 0, 0, [[r, h0], [r, h1], [0, h1]], col, n);
-const cone = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, h0: number, h1: number, col: Color, n = 12) => lathe(m, f.kit(x, y), 0, 0, [[r, h0], [0, h1]], col, n);
 const ball = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, hc: number, col: Color, n = 10) => {
     const prof: [number, number][] = [];
     for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 6; prof.push([Math.max(0, Math.cos(a) * r), hc + Math.sin(a) * r]); }
     prof[0]![0] = 0;
     lathe(m, f.kit(x, y), 0, 0, prof, col, n);
-};
-const tree = (m: MeshBuilder, f: HoleFrame, x: number, y: number, s = 1, snow = false) => {
-    cyl(m, f, x, y, 0.05 * s, -0.1, 0.25 * s, DARKWOOD, 6);
-    cone(m, f, x, y, 0.32 * s, 0.2 * s, 0.75 * s, GREEN, 9);
-    cone(m, f, x, y, 0.24 * s, 0.5 * s, 1.0 * s, snow ? WHITE : LEAF, 9);
 };
 const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: number, hh: number, bg: string, fg: string, text: string, small: string[] = [], back = false) => {
     const a = back ? f.P(x + w / 2, y, h) : f.P(x - w / 2, y, h), b = back ? f.P(x - w / 2, y, h) : f.P(x + w / 2, y, h);
@@ -35,48 +29,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    windmill(m, f) {
-        // the mill (its sails turn in the layer), a door the ball rolls through
-        lathe(m, f.kit(0, 4.96), 0, 0, [[0.6, -0.1], [0.5, 1.1], [0.56, 1.12], [0.3, 1.45], [0, 1.5]], c('#e8dcc8'), 8);
-        box(m, f, -0.13, 0.13, 4.4, 4.48, 0.0, 0.3, BLACK);
-        box(m, f, -0.06, 0.06, 4.38, 4.62, 0.95, 1.07, DARKWOOD);
-        for (let x = -2.2; x < 2.3; x += 0.5) if (Math.abs(x) > 1.2) for (let k = 0; k < 3; k++) ball(m, f, x, 6.0 + k * 0.5, 0.06, 0.12, k % 2 ? YELLOW : RED, 6);
-    },
-    loop(m, f, h) {
-        // the loop: a ring of track standing on the lane, and its two supports
-        const tn = h.tunnels![0]!, y0 = tn.a[1] - tn.ar * 0.6, y1 = tn.to[0]!.b[1], mid = (y0 + y1) / 2, r = 0.42;
-        for (const s of [-1, 1]) for (let i = 0; i < 24; i++) {
-            const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
-            bar(m, f.P(s * 0.12, mid - Math.sin(a0) * r, r - Math.cos(a0) * r + 0.02), f.P(s * 0.12, mid - Math.sin(a1) * r, r - Math.cos(a1) * r + 0.02), 0.014, c('#e94f9a'), 4);
-        }
-        for (const s of [-1, 1]) { bar(m, f.P(s * 0.45, mid, -0.1), f.P(s * 0.45, mid, 0.86), 0.025, BLACK, 4); bar(m, f.P(s * 0.45, mid, 0.86), f.P(s * 0.12, mid, 0.86), 0.02, BLACK, 4); }
-        box(m, f, -0.5, 0.5, y0, y1, 0.0, 0.005, c('#3a2a55'));
-    },
-    ice(m, f, h, L) {
-        // snowmen for posts, firs with snow, drifts along the rink
-        for (const [x, y, r] of circlesOf(h)) {
-            ball(m, f, x, y, r, r * 0.9, WHITE, 12);
-            ball(m, f, x, y, r * 0.72, r * 2.3, WHITE, 12);
-            ball(m, f, x, y, r * 0.5, r * 3.3, WHITE, 10);
-            bar(m, f.P(x, y - r * 0.45, r * 3.3), f.P(x, y - r * 0.85, r * 3.25), 0.012, ORANGE, 4);
-            cyl(m, f, x, y, r * 0.4, r * 3.7, r * 4.3, BLACK, 10);
-            for (const s of [-1, 1]) ball(m, f, x + s * r * 0.18, y - r * 0.42, 0.012, r * 3.45, BLACK, 4);
-        }
-        for (const [x, y] of [[-1.8, 1.0], [1.85, 2.6], [-1.85, 4.4], [1.8, 6.2], [-1.75, 7.0]]) tree(m, f, x, y, 1.0, true);
-        for (const s of [-1, 1]) for (let y = 0.5; y < 7.3; y += 0.7) ball(m, f, s * 1.42, y, 0.13, 0.0, WHITE, 6);
-        sign(f, L, 0, 7.7, 0.2, 1.0, 0.25, '#4f8ab8', '#fff', 'Vinteris', [], true);
-    },
-    rabbits(m, f, h, L) {
-        // the rabbits' holes, a deer watching, tufts of grass
-        for (const mv of h.movers ?? []) lathe(m, f.kit(mv.p0[0], mv.p0[1]), 0, 0, [[0.11, 0.003], [0, 0.003]], c('#2b2116'), 10);
-        const dx = 1.7, dy = 4.2;
-        bar(m, f.P(dx, dy - 0.25, 0.55), f.P(dx, dy + 0.25, 0.55), 0.13, c('#a8784a'), 8);
-        for (const [a, b] of [[-0.06, -0.2], [0.06, -0.2], [-0.06, 0.2], [0.06, 0.2]]) bar(m, f.P(dx + a, dy + b, -0.1), f.P(dx + a, dy + b, 0.5), 0.022, c('#8a603a'), 4);
-        bar(m, f.P(dx, dy - 0.25, 0.6), f.P(dx, dy - 0.38, 0.85), 0.05, c('#a8784a'), 6);
-        ball(m, f, dx, dy - 0.42, 0.07, 0.88, c('#a8784a'), 8);
-        for (const [x, y] of [[-1.6, 1.0], [-1.7, 3.0], [1.6, 1.5], [-1.5, 6.0], [1.5, 6.8]]) for (let k = 0; k < 4; k++) bar(m, f.P(x + k * 0.04, y, -0.05), f.P(x + k * 0.06 - 0.05, y + 0.03, 0.18), 0.01, LEAF, 3);
-        sign(f, L, -1.6, 4.5, 0.1, 0.8, 0.2, '#4f7a30', '#fff', 'Rådjur och kaniner');
-    },
     bus(m, f, h, L) {
         // the street's dashed line, a bus stop with its sign, the shelter (the wall)
         for (let x = -1.3; x < 1.3; x += 0.4) box(m, f, x, x + 0.2, 3.69, 3.71, 0.0, 0.003, WHITE);
@@ -147,18 +99,11 @@ export function decorate(m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) 
 
 /** A model in its own frame: x along the capsule, y up, −z the hole's +y turned by its angle. */
 type Model = (m: MeshBuilder, mv: Mover) => void;
-const mball = (m: MeshBuilder, x: number, y: number, z: number, r: number, col: Color) => bar(m, [x, y - r, z], [x, y + r, z], r, col, 6);
 
 const MODELS: Record<string, Model> = {
     leg: (m, mv) => {
         bar(m, [0, -0.01, 0], [0, 0.78, 0], mv.r, c('#4a3420'), 6);
         openBox(m, -mv.r, mv.r, -0.01, 0.05, -mv.r * 1.3, mv.r, BLACK);
-    },
-    rabbit: (m) => {
-        mball(m, 0, 0.07, 0, 0.075, c('#8a7a68'));
-        mball(m, 0, 0.16, -0.05, 0.045, c('#8a7a68'));
-        for (const s of [-1, 1]) openBox(m, s * 0.025 - 0.01, s * 0.025 + 0.01, 0.18, 0.28, -0.055, -0.035, c('#a89888'));
-        mball(m, 0, 0.08, 0.075, 0.025, WHITE);
     },
     bus: (m, mv) => {
         const L = mv.len + mv.r * 0.8, W = mv.r;
@@ -168,42 +113,13 @@ const MODELS: Record<string, Model> = {
         openBox(m, -L, L, 0.42, 0.44, -W, W, c('#f2c14e'));
         for (const x of [-L * 0.65, L * 0.65]) for (const z of [-W, W]) bar(m, [x, 0.06, z * 0.98], [x, 0.06, z * 1.06], 0.06, BLACK, 6);
     },
-    sail: () => { /* the windmill's sails: drawn by the layer from the gate's clock */ },
 };
-
-/** The sails of the windmill, turning so that one stands in front of the door while its gate is there. */
-function sailsModel(): BufferGeometry {
-    const m = new MeshBuilder();
-    for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a);
-        const pt = (r: number, w: number): V3 => [ca * w - sa * r, -(sa * w + ca * r), 0];
-        bar(m, pt(0, 0), pt(0.92, 0), 0.015, DARKWOOD, 4);
-        m.quad(pt(0.2, 0.02), pt(0.92, 0.02), pt(0.92, 0.17), pt(0.2, 0.17), CREAM, [0, 0, -1]);
-        m.quad(pt(0.2, 0.02), pt(0.2, 0.17), pt(0.92, 0.17), pt(0.92, 0.02), CREAM, [0, 0, 1]);
-    }
-    return m.geometry();
-}
 
 export type MoverView = { object: Group; update: (t: number) => void; dispose: () => void };
 
 /** A moving thing's model, posed from the clock like the ball sees it. */
 export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): MoverView {
     const object = new Group(), geos: BufferGeometry[] = [];
-    if (mv.look === 'sail') {
-        const g = sailsModel(); geos.push(g);
-        const s = new Mesh(g, mat);
-        // the hub on the mill's front, over the door
-        const [x, y, z] = f.P(0, 4.36, 1.0);
-        s.position.set(x, y, z);
-        s.rotation.y = f.p.yaw;
-        object.add(s);
-        const on = mv.on ?? 0.75;
-        return {
-            object,
-            update: (t) => { const ph = t + (mv.phase ?? 0); s.rotation.z = -((2 * Math.PI) / 4) * ((ph - on / 2) / mv.period); },
-            dispose: () => geos.forEach((g2) => g2.dispose()),
-        };
-    }
     const m = new MeshBuilder();
     (MODELS[mv.look] ?? ((mm: MeshBuilder, v: Mover) => bar(mm, [-v.len, 0.06, 0], [v.len, 0.06, 0], v.r, GREY, 6)))(m, mv);
     const g = m.geometry(); geos.push(g);
@@ -211,25 +127,17 @@ export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): Move
     mesh.castShadow = true;
     object.add(mesh);
     const end = [0, 0, 0, 0];
-    let shown = 1;
     return {
         object,
         update: (t) => {
             const cap = moverAt(mv, t, end);
-            const ph = ((((t + (mv.phase ?? 0)) % mv.period) + mv.period) % mv.period), on = mv.on ?? mv.period;
-            if (mv.k === 'gate') {
-                // a rabbit ducks down: eased round the window's edges
-                const into = Math.min(ph, on - ph), out = Math.min(ph - on, mv.period - ph);
-                shown = cap ? Math.min(1, 0.5 + into / 0.5) : Math.max(0, 0.5 - out / 0.5);
-            } else shown = cap ? 1 : 0;
             const cx = mv.p0[0], cy = mv.p0[1];
             const mx = cap ? (cap[0]! + cap[2]!) / 2 : cx, my = cap ? (cap[1]! + cap[3]!) / 2 : cy;
             const ang = cap ? Math.atan2(cap[3]! - cap[1]!, cap[2]! - cap[0]!) : mv.ang ?? 0;
-            object.visible = shown > 0.01;
-            const [x, y, z] = f.P(mx, my, heightOf(h, mx, my) - (mv.look === 'rabbit' ? (1 - shown) * 0.3 : 0));
+            object.visible = cap !== null;
+            const [x, y, z] = f.P(mx, my, heightOf(h, mx, my));
             object.position.set(x, y, z);
             object.rotation.set(0, f.p.yaw + ang, 0);
-            if (mv.look === 'rabbit') object.visible = shown > 0.01;
         },
         dispose: () => geos.forEach((g2) => g2.dispose()),
     };

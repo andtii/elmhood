@@ -88,7 +88,7 @@ export function modelFrom(s: CarSpec, more?: (b: VehicleBuilder, z: (d: number) 
     const b = new VehicleBuilder();
     carBody(b, s);
     if (more) { b.into = 'near'; more(b, (d) => d - s.len / 2); }
-    return { geo: b.geometry(), headlamp: [s.width * 0.3, lampHeight(s), -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
+    return { geo: b.geometry(), headlamp: [s.face?.lamp[0] ?? s.width * 0.3, lampHeight(s), -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
 }
 
 let models: CarModel[] | null = null;

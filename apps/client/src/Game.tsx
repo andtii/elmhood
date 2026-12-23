@@ -32,7 +32,7 @@ import { RemotePlayers } from './net/RemotePlayers.tsx';
 import { StopPlaces } from './buses/StopPlaces.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { BASE_FOV } from './mobile/portrait.ts';
-import { DPR, TOUCH } from './device.ts';
+import { DPR, SMOOTH, TOUCH } from './device.ts';
 import { VIEW } from './config.ts';
 import { Creator } from './kuller/Creator.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -249,7 +249,7 @@ export const Game = component((ctx) => {
                 <WorldOn />
                 {/* high-performance: a laptop with two graphics cards draws the town on the stronger one
                     (sigx keeps its antialias: true); a phone or a one-card computer has nothing to choose */}
-                <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance' }} camera={{ fov: BASE_FOV, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
+                <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance', antialias: SMOOTH }} camera={{ fov: BASE_FOV, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
                     <Turn n={-1} />
                     <EnvironmentTick />
                     <ShadersAhead />
@@ -263,6 +263,7 @@ export const Game = component((ctx) => {
                         <Late of="MoverBodies" before />
                         <Late of="CarColliders" before />
                         <Late of="TaxiBodies" before />
+                        <Late of="RefuseBody" before />
                         <Late of="CrossingColliders" before />
                         <Lifts />
                         <Late of="BusBodies" before />

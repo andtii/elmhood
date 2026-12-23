@@ -5,8 +5,8 @@ import type { Closing, Crossing } from '@elmhood/protocol';
 import { chance } from './mood.ts';
 import { pathAt, type Path, type Spot } from '@elmhood/walk';
 
-/** A track on somebody's way: which crossing, where they stop for it (m along), and how far to the right of their way. */
-export type Track = { id: string; from: number; side: number };
+/** A track on somebody's way: which crossing, where they stop for it and where they are past its other barrier (m along), and how far to the right of their way. */
+export type Track = { id: string; from: number; to: number; side: number };
 
 /** They stand this far short of the barrier (m), and up to so much farther back and to either side. */
 const SHORT = 0.6, BACK = 2.5, ASIDE = 0.4;
@@ -14,6 +14,10 @@ const SHORT = 0.6, BACK = 2.5, ASIDE = 0.4;
 const OFF = 3500, LATER = 2500;
 /** A way farther than this from the road's edge doesn't go over at the crossing (m). */
 const BESIDE = 4;
+
+/** Is `s` m along a way on a crossing, or nearer than this to either side of it (m)? Nobody stops there of their own accord. */
+const KEEP = 3;
+export const byTracks = (tracks: readonly Track[], s: number) => { for (const t of tracks) if (s > t.from - KEEP && s < t.to + KEEP) return true; return false; };
 
 /** How long after it opens the one on walk `id` sets off (ms). */
 export const slowness = (id: string) => OFF + LATER * chance(`${id} off`);
@@ -38,7 +42,8 @@ export function tracksOn(path: Path, crossings: readonly Crossing[], id: string,
             const own = p && Math.abs(r - p.side) < p.half + 0.5;
             // on a path of its own anywhere across it (right of their way: of the road's on the way along it)
             const side = own ? (p.side + across * (p.half - 0.2) - r) * (b > a ? 1 : -1) : across * ASIDE;
-            out.push({ id: c.id, from: Math.max(0, s - (own ? p.line : c.line) - back), side });
+            const line = own ? p.line : c.line;
+            out.push({ id: c.id, from: Math.max(0, s - line - back), to: s + line + SHORT + half, side });
         }
     }
     return out.sort((a, b) => a.from - b.from);

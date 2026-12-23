@@ -6,6 +6,7 @@ import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import { MeshBuilder, standingBox } from '@elmhood/town-kit';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { remotes } from '../net/net.ts';
@@ -58,7 +59,7 @@ export const Konsert = component((ctx) => {
         const m = new MeshBuilder(), s = Math.sin(STAGE.yaw), c = Math.cos(STAGE.yaw);
         standingBox(m, STAGE.x, STAGE.z, y - 0.8, y + 4, DECK.w / 2 + 1, DECK.d / 2 + 0.05, c, -s, WARM);
         const tm = m.trimesh();
-        stage = { meshes, collider: world.createCollider(R.ColliderDesc.trimesh(tm.vertices, tm.indices)).handle };
+        stage = { meshes, collider: solidMesh(world, R, tm) };
         const over = fromStage(0, 0.6), out = fromStage(0, DECK.d / 2 + 2);
         addLamps('konsert', [{ x: over.x, y: y + 3.6, z: over.z, r: 7, k: 1 }, { x: out.x, y: y + 3.8, z: out.z, r: 9, k: 0.6 }]);
         konsertDrawn.stage = true;

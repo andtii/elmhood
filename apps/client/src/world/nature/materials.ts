@@ -15,7 +15,8 @@ type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
     /** its panes of iron bars and wire netting (barrierGeo.ts) are cut away between them */ bars?: boolean;
     /** follows the season: a crown of the leaf atlas (its conifers don't), or the solid far model of a leafy tree */ season?: 'cards' | 'far';
-    /** a bush: bare it has boughs of its own (bush.ts), so its leaf cards go to nothing instead of turning into twigs; and one in five stays green */ bush?: boolean };
+    /** a bush: bare it has boughs of its own (bush.ts), so its leaf cards go to nothing instead of turning into twigs; and one in five stays green */ bush?: boolean;
+    /** clipped leaves (a hedge, a thuja): snow lies on its outermost ones down its sides too, most near the top; its map's green says how far out one is */ clipped?: boolean };
 
 export function vegetationMaterial(o: Opts = {}) {
     const m = new MeshLambertMaterial({
@@ -33,6 +34,7 @@ export function vegetationMaterial(o: Opts = {}) {
         if (o.season) seasonal(s, o.season, !!o.bush);
         if (o.see) seeThrough(s, o.see);
         if (o.bars) barsOnly(s);
+        if (o.clipped || o.bush) snowInLeaves(s, o.clipped ? 'hedge' : o.map ? 'bush' : 'far');
         if (o.sway) {
             s.uniforms.uSway = windSway;
             s.vertexShader = s.vertexShader
@@ -65,8 +67,23 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg5:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
+    m.customProgramCacheKey = () => `veg6:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}${o.clipped ? 'clipped' : ''}`;
     return m;
+}
+
+/** Snow in leaves that stay green: on the lighter ones, which are drawn farthest out, thick near the top and hardly any at the foot. How high up a pixel is its
+ *  normal says: a hedge's side leans up a little more the nearer its top (hedgePiece; what faces up there has the weather's own snow, sky/worldShading.ts),
+ *  an evergreen bush is round. That one's snow is all from here: the weather's laid a white ball in a green bowl. */
+function snowInLeaves(s: WebGLProgramParametersWithUniforms, kind: 'hedge' | 'bush' | 'far') {
+    // (how high up, 0..1, by the normal's y; how light a leaf is that has snow at the foot and at the top, and over how much it comes)
+    const [high, foot, top, over] = kind === 'hedge' ? ['( up - 0.1 ) * 8.7', 0.42, 0.02, 0.16] : ['up * 0.8 + 0.25', 0.62, 0.14, 0.2];
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        #ifdef WORLD_SHADING
+        if ( uGround.x > 0.01${kind === 'hedge' ? '' : ' && vTree.z < 0.0'} ) {
+            float up = inverseTransformDirection( normal, viewMatrix ).y, high = clamp( ${high}, 0.0, 1.0 );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.89, 0.87 ), uGround.x * ${kind === 'far' ? '0.85 * high' : `smoothstep( 0.0, ${over}, sampledDiffuseColor.g - mix( ${foot}, ${top}, high * high ) )`} );
+        }
+        #endif`);
 }
 
 /** A broad-leaved crown through the year: each tree turns and sheds in its own time, its leaves
@@ -101,7 +118,12 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far', 
             vec3 turned = vTree.z < 0.45 ? vec3(1.9, 1.35, 0.22) : vTree.z < 0.75 ? vec3(2.0, 0.95, 0.2) : vTree.z < 0.9 ? vec3(1.7, 0.5, 0.18) : vec3(1.2, 1.05, 0.5);
             diffuseColor.rgb = mix(diffuseColor.rgb, l * turned * 1.25, vTree.y * 0.9);
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * step(0.001, vTree.z) * (1.0 - vTree.y));
-            ${bush ? 'if (vTree.z < 0.0) diffuseColor.rgb *= vec3(0.6, 0.66, 0.62);   // (an evergreen is darker)' : ''}
+            ${bush ? `if (vTree.z < 0.0) {
+                diffuseColor.rgb *= vec3(0.6, 0.66, 0.62);   // (an evergreen is darker)
+                #ifdef WORLD_SHADING
+                wxSnow = 0.0;   // (snowInLeaves)
+                #endif
+            }` : ''}
             ${cards && !bush ? `if (vTree.x > 0.5) {
                 vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 4.0, vMapUv.y));
                 diffuseColor = vec4(tw.rgb, smoothstep(0.05, 0.4, tw.a));

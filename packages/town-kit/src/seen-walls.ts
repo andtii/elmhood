@@ -19,6 +19,7 @@ import { BALCONY } from './parts/side-steps.ts';
 import { barRail } from './parts/bar-rail.ts';
 import { wallFan } from './parts/wall-fan.ts';
 import { Wall } from './hand.ts';
+import { garageLeaf, leafKind } from './garage-leaf.ts';
 import { depthBehind, type OpenWing } from './house-extras.ts';
 
 /** Which wall, as seen from the street: the one farthest out of those that look that way, or (`2`) the next one, set back, or (`3`) the one behind that. */
@@ -35,7 +36,7 @@ export type Opening = {
    *  or more under it: a garage in the cellar, and the garden's drive goes down to it), as an open
    *  one's, unless a door stands in it: then as the door's */
   y?: number;
-  /** window (left out); a door; a garage door with a ribbed leaf, or `gate`: two leaves of boards; a hatch or shutter of boards; `open`: nothing at
+  /** window (left out); a door; a garage door (garage-leaf.ts), or `gate`: two leaves of boards; a hatch or shutter of boards; `open`: nothing at
    *  all, one goes in under the house's own roof (a carport in the outline, a door in a recess, a veranda) */
   kind?: 'window' | 'door' | 'garage' | 'gate' | 'hatch' | 'open';
   /** an open one: how far in it goes (m; left out: a car's length, or as far as the house does), what is in the wall behind it (`at` from the
@@ -315,10 +316,10 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
       if (o.bars) w.rect(a - hw, a + hw, y + o.h * 0.62, y + o.h * 0.62 + 0.05, 0.09, look.trim);
       w.block(a - hw - CASING - 0.02, a + hw + CASING + 0.02, y - CASING - 0.03, y - CASING + 0.02, 0, 0.08, look.trim);
     } else {
-      w.rect(a - hw, a + hw, y, top, 0.068, col);
-      if (kind === 'garage') for (let q = 0.5; q < o.h - 0.2; q += 0.5) w.rect(a - hw, a + hw, y + q, y + q + 0.03, 0.09, line);
-      else if (kind === 'gate') for (const x of [-0.5, 0, 0.5]) w.rect(a + x * o.w - (x > 0 ? 0.05 : x < 0 ? 0 : 0.015), a + x * o.w + (x > 0 ? 0 : x < 0 ? 0.05 : 0.015), y, top, 0.09, line);
-      else {
+      if (kind === 'garage') garageLeaf(w, a - hw, a + hw, y, top, 0.068, col, leafKind(chance(b.id, 'leaf')), chance(b.id, 'leafs'));
+      else w.rect(a - hw, a + hw, y, top, 0.068, col, kind === 'gate' ? (q, v) => [q - a, v - y, o.w, -1, FacadeStyle.Boards, 3, o.h, 0.5] : undefined);
+      if (kind === 'gate') for (const x of [-0.5, 0, 0.5]) w.rect(a + x * o.w - (x > 0 ? 0.05 : x < 0 ? 0 : 0.015), a + x * o.w + (x > 0 ? 0 : x < 0 ? 0.05 : 0.015), y, top, 0.09, line);
+      else if (kind === 'door') {
         for (const [y0, y1] of [[0.15, 0.95], [1.05, o.panes ? 1.5 : o.h - 0.15]] as const) w.rect(a - hw + 0.14, a + hw - 0.14, y + y0, y + y1, 0.09, line);
         for (let i = 0, n = o.panes ?? 0; i < n; i++) { const pw = (o.w - 0.28) / n, x = a - hw + 0.14 + pw * i; w.pane(x + 0.02, x + pw - 0.02, y + 1.6, top - 0.15, 0.09, 0.3 + 0.1 * i); }
         w.rect(a + hw - 0.11, a + hw - 0.06, y + 1, y + 1.12, 0.09, PANE);

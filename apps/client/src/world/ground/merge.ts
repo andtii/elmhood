@@ -227,18 +227,22 @@ export function mergedTriangles(f: Field, o: MergeOptions, tri: (a: XZ, b: XZ, c
             group(kind * 4 + part).add(p);
         };
         for (let j = cj; j < cj + m; j++) for (let i = ci; i < ci + m; i++) {
-            const k0 = j * n + i, ks = [k0, k0 + 1, k0 + n + 1, k0 + n];
-            let deep = 0, most = -Infinity;
-            for (let c = 0; c < 4; c++) { if (d[ks[c]!]! < d[ks[deep]!]!) deep = c; most = Math.max(most, d[ks[c]!]!); }
-            const least = d[ks[deep]!]!;
+            // (its four samples; most squares are outside, or whole: nothing is made for those)
+            const k0 = j * n + i, k1 = k0 + 1, k2 = k0 + n + 1, k3 = k0 + n;
+            let deep = k0;
+            if (d[k1]! < d[deep]!) deep = k1;
+            if (d[k2]! < d[deep]!) deep = k2;
+            if (d[k3]! < d[deep]!) deep = k3;
+            const least = d[deep]!, most = Math.max(d[k0]!, d[k1]!, d[k2]!, d[k3]!);
             if (least >= 0) continue;
-            const own = owner[ks[deep]!]!, kind = kindOf(ks[deep]!, own);
-            const cuts = (o.finer ?? []).filter(({ at }) => ks.some((k) => at[k]! < 0 !== at[ks[0]!]! < 0));
-            if (!cuts.length && !small && most < 0 && i - ci !== j - cj && (!rim || least >= -rim || most < -rim)) {
+            const kind = kindOf(deep, owner[deep]!);
+            let cuts = false;
+            if (o.finer) for (const { at } of o.finer) { const first = at[k0]! < 0; if (at[k1]! < 0 !== first || at[k2]! < 0 !== first || at[k3]! < 0 !== first) { cuts = true; break; } }
+            if (!cuts && !small && most < 0 && i - ci !== j - cj && (!rim || least >= -rim || most < -rim)) {
                 group(kind * 4 + (rim && most < -rim ? 2 : 0) + (i - ci > j - cj ? 0 : 1)).square(i - ci, j - cj);
                 continue;
             }
-            const x = minX + i * R, z = minZ + j * R;
+            const x = minX + i * R, z = minZ + j * R, ks = [k0, k1, k2, k3];
             let p: V[] = [[x, z, d[ks[0]!]!], [x + R, z, d[ks[1]!]!], [x + R, z + R, d[ks[2]!]!], [x, z + R, d[ks[3]!]!]];
             if (most >= 0) p = clip(p, (v) => v[2]);
             const halves = (kind: number, part: number, q: V[]) => {
@@ -256,7 +260,7 @@ export function mergedTriangles(f: Field, o: MergeOptions, tri: (a: XZ, b: XZ, c
                     halves(kind, 2, clip(p, (v) => v[2] + rim));
                 }
             };
-            if (!cuts.length) { rims(kind, p); continue; }
+            if (!cuts) { rims(kind, p); continue; }
             // the kinds in this square, each cut out of what is left, along the straight line its field gives
             for (const f of o.finer!) {
                 const c = ks.map((k) => f.at[k]!);

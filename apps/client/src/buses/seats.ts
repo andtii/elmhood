@@ -10,6 +10,8 @@ export type BusSpec = {
     doors: [number, number][];
     axles: [number, number]; wheelR: number;
 };
+/** Where across the windscreen the two wipers turn, and how long they are (m). */
+export const WIPERS: readonly [number, number] = [-0.85, 0.12], WIPER_LONG = 0.75;
 /** How far out from the middle a wheel's well begins (models.ts: the shell's own, seen from outside). */
 export const WELL = (s: BusSpec) => s.width / 2 - 0.68;
 

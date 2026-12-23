@@ -6,7 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { beamGeometry } from '../sky/headlights.ts';
-import { WELL } from './seats.ts';
+import { WELL, WIPERS, WIPER_LONG } from './seats.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
 export type BusModel = {
@@ -255,9 +255,9 @@ const low: [V3, V3, V3, V3] = [m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.f
     for (const x of [-0.72, 0.72]) b.seam([x, s.floor + 0.34, zr - 0.01], [x, s.winLo - 0.03, zr - 0.01], 0.012, [0, 0, 1]);
     b.sheet([[-0.26, s.floor + 0.2, zr], [0.26, s.floor + 0.2, zr], [0.26, s.floor + 0.31, zr], [-0.26, s.floor + 0.31, zr]], WHITE_PLATE, [0, 0, 1]);
     b.sheet([[0.26, s.floor + 0.14, f - 0.115], [-0.26, s.floor + 0.14, f - 0.115], [-0.26, s.floor + 0.25, f - 0.115], [0.26, s.floor + 0.25, f - 0.115]], WHITE_PLATE, [0, 0, -1]);
-    for (const x of [-0.85, 0.12]) {
+    for (const x of WIPERS) {
         const y = s.winLo + 0.05, z = f - 0.115;
-        b.wiper([x, y, z], () => b.quad([x, y, z], [x + 0.75, y, z], [x + 0.75, y + 0.025, z], [x, y + 0.025, z], WIPER, [0, 0, -1]));
+        b.wiper([x, y, z], () => b.quad([x, y, z], [x + WIPER_LONG, y, z], [x + WIPER_LONG, y + 0.025, z], [x, y + 0.025, z], WIPER, [0, 0, -1]));
     }
     // mirrors, hung from the roof's corners
     both((sx, m) => {

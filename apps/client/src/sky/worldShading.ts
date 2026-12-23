@@ -100,6 +100,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     #endif
     float wxGlitter = 0.0; // the snow's glitter, where the sun reaches it
     float wxLies = 0.0;    // how much of this pixel snow covers
+    float wxPool = 0.0;    // how much of a puddle it is
     float wxShine = 0.0;   // how much of a mirror the wet makes of this pixel: 0 dry or steep .. 1 a puddle
 #endif
 `;
@@ -144,7 +145,7 @@ if ( uLampMap.w > 0.001 ) {
         wxLampLight = vec3( 2.6, 1.8, 0.95 ) * k * uLampMap.w;
         #ifdef STANDARD
         if ( wxShine > 0.01 ) {
-            wxLampLight *= 1.0 - 0.5 * min( wxShine, 0.6 );   // (what is a mirror is less lit; where no lamp reaches one sees as before)
+            wxLampLight *= ( 1.0 - 0.5 * min( wxShine, 0.6 ) ) * ( 1.0 - 0.38 * wxPool );   // (what is a mirror is less lit; where no lamp reaches one sees as before)
             // the lamp in a wet street: a streak from its foot towards whoever looks, as the film of water is uneven;
             // it ends where a mirror would show the lamp itself, and it does not fade as the light on the ground does
             vec3 look = normalize( wp - cameraPosition );
@@ -223,7 +224,11 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
             float icy = wxPuddle * uGround.z * lie * smoothstep( 0.45, 0.65, 0.6 * n + 0.4 * f );
             roughnessFactor = mix( roughnessFactor, 0.18, icy );
             roughnessFactor = mix( roughnessFactor, 0.85, snow );
-            diffuseColor.rgb *= 1.0 - 0.45 * pool;
+            // a puddle shows the sky: water throws back a twenty-fifth of what comes straight down, and to the eye, used to a brighter
+            // sky than a screen can show, a puddle at one's feet was a black stain. Here it is some five times that, and all of it far off; nearly nothing of its own colour
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36 ), pool );
+            metalnessFactor = max( metalnessFactor, 0.86 * pool );
+            wxPool = pool;
             wxShine = wxPuddle * lie * max( wet * ( 0.35 + 0.35 * f ), pool );
         #endif
         diffuseColor.rgb *= 1.0 - wet * ( 0.12 + 0.2 * clamp( up, 0.0, 1.0 ) );

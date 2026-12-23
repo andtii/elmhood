@@ -120,6 +120,9 @@ export type HouseSite = {
   taken?: Taken;
 };
 
+/** How many steps there are under the landing before a door that is `rise` over the ground (a tall flight has fewer, higher ones: triangles). */
+const treads = (rise: number) => Math.max(0, Math.ceil(rise / (rise > 1.8 ? 0.25 : 0.19)) - 1);
+
 /** How one gets up to a home's front door: straight out from it, or `beside` it along the wall (`side`; null: nothing fits, or none is needed). */
 function wayUp(b: GenBuilding, f: WallFacade, site: HouseSite) {
   const door = frontDoor(b, f);
@@ -138,11 +141,15 @@ function wayUp(b: GenBuilding, f: WallFacade, site: HouseSite) {
   // an open or glazed veranda (looks.ts): wider and deeper, its floor the porch's
   const veranda = porch === 'veranda' || porch === 'glazed';
   const hw = Math.min(room, veranda ? 2.1 : kind < 0.35 || porch === 'balcony' ? 1.35 : 0.95);
-  const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
-  const rise = SILL - ground(0, deep + 0.4);
+  const up = (deep: number) => SILL - ground(0, deep + 0.4);
+  // (the whole flight has to have room, not the landing alone; one that was seen with a porch keeps it)
+  const down = (deep: number) => b.front !== undefined && !!b.porch && b.porch !== 'steps' || clear(Math.min(hw, 0.75), deep + treads(up(deep)) * 0.3);
+  const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) && down(1.35) ? 1.35 : 0.8;
+  const rise = up(deep);
   // no room for them straight out, or a tall flight: along the wall
-  const beside = hw < 0.6 || !clear(hw, 0.9) || rise > 3;
-  return { d, at, ground, clear, kind, veranda, hw, deep, rise, SILL, beside, side: beside ? sideSteps(SILL, (a, o) => !site.taken?.(...at(a, o)), ground, door.along) : null };
+  const never = hw < 0.6 || !clear(hw, 0.9) || rise > 3, tight = never || !down(deep);
+  const side = tight ? sideSteps(SILL, (a, o) => !site.taken?.(...at(a, o)), ground, door.along) : null;
+  return { d, at, ground, clear, kind, veranda, hw, deep, rise, SILL, beside: never || !!side, side };
 }
 
 /** Where one stands at the foot of the steps that go down along the wall from a home's front door, and how far that is from the
@@ -152,6 +159,18 @@ export function stepsFoot(b: GenBuilding, f: WallFacade, site: HouseSite): { at:
   if (!w?.side?.way) return null;
   const { way, blocks } = w.side, far = Math.max(...blocks.map(([a0, a1]) => (way > 0 ? a1 : -a0))) + 0.6;
   return { at: w.at(way * far, 0.3), far };
+}
+
+/** Whether (x, z) lies on a home's front steps, their landing or porch, or within `more` m of them; null: it has none. */
+export function onFrontSteps(b: GenBuilding, f: WallFacade, site: HouseSite): ((x: number, z: number, more: number) => boolean) | null {
+  const w = wayUp(b, f, site);
+  if (!w) return null;
+  const [x0, z0] = w.at(0, 0), [ax, az] = w.at(1, 0), [ox, oz] = w.at(0, 1), blocks = w.side?.blocks ?? [];
+  const lo = Math.min(-w.hw, ...blocks.map((k) => k[0])), hi = Math.max(w.hw, ...blocks.map((k) => k[1])), far = blocks.length ? 1.5 : w.deep + Math.max(0, Math.ceil(w.rise / 0.19) - 1) * 0.3;
+  return (x, z, more) => {
+    const a = (x - x0) * (ax - x0) + (z - z0) * (az - z0), o = (x - x0) * (ox - x0) + (z - z0) * (oz - z0);
+    return a > lo - more && a < hi + more && o > -more && o < far + more;
+  };
 }
 
 export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, parts: RoofPart[] | null, f: WallFacade, site: HouseSite = {}) {
@@ -254,8 +273,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const low = Math.min(ground(0, 0.3), ground(0, deep + 1.2)) - 0.4;
   for (const s of [m, solid]) {
     step(s, -hw, hw, 0, deep, low, SILL);
-    // (a tall flight has fewer, higher steps: triangles)
-    const n = Math.ceil(rise / (rise > 1.8 ? 0.25 : 0.19)) - 1;
+    const n = treads(rise);
     const sw = Math.min(hw, 0.75);
     for (let i = 1; i <= n; i++) step(s, -sw, sw, deep + (i - 1) * 0.3, deep + i * 0.3, low, SILL - (rise * i) / (n + 1));
     if (m === solid) break;

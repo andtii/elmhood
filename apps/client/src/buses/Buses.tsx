@@ -18,7 +18,9 @@ import { underCar } from '../world/contact.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { LITE } from '../device.ts';
+import { BRAKE_LAMP, RED_LAMP, WHITE_LAMP, mirrored, streaks } from '../sky/streaks.ts';
 import { cabinLight } from '../vehicles/insideMaterial.ts';
+import { BusGlow, GLOW, nowhere } from './glow.ts';
 import { Interior } from './interior.ts';
 import { seedOf, sitting } from './passengers.ts';
 import { displayText, nextCall } from './next.ts';
@@ -108,6 +110,8 @@ export class BusView {
     asked = false;
     /** the bus will stop at its next stop: the player pressed stop, or (it stops at every stop) somebody did, 150 m before it */
     stopping = false;
+    /** the kerb beside it while it stands (glow.ts) */
+    readonly beside = nowhere();
     /** what its display says (while it has an inside) */
     next = '';
 
@@ -188,13 +192,14 @@ export const Buses = component((ctx) => {
     const root = new Group();
     root.name = 'buses';
     const fleet = busFleet();
-    root.add(fleet.root);
+    const glow = new BusGlow();
+    root.add(fleet.root, glow.mesh);
     const views = liveBuses;
     const fr = newFrame();
     let frame = 0, lastT = 0, drawnPlan: unknown = null;
 
     let pictures = 0;
-    useTimedFrame('bussar', () => {
+    useTimedFrame('bussar', ({ camera }) => {
         // the second frame: the first picture is drawn (the lines between the towns come after it: store.ts)
         if (pictures < 2 && ++pictures === 2) busesDrawn();
         followBuses(me.position.x, me.position.z, myRide.key !== '');
@@ -259,12 +264,19 @@ export const Buses = component((ctx) => {
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             v.night(light.night > 0.05);
+            if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside, v.dist, dt);
             underCar(v.group.matrix, busModels()[kind], v.dist);
             const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
             v.was = fr.v;
+            if (dark) {
+                const y = m.spec.floor + 0.43, eye = camera.position;
+                mirrored(streaks(), v.group.matrix, 0.77, y, -m.len / 2, eye, WHITE_LAMP);
+                mirrored(streaks(), v.group.matrix, 1.03, y + 0.1, m.len / 2, eye, brakes ? BRAKE_LAMP : RED_LAMP);
+            }
             fleet.push(KINDS.indexOf(kind), v.dist < NEAR * 1.5, v.group.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);
         }
         fleet.flush();
+        glow.flush();
         pickInsides(views, frame);
         for (const [k, v] of views) {
             if (v.seen === frame) continue;
@@ -283,6 +295,7 @@ export const Buses = component((ctx) => {
         for (const v of views.values()) v.dispose();
         views.clear();
         root.remove(fleet.root);
+        glow.dispose();
     });
     return () => <primitive object={root} />;
 });

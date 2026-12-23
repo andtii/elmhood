@@ -8,7 +8,7 @@
 // See refs.md. The generated massing stays as the physics collider.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, gableRoof, type V3, type WindowOptions } from '@elmhood/town-kit';
+import { FacadeStyle, LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, gableRoof, type V3, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -108,7 +108,7 @@ export default component<BuildingDetailProps>((ctx) => {
             body.tri(f.P(uI, v, knee), f.P(uO, v, knee), f.P(uO, v, top), C.brick, [-n[0], 0, -n[2]]);
         }
     }
-    gableRoof(body, f.sub(UC, gVC, 0), { u0: UB - UC, u1: UF - UC, W: GW, eave: knee, ridge: gRidge, over: 0.25, gableOver: [0.35, 0.35], thick: T, colour: C.roof, under: C.soffit, fascia: C.roof });
+    gableRoof(body, f.sub(UC, gVC, 0), { u0: UB - UC, u1: UF - UC, W: GW, eave: knee, ridge: gRidge, over: 0.25, gableOver: [0.35, 0.35], thick: T, colour: C.roof, cover: FacadeStyle.Sheet, under: C.soffit, fascia: C.roof });
 
     // ---- the mansard roof over the street block, ridge along the street ----
     {
@@ -153,7 +153,7 @@ export default component<BuildingDetailProps>((ctx) => {
         framed(e, e.len / 2, y(1.0), 1.0, 1.5);
         for (const a of [2.5, 6.5]) framed(cS, a, y(1.0), 1.0, 1.5);
         s.door(12.0, ground(-4.0, -3.3) + 0.05, 0.95, 2.1, { colour: C.door, casing: C.white, glazed: 0.4, sash: C.white, crown: false });
-        gableRoof(body, f.sub(-9.465, VW, 0), { u0: -6.5, u1: 6.5 + 0.2, W: WW, eave: yw, ridge: wr, over: 0.35, gableOver: [0.3, 0], thick: T, colour: C.roof, under: C.soffit, fascia: C.roof });
+        gableRoof(body, f.sub(-9.465, VW, 0), { u0: -6.5, u1: 6.5 + 0.2, W: WW, eave: yw, ridge: wr, over: 0.35, gableOver: [0.3, 0], thick: T, colour: C.roof, cover: FacadeStyle.Sheet, under: C.soffit, fascia: C.roof });
         frameBox(body, f, -2.96, UB, -8.25, -4.05, yw, yw + 0.25, C.roof);
     }
 

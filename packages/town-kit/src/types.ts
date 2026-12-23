@@ -71,9 +71,9 @@ export type GenBuilding = {
 /** A board or a stripe round a house (looks.ts): its lower edge so high over the ground in front (m), and how high it is (0.3). Over the eaves it is in the gables alone. */
 export type SeenBand = { colour: string; y: number; h?: number };
 
-/** So many metres of a house, at that end as seen from the street, or at its back, have a flat roof (looks.ts); `h`: that end is lower than the
+/** So many metres of a house, at that end as seen from the street, at its back or along its front, have a flat roof (looks.ts); `h`: that end is lower than the
  *  house, its roof so high over the ground in front (m); `rise`: that roof slopes, so much higher at the house than at its outer end, where `h` is. */
-export type FlatEnd = { side: 'left' | 'right' | 'back'; w: number; h?: number; rise?: number };
+export type FlatEnd = { side: 'left' | 'right' | 'back' | 'front'; w: number; h?: number; rise?: number };
 
 /** A shed dormer as it was seen (looks.ts): its middle from the front's left corner as seen from the street, its width (m), its boards' colour. */
 export type SeenDormer = {

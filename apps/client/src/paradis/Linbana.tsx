@@ -11,6 +11,7 @@ import {
 import { bikeHoops, bikePlaces, MeshBuilder, standingBox, type BikePlace } from '@elmhood/town-kit';
 import { bikeId } from '@elmhood/protocol';
 import { useRapier } from '@sigx/three-rapier';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
 import { joined, painted, rod } from '../world/painted.ts';
@@ -184,7 +185,7 @@ export const Linbana = component((ctx) => {
         const sign = footSign(l, ts, postMat);
         const colliders: number[] = [];
         const col = solid.trimesh();
-        if (col) colliders.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle);
+        if (col) colliders.push(solidMesh(world, R, col));
         root.add(line, frame, chairs, rack, sign);
         return { line, frame, chairs, rack, sign, colliders, ts };
     }

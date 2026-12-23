@@ -1,22 +1,27 @@
 // What the townsfolk wear: LOOKS figures, each worn by some of the people.
 import { hashString } from '@elmhood/protocol';
-import { HAIR, JACKET, TROUSERS, randomLook, type CharacterLook } from '../kuller/look.ts';
+import { HAIR, JACKET, KULLER, TROUSERS, randomLook, type CharacterLook } from '../kuller/look.ts';
 import { rng } from '../world/nature/rand.ts';
 
 export const LOOKS = 72;
 const cache: CharacterLook[] = [];
 
 export function lookOf(i: number): CharacterLook {
-    return cache[i] ??= makeLook(i);
+    return cache[i] ??= i < LOOKS ? makeLook(i) : postLook(i);
 }
 const GREY = HAIR.find((h) => h.label === 'Grå')!.value, YOUNG = HAIR.filter((h) => h.value !== GREY).map((h) => h.value);
-/** A child's: no beard, no grey hair, often a hat. */
+/** A child's: no beard, no grey hair, no shoulder bag, often a hat. */
 export function childLook(i: number): CharacterLook {
     const r = rng(hashString(`townsfolk-child:${i}`)), look = { ...lookOf(i % LOOKS) };
-    look.accessories = look.accessories.filter((a) => a !== 'beard');
+    look.accessories = look.accessories.filter((a) => a !== 'beard' && a !== 'bag');   // (a school bag: carry.ts)
     if (r() < 0.4) look.hat = 'beanie';
     if (look.hair === GREY) look.hair = YOUNG[Math.floor(r() * YOUNG.length)]!;
     return look;
+}
+/** The post's (post.ts): a yellow jacket and dark trousers, no mark on them. */
+function postLook(i: number): CharacterLook {
+    const l = makeLook(i);
+    return { ...l, top: 'jacket', jacket: KULLER.smorgul, bottom: 'trousers', trousers: '#4a4d55', hat: i % 2 ? 'cap' : 'none', knit: '#5d6b4a', accessories: l.accessories.filter((a) => a !== 'bag') };
 }
 function makeLook(i: number): CharacterLook {
     const r = rng(hashString(`townsfolk-look:${i}`));

@@ -11,6 +11,7 @@ import { Limbs } from '../kuller/limbs.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { childLook } from './looks.ts';
 import type { Along } from './plan.ts';
+import { Trolley } from './trolley.ts';
 
 export type Company = {
     group: Object3D;
@@ -18,6 +19,8 @@ export type Company = {
     under?: { x: number; z: number; wide: number; long: number };
     /** a dog, standing at `under` */
     dog?: Dog;
+    /** the post's trolley: they are at a mailbox since so many ms, or -1: on their way (set before `update`) */
+    post?: Trolley;
     update(dt: number, speed: number): void; dispose(): void };
 
 function mesh(parts: BufferGeometry[]): Mesh {
@@ -118,6 +121,11 @@ function makeBike(seed: number, rider: Avatar, child: boolean): Company {
     };
 }
 
+function makeTrolley(walker: Avatar): Company {
+    const post = new Trolley(figureOf(walker)?.skeleton.bones ?? []);
+    return { group: post.group, post, under: { x: post.x, z: post.z, wide: 0.16, long: 0.14 }, update: (dt, speed) => post.update(dt, speed), dispose: () => post.dispose() };
+}
+
 export function makeCompany(kind: Along | 'bike', seed: number, walker: Avatar, child: boolean): Company {
-    return kind === 'bike' ? makeBike(seed, walker, child) : kind === 'dog' ? makeDog(seed) : kind === 'pram' ? makePram(seed) : makeChild(seed);
+    return kind === 'bike' ? makeBike(seed, walker, child) : kind === 'dog' ? makeDog(seed) : kind === 'pram' ? makePram(seed) : kind === 'post' ? makeTrolley(walker) : makeChild(seed);
 }
