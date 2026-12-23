@@ -1,10 +1,11 @@
 // The follow button (follow.ts, state.ts): standing beside another player, "Följ <namn>" shows in the
 // buttons round the jump button; pressed, one walks after them wherever they go, without touching the
-// stick. "Sluta följa" (or walking oneself) ends it. Not during a game, nor with the map open.
+// stick. "Sluta följa" (or walking oneself) ends it. Not during a game, nor with the map or a panel open.
 import { component } from 'sigx';
 import { me } from '../state.ts';
 import { poseAt, remotes } from '../net/net.ts';
 import { mapState } from '../map/store.ts';
+import { panels } from '../hud/panels.ts';
 import { Icon } from '../hud/icons.tsx';
 import { canFollow, nearest, type Other } from './follow.ts';
 import { follow, gateOf, startFollow, stopFollow } from './state.ts';
@@ -30,7 +31,8 @@ export const Follow = component((ctx) => {
 
     return () => {
         const t = follow.target, n = follow.near;
-        if (mapState.open) return null;
+        // the map or a panel (chat, trains, games …) covers this corner: no button meanwhile, the following goes on
+        if (mapState.open || panels.open) return null;
         if (t) return <div class="hud follow"><button class="follow-btn on" aria-label={`Sluta följa ${t.name}`} onPointerDown={(e: PointerEvent) => press(e, () => stopFollow())}><Icon name="close" size={18} /><span>Sluta följa {t.name}</span></button></div>;
         if (!n) return null;
         return <div class="hud follow"><button class="follow-btn" aria-label={`Följ ${n.name}`} onPointerDown={(e: PointerEvent) => press(e, () => startFollow(n))}><Icon name="friends" size={18} /><span>Följ {n.name}</span></button></div>;
