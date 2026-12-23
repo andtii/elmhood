@@ -321,6 +321,7 @@ export function moverAt(m: Mover, t: number, out: number[] = [0, 0, 0, 0]): numb
         a += (m.amp ?? 0.6) * Math.sin((2 * Math.PI * ph) / m.period);
     } else {
         a += (2 * Math.PI * ph) / m.period;
+        if (m.orbit) { cx += m.orbit * Math.cos(a); cy += m.orbit * Math.sin(a); }
     }
     const ex = Math.cos(a) * m.len, ey = Math.sin(a) * m.len;
     out[0] = cx - ex; out[1] = cy - ey; out[2] = cx + ex; out[3] = cy + ey;
@@ -545,7 +546,7 @@ function* roll(shot: Shot, h: Hole, x: number, y: number, aim: number, v: number
                 if (nxt) { q2[0] = nxt[0]! + (nxt[2]! - nxt[0]!) * u; q2[1] = nxt[1]! + (nxt[3]! - nxt[1]!) * u; mx = (q2[0] - q[0]!) / DT; my = (q2[1] - q[1]!) / DT; }
                 x = q[0]! + nx * r; y = q[1]! + ny * r;
                 const rx = vx - mx, ry = vy - my, vn = rx * nx + ry * ny;
-                if (vn < 0) { vx = mx + rx - (1 + MOVER_E) * vn * nx; vy = my + ry - (1 + MOVER_E) * vn * ny; if (-vn > 0.15) ev('mover', i, -vn); }
+                if (vn < 0) { vx = mx + rx - (1 + MOVER_E) * vn * nx; vy = my + ry - (1 + MOVER_E) * vn * ny; if (-vn > 0.15) { ev('mover', i, -vn, m.id); set(m.id); } }
                 const cap = V_MAX * 1.1, s2 = Math.hypot(vx, vy);
                 if (s2 > cap) { vx *= cap / s2; vy *= cap / s2; }
             }
