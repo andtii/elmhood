@@ -118,6 +118,7 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 | `pnpm wt new <lane> --agent <name>` | Claim + worktree + branch + install + dev ports |
 | `pnpm wt new <lane> --agent <name> --resume` | A worktree for your existing branch (another machine, or after `remove`) |
 | `pnpm wt list` | This clone's worktrees (branch, owner, ports, ahead/behind, dirty) and every claim |
+| `pnpm wt done` | The worktrees whose pull request is merged, with their size and the command to remove each, or what to look at first (local commits, unsaved files, a running program, raw data). Only a list; `pnpm release` shows it before its verdict |
 | `pnpm wt remove <lane>` | Remove the worktree; release the claim once the branch is merged (`--release` to release anyway) |
 | `pnpm wt release <lane>` / `pnpm claim <lane> --release` | Give the lane up without removing anything |
 | `pnpm claim <lane> --wish <issue>` / `--what "Minigolf"` | What you are making in it now, for Byggs nu in the game (section 41); `pnpm wt new` takes both too |
@@ -393,7 +394,7 @@ them (section 39).
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
 | `pnpm apply-landforms [<id>...]` | Put new landforms (section 54) on the tiles already built, without the raw data |
 | `pnpm test` | All tests: the client's (`pnpm test:client`), then the other packages' and `tools/scripts/*.test.ts` (`pnpm test:rest`). CI runs them side by side, the client's in three shares dealt by how long they take (`--shard 1/3`, `apps/client/testShares.ts`; the last one after the other tests, in their job), the server's in one (`tools/scripts/server-tests.ts`: many files in one program, so a test may not count on being the first; one about what the whole program keeps goes in `ALONE`). A test that needs the ground of every tile as it is drawn goes in `world/ground/everyTile.test.ts`, which makes it once for all of them (it takes a quarter of a minute); in a loop over the town count the faults and call `expect` once, not once an item. |
-| `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
+| `pnpm wt new\|list\|done\|remove\|release\|ports` | Worktrees per lane (section 2) |
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town; then of `tools/` (the pipeline too), where so far only names and imports that aren't there fail and the rest is counted (`node tools/scripts/typecheck-tools.ts --all` lists it) |
 | `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |

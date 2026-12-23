@@ -239,5 +239,7 @@ try {
   spawnSync('git', ['worktree', 'remove', '--force', wt]);
 }
 console.log(`${ok ? 'released' : 'RELEASE FAILED'}: ${merged.map((n) => `#${n}`).join(' ') || 'nothing merged'} -> ${s7}${choice.left.length ? ` (${choice.left.length} newer left out)` : ''}`);
+// what may be tidied up on this machine: only a list, and never a reason for a release to fail
+if (ok) spawnSync(process.execPath, ['tools/scripts/worktree.ts', 'done'], { cwd: run('git', ['rev-parse', '--show-toplevel']), stdio: 'inherit', timeout: 120_000 });
 if (verdict) for (const l of verdictLines(verdict, sha)) console.log(l);
 process.exit(ok ? 0 : 1);

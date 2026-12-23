@@ -3,6 +3,7 @@
 //
 //   pnpm wt new <lane> --agent <name> [--wish <issue>] [--what <text>] [--resume] [--force] [--no-install] [--dir <path>]
 //   pnpm wt list
+//   pnpm wt done                   the worktrees whose pull request is merged (only a list; `pnpm release` ends with it)
 //   pnpm wt release <lane> [--agent <name>] [--force]
 //   pnpm wt remove <lane> [--release] [--force]
 //   pnpm wt ports
@@ -14,8 +15,8 @@ import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileS
 import { userInfo } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import {
-  claimOwner, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
-  WORKTREE_FILE, type Lane, type WorktreeInfo,
+  claimOwner, cwdsOf, doneLines, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor,
+  WORKTREE_FILE, type DoneWorktree, type Lane, type WorktreeInfo,
 } from './lanes.ts';
 import { claim, CLAIMS_BRANCH, setClaimFor, die as dieAs, fetchShared, git, listClaims, readClaim, release, runGit, tryGit } from './claims.ts';
 
@@ -75,6 +76,7 @@ function usage(): never {
     'usage:',
     '  pnpm wt new <lane> --agent <name> [--wish <issue>] [--what <text>] [--resume] [--force] [--no-install] [--dir <path>]',
     '  pnpm wt list',
+    '  pnpm wt done',
     '  pnpm wt release <lane> [--agent <name>] [--force]',
     '  pnpm wt remove <lane> [--release] [--force]',
     '  pnpm wt ports',
@@ -95,11 +97,15 @@ function laneArg(a: Args): Lane {
   return l;
 }
 
+/** The merged pull requests from a branch, the newest first. */
+function mergedPrs(branch: string): { number: number; headRefOid: string }[] {
+  const r = spawnSync('gh', ['pr', 'list', '--head', branch, '--state', 'merged', '--json', 'number,headRefOid'], { encoding: 'utf8' });
+  return r.status === 0 ? JSON.parse(r.stdout) : [];
+}
+
 /** Is the branch in main: an ancestor (merge / rebase merge) or a merged pull request (squash)? */
 function isMerged(branch: string): boolean {
-  if (runGit(['merge-base', '--is-ancestor', branch, 'refs/remotes/origin/main']).ok) return true;
-  const r = spawnSync('gh', ['pr', 'list', '--head', branch, '--state', 'merged', '--json', 'number', '--jq', 'length'], { encoding: 'utf8' });
-  return r.status === 0 && Number(r.stdout.trim()) > 0;
+  return runGit(['merge-base', '--is-ancestor', branch, 'refs/remotes/origin/main']).ok || mergedPrs(branch).length > 0;
 }
 
 // --- new -------------------------------------------------------------------------------------
@@ -196,6 +202,29 @@ function cmdList() {
   for (const [f, owner] of claims) console.log(`  ${f.replace(/^claims\//, '').replace(/\.md$/, '').padEnd(24)} ${owner}`);
 }
 
+// --- done ------------------------------------------------------------------------------------
+
+/** Only a list, nothing is removed. A worktree without a merged pull request (one just begun, a detached one) isn't in it. */
+function cmdDone() {
+  const lsof = spawnSync('lsof', ['-a', '-d', 'cwd', '-Fn'], { encoding: 'utf8', timeout: 20_000, maxBuffer: 1 << 26 }).stdout;
+  const cwds = lsof ? cwdsOf(lsof) : null;
+  const found: DoneWorktree[] = [];
+  for (const w of worktrees().slice(1)) {
+    const prs = w.branch && w.head ? mergedPrs(w.branch) : [];
+    if (!prs.length) continue;
+    const own = prs.find((p) => p.headRefOid === w.head || runGit(['merge-base', '--is-ancestor', w.head!, p.headRefOid]).ok);
+    const du = spawnSync('du', ['-sk', w.path], { encoding: 'utf8', timeout: 20_000 });
+    found.push({
+      path: w.path, branch: w.branch!, pr: (own ?? prs[0]).number, agent: readInfo(w.path)?.agent ?? null,
+      kb: du.status === 0 ? parseInt(du.stdout, 10) : null,
+      // (a folder git can't read counts as one to look at)
+      uncommitted: tryGit(['status', '--porcelain', '--untracked-files=all'], { cwd: w.path })?.split('\n').filter(Boolean).length ?? 1,
+      inPr: !!own, busy: cwds && cwds.some((c) => isInside(c, real(w.path))), raw: existsSync(join(w.path, 'data/raw')),
+    });
+  }
+  for (const l of doneLines(found)) console.log(l);
+}
+
 // --- release / remove ------------------------------------------------------------------------
 
 function cmdRelease(a: Args) {
@@ -271,6 +300,7 @@ function main() {
   switch (cmd) {
     case 'new': return cmdNew(a);
     case 'list': return cmdList();
+    case 'done': return cmdDone();
     case 'release': return cmdRelease(a);
     case 'remove': return cmdRemove(a);
     case 'ports': return cmdPorts();
