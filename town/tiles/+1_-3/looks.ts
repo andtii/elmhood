@@ -218,7 +218,7 @@ export const looks: HouseLooks = {
     garden: { street: [{ drive: 'gravel', m: 3.4 }, { drive: 'asphalt', m: 3 }, { fence: 1, colour: BLACK, iron: true, on: { wall: 0.5, colour: '#a0a3a5' }, pillars: '#a0a3a5', m: 12.2 }, { path: 'gravel', m: 1.3 }, { fence: 1, colour: BLACK, iron: true, on: { wall: 0.5, colour: '#a0a3a5' }, pillars: '#a0a3a5', m: 3.6 }], right: { hedge: 1.8 }, plants: [[5, 1.3, 'fruit', 3.7]] } },
   w1409347762: { ...BOARDED, stepRail: '#7a6248', wall: '#6d7279', windows: 'cross', roof: '#3e3c3d', front: O_EAST, porch: 'hung', plinth: 0.6,
     openings: {
-      front: [{ at: 2, w: 2.6, h: 1.35, y: 1.7, panes: 3 }, { at: 7.9, w: 1.4, h: 1.4, y: 1.7, panes: 2 }, { at: 5.1, w: 0.7, h: 0.35, y: 0.15 }],
+      front: [{ at: 1.75, w: 1.9, h: 1.15, y: 1.65, panes: 2, out: 0.7, from: 0, roof: '#8a8c8c' }, { at: 7.9, w: 1.4, h: 1.4, y: 1.7, panes: 2 }, { at: 5.1, w: 0.7, h: 0.35, y: 0.15 }],
       right: [{ at: 1.9, w: 1.1, h: 1.3, y: 1.7, panes: 2 }, { at: 4.3, w: 0.95, h: 2.05, y: 0.8, kind: 'door', colour: BLACK, main: true }, { at: 5.9, w: 0.5, h: 1.2, y: 1.8 }, { at: 3.45, w: 1, h: 1.1, y: 4.5, panes: 2 }],
       left: [{ at: 1.4, w: 1, h: 1.2, y: 1.8, panes: 2 }, { at: 3.45, w: 1, h: 1.1, y: 4.5, panes: 2 }],
     },
@@ -308,7 +308,7 @@ export const looks: HouseLooks = {
   // Tallgatan by Dalgatan's crossing
   w1409228010: { ...BOARDED, stepRail: WHITE, wall: '#c9ced3', roof: '#3e3d3a', windows: 'cross', front: 12, porch: 'hung', plinth: 0.8, chimneys: 1, roofHeight: 4,
     openings: {
-      front: [{ at: 2.1, w: 3.2, h: 1.4, y: 1.8, panes: 5, out: 1, roof: '#3e3d3a' }, { at: 5.8, w: 0.55, h: 0.7, y: 2.3 }, { at: 6.8, w: 0.9, h: 2.05, y: 0.95, kind: 'door', colour: '#e9e8e3', main: true }, { at: 7.9, w: 0.55, h: 0.7, y: 2.3 }, { at: 12.5, w: 2.8, h: 1.8, y: 1.1, panes: 4 }],
+      front: [{ at: 2.3, w: 2.5, h: 1.35, y: 1.9, panes: 3, out: 1.1, from: 0, roof: '#a9aba8' }, { at: 5.8, w: 0.55, h: 0.7, y: 2.3 }, { at: 6.8, w: 0.9, h: 2.05, y: 0.95, kind: 'door', colour: '#e9e8e3', main: true }, { at: 7.9, w: 0.55, h: 0.7, y: 2.3 }, { at: 12.5, w: 2.8, h: 1.8, y: 1.1, panes: 4 }],
       left: [{ at: -2, w: 1.2, h: 1.3, y: 1.8, panes: 2 }, { at: 4, w: 1.1, h: 1.2, y: 4.4, panes: 2 }, { at: 3, w: 0.8, h: 0.45, y: 0.2 }],
       right: [{ at: 4, w: 1.4, h: 1.5, y: 1.4, panes: 2 }, { at: 3, w: 0.6, h: 0.9, y: 4.4 }, { at: 5.2, w: 0.6, h: 0.9, y: 4.4 }],
     },
