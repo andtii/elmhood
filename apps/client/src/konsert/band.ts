@@ -51,7 +51,7 @@ export class Band {
         this.players.forEach(({ a, seed }, i) => {
             // they take turns to jump about; the singer nearly always does
             const wild = play && Math.sin(now.t * 0.21 + seed) > (i === 0 ? -0.5 : 0.25);
-            a.update(dt, 0, i === 3 ? 'sit' : play ? (wild ? 'dance' : 'idle') : i === 0 || Math.sin(now.t * 1.3 + seed) > 0 ? 'wave' : 'idle', 0);
+            a.update(dt, 0, i === 3 ? 'sit' : play ? (wild ? 'dance' : 'still') : i === 0 || Math.sin(now.t * 1.3 + seed) > 0 ? 'wave' : 'idle', 0);
             if (!play) return;
             const r = a.bones[FB.handR]!.position, l = a.bones[FB.handL]!.position;
             if (i === 0) r.set(0.07, 1.27 + 0.01 * Math.sin(beat), -0.36);

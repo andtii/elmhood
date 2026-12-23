@@ -56,7 +56,7 @@ export function drawPeople(canvas: HTMLCanvasElement, w: number, h: number, peop
         const anim = p.anim ?? 'idle', bike = anim === 'bike' ? new RiddenBike(i + 5) : null;
         bike?.seat(a);
         for (let t = 0; t < (p.at ?? 1.2); t += 1 / 30) {
-            a.update(1 / 30, anim === 'walk' ? 1.3 : 0, anim === 'bike' || anim === 'walk' ? 'idle' : anim);
+            a.update(1 / 30, anim === 'walk' ? 1.3 : 0, anim === 'bike' ? 'still' : anim === 'walk' ? 'idle' : anim);
             bike?.update(1 / 30, 0, 0, 0, 0, 3);
         }
     });

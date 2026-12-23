@@ -980,10 +980,10 @@ export const Player = component((ctx) => {
             avatar.group.visible = false;
             Object.assign(myTaxi, { on: true, hidden: !third, x: nx, y: ny - 0.04, z: nz, yaw, pitch: car.pitch, v: car.ride.v, pressed: wheel.brake || (wheel.ahead < 0 && car.ride.v > 0), brake: wheel.brake || Math.abs(car.ride.v) < 0.1 || !!car.held || (wheel.ahead < 0 && car.ride.v > 0) });
         } else if (ride && ridden) {
-            avatar.update(dt, 0, me.anim, 0);
+            avatar.update(dt, 0, me.anim === 'idle' ? 'still' : me.anim, 0);
             ridden.update(dt, nx, ny, nz, yaw, ride.v);
         } else if (sk.on) {
-            avatar.update(dt, 0, 'idle', 0);
+            avatar.update(dt, 0, 'still', 0);
             sk.frame(dt, nx, ny, nz, yaw);
         } else if (avatar.group.visible) {
             if (skier.ski) avatar.update(dt, Math.hypot(b.vel.x, b.vel.z), me.anim, Math.atan2(-b.vel.x, -b.vel.z) - me.yaw);

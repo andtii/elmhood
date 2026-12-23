@@ -340,7 +340,7 @@ export const Townsfolk = component((ctx) => {
                 // a throw turns them to the player and holds them still, as a wave does
                 if (snowmanPush(e.k.w.id, e.k.w.p.id, e.x, e.y, e.z, e.k.yaw + e.turn, e.speed, e.d, size, e.k.w.p.role === 'child', e.wave, ms)) { e.wave = ms; e.wx = px; e.wz = pz; }
             } else if (e.figure) {
-                const g = e.figure.a.group, rare = RARE_FOLK[e.rare], hello = e.wave > 0 && ms > e.wave && ms < e.wave + (rare ? SHOW : WAVING), anim = e.sat > 0.5 ? 'sit' : hello ? rare?.does ?? 'wave' : e.k.w.bike ? 'idle' : rare?.goes && e.speed > 0 ? rare.goes : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : e.k.w.stand ? crowdDoes(e.k.w.p.id, now) : 'idle';
+                const g = e.figure.a.group, rare = RARE_FOLK[e.rare], hello = e.wave > 0 && ms > e.wave && ms < e.wave + (rare ? SHOW : WAVING), anim = e.sat > 0.5 ? 'sit' : hello ? rare?.does ?? 'wave' : e.k.w.bike ? 'still' : rare?.goes && e.speed > 0 ? rare.goes : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : e.k.w.stand ? crowdDoes(e.k.w.p.id, now) : 'idle';
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.set(e.pitch, e.k.yaw + e.turn, 0, 'YXZ');
                 g.scale.setScalar(size);
