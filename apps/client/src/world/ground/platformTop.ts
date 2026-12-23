@@ -3,6 +3,7 @@
 // used by the commuters and the masts, and tested.
 import { ShapeUtils, Vector2 } from 'three';
 import type { GenTile, XZ } from '@elmhood/town-kit';
+import { faceY } from './trianglesAt.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 /** A ring's corners the way round they are drawn, whether that is `turned` from the ring's own, and the triangles between them. */
@@ -14,10 +15,9 @@ export function slabOf(ring: readonly XZ[]): { P: XZ[]; turned: boolean; tris: n
 /** How high a slab with its corners at the heights `hy` is drawn at a place: by its triangles, which don't go straight across from edge to edge; null outside them. */
 export function slabTop({ P, tris }: { P: readonly XZ[]; tris: readonly number[][] }, hy: readonly number[], x: number, z: number): number | null {
     for (const [i, j, k] of tris) {
-        const [a, c, d] = [P[i!]!, P[j!]!, P[k!]!], det = (c[1] - d[1]) * (a[0] - d[0]) + (d[0] - c[0]) * (a[1] - d[1]);
-        if (Math.abs(det) < 1e-7) continue;
-        const u = ((c[1] - d[1]) * (x - d[0]) + (d[0] - c[0]) * (z - d[1])) / det, w = ((d[1] - a[1]) * (x - d[0]) + (a[0] - d[0]) * (z - d[1])) / det;
-        if (u > -1e-3 && w > -1e-3 && u + w < 1.001) return u * hy[i!]! + w * hy[j!]! + (1 - u - w) * hy[k!]!;
+        const a = P[i!]!, b = P[j!]!, c = P[k!]!;
+        const y = faceY(x, z, a[0], hy[i!]!, a[1], b[0], hy[j!]!, b[1], c[0], hy[k!]!, c[1], 1e-3);
+        if (y != null) return y;
     }
     return null;
 }
