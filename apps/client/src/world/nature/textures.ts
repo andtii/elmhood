@@ -103,12 +103,12 @@ export const hedgeTexture = (() => {
     const S = 256, N = 2600;
     const [c, g] = canvas(S, S);
     const r = rng(23);
-    g.fillStyle = 'hsl(88, 28%, 15%)'; g.fillRect(0, 0, S, S);
+    g.fillStyle = 'hsl(88, 28%, 21%)'; g.fillRect(0, 0, S, S);
     for (let i = 0; i < N; i++) {
-        const out = i / N, x = r() * S, y = r() * S, L = 3 + r() * 2.6, rot = r() * Math.PI * 2, light = 23 + 37 * out * (0.7 + r() * 0.6), hue = 76 + r() * 22, sat = 26 + r() * 18;
+        const out = i / N, x = r() * S, y = r() * S, L = 3 + r() * 2.6, rot = r() * Math.PI * 2, light = 26 + 38 * out * (0.7 + r() * 0.6), hue = 76 + r() * 22, sat = 26 + r() * 18;
         for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
             if (x + ox < -8 || x + ox > S + 8 || y + oy < -8 || y + oy > S + 8) continue;
-            for (const [dy, l] of [[0.9, light * 0.55], [0, light]] as const) {
+            for (const [dy, l] of [[0.9, light * 0.62], [0, light]] as const) {
                 g.fillStyle = `hsl(${hue}, ${sat}%, ${l}%)`;
                 g.beginPath(); g.ellipse(x + ox, y + oy + dy, L, L * 0.52, rot, 0, Math.PI * 2); g.fill();
             }
