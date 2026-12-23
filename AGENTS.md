@@ -2064,6 +2064,7 @@ One rule at every water with a level (`waterAt`, section 44), so no tile says an
 | What | Where |
 |---|---|
 | When one swims, how fast, how warm the lakes are by the date, how far out one may be, the others' `anim` (pure, tested) | `apps/client/src/swim/rules.ts` |
+| A dive and 28 s of air, shared controls for Dyk and Upp, light shafts below, the skiing wetsuit on loan from a bathing place | `apps/client/src/swim/dive.ts`, `shafts.ts`, `SwimHud.tsx`, `waterski/wear.ts` |
 | The local player in the water: floating, diving, jumping in, climbing up on a jetty, swimming ashore from the cold; tested in a Rapier world; run by `player/Player.tsx` | `apps/client/src/swim/swimmer.ts`; what it asks of the world and the line on the screen: `state.ts`, `SwimHud.tsx` |
 | The bathing places with their jetties: plain data, with a mark each on the map (`bathPois`); a jetty's own frame (pure, tested) | `apps/client/src/swim/places.ts`; `jetty.ts` |
 | A swimming pool in a hall: its data and sums (level, bottom, rim, springboards; pure, tested in a Rapier world), and how it is drawn and solid, fetched when somebody comes within 60 m | `apps/client/src/swim/pool.ts`; `poolModel.ts` |

@@ -1,7 +1,7 @@
 // A pool as it is drawn and as it is solid: tiles with a dark line down each lane, ropes with floats between them, the
 // ladders, starting blocks and springboards at the deep end, and the water with light playing in it. Fetched only when
 // somebody comes near a hall with one (Swim.tsx). Lit alike day and night, as the halls are.
-import { CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
+import { CanvasTexture, DoubleSide, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { WATER_ORDER } from '../world/water/material.ts';
 import { BOARD, SLOPE, bottomAt, onPool, poolLevel, type Pool } from './pool.ts';
@@ -99,7 +99,8 @@ export function buildPool(p: Pool): { object: Group; tick(t: number): void; disp
     }
     const object = new Group(), tiles = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), light = caustics();
     light.repeat.set(p.wid / 3, p.len / 3);
-    const surface = new MeshBasicMaterial({ map: light, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+    const surface = new MeshBasicMaterial({ map: light, side: DoubleSide, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+    surface.forceSinglePass = true;
     const solid = new Mesh(m.geometry(), tiles), water = new Mesh(new PlaneGeometry(p.wid, p.len).rotateX(-Math.PI / 2), surface);
     water.position.set(p.x, level, p.z); water.rotation.y = p.yaw; water.renderOrder = WATER_ORDER;
     solid.name = 'pool'; water.name = 'pool water';

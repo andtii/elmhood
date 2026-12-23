@@ -1,3 +1,4 @@
+import { immersion } from '../swim/dive.ts';
 // The sky over Älmhult at the hour it is (environment.ts): the dome (dome.ts), the sun's light by
 // day and the moon's by night with soft shadows that follow the player, the image-based light
 // baked from the dome, the fog. What each looks like for a sun height and a weather is in light.ts.
@@ -143,6 +144,21 @@ export const Sky = component((ctx) => {
         if (!s) return;
         s.color.copy(light.key); s.intensity = light.keyIntensity;
         s.shadow.intensity = light.shadow;
+        // Reuse the scene's lights and distance fog. The next update restores both.
+        if (immersion.depth > 0) {
+            const pool = immersion.pool, depth = immersion.depth;
+            const transmission = Math.exp(-depth * (pool ? 0.06 : 0.24));
+            fog.color.set(pool ? '#56bedb' : '#697c49').multiplyScalar(transmission * (pool ? 1 : 0.26 + 0.74 * smooth(q.sun, -5, 10)));
+            fog.near = pool ? 1.5 : 0.35;
+            fog.far = pool ? 24 : 5 + 9 * transmission;
+            s.intensity *= transmission;
+            if (!pool) {
+                s.color.r *= transmission;
+                s.color.b *= 0.65;
+                three.scene.environmentIntensity *= transmission;
+                if (fill.current) fill.current.intensity *= 0.4 + 0.6 * transmission;
+            }
+        }
         // no shadows to see: no need to draw them (but draw once, so there is a map)
         // (on phones every other frame: drawing the town once more for them is a third of a frame)
         frames++;

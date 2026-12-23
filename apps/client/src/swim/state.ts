@@ -4,22 +4,23 @@ import { signal } from 'sigx';
 import { environment } from '../sky/environment.ts';
 import { heightAt } from '../world/terrain.ts';
 import { shoreNear, waterAt } from '../world/light/state.ts';
+import { AIR } from './dive.ts';
 import { COLD, REACH, waterTemp } from './rules.ts';
 import { DECK_UP, over, upOn } from './jetty.ts';
 import { BATHS } from './places.ts';
 import { RIM_PUSH, SPRING, bottomAt, inPool, onSpring, outOf, poolLevel, type Pool } from './pool.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { decksAfloat } from '../boat/riding.ts';
-import type { Lake } from './swimmer.ts';
+import type { Lake, Swimmer } from './swimmer.ts';
 
 /** The line under the banner: '' none. */
-export const swimUi = signal({ line: '', small: '' });
+export const swimUi = signal({ line: '', small: '', swimming: false, down: false, air: AIR, offer: false, suit: false });
 
 const DECKS = BATHS.flatMap((b) => b.decks);
-let day = '', temp = 20;
+let day = '', temp = 20, coldLine = '';
 /** How warm the lakes are today (°C). */
 export function lakeTemp(): number {
-    if (environment.date !== day) { day = environment.date; temp = waterTemp(day); }
+    if (environment.date !== day) { day = environment.date; temp = waterTemp(day); coldLine = `Vattnet är ${Math.round(temp)} grader`; }
     return temp;
 }
 
@@ -54,11 +55,32 @@ export const lake: Lake = {
     spring: (x, y, z) => { const p = poolAt(x, y, z); return p && onSpring(p, x, y, z) ? SPRING : 1; },
 };
 
-/** The two lines for a swimmer. */
-export function swimLines(s: { on: boolean; far: boolean; home: boolean; chill: number }, touch: boolean, first: boolean): [string, string] {
-    if (!s.on) return ['', ''];
-    if (s.home) return ['Brr! In till land', 'Vattnet är för kallt att bada länge i'];
-    if (s.far) return ['Nu är du långt ut', 'Simma in mot land igen'];
-    if (s.chill > 0) return ['Brr!', `Vattnet är ${Math.round(lakeTemp())} grader`];
-    return first ? ['Du simmar', touch ? 'Hoppa: dyk' : 'Mellanslag: dyk'] : ['', ''];
+/** Loan a suit on shore or on a jetty. Return it when leaving the beach. */
+export function atBath(x: number, z: number, radius: number) {
+    for (let i = 0; i < DECKS.length; i++) {
+        const j = DECKS[i]!;
+        if (Math.hypot(j.x - x, j.z - z) < j.len + radius && over(j, x, z, radius)) return true;
+    }
+    return false;
+}
+
+/** Change only the text that changes, including one update per second of air. */
+function lines(line: string, small: string) {
+    if (swimUi.line !== line) swimUi.line = line;
+    if (swimUi.small !== small) swimUi.small = small;
+}
+
+export function swimLines(s: Swimmer, touch: boolean, first: boolean) {
+    if (!s.on && !swimUi.swimming) return;
+    if (swimUi.swimming !== s.on) swimUi.swimming = s.on;
+    if (swimUi.down !== s.dive.down) swimUi.down = s.dive.down;
+    const air = s.on ? Math.ceil(s.dive.air) : AIR;
+    if (swimUi.air !== air) swimUi.air = air;
+    if (!s.on) return lines('', '');
+    if (s.home) return lines('Brr! In till land', 'Vattnet är för kallt att bada länge i');
+    if (s.far) return lines('Nu är du långt ut', 'Simma in mot land igen');
+    if (s.dive.down) return lines(s.chill ? 'Brr!' : '', touch ? 'Titta dit du vill simma' : 'Titta dit du vill simma · Mellanslag upp');
+    if (s.chill > 0) return lines('Brr!', coldLine);
+    if (first) return lines('Du simmar', touch ? 'Håll Dyk för att gå djupare' : 'Mellanslag för att dyka');
+    lines('', '');
 }
