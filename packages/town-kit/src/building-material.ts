@@ -27,6 +27,7 @@ uniform vec3 uSkyHorizon;
 uniform vec3 uSkyGround;
 uniform vec3 uSunGlow;   // the sky's colour near the sun, as strong as it is
 uniform vec3 uSunAt;     // the way to the sun
+uniform float uSunClear; // how much of its light comes through, 0 at night
 uniform float uReflect;
 uniform float uGlassLight;
 uniform float uNight;    // 0 day .. 1 night
@@ -121,6 +122,12 @@ float fSdf(vec2 p, vec3 r, float arch) {
   return max(abs(p.x) - r.x, max(r.y - p.y, p.y - r.z));
 }
 
+// How deep the windows of this wall sit in it (m; 0: far off, where it can't be seen), what is seen a metre in as one looks,
+// and where the sun comes from a metre out (both along u and v), how much it lights the wall, and what the wall is of.
+float fDeep = 0.0, fSunny = 0.0;
+vec2 fSee = vec2(0.0), fRay = vec2(0.0);
+vec3 fWallCol = vec3(0.5);
+
 // Draws a window. p: local coords (x centred on the window, y above its floor).
 // r = (halfWidth, sill, top). mull: 0 none, 1 vertical, 2 cross (sprojs), 3 lead grid, 4 mullions every ~1.5 m.
 void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCol, vec3 casingCol,
@@ -128,6 +135,14 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   float d = fSdf(p, r, arch);
   if (d > casing + 2.0 * px) return;
   float inCasing = casing > 0.0 ? clamp((casing - d) / px + 0.5, 0.0, 1.0) : 0.0;
+  float inWall = 0.0, shaded = 0.0, inHole = clamp(-d / px + 0.5, 0.0, 1.0);
+  if (fDeep > 0.0 && d < px) {
+    // it sits in the wall: one sees it past the edge of the opening, and at the side the opening's own depth
+    p -= fSee * fDeep;
+    d = fSdf(p, r, arch);
+    inWall = clamp(d / px + 0.5, 0.0, 1.0) * inHole;
+    shaded = fSunny * clamp(fSdf(p + fRay * fDeep, r, arch) / (px + 0.008) + 0.5, 0.0, 1.0);
+  }
   float inFrame = clamp(-d / px + 0.5, 0.0, 1.0);
   float inGlass = clamp((-d - frame) / px + 0.5, 0.0, 1.0);
   float gw = max(r.x - frame, 0.01), gy0 = r.y + frame, gy1 = r.z - frame;
@@ -156,11 +171,14 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   }
   m *= mfade;
   vec3 c = mix(col, casingCol, inCasing);
+  if (fDeep > 0.0) inFrame = max(inFrame, inWall);
   fLean *= 1.0 - max(inCasing, inFrame);
   // little bevel: frame lighter on top, darker at the bottom
   c = mix(c, frameCol * (0.9 + 0.2 * smoothstep(r.y, r.z, p.y)), inFrame);
   vec3 mc = mull > 2.5 && mull < 3.5 ? vec3(0.02) : frameCol;
   c = mix(c, mix(gc, mc, m), inGlass);
+  c *= 1.0 - 0.5 * shaded * inHole;
+  if (inWall > 0.0) c = mix(c, (casing > 0.0 ? casingCol : fWallCol) * 0.62, inWall);
   col = c;
   glass = max(glass, inGlass * (1.0 - m));
   if (inGlass > 0.0) fPane = rnd + (mull > 0.5 && mull < 2.5 ? step(0.0, p.x) * 0.37 : 0.0); // (each leaf by itself)
@@ -228,6 +246,19 @@ float fRough = -1.0;
     float px = max(fw.x, fw.y);
     float fine = 1.0 - smoothstep(0.02, 0.07, px);
     fNear = 1.0 - smoothstep(0.014, 0.028, px);
+    vec3 fRuns = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vViewPosition) * dFdy(vFUV.x);
+    if (fNear > 0.0 && fStyle < 8.5) {
+      // (as the camera has them: small numbers, or the edges would shiver far from the middle of the map)
+      vec3 fN = normalize(vNormal), fV = normalize(vViewPosition), fUp = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, fSun = (viewMatrix * vec4(uSunAt, 0.0)).xyz;
+      vec3 fA = normalize(cross(fUp, fN));
+      if (dot(fRuns, fA) > 0.0) fA = -fA;
+      fSee = vec2(dot(fV, fA), dot(fV, fUp)) / max(dot(fV, fN), 0.2);
+      float fS = dot(fSun, fN);
+      fRay = vec2(dot(fSun, fA), uSunAt.y) / max(fS, 0.12);
+      fSunny = uSunClear * smoothstep(0.02, 0.15, fS);
+      fDeep = fNear;
+      fWallCol = diffuseColor.rgb;
+    }
     bool gable = L < 0.0;
     float Lw = abs(L);
     vec3 wall = diffuseColor.rgb;
@@ -341,6 +372,8 @@ float fRough = -1.0;
       if (ct > 0.5) { trim = fTrimSeen(ct); casingCol = trim; frameCol = brickHouse ? trim : mix(trim, vec3(0.8, 0.78, 0.72), 0.15); }
       if (cd > 0.5) dCol = fDoorSeen(cd);
     }
+    // in brick and render a good way in, between boards and casings less, in sheet metal hardly
+    fDeep *= fStyle == 4.0 ? 0.04 : fStyle == 5.0 ? 0.22 : casing > 0.0 && fStyle == 1.0 || fStyle > 6.5 ? 0.05 : 0.11;
     if (boardsOnly) {
       // hand-modelled walls: cladding + weathering only, windows/doors/trim are real geometry
     } else if (gable) {
@@ -462,6 +495,18 @@ float fRough = -1.0;
     }
     diffuseColor.rgb = col;
     fRough = mix(metal ? 0.6 : 0.82, 0.08, fGlass);
+  } else {
+    // steps, landings, ramps, balcony slabs, flat roofs of felt: what is grey and has no pattern of its own is never quite even.
+    // By where it is in the world (it has no measure of its own), aslant so that no side is streaked.
+    float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+    float grey = (1.0 - smoothstep(0.1, 0.24, (mx - mn) / max(mx, 0.001))) * smoothstep(0.015, 0.04, mx) * (1.0 - smoothstep(0.5, 0.65, mx));
+    if (grey > 0.0) {
+      vec2 p = mod(vec2(vFW.x + 0.7 * vFW.y, vFW.z - 0.6 * vFW.y), 97.0);
+      float px = max(fwidth(vFW.x) + fwidth(vFW.z), fwidth(vFW.y));
+      float t = 0.24 * (fNoise(p * 1.1) - 0.5) + 0.16 * (fNoise(p * 6.3) - 0.5);
+      if (px < 0.03) t += 0.2 * (fNoise(vec2(0.8 * p.x + 0.6 * p.y, 0.8 * p.y - 0.6 * p.x) * 85.0) - 0.5) * (1.0 - smoothstep(0.006, 0.03, px));
+      diffuseColor.rgb *= 1.0 + t * grey;
+    }
   }
 }
 `;
@@ -522,6 +567,8 @@ export const buildingUniforms = {
   uSkyHorizon: { value: new Color('#c6dbea') },
   uSunGlow: { value: new Color(0, 0, 0) },
   uSunAt: { value: new Vector3(0, 1, 0) },
+  /** 0..1: how much of the sun's light comes through (its shadows) */
+  uSunClear: { value: 0 },
   ...shopUniforms,
 };
 
@@ -561,6 +608,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-12';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-14';
   return mat;
 }
