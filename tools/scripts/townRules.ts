@@ -568,6 +568,8 @@ export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wil
         });
         if (gap < 0.6) continue;
         if (gap < SHORT && e.name && e.name === to!.name && lengthOf(e.pts) < STUB) continue;
+        // (it comes from that one: a stub by a bend, or a road beside its path, not a way on its way there)
+        if (gap < SHORT && [to!.from, to!.to].includes(node === e.from ? e.to : e.from)) continue;
         if (gap < SHORT) out.push({ kind: 'path-short', tile: tileOf(p), x: p[0], z: p[1], size: gap, what: `a ${e.kind} stops ${gap.toFixed(1)} m short of ${nameOf(to!)}` });
         else if (!at.wild(p) && !(e.drivable && (at.yard?.(p) || (!e.name && /^(service|track)$/.test(e.kind))))) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
     }
