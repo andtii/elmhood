@@ -115,7 +115,7 @@ export const aloft = (up: number) => 1 / (1 + Math.max(0, up - 12) / 45);
 export const BOAT_EAR = 180;
 export function boatSound(d: number, v: number): { gain: number; bright: number; wash: number; hiss: number } {
     const c = carry(d, BOAT_EAR), f = Math.min(1, v / 18);
-    return { gain: c * (0.08 + 0.12 * f), bright: 240 + v * 26, wash: c * 0.1 * f, hiss: 500 + v * 45 };
+    return { gain: c * (0.08 + 0.12 * f), bright: 180 + 550 * Math.sqrt(f), wash: c * 0.14 * f, hiss: 650 + 2450 * f };
 }
 /** The same for a train at `v` m/s: standing, its fans. */
 export const trainSound = (d: number, v: number) => ({ gain: carry(d, 260) * (0.1 + 0.5 * Math.min(1, v / 30)), bright: 300 + v * 70 });
