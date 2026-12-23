@@ -23,6 +23,15 @@ export function saveLook(look: CharacterLook) {
     saveJson(KEY, sanitizeLook(look));
 }
 
+const DRAFT = 'elmhood:look-draft';
+
+/** The first figure as far as it has come: a page that starts over in the middle of it goes on from there. */
+export function draftLook(): CharacterLook | null {
+    const s = loadJson(DRAFT);
+    return s && typeof s === 'object' ? sanitizeLook(s) : null;
+}
+export function saveDraft(look: CharacterLook | null) { if (look) saveJson(DRAFT, sanitizeLook(look)); else save(DRAFT, null); }
+
 const UNSAVED = 'elmhood:look-unsaved';
 
 /** True while the wardrobe's last look hasn't reached the profile (PUT /api/profile failed or is

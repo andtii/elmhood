@@ -111,9 +111,9 @@
 /* where am I, under your name (hud/where.ts); a new place shows the corner a moment even in calm mode */
 .hud-where { box-sizing: border-box; height: var(--where-h); padding: 4px 10px; border-radius: 999px; background: #1f2433cc; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; max-width: min(70vw, 320px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud.calm .hud-tl.where-new { opacity: 1; }
-/* on a phone the line is no wider than the chip above it: the rest is cut with … */
+/* on a phone the line may be wider than the chip above it, but not under the toolbar or a banner; the rest is cut with … */
 .hud.touch-ui .hud-tl { width: max-content; }
-.hud.touch-ui .hud-where { contain: inline-size; align-self: stretch; max-width: none; box-sizing: border-box; }
+.hud.touch-ui .hud-where { max-width: min(240px, calc(100vw - 230px)); } /* (the toolbar takes 210 px of the row above) */
 
 /* B: a short line for a moment (hud/say.ts) */
 .hud-say { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); max-width: min(520px, calc(100vw - 24px)); padding: 6px 14px; border-radius: 12px; background: #2E3A5Cd9; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; text-shadow: none; }

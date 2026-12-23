@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ACCESSORIES, BOTTOMS, DEFAULT_LOOK, HAIR, HATS, JACKET, KNIT, SKIN, STYLES, TOPS, TROUSERS, randomLook, sanitizeLook } from './look.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ACCESSORIES, BOTTOMS, DEFAULT_LOOK, HAIR, HATS, JACKET, KNIT, SKIN, STYLES, TOPS, TROUSERS, draftLook, randomLook, sanitizeLook, saveDraft, saveLook } from './look.ts';
 
 describe('CharacterLook', () => {
     it('keeps a valid look as it is', () => {
@@ -28,5 +28,20 @@ describe('CharacterLook', () => {
     it('has the options of the design', () => {
         // styles: beanie and cap moved to hats (Look v1)
         expect([SKIN, STYLES, HAIR, JACKET, TROUSERS, KNIT, ACCESSORIES, TOPS, BOTTOMS, HATS].map((o) => o.length)).toEqual([6, 5, 6, 6, 5, 5, 4, 3, 3, 4]);
+    });
+});
+
+describe('the first figure, when the page starts over in the middle of it', () => {
+    afterEach(() => { localStorage.clear(); vi.resetModules(); });
+    const opens = async () => { vi.resetModules(); return (await import('./creatorState.ts')).creator.first; };
+    it('goes on from what was chosen, though joining has saved the profile\'s figure meanwhile', async () => {
+        const mine = { ...DEFAULT_LOOK, hair: HAIR[3]!.value };
+        saveDraft(mine);
+        saveLook(DEFAULT_LOOK);
+        expect(draftLook()).toEqual(mine);
+        expect(await opens()).toBe(true);
+        saveDraft(null);
+        expect(draftLook()).toBeNull();
+        expect(await opens()).toBe(false);
     });
 });

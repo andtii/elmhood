@@ -88,11 +88,25 @@ export function report(why: string): string {
 /** How long going out into town may take before we say so (s). */
 export const WAIT = 35;
 
+/** How long something has been waited for (s): only while it is `on` its way, and the page is `seen`. A hidden page (the
+ *  phone in a pocket) loads and draws next to nothing, so that time is nobody's wait. Off, it begins anew. */
+export class Waited {
+    s = 0;
+    private last = 0;
+    tick(now: number, on: boolean, seen: boolean): number {
+        // (a second between two looks; more when the page has been busy, or asleep)
+        const d = this.last ? Math.min(5, (now - this.last) / 1000) : 0;
+        this.last = now;
+        if (!on) this.s = 0; else if (seen) this.s += d;
+        return this.s;
+    }
+}
+
 /** Has the world come up for the player? Full tiles loaded, or the light ground drawn where they are
  *  (between the towns there are no tiles underfoot: a reload on a train, trains/riding.ts). */
 export const worldUp = (tilesLoaded: number, lightUnder: boolean) => tilesLoaded > 0 || lightUnder;
 
-/** Is the "won't load" note due? `since` s since joining, `jump` s a jump has waited for its ground (0: none),
+/** Is the "won't load" note due? `since` s the world has been loading, `jump` s a jump has waited for its ground (0: none),
  *  `up` the world has come up where the player is (worldUp), `once` it had come up before, `jumpLit` the light
  *  ground is drawn where the jump goes. A jump that waits too long is told of whatever else has loaded, but for
  *  one to the light ground between the towns (a `?pos` link): it shows the place, though there is no ground to

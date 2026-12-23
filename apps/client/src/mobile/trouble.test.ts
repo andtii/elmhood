@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { add, errorText, keep, listen, slowNow, trouble, WAIT, worldUp } from './trouble.ts';
+import { add, errorText, keep, listen, slowNow, trouble, WAIT, Waited, worldUp } from './trouble.ts';
 
 describe('trouble', () => {
     it('makes one line of any error', () => {
@@ -41,6 +41,21 @@ describe('the note that the world won\'t load', () => {
         expect(worldUp(0, false)).toBe(false);
         expect(slowNow(10, 0, false, false)).toBe(false);
         expect(slowNow(WAIT + 1, 0, false, false)).toBe(true);
+    });
+    it('counts only while the world is really loading and the page is seen', () => {
+        const w = new Waited();
+        let now = 1000;
+        const go = (s: number, on: boolean, seen = true) => { for (let i = 0; i < s; i++) w.tick(now += 1000, on, seen); return w.s; };
+        // five minutes choosing a figure: nothing to wait for yet
+        expect(slowNow(go(300, false), 0, false, false)).toBe(false);
+        expect(go(20, true)).toBe(20);
+        // the phone in a pocket: a page asleep looks once a minute, or not at all
+        expect(go(100, true, false)).toBe(20);
+        expect(w.tick(now += 600_000, true, true)).toBe(25);
+        expect(slowNow(go(WAIT, true), 0, false, false)).toBe(true);
+        // begun anew: a figure again, another jump
+        expect(go(1, false)).toBe(0);
+        expect(slowNow(go(10, true), 0, false, false)).toBe(false);
     });
     it('a reload on a train between the towns: the light ground under the player is a world that has come up', () => {
         expect(worldUp(0, true)).toBe(true);
