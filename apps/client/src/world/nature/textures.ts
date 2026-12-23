@@ -119,10 +119,8 @@ export const hedgeTexture = (() => {
     return t;
 })();
 
-/** How much of a trunk the bark's picture covers, up along it (m); it goes on again above that. */
-export const BARK_M = 2;
 /**
- * Bark: u 0..0.5 furrowed (long plates parted by dark jagged cracks), u 0.5..1 birch (white, thin dark
+ * Bark (BARK_M of a trunk, placement.ts): u 0..0.5 furrowed (long plates parted by dark jagged cracks), u 0.5..1 birch (white, thin dark
  * lines across, a few black scars). v runs up the trunk and repeats; a birch's dark foot is in its corners' colours (species.ts).
  */
 export const barkTexture = (() => {
