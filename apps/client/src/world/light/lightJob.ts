@@ -24,7 +24,7 @@ import { houseMesh, standing, STEEPEST } from './houseBuild.ts';
 import { onPlace, placesIn, placesOf, type Place, type Places, type XZ } from './farms.ts';
 import { buffersOf } from '../packed.ts';
 
-export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
+export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours; litest?: boolean };
 
 /** A far block that isn't there (beyond the region): kept as having no lakes. */
 class Missing extends Error {}
@@ -177,7 +177,7 @@ export function placesAt(all: readonly FarHouse[], roads: FarRoad[], b: MidBlock
     return p;
 }
 
-export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
+export async function workLight({ url, tx, ty, rails, edges, colours, litest }: LightJob): Promise<LightCell> {
     // (roads or houses that fail to come leave the ground without them, not without its ground; the next cell asks again)
     const [{ b, classes }, roads, all] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[]), housesOf(url).catch(() => [] as FarHouse[])]);
     // the levels of the lakes in and round the cell, one per lake
@@ -188,7 +188,7 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     // (without its roads a block's places aren't known: they would come out another way)
     const { places: every, barns, faces } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
     const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places);
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks, litest);
     const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
     cell.houses = houseMesh(own.map((h) => standing(h, keep, barns.has(h.i))).filter((h) => h !== null), walls, { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] }, { faces, near, places, stones });
     return cell;

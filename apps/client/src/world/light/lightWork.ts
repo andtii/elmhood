@@ -386,7 +386,7 @@ export function brookMap(b: MidBlock, classes: Uint8Array, blocks?: BrookBlocks)
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). `listed`: the level crossings
  *  whose crosses and signals are drawn elsewhere (town/crossings.json). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks, litest = false): LightCell {
     const c = cellCorner(tx, ty);
     // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
     const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
@@ -490,7 +490,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     const channels = streams({ origin: [c.x, c.z], n: LIGHT_N, step: LIGHT_STEP, heights }, PX, (x, z) =>
         map.wet(x, z) &&
         !(edges.n && z < c.z || edges.s && z > c.z + LIGHT || edges.w && x < c.x || edges.e && x > c.x + LIGHT) &&
-        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under, map.wooded);
+        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under, map.wooded, litest);
     const margins = near.lines.map((r) => ({ pts: r.pts, off: r.w / 2 + MEADOW_OFF }));
     if (channels) for (const pts of channels.cuts) margins.push({ pts, off: MEADOW_OFF });
     const meadow = meadowMask(c.x, c.z, field, margins, [...houses.map(({ o: [x, z, , len, wid] }) => [x / 10, z / 10, Math.hypot(len, wid) / 20 + MEADOW_OFF] as const), ...stones.map((s) => [s.x, s.z, s.r + 1] as const)]);
