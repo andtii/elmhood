@@ -12,7 +12,7 @@ import type { GenBuilding } from './types.ts';
 /** What the time of year does to them: whether the boxes are in flower, green or put away, and whether one sits out. */
 export type BalconySeason = { boxes: 'flowers' | 'leaves' | 'none'; out: boolean };
 
-const BOX = [new Color('#6b4a33'), new Color('#4a4e50'), new Color('#d8d5cc')], LEAF = new Color('#4f7a3a'), GREEN = new Color('#35552f'), POT = new Color('#8a5a44'), POLE = new Color('#8f9497');
+const BOX = [new Color('#6b4a33'), new Color('#4a4e50'), new Color('#d8d5cc')], LEAF = new Color('#4f7a3a'), SHOOT = [new Color('#5f8f45'), new Color('#4a7336')], GREEN = new Color('#35552f'), POT = new Color('#8a5a44'), POLE = new Color('#8f9497');
 const BLOOM = ['#d8434a', '#e889a8', '#f0ead8', '#c04a9a', '#e8b23a'].map((c) => new Color(c)), CLOTH = ['#c8bfa8', '#7d3b38', '#3f5f78', '#d9a441', '#e6e2d6'].map((c) => new Color(c));
 /** Of the balconies so many have flower boxes, an evergreen, a parasol, a rug on the railing. */
 const HAVE = { boxes: 0.34, pot: 0.2, parasol: 0.13, rug: 0.05 };
@@ -41,10 +41,11 @@ function boxes(q: Balcony, c: (k: string) => number, look: BalconySeason['boxes'
       w.m.quad(w.at(a + u0, y + 0.1, o + 0.21), w.at(a + u1, y + 0.1, o + 0.21), w.at(a + u1, top(u1), o + 0.09), w.at(a + u0, top(u0), o + 0.09), LEAF, w.f.N(w.nu, w.nv, 0.6));
       w.m.quad(w.at(a + u0, y + 0.15, o), w.at(a + u1, y + 0.15, o), w.at(a + u1, top(u1), o + 0.09), w.at(a + u0, top(u0), o + 0.09), LEAF, w.f.N(-w.nu, -w.nv, 0.6));
     }
-    if (look !== 'flowers') continue;
+    // flowers all over it; before they are out, shoots along its top, so that it isn't a wedge
+    const green = look !== 'flowers';
     for (let k = 0; k < 7; k++) {
-      const u = -0.3 + k * 0.1, v = (k * 0.37 + c(`v${i}`)) % 1, r = 0.058, fy = y + 0.14 + v * 0.12, fo = o + 0.215 - v * 0.09;
-      w.m.quad(w.at(a + u - r, fy, fo), w.at(a + u, fy - r, fo + 0.01), w.at(a + u + r, fy, fo), w.at(a + u, fy + r, fo - 0.01), bloom, w.n);
+      const u = -0.3 + k * 0.1, v = (k * 0.37 + c(`v${i}`)) % 1, r = green ? 0.075 : 0.058, fy = green ? top(u) - 0.01 + v * 0.05 : y + 0.14 + v * 0.12, fo = green ? o + 0.1 + v * 0.03 : o + 0.215 - v * 0.09;
+      w.m.quad(w.at(a + u - r, fy, fo), w.at(a + u, fy - r, fo + 0.01), w.at(a + u + r, fy, fo), w.at(a + u, fy + r, fo - 0.01), green ? SHOOT[k % 2]! : bloom, w.n);
     }
   }
 }

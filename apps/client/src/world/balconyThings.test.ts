@@ -32,7 +32,9 @@ describe('what stands on the balconies of flats', () => {
     });
     it('goes by the season: in winter the evergreens alone, green boxes before they flower', () => {
         const sum = (day: number) => drawn(day).reduce((n, m) => n + m.triangles, 0), [winter, may, july] = [sum(15), sum(135), sum(190)];
-        expect(winter).toBeGreaterThan(0); expect(may).toBeGreaterThan(winter * 2); expect(july).toBeGreaterThan(may * 1.2);
-        expect(sum(190)).toBe(july);
+        expect(winter).toBeGreaterThan(0); expect(may).toBeGreaterThan(winter * 2); expect(july).toBe(may);
+        // (in flower: more that is redder than it is green)
+        const red = (day: number) => drawn(day).reduce((n, m) => { if (!m.triangles) return n; const c = m.geometry().getAttribute('color'); for (let k = 0; k < c.count; k++) if (c.getX(k) > 0.4 && c.getX(k) > c.getY(k) * 2) n++; return n; }, 0);
+        expect(red(190)).toBeGreaterThan(red(135) + 200);
     });
 });
