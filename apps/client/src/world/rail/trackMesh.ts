@@ -6,6 +6,7 @@
 // Geometry is generated along each edge with chainage from the edge start, and a tile only
 // emits the pieces whose midpoint lies inside it, so tracks continue seamlessly across tiles.
 // Draw calls per tile: ballast, masts, cantilevers, wires, and rails (rails.ts) and sleepers by the piece.
+import { whole } from '../slots.ts';
 import { CONTACT_H, getCatenary, MESSENGER_H, messengerY } from './catenary.ts';
 import { deckOver } from './decks.ts';
 import { buildRailBridges, overBridge, trackFloor } from './bridges.ts';
@@ -260,8 +261,7 @@ type RailTile = { object: Group; collider: Trimesh | null; dispose(): void } | n
 
 /** The tracks in tile `t` from Älmhult's graph, or from `data` (a town of the region's), all at once. */
 export function buildRailTile(t: GenTile, data: RailData = rail): RailTile {
-    const it = railTile(t, data);
-    for (;;) { const r = it.next(); if (r.done) return r.value; }
+    return whole(railTile(t, data));
 }
 
 /** The same a part at a time: it yields between them (tileMeshes.ts runs one a step). */

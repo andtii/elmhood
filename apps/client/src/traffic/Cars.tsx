@@ -15,7 +15,7 @@ import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlight
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, TAXI, besideOf, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
-import { CAR_WORDS, RARE, SEEN_AT, RareFleets, rareModel, rareOf } from './rare.ts';
+import { CAR_WORDS, RARE, SEEN_AT, RareFleets, rareModel, rareOf, rareReady } from './rare.ts';
 import { sightings } from '../sightings.ts';
 import { MID, levelAt } from '../vehicles/fleet.ts';
 import { LITE } from '../device.ts';
@@ -140,6 +140,7 @@ export const Cars = component((ctx) => {
             if (dx * dx + dz * dz > VIEW * VIEW) continue;
             if (!carGround(id, pose, ground)) continue;
             const rare = rareOf(pose.kind, id), type = rare < 0 ? modelOf(pose.kind, id) : 0;
+            if (rare >= 0 && !rareReady(rare)) continue;
             draw(id, rare, type, rare < 0 ? paintOf(pose.kind, id) : RARE[rare]!.paint, seedOf(pose.kind, id), view.signals(id, pose.v), true, false, type !== TAXI && besideOf(pose.kind, id));
         }
         // the taxis: in their rank, left somewhere, or with a player in them (taxi/)
