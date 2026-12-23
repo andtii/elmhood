@@ -33,8 +33,9 @@ export type RoadMesh = RoadParts & {
 
 /** Heights above the ground (m), as the tiles' (ground/roads.ts ROAD_LIFT); the paint a little above. */
 export const ROAD_LIFT = 0.06, PAINT_LIFT = 0.075;
-/** What has been mended lies between the two (m); and how rough the road's own asphalt is, which tells them apart. */
-export const MEND_LIFT = 0.068, ROAD_ROUGH = 0.92;
+/** What has been mended lies as high as the paint, which it keeps clear of: lower it would flicker from high up, as it is
+ *  all one mesh. And how rough the road's own asphalt is, which tells the two apart. */
+export const MEND_LIFT = PAINT_LIFT, ROAD_ROUGH = 0.92;
 /** What is solid of a cross's post: half its width (m). */
 const POST_R = 0.07;
 /** The middle line: its width and its dash and gap along the road (m), as on Swedish country roads. */

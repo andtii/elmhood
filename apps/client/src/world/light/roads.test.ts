@@ -1,7 +1,7 @@
 // The roads on the light ground lie exactly on the ground drawn, leave gaps where they should, and keep trees off.
 import { describe, expect, it } from 'vitest';
 import { sampleGrid } from '../terrain.ts';
-import { middleLine, onRoad, pointsOf, MEND_LIFT, ROAD_LIFT, ROAD_ROUGH, PAINT_LIFT, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
+import { LINE_W, middleLine, onRoad, pointsOf, MEND_LIFT, ROAD_LIFT, ROAD_ROUGH, PAINT_LIFT, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { strip } from '../ground/strip.ts';
 import { roadsNear } from './lightWork.ts';
 
@@ -52,7 +52,7 @@ describe('roads on the light ground', () => {
         for (let v = 0; v < m.nrm.length / 3; v++) expect(m.nrm[v * 3 + 1]!).toBeGreaterThan(0.99);
     });
 
-    it('are mended as the towns\' streets are, within the road and between its asphalt and its paint; a gravel road is not', () => {
+    it('are mended as the towns\' streets are, within the road and off its paint; a gravel road is not', () => {
         const big = { ...g, n: 51, heights: new Array(51 * 51).fill(50) }, mended = (over: Partial<FarRoad>) => {
             const r = road([[0, 125], [250, 125]], over), m = roadMesh(big, [{ r, pts: pointsOf(r), s0: 0 }])!;
             return Array.from({ length: m.srf.length / 3 }, (_, v) => v).filter((v) => m.srf[v * 3] === 0 && !isRoad(m, v)).map((v) => ({ y: m.pos[v * 3 + 1]!, z: m.pos[v * 3 + 2]! }));
@@ -60,7 +60,9 @@ describe('roads on the light ground', () => {
         const all = mended({});
         expect(all.length).toBeGreaterThan(20);
         for (const { y, z } of all) { expect(Math.abs(z - 125)).toBeLessThan(3); expect(y - 50).toBeCloseTo(MEND_LIFT, 4); }
-        expect(MEND_LIFT).toBeGreaterThan(ROAD_LIFT); expect(MEND_LIFT).toBeLessThan(PAINT_LIFT);
+        // (as high as the paint, so clear of it)
+        for (const { z } of all) expect(Math.abs(z - 125)).toBeGreaterThan(LINE_W / 2);
+        expect(MEND_LIFT).toBe(PAINT_LIFT);
         expect(mended({ g: 1 })).toEqual([]);
     });
 

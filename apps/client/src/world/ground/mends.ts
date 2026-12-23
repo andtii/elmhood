@@ -7,7 +7,7 @@ import type { Poly } from './cut.ts';
 import type { Street } from './iron.ts';
 import { rng } from '../nature/rand.ts';
 
-export type Mend = { k: 'cut' | 'lane' | 'cover'; p: XZ; t: XZ; /** half as long along the street, half as wide across it */ hu: number; hv: number; /** how newly it was laid: 0 as the street itself, 1 nearly black */ dark: number };
+export type Mend = { k: 'cut' | 'lane' | 'cover'; p: XZ; t: XZ; /** half as long along the street, half as wide across it */ hu: number; hv: number; /** how newly it was laid: 0 as the street itself, 1 nearly black */ dark: number; /** long ago: its joint has greyed too, only a little darker than itself */ old?: boolean };
 export type Crack = { pts: XZ[] };
 export type MendedStreet = Street & { /** lines are painted along its middle and its edges */ lined?: boolean; /** a road out in the country: no pipes under it, so nothing dug across it, but frost: it cracks along its edges and has long pieces laid anew */ country?: boolean };
 
@@ -34,7 +34,7 @@ export function mendsOf(s: MendedStreet, covers: readonly { p: XZ; t: XZ }[], fr
         const t: XZ = [(bx - ax) / L, (bz - az) / L];
         const at = (u: number, v: number): XZ => [ax + t[0] * u - t[1] * v, az + t[1] * u + t[0] * v];
         for (; left <= L; left += every * (0.5 + num(n, 'gap', s.edge)), n++) {
-            const what = num(n, 'what', s.edge), r = s.country ? 0.38 + 0.6 * what : what, a = num(n, 'long', s.edge), dark = (0.3 + 0.6 * num(n, 'dark', s.edge)) * (s.country ? 0.6 : 1), side = num(n, 'side', s.edge) < 0.5 ? -1 : 1;
+            const what = num(n, 'what', s.edge), r = s.country ? 0.38 + 0.6 * what : what, a = num(n, 'long', s.edge), dark = (0.3 + 0.6 * num(n, 'dark', s.edge)) * (s.country ? 0.3 : 1), side = num(n, 'side', s.edge) < 0.5 ? -1 : 1;
             // a piece as long as this stretch has room for: on the next one it would lie askew
             const room = Math.min(left, L - left);
             if (r < 0.3) {
@@ -43,7 +43,7 @@ export function mendsOf(s: MendedStreet, covers: readonly { p: XZ; t: XZ }[], fr
                 add({ k: 'cut', p: at(left, whole ? 0 : side * (half - hv)), t, hu: 0.35 + 0.3 * a, hv, dark }, room);
             } else if (r < 0.62) {
                 const hv = Math.min(0.5 + 0.7 * num(n, 'wide', s.edge), (half - 0.3) / 2), hu = Math.min((s.country ? 2 : 1) + 4 * a * a, room);
-                add({ k: 'lane', p: at(left, side * (half - hv - (a < 0.5 ? 0 : (half - 0.2 - 2 * hv) * a * 0.8))), t, hu, hv, dark }, room);
+                add({ k: 'lane', p: at(left, side * (half - hv - (a < 0.5 ? 0 : (half - 0.2 - 2 * hv) * a * 0.8))), t, hu, hv, dark, old: s.country }, room);
             } else if (r < 0.88 || s.country) {
                 // a crack wanders along, now and then a little across
                 const long = 3 + 7 * a, from = side * half * (s.country ? 0.55 + 0.35 * num(n, 'from', s.edge) : 0.25 + 0.5 * num(n, 'from', s.edge)), pts: XZ[] = [];
@@ -72,11 +72,11 @@ export function mendsOf(s: MendedStreet, covers: readonly { p: XZ; t: XZ }[], fr
     }
 }
 
-/** The flat pieces a mend is laid of, `new` telling how newly (none: of tar). The joint lies beside what it goes round, not under it, so nothing lies on anything. */
+/** The flat pieces a mend is laid of, `new` telling how newly (none: of tar, as a joint is until it is `old`). The joint lies beside what it goes round, not under it, so nothing lies on anything. */
 export function mendPieces(m: Mend): { poly: Poly; new?: number }[] {
     const box = (u0: number, u1: number, v0: number, v1: number): Poly => ([[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as const).map(([u, v]) => [m.p[0] + m.t[0] * u - m.t[1] * v, 0, m.p[1] + m.t[1] * u + m.t[0] * v]);
     const { hu, hv } = m, i = hu - JOINT, j = hv - JOINT;
-    return [{ poly: box(-i, i, -j, j), new: m.dark }, ...[box(-hu, hu, -hv, -j), box(-hu, hu, j, hv), box(-hu, -i, -j, j), box(i, hu, -j, j)].map((poly) => ({ poly }))];
+    return [{ poly: box(-i, i, -j, j), new: m.dark }, ...[box(-hu, hu, -hv, -j), box(-hu, hu, j, hv), box(-hu, -i, -j, j), box(i, hu, -j, j)].map((poly) => (m.old ? { poly, new: m.dark + 0.18 } : { poly }))];
 }
 
 /** A crack's: a strip of tar that tapers to its ends. */
