@@ -154,10 +154,12 @@ export function lampAt(x: number, z: number): number {
 /** How large the glow round a lamp is and how strong, in haze `k` (0 none .. 1 thick fog), as shares of a clear night's: fog lights up all
  *  round a lamp, wide and soft. */
 export const glowIn = (k: number) => ({ size: 1 + 1.8 * k, strong: 1 - 0.3 * k });
+/** What hangs in the air for a lamp to light up, as so much fog (0..1): falling snow a good deal, rain a little. */
+export const aloft = (a: { fog: number; rain: number; snowfall: number }) => Math.max(a.fog, 0.6 * a.snowfall, 0.3 * a.rain);
 /** How hazy the air is for the lamps now, 0..1 (the cars' too: headlights.ts). */
 export const hazy = { value: 0 };
 
-/** Once a frame: how bright the lamps are (0 by day), how much the fog (0..1) glows round them, and the map round the player. */
+/** Once a frame: how bright the lamps are (0 by day), how much glows round them (0..1: `aloft`), and the map round the player. */
 export function updateLamps(x: number, z: number, night: number, fog = 0) {
     lampMap.w = night;
     hazy.value = smooth(fog, 0.05, 0.7);

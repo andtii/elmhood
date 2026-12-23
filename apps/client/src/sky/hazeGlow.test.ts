@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PointsMaterial, ShaderLib } from 'three';
-import { glowIn, hazy, inFog, updateLamps } from './lamps.ts';
+import { aloft, glowIn, hazy, inFog, updateLamps } from './lamps.ts';
 
 describe('the glow round lamps in fog', () => {
     it('is as ever in clear air, and wide and soft in fog', () => {
@@ -10,6 +10,12 @@ describe('the glow round lamps in fog', () => {
         updateLamps(0, 0, 1, 0.85);
         expect(glowIn(hazy.value).size).toBeGreaterThan(2);
         expect(glowIn(hazy.value).strong).toBeLessThan(0.8);
+        updateLamps(0, 0, 0);
+    });
+    it('grows in falling snow too, a little in rain, and never beyond a thick fog\'s', () => {
+        const at = (fog: number, rain: number, snowfall: number) => { updateLamps(0, 0, 1, aloft({ fog, rain, snowfall })); return glowIn(hazy.value).size; };
+        expect(at(0, 0, 0)).toBe(1); expect(at(0, 0, 0.7)).toBeGreaterThan(1.8); expect(at(0, 0.7, 0)).toBeGreaterThan(1.1);
+        expect(at(0, 0.7, 0)).toBeLessThan(at(0, 0, 0.7)); expect(at(0, 0, 1)).toBeLessThan(at(0.85, 0, 0)); expect(at(0.85, 0, 1)).toBe(at(0.85, 0, 0));
         updateLamps(0, 0, 0);
     });
     it('never fills the picture near by, whatever three writes', () => {
