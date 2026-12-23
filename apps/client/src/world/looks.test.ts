@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Color } from 'three';
-import { DOOR_PALETTE, FacadeStyle, KNEE_H, KNEE_V, MeshBuilder, TRIM_PALETTE, addBuilding, addGable, applyLooks, buildingFacade, facadeCode, frontDoor, readCode, roofParts, houseLook, houseType, isHouse, refineBuildings, withCode, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
+import { DOOR_PALETTE, FacadeStyle, KNEE_H, KNEE_V, MeshBuilder, TRIM_PALETTE, addBuilding, addGable, applyLooks, buildingFacade, facadeCode, frontDoor, homesOf, readCode, roofParts, houseLook, houseType, isHouse, refineBuildings, withCode, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { hasTile, loadTile, lookLoaders } from './tileIndex.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -31,6 +31,13 @@ describe('looks', () => {
         const r = houseLook(applyLooks([house()], { w1: { wall: '#e3dccb', walls: 'render', type: 'low' } })[0]);
         expect(r.type).toBe('low');
         expect(r.style).not.toBe(houseLook(applyLooks([house()], { w1: { wall: '#e3dccb', walls: 'wood', type: 'low' } })[0]).style);
+    });
+    it('a building said to be flats is drawn as a block of flats, and never cut into homes', () => {
+        const long = house({ footprint: [[0, 0], [36, 0], [36, 12], [0, 12]], height: 7.2, levels: 2, heightSource: 'laser', area: 432, obb: { cx: 18, cz: 6, angle: 0, len: 36, wid: 12 } });
+        const [plain] = refineBuildings(applyLooks([long], { w1: { wall: '#9a5f4a' } })), [flats] = refineBuildings(applyLooks([long], { w1: { wall: '#9a5f4a', flats: true } }));
+        expect(buildingFacade(plain!, {})!.style).not.toBe(buildingFacade(flats!, {})!.style);
+        expect(flats!.kind).toBe('apartments');
+        expect([flats!.height, isHouse(flats!), homesOf(flats!)]).toEqual([7.2, false, null]);
     });
     it('a measured house seen with a broken roof has one storey under it, its ridge where it was measured', () => {
         // Södra Parkgatan's w552873184: the laser laid a low gable on the roof's upper half
