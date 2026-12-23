@@ -192,10 +192,10 @@ export function shell(up: MeshBuilder, well: MeshBuilder, down: MeshBuilder, f: 
     flat(C.u0, S.u0, C.v0, C.v1, CELLAR_CEIL, c.cCeil, -1); flat(S.u1, C.u1, C.v0, C.v1, CELLAR_CEIL, c.cCeil, -1);
     flat(S.u0, S.u1, C.v0, S.open, CELLAR_CEIL, c.cCeil, -1); flat(S.u0, S.u1, S.v1 + 0.1, C.v1, CELLAR_CEIL, c.cCeil, -1);
     const look = { plaster: c.cWall, skirting: c.cSkirt, trim: c.cSkirt };
-    for (const [a, b, n] of [[[C.u0, C.v0], [C.u0, C.v1], [1, 0]], [[C.u1, C.v0], [C.u1, C.v1], [-1, 0]], [[C.u0, C.v0], [C.u1, C.v0], [0, 1]], [[C.u0, C.v1], [C.u1, C.v1], [0, -1]]] as const) roomWall(m, f, a, b, n, CELLAR_FLOOR, CELLAR_CEIL, look);
+    const wall = (a: [number, number], b: [number, number], n: [number, number]) => roomWall(m, f, a, b, n, CELLAR_FLOOR, CELLAR_CEIL, look);
+    wall([C.u0, C.v0], [C.u0, C.v1], [1, 0]); wall([C.u1, C.v0], [C.u1, C.v1], [-1, 0]); wall([C.u0, C.v0], [C.u1, C.v0], [0, 1]); wall([C.u0, C.v1], [C.u1, C.v1], [0, -1]);
     // the stairs' box, seen from the cellar
-    upright(S.u0 - 0.1, S.open, S.u0 - 0.1, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, -1, 0);
-    upright(S.u1 + 0.1, S.open, S.u1 + 0.1, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, 1, 0);
-    upright(S.u0 - 0.1, S.v1 + 0.1, S.u1 + 0.1, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, 0, 1);
+    const a = S.u0 - 0.1, b = S.u1 + 0.1, v = S.v1 + 0.1;
+    wall([a, S.open], [a, v], [-1, 0]); wall([b, S.open], [b, v], [1, 0]); wall([a, v], [b, v], [0, 1]);
     for (const u of [S.u0 - 0.1, S.u1]) upright(u, S.open, u + 0.1, S.open, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, 0, -1);
 }

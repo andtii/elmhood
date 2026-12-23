@@ -21,7 +21,7 @@ export function furnish(up: PubParts, down: PubParts, f: LocalFrame) { for (cons
 export function furnishing(up: PubParts, down: PubParts, f: LocalFrame): (() => void)[] {
     const k = new PubFurniture(up, f, FLOOR), h = CEIL - FLOOR, c = new PubFurniture(down, f, CELLAR_FLOOR), low = CELLAR_CEIL - CELLAR_FLOOR;
     // (strong: the cellar's floor and walls are nearly black, and take little of it)
-    const lamp: Lamp = (u, v, reach = 4.5, stays = false) => c.pendant(u, v, low, 1.75, { shade: C.lamp, reach, stays, light: [2.3, 1.8, 1.2] });
+    const lamp: Lamp = (u, v, reach = 5.5, stays = false) => c.pendant(u, v, low, 1.75, { shade: C.lamp, reach, stays, light: [2.3, 1.8, 1.2] });
     return [() => streetTables(k, h), () => streetBar(k, h), () => cellarBar(c, lamp), () => cellarTables(c, lamp, down, f), () => cellarGames(c, lamp, down, f)];
 }
 type Lamp = (u: number, v: number, reach?: number, stays?: boolean) => void;
@@ -87,8 +87,8 @@ function cellarGames(k: PubFurniture, lamp: Lamp, p: PubParts, f: LocalFrame) {
     for (const [v, to] of [[18.9, TO.street], [20.1, TO.yard]] as const) k.stool(-31.6, v, C.black, to);
     lamp(-31.6, 19.5); lamp(-36, 19.5, 4, true); lamp(-29.6, 14.6); lamp(-29.6, 22.6);
     // the light of the lamps the games hang over their tables
-    for (const d of [-0.75, 0, 0.75]) p.lamps?.push({ at: f.P(POOL.u + d, POOL.v, CELLAR_FLOOR + 1.75), reach: 3.6, light: [0.62, 0.6, 0.46], stays: true });
-    for (const d of [-1.4, 0, 1.4]) p.lamps?.push({ at: f.P(SHUFFLE.u + d, SHUFFLE.v, CELLAR_FLOOR + 1.75), reach: 3.4, light: [0.8, 0.7, 0.55], stays: true });
+    for (const d of [-0.75, 0, 0.75]) p.lamps?.push({ at: f.P(POOL.u + d, POOL.v, CELLAR_FLOOR + 1.75), reach: 5, light: [1.15, 1.08, 0.82], stays: true });
+    for (const d of [-1.4, 0, 1.4]) p.lamps?.push({ at: f.P(SHUFFLE.u + d, SHUFFLE.v, CELLAR_FLOOR + 1.75), reach: 4.8, light: [1.35, 1.15, 0.88], stays: true });
     // and one at the foot of the stairs
     lamp(-26.6, 14.6, 4.5, true);
 }
