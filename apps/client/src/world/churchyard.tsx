@@ -5,7 +5,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, barePole, bench, churchyardGate, frameBox, headstones, hedge, pathLamp, stoneWall, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, barePole, bench, churchyardGate, frameBox, headstones, hedge, pathLamp, stepFlight, stoneWall, type V3, type Yard } from '@elmhood/town-kit';
 import { environment } from '../sky/environment.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { mayStand, type ChurchyardPlan } from './churchyardPlan.ts';
@@ -14,6 +14,7 @@ import { GRAVEL, gravelPath } from './ground/laidPath.ts';
 import { measuredTree, trunkColliders } from './nature/placement.ts';
 import { buildTrees } from './nature/trees.ts';
 import { inParts } from './steps.ts';
+import { buildBarriers, type Barrier } from './nature/barriers.ts';
 
 export const churchyard = (name: string, p: ChurchyardPlan) => component<TileLayerProps>((ctx) => {
     const { tile, heightAt } = ctx.props, b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: heightAt, month: Number(environment.date.slice(5, 7)) };
@@ -22,7 +23,8 @@ export const churchyard = (name: string, p: ChurchyardPlan) => component<TileLay
     let made: { dispose(): void }[] = [];
     void inParts(ctx, root, (function* () {
         yield;
-        for (const w of p.walls ?? []) { stoneWall(b, w.pts as [number, number][], w.h, w.w); yield; }
+        for (const w of p.walls ?? []) { stoneWall(b, w.pts as [number, number][], w.h, w.w, w.top); yield; }
+        for (const s of p.steps ?? []) stepFlight(b, s.lo, s.hi, s.w, s.rail ? new Color(s.rail) : undefined);
         for (const g of p.gates ?? []) churchyardGate(b, g.at[0], g.at[1], g.angle, g.w, g);
         for (const h of p.hedges ?? []) hedge(b, h.pts as [number, number][], h.w, h.h);
         for (const [x, z, a] of p.benches ?? []) bench(b, x, z, a);
@@ -44,6 +46,13 @@ export const churchyard = (name: string, p: ChurchyardPlan) => component<TileLay
             for (const w of p.paths) gravelPath(tile, g, w.pts, w.w, w.colour ? new Color(w.colour) : GRAVEL);
             add(g.geometry(), false);
             yield;
+        }
+        // the railings, as the tiles' and the gardens' fences are drawn
+        const rails = p.rails && buildBarriers({ ...tile, barriers: p.rails.map((r, i): Barrier => ({ id: `${name}${i}`, kind: 'fence', type: r.iron ? 'iron' : 'railing', h: r.h ?? 1, pts: r.pts as [number, number][], colour: r.colour ?? '#26282a', on: r.on, y: r.y })) });
+        if (rails) {
+            root.add(rails.object); made.push(rails);
+            const { vertices: v, indices: n } = rails.collider!;
+            for (let i = 0; i < n.length; i += 3) b.solid.tri(...([0, 1, 2].map((k) => { const at = n[i + k]! * 3; return [v[at]!, v[at + 1]!, v[at + 2]!]; }) as [V3, V3, V3]), GRAVEL);
         }
         const solid = b.solid.trimesh();
         add(yield* b.m.geometryParts(), true);

@@ -32,7 +32,7 @@ function railing(m: MeshBuilder, d: LocalFrame, a0: number, o0: number, a1: numb
 type At = readonly [a: number, o: number, y: number];
 /** A railing of iron tubes at a flight of steps (looks.ts `stepRail`): along each of `runs`, level at a landing and sloping down a flight, a handrail, a tube
  *  half way up and a post at each end. */
-function stepRails(m: MeshBuilder, solid: MeshBuilder, d: LocalFrame, runs: readonly (readonly [At, At])[], col: Color) {
+export function stepRails(m: MeshBuilder, solid: MeshBuilder, d: LocalFrame, runs: readonly (readonly [At, At])[], col: Color) {
   const H = 0.9, stood = new Set<string>();
   for (const [p, q] of runs) {
     if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.15) continue;
