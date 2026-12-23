@@ -42,6 +42,7 @@ export * from './split-rows.ts';
 export * from './country-look.ts';
 export * from './house-details.ts';
 export * from './block-details.ts';
+export { balconyLook, blockBalcony } from './block-balcony.ts';
 export { doorLamps } from './door-lamps.ts';
 export * from './home-doors.ts';
 export { doorStep, numberIn } from './door-step.ts';
