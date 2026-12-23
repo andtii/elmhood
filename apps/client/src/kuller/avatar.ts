@@ -21,8 +21,12 @@ import { SkateGear } from '../skating/gear.ts';
 import { SledGear } from '../sledding/gear.ts';
 import { isSwim } from '../swim/rules.ts';
 import { lake } from '../swim/state.ts';
+import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { Twig } from '../wildlife/twig.ts';
 import { Torch } from '../flashlight/gear.ts';
+
+/** What a figure does with its feet on the ground under it. */
+const UPRIGHT = new Set(['idle', 'still', 'walk', 'run', 'wave', 'blow', 'dance', 'fart', 'beer', 'iron', 'give', 'selfie', 'jog', 'ski', 'skate']);
 
 /** `costume`: a suit over the figure for a day's event (costume.ts). */
 export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume, hockeySide?: number): Avatar & { bones: ReturnType<typeof buildFigure>['bones'] } {
@@ -73,6 +77,11 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' || (isSwim(a) && lake.cold(g.position.x, g.position.z, g.position.y)) ? 'frusen' : ran > 8 ? 'trott' : 'glad';
         if (anim.expression !== e) anim.setExpression(e);
         anim.update(dt, speed, a, dir, rise);
+        // on its feet: a dark patch under them, fainter while it is off the ground (jumping, falling)
+        if (UPRIGHT.has(a)) {
+            const d = near(), dark = UNDER_FEET * contactAt(d, SMALL_FAR) * Math.min(1, Math.max(0, 2 - Math.abs(rise)));
+            if (dark > 0.01) { g.updateWorldMatrix(true, false); contacts.push(g.matrixWorld, 0.1 * fig.dims.k, a === 'still' ? 0.5 : 0.08 * fig.dims.k, dark, g); }
+        }
         const tp = anim.track;
         // (our own, without a name over it, is seen from the phone itself)
         const selfie = a === 'selfie' && !!name;
