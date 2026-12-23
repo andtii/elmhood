@@ -40,16 +40,14 @@ a whole lake around the station would send waves racing past Diö.
 ```
 eye     low sight line --------------------------- sky colour
    \    high sight line
-    \   tea brown       green-brown         deep blue
-sand \___~___~__~___/\____/\_____/\_________________ far
+    \   dark water      wind patches        far blue
+sand \___________________________________________ surface
           \ stones      \_________ lake bed
 ```
 
-Only the near surface needs enough vertices to lift. Ease displacement away before
-the coarse water starts. Use the existing sky light and sun, with small ripples and
-rain in the normal. Let the bottom show in the shallows. From below, light comes
-through overhead and the underside reflects more towards the horizon. Swimming
-owns the underwater view tint, breath and camera transitions.
+The existing sky and sun light the ripples and rain. Wet sand darkens at
+the edge. The opaque underside is visible on a dive. Swimming owns the
+underwater tint and camera transitions.
 
 ### From the deck
 
@@ -95,10 +93,9 @@ of heading. Depth suppresses the lift at land. Lake area estimates the room for
 the wind to work, with the smaller area used for lakes at identical centimetre
 levels. This is an approximation, particularly in sheltered bays.
 
-The light cells and town polygons share one material and one mesh builder.
-Only cells near the eye borrow a finer mesh. The final vertices outside the
-moving patch lie flat. At distance the material returns to the original blue
-and the far palette still matches. Neither side needs another scene render.
-The lake bed and sand already exist. Blending exposes them in shallow water,
-with more reflection towards the horizon. Only the water draws the underside.
-The swimmer controls the tint of the world seen from below.
+Light cells and town polygons keep their original flat meshes. Both use the
+same opaque material. The bed supplies depth for physics and is hidden from
+above. The wave slopes fade between 20 and 85 metres, leaving broad gusts
+in the brightness and roughness. The colour meets the far palette at 125 m.
+The tablet trial ruled out the finer moving mesh and transparent shallows
+for this version. Neither side needs another scene render.

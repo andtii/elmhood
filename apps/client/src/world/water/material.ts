@@ -71,9 +71,10 @@ export function waterMaterial(): MeshStandardMaterial {
                     vec4 w = uFronts[i];
                     g += w.xy * (cos(dot(p,w.xy)+w.z) * w.w);
                 }
-                float gust = sin(dot(p,vec2(.17,.28)) - t*.294524);
+                // Beyond the readable crests, broad wind patches break up the reflection.
+                float gust = sin(p.x*.081 - t*.098175) * sin(p.y*.117 + p.x*.039 - t*.147262);
                 vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477), cos(dot(p,vec2(-4.9,8.2))+t*9.621128));
-                g *= vRoom;
+                g *= vRoom * (1.-smoothstep(20.,85.,d));
                 g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
                 if (uLakeWeather.z > 0. && d < 22.) {
                     vec2 cell = p * 3.;
@@ -85,9 +86,9 @@ export function waterMaterial(): MeshStandardMaterial {
                 normal = normalize(normal - faceDirection * closeWater * (viewMatrix * vec4(g.x,0.,g.y,0.)).xyz);
                 float sky = dot(normal, normalize(vViewPosition));
                 darkBand = closeWater * (1.-smoothstep(.035,.13,sky)) * (.55-.2*strength);
-                vec3 ink = gl_FrontFacing ? vec3(.022,.068,.075) * (1.-.19*gust*strength) : vec3(.09,.23,.22);
+                vec3 ink = gl_FrontFacing ? vec3(.022,.068,.075) * (1.-.26*gust*strength*vRoom) : vec3(.09,.23,.22);
                 diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
-                roughnessFactor = mix(roughnessFactor,.065+.12*strength,closeWater);
+                roughnessFactor = mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
             }
             `)
             .replace('#include <opaque_fragment>', `
