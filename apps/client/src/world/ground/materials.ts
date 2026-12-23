@@ -6,7 +6,6 @@
 //   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast; 5.3: a kerb's), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { lakeWeather, LAP } from '../water/material.ts';
-import { PEBBLES } from './stone.ts';
 import { PLOUGH_GLSL } from './plough.ts';
 import { MeshStandardMaterial, Vector3, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
@@ -170,11 +169,16 @@ if (vShore.y > 0.02) {
     float lakeLevel = vShore.x / vShore.y;
     float above = vWy - lakeLevel;
     float band = (1.0 - smoothstep(0.2, 0.45, above)) * smoothstep(0.2, 0.7, vShore.y);
-    // Gravel in patches, mostly at and just below the wet line.
-    float stone = pebbles(vWxz) * (1. - smoothstep(.015,.16,above));
+    // pebbles: in each 0.3 m cell one round stone or none, of its own size and grey
+    vec2 q = vWxz / 0.3, cell = floor(q), f = fract(q);
+    float r1 = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    float r2 = fract(sin(dot(cell, vec2(39.3468, 11.135))) * 24634.6345);
+    vec2 mid = vec2(0.3 + 0.4 * r1, 0.3 + 0.4 * r2);
+    float size = 0.12 + 0.22 * r2;
+    float stone = step(0.45, r1) * (1.0 - smoothstep(size * 0.8, size, length(f - mid)));
     vec4 d = texture2D(uDetail, vWxz * 0.37);
     vec3 sand = vec3(0.25, 0.20, 0.12) * (0.85 + 0.3 * d.r);
-    vec3 grey = vec3(0.11, 0.105, 0.10) * (.78 + .62 * d.g);
+    vec3 grey = vec3(0.11, 0.105, 0.10) * (0.7 + 0.8 * r2);
     // A dark wet margin on the sand, advancing between the stones. The
     // bank is about 15 cm above the lake where the bed gives way to it.
     float lap = lapAt(vWxz);
@@ -247,7 +251,7 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? CUT_FRAG : ''}`)
             .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}${shore ? SHORE_FRAG : ''}`);
         if (shore) s.uniforms.uLakeWeather = lakeWeather;
-        if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + LAP + PEBBLES);
+        if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + LAP);
     };
     m.customProgramCacheKey = () => `elmhood-ground-terrain-6${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
