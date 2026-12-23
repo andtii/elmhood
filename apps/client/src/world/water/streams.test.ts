@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bedOf } from '../ground/trianglesAt.ts';
 import { CLASS, brookMap } from '../light/lightWork.ts';
-import { groundGrid } from '../light/groundGrid.ts';
+import { asDrawn, POST, shoulderOf } from '../light/roadLook.ts';
+import { exposedGround, groundGrid } from '../light/groundGrid.ts';
 import { BufferAttribute, BufferGeometry } from 'three';
 import { levelBrookNormals, streams } from './streams.ts';
 import { waterQuads } from './lake.ts';
@@ -20,10 +21,14 @@ describe('a mapped brook', () => {
         const land = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(0, cut.bedStart)));
         const bottom = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(cut.bedStart)));
         const surface = bedOf(water.position, water.index);
+        const shown = exposedGround(cut);
+        expect(shown.length).toBeLessThan(cut.index.length);
+        const visible = bedOf(cut.pos, Uint32Array.from(shown));
         for (let x = .1; x < 50; x += .39) {
             for (let z = 20.1; z < 30; z += .24) {
                 const b = bottom(x, z), l = land(x, z), w = surface(x, z);
                 expect(b ?? l).not.toBeNull();
+                if (w == null) expect(visible(x, z)).not.toBeNull();
                 if (w != null) {
                     expect(l).toBeNull();
                     expect(w).toBeGreaterThan(99.6);
@@ -37,7 +42,7 @@ describe('a mapped brook', () => {
         expect(water.across.length).toBe(water.position.length / 3);
         expect(under.length).toBeLessThanOrEqual(200);
         expect(under.length).toBeGreaterThan(0);
-        expect(under.every((q) => q.kind === 'sedge')).toBe(true);
+        expect(under.every((q) => q.kind === 'sedge' || q.kind === 'pebble')).toBe(true);
         expect(streams(g, 10, () => false, height)).toBeUndefined();
     });
 
@@ -102,9 +107,17 @@ describe('a mapped brook', () => {
 
     it('ends in a culvert short of the road, without cutting the carriageway', () => {
         const g = grid();
-        const b = streams(g, 10, (x, z) => wet(x, z) && x < 30, height, [{ pts: [[35, 0], [35, 50]], w: 4 }])!;
-        expect(b.culverts).toBe(1);
-        expect(b.cuts.flat().every(([x]) => x < 33)).toBe(true);
+        for (const r of asDrawn([
+            { k: 'primary', l: 2, w: 7, p: [] },
+            { k: 'unclassified', l: 2, w: 6.5, p: [] },
+            { k: 'unclassified', l: 2, w: 6.5, g: 1, p: [] },
+        ])) {
+            const b = streams(g, 10, (x, z) => wet(x, z) && x < 30, height, [{ pts: [[35, 0], [35, 50]], w: r.w }])!;
+            const edge = 35 - r.w / 2;
+            expect(b.culverts).toBe(1);
+            expect(b.cuts.flat().every(([x]) => x < edge - shoulderOf(r))).toBe(true);
+            expect(b.details.pos.every((v, i) => i % 3 !== 0 || v < edge - POST.out)).toBe(true);
+        }
         expect(streams(g, 10, wet, height, [{ pts: [[0, 35], [50, 35]], w: 4 }])!.culverts).toBe(0);
     });
 });

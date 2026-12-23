@@ -4,7 +4,7 @@
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 import type { XZ } from './strip.ts';
 
-export function conform(pos: number[], triangles: number[], bedStart: number, step: number, keep: (x: number, z: number) => boolean) {
+export function conform(pos: number[], triangles: number[], bedStart: number, step: number, keep: (x: number, z: number) => boolean, submerged: (vertex: number) => boolean) {
     // Match by plan position. At a shared grid corner a sloping trapezoid
     // clipped in two different orders can give two different drops. The
     // deeper one wins, including where two channels meet.
@@ -49,7 +49,8 @@ export function conform(pos: number[], triangles: number[], bedStart: number, st
         if (!bins.has(key)) bins.set(key, new Set());
         bins.get(key)!.add(v);
     }
-    const out: number[] = [];
+    const drawn: number[] = [], hidden: number[] = [];
+    let out = drawn;
     const inside = (v: number) => keep(pos[3 * v]!, pos[3 * v + 2]!);
     // Split only the three original sides. Each new diagonal already has
     // both neighbours. Splitting it again can cycle on near-collinear points.
@@ -93,8 +94,12 @@ export function conform(pos: number[], triangles: number[], bedStart: number, st
     }
     let start = 0;
     for (let i = 0; i < triangles.length; i += 3) {
-        if (i === bedStart) start = out.length;
-        add(id(triangles[i]!), id(triangles[i + 1]!), id(triangles[i + 2]!));
+        if (i === bedStart) start = drawn.length;
+        const a = triangles[i]!, b = triangles[i + 1]!, c = triangles[i + 2]!;
+        // Before welding: a vertex shared at a fork may belong to a dry
+        // bank on one side and a submerged bed on the other.
+        out = i >= bedStart && submerged(a) && submerged(b) && submerged(c) ? hidden : drawn;
+        add(id(a), id(b), id(c));
     }
-    return { index: Uint32Array.from(out), bedStart: start };
+    return { index: Uint32Array.from(drawn.concat(hidden)), bedStart: start, drawn: drawn.length };
 }
