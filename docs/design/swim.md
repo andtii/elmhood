@@ -6,7 +6,7 @@ One rule at every water that has a level (`waterAt`): Möckeln, Bökhult, Diö, 
 
 - **Wade.** Walking out it gets slower with the depth, down to half the pace.
 - **Swim.** Where the water reaches the chest (1.15 m) the feet leave the bottom by themselves. W or the stick swims where one looks, Shift or Spring faster, let go and one floats, the head over the water. Nothing to press, nothing to learn.
-- **Dive.** Hoppa (Space, A) ducks under for a second and a half and comes up again by itself.
+- **Dive.** Dyk (Space, A) goes under. Hold to go deeper, steer by looking, stop to hover. Upp (the same button) comes back up.
 - **Jump in.** From a jetty: running it is a header, else a cannonball. A splash, and up again.
 - **Get up.** Swim in until one can stand, or against a jetty: one climbs up on it.
 
@@ -16,13 +16,13 @@ Others see all of it from the player's place and `anim` (`swim`, `swim-float`, `
 
 - Nobody drowns, sinks or gets hurt: one floats by doing nothing, under water one comes up by oneself.
 - Not farther than 70 m from where one can stand: there one stops, and a line says to turn towards land.
-- **Cold water** (under 12 °C by the date, mid-October to early May): "Brr!", a cold face, and after 12 seconds the figure swims ashore by itself, the shortest way.
+- **Cold water** (under 12 °C by the date, mid-October to early May): "Brr!", a cold face, and after 12 seconds the figure swims ashore by itself, the shortest way. Borrow the water skiing wetsuit at a bathing place first to stay in longer.
 - What is in the hands is let go. No bicycle, board or pulka goes in; those stop at the edge as before.
 - While a game is played (kurragömma, disc golf) the deep water is closed as before: the games' rules don't know of it.
 
 ## What it costs
 
-Nothing while nobody swims: the player asks for the water's level where they stand, as it already did for the edge. The rings and drops are two draw calls, there only while somebody near is in the water.
+Nothing while nobody swims: the player asks for the water's level where they stand, as it already did for the edge. Rings, drops and bubbles each take one draw call when visible. Light shafts take one more only below water, using the existing lights and scene fog.
 
 ## Pools
 
@@ -65,7 +65,7 @@ A stick starts a pull immediately. Letting go leaves a short glide and turning b
            look and swim up or down
 ```
 
-Tap to dive beneath the surface. Keep holding to go deeper. After release, steer with the stick and look up or down to climb or descend. Stop to hover. Tap again for the surface. A 28 second breath gives plenty of time, then the swimmer rises gently, even with the button held. Air returns at the surface. A jump with no dive input always comes back up. Cold still brings you home after 12 seconds. Proposal for winter, pending agreement: offer the existing water skiing wetsuit at bathing places to opt into a longer swim. Keep the normal rule for falling in.
+Tap to dive beneath the surface. Keep holding to go deeper. After release, steer with the stick and look up or down to climb or descend. Stop to hover. Tap again for the surface. A 28 second breath gives plenty of time, then the swimmer rises gently, even with the button held. Air returns at the surface. A jump with no dive input always comes back up. Cold still brings you home after 12 seconds. Press Ta på våtdräkt before entering to borrow the existing skiing wetsuit. Leave the bathing place on land to return it. The suit is local. The server only passes on armour costumes.
 
 ### 3 · Follow the light back
 
@@ -81,6 +81,6 @@ Tap to dive beneath the surface. Keep holding to go deeper. After release, steer
 
 Leave the existing shelf and 40 m profile alone. Extend the bed smoothly out to 6 m, still within reach of land. This is invented bathymetry. Keep wave shelter capped separately. Both light ground and town meshes use lakeDepth. Check the boat route, piles, ice and nearest standing point against the new bed. Narrow waters keep their shallows.
 
-Once below, use scene fog and light, a handful of shafts, rising bubbles, muffled sound and the underside of the shared surface. Short olive visibility in the lake and clear blue in the hall. Only build a small patch near a diver. Draw sand, stones, drowned branches, reeds, stems and shy perch and pike there. No fish in the pool. Release the patch on surfacing. A possible search at each jetty is to spot a striped stone, a lost paddle and a sunken toy boat, with no prize or time pressure.
+Once below, use scene fog and light, a handful of shafts, rising bubbles, muffled sound and the underside of the shared surface. Short olive visibility in the lake and clear blue in the hall. Only build a small patch near a diver. Draw sand, stones, drowned branches, reeds, stems and shy perch and pike there. No fish in the pool. Release the patch on surfacing. The planned search at each jetty is to spot a striped stone, a lost paddle and a sunken toy boat, with no prize or time pressure.
 
-The separate wave limit is agreed with the water session. The boat follows its sampled route at lake level. Ice safety and the 70 m limit look for shallow ground (WADE = 0.9 m), so changing only water already 2.5 m deep should leave both intact. Jetties measure posts down to the actual ground. Haganäs uses its own measured-in-room bottom and keeps the same hall contract.
+The separate wave limit is agreed with the water session. The boat follows its sampled route at lake level. Ice safety and the 70 m limit look for shallow ground (WADE = 0.9 m), so changing only water already 2.5 m deep should leave both intact. Jetties measure posts down to the actual ground. Haganäs uses its own modelled pool bottom and keeps the same hall contract.

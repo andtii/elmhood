@@ -4,6 +4,7 @@
 // when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
 import { component, effect } from 'sigx';
 import { TOUCH } from '../device.ts';
+import { swimUi } from '../swim/state.ts';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
 import { toggleMic, voiceHud } from '../voice/mic.ts';
@@ -122,7 +123,9 @@ export const TouchControls = component((ctx) => {
                 ? <button class="tbtn tb-alt" aria-label="Ner" {...hold('down')}><Icon name="down" size={22} /></button>
                 : <button class="tbtn tb-alt" aria-label="Hälsa" {...tap(() => toggleWheel())}><Icon name="smile" size={22} /></button>}
             <button class={hud.running ? 'tbtn tb-run on' : 'tbtn tb-run'} aria-label="Spring" {...tap(() => { touch.run = !touch.run; hud.running = touch.run; })}><Icon name="run" size={22} /></button>
-            <button class="tbtn tb-jump" aria-label={hud.flying ? 'Upp' : bikeUi.riding ? 'Bromsa' : 'Hoppa'} {...hold('jump')}>{hud.flying ? <Icon name="up" size={26} /> : bikeUi.riding ? 'Broms' : 'Hoppa'}</button>
+            <button class="tbtn tb-jump" aria-label={hud.flying ? 'Upp' : bikeUi.riding ? 'Bromsa' : jumpLabel()} {...hold('jump')}>{hud.flying ? <Icon name="up" size={26} /> : bikeUi.riding ? 'Broms' : jumpLabel()}</button>
         </div>
     );
 });
+
+const jumpLabel = () => swimUi.swimming ? swimUi.down ? 'Upp' : 'Dyk' : 'Hoppa';

@@ -89,9 +89,10 @@ describe('the player in it', () => {
     it('dives to the bottom of the deep end and not through it', () => {
         const { p, s, run, low } = hall(9, 1, -0.5);
         run(2); expect(s.on).toBe(true);
-        run(4, 0, 0, true);
+        run(2, 0, 0, true);
         expect(low()).toBeLessThan(poolLevel(pool) - 2);
         expect(low()).toBeGreaterThan(poolLevel(pool) - 3.25);
+        run(3, 0, 0, true);
         expect(p.curr.y).toBeCloseTo(poolLevel(pool) - FLOAT, 1);
     });
     it('goes up the steps to the springboard, is thrown higher from its tip than from the floor, and goes in head first', () => {

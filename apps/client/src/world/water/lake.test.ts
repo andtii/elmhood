@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BANK, DEEP, FREEBOARD, lakeDepth, SHALLOW, SHELF, shoreDistance, shoreGround, waterQuads } from './lake.ts';
+import { BANK, BASIN, DEEP, DEEP_AT, FREEBOARD, lakeDepth, SHALLOW, SHELF, shoreDistance, shoreGround, waterQuads } from './lake.ts';
 
 describe('lakes', () => {
     it('the water deepens from the shore, smoothly', () => {
         expect(lakeDepth(0)).toBe(0);
         expect(lakeDepth(SHELF)).toBeCloseTo(SHALLOW, 6);
-        expect(lakeDepth(1000)).toBeCloseTo(DEEP, 6);
+        expect(lakeDepth(DEEP_AT)).toBeCloseTo(DEEP, 6);
+        expect(lakeDepth(65)).toBe(BASIN);
+        expect(lakeDepth(1000)).toBe(BASIN);
         for (let d = 0; d < 60; d += 0.5) expect(lakeDepth(d + 0.5)).toBeGreaterThanOrEqual(lakeDepth(d));
     });
     it('the bank eases down to the water, the bottom goes down under it, with no step at the shore', () => {
