@@ -1,5 +1,6 @@
 // Pure helpers for halls: inside a room, aiming at a board, picking a note, door opening.
 import type { Hall, HallBoard, HallDoor, Pane, V3 } from './types.ts';
+import type { Lamp } from '../sky/lamps.ts';
 import { inPool, poolLevel } from '../swim/pool.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
@@ -205,3 +206,20 @@ export function outsideDoor(h: Hall, d: HallDoor, dist = 5): { x: number; z: num
     // face the door: the player looks along (-sin yaw, -cos yaw)
     return { x, z, yaw: Math.atan2(px * s, pz * s) };
 }
+
+/** A hall's ceiling lights, for the town's map of lamps (sky/lamps.ts): one in the middle of a room, and in a large one
+ *  (a sports hall, a rink) rows of them, at most 10 m apart, so its corners aren't left in the
+ *  dark, and hardly any of it falls outside. One in a cellar (`buried`) however large: the map is seen from above, and the ground over it is no part of it. */
+export function hallLamps(h: Hall, buried = false): Lamp[] {
+    const b = floorBox(h), y = h.ceilingY + 0.5;
+    if (buried || Math.max(b.hu, b.hv) * 2 < LARGE) return [{ x: b.x, z: b.z, y, r: 9, k: 1.2 }];
+    // (well over the ceiling, or a low lamp by the door outside takes the light from the top of the wall there)
+    const nu = Math.ceil(b.hu / 5), nv = Math.ceil(b.hv / 5), out: Lamp[] = [];
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        const u = (2 * (i + 0.5) / nu - 1) * b.hu, v = (2 * (j + 0.5) / nv - 1) * b.hv;
+        out.push({ x: b.x + u * b.dx - v * b.dz, z: b.z + u * b.dz + v * b.dx, y: y + 2, r: 13, k: 0.7, within: h.floor });
+    }
+    return out;
+}
+/** From this length (m) one lamp doesn't reach a hall's ends. */
+const LARGE = 24;

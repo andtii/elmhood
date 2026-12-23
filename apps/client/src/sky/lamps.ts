@@ -5,10 +5,11 @@
 // Anyone can add a lamp: `addLamps(key, list)` when it appears, `removeLamps(key)` when it goes
 // (a tile's street lamps, a hall's ceiling light, a shop front).
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DataUtils, Float32BufferAttribute, Points, PointsMaterial } from 'three';
+import { outsideDist } from '../../../../packages/protocol/src/segment.ts';
 import { LAMP_SPAN, LAMP_TEXELS, LAMP_Y0, lampMap, lampTexture } from './worldShading.ts';
 
 /** A lamp: where its light comes from (world), how far it reaches along the ground (m), how bright (1: a street lamp). */
-export type Lamp = { x: number; y: number; z: number; r: number; k: number; /** a small one by a door: its glow is drawn with the others' (doorHalos) */ small?: boolean };
+export type Lamp = { x: number; y: number; z: number; r: number; k: number; /** a small one by a door: its glow is drawn with the others' (doorHalos) */ small?: boolean; /** a room's: its light ends just outside this outline (world x, z) */ within?: readonly (readonly [number, number])[] };
 
 /** The lamps by doors, from x, y, z of each: a soft light on the steps and the wall. */
 export const lampsAt = (at: ArrayLike<number>): Lamp[] => Array.from({ length: at.length / 3 }, (_, i) => ({ x: at[3 * i]!, y: at[3 * i + 1]!, z: at[3 * i + 2]!, r: 6, k: 0.8, small: true }));
@@ -76,7 +77,9 @@ export function splat(lamps: Iterable<Lamp>, x0: number, z0: number, out: Float3
         const j0 = Math.max(0, Math.ceil((l.z - l.r - z0) / m - 0.5)), j1 = Math.min(n - 1, Math.floor((l.z + l.r - z0) / m - 0.5));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             const dx = l.x - (x0 + (i + 0.5) * m), dz = l.z - (z0 + (j + 0.5) * m);
-            const v = l.k * lampFalloff(Math.hypot(dx, dz), l.r);
+            let v = l.k * lampFalloff(Math.hypot(dx, dz), l.r);
+            // (over two texels, or its walls are striped)
+            if (v > 0 && l.within) v *= Math.max(0, 1 - outsideDist(l.within, l.x - dx, l.z - dz) / (2 * m));
             if (v <= 0) continue;
             const o = (j * n + i) * 4;
             out[o] += v; out[o + 1] += v * (l.y - LAMP_Y0); out[o + 2] += v * dx; out[o + 3] += v * dz;

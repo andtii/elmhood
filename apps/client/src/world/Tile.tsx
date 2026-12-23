@@ -16,6 +16,7 @@ import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { removeSlots, tileSlotsCame } from '../bikes/store.ts';
 import { tileBins } from '../places/routine.ts';
 import { hallsOf } from '../hall/found.ts';
+import { hallLamps } from '../hall/geom.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
 import { topAtOf } from './ground/topAt.ts';
@@ -46,11 +47,8 @@ export const Tile = component<Props>((ctx) => {
     let shown = objs;
     const generated = new Group();
     generated.add(objs.root);
-    // a hall's ceiling light
-    addLamps(`halls ${t.id}`, hallsOf(t).map((h) => ({
-        x: h.floor.reduce((s, p) => s + p[0], 0) / h.floor.length, z: h.floor.reduce((s, p) => s + p[1], 0) / h.floor.length,
-        y: h.ceilingY + 0.5, r: 9, k: 1.2,
-    })));
+    // the halls' ceiling lights
+    addLamps(`halls ${t.id}`, hallsOf(t).flatMap((h) => hallLamps(h, h.ceilingY < heightAt(h.floor[0]![0], h.floor[0]![1]) + 1.5)));
     addLamps(`platforms ${t.id}`, t.areas.filter((a) => a.kind === 'platform' && a.top?.length).flatMap((a) => platformLamps(a.ring, a.top![0])));
 
     const R = rapier.rapier!, world = rapier.world!;
