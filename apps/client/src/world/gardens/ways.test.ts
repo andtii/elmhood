@@ -72,6 +72,11 @@ describe('a way out of a garden', () => {
         expect(own.some((s) => s.open)).toBe(false);
         expect(ends(own)![1]).toBeLessThan(100);
     });
+    it('comes back into its own tile from a door just past the edge, not from one far out', () => {
+        const from = (a: number, b: number) => way({ roads: [street(80)] }, { ...path, a: [50, a], b: [50, b] }) as Strip[];
+        expect(from(102.5, 101)).toEqual([{ ...path, a: [50, 102.5], b: [50, expect.closeTo(82.6, 0)] }]);
+        expect(from(110, 108)[0]!.open).toBe(true);
+    });
     it('a wide drive goes by a lamp on its one side, a narrow one ends', () => {
         const props = [{ id: 'l', kind: 'lamp', p: [50.2, 66] as XZ, a: 0 }], out = (w: number) => {
             const g = { id: 'w', plot: box(30, 40, 70, 60), fences: [], things: [], strips: [{ ...path, kind: 'drive', w }] } as Garden;
