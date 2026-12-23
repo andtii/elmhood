@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { carModel } from './cars/all.ts';
 import { CARS, type CarType } from './models.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { PIECE, hasWindows, lampOf, onPlatformAt, pieces, platformsIn } from './glow.ts';
+import { PIECE } from '../sky/headlights.ts';
+import { hasWindows, lampOf, onPlatformAt, pieces, platformsIn } from './glow.ts';
 
 describe('the light from a train\'s windows', () => {
     it('lies along the car, within its ends, evenly on both sides of its middle', () => {

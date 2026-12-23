@@ -53,8 +53,20 @@ const lightOnGround = (map: CanvasTexture, [factor, units]: readonly [number, nu
 export function beamMaterial(): MeshBasicMaterial {
     return mat ??= lightOnGround(beamTexture(), [-3, -12]);
 }
-/** The same for the light from windows (trains/glow.ts); drawn less far forward, or what lies beyond a train shows on its lower edge. */
+/** The same for the light from windows (trains/glow.ts, buses/glow.ts); drawn less far forward, or what lies beyond a train shows on its lower edge. */
 export const windowLight = (): MeshBasicMaterial => (windows ??= lightOnGround(windowTexture(), [-1, -3]));
+
+/** A patch of the light from windows is so long and reaches so far out (m). */
+export const PIECE = 6.4, REACH = 3.4;
+/** One, lying on y = 0 along x, its near edge at z = 0. */
+export function windowPatch(): BufferGeometry {
+    const g = new BufferGeometry(), h = PIECE / 2;
+    g.setAttribute('position', new Float32BufferAttribute([-h, 0, 0, h, 0, 0, h, 0, REACH, -h, 0, REACH], 3));
+    g.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setAttribute('normal', new Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    g.setIndex([0, 2, 1, 0, 3, 2]);
+    return g;
+}
 
 /** The patch on the road in front of a vehicle whose nose is at z = -nose: 12 m long, widening. */
 export function beamGeometry(nose: number): BufferGeometry {
