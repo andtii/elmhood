@@ -114,7 +114,7 @@ const NO_MEADOW = typeof location !== 'undefined' && new URLSearchParams(locatio
 export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask && !NO_MEADOW ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
 
 /** A bush in full is drawn no farther off than this (m), its flowers a little less far. */
-const BUSH_NEAR = TOUCH ? 32 : 55;
+const BUSH_NEAR = LITE ? 32 : 55;
 /** The bushes of a tile's gardens (bush.ts), of the crowns' materials: in full near the camera, else as a few solid lumps. */
 export function buildBushes(t: GenTile, list: readonly BushAt[]): Trees | null {
     if (!list.length) return null;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ChunkInfo } from './prefetch.ts';
-import { grown, startFiles, type StartSize } from './startSize.ts';
+import { grown, startFiles, type StartSize, weighed } from './startSize.ts';
 
 const chunks: ChunkInfo[] = [
     { fileName: 'index.js', facadeModuleId: '/src/main.tsx', imports: ['sigx.js'], css: ['index.css'] },
@@ -36,6 +36,11 @@ test('a tenth more passes, over that says which, by how much and what to do', ()
     const [line, ...more] = grown({ title: 300, game: 2201 }, was, largest);
     assert.equal(more.length, 0);
     assert.match(line!, /^2201 kB are fetched after it, before one can stand.* 2000 of .*rapier\.wasm 1100/);
+});
+
+test('every build says both numbers and how much there is room for', () => {
+    assert.equal(weighed({ title: 294, game: 2068 }, { title: 286, game: 2068 }),
+        'fetched before the title shows: 294 kB of at most 314 (286 written down); then before one stands: 2068 kB of at most 2274 (2068 written down)');
 });
 
 test('what is written down is two sizes', () => {

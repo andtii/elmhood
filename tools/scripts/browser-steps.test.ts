@@ -90,7 +90,7 @@ test('CI runs every step in one job (every cabinet too), and every part', () => 
 
 test('a file of a game that others use too is in SHARED', () => {
     // where a game is put into the page, and the check's hooks: the steps go through both
-    const mounts = [`${SRC}Game.tsx`, `${SRC}probe.ts`];
+    const mounts = [`${SRC}Game.tsx`, `${SRC}Rest.tsx`, `${SRC}probe.ts`];
     const used = new Set<string>();
     for (const dir of ['arcade', 'court', 'discgolf', 'pool'].map((d) => `${SRC}${d}/`)) {
         assert.ok(RULES.some((r) => r.files.test(`${dir}x.ts`)), `${dir} has a line`);
