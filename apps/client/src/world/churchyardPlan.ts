@@ -14,9 +14,12 @@ export type ChurchyardPlan = {
     hedges?: readonly { pts: readonly XZ[]; w?: number; h?: number }[];
     /** x, z, how high it is, how far out its crown goes, what it is */
     trees?: readonly (readonly [x: number, z: number, high: number, crown: number, sp: Species])[];
-    lamps?: readonly XZ[];
+    /** x, z; a third word for one that isn't as the rest of them */
+    lamps?: readonly (readonly [x: number, z: number, kind?: 'ball' | 'lantern'])[];
     /** what the lamps are: a ball of glass or a lantern, on a post of a colour */
     lamp?: { ball?: boolean; post?: string };
+    /** flagpoles, without a flag */
+    poles?: readonly XZ[];
     /** x, z and the way the bench runs */
     benches?: readonly (readonly [number, number, number])[];
 };

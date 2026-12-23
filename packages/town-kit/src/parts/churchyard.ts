@@ -13,11 +13,17 @@ const GLOBE = new Color('#efece0');
 const GRANITE = ['#8f9090', '#a5a49f', '#77797b', '#8d6f68', '#3c3e41', '#b1aea6'].map((c) => new Color(c)), PLANTS = new Color('#4d6b3a'), BRONZE = new Color('#5a5b3e');
 const HEATHER = ['#8a4f78', '#e8e4de', '#b1586f'].map((c) => new Color(c));
 
-/** One stone's face in a wall's side, its corners a little askew, standing out of the wall behind it. */
-function fieldstone(b: Yard, f: LocalFrame, u0: number, u1: number, y0: number, y1: number, side: number, w: (y: number) => number, k: number) {
-    const j = (n: number) => (placeChance(f.cx + u0 * 7, f.cz + y0 * 5 + side, n + k) - 0.5) * 0.07, c = FIELD[Math.floor(placeChance(f.cx + u0 * 3, f.cz + y0, k + side) * FIELD.length)]!, out = 0.03 + Math.abs(j(9));
+/** How far off level a wall's course `r` lies `s` metres along: up and down by up to `d`, a stone's length at a time. */
+function uneven(s: number, r: number, d: number): number {
+    const i = Math.floor(s / 0.7), t = s / 0.7 - i, a = placeChance(i, r * 31 + 7), b = placeChance(i + 1, r * 31 + 7);
+    return (a + (b - a) * t - 0.5) * 2 * d;
+}
+
+/** One stone's face in a wall's side, course `r` between two uneven lines, its corners a little askew, standing out of the wall behind it. */
+function fieldstone(b: Yard, f: LocalFrame, u0: number, u1: number, y0: (u: number) => number, y1: (u: number) => number, side: number, w: (y: number) => number, r: number) {
+    const k = r * 9, j = (n: number) => (placeChance(f.cx + u0 * 7, f.cz + r * 5 + side, n + k) - 0.5) * 0.08, c = FIELD[Math.floor(placeChance(f.cx + u0 * 3, f.cz + r, k + side) * FIELD.length)]!, out = 0.03 + Math.abs(j(9));
     const at = (u: number, y: number): V3 => f.P(u, side * (w(y) + out), y), g = 0.008;
-    b.m.quad(at(u0 + g, y0 + g + j(1) / 2), at(u1 - g, y0 + g + j(2) / 2), at(u1 - g - Math.abs(j(3)), y1 - g + j(4) / 2), at(u0 + g + Math.abs(j(5)), y1 - g + j(6) / 2), c, f.N(j(7) * 3, side, 0.2 + j(8) * 3));
+    b.m.quad(at(u0 + g, y0(u0) + g + j(1) / 2), at(u1 - g, y0(u1) + g + j(2) / 2), at(u1 - g - Math.abs(j(3)), y1(u1) - g + j(4) / 2), at(u0 + g + Math.abs(j(5)), y1(u0) - g + j(6) / 2), c, f.N(j(7) * 3, side, 0.2 + j(8) * 3));
 }
 
 /** A dry-stone wall of fieldstones along world points, `h` high and `w` thick, a little narrower at its top. Leave its gates out: a wall for each stretch between them. */
@@ -29,20 +35,26 @@ export function stoneWall(b: Yard, pts: readonly UV[], h = 0.9, w = 0.7) {
             // it follows the ground: its foot goes as deep as the ground falls along the piece
             const low = Math.min(b.y(...at(-s)), b.y(...at(s))) - f.base - 0.15;
             const half = (y: number) => (w / 2) * (1 - 0.14 * Math.max(0, y) / h), rows = Math.max(2, Math.round(h / 0.36)), top = half(h);
+            // no course lies level, the uppermost least of all: the stones came as they were
+            const along = x * Math.cos(angle) + z * Math.sin(angle), line = (r: number) => (u: number) => (r ? (h * r) / rows + uneven(along + u, r === rows ? 0 : r, r === rows ? 0.09 : 0.07) : low);
             // the dark joints, then the stones before them, a course at a time, and the ones that lie across the top
-            for (const v of [-1, 1]) b.m.quad(f.P(-s, v * half(low), low), f.P(s, v * half(low), low), f.P(s, v * top, h - 0.04), f.P(-s, v * top, h - 0.04), JOINT, f.N(0, v, 0.1));
+            for (const v of [-1, 1]) b.m.quad(f.P(-s, v * half(low), low), f.P(s, v * half(low), low), f.P(s, v * top, h - 0.1), f.P(-s, v * top, h - 0.1), JOINT, f.N(0, v, 0.1));
             b.m.quad(f.P(-s, -top, h - 0.1), f.P(s, -top, h - 0.1), f.P(s, top, h - 0.1), f.P(-s, top, h - 0.1), JOINT, [0, 1, 0]);
             for (const v of [-1, 1]) for (let r = 0; r < rows; r++) for (let u = -s; u < s - 0.05;) {
                 const l = 0.3 + 0.5 * placeChance(x + u, z + v, r), e = u + l > s - 0.25 ? s : u + l;
-                fieldstone(b, f, u, e, r ? (h * r) / rows : low, (h * (r + 1)) / rows, v, half, r * 9);
+                fieldstone(b, f, u, e, line(r), line(r + 1), v, half, r);
                 u = e;
             }
             for (let u = -s; u < s - 0.05;) {
-                const l = 0.4 + 0.6 * placeChance(x + u, z, 77), e = u + l > s - 0.3 ? s : u + l, q = (n: number) => h - 0.04 + (placeChance(x + u, z, 80 + n) - 0.5) * 0.05;
+                const l = 0.4 + 0.6 * placeChance(x + u, z, 77), e = u + l > s - 0.3 ? s : u + l, q = (n: number) => line(rows)(n === 1 || n === 4 ? u : e) - 0.02 + (placeChance(x + u, z, 80 + n) - 0.5) * 0.03;
                 b.m.quad(f.P(u, -top - 0.04, q(1)), f.P(e, -top - 0.04, q(2)), f.P(e, top + 0.04, q(3)), f.P(u, top + 0.04, q(4)), FIELD[Math.floor(placeChance(x + u, z, 90) * FIELD.length)]!, [0, 1, 0]);
                 u = e;
             }
-            for (const e of [-1, 1]) if ((e < 0 && !i && !k) || (e > 0 && i === n - 1 && k + 2 === pts.length)) b.m.quad(f.P(e * s, -w / 2, low), f.P(e * s, w / 2, low), f.P(e * s, top, h), f.P(e * s, -top, h), FIELD[0]!, f.N(e, 0, 0));
+            // its open ends, a stone to a course
+            for (const e of [-1, 1]) if ((e < 0 && !i && !k) || (e > 0 && i === n - 1 && k + 2 === pts.length)) for (let r = 0; r < rows; r++) {
+                const y0 = line(r)(e * s), y1 = line(r + 1)(e * s) - 0.015, u = e * (s + 0.03 * placeChance(x, z, r + 40)), a = half(y0) + 0.05, c = half(y1) + 0.03;
+                b.m.quad(f.P(u, -a, y0), f.P(u, a, y0), f.P(u, c, y1), f.P(u, -c, y1), FIELD[Math.floor(placeChance(x + e, z, r + 50) * FIELD.length)]!, f.N(e, 0, 0.1));
+            }
             frameBox(b.solid, f, -s, s, -w / 2, w / 2, low - 0.6, h, POST);
             function at(u: number): UV { return [x + Math.cos(angle) * u, z + Math.sin(angle) * u]; }
         }
