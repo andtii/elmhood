@@ -1,8 +1,12 @@
-// A place to stand at a bus stop between the towns: out there a stop is a pole on the verge beside a road with no
-// pavement, so it gets what country stops have, a low kerbed strip of asphalt along the road's edge, from behind the
+// A place to stand at a bus stop between the towns, and at those in the region's villages where the road has no
+// pavement (`stopsIn`, `room`): there a stop is a pole on the verge, so it gets what country stops have, a low kerbed strip of asphalt along the road's edge, from behind the
 // bus's rear door to a little ahead of the pole, with a ramp down to the verge at each end. Pure, no three (tested);
 // drawn and made solid by StopPlaces.tsx.
 import { pointAt, project, type Line, type Prepared } from '@elmhood/buses';
+import { inRing, lineDist, onBuiltUp, outsideDist, streetEdges } from '@elmhood/protocol';
+import type { GenTile } from '@elmhood/town-kit';
+import { DRIVE, builtUpIn } from '../world/ground/carriageway.ts';
+import { ownPole } from './ownPole.ts';
 
 /** Across, from the middle of the bus's way (m): the kerb at the carriageway's edge, and the verge side. The pole
  *  stands between them (tools/scripts/busline.ts `polesOutThere`), and so does whoever gets off (board.ts alightSpot). */
@@ -39,6 +43,46 @@ export function stopsOut(p: Prepared): StopOut[] {
     }
     return out;
 }
+
+/** The stops in the plan's town, each with the way its buses take past it: which of them have room for a strip the tile says (`room`). */
+export function stopsIn(p: Prepared): StopOut[] {
+    const out: StopOut[] = [], seen = new Set<string>();
+    p.tt.stops.forEach((s, i) => {
+        if (p.away.has(i) || p.between.has(i)) return;
+        const at = ownPole(p, i);
+        if (!at) return;
+        // (the map's sign may be on the road's other side, for the buses both ways: then no strip by it)
+        const l = p.lines[at.line]!, [x, z] = s.pole.length === 3 ? [s.pole[0]!, s.pole[1]!] : [at.x, at.z], o = { x: 0, z: 0, dx: 0, dz: -1 };
+        pointAt(l, project(l, x, z).s, o);
+        const side = (x - o.x) * -o.dz + (z - o.z) * o.dx, key = `${x.toFixed(0)},${z.toFixed(0)}`;
+        if (side < INNER + 0.3 || side > OUTER - 0.3 || seen.has(key)) return;
+        seen.add(key);
+        out.push({ key: `bus-stop-${s.id}`, x, z, line: l, behind: BEHIND });
+    });
+    return out;
+}
+
+/** A path this near the pole (m) is where one stands already; and so far from a strip's edge nothing else may be. */
+const PATH_NEAR = 3.5, CLEAR = 0.3;
+const FOOT = new Set(['footway', 'cycleway', 'path', 'pedestrian', 'steps']);
+/** Is there no pavement at a stop, and room for the strip `p` beside the road? On the tile `t` it is on: off every other road, path and yard, out of houses, fences and trees. */
+export function room(s: Pick<StopOut, 'x' | 'z'>, p: readonly Section[], t: Pick<GenTile, 'roads' | 'areas' | 'buildings' | 'trees' | 'barriers'>): boolean {
+    const roads = t.roads.filter((r) => !r.tunnel && r.pts.length > 1), past = (r: (typeof roads)[0], x: number, z: number) => lineDist(r.pts, x, z) - r.width / 2;
+    if (roads.some((r) => FOOT.has(r.kind) && past(r, s.x, s.z) < PATH_NEAR)) return false;
+    const by = roads.filter((r) => DRIVE.has(r.kind)).map((r) => ({ r, d: past(r, s.x, s.z) })).sort((a, b) => a.d - b.d)[0];
+    if (!by || by.d < 0 || by.d > 2 || streetEdges(by.r, onBuiltUp(by.r.pts, builtUpIn(t))).pave) return false;
+    for (const c of p) for (const u of [0.1, 0.4, 0.7, 1]) {
+        const x = c.in[0] + (c.out[0] - c.in[0]) * u, z = c.in[1] + (c.out[1] - c.in[1]) * u;
+        if (roads.some((r) => past(r, x, z) < (u < 0.2 ? -0.25 : 0))) return false;
+        if (t.areas.some((a) => HARD.has(a.kind) && inRing(a.ring, x, z))) return false;
+        if (t.buildings.some((b) => outsideDist(b.footprint, x, z) < 1)) return false;
+        if (t.barriers?.some((b) => lineDist(b.pts, x, z) < CLEAR)) return false;
+        if (t.trees.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.6)) return false;
+    }
+    return true;
+}
+/** Land that is paved, or water: one stands there already, or can't. */
+const HARD = new Set(['paved', 'parking', 'platform', 'bus_station', 'water', 'pitch']);
 
 /** A line across the strip: its kerb side and its verge side, their heights, and where along the road (m from the pole). */
 export type Section = { a: number; in: [number, number]; out: [number, number]; yIn: number; yOut: number };
