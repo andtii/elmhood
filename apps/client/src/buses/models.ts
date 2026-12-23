@@ -267,7 +267,9 @@ function build(s: Spec): BusModel {
     b.into = 'near';
     // the engine's grille and the plate at the back; plate in front, wipers
     const zr = r + 0.045;
-    for (let k = 0; k < 4; k++) b.quad([-0.55, s.floor + 0.42 + k * 0.09, zr], [0.55, s.floor + 0.42 + k * 0.09, zr], [0.55, s.floor + 0.47 + k * 0.09, zr], [-0.55, s.floor + 0.47 + k * 0.09, zr], GLOSS, [0, 0, 1]);
+    // (as far apart as there is room for under the hatch's upper seam)
+    const slat = Math.min(0.09, (s.winLo - 0.03 - 0.1 - (s.floor + 0.47)) / 3);
+    for (let k = 0; k < 4; k++) { const y = s.floor + 0.42 + k * slat; b.quad([-0.55, y, zr], [0.55, y, zr], [0.55, y + slat * 0.55, zr], [-0.55, y + slat * 0.55, zr], GLOSS, [0, 0, 1]); }
     b.quad([-1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.34, zr - 0.006], [-1.2, s.floor + 0.34, zr - 0.006], RUBBER, [0, 0, 1]);
     b.seam([-0.72, s.winLo - 0.03, zr], [0.72, s.winLo - 0.03, zr], 0.012, [0, 0, 1]);
     for (const x of [-0.72, 0.72]) b.seam([x, s.floor + 0.34, zr - 0.01], [x, s.winLo - 0.03, zr - 0.01], 0.012, [0, 0, 1]);
@@ -305,6 +307,9 @@ function build(s: Spec): BusModel {
     };
 }
 
+/** The part of the signs' picture the line's number has to itself: all that is on the sign at the back. */
+export const LINE_SHARE = 0.27;
+
 /** The signs' planes: the whole picture in front and on the side, its left end (the line) at the back. */
 function signGeometry(s: Spec, sign: { w: number; h: number }): BufferGeometry {
     const f = -s.len / 2, r = s.len / 2, hx = s.width / 2, pos: number[] = [], uv: number[] = [], index: number[] = [];
@@ -318,7 +323,7 @@ function signGeometry(s: Spec, sign: { w: number; h: number }): BufferGeometry {
     };
     plane([0, (s.winHi + s.height - 0.2) / 2 + 0.04, f - 0.105], [-1, 0, 0], sign.w, sign.h, 1);
     plane([hx + 0.004, s.winHi - 0.16, s.doors[0]![1] + 0.95], [0, 0, -1], 1.3, 0.2, 1);
-    plane([0.75, s.winHi - 0.16, r + 0.045], [1, 0, 0], 0.42, 0.24, 0.27);
+    plane([0.75, s.winHi - 0.16, r + 0.045], [1, 0, 0], 0.42, 0.24, LINE_SHARE);
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
