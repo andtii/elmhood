@@ -108,8 +108,8 @@ describe('mid blocks', () => {
         expect(midSolids(b, { stride: 1 }).index.length).toBe(0);
         b.forest[0] = 255;   // the north-west cell
         const ts = tris(midSolids(b, { stride: 1 }));
-        // its top, its four sides, and tree tops over each side's edge
-        expect(ts.length).toBe(2 + 4 * 2 + 4 * 4);
+        // its top with two crowns on it, its four sides, and tree tops over each side's edge
+        expect(ts.length).toBe(2 + 2 * 3 + 4 * 2 + 4 * 4);
         expect(ts.filter((t) => Math.abs(t.n[1]!) > 1e-4).every((t) => t.n[1]! > 0)).toBe(true);
         for (const t of ts.filter((t) => Math.abs(t.n[1]!) <= 1e-4)) expect(t.n[0]! * (t.c[0]! - 12.5) + t.n[2]! * (t.c[2]! - 12.5)).toBeGreaterThan(0);
     });
