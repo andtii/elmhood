@@ -134,11 +134,13 @@ const TERRAIN_FRAG = /* glsl */`
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
     float green = smoothstep(0.3, 0.55, (mx - mn) / max(mx, 1e-4));
     vec4 d1 = texture2D(uDetail, vWxz * ${(1 / DETAIL_PERIOD).toFixed(4)});
-    vec4 d2 = texture2D(uDetail, vWxz * 0.0613 + vec2(0.37, 0.71));
+    vec4 d2 = texture2D(uDetail, vWxz * 0.0613 + vec2(0.37, 0.71), 4.0); // (clumps and mottling: no blades four times as long)
     vec4 mc = texture2D(uMacro, vWxz * 0.013);
-    float grass = d1.a * 0.6 + d2.a * 0.4;
+    float grass = d1.a * 0.65 + d2.a * 1.05 - 0.35; // (the clumps' mottling more than doubled: a lawn far off is not one even green)
     float hard = d1.r * 0.6 + d2.r * 0.4;
     diffuseColor.rgb *= mix(hard, grass, green) * 2.0 * (0.84 + 0.32 * mc.r);
+    // the tips are yellower than what is down between the blades
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 0.94), vec3(1.14, 1.0, 0.86), smoothstep(0.3, 0.7, grass)), green);
     // patches of drier / lusher grass
     // in winter the grass is dull and straw-coloured
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -214,6 +216,6 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
             .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}${shore ? SHORE_FRAG : ''}`);
         if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShore;\nvarying float vWy;');
     };
-    m.customProgramCacheKey = () => `elmhood-ground-terrain-4${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-5${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
 }
