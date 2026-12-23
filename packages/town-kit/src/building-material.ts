@@ -444,25 +444,44 @@ float fRough = -1.0;
           vec3 frCol = fStyle == 1.0 || fStyle == 8.0 ? trim : fStyle == 2.0 || fStyle == 6.0 || fStyle == 3.0 ? vec3(0.04) : wall * 0.7;
           float inFr = clamp((fr - d) / px + 0.5, 0.0, 1.0);
           float inDoor = clamp(-d / px + 0.5, 0.0, 1.0);
+          // the leaf stands in the wall as the windows do, and is seen past the edge of its opening
+          vec2 at = vec2(bx, v);
+          float jamb = 0.0, shaded = 0.0, deep = fDeep;
+          if (deep > 0.0 && d < px) {
+            at -= fSee * deep;
+            jamb = clamp(fSdf(at, vec3(dwh, dy, dtop), dArch) / px + 0.5, 0.0, 1.0) * inDoor;
+            shaded = fSunny * clamp(fSdf(at + fRay * deep, vec3(dwh, dy, dtop), dArch) / (px + 0.008) + 0.5, 0.0, 1.0);
+          }
+          fDeep = deep > 0.0 ? 0.018 : 0.0; // (its own pane is only as deep as the leaf's frame)
+          vec2 leafLean = vec2(0.0);
           vec3 dcol = dCol;
           if (dLines > 0.5) { // garage / roller door: horizontal panels
             float pitch = fStyle == 4.0 ? 0.12 : 0.5;
-            float t = mod(v - dy, pitch);
+            float t = mod(at.y - dy, pitch);
+            leafLean.y = fRaised(t, 0.0, pitch, fStyle == 4.0 ? 0.03 : 0.014, fw.y) * (fStyle == 4.0 ? 0.6 : 0.8);
             float l = max(fLine(t, 0.0, 0.015, fw.y), fLine(t, pitch, 0.015, fw.y)) * (1.0 - smoothstep(pitch * 0.15, pitch * 0.5, px));
             dcol *= 1.0 - 0.35 * l;
             dcol *= mix(0.8, 1.0, smoothstep(dy, dy + 0.4, v));
-          } else if (dGlazed < 0.5) { // wooden door: panels + a small window
-            float pan = fBox(abs(bx), 0.06, dwh - 0.12, fw.x) * (fBox(v, dy + 0.2, dy + 0.9, fw.y) + fBox(v, dy + 1.05, dtop - 0.15, fw.y) * (fStyle == 5.0 ? 1.0 : 0.0));
-            dcol *= 1.0 - 0.25 * pan * fine;
-            if (fStyle == 5.0) dcol *= 1.0 - 0.5 * fLine(bx, 0.0, 0.02, fw.x);
+          } else if (dGlazed < 0.5) { // wooden door: sunk panels, a small window, a handle
+            float ax = abs(at.x), x1 = dwh - 0.12, y0 = dy + 0.2, y1 = dy + 0.9, y2 = dy + 1.05, y3 = dtop - 0.15, tall = fStyle == 5.0 ? 1.0 : 0.0;
+            float across = fBox(ax, 0.06, x1, fw.x), up = fBox(at.y, y0, y1, fw.y) + fBox(at.y, y2, y3, fw.y) * tall;
+            dcol *= 1.0 - 0.2 * across * up * fine;
+            // (sunk: down at the edge one comes to, up at the next)
+            leafLean = -vec2(sign(at.x) * fRaised(ax, 0.06, x1, 0.022, fw.x) * up, (fRaised(at.y, y0, y1, 0.022, fw.y) + fRaised(at.y, y2, y3, 0.022, fw.y) * tall) * across) * 0.9;
+            if (fStyle == 5.0) dcol *= 1.0 - 0.5 * fLine(at.x, 0.0, 0.02, fw.x);
+            float hand = fract(seed * 29.3) < 0.5 ? -1.0 : 1.0, hx = at.x * hand - (fStyle == 5.0 ? 0.07 : dwh - 0.07), hy = at.y - dy - 1.0;
+            float handle = max(fBox(hx, -0.022, 0.022, fw.x) * fBox(hy, -0.11, 0.09, fw.y), fBox(hx, -0.12, 0.012, fw.x) * fBox(hy, 0.02, 0.045, fw.y));
+            dcol = mix(dcol, vec3(0.42, 0.41, 0.38), handle * fine);
           }
           col = mix(col, frCol, inFr);
           col = mix(col, dcol, inDoor);
           fLean *= 1.0 - max(inFr, inDoor);
-          if (dGlazed > 0.5)
-            fWindow(vec2(bx, v), vec3(dwh, dy, dtop), 0.0, 0.07, 0.0, dCol, vec3(0.0), 1.0, px, fine, 0.15, col, fGlass);
+          fLean += leafLean * inDoor * fNear;
+          col *= 1.0 - 0.45 * shaded * inDoor;
+          if (dGlazed > 0.5) { fDeep = deep; fWindow(vec2(bx, v), vec3(dwh, dy, dtop), 0.0, 0.07, 0.0, dCol, vec3(0.0), 1.0, px, fine, 0.15, col, fGlass); }
           else if (fStyle == 1.0 && dwh > 0.4)
-            fWindow(vec2(bx, v), vec3(dwh - 0.16, dy + 1.25, dtop - 0.18), 0.0, 0.04, 0.0, dcol, vec3(0.0), 0.0, px, fine, 0.1, col, fGlass);
+            fWindow(at, vec3(dwh - 0.16, dy + 1.25, dtop - 0.18), 0.0, 0.04, 0.0, dcol, vec3(0.0), 0.0, px, fine, 0.1, col, fGlass);
+          if (jamb > 0.0 && dGlazed < 0.5) { col = mix(col, (casing > 0.0 || fStyle == 1.0 ? frCol : fWallCol) * 0.62, jamb); fLean *= 1.0 - jamb; fGlass *= 1.0 - jamb; }
           // a step / canopy line above the door on apartments
           if (fStyle == 2.0 || fStyle == 6.0) col = mix(col, vec3(0.1), fBox(v, dtop + 0.1, dtop + 0.22, fw.y) * fBox(abs(bx), -1.0, dwh + 0.5, fw.x));
         } else if (hw > 0.22 && v < top - 0.3 && lvl >= 0.0 && (fStyle == 4.0 || fStyle == 5.0 ? lvl < 0.5 : true)) {
@@ -500,9 +519,9 @@ float fRough = -1.0;
     // By where it is in the world (it has no measure of its own), aslant so that no side is streaked.
     float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
     float grey = (1.0 - smoothstep(0.1, 0.24, (mx - mn) / max(mx, 0.001))) * smoothstep(0.015, 0.04, mx) * (1.0 - smoothstep(0.5, 0.65, mx));
+    float px = max(fwidth(vFW.x) + fwidth(vFW.z), fwidth(vFW.y)); // (out here: asked in the branch it isn't known at its edge)
     if (grey > 0.0) {
       vec2 p = mod(vec2(vFW.x + 0.7 * vFW.y, vFW.z - 0.6 * vFW.y), 97.0);
-      float px = max(fwidth(vFW.x) + fwidth(vFW.z), fwidth(vFW.y));
       float t = 0.24 * (fNoise(p * 1.1) - 0.5) + 0.16 * (fNoise(p * 6.3) - 0.5);
       if (px < 0.03) t += 0.2 * (fNoise(vec2(0.8 * p.x + 0.6 * p.y, 0.8 * p.y - 0.6 * p.x) * 85.0) - 0.5) * (1.0 - smoothstep(0.006, 0.03, px));
       diffuseColor.rgb *= 1.0 + t * grey;
@@ -608,6 +627,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-14';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-16';
   return mat;
 }
