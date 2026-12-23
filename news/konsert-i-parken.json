@@ -1,0 +1,12 @@
+{
+  "title": "Konsert i parken varje fredag",
+  "text": "Varje fredag klockan 19 spelar ett band på scenen i parken vid Södra Parkgatan. Alla hör samma låt. Dansa med på dansgolvet!",
+  "date": "2026-12-23",
+  "wish": 836,
+  "at": {
+    "x": 276,
+    "z": 11,
+    "yaw": 1.5
+  },
+  "kind": "life"
+}

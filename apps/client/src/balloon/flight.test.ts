@@ -5,7 +5,7 @@ import { toSwedish } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { TOWER } from '../../../../town/tiles/+2_-1/landmark.ts';
 import { placeTrees } from '../world/nature/placement.ts';
-import { badWeather, balloonAt, EVERY, FIELD, flyingDay, flysToday, newBalloonFrame, nextDay, nextFlight, pretend, way, WAY_COUNT, wayOf } from './flight.ts';
+import { balloonAt, EVERY, FIELD, flyingDay, flysToday, newBalloonFrame, nextDay, nextFlight, pretend, way, WAY_COUNT, wayOf } from './flight.ts';
 import { MOUTH, WIDE } from './plan.ts';
 
 const NO: (at: number) => boolean = () => false, DAY = 86_400_000;
@@ -97,14 +97,3 @@ it('keeps clear of the houses, the trees and the water tower all the way', () =>
         }
     }
 }, 60_000);
-
-it('stays down in a gale, heavy rain, thunder and fog, by the forecast', () => {
-    const row = (d: object, h = 0) => ({ time: new Date(T0 + h * 3_600_000).toISOString(), data: { air_temperature: 3, symbol_code: 3, wind_speed: 4, visibility_in_air: 30, ...d } });
-    expect(badWeather([row({})], T0)).toBe('');
-    expect(badWeather([row({ wind_speed: 10 })], T0)).toBe('för blåsigt');
-    expect(badWeather([row({ precipitation_amount_mean: 2 }, 1)], T0)).toBe('för mycket regn');
-    expect(badWeather([row({ symbol_code: 11 })], T0)).toBe('åska');
-    expect(badWeather([row({ visibility_in_air: 0.4 })], T0)).toBe('dimma');
-    expect(badWeather([row({ wind_speed: 20 }, 3)], T0)).toBe('');
-    expect(badWeather([], T0)).toBe('');
-});

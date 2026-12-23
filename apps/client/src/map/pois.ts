@@ -213,6 +213,9 @@ export const waterskiPoi = (bath: Bath): Poi => ({ id: 'waterski', group: 'spel'
 /** The balloon's field (balloon/): when it flies next, all month long; one lands on the grass before its gate, facing it. */
 export const balloonPoi = (f: { x: number; z: number }, when: string): Poi => ({ id: 'ballong', group: 'plats', icon: '🎈', name: 'Luftballongen', what: when, x: f.x, z: f.z, land: { x: f.x - 6, z: f.z, yaw: -Math.PI / 2 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK });
 
+/** The concert in the park (konsert/): on the day, until it is over; `when`: "I kväll 19:00", "Spelar nu". */
+export const konsertPoi = (at: { x: number; z: number }, land: { x: number; z: number; yaw: number }, when: string): Poi => ({ id: 'konsert', group: 'plats', icon: '🎸', name: 'Konsert i parken', what: when, x: at.x, z: at.z, land, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK });
+
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */
 export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>
     extra('vattentornet', '🗼', 'Vattentornet', 'Utsikt', door.x, door.z, door.yaw);

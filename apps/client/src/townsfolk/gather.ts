@@ -49,16 +49,22 @@ const plain = (s: string) => s.toLowerCase().replace(/^älmhults? /, '').replace
 /** The middle of Stortorget. */
 const SQUARE: [number, number] = [146, -62];
 
+/** The network's vertex on the ground nearest (x, z), within `r` m; -1: none. */
+export function vertexBy(net: Net, x: number, z: number, r: number): number {
+    let v = -1, best = r;
+    for (let i = 0; i < net.n; i++) {
+        const d = Math.hypot(net.x[i] - x, net.z[i] - z);
+        if (d < best && Number.isNaN(net.y[i])) { best = d; v = i; }
+    }
+    return v;
+}
+
 /** The network vertex people gather at for something at `venue`; -1: unknown. */
 export function venueAt(net: Net, venue: string): { v: number; door: number } | null {
     const name = plain(venue);
     if (!name) return null;
     if (name.includes('stortorget')) {
-        let v = -1, best = 30;
-        for (let i = 0; i < net.n; i++) {
-            const d = Math.hypot(net.x[i] - SQUARE[0], net.z[i] - SQUARE[1]);
-            if (d < best && Number.isNaN(net.y[i])) { best = d; v = i; }
-        }
+        const v = vertexBy(net, SQUARE[0], SQUARE[1], 30);
         return v < 0 ? null : { v, door: -1 };
     }
     let found: Place | null = null;

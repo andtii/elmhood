@@ -28,6 +28,8 @@ import type { TownPlace } from '@elmhood/protocol';
 import { folkNear, type Near } from './near.ts';
 import { folk, line, loadFolk, loopOf, sound } from './manifest.ts';
 import { FolkOut } from './out.ts';
+import { CROWD } from '../konsert/place.ts';
+import { farOff, stageAt } from '../konsert/state.ts';
 import { CarRadio } from './carRadio.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { bump, carRadio, Cooldown, dogOf, greetingFor, hash, inFront, murmur, ringFor, schoolOut, voiceOf, weatherTalk } from './rules.ts';
@@ -256,6 +258,10 @@ export const FolkSounds = component((ctx) => {
             if (chance(0.002)) say({ key: `ev:${tick}`, voice: tick, x: px, z: pz, d: 6 }, 'evenemang', now);
             if (chance(0.0007)) hear(chance(0.5) ? 'applad' : 'skratt.grupp', px + 8, pz, 8, 40, 0.5);
         }
+
+        // the concert's last note, and hello and goodbye: they clap
+        const stage = farOff(px, pz) < 70 ? stageAt(sNow).what : 'off';
+        if ((stage === 'clap' || stage === 'hello' || stage === 'bye') && cool.take('konsert', now, 1900)) { const at = CROWD[tick % CROWD.length]!; hear('applad', at.x, at.z, Math.hypot(at.x - px, at.z - pz), 60, 0.7); }
 
         // cafés open now, schoolyards at break
         placesAround(now);

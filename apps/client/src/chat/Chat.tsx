@@ -17,6 +17,7 @@ import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptTaken } from '../hud/promptFree.ts';
 import { vehicleUi } from '../vehicles/ui.ts';
 import { graffiti } from '../graffiti/state.ts';
+import { konsert } from '../konsert/state.ts';
 import { skiUi } from '../waterski/state.ts';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { bikeUi } from '../bikes/ui.ts';
@@ -149,7 +150,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || (!taxiUi.offer && (taxiUi.prompt || taxiUi.road)) || seatUi.act || vehicleUi.main || skiUi.prompt || graffiti.prompt ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
+                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || (!taxiUi.offer && (taxiUi.prompt || taxiUi.road)) || seatUi.act || vehicleUi.main || skiUi.prompt || graffiti.prompt || konsert.prompt ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
             )}
         </>
     );

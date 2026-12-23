@@ -10,7 +10,9 @@ import { prepNet, type NetJson } from '@elmhood/walk';
 import townNets from 'virtual:walknets';
 import region from '../../../../town/region.json';
 import { nearTown, type TownBox } from '../world/stream/towns.ts';
-import { drawing, gathersAt, venueAt } from './gather.ts';
+import { drawing, facing, gathersAt, venueAt, vertexBy } from './gather.ts';
+import { CROWD, LAND, STAGE } from '../konsert/place.ts';
+import { drawsCrowd } from '../konsert/state.ts';
 import { Town, wayAt } from './town.ts';
 import { pathAt, type Spot } from '@elmhood/walk';
 import { watched } from '../version/watch.ts';
@@ -98,6 +100,10 @@ function weatherAt(t: number): Weather {
     return air;
 }
 
+/** Where the concert's guests leave the way, and where each stands on the lawn, facing the stage. */
+let crowdAt: number | null = null;
+const SPOTS = CROWD.map((p) => ({ ...p, yaw: facing(p.x, p.z, STAGE.x, STAGE.z) }));
+
 /** Has people gather outside where one of the town's real events is on. Now and then. */
 export function gatherForEvents(t: number) {
     const town = state.town;
@@ -108,6 +114,12 @@ export function gatherForEvents(t: number) {
         if (!drawing(e, t)) continue;
         const at = venueAt(town.net, e.place);
         if (at) on.push({ key: `${e.id}:${e.start}`, ...at, start: e.start, end: e.end });
+    }
+    // the concert in the park (konsert/), by the shared clock whatever hour the people here live in (?time=)
+    const now = serverNow(), k = here === '' ? drawsCrowd(now) : null;
+    if (k) {
+        crowdAt ??= vertexBy(town.net, LAND.x, LAND.z, 25);
+        if (crowdAt >= 0) on.push({ key: k.key, v: crowdAt, door: -1, start: k.start + t - now, end: k.end + t - now, spots: SPOTS });
     }
     town.gather(on);
 }

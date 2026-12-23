@@ -46,7 +46,9 @@ import { trainsOnLine } from '../hall/monitors.ts';
 import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
 import { RANK } from '../taxi/rank.ts';
-import { balloonPoi, bathPois, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, poolPois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { LAND as LAWN, STAGE } from '../konsert/place.ts';
+import { mapText } from '../konsert/state.ts';
+import { balloonPoi, bathPois, konsertPoi, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, poolPois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
 import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
@@ -276,6 +278,14 @@ function balloonMark(): Poi {
     const t = serverNow(), m = Math.floor(t / 60_000);
     if (m !== balloonMin) { balloonMin = m; balloonNow = balloonPoi(FIELD, waitLine(t)); }
     return balloonNow;
+}
+
+/** The concert's, on its day (worked out once a minute too). */
+let konsertMin = -1, konsertNow: Poi[] = [];
+function konsertMark(): Poi[] {
+    const t = serverNow(), m = Math.floor(t / 60_000);
+    if (m !== konsertMin) { konsertMin = m; const when = mapText(t); konsertNow = when ? [konsertPoi(STAGE, LAWN, when)] : []; }
+    return konsertNow;
 }
 
 export const mapProbe = { busMs: 0, buses: [] as { key: string; town: string; line: string; sx: number; sy: number; standing: boolean }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
@@ -580,7 +590,7 @@ export const TownMap = component((ctx) => {
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
         if (kommun) drawBorderName(g, view, kommun, boxes);
-        const pois = [...STATIC_POIS, balloonMark(), ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
+        const pois = [...STATIC_POIS, balloonMark(), ...konsertMark(), ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
             { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });

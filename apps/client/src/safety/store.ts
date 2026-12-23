@@ -126,9 +126,9 @@ export function safetyOnClose() {
     if (safety.kept.some((h) => !lasts(h.key))) safety.kept = safety.kept.filter((h) => lasts(h.key));
 }
 
-/** Opens the report form about a player (an account), or the account panel (a guest). */
 /** What the form is begun with, when it is about something of theirs (a tag on the graffiti wall). */
 export type ReportAbout = { reason: ReportReason; text: string };
+/** Opens the report form about a player (an account), or the account panel (a guest). */
 export function openReport(pid: string, name: string, about?: ReportAbout) {
     if (stopGuest('report') || !isAccount() || !pid) return;
     safety.report = { pid, name, about };
