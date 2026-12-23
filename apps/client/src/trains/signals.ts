@@ -55,6 +55,26 @@ export function signalsOf(data: RailData, keep: readonly Post[] = []): Signal[] 
     return out;
 }
 
+/** The grey cabinet by a signal out along the line: its middle, and which way its doors look (towards the track). */
+export type Cabinet = { x: number; z: number; nx: number; nz: number };
+/** So far from the track's middle it stands, past the cable trough (world/rail/trough.ts), and so far along from the signal (m); no other track nearer than this. */
+const OUT = 4.95, ON = [2.2, -2.2, 4, -4], OFF = 3.4;
+/** One for the signals at a place along the line, none by a station: what stands there is known to others. */
+export function cabinetsOf(all: readonly Signal[], data: RailData, keep: readonly Post[] = []): Cabinet[] {
+    const out: Cabinet[] = [];
+    for (const s of all) {
+        if (data.stops.some((p) => [p.a, p.b].some((q) => Math.hypot(q[0] - s.x, q[1] - s.z) < APART)) || out.some((c) => Math.hypot(c.x - s.x, c.z - s.z) < 60)) continue;
+        const L = Math.hypot(s.x - s.tx, s.z - s.tz) || 1, nx = (s.x - s.tx) / L, nz = (s.z - s.tz) / L;
+        for (const on of ON) {
+            const x = s.tx + nx * OUT + s.dx * on, z = s.tz + nz * OUT + s.dz * on;
+            if (nearestTrack(x, z, OFF, undefined, data) || keep.some((k) => Math.hypot(k.x - x, k.z - z) < 1.6)) continue;
+            out.push({ x, z, nx: -nx, nz: -nz });
+            break;
+        }
+    }
+    return out;
+}
+
 /** How far along `l` signal `s` is; null when it isn't on it, or is for the other way. */
 const places = new WeakMap<Line, Map<Signal, number | null>>(), o = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
 function placeOn(l: Line, s: Signal): number | null {

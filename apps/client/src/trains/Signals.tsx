@@ -13,11 +13,15 @@ import { rail } from '../world/rail/railData.ts';
 import { getCatenary } from '../world/rail/catenary.ts';
 import { currentPlans } from './carPose.ts';
 import { lineGraph } from './lineGraph.ts';
-import { isGreen, signalsOf, type Signal } from './signals.ts';
+import { cabinet } from '../crossings/cabinet.ts';
+import { heightAt } from '../world/terrain.ts';
+import { cabinetsOf, isGreen, signalsOf, type Cabinet, type Signal } from './signals.ts';
 import { serverNow } from './timetable.ts';
 
 /** Drawn so far off (m), and at most so many. */
 const NEAR = 550, MOST = 48;
+/** Their cabinets: so near, at most so many. */
+const BOX_NEAR = 300, BOXES = 4;
 /** How far under the top of the rail its foot is; how high over it the green and the red lamp are, how large, and how far out from the post they and the lit one's glow are (m). */
 const FOOT = 0.4, GREEN = 4.05, RED = 3.65, LAMP = 0.1, OUT = 0.13, GLOW = 0.16;
 const LIT = { green: new Color(0.1, 1.5, 0.55), red: new Color(1.6, 0.08, 0.05) }, OUT_GREEN = new Color('#0b231a'), OUT_RED = new Color('#2a0a0a');
@@ -49,13 +53,15 @@ export const Signals = component((ctx) => {
     const posts = new InstancedMesh(geo, propMaterial(0.45), MOST), lamps = new InstancedMesh(lampGeo, lampMat, MOST * 2);
     const glowGeo = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(new Float32Array(MOST * 3), 3)).setAttribute('color', new Float32BufferAttribute(new Float32Array(MOST * 3), 3));
     const glowMat = new PointsMaterial({ map: haloTexture(), size: 1.5, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false }), glow = new Points(glowGeo, glowMat);
+    const boxGeo = cabinet().geometry(), boxes = new InstancedMesh(boxGeo, posts.material, BOXES);
+    boxes.visible = false;
     root.name = 'signals'; root.visible = false;
     glow.renderOrder = 6;   // over the sky, as the lamps' halos
-    posts.castShadow = posts.receiveShadow = true;
-    for (const m of [posts, lamps, glow]) m.frustumCulled = false;
-    root.add(posts, lamps, glow);
+    posts.castShadow = posts.receiveShadow = boxes.castShadow = boxes.receiveShadow = true;
+    for (const m of [posts, lamps, glow, boxes]) m.frustumCulled = false;
+    root.add(posts, lamps, glow, boxes);
 
-    let all: Signal[] = signalsOf(rail, getCatenary(rail).masts), version = 0, near: Signal[] = [], shown = '', every = 0;
+    let all: Signal[] = signalsOf(rail, getCatenary(rail).masts), cabinets: Cabinet[] = cabinetsOf(all, rail, getCatenary(rail).masts), stood = '', version = 0, near: Signal[] = [], shown = '', every = 0;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), one = new Vector3(1, 1, 1);
     const place = () => {
         near.forEach((s, i) => {
@@ -75,11 +81,21 @@ export const Signals = component((ctx) => {
             version = lineGraph.version;
             // the line's beyond Älmhult's own tracks
             const own = signalsOf(rail, getCatenary(rail).masts);
-            all = [...own, ...signalsOf(lineGraph.data, getCatenary(lineGraph.data).masts).filter((s) => own.every((o) => Math.hypot(o.x - s.x, o.z - s.z) > 300))];
+            const masts = getCatenary(lineGraph.data).masts, beyond = signalsOf(lineGraph.data, masts).filter((s) => own.every((o) => Math.hypot(o.x - s.x, o.z - s.z) > 300));
+            all = [...own, ...beyond];
+            cabinets = [...cabinetsOf(own, rail, getCatenary(rail).masts), ...cabinetsOf(beyond, lineGraph.data, masts)];
         }
         const { x, z } = me.position, next = all.filter((s) => Math.hypot(s.x - x, s.z - z) < NEAR).slice(0, MOST);
         if (next.length !== near.length || next.some((s, i) => s !== near[i])) { near = next; shown = ''; place(); }
         if (!near.length) return;
+        // (each on its ground, once that is there)
+        const by = cabinets.flatMap((c) => { const y = Math.hypot(c.x - x, c.z - z) < BOX_NEAR ? heightAt(c.x, c.z) : null; return y === null ? [] : [{ c, y }]; }).slice(0, BOXES), key = by.map(({ c, y }) => `${c.x},${y}`).join();
+        if (key !== stood) {
+            stood = key;
+            by.forEach(({ c, y }, i) => boxes.setMatrixAt(i, m.compose(p.set(c.x, y, c.z), q.setFromAxisAngle(up, Math.atan2(c.nx, c.nz)), one)));
+            boxes.count = by.length; boxes.visible = by.length > 0;
+            boxes.instanceMatrix.needsUpdate = true;
+        }
         const plans = currentPlans(), t = renderTime() ?? serverNow(), says = near.map((s) => (isGreen(s, plans, t) ? 'g' : 'r')).join('');
         if (says === shown) return;
         shown = says;
@@ -93,6 +109,6 @@ export const Signals = component((ctx) => {
         });
         lamps.instanceColor!.needsUpdate = at.needsUpdate = c.needsUpdate = true;
     });
-    ctx.onUnmounted(() => { for (const d of [posts, lamps, geo, lampGeo, lampMat, glowGeo, glowMat]) d.dispose(); });
+    ctx.onUnmounted(() => { for (const d of [posts, lamps, boxes, boxGeo, geo, lampGeo, lampMat, glowGeo, glowMat]) d.dispose(); });
     return () => <primitive object={root} />;
 });
