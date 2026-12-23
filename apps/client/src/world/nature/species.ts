@@ -148,16 +148,15 @@ function spruce(seed: number): Model {
         const cs = Math.cos(a), sn = Math.sin(a), lit = 0.75 + 0.25 * f;
         const root: V3 = [cs * R * 0.06, y + R * 0.2, sn * R * 0.06], tip: V3 = [cs * R, y - R * (sink - 0.3 * f), sn * R];
         const at = (t: number, side: number, drop: number): V3 => [root[0] + (tip[0] - root[0]) * t - sn * side, root[1] + (tip[1] - root[1]) * t - drop, root[2] + (tip[2] - root[2]) * t + cs * side];
-        const quad = (p: V3[], v: number[]) => {
+        // (each side is cut as the picture of it goes, four corners where it is widest and where it ends: next to nothing see-through is drawn)
+        for (const s of [-1, 1]) {
             const k = g.count;
-            for (let i = 0; i < 4; i++) {
-                const far = i === 1 || i === 2, q = p[i]!;
+            for (const [t, v] of [[0, 0], [1, 0], [0.62, 0.48], [0, 0.36]] as const) {
                 // (snow lies where a normal points up: along the ridge, not on what hangs)
-                g.vert(q, [cs - sn * (v[i]! - 0.5), v[i] === 0.5 ? 0.85 : 0.05, sn + cs * (v[i]! - 0.5)], far ? BOUGH_U1 : BOUGH_U0, v[i]!, grey((far ? 1.35 : 0.5) * lit));
+                g.vert(at(t, s * v * 2 * wide, v * 1.9 * wide), [cs - sn * s * v, 0.85 - 1.66 * v, sn + cs * s * v], BOUGH_U0 + (BOUGH_U1 - BOUGH_U0) * t, 0.5 + s * v, grey((0.5 + 0.85 * t + 0.3 * v) * lit));
             }
             g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
-        };
-        for (const s of [-1, 1]) quad([at(0, 0, 0), at(1, 0, 0), at(1, s * wide, wide * 0.95), at(0, s * wide, wide * 0.95)], [0.5, 0.5, s < 0 ? 0 : 1, s < 0 ? 0 : 1]);
+        }
     };
     /** The dark inside of the crown: what is behind isn't seen through it. */
     const inside = (g: Geo, n: number, k: number) => {
