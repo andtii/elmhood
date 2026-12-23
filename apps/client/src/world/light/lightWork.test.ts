@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
+import { onPlace } from './farms.ts';
 import { blockHeight, cellCorner, cellHeight, CLASS, classAt, COLOUR_N, graded, LIGHT, LIGHT_N, lightCell, nearestRail, pngIndices, railsNear } from './lightWork.ts';
 
 const root = resolve(process.cwd(), '../..');
@@ -96,6 +97,19 @@ describe('light ground', () => {
         expect(graded(rails, 39, -50, 90)).toBeCloseTo(90, 5);       // beyond its ease (L = 25)
         expect(graded(rails, 60, -50, 90)).toBe(90);                 // beyond 40 m: untouched
         expect(nearestRail(rails, 3, -150)).toBeNull();
+    });
+
+    it('has undergrowth in its wood, none in a farm\'s yard or on its way in, and none for the yard\'s tree', async () => {
+        const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        const { tx, ty } = tileOf(P[0] + 600, P[2]), rails = railsNear(line.edges, tx, ty), wood = lightCell(b, px, tx, ty, rails), g = wood.under[wood.under.length >> 1]!;
+        expect(wood.under.length).toBeGreaterThan(50);
+        const yard = [[-20, -20], [20, -20], [20, 20], [-20, 20]].map(([x, z]) => [g.x + x!, g.z + z!] as [number, number]), way = { pts: [[g.x + 20, g.z], [g.x + 60, g.z]] as [number, number][], w: 3 };
+        const farm = (tree?: [number, number, number]) => lightCell(b, px, tx, ty, rails, {}, {}, undefined, [], [], [], [], [{ yard, way, tree, bales: [] }]);
+        const bare = farm(), planted = farm([g.x, g.z, 1.2]);
+        expect(bare.under.length).toBeLessThan(wood.under.length);
+        expect(bare.under.filter((u) => onPlace([{ yard, way, bales: [] }], u.x, u.z, 2))).toEqual([]);
+        expect(planted.trees.length).toBe(bare.trees.length + 3);
+        expect(planted.under).toEqual(bare.under);
     });
 
     it('is the same on every client, and every tree stands on land the far block calls forest, clear of the rail', async () => {
