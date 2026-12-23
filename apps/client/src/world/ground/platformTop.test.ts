@@ -11,9 +11,9 @@ const square: GenTile = { areas: [{ id: 'p', kind: 'platform', ring: [[0, 0], [1
 const tile = (id: string) => JSON.parse(fs.readFileSync(path.resolve(process.cwd(), `../../town/tiles/${id}/tile.gen.json`), 'utf8')) as GenTile;
 
 describe('platformTopIn', () => {
-    it('interpolates the corner tops along the nearest edge, and is null off the platform', () => {
+    it('is as high as the slab is drawn between its corners, and is null off the platform', () => {
         expect(platformTopIn(square, 5, 1)).toBeCloseTo(100.5, 5);
-        expect(platformTopIn(square, 0.5, 2)).toBeCloseTo(100, 5);
+        expect(platformTopIn(square, 0.5, 2)).toBeCloseTo(100.05, 5);
         expect(platformTopIn(square, 12, 2)).toBeNull();
     });
 
