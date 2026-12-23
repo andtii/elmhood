@@ -581,6 +581,20 @@ describe('the garden before it', () => {
         // (the same house with nothing said has a garden of its own making)
         expect(planGardens({ ...t, buildings: [seen()] })[0]!.strips.some((s) => !s.laid)).toBe(true);
     });
+    it('has its drive by the side wall of a garage whose gate is there, in as far as the gate', () => {
+        // 5 m wide and 5 deep, a metre before the house's front (z 15), the street's edge at z 23; the gate's middle 2 m from its wall's left corner
+        const own = (front: number, gate = true) => house({ id: 'w1+1', kind: 'garage', front, footprint: [[0, 16], [5, 16], [5, 21], [0, 21]], obb: { cx: 2.5, cz: 18.5, angle: 0, len: 5, wid: 5 }, area: 25, roof: { shape: 'flat', height: 0 }, openings: { front: [{ at: 2, w: 2.6, h: 2.1, kind: gate ? 'gate' : 'door' }] } });
+        const t = tile(seen({ garage: false, openings: { front: [{ at: 7, w: 0.9, h: 2, kind: 'door' }] }, garden: { street: [{ hedge: 1, m: 11 }, { drive: 'asphalt', m: 3 }, { hedge: 1, m: 10 }] } }));
+        const drives = (g: GenBuilding) => planGardens({ ...t, buildings: [...t.buildings, g] })[0]!.strips.filter((q) => q.kind === 'drive'), on = (l: ReturnType<typeof drives>, x: number, z: number) => l.some((s) => segDist(x, z, s.a, s.b) <= s.w / 2);
+        // (seen from the street its right side looks east, the wall's left corner by the street: the gate from z 17.7 to 20.3; its left side the other way round: 16.7 to 19.3)
+        for (const [front, x, inner] of [[90, 6.6, 17.7], [270, -1.6, 16.7]] as const) {
+            const laid = drives(own(front));
+            for (let z = inner + 0.3; z < 23; z += 0.5) expect(on(laid, x, z), `${front}: the drive at ${z}`).toBe(true);
+            expect(Math.min(...laid.map((s) => s.a[1])), `${front}: no farther in than the gate`).toBeGreaterThan(inner - 0.4);
+            expect(on(laid, 2.5, 22), `${front}: none before its blank wall`).toBe(false);
+        }
+        expect(on(drives(own(180)), 2, 22)).toBe(true);
+    });
     it('leads the door to the drive or to where it is open, never through what was seen at the street', () => {
         const at = (street: NonNullable<TileLook['garden']>['street']) => plan({ street }).g.strips.filter((s) => s.kind === 'path'), out = (l: { b: XZ }[]) => Math.max(...l.map((s) => s.b[1]));
         // (the door at 5.2, 10; the drive before the garage at 14.4)

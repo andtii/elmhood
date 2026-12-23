@@ -95,16 +95,29 @@ export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[]
 
 /** A carport beside the house, a building of the map's, or a garage said with the garden (town-kit's garden-buildings.ts), in the house's frame: from where to where along
  *  the front, and its back and its front; `shut`: a drive ends before it. */
-type Port = { id: string; a0: number; a1: number; o0: number; o1: number; shut: boolean; /** before its door or its middle, along the front */ mid: number };
+type Port = { id: string; a0: number; a1: number; o0: number; o1: number; shut: boolean; /** before its door or its middle, along the front */ mid: number; /** its gate is in a side wall: a drive goes by that wall, in as far as this */ by?: number };
+/** How far beside such a wall the middle of the way in lies. */
+const BY = 1.6;
+/** The openings one drives in through. */
+const DRIVEN = /^(garage|gate|open)$/;
 /** Where along the front one drives into it: its door, or the open part, where that was seen in its front. */
 function doorIn(p: GenBuilding, a0: number, a1: number): number {
-    const at = p.openings?.front?.find((o) => /^(garage|gate|open)$/.test(o.kind ?? ''))?.at;
+    const at = p.openings?.front?.find((o) => DRIVEN.test(o.kind ?? ''))?.at;
     return at === undefined || !isBeside(p.id) ? (a0 + a1) / 2 : at < 0 ? a1 + at : a0 + at;
+}
+/** A garage said with the garden whose gate is in a side wall: where along the front one drives in by it, and how far in the gate reaches. */
+function sideGate(p: GenBuilding, f: Front, a0: number, a1: number, o0: number, o1: number): { mid: number; by: number } | undefined {
+    if (p.front === undefined || p.kind === 'carport' || !isBeside(p.id)) return undefined;
+    const t = (p.front * Math.PI) / 180, [x0, z0] = f.at(0, 0), [x1, z1] = f.at(1, 0), right = (x1 - x0) * Math.sin(t) - (z1 - z0) * Math.cos(t);
+    if (Math.abs(right) < 0.7) return undefined;
+    // (`at` runs from the wall's left corner as one looks at it: from the street on a right side, towards it on a left one)
+    const g = p.openings?.front?.find((o) => DRIVEN.test(o.kind ?? '')), at = g ? (g.at < 0 ? o1 - o0 + g.at : g.at) : (o1 - o0) / 2, half = (g?.w ?? o1 - o0) / 2;
+    return { mid: right > 0 ? a1 + BY : a0 - BY, by: Math.max(o0, (right > 0 ? o1 - at : o0 + at) - half) };
 }
 const leads = (o: GenBuilding) => o.kind === 'carport' || (o.kind === 'garage' && isBeside(o.id));
 /** The one of `ports` nearest the house that stands before or beside it, short of the street. */
 function portOf(f: Front, ports: readonly GenBuilding[], way: Frontage | undefined): Port | undefined {
-    const all = way ? ports.map((p): Port => { const as = p.footprint.map(f.a), os = p.footprint.map(f.o); return { id: p.id, a0: Math.min(...as), a1: Math.max(...as), o0: Math.min(...os), o1: Math.max(...os), shut: p.kind !== 'carport', mid: doorIn(p, Math.min(...as), Math.max(...as)) }; }) : [];
+    const all = way ? ports.map((p): Port => { const as = p.footprint.map(f.a), os = p.footprint.map(f.o); const a0 = Math.min(...as), a1 = Math.max(...as), o0 = Math.min(...os), o1 = Math.max(...os); return { id: p.id, a0, a1, o0, o1, shut: p.kind !== 'carport', mid: doorIn(p, a0, a1), ...sideGate(p, f, a0, a1, o0, o1) }; }) : [];
     const mid = (p: Port) => (p.a0 + p.a1) / 2, off = (p: Port) => Math.max(0, -mid(p), mid(p) - f.wide);
     return all.filter((p) => p.o0 > -16 && p.o1 < way!.out(mid(p))).sort((p, q) => off(p) - off(q))[0];
 }
@@ -143,9 +156,9 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         }
     };
     /** Its stretches as they come. The drive goes before the garage; or, as wide as it came, before the carport where it would miss half of it; one out before the front has nothing but its drive between it and the street. */
-    const mid = port?.mid, ahead = port && !gate && before.some((o) => o.id === port.id);
+    const mid = port?.mid, [p0, p1] = !port ? [0, 0] : port.by === undefined ? [port.a0, port.a1] : [port.mid - LANE / 2, port.mid + LANE / 2], ahead = port && !gate && before.some((o) => o.id === port.id);
     const come = way ? layStretches(seen.street ?? [], way.a0, way.a1, ahead ? mid : gate && f.a(gate), ahead && !port.shut ? port.a1 - port.a0 : undefined) : [];
-    const misses = !gate && mid !== undefined && !come.some(({ it, a0, a1 }) => 'drive' in it && Math.min(a1, port!.a1) - Math.max(a0, port!.a0) > Math.min(a1 - a0, port!.a1 - port!.a0) / 2);
+    const misses = !gate && mid !== undefined && !come.some(({ it, a0, a1 }) => 'drive' in it && Math.min(a1, p1) - Math.max(a0, p0) > Math.min(a1 - a0, p1 - p0) / 2);
     if (way) for (const { it, a0, a1 } of misses ? layStretches(come.map(({ it, a0, a1 }) => ({ ...it, m: a1 - a0 })), way.a0, way.a1, mid) : come) {
         if (a1 - a0 < 0.3) continue;
         const line = barrier(it);
@@ -174,7 +187,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
                 let o = top;
                 const last = it.deep !== undefined ? top - it.deep : -Infinity, inside = () => near.inHouse(...f.at(a, o - 0.2), port?.id);
                 // (in under the carport, as far as its back)
-                const under = port && a > port.a0 && a < port.a1 && (it.deep === undefined || last < port.o1) ? port.shut ? port.o1 : port.o0 : undefined;
+                const under = port && a > port.a0 && a < port.a1 && (it.deep === undefined || last < port.o1) ? port.shut ? port.o1 : port.o0 : port?.by !== undefined && it.deep === undefined && a > p0 - LANE && a < p1 + LANE ? port.by : undefined;
                 while (o > (under ?? Math.max(last, -40)) && !inside()) o -= 0.2;
                 // (a lane that goes by the house stops beside its front, or at the door in that side; what stands behind the plot is a neighbour's)
                 if (it.deep === undefined && under === undefined && (o <= -39 || !inRing(ring, ...f.at(a, o)))) o = Math.min(top - 1, beside && a < 0 === dA < 0 && (a < 0 || a > f.wide) ? dO - 1 : -1);
@@ -182,7 +195,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
                 strip(f.at(a, o), f.at(a, top + UNDER), w + 0.2, 'drive', it.drive);
             }
             // (and no lawn under what of the carport the drive is too narrow for)
-            if (port && a1 > port.a0 && a0 < port.a1) for (const k of [0.25, 0.75]) {
+            if (port && port.by === undefined && a1 > port.a0 && a0 < port.a1) for (const k of [0.25, 0.75]) {
                 const a = port.a0 + (port.a1 - port.a0) * k, o = port.o1 + 0.3;
                 if (!port.shut) strip(f.at(a, port.o0), f.at(a, o), (port.a1 - port.a0) / 2 + 0.1, 'drive', it.drive);
                 if (a < a0 || a > a1) strip(f.at(a, o), f.at(a < a0 ? a0 + 0.5 : a1 - 0.5, o), 1, 'drive', it.drive);   // (beside the drive: on to it)
