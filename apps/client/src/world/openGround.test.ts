@@ -14,6 +14,8 @@ import { decodeMid } from './mid/format.ts';
 import { mownBeyond } from './mown.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
+/** the colour of what the map calls grass, where it is mown */
+const LAWN = [1, 3, 5].map((i) => parseInt(GROUND.grass!.slice(i, i + 2), 16));
 const pixel = (p: Uint8ClampedArray, side: number, i: number, j: number) => [...p.subarray((j * side + i) * 4, (j * side + i) * 4 + 4)];
 
 describe('open ground', () => {
@@ -49,7 +51,7 @@ describe('open ground', () => {
         expect(OPEN_STEP * (side - 2)).toBe(250);
     });
     it('stays a lawn in a park and on a fairway, however far the houses are', () => {
-        const LAWN = [0x6a, 0xa2, 0x4c], of = (id: string) => withHomes(loadedTile(ROOT, id)!.t, undefined);
+        const of = (id: string) => withHomes(loadedTile(ROOT, id)!.t, undefined);
         // the largest park in Älmhult
         const t = of('+0_-3'), park = t.areas.filter((a) => a.mown);
         let far = 0;
@@ -72,7 +74,7 @@ describe('open ground', () => {
             const x = c.x + i * COLOUR_STEP, z = c.z + j * COLOUR_STEP, round = [-10, -5, 0, 5, 10].flatMap((u) => [-10, -5, 0, 5, 10].map((v) => [x + u, z + v] as const));
             if (!round.every(([p, q]) => classAt(b, px, p, q) === CLASS.grass && golf.some((r) => inRing(r, p, q)))) continue;
             lawn++;
-            expect([...colour.subarray((j * COLOUR_N + i) * 4, (j * COLOUR_N + i) * 4 + 3)]).toEqual([0x6a, 0xa2, 0x4c]);
+            expect([...colour.subarray((j * COLOUR_N + i) * 4, (j * COLOUR_N + i) * 4 + 3)]).toEqual(LAWN);
         }
         expect(lawn).toBeGreaterThan(50);
     });

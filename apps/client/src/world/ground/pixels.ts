@@ -47,6 +47,22 @@ function dots(buf: Float32Array, S: number, count: number, rMin: number, rMax: n
     }
 }
 
+/** Blades of grass, 3..7 cm long and a few mm wide, in tufts that lean each their own way: dark at the root, light at the tip (wrapping). */
+function blades(buf: Float32Array, S: number, count: number, r: () => number) {
+    for (let k = 0; k < count;) {
+        const cx = r() * S, cy = r() * S, lean = r() * 6.283, tone = 0.08 + r() * 0.13;
+        for (let j = 0, n = 5 + Math.floor(r() * 7); j < n; j++, k++) {
+            const a = lean + (r() - 0.5) * 2.4, len = 8 + r() * 11, light = tone + (r() - 0.5) * 0.14, dx = Math.cos(a), dy = Math.sin(a);
+            let x = cx + (r() - 0.5) * 30, y = cy + (r() - 0.5) * 30;
+            for (let t = 0; t < len; t++, x += dx, y += dy) {
+                const i = ((Math.floor(y) % S + S) % S) * S, x0 = (Math.floor(x) % S + S) % S, v = 0.3 + light * (0.5 + (2 * t) / len);
+                // (two pixels wide; the uppermost blade is what one sees, not their sum, and the clumps under them)
+                for (const p of [i + x0, i + (x0 + 1) % S]) buf[p] = buf[p]! * 0.4 + v * 0.6;
+            }
+        }
+    }
+}
+
 /** 1024², RGBA: takes a few hundred milliseconds on a tablet (textures.worker.ts). */
 export function detailPixels(): Uint8Array<ArrayBuffer> {
     const S = DETAIL_SIZE;
@@ -67,14 +83,13 @@ export function detailPixels(): Uint8Array<ArrayBuffer> {
         paving[i] = p;
         // gravel: grainy base
         gravel[i] = 0.47 + (r() - 0.5) * 0.22 + (fbm(u, v, 40, 2, 7) - 0.5) * 0.12;
-        // grass: streaky blades over clumps
-        const blades = vnoise(u * 3, v * 0.6, 160, 11) - 0.5;
-        grass[i] = 0.5 + blades * 0.22 + (r() - 0.5) * 0.12 + (fbm(u, v, 8, 4, 13) - 0.5) * 0.28;
+        // grass: the dark between the blades, over clumps (the blades: below)
+        grass[i] = 0.42 + (r() - 0.5) * 0.08 + (fbm(u, v, 8, 4, 13) - 0.5) * 0.3;
     }
     // aggregate stones in asphalt (light and dark), pebbles in gravel, flowers/dry bits in grass
     dots(asphalt, S, 14000, 1, 2.4, () => (r() < 0.6 ? 0.16 : -0.14), r);
     dots(gravel, S, 7000, 2, 6, () => (r() - 0.45) * 0.45, r);
-    dots(grass, S, 2500, 1.5, 4, () => (r() < 0.5 ? -0.18 : 0.14), r);
+    blades(grass, S, 130000, r);
     const data = new Uint8Array(S * S * 4);
     const b = (f: number) => Math.max(0, Math.min(255, Math.round(f * 255)));
     for (let i = 0; i < S * S; i++) {
