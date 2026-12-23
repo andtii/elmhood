@@ -11,6 +11,8 @@ import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
 import { buildLitter } from './litter.ts';
+import { buildMeadow } from './meadow.ts';
+import type { MeadowMask } from './meadowPlan.ts';
 import { buildUndergrowth, type PutStand } from './undergrowth.ts';
 import type { Growth } from './undergrowthPlan.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
@@ -20,7 +22,7 @@ const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
 /** A tree reaches at most this far (m) from its foot. */
 const REACH = 26;
 
-const mats = {
+const mats: Record<'leaves' | 'bark' | 'low' | 'lowBroad', Material> = {
     leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: 'pixel' }),
     /** the far models, solid: a conifer's, and that of a tree that sheds its leaves */
@@ -91,17 +93,21 @@ type Trees = {
     dispose(): void;
 };
 
-/** Low things of the crowns' material, put in place by `build`. */
+/** Low things of the crowns' material, or one of their own, put in place by `build`. */
 function low(name: string, build: (stand: PutStand) => (() => void) | null): Trees | null {
     const object = new Group(), stands: Stand[] = [];
     object.name = name;
-    const off = build((most, geo) => { const s = new Stand(most, [{ geo, mat: mats.leaves, tinted: false, shadow: false }], object, 2); stands.push(s); return s; });
+    const off = build((most, geo, tinted = false, mat = mats.leaves) => { const s = new Stand(most, [{ geo, mat, tinted, shadow: false }], object, 2.5); stands.push(s); return s; });
     return off && { object, dispose: () => { off(); stands.forEach((s) => s.meshes.forEach((im) => im.dispose())); } };
 }
 /** A wood's undergrowth (undergrowth.ts): `clear` says where nothing may stand. */
 export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand));
 /** The leaves that have fallen from `trees` (litter.ts). */
 export const litter = (t: GenTile, trees: readonly TreeInst[]) => low('litter', (stand) => buildLitter(t, trees, stand));
+/** `?meadow=off` leaves it out (to compare, and `pnpm perf --query meadow=off` to price it). */
+const NO_MEADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('meadow') === 'off';
+/** The tall grass on its fields (meadow.ts), where `mask` has any. */
+export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask && !NO_MEADOW ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
     if (!trees.length) return null;

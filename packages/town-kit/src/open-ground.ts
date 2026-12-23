@@ -69,8 +69,11 @@ function floorColour(x: number, z: number): RGB {
   return [r * light, g * light, b * light];
 }
 
-/** The colour of open ground at (x, z), far from houses. */
-export function openColour(kind: OpenKind, x: number, z: number): RGB {
+/** Under high grass (`tallAt`) one sees down in the shade between the tussocks: so much darker, and duller, is the ground there. The other
+ *  fields are as much lighter as nearly keeps the middle colour of a kind, which the land far off is painted with (`meanOpen`). */
+const SHADE = 0.88, DULL = 0.05, LIFT: Record<Field, number> = { base: 1.07, grass: 1.09, farmland: 1.03 };
+/** The colour of open ground at (x, z), far from houses. `blades`: of the grass that stands on it, without that shade. */
+export function openColour(kind: OpenKind, x: number, z: number, blades = false): RGB {
   if (kind === 'forest') return floorColour(x, z);
   const { pi, pj, near, next } = parcelAt(x, z);
   let r = at(pi, pj, 5), k = 0;
@@ -80,7 +83,27 @@ export function openColour(kind: OpenKind, x: number, z: number): RGB {
   let c = mix(p.rgb, DRY, p.dry * step(0.48, 0.72, patch));
   c = mix(c, LUSH, p.lush * step(0.5, 0.26, patch));
   c = mix(c, STRIP, 0.7 * step(BETWEEN, BETWEEN * 0.3, (next - near) / 2));
+  if (!blades) {
+    const high = step(0.38, 0.55, heightOf(p, patch, (next - near) / 2)), k = light * (LIFT[kind] + (SHADE - LIFT[kind]) * high), grey = (c[0] + c[1] + c[2]) / 3;
+    return mix(c, [grey, grey, grey], DULL * high).map((v) => v * k) as RGB;
+  }
   return [c[0] * light, c[1] * light, c[2] * light];
+}
+
+/** How high the grass stands on open ground at (x, z), 0 (mown, or a crop) to 1, by its parcel: a meadow's dry patches and the strip between two
+ *  highest, a pasture's in tussocks, a ley's hardly. */
+export function tallAt(kind: OpenKind, x: number, z: number): number {
+  if (kind === 'forest') return 0;
+  const { pi, pj, near, next } = parcelAt(x, z);
+  let r = at(pi, pj, 5), k = 0;
+  const list = SHARES[kind];
+  while (k < list.length - 1 && r >= list[k]![0]) r -= list[k++]![0];
+  const p = list[k]![1], patch = 0.65 * noise(x, z, 17, 6) + 0.35 * noise(x, z, 6, 7);
+  return heightOf(p, patch, (next - near) / 2);
+}
+/** The same for a parcel, how dry it is there, and how far it is to the next one. */
+function heightOf(p: Parcel, patch: number, edge: number): number {
+  return edge < BETWEEN ? 0.9 : p === CROP ? 0 : p === LEY ? 0.18 : (p === MEADOW ? 0.55 : 0.2) + 0.45 * step(0.42, 0.7, patch);
 }
 
 /** The houses round a place, as x, z and about half how wide each is, one after the other. */
@@ -126,9 +149,9 @@ export function openPicture(kind: OpenKind, x0: number, z0: number, size: number
   return any ? out : null;
 }
 
-/** The middle colour of a kind's fields, as from far off. */
+/** The middle colour of a kind's fields, as from far off: of what stands on them, not of the shade under it. */
 export function meanOpen(kind: OpenKind): RGB {
   const s: RGB = [0, 0, 0], N = 90;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const c = openColour(kind, i * 37, j * 37); for (let k = 0; k < 3; k++) s[k]! += c[k]! / N / N; }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const c = openColour(kind, i * 37, j * 37, true); for (let k = 0; k < 3; k++) s[k]! += c[k]! / N / N; }
   return s;
 }

@@ -6,9 +6,10 @@ import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
 import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
-import { buildTrees, litter, undergrowth } from './nature/trees.ts';
+import { buildTrees, litter, meadow, undergrowth } from './nature/trees.ts';
 import { undergrowthOf } from './nature/undergrowthPlan.ts';
-import { isWood } from './light/tileColour.ts';
+import { clearingsOf } from './tileIndex.ts';
+import { isWood, meadowOf } from './light/tileColour.ts';
 import { placeTrees, trunkColliders } from './nature/placement.ts';
 import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
@@ -139,6 +140,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTrees(t, trees)),
         part(() => litter(t, trees)),
         part(() => undergrowth(t, undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds), (x, z) => isWood(t, x, z))),
+        part(() => meadow(t, meadowOf(t, clearingsOf(t.tx, t.ty)))),
         // its lakes' water (water/townMesh.ts)
         part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, open)),

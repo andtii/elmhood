@@ -2,7 +2,7 @@
 // ferns, and stones with moss on them. By the forest's trees and the place alone, so everyone sees the same; of the
 // crowns' own material, and only round the camera. Low and never solid: one walks through it, and mushrooms
 // (svamp/patches.ts), which stand nearer the trunks, are seen.
-import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { TOUCH } from '../../device.ts';
 import { seasonLook } from '../../sky/materials.ts';
@@ -49,8 +49,8 @@ function rough(fern: keyof typeof FERN | null): BufferGeometry {
     return g.geometry();
 }
 
-/** Makes room for at most so many of a model, drawn with the crowns' material (trees.ts Stand). */
-export type PutStand = (most: number, geo: BufferGeometry) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void };
+/** Makes room for at most so many of a model, drawn with the crowns' material (trees.ts Stand) or `mat`, `tinted` each its own colour. */
+export type PutStand = (most: number, geo: BufferGeometry, tinted?: boolean, mat?: Material) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void };
 
 let made: Record<'berries' | 'rough' | 'yellow' | 'brown' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
 
