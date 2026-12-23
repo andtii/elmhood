@@ -5,7 +5,8 @@
 // (stream/plan.ts), each cell made in the light worker; the far layer hides under them (MidLayer.tsx).
 import { atOnce } from '../shadersAhead.ts';
 import { bedOf } from '../ground/trianglesAt.ts';
-import { groundGrid } from './groundGrid.ts';
+import { drawInView, inParts } from '../inView.ts';
+import { exposedGround, groundGrid } from './groundGrid.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
@@ -85,18 +86,20 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     const sitesComing = siteBuilds(cell.tx, cell.ty);
     await inSlots([
         () => {
-            const { pos, uv, normals, shore, index } = cell.cut ?? groundGrid(c, cell, n, LIGHT_STEP, COLOUR_STEP, COLOUR_N);
+            const grid = cell.cut ?? groundGrid(c, cell, n, LIGHT_STEP, COLOUR_STEP, COLOUR_N);
+            const { pos, uv, normals, shore, index } = grid;
             const geo = new BufferGeometry();
             geo.setAttribute('position', new BufferAttribute(pos, 3));
             geo.setAttribute('normal', new BufferAttribute(normals, 3));
             geo.setAttribute('uv', new BufferAttribute(uv, 2));
             geo.setAttribute('aShore', new BufferAttribute(shore, 2));
-            geo.setIndex(new BufferAttribute(index, 1));
+            geo.setIndex(new BufferAttribute(exposedGround(grid), 1));
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
             const mat = atOnce(terrainMaterial(tex, [], true));
-            const mesh = new Mesh(geo, mat);
+            const mesh = new Mesh(cell.cut ? inParts(geo) : geo, mat);
+            if (cell.cut) drawInView(mesh);
             mesh.receiveShadow = true;
             mesh.name = `light ${cell.tx}_${cell.ty}`;
             group.add(mesh);
@@ -119,7 +122,8 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 wg.computeVertexNormals();
                 if (cell.streams) levelBrookNormals(wg, cell.streams);
                 wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
-                const wm = new Mesh(wg, waterMaterial());
+                const wm = new Mesh(cell.streams ? inParts(wg) : wg, waterMaterial());
+                if (cell.streams) drawInView(wm);
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
             }

@@ -107,18 +107,25 @@ function rough(fern: keyof typeof FERN | null): BufferGeometry {
 /** Makes room for at most so many of a model, drawn with the crowns' material (trees.ts Stand) or `mat`, `tinted` each its own colour. */
 export type PutStand = (most: number, geo: BufferGeometry, tinted?: boolean, mat?: Material) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void };
 
-let made: Record<'berries' | 'stalks' | 'stump' | 'log' | 'young' | 'rough' | 'yellow' | 'brown' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
+function pebble() {
+    const g = new Geo();
+    g.blob([0, .13, 0], [1, .72, .8], 0, .21, rng(83), (ny) => new Color(.13, .115, .09).multiplyScalar(.74 + .5 * ny), WHITE);
+    return g.geometry();
+}
+
+const blades = TOUCH ? 7 : 13;
+let made: Record<Growth['kind'] | 'stalks' | 'yellow' | 'brown' | 'bare' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
  *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
 export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: PutStand): (() => void) | null {
     if (!list.length) return null;
-    const models = made ??= { berries: berries(), stalks: stalks(), stump: stump(), log: log(), young: young(), rough: rough('green'), yellow: rough('yellow'), brown: rough('brown'), bare: rough(null), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), slope = new Vector3(), p = new Vector3(), sv = new Vector3();
+    const models = made ??= { berries: berries(), stalks: stalks(), stump: stump(), log: log(), young: young(), rough: rough('green'), yellow: rough('yellow'), brown: rough('brown'), bare: rough(null), sedge: sedge(false, blades), straw: sedge(true, blades), pebble: pebble() }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), slope = new Vector3(), p = new Vector3(), sv = new Vector3();
     // (the ferns turn a little before the trees and wither with them; in winter they are gone and the sedge is straw)
-    const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { berries: leaves < 0.35 ? models.stalks : models.berries, young: models.young, stump: models.stump, log: models.log, rough: leaves < 0.35 ? models.bare : autumn > 0.7 ? models.brown : autumn > 0.15 ? models.yellow : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
-    const kinds = (['berries', 'rough', 'sedge', 'young', 'stump', 'log'] as const).flatMap((kind) => {
+    const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { pebble: models.pebble, berries: leaves < 0.35 ? models.stalks : models.berries, young: models.young, stump: models.stump, log: models.log, rough: leaves < 0.35 ? models.bare : autumn > 0.7 ? models.brown : autumn > 0.15 ? models.yellow : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
+    const kinds = (['berries', 'rough', 'sedge', 'young', 'stump', 'log', 'pebble'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
-        return own.length ? [{ own, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
+        return own.length ? [{ own, reach: kind === 'pebble' || kind === 'sedge' ? 25 : REACH, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
     });
     /** Has those in view drawn. */
     const fill = () => {
@@ -133,9 +140,9 @@ export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x:
             let n = 0;
             k.own.forEach((g, i) => {
                 const d = Math.hypot(g.x - x, g.z - z);
-                if (d >= REACH) return;
+                if (d >= k.reach) return;
                 if ((k.may[i] ||= clear(g.x, g.z) ? 1 : -1) < 0) return;
-                const s = g.s * Math.min(1, (REACH - d) / GROWS);
+                const s = g.s * Math.min(1, (k.reach - d) / GROWS);
                 q.setFromAxisAngle(up, g.yaw);
                 // (a fallen trunk lies on the slope)
                 if (g.kind === 'log') { const at = (x: number, z: number) => sampleGrid(t.terrain[0], x, z); q.premultiply(tilt.setFromUnitVectors(up, slope.set(at(g.x - 2, g.z) - at(g.x + 2, g.z), 4, at(g.x, g.z - 2) - at(g.x, g.z + 2)).normalize())); }
