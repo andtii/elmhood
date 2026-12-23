@@ -16,6 +16,7 @@ import { downpipe } from './parts/downpipe.ts';
 import type { RoofPart } from './wings.ts';
 import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings } from './seen-walls.ts';
 import { officesOf, worksDetails, worksGates, type Gate } from './works-details.ts';
+import { plate, raisedOf } from './hall-roof.ts';
 import { backDoors } from './back-doors.ts';
 import { barnGate, barnGates } from './barn-details.ts';
 import { inRing } from '../../protocol/src/ring.ts';
@@ -73,8 +74,9 @@ export function coping(walls: Edge[], top: number | ((e: Edge, a: number) => num
 
 /** Vents, plant and skylights, somewhere on a flat roof. */
 function roofThings(m: MeshBuilder, b: GenBuilding, style: number, wall: Color) {
+  const high = raisedOf(b), under = (u: number, v: number, hu: number, hv: number) => high && u + hu > high.u[0] && u - hu < high.u[1] && v + hv > high.v[0] && v - hv < high.v[1];
   const { cx, cz, angle, len, wid } = b.obb, f = new LocalFrame(cx, cz, angle, b.base), top = b.height;
-  const onRoof = (u: number, v: number, hu: number, hv: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([s, t]) => {
+  const onRoof = (u: number, v: number, hu: number, hv: number) => !under(u, v, hu, hv) && [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([s, t]) => {
     const [x, , z] = f.P(u + s * hu, v + t * hv, 0);
     return inRing(b.footprint, x, z) && !b.holes?.some((o) => inRing(o, x, z));
   });
@@ -306,6 +308,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     if (hw > 1.2 && top > 3.2 && free(door, a, 2.4) && free(door, a - hw, 2.2) && free(door, a + hw, 2.2)) {
       const y = Math.min(2.95, top - 0.4);
       door.w.block(a - hw, a + hw, y, y + 0.24, 0, 2.2, chance(id, 'canopy') < 0.5 ? DARK : LIGHT);
+      if (style === FacadeStyle.Shop && b.area >= 200 && y + 0.8 < top + 0.4) plate(door.w, id, a, Math.min(1.7, hw), y + 0.24, 2.18);
       if (hw > 1.8) for (const s of new Set([m, solid]))
         for (const d of [-1, 1]) door.w.block(a + d * (hw - 0.3) - 0.06, a + d * (hw - 0.3) + 0.06, -1.2, y, 1.9, 2.02, STEEL, s);
     }
