@@ -105,6 +105,9 @@ back to the same place:
 - **Glances and waves.** Within 5 m somebody turns a little towards the player. A player who waves within 12 m is
   waved back to, by everyone who can see it; they stop for it and catch up afterwards.
 
+- **A word with somebody.** Three in ten of those who come towards each other on foot stop, turn to each other and talk for 9–21 s. Who
+  they are goes by their two numbers and the day (`meeting` in `pauses.ts`), so it comes about on every page that sees them pass; the standing is each page's own. They make up the time after.
+
 ## Stops on the way
 
 Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
@@ -123,6 +126,8 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
 - **What they carry** (`carry.ts`, tested) follows from where they have been: three in four leave a shop with a bag and have it until they are home,
   about half leave a café with a cup before half past four and drink from it now and then, nine children in ten have a school bag to school and back.
   Nobody with a dog, a pram, a child or on a bicycle carries anything but that. Drawn within 40 m, one draw call for each of the three kinds.
+- **Shop windows and phones** (`pauses.ts`, tested). About one in eight of those who pass a shop's door on foot stops beside it for 5–13 s and looks in; one
+  in six stops once on a walk for 7–17 s with the phone in hand. Never in a street, nor with a dog, a pram, a child, a cup (the phone) or a bus to catch.
 - **The post.** On weekday mornings a few carriers walk rounds of some twenty mailboxes, nine in ten of the town's in all: out of a door near the
   first box, a step aside to each, 6.5 s before it with a letter, in at a door near the last. Every carrier has nine rounds, one each half hour from nine.
   The way through all the boxes is made with the client's build (`roundsOf`: the nearest next, then turned round where that is shorter; what lies behind a

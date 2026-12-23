@@ -1,0 +1,11 @@
+{
+  "title": "Bybor stannar till",
+  "text": "De stannar vid skyltfönster, tittar i mobilen och byter några ord när de möts på gatan.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 131,
+    "z": -60,
+    "yaw": 0
+  },
+  "kind": "life"
+}

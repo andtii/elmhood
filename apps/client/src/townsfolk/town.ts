@@ -6,6 +6,7 @@ import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type
 import { mountAt, ridePath, type Mount } from '@elmhood/walk';
 import { comeFrom, detour, layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
 import { facing, look, type Pause } from './gather.ts';
+import { pauses } from './pauses.ts';
 import { roundNear, visits } from './post.ts';
 import { sniffs, type Sniff } from './sniffs.ts';
 import { hurry, sitsOut, staysIn } from './mood.ts';
@@ -17,7 +18,7 @@ import { mayGo, slowness, tracksOn, type Track } from './tracks.ts';
 /** Somebody on their way. */
 export type Walker = {
     w: Walk; path: Path; pause: Pause | null;
-    /** where a dog stops on the way (sniffs.ts), or the post (post.ts) */
+    /** where a dog stops on the way (sniffs.ts), the post (post.ts), or anybody of their own accord (pauses.ts) */
     sniffs: readonly Sniff[] | null;
     /** this client's own: ms behind the shared walk (held up by a car), m stepped aside to the right, where they face */
     lag: number; side: number; yaw: number;
@@ -237,7 +238,7 @@ export class Town {
             const yaw = w.stand ? w.stand.yaw : w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
             pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
-        const tracks = tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), dog = post ? post.stops : w.along === 'dog' && !tracks.length ? sniffs(w.id, path) : null;
+        const tracks = tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), dog = post ? post.stops : w.along === 'dog' && !tracks.length ? sniffs(w.id, path) : pause ? null : pauses(w, path, this.net, tracks);
         const k: Walker = { w, path, pause: dog ? null : pause, sniffs: dog, lag: 0, side: 0, yaw: NaN, tracks, slow: slowness(w.id), shut: 0, s: NaN, aboard: 0, left: 0 };
         if (k.tracks.length && this.closings) k.lag = k.shut = heldBy(k, t, this.closings(t));
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
