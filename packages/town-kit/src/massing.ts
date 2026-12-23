@@ -18,7 +18,7 @@ import { PLASTIC, trolleyShelter } from './parts/car-park.ts';
 import { addGlassRooms } from './glass-room.ts';
 import { addBalconies, addBalcony, addCarport, addOpenWing, carportWall, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
-import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
+import { CANOPY_KINDS, DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
 import { TRIM_PALETTE, cutsWindows, facadeCode, masonryOf, plainStyle, readCode, trimOf, withCode } from './seen-facade.ts';
 import { cutOutline, lowParts, topAt, stretches, type LowPart } from './low-part.ts';
 import { segDist } from '../../protocol/src/segment.ts';
@@ -335,7 +335,6 @@ function outbuildingCode(b: GenBuilding, boards = b.boards, masonry = b.walls ==
 /** (for walls that are only measured) */
 const NOTHING = new MeshBuilder();
 
-const CANOPY_KINDS = new Set(['roof', 'carport']);
 const POST = new Color('#26282a');
 
 /**

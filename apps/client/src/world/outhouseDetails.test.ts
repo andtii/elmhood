@@ -1,7 +1,7 @@
 // What ends the roofs of garages and sheds: over the walls and near them, never into a neighbour, and few triangles.
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, buildingFacade, outhouseDetails, plainStyle } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, buildingFacade, doorLamps, outhouseDetails, plainStyle, walled } from '@elmhood/town-kit';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { outsideDist } from '../../../../packages/protocol/src/segment.ts';
 import { siteOf } from './site.ts';
@@ -15,7 +15,7 @@ describe('the roof edges and gutters of garages and sheds', () => {
         for (const id of ['+2_+0', '-7_-6', '-4_-2', '+1_-3', '-5_-4', '-3_+2']) {
             const { t, hand } = loadedTile(ROOT, id)!, site = siteOf(t);
             for (const b of t.buildings) {
-                if (hand.has(b.id)) continue;
+                if (hand.has(b.id) || !walled(b)) continue;
                 const s = site.door(b), f = buildingFacade(b, s), style = f && plainStyle(f.style), m = new MeshBuilder();
                 outhouseDetails(m, b, s);
                 if (style !== FacadeStyle.Garage && style !== FacadeStyle.Shed) { expect(m.triangles, b.id).toBe(0); continue; }
@@ -34,6 +34,21 @@ describe('the roof edges and gutters of garages and sheds', () => {
         expect(bad).toEqual([]);
         expect(edged).toBeGreaterThan(flat * 0.9);
         expect(guttered).toBeGreaterThan(gabled * 0.35);
+    });
+    it('are not on carports, open roofs, trolley shelters or barns, and no lamp hangs there', () => {
+        const seen: Record<string, number> = {}, bad: string[] = [];
+        for (const id of ['+1_-4', '+1_-3', '-7_-6', '+5_+0', '+6_+4', '+4_-2']) {
+            const { t, hand } = loadedTile(ROOT, id)!, site = siteOf(t);
+            for (const b of t.buildings) {
+                if (hand.has(b.id) || !/^(carport|roof|trolleys|barn)$/.test(b.kind)) continue;
+                const m = new MeshBuilder(), s = site.door(b);
+                outhouseDetails(m, b, s);
+                if (doorLamps(m, b, s, s).length || m.triangles) bad.push(`${id} ${b.id} ${b.kind}`);
+                seen[b.kind] = (seen[b.kind] ?? 0) + 1;
+            }
+        }
+        expect(bad).toEqual([]);
+        expect(seen.carport).toBeGreaterThan(20); expect(seen.roof).toBeGreaterThan(2); expect(seen.trolleys).toBeGreaterThan(4);
     });
     it('leave out the wall another house stands against, and go round the other corners', () => {
         const ring: [number, number][] = [[0, 0], [4, 0], [4, 6], [0, 6]], b = { id: 'w1', kind: 'garage', footprint: ring, area: 24, base: 0, height: 2.4, levels: 1, rect: 1, heightSource: 'default', roof: { shape: 'flat', height: 0 }, obb: { cx: 2, cz: 3, len: 6, wid: 4, angle: Math.PI / 2 } } as unknown as Parameters<typeof outhouseDetails>[1];

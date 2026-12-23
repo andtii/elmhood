@@ -2,7 +2,7 @@
 // one, on which side of the door and whether it is on follow from the house's id: a guess. Drawn in the buildings' own mesh; the light they throw
 // goes where the street lamps' does (the client's sky/lamps.ts), so none of them is a light source.
 import { Color } from 'three';
-import { FacadeStyle } from './facade.ts';
+import { FacadeStyle, walled } from './facade.ts';
 import { gateLamps, stairDoors } from './block-details.ts';
 import { frontDoor, type HouseSite } from './house-details.ts';
 import { chance, isHouse } from './house-look.ts';
@@ -36,6 +36,8 @@ export function doorLamps(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions,
   // (a works' are drawn with its gates, works-details.ts)
   if (plainStyle(f.style) === FacadeStyle.Industrial) return gateLamps(b, f, site);
   const small = SMALL[plainStyle(f.style)];
+  // (nothing to hang one on; a barn has a gate of its own, wider than this door)
+  if (small && (!walled(b) || b.kind === 'barn')) return [];
   const h = chance(b.id, 'door lamp') < (small?.have ?? HAVE) ? small ? byLeaf(b, f, small.half) : byDoor(b, f) : null;
   if (!h) return [];
   const { d, sill } = h, a = lampSide(b, h);

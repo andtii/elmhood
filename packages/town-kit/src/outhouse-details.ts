@@ -2,7 +2,7 @@
 // gutter with its downpipe, and in its gables a vent. Which have a gutter follows from the building's id: a guess. In the buildings' own mesh, a few triangles each.
 import { Color } from 'three';
 import { wallsOf } from './block-details.ts';
-import { FacadeStyle } from './facade.ts';
+import { FacadeStyle, walled } from './facade.ts';
 import { LocalFrame } from './hand.ts';
 import { frontDoor } from './house-details.ts';
 import { chance } from './house-look.ts';
@@ -46,7 +46,7 @@ function vent(m: MeshBuilder, f: LocalFrame, u: number, d: number, up: number, c
 /** Draws what ends the roof of `b` in `m`, if it is a garage or a shed. */
 export function outhouseDetails(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions) {
   const f = buildingFacade(b, opts), style = f && plainStyle(f.style);
-  if (style !== FacadeStyle.Garage && style !== FacadeStyle.Shed || b.kind === 'barn') return;
+  if (style !== FacadeStyle.Garage && style !== FacadeStyle.Shed || b.kind === 'barn' || !walled(b)) return;
   if (b.roof.shape === 'flat' || b.roof.height <= 0) { if (!b.flatEnd) flatEdge(m, b, opts.against); return; }
   // (one pitched roof over the whole of it: those with wings keep theirs plain)
   if (b.roof.shape !== 'gabled' || b.rect < 0.96 || b.flatEnd || b.rowBody) return;
