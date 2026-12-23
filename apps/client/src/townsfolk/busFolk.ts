@@ -20,6 +20,8 @@ const HOME = 15 * 60_000;
 const BEFORE = 0.6, WITHIN = -0.5;
 /** The kerb before a door, from the middle of the bus's way (m). */
 const KERB = 1.9;
+/** How far asphalt lies over the terrain (m; world/ground/roads.ts ROAD_LIFT). */
+const THIN = 0.06;
 
 let calls: Call[] = [], lookedAt = -Infinity, shift = NaN, of: Town | null = null, plan: unknown = null;
 /** The kerb's vertex by stop, while the town is the same. */
@@ -46,7 +48,9 @@ export function spotsAt(town: Town, c: Call, v: number, n: number) {
     const spots = waitSpots(c, n, (px, pz) => {
         const g = standOn(px, pz);
         if (!g?.sure) { sure = false; return null; }
-        return roomToStand(px, g.y, pz) && openWay(px, g.y, pz, dx, dz) && openWay(px, g.y, pz, net.x[v]!, net.z[v]!) ? g.y : null;
+        // (asphalt, which lies a few centimetres over the terrain, isn't in the physics everywhere)
+        const y = Math.max(g.y, (heightAt(px, pz) ?? g.y) + (net.lift[v]! > 0.02 ? THIN : 0));
+        return roomToStand(px, g.y, pz) && openWay(px, g.y, pz, dx, dz) && openWay(px, g.y, pz, net.x[v]!, net.z[v]!) ? y : null;
     });
     return sure ? spots : null;
 }

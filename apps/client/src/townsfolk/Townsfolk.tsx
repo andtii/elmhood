@@ -38,7 +38,7 @@ import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
 import type { Place } from '@elmhood/walk';
 import { tileData } from '../world/tileIndex.ts';
 import { atWheel, tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
-import { folkNear, nearPush, says } from '../folksound/near.ts';
+import { folkNear, nearPush, says, turnToTalk } from '../folksound/near.ts';
 import { snowmen, snowmanPush } from '../snowmen/state.ts';
 import { isSnowman } from '../snowmen/rules.ts';
 import { sightings } from '../sightings.ts';
@@ -318,11 +318,14 @@ export const Townsfolk = component((ctx) => {
                 const u = fresh ? 1 : Math.min(1, dt * 18);
                 e.y += (stands.y - e.y) * u; e.pitch += (stands.pitch - e.pitch) * u;
             } else e.y = y;
-            // a wave is turned to all the way, a player passing with a glance
+            // a wave is turned to all the way, whom they talk with too, a player passing with a glance
+            // (not those who came to see a band: they face it)
+            const talk = e.speed === 0 && (!k.w.stand || k.w.bus) ? turnToTalk(id, e.x, e.z, k.yaw) : 0;
             let to = 0;
             if (stop && !busy && !Number.isNaN(atStop.see)) to = Math.max(-1.2, Math.min(1.2, wrapAngle(atStop.see - k.yaw)));
             else if (d < WAVE + 10 && !k.w.bike && e.sat < 0.5) {
                 if (busy) to = wrapAngle(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
+                else if (talk !== 0) to = talk;
                 else if (d < GLANCE && me.anim !== RIDE_ANIM) {
                     const a = wrapAngle(Math.atan2(e.x - px, e.z - pz) - k.yaw);
                     if (Math.abs(a) < 1.9) to = Math.max(-0.65, Math.min(0.65, a));

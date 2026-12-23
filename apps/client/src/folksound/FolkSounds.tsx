@@ -25,7 +25,7 @@ import { carry, panOf } from '../ambience/mix.ts';
 import type { CarPose } from '@elmhood/traffic';
 import { RADIUS } from '../physics/playerBody.ts';
 import type { TownPlace } from '@elmhood/protocol';
-import { folkNear, saying, type Near } from './near.ts';
+import { folkNear, saying, talkingTo, type Near } from './near.ts';
 import { folk, line, loadFolk, loopOf, sound } from './manifest.ts';
 import { FolkOut } from './out.ts';
 import { CROWD } from '../konsert/place.ts';
@@ -330,15 +330,18 @@ export const FolkSounds = component((ctx) => {
         }
         for (const [key, t] of talks) {
             const a = people.find((n) => n.key === t.a), b = people.find((n) => n.key === t.b);
-            if (!a || !b || a.speed > 0 || b.speed > 0 || a.d > SPEECH) { talks.delete(key); continue; }
+            if (!a || !b || a.speed > 0 || b.speed > 0 || a.d > SPEECH) { over(key, t); continue; }
+            talkingTo.set(t.a, b); talkingTo.set(t.b, a);
             if (now < t.next) continue;
             const s = t.turn % 2 ? b : a;
             const cat = t.turn === 0 ? 'hej' : t.turn === 1 ? 'svar' : t.turn >= t.turns ? 'hejda' : r() < 0.12 ? 'skratt' : t.turn % 2 ? 'prat.svar' : 'prat';
             if (!say(who(s), cat, now)) { t.next = now + 700; continue; }
             t.next = (saying.get(s.key)?.until ?? now) + 200 + r() * 600;
-            if (++t.turn > t.turns) talks.delete(key);
+            if (++t.turn > t.turns) over(key, t);
         }
     }
+
+    function over(key: string, t: { a: string; b: string }) { talks.delete(key); talkingTo.delete(t.a); talkingTo.delete(t.b); }
 
     /** Two who pass each other on foot sometimes say hello. */
     function passing(people: Near[], now: number) {
@@ -360,11 +363,11 @@ export const FolkSounds = component((ctx) => {
         if (acc < TICK) return;
         const step = Math.min(acc, 0.5);
         acc = 0;
-        if (ambienceGain() === 0 || document.hidden || !out.alive) { out.sweep(); radio.update(null, serverNow()); return; }
+        if (ambienceGain() === 0 || document.hidden || !out.alive) { talks.clear(); talkingTo.clear(); out.sweep(); radio.update(null, serverNow()); return; }
         update(step);
     });
 
-    ctx.onUnmounted(() => { saying.clear(); radio.dispose(); out.dispose(); folkProbe.out = null; });
+    ctx.onUnmounted(() => { saying.clear(); talkingTo.clear(); radio.dispose(); out.dispose(); folkProbe.out = null; });
     return () => null;
 });
 
