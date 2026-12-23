@@ -2,6 +2,7 @@
 // oriented box; an L, T or U shaped one is cut into rectangles, each with a gable roof of the same
 // slope, whose ridges run into the roof they stand against. Pure, tested.
 import type { FlatEnd, GenBuilding, XZ } from './types.ts';
+import { towards } from './front-frame.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
 /** One gable roof: ridge along u (angle), walls at v = ±W, from u0 to u1 about (cx, cz). */
@@ -115,10 +116,11 @@ export function cutRects(ring: XZ[], body?: { v0: number; v1: number }, main?: X
   }
 }
 
-/** The way out of a house at that end of it, as seen from the street (right: against the front's bearing). */
-export function endWay(b: Pick<GenBuilding, 'front'>, side: FlatEnd['side']): XZ {
-  const t = ((b.front ?? 0) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
-  return side === 'right' ? [-c, -s] : side === 'left' ? [c, s] : [-s, c];
+/** The way out of a house at that end of it, as seen from the street: along the outline's own walls, which the front's bearing, read by eye,
+ *  is a degree or two off (the gable over a low end stands along them). */
+export function endWay(b: Pick<GenBuilding, 'front' | 'obb'>, side: FlatEnd['side']): XZ {
+  const { nx, nz } = towards(b.front ?? 0, { nx: Math.cos(b.obb.angle), nz: Math.sin(b.obb.angle) });
+  return side === 'right' ? [nz, -nx] : side === 'left' ? [-nz, nx] : [-nx, -nz];
 }
 /** Its flat-roofed ends. */
 export const flatEnds = ({ flatEnd: e }: Pick<GenBuilding, 'flatEnd'>): readonly FlatEnd[] => (!e ? [] : 'side' in e ? [e] : e);

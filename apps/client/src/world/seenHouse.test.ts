@@ -284,6 +284,8 @@ describe('a house as it was seen', () => {
         expect(high(low, 12.6)).toBeCloseTo(top + 0.06, 5);
         expect(high(low, 12.6, false)).toBeCloseTo(top, 5);
         expect(high(seen({ flat: { side: 'right', w: 4 } }), 12.6)).toBeCloseTo(full, 5);
+        // so with a flat roof on the house itself: its edge ends where the low end begins
+        expect(high(seen({ roofShape: 'flat', flat: { side: 'right', w: 4, h: 2.4 } }), 12.6)).toBeCloseTo(top + 0.06, 5);
         // the house's wall stands over it, from its roof up
         const m = new MeshBuilder(); addBuilding(m, low);
         const p = m.geometry().getAttribute('position')!, on = Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i)] as const).filter(([x, y]) => Math.abs(x - 12) < 1e-4 && y > top - 0.01).map(([, y]) => y);
@@ -293,6 +295,24 @@ describe('a house as it was seen', () => {
         const fit = openingsFit([{ ...low, openings: { front: [{ at: -1.6, w: 2.4, h: 2.6, kind: 'garage' }, { at: 2.5, w: 1.2, h: 2.6 }] } }], terrain)[0]!.openings!.front!;
         expect(fit[0]!.h).toBeLessThan(2.4);
         expect(fit[1]!.h).toBeGreaterThan(fit[0]!.h);
+    });
+    it('is cut there along its own walls, though the front was read a few degrees off', () => {
+        for (const front of [176, 180, 184]) expect(lowParts(seen({ front, flat: { side: 'right', w: 4, h: 2.4 } }))[0]!.n.map((v) => Math.round(v * 1e6) / 1e6 + 0)).toEqual([1, 0]);
+    });
+    it('has a roof that slopes away from the house over such an end, and walls up to it', () => {
+        const low = seen({ flat: { side: 'right', w: 4, h: 2, rise: 0.6 } }), p = lowParts(low)[0]!, up = low.base + p.top, m = new MeshBuilder();
+        addBuilding(m, low, { street: [8, 26] });
+        const g = m.geometry().getAttribute('position')!, at = Array.from({ length: g.count }, (_, i) => [g.getX(i), g.getY(i)] as const);
+        const highest = (x: number) => Math.max(...at.filter((q) => Math.abs(q[0] - x) < 0.01 && q[1] < low.base + low.height - 0.05).map((q) => q[1]));
+        expect(highest(16)).toBeCloseTo(up, 5);
+        expect(highest(12)).toBeCloseTo(up + 0.6, 5);
+        // nothing over the slope's line, out past the house's eaves
+        expect(Math.max(...at.filter(([x]) => x > 12.6).map(([x, y]) => y - up - ((16 - x) * 0.6) / 4))).toBeCloseTo(0, 5);
+        // what is in the wall fits under it, the outer side the lowest
+        const fit = openingsFit([{ ...low, openings: { front: [{ at: -2, w: 2.4, h: 2.6, kind: 'garage' }] } }], terrain)[0]!.openings!.front![0]!, y = placeOpenings(new MeshBuilder(), { ...low, openings: { front: [fit] } })[0]!.y;
+        expect(y + fit.h).toBeLessThan(p.top + (0.8 * 0.6) / 4);
+        // it goes up to the eaves at most
+        expect(lowParts(seen({ flat: { side: 'right', w: 4, h: 2.4, rise: 9 } }))[0]!).toSatisfy((q: typeof p) => Math.abs(q.top + 4 * q.slope - low.height) < 1e-6);
     });
     it('is no lower at an end said to be as high as the house, and may be so at its back', () => {
         expect(lowParts(seen({ flat: { side: 'left', w: 4, h: 9 } }))).toEqual([]);
@@ -669,7 +689,7 @@ describe('every committed line', () => {
                 drawn.forEach((p, i) => {
                     const over = p.y + p.o.h + 0.1 - Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + k * (p.o.w / 2 + 0.1), d, roof, p.a))), [x, , z] = p.wall.w.at(p.a, 0, 0.15), deep = sampleGrid(t.terrain[0], x, z) - d.base - p.y;
                     const say = (what: string) => bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} ${what}`);
-                    if ([-1, 1].some((k) => lowOver(d, p.wall, p.a + k * Math.max(0, p.o.w / 2 - 0.15)) !== lowOver(d, p.wall, p.a))) say('stands half in the low part (flat, h)');
+                    if ([-1, 1].some((k) => lowOver(d, p.wall, p.a + k * Math.max(0, p.o.w / 2 - 0.15)) ?.cut !== lowOver(d, p.wall, p.a)?.cut)) say('stands half in the low part (flat, h)');
                     if (over > -0.01) say(`has its frame ${over.toFixed(2)} m over the wall`);
                     if (deep > 0.01) say(`stands ${deep.toFixed(2)} m in the ground`);
                     if (/door|garage|gate/.test(p.o.kind ?? '') && p.o.h < Math.min(1.85, placed[i]!.o.h)) say(`is ${p.o.h} m high`);

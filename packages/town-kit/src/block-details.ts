@@ -52,9 +52,17 @@ export function wallsOf(m: MeshBuilder, b: GenBuilding): Edge[] {
 export const roofMetal = (id: string) => (chance(id, 'cop') < 0.5 ? DARK : STEEL);
 
 /** The edge round a flat roof: a metal coping standing a little over it. */
-export function coping(walls: Edge[], top: number, h: number, col: Color) {
-  for (const { w, L } of walls) {
+export function coping(walls: Edge[], top: number | ((e: Edge, a: number) => number), h: number, col: Color) {
+  for (const e of walls) {
+    const { w, L } = e;
     if (L < 0.3) continue;
+    if (typeof top !== 'number') {
+      // (up a roof that slopes: the wall's edge alone)
+      const [y0, y1] = [top(e, 0), top(e, L)];
+      w.m.quad(w.at(0, y0 - 0.12, 0.06), w.at(L, y1 - 0.12, 0.06), w.at(L, y1 + h, 0.06), w.at(0, y0 + h, 0.06), col, w.n);
+      w.m.quad(w.at(0, y0 + h, 0.06), w.at(L, y1 + h, 0.06), w.at(L, y1, -0.1), w.at(0, y0, -0.1), col, [0, 1, 0]);
+      continue;
+    }
     w.rect(-0.05, L + 0.05, top - 0.12, top + h, 0.06, col);
     w.m.quad(w.at(-0.05, top + h, 0.06), w.at(L + 0.05, top + h, 0.06), w.at(L, top + h, -0.28), w.at(0, top + h, -0.28), col, [0, 1, 0]);
     w.m.quad(w.at(0, top, -0.28), w.at(L, top, -0.28), w.at(L, top + h, -0.28), w.at(0, top + h, -0.28), col, [-w.n[0], 0, -w.n[2]]);

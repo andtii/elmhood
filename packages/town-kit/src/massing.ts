@@ -18,7 +18,7 @@ import { addBalconies, addBalcony, addCarport, addOpenWing, carportWall, type Op
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
 import { TRIM_PALETTE, facadeCode, masonryOf, plainStyle, withCode } from './seen-facade.ts';
-import { cutOutline, lowParts, stretches, type LowPart } from './low-part.ts';
+import { cutOutline, lowParts, topAt, stretches, type LowPart } from './low-part.ts';
 import { segDist } from '../../protocol/src/segment.ts';
 import { boardWall } from './parts/board-wall.ts';
 import { sidesSaid, addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, openHoles, placeOpenings } from './seen-walls.ts';
@@ -71,25 +71,33 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
     const tops = low.length ? stretches(low, ring[i], ring[(i + 1) % ring.length]) : null;
     if (!facade) {
       const L = Math.hypot(dx, dz) || 1;
-      for (const { a0, a1, top } of tops ?? [{ a0: 0, a1: L, top: undefined }]) {
-        const [px, pz, qx, qz] = [ax + (dx * a0) / L, az + (dz * a0) / L, a1 === L ? bx : ax + (dx * a1) / L, a1 === L ? bz : az + (dz * a1) / L], hi = top === undefined ? y1 : Math.min(y1, base + top);
-        m.quad([px, y0, pz], [qx, y0, qz], [qx, hi, qz], [px, hi, pz], colour, out);
+      for (const { a0, a1, y0: t0 = Infinity, y1: t1 = Infinity } of tops ?? [{ a0: 0, a1: L }] as ReturnType<typeof stretches>) {
+        const [px, pz, qx, qz] = [ax + (dx * a0) / L, az + (dz * a0) / L, a1 === L ? bx : ax + (dx * a1) / L, a1 === L ? bz : az + (dz * a1) / L];
+        m.quad([px, y0, pz], [qx, y0, qz], [qx, Math.min(y1, base + t1), qz], [px, Math.min(y1, base + t0), pz], colour, out);
       }
       continue;
     }
     const own = facade.sides?.get(i), f = own ? { ...facade, style: own.style, upper: undefined } : facade, up = facade.lift?.get(i) ?? 0, len = Math.hypot(dx, dz), wall = own?.colour ?? colour;
     const door = f.blind?.has(i) ? -2 : f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
     const piece = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare = false, doorAt = door): void => {
-      if (tops && tops.some((s) => s.top !== undefined)) {
+      if (tops?.some((s) => s.low)) {
         // (no made-up windows in the low part)
-        for (const s of tops) { const p = Math.max(a0, s.a0), q = Math.min(a1, s.a1), y = s.top === undefined ? hi : Math.min(hi, f.base + s.top); if (q > p && y > lo) quad(p, q, lo, y, col, style, bare, s.top === undefined ? doorAt : -2); }
+        for (const s of tops) {
+          const p = Math.max(a0, s.a0), q = Math.min(a1, s.a1);
+          if (q <= p) continue;
+          if (!s.low) { quad(p, q, lo, hi, col, style, bare, doorAt); continue; }
+          // (under a roof that slopes: cut where that crosses the piece's foot or its top)
+          const top = (a: number) => f.base + s.y0! + ((s.y1! - s.y0!) * (a - s.a0)) / (s.a1 - s.a0), k = (top(q) - top(p)) / (q - p);
+          const at = [p, ...(Math.abs(k) < 1e-6 ? [] : [lo, hi].map((y) => p + (y - top(p)) / k).filter((a) => a > p + 0.01 && a < q - 0.01)).sort((a, b) => a - b), q];
+          for (let j = 1; j < at.length; j++) if (top((at[j - 1] + at[j]) / 2) > lo) quad(at[j - 1], at[j], lo, Math.max(lo, Math.min(hi, top(at[j - 1]))), col, style, bare, -2, Math.max(lo, Math.min(hi, top(at[j]))));
+        }
       } else quad(a0, a1, lo, hi, col, style, bare, doorAt);
     };
-    const quad = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare: boolean, doorAt: number) => {
+    const quad = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare: boolean, doorAt: number, hi1 = hi) => {
       // (a length below nothing: a wall without windows, as a gable)
       const fv = (u: number, y: number): FacadeVertex => [u, y - f.base - up, bare ? -len : len, bare ? 0 : doorAt, style, f.levelHeight * (1 - up / f.wallTop), f.wallTop - up, f.seed];
       const at = (u: number, y: number): V3 => u === 0 ? [ax, y, az] : u === len ? [bx, y, bz] : [ax + (dx * u) / len, y, az + (dz * u) / len];
-      m.quad(at(a0, lo), at(a1, lo), at(a1, hi), at(a0, hi), col, out, fv(a0, lo), fv(a1, lo), fv(a1, hi), fv(a0, hi));
+      m.quad(at(a0, lo), at(a1, lo), at(a1, hi1), at(a0, hi), col, out, fv(a0, lo), fv(a1, lo), fv(a1, hi1), fv(a0, hi));
     };
     const split = f.upper ? Math.min(y1, f.base + f.upper.y) : y1, open = f.open?.filter((o) => o.edge === i) ?? [];
     // (an opening that goes up past where the upper boards begin is cut out of them too)
@@ -125,12 +133,13 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
   }
 }
 
-export function addFlatRoof(m: MeshBuilder, ring: XZ[], holes: XZ[][], y: number, colour: Color) {
+/** `slope`: how high it lies at a place, where it isn't level. */
+export function addFlatRoof(m: MeshBuilder, ring: XZ[], holes: XZ[][], y: number, colour: Color, slope?: { y: (x: number, z: number) => number; n: V3 }) {
   const contour = ring.map(([x, z]) => new Vector2(x, z));
   const hs = holes.map((h) => h.map(([x, z]) => new Vector2(x, z)));
   const all = [...contour, ...hs.flat()];
   for (const [a, b, c] of ShapeUtils.triangulateShape(contour, hs))
-    m.tri([all[a].x, y, all[a].y], [all[b].x, y, all[b].y], [all[c].x, y, all[c].y], colour, [0, 1, 0]);
+    m.tri([all[a].x, slope?.y(all[a].x, all[a].y) ?? y, all[a].y], [all[b].x, slope?.y(all[b].x, all[b].y) ?? y, all[b].y], [all[c].x, slope?.y(all[c].x, all[c].y) ?? y, all[c].y], colour, slope?.n ?? [0, 1, 0]);
 }
 
 /**
@@ -402,13 +411,13 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
     const { house: main, low: parts } = cutOutline(b.footprint, low);
     addFlatRoof(m, main, b.holes ?? [], y1, colour);
     for (const { p, ring, walls } of parts) {
-      const y = b.base + p.top;
-      addFlatRoof(m, ring, [], y, roof);
+      const y = b.base + p.top + p.slope * p.w;
+      addFlatRoof(m, ring, [], y, roof, p.slope ? { y: (x, z) => b.base + topAt(p, x, z), n: [p.n[0] * p.slope, 1, p.n[1] * p.slope] } : undefined);
       for (const [q, r] of walls) {
         const L = Math.hypot(r[0] - q[0], r[1] - q[1]), v = (u: number, h: number): FacadeVertex | undefined => fac && [u, h - b.base, -L, 0, fac.style, fac.levelHeight, fac.wallTop, fac.seed];
         m.quad([q[0], y, q[1]], [r[0], y, r[1]], [r[0], y1, r[1]], [q[0], y1, q[1]], wall, [p.n[0], 0, p.n[1]], v(0, y), v(L, y), v(L, y1), v(0, y1));
       }
-      if (house && opts.details) coping(wallsOf(m, { ...b, footprint: ring }).filter((e) => !walls.some(([q]) => q === ring[e.i])), p.top, 0.06, b.trimColour ? house.trim : roofMetal(b.id));
+      if (house && opts.details) coping(wallsOf(m, { ...b, footprint: ring }).filter((e) => !walls.some(([q]) => q === ring[e.i])), p.slope ? (e, a) => { const [x, , z] = e.w.at(a, 0); return topAt(p, x, z); } : p.top, 0.06, b.trimColour ? house.trim : roofMetal(b.id));
     }
   };
   const boxy = b.rect >= 0.72 && b.roof.height > 0;
@@ -449,7 +458,8 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   } else {
     lid(roof);
     // (a home's roof has its edge of sheet metal, but not where the next home of a row stands against it)
-    if (house && details) coping(wallsOf(m, b).filter((e) => { const [x, , z] = e.w.at(e.L / 2, 0, 0.3); return !details.site?.taken?.(x, z, true); }), b.height, 0.1, b.trimColour ? house.trim : roofMetal(b.row ?? b.id));
+    // (of the house itself: a low end has its own, further down)
+    if (house && details) coping(wallsOf(m, low.length ? { ...b, footprint: cutOutline(b.footprint, low).house } : b).filter((e) => { const [x, , z] = e.w.at(e.L / 2, 0, 0.3); return !details.site?.taken?.(x, z, true); }), b.height, 0.1, b.trimColour ? house.trim : roofMetal(b.row ?? b.id));
     things(null);
   }
 }
