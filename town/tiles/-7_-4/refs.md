@@ -19,7 +19,7 @@ walls and ridge are Lantmäteriet's laser's (`heightSource` `laser`); the house 
 
 - Not seen: the backs, both houses' far sides, …514's left third (behind birches: one window there is made up) and left gable, …515's left 3.6 m.
 - The left garage door's width is by its twin: a big round thuja stands before it (here a bush).
-- The solar panels lie down in life, four across and six up, one left out round a vent pipe; the game's stand, so six across and three up cover the same field here. The flat white beam that joins house and garage over an open passage isn't drawn.
+- The solar panels lie down, four across and six up (five here, for want of room); the one left out round a vent pipe in life is there. The flat white beam that joins house and garage over an open passage isn't drawn.
 
 ## Ljungvägen, by the turning loop (…426 and …427)
 
@@ -32,7 +32,7 @@ Street View, **May 2026**, looked at only. Both outlines are OpenStreetMap's, wa
 - **426**, not as it is: the right half of its front (7.8 to 14.6 m) has dark green boards from 1.55 m up, here it is brick: there is no word for part of a wall. The
   garage wing stands some 3 m back and is 6.7 m wide; the map's stands 7 m back and is 3.7 m wide, so its door and gate are closer together, and the covered
   metre before them isn't drawn. The hedges' low block edging isn't either.
-- **427**, not as it is: of the solar panels only the largest field is drawn (four lying panels across and four up in life, here standing: seven across, two up, much the same field; two small ones and two on the dormer are not), no dishes, striped
+- **427**, not as it is: the largest field of solar panels is four lying across and four up in life, here seven standing across and two up, much the same field; the one by the chimney has a row less; those under the dormer and the two on its roof aren't drawn, no dishes, striped
   awnings or small panes in the door, the terrace's paving is left out. Its ridge is the laser's, a metre lower by eye. Its left gable was seen aslant: where along
   it the two windows are is a guess. Its right side showed a window or two that couldn't be placed: made up.
 - The way from drive to door is a guess at both. Not seen: the backs, 426's left side, the garage wing's depth.

@@ -8,7 +8,7 @@ const METAL = '#26282b';
 
 export const looks: HouseLooks = {
   w1156948514: { front: 98, ridge: 8, roofShape: 'gabled', type: 'attic', walls: 'brick', wall: WHITE, gable: false, trim: WHITE, roof: SOLAR_ROOF, door: WHITE, dormers: 0, bay: false, chimneys: 0, porch: 'steps', garage: false, windows: 'plain', plinth: 0.1, eaves: 3.3, roofHeight: 4.4,
-    roofWindows: 1, solar: { cols: 6, rows: 3, at: 16 },
+    roofWindows: 1, solar: { cols: 4, rows: 6, lying: true, at: 16.7 },
     openings: { front: [{ at: 3, w: 1.2, h: 1.2, y: 1.4, panes: 2, bars: true }, { at: 6.9, w: 1.2, h: 1.2, y: 1.4, panes: 2, bars: true }, { at: 10.2, w: 1.8, h: 2.1, y: 0.4, kind: 'door', colour: WHITE, panes: 4, main: true }, { at: 13.6, w: 1.3, h: 1.3, y: 1.4, panes: 2, bars: true }, { at: 17.4, w: 1.3, h: 1.3, y: 1.4, panes: 2, bars: true }] },
     garden: { street: [{ open: true, m: 6 }, { wall: 0.9, colour: STONE, m: 22 }, { drive: 'asphalt', m: 6.5 }, { wall: 0.8, colour: STONE, m: 7.5 }],
       plants: [[2.7, 7, 'birch', 11], [5, 9, 'leafy', 9], [-1, 15, 'bush', 3.5], [19, 4, 'bush', 1.3], [24, 3, 'bush', 4.5]] } },
@@ -21,7 +21,7 @@ export const looks: HouseLooks = {
     garden: { street: [{ open: true, m: 5 }, { hedge: 1, m: 11 }, { drive: 'asphalt', m: 7 }, { hedge: 1, m: 6 }], left: { shrubs: 1.5 }, right: { hedge: 1 }, walk: 'slabs',
       plants: [[-3, 7, 'bush', 1.4], [-1.4, 8, 'bush', 1.3], [4.6, 1.5, 'bush', 1.1], [8, 1.5, 'bush', 1.1], [23, -5, 'thuja', 5], [32, -5, 'leafy', 11]] } },
   w1156948427: { front: 190, ridge: 100, roofShape: 'gabled', type: 'attic', walls: 'wood', boards: 'standing', wall: '#2b231d', trim: BLACK, chimneys: [{ at: 11, colour: METAL }, { at: 15.1, colour: METAL, side: 'front' }], roof: '#25272b', bay: false, porch: 'hung', garage: false, windows: 'plain', plinth: 0.35, eaves: 3,
-    dormers: 1, dormer: 'shed', dormerAt: { at: 9, w: 3.8, colour: '#2b231d' }, solar: { cols: 7, rows: 2, at: 4.2 },
+    dormers: 1, dormer: 'shed', dormerAt: { at: 9, w: 3.8, colour: '#2b231d' }, solar: [{ cols: 7, rows: 2, at: 4.2 }, { cols: 1, rows: 4, lying: true, at: 13.5 }],
     openings: { front: [{ at: 2.2, w: 2.4, h: 2, kind: 'garage', colour: BLACK }, { at: 5.7, w: 1, h: 1.35, y: 1.1, panes: 2, bars: true }, { at: 9.35, w: 1.3, h: 2.1, y: 0.4, kind: 'door', colour: BLACK, panes: 2, main: true }, { at: 14.2, w: 1.6, h: 1.35, y: 1.1, panes: 3, bars: true }],
       left: [{ at: 2.3, w: 1.2, h: 1.3, y: 1 }, { at: 3.9, w: 2.4, h: 1.1, y: 3.9, panes: 2 }] },
     garden: { street: [{ stones: 0.5, m: 8 }, { drive: 'asphalt', m: 10 }, { fence: 1.4, colour: '#8b8d8b', boards: true, m: 2.5 }, { stones: 1, m: 20 }], right: { hedge: 1.6 }, walk: 'slabs',
