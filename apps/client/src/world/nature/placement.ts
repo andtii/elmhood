@@ -84,6 +84,8 @@ export const TRUNK: Record<Species, { r: number; h: number }> = {
 };
 /** Thinnest and lowest trunk collider (a sapling still stops a ball, and you can't hop it). */
 export const MIN_TRUNK_R = 0.1, MIN_TRUNK_H = 2.5;
+/** How much of a trunk the bark's picture covers, up along it (m); it goes on again above that. */
+export const BARK_M = 2;
 
 /** Trunk colliders of a tile as flat [x, yBottom, z, radius, height] per tree (a capsule or
  *  cylinder standing on the ground from yBottom to yBottom + height). */

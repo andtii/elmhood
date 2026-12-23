@@ -26,6 +26,7 @@ import { farLight, figureLight, light, plantLight, seasonLook, windSway } from '
 import { seasonOf } from './season.ts';
 import { updateMist } from './mist.ts';
 import { heightAt } from '../world/terrain.ts';
+import { Passing } from './passing.ts';
 import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
 
 const SUN_DIST = 220;
@@ -77,8 +78,9 @@ export const Sky = component((ctx) => {
 
     const sunPos: SkyPos = { elevation: 0, azimuth: 0 }, moonPos: MoonPos = { elevation: 0, azimuth: 0, lit: 0 };
     const sunDir = new Vector3(), moonDir = new Vector3(), keyDir = new Vector3(), up = new Vector3(0, 1, 0);
-    const q: LightIn = { sun: 0, moon: 0, moonLit: 0, cloud: 0, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0 };
     const eyes = new EyesInDark();
+    const q: LightIn = { sun: 0, moon: 0, moonLit: 0, cloud: 0, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0, before: 0 };
+    const passing = new Passing();
     const WHITE = new Color(1, 1, 1);
 
     const key = objectRef<DirectionalLight>(), fill = objectRef<HemisphereLight>();
@@ -97,6 +99,10 @@ export const Sky = component((ctx) => {
         q.sun = sunPos.elevation; q.moon = moonPos.elevation; q.moonLit = moonPos.lit;
         q.cloud = e.cloudCover; q.fog = e.fog; q.rain = e.rain; q.snowfall = e.snowfall; q.snowCover = e.snowCover;
         q.dark = eyes.step(dt, me.position.x, me.position.z);
+        // they drift in from the south-west on the shared clock, the same clouds for everyone
+        const s = (e.now / 1000) % 200_000;
+        u.uDrift.value.set((s * 0.00045) % 5, (-s * 0.0003) % 5);   // (whole turns of every picture the dome takes: 0.4 of it is two)
+        q.before = NO_CLOUDS ? 0 : passing.step(dt, u.uNoise.value.image as unknown as { data: Uint8Array; width: number }, sunDir, u.uDrift.value, e.cloudCover, light.grey);
         const l = lightAt(q, light);
 
         u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
@@ -110,9 +116,6 @@ export const Sky = component((ctx) => {
         // clouds take the sky's own light: white by day, red at sunset, barely there at night
         u.uCloudLit.value.copy(l.horizon).lerp(WHITE, 0.62 * smooth(q.sun, -2, 12));
         cloudBottom(l, u.uCloudDark.value);
-        // they drift in from the south-west on the shared clock, the same clouds for everyone
-        const s = (e.now / 1000) % 200_000;
-        u.uDrift.value.set((s * 0.00045) % 5, (-s * 0.0003) % 5);   // (whole turns of every picture the dome takes: 0.4 of it is two)
 
         fog.color.copy(l.fog);
         // as far as the view on a clear day, as near as ever in fog, rain and snow (fogReach)
