@@ -2,7 +2,7 @@
 // verge. Laid over the road's own gravel as its other marks are, in the same mesh, by the colours of its corners. Pure.
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { hashString } from '@elmhood/protocol';
-import { tint, type SurfaceBuilder, type Tint } from './builder.ts';
+import { mixed, tint, type SurfaceBuilder, type Tint } from './builder.ts';
 import { onTriangles, type Poly } from './cut.ts';
 import { SURF } from './surf.ts';
 import { GRAVEL as SNOWY, lying } from './plough.ts';
@@ -24,8 +24,6 @@ function across(width: number): Lane[] {
 const PIECE = 6, FADE = 2.5;
 /** Narrower than this no car has gone (m). */
 export const NARROW = 2.8;
-
-const mixed = (a: Tint, b: Tint, k: number): Tint => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
 
 /** Lays them along `pts`, `lift` over the ground `g`, where `ok` says: not in a junction. They fade away at an end, but not where the road goes `on` from there. */
 export function wheelTracks(b: SurfaceBuilder, g: GenTile['terrain'][0], id: string, pts: readonly XZ[], width: number, lift: number, ok: (p: XZ) => boolean, on: (p: XZ) => boolean = () => false) {

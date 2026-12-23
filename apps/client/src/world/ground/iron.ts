@@ -16,9 +16,12 @@ const DRAIN_EVERY = 34, COVER_EVERY = 42;
 
 const num = (s: string) => hashString(s) / 4294967296;
 
+/** One of them: where, the street's direction there, and which street's. */
+export type Iron = { k: 'cover' | 'drain'; p: XZ; t: XZ; edge: string };
+
 /** Where they lie: `at`, the street's direction there, and which of the two. */
-export function ironOf(streets: Street[], bounds: GenTile['bounds'], edge: (x: number, z: number) => number, free: (p: XZ) => boolean): { k: 'cover' | 'drain'; p: XZ; t: XZ }[] {
-    const out: { k: 'cover' | 'drain'; p: XZ; t: XZ }[] = [];
+export function ironOf(streets: Street[], bounds: GenTile['bounds'], edge: (x: number, z: number) => number, free: (p: XZ) => boolean): Iron[] {
+    const out: Iron[] = [];
     for (const s of streets) {
         for (const [k, every] of [['cover', COVER_EVERY], ['drain', DRAIN_EVERY]] as const) {
             let left = (0.3 + num(s.edge + k) * 0.7) * every, n = 0;
@@ -33,7 +36,7 @@ export function ironOf(streets: Street[], bounds: GenTile['bounds'], edge: (x: n
                     // a drain at the kerb and nowhere else (not in a junction's mouth)
                     const e = edge(p[0], p[1]);
                     if (k === 'drain' ? e < -0.55 || e > -0.2 : e > -0.9) continue;
-                    if (free(p)) out.push({ k, p, t });
+                    if (free(p)) out.push({ k, p, t, edge: s.edge });
                 }
                 left -= L;
             }
@@ -44,11 +47,13 @@ export function ironOf(streets: Street[], bounds: GenTile['bounds'], edge: (x: n
 
 export function layIron(t: GenTile, streets: Street[], b: SurfaceBuilder, fc: Field, free: (p: XZ) => boolean) {
     const g = t.terrain[0];
-    for (const { k, p, t: d } of ironOf(streets, t.bounds, (x, z) => fc.at(x, z), free)) {
+    const all = ironOf(streets, t.bounds, (x, z) => fc.at(x, z), free);
+    for (const { k, p, t: d } of all) {
         if (k === 'cover') { disc(b, g, p, 0.36, 0, RIM); disc(b, g, p, 0.3, 0.002, IRON); continue; }
         rect(b, g, p, d, 0.25, 0.2, 0, DARK);
         for (const u of [-0.15, 0, 0.15]) rect(b, g, [p[0] + d[0] * u, p[1] + d[1] * u], d, 0.045, 0.19, 0.002, IRON);
     }
+    return all;
 }
 
 function vert(b: SurfaceBuilder, g: Grid, x: number, z: number, up: number, c: Tint) {
