@@ -40,12 +40,12 @@ export function fitSeen(eye: Eye, now = false) {
 }
 
 /** Has `sort` go through the things within `b` as seen from (x, z), until what it gives is called: at once as from far
- *  away, then as the camera moves; once only while it is over `far` m from them all, where nothing about them changes. */
-export function asSeen(b: Bounds, far: number, sort: (x: number, z: number) => void): () => void {
+ *  away, then as the camera moves (`step` m); once only while it is over `far` m from them all, where nothing about them changes. */
+export function asSeen(b: Bounds, far: number, sort: (x: number, z: number) => void, step = STEP): () => void {
     let away: boolean | null = null, lx = 0, lz = 0;
     const fit = ({ x, z }: Eye) => {
         const off = Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ)) > far;
-        if (off && away || away !== null && Math.hypot(x - lx, z - lz) < STEP) return;
+        if (off && away || away !== null && Math.hypot(x - lx, z - lz) < step) return;
         away = off; lx = x; lz = z;
         sort(x, z);
     };
