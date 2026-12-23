@@ -41,7 +41,7 @@ export function paintArt<N extends string>(sheet: ArtSheet<N>, draw: Readonly<Re
             draw[name](g, w, h);
             g.restore();
         }
-    })!;
+    }, 4, 'seen')!;
 }
 
 /** A floor's boards on one small repeating picture (room.ts's `floor`): 2 m along the boards, 1 m across
@@ -62,7 +62,7 @@ export function paintBoards(): CanvasTexture {
             for (let k = 0; k < 5; k++) { g.strokeStyle = grey(shade * 0.86, 0.5); g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= W; x += 32) { const q = y + b * (0.15 + 0.17 * k) + Math.sin((x / W) * Math.PI * 2 * (1 + (k % 2)) + i + k) * 3; if (x) g.lineTo(x, q); else g.moveTo(x, q); } g.stroke(); }
             g.fillStyle = grey(0.42); g.fillRect(0, y, W, 3); g.fillRect(joint * W, y, 3, b);
         }
-    }, 8)!;
+    }, 8, 'seen')!;
     t.wrapS = t.wrapT = RepeatWrapping;
     return t;
 }

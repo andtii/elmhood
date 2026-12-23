@@ -64,7 +64,7 @@ export class SignSheet {
             if (want > tw * 0.92) { px *= (tw * 0.92) / want; font(); }
             c.fillStyle = o.fg; c.textAlign = 'center'; c.textBaseline = 'middle';
             c.fillText(o.text, tx + tw / 2, y + rowH / 2 + px * 0.04);
-        }));
+        }), 4, 'seen');
         if (!tex) return null;
         list.forEach(({ path: [l, r], h }, i) => {
             if (!at[i]) return;
