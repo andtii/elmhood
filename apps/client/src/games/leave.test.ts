@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARD_LEAVE, type GameInfo } from '@elmhood/protocol';
-import { againAt, askText, asksFirst, walkedOff } from './leaveRules.ts';
+import { againAt, askText, overText, asksFirst, walkedOff } from './leaveRules.ts';
 import { iPlayIn, myGame, play, putAway, setAside, setGames, takeBack } from './state.ts';
 
 const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1, kind: 'pool', board: 'pub', host: 1, hostName: 'Anna', phase: 'playing', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: 0, seats: 1, away: [], ...o });
@@ -16,6 +16,7 @@ describe('"Lämna"', () => {
         expect(asksFirst(game({ players: [1, 2], phase: 'over' }), 1)).toBe(false);
         expect(askText('pool')).toBe('Lämna partiet?');
         expect(askText('innebandy')).toBe('Lämna matchen?');
+        expect([overText('innebandy'), overText('kurragomma'), overText('discgolf')]).toEqual(['Matchen är slut', 'Leken är slut', 'Rundan är slut']);
     });
 
     it('is out of the game at once, before the server says so', () => {

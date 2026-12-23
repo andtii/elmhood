@@ -7,8 +7,11 @@ import { BOARD_LEAVE, type GameInfo, type GameKind } from '@elmhood/protocol';
 export const asksFirst = (g: GameInfo | null, me: number): boolean =>
     !!g && g.phase !== 'lobby' && g.phase !== 'over' && g.players.some((p) => p !== me);
 
-const ASK: Partial<Record<GameKind, string>> = { kurragomma: 'Lämna leken?', discgolf: 'Lämna rundan?', minigolf: 'Lämna rundan?', pool: 'Lämna partiet?', shuffleboard: 'Lämna partiet?', bowling: 'Lämna serien?', boule: 'Lämna partiet?', pingis: 'Lämna matchen?', basket: 'Lämna spelet?' };
-export const askText = (kind: GameKind): string => ASK[kind] ?? 'Lämna matchen?';
+const NOUN: Partial<Record<GameKind, string>> = { kurragomma: 'leken', discgolf: 'rundan', minigolf: 'rundan', pool: 'partiet', shuffleboard: 'partiet', bowling: 'serien', boule: 'partiet', basket: 'spelet' };
+const noun = (kind: GameKind) => NOUN[kind] ?? 'matchen';
+export const askText = (kind: GameKind): string => `Lämna ${noun(kind)}?`;
+/** "Matchen är slut", for what comes after it. */
+export const overText = (kind: GameKind): string => `${noun(kind)[0]!.toUpperCase()}${noun(kind).slice(1)} är slut`;
 
 /** A new game at the table just left: sit down with whoever began one there meanwhile (the other
  *  player pressed first), else one of my own. `seats` is the room the server says it has. */
