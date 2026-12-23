@@ -23,9 +23,9 @@ export const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
 export const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
 /** (a hair inside its cell: a corner on the line between birch and pine counts as leaves, which turn and fall, materials.ts `seasonal`) */
 const UV_PINE: [number, number, number, number] = [1 / 2 + 0.002, 0, 3 / 4, 1];
-export const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.035, 0.14];
-const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.035, 0.14];
-const CORE_PINE: [number, number] = [5 / 8, 0.5];
+export const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.05, 0.2];
+const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.05, 0.2];
+const CORE_PINE: [number, number, number, number] = [5 / 8, 0.5, 0.04, 0.16];
 /** A light spot inside the bough's root, where it is never seen on a tree: for what has colours of its own (undergrowth.ts). */
 export const WHITE: [number, number] = [3 / 4 + 0.006, 0.477];
 /** The bough lies along its quarter, from the trunk (left) to its tip, opaque along the middle. */
@@ -102,10 +102,10 @@ function broadleaf(s: CrownSpec): Model {
         return new Color(k, k, k * 0.95);
     };
     const inner = (ny: number) => { const k = 0.42 + 0.4 * (ny * 0.5 + 0.5); return new Color(k, k, k); };
-    crown.blob([0, s.centre, 0], [s.rx * s.coreScale, s.ry * s.coreScale, s.rx * s.coreScale], 1, 0.2, r,
-        inner, s.core);
-    midCrown.blob([0, s.centre, 0], [s.rx * s.coreScale * 1.1, s.ry * s.coreScale * 1.1, s.rx * s.coreScale * 1.1], 0, 0.1, rng(s.seed + 7),
-        inner, s.core);
+    crown.leafyBlob([0, s.centre, 0], [s.rx * s.coreScale, s.ry * s.coreScale, s.rx * s.coreScale], 1, 0.2, r,
+        inner, s.core, rng(s.seed + 17));
+    midCrown.leafyBlob([0, s.centre, 0], [s.rx * s.coreScale * 1.1, s.ry * s.coreScale * 1.1, s.rx * s.coreScale * 1.1], 0, 0.1, rng(s.seed + 7),
+        inner, s.core, rng(s.seed + 19));
     // a few lobes make the silhouette lumpy instead of a perfect ellipsoid
     const lobes: { dir: Vector3; k: number }[] = [];
     for (let i = 0; i < 6; i++) lobes.push({ dir: new Vector3(r() - 0.5, r() - 0.35, r() - 0.5).normalize(), k: 0.85 + r() * 0.3 });
@@ -259,8 +259,8 @@ function pine(seed: number): Model {
         if (d > 0.6) limb(trunk, [top[0] * 0.9, y - 0.8, top[2] * 0.9], c, 0.08, 0.04, 4, new Color(1.4, 0.8, 0.5), false, 0);
         // a needle-tuft clump: dark core + a few mostly flat cards
         const C = new Vector3(...c);
-        crown.blob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, inner, CORE_PINE);
-        if (i % 2) midCrown.blob(c, [rad * 0.85, rad * 0.45, rad * 0.85], 0, 0.1, rng(seed + 20 + i), inner, CORE_PINE);
+        crown.leafyBlob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, inner, CORE_PINE, rng(seed + 40 + i));
+        if (i % 2) midCrown.leafyBlob(c, [rad * 0.85, rad * 0.45, rad * 0.85], 0, 0.1, rng(seed + 20 + i), inner, CORE_PINE, rng(seed + 60 + i));
         const nrm = (p: Vector3) => p.clone().sub(C).divideScalar(rad).add(new Vector3(0, 0.9, 0)).normalize();
         const shade = (p: Vector3) => { const k = 0.8 + 0.4 * Math.max(-0.5, Math.min(1, (p.y - C.y) / rad)); return new Color(k, k, k); };
         for (let k = 0; k < 5; k++) {

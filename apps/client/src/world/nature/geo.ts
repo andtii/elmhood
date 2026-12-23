@@ -47,6 +47,22 @@ export class Geo {
         this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
 
+    /** The same ellipsoid with a piece of a picture on each of its faces, a triangle of its own turned any way in the disc round (u, v) that is `du`, `dv` out: at the scale of the
+     *  cards round it, so that what is seen of it between them is leaves too. Each face a little lighter or darker (`mottle`), by chances of its `own`. As many triangles, more corners. */
+    leafyBlob(c: V3, r: V3, detail: number, noise: number, rnd: () => number, colOf: (ny: number) => Color, [u, v, du, dv]: [number, number, number, number], own: () => number, mottle = 0.22) {
+        const whole = new Geo();
+        whole.blob(c, r, detail, noise, rnd, colOf);
+        const three = (a: readonly number[], i: number): V3 => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!];
+        for (let f = 0; f < whole.idx.length; f += 3) {
+            const turn = own() * 6.283, tone = 1 + (own() - 0.5) * 2 * mottle, k = this.count;
+            for (let q = 0; q < 3; q++) {
+                const i = whole.idx[f + q]!, a = turn + q * 2.094;
+                this.vert(three(whole.pos, i), three(whole.nor, i), u + Math.cos(a) * du, v + Math.sin(a) * dv, new Color(...three(whole.col, i)).multiplyScalar(tone));
+                this.idx.push(k + q);
+            }
+        }
+    }
+
     /** Noisy ellipsoid (icosphere; detail -1: an octahedron, eight triangles) with normals from the ellipsoid; uvs at uv[0..1], spread by uv[2..3] over the sphere. */
     blob(c: V3, r: V3, detail: number, noise: number, rnd: () => number, colOf: (ny: number) => Color, uv: [number, number] | [number, number, number, number] = [0, 0]) {
         const ico = detail < 0 ? new OctahedronGeometry(1) : new IcosahedronGeometry(1, detail);
