@@ -29,7 +29,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 
 - Not seen: the backs, the gardens behind, …488's and …492's front doors (put in the side wall by the drive), …496's ground floor and
   door (behind the hedge, in the carport's shade), the left 2–3 m of …493's gable, the foot of …491's front.
-- **…431's garage** (white boards, grey double doors, set back at the right) is in no map: the line gives it a carport there.
+- **…431's garage** (white boards, grey double doors, a hipped roof, set back at the right) is in no map: `garden.buildings` has it. Its depth and how high its roof is are guesses.
 - **…433's garage** stands in the next tile (-6_-5): its drive and the rest of the garden's front are laid over the edge from this line.
 - **…496's carport** is part of the outline: open, a car's length in (a guess), with the white door at its back. The dormer in the right slope is
   4.5 m wide, its place along the roof by eye. One of the two upper windows in …494's south gable isn't drawn.
@@ -74,7 +74,7 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
 ## Guessed, or not as it is
 
 - Not seen: the backs, most side walls, the doors of …504, 510 and 518, …516's right wall, …518's drive and garage, the street's east end.
-- **…504's garage and shed** are in no map: the line gives it a carport there. **…508's shed** right of its garage isn't drawn either.
+- **…504's garage and shed** are in no map: `garden.buildings` has them, their depths guessed. **…508's shed** right of its garage isn't drawn: the map's outline of that garage may hold it.
 - **…504** stands on the tile's edge; its garden goes on over it: open lawn to the left. The stone edging and the hedge there aren't drawn.
 - **…513's bed** is drawn 10 m long, not 15: its first metres would stand on the pavement's end.
 - **…518**: how one gets in from the street wasn't seen (no opening on its east side).
@@ -83,7 +83,7 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
 - **…518's south gable** has an eave where the wing behind it begins: its window upstairs isn't drawn. **…519's garage** is a box of the laser's; …518's own wasn't identified.
 - North side, not seen: the backs but …525's, …521's front door (put in the right wall, where the paving leads) and its roof, …530's garage
   door (it stood open: drawn dark). …530's lower part at the far left isn't in the outline.
-- **…526's garage** (a flat box before the gable, with a link to the house) is in no map: the line gives it a carport at that end. The part of the outline to the
+- **…526's garage** (a flat box before the gable, with a link to the house) is in no map: `garden.buildings` has it, by eye some 5 m before the gable; the link isn't drawn. The part of the outline to the
   south is taken for the glazed veranda. Its greenhouse, slatted screen and black shed aren't drawn.
 - **…530** stands on the tile's edge; its drives, the wall between them and the boulders are laid over it, their lengths fitted to the plot. The hedges are as long as the plots, not as measured by eye.
 - The cellar houses' ground falls 1–2 m in the map and more in life: walls a little higher at the left and lower at the right than seen.
