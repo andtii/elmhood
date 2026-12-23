@@ -14,8 +14,8 @@ export default look({
         { on: 'flip', eye: [0.98, 2.42, 1.66], at: [-1.17, 4.77, 0.78], for: 1.45 },
         { on: 'flip:end', eye: [-0.58, -2.25, 0.46], follow: true, for: 0.38 },
         { on: 'flip:end', after: 0.38, eye: [0.57, 3.48, 2.67], at: [-0.88, 5.52, 2.17], for: 0.54 },
-        { on: 'flip:end', after: 0.92, eye: [1.05, 2.21, 2.12], at: [-0.83, 5.94, 1.42], for: 1.13 },
-        { on: 'flip:end', after: 2.05, eye: [1.49, 4.99, 1.07], at: [0.38, 6.17, 0.36], for: 2.14 },
+        { on: 'flip:end', after: 0.92, eye: [1.05, 2.13, 2.15], at: [-0.83, 5.94, 1.42], for: 1.13 },
+        { on: 'flip:end', after: 2.05, eye: [0.69, 5.26, 1.22], at: [0.23, 6.31, 0.38], for: 2.14 },
     ],
     build(k) {
         const { still: m, at } = k;
