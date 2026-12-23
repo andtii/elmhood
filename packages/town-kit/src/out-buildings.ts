@@ -45,8 +45,8 @@ export function outBuildings(list: readonly GenBuilding[], areas: GenTile['areas
     if (keep(b.id)) return b;
     if (isRound(b.footprint) && (b.kind === 'yes' || b.kind === 'silo' || b.kind === 'storage_tank')) return { ...b, kind: SILO, colour: b.colour ?? STEEL, roofColour: b.roofColour ?? CONE, roof: { shape: 'pyramidal', height: Math.round(b.obb.wid * 1.5) / 10 } };
     if (!village || !barn(b) || works.some((a) => inRing(a.ring, b.obb.cx, b.obb.cz))) return b;
-    // (nobody has said what roof it has: a pitched one, as every barn out in the country (tools/pipeline far-houses.ts, countryRoof))
-    const red: GenBuilding = { ...b, kind: 'barn', roof: { shape: 'gabled', height: Math.round(Math.min(Math.max(b.obb.wid * 0.32, 1), 6) * 100) / 100, ridge: b.obb.angle } }, { wall, roof } = countryLook(red);
+    // (measured, it keeps its walls' height and its roof; else nobody has said what roof it has: a pitched one, as every barn out in the country (tools/pipeline far-houses.ts, countryRoof))
+    const red: GenBuilding = { ...b, kind: 'barn', roof: b.heightSource === 'laser' ? b.roof : { shape: 'gabled', height: Math.round(Math.min(Math.max(b.obb.wid * 0.32, 1), 6) * 100) / 100, ridge: b.obb.angle } }, { wall, roof } = countryLook(red);
     return { ...red, colour: `#${wall.getHexString()}`, roofColour: b.roofColour ?? `#${roof.getHexString()}`, ...(b.heightSource === 'default' ? { height: Math.max(b.height, WALLS[b.obb.wid < 10 ? 1 : 0]) } : {}) };
   });
 }

@@ -33,6 +33,11 @@ describe('outbuildings put right as a tile loads', () => {
         expect(red(b!.colour)).toBe(true);
         expect(b!.roof.shape).toBe('gabled');
         expect(b!.height).toBeGreaterThan(3);
+        // one the laser has measured keeps its height and its roof, a flat one too
+        for (const roof of [{ shape: 'flat', height: 0 }, { shape: 'gabled', height: 2.5, ridge: 1.2 }] as GenBuilding['roof'][]) {
+            const [m] = put([{ ...barn, heightSource: 'laser', height: 2.8, roof }]);
+            expect([m!.kind, m!.height, m!.roof]).toEqual(['barn', 2.8, roof]);
+        }
         const works = [{ id: 'i', kind: 'industrial', ring: [[-50, -50], [50, -50], [50, 50], [-50, 50]] as XZ[] }];
         for (const same of [put([barn], false), put([barn], true, works), put([barn], true, [], () => true), put([rect('r', 'garages', 0, 0, 32, 7)]), put([rect('s', 'garages', 0, 0, 12, 10)]), put([{ ...barn, colour: '#eeeeee' }])]) expect(same[0]!.kind).toBe('garages');
         // not one like the other
