@@ -17,11 +17,12 @@ export default look({
         { on: 'gun', snap: true, eye: [-0.38, 0.68, 1.94], at: [1.02, 1.96, 0.839], for: 1.19 },
         { on: 'gun', after: 1.19, eye: [0.46, -1.36, 1.6], follow: true, for: 4.12 },
         { on: 'tower', snap: true, eye: [-1.34, 6.43, 2.45], at: [-1.12, 6.72, 0.35], for: 1.7 },
-        { on: 'street', eye: [-0.62, 1.18, 3.77], at: [-0.28, 3.88, 0.29], for: 1.98 },
-        { on: 'cup', eye: [0, 3.86, 1.61], at: [0, 6.16, 0.02], for: 0.92 },
-        { on: 'cup', after: 0.92, eye: [-1.28, 2.93, 1.47], at: [-1.55, 5.19, 0.415], for: 1.4 },
-        { on: 'cup', after: 2.32, eye: [0.57, 2.11, 2.29], at: [1.115, 4.14, 0.72], for: 1.4 },
-        { on: 'cup', after: 3.72, eye: [0, 0.63, 2.23], at: [0, 5.31, 0.52], for: 1.7 },
+        { on: 'street', eye: [-0.54, 1.77, 3.17], at: [-0.28, 3.88, 0.29], for: 1.98 },
+        { on: 'cup', snap: true, eye: [0, 3.86, 1.61], at: [0, 6.16, 0.02], for: 0.92 },
+        { on: 'cup', snap: true, after: 0.92, eye: [-1.28, 2.93, 1.47], at: [-1.55, 5.19, 0.415], for: 1.4 },
+        { on: 'cup', snap: true, after: 2.32, eye: [0.264, 2.38, 2.123], at: [1.144, 4.08, 0.644], for: 1.4 },
+        { on: 'cup', snap: true, after: 3.72, eye: [-0.26, 1.59, 1.695], at: [0.084, 7.51, 0.855],
+            tall: { eye: [-0.46, -3.68, 9.43], at: [0.02, 9.31, 0.16] }, for: 1.7 },
     ],
     slow: [{ on: 'gun:end', for: 1.15, rate: 0.66 }],
     build(k) {
@@ -330,7 +331,16 @@ function square(k: Kit) {
         k.fx.drops(at(e.x, e.y, 0), { colours: [water, ivory], life: 0.49, speed: 1.37 });
         k.sound.tone(574, 0.21, 0.16, 'sine', 0, 2);
     });
-    k.when('hay', (e) => k.fx.crumbs(at(e.x, e.y, 0), { colours: [gold, lit], speed: 0.97, life: 0.49 }));
+    k.when('hay', (e) => {
+        k.fx.crumbs(at(e.x, e.y, 0), { colours: [gold, lit], speed: 0.97, life: 0.49 });
+        k.sound.hiss(0.39, 0.17, 1430, 1);
+        k.sound.tone(138, 0.16, 0.19, 'triangle', 0, 0.52);
+    });
+    k.when('tower', () => {
+        k.sound.tone(482, 0.43, 0.15, 'sine');
+        k.sound.tone(968, 0.25, 0.055, 'sine');
+        k.sound.hiss(1.13, 0.071, 1940, 1, 0.22);
+    });
     for (const id of ['east', 'west']) k.when(id, () => {
         k.fx.ring(at(x, y, 0.01), lit, 0.86);
         k.sound.tone(146, 0.19, 0.29, 'triangle', 0, 0.56);
@@ -406,9 +416,16 @@ function town(k: Kit, home: () => number) {
         k.glow.oval(lit, at(px, py, 0.51), [0.071, 0.094, 0.071]);
         m.add(new T.ConeGeometry(0.103, 0.078, 8), navy, at(px, py, 0.614));
     }
-    let state = -1;
+    let state = -1, chime = -1;
     k.each((n) => {
         const t = n.since - home(), flying = n.on('gun:end');
+        // A distant two-note station chime, only while waiting for a putt.
+        const interval = Math.floor(n.t / 21);
+        if (chime !== interval && chime >= 0 && n.since < 0) {
+            k.sound.tone(523, 0.57, 0.043, 'sine');
+            k.sound.tone(392, 0.81, 0.039, 'sine', 0.43);
+        }
+        chime = interval;
         chimneys.position.y = n.calm ? 0 : -0.086 * sat(flying * 5) * sat((1.22 - flying) * 3);
         const wave = t >= 0 ? Math.min(7, Math.floor(t * 1.82)) : flying >= 0 ? Math.min(5, Math.floor(flying * 2.85)) : 0;
         if (state !== wave) {
