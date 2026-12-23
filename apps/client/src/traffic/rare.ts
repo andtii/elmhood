@@ -3,10 +3,10 @@
 // sees the same one; the simulation knows nothing of it, a rare one is as long as any of its kind.
 // A model is made the first time one of it comes near, never before.
 import { Color } from 'three';
-import type { V3 } from '@elmhood/town-kit';
 import { MODELS, carLength, mix } from '@elmhood/traffic';
-import { HEAD, TAIL, VehicleBuilder, surface } from '../vehicles/builder.ts';
+import { HEAD, LEFT_LAMP, PAINT, RIGHT_LAMP, TAIL, VehicleBuilder, surface } from '../vehicles/builder.ts';
 import { type CarSpec } from '../vehicles/carBody.ts';
+import { band, roundLamps } from '../vehicles/trim.ts';
 import { Fleet } from '../vehicles/fleet.ts';
 import type { Words } from '../sightings.ts';
 import { vehicleMaterial } from '../vehicles/material.ts';
@@ -34,6 +34,7 @@ export type RareCar = {
 };
 
 const CHROME = surface('#d3d8db', 0.14, 0.95), WHITE = surface('#f4f1e6', 0.3, 0.1), BLACK = surface('#141517', 0.3), CARBON = surface('#1b1d20', 0.45, 0.2);
+const PAINTED = surface('#ffffff', 0.3, 0.2, PAINT), AMBER = (side: 1 | -1) => surface('#d07a26', 0.2, 0, side < 0 ? LEFT_LAMP : RIGHT_LAMP);
 const LIGHT = surface('#dff3ff', 0.1, 0.1, HEAD), RED = surface('#a01512', 0.12, 0, TAIL);
 const both = (f: (x: 1 | -1) => void) => { f(1); f(-1); };
 /** A box on both sides of the car, from `x0` to `x1` out from its middle. */
@@ -50,19 +51,18 @@ export const RARE: readonly RareCar[] = [
             len: PEA, width: 1.62, sill: 0.24, axles: axles(PEA), wheel: { r: 0.31, w: 0.17, rim: 0.2, spokes: 9 },
             deck: [[0, 0.62], [0.08, 0.78], [0.35, 0.93], [0.8, 1.0], [2.9, 1.04], [3.4, 0.98], [3.75, 0.82], [3.9, 0.66]],
             cabin: { foot: 0.95, front: [1.35, 1.5], top: [1.95, 1.62], rear: [2.6, 1.52], end: 3.3, inset: 0.2 },
-            panes: [[1.2, 2.0], [2.1, 2.75]], doors: [1.1, 2.05], handles: [1.8], roof: '#f4efdc',
+            panes: [[1.2, 2.0], [2.1, 2.75]], doors: [1.1, 2.05], handles: [1.8], roof: '#f4efdc', face: { lamp: [0.47, 0.66] },
         },
         more(b, s, z) {
-            // bumpers of bright tube, a spare wheel's cover on the tail, round lamps on the wings
-            for (const d of [-0.05, PEA]) b.box(-0.66, 0.66, 0.36, 0.44, z(d), z(d) + 0.05, CHROME, true);
-            both((sx) => {
-                const x = sx * 0.55, at = (a: number, r: number, zz: number): V3 => [x + Math.cos(a) * r, 0.83 + Math.sin(a) * r, zz];
-                for (let i = 0; i < 10; i++) {
-                    const a = (i / 10) * Math.PI * 2, c = ((i + 1) / 10) * Math.PI * 2;
-                    b.tri([x, 0.83, z(-0.08)], at(a, 0.12, z(-0.06)), at(c, 0.12, z(-0.06)), LIGHT, [0, 0, -1]);
-                    b.quad(at(a, 0.12, z(-0.06)), at(c, 0.12, z(-0.06)), at(c, 0.145, z(0.22)), at(a, 0.145, z(0.22)), CHROME, [Math.cos(a), Math.sin(a), 0]);
-                }
-            });
+            // bright bumpers, and round lamps that look out of the wings
+            band(b, s, false, { y: [0.36, 0.43], out: 0.05, to: 0.22 }, CHROME);
+            band(b, s, true, { y: [0.36, 0.43], out: 0.05, to: 0.22 }, CHROME);
+            roundLamps(b, false, { x: 0.47, y: 0.66, z: z(-0.02), r: 0.125, deep: 0.42 }, LIGHT, CHROME, PAINTED);
+            roundLamps(b, false, { x: 0.5, y: 0.485, z: z(-0.004), r: 0.04, deep: 0.12 }, AMBER, CHROME, PAINTED, 8);
+            roundLamps(b, true, { x: 0.55, y: 0.6, z: z(PEA + 0.015), r: 0.065, deep: 0.16 }, RED, CHROME, PAINTED, 10);
+            roundLamps(b, true, { x: 0.55, y: 0.485, z: z(PEA + 0.008), r: 0.035, deep: 0.12 }, AMBER, CHROME, PAINTED, 8);
+            // a smile of a grille
+            for (const [y, w] of [[0.55, 0.26], [0.52, 0.22], [0.49, 0.17]] as const) band(b, s, false, { y: [y, y + 0.012], out: 0.008, x: [0, w] }, BLACK);
             // a little rack on the roof with a suitcase on it
             pair(b, 0.36, 0.39, s.cabin.top[1] - 0.02, s.cabin.top[1] + 0.09, z(1.6), z(2.5), CHROME);
             for (const d of [1.62, 2.05, 2.47]) b.box(-0.39, 0.39, s.cabin.top[1] + 0.06, s.cabin.top[1] + 0.09, z(d), z(d) + 0.03, CHROME);
@@ -76,13 +76,15 @@ export const RARE: readonly RareCar[] = [
             len: FLASH, width: 1.96, sill: 0.13, axles: axles(FLASH), wheel: { r: 0.35, w: 0.27, rim: 0.28, spokes: 5 }, darkRoof: true,
             deck: [[0, 0.42], [0.08, 0.52], [0.5, 0.66], [1.05, 0.78], [2.2, 0.78], [3.5, 0.86], [4.3, 0.88], [4.6, 0.82]],
             cabin: { foot: 1.2, front: [2.1, 1.12], top: [2.6, 1.17], rear: [3.1, 1.13], end: 4.2, inset: 0.32 },
-            panes: [[1.75, 2.95]], doors: [1.55, 2.9], handles: [2.6],
+            panes: [[1.75, 2.95]], doors: [1.55, 2.9], handles: [2.6], face: { tail: 'dark', lamp: [0.55, 0.36] },
         },
         more(b, s, z) {
-            b.box(-0.8, 0.8, 0.46, 0.485, z(-0.035), z(0.02), LIGHT, true);
-            b.box(-0.82, 0.82, 0.72, 0.75, z(FLASH - 0.02), z(FLASH + 0.03), RED, true);
+            band(b, s, false, { y: [0.345, 0.375], out: 0.012, to: 0.32 }, LIGHT);
+            band(b, s, false, { y: [0.3, 0.325], out: 0.01, x: [0.5, 0.76] }, AMBER);
+            band(b, s, true, { y: [0.6, 0.632], out: 0.012, to: 0.34 }, RED);
+            band(b, s, true, { y: [0.55, 0.572], out: 0.01, x: [0.55, 0.8] }, AMBER);
             // the lip under the nose, the sills, the fins under the tail
-            b.box(-0.84, 0.84, 0.1, 0.13, z(-0.06), z(0.3), CARBON, true);
+            band(b, s, false, { y: [0.1, 0.135], out: 0.05, to: 0.4 }, CARBON);
             pair(b, 0.95, 1.0, 0.1, 0.2, z(1.6), z(3.0), CARBON);
             for (const x of [-0.45, -0.15, 0.15, 0.45]) b.box(x - 0.012, x + 0.012, 0.12, 0.3, z(FLASH - 0.25), z(FLASH + 0.04), CARBON);
             // the wing
@@ -97,7 +99,7 @@ export const RARE: readonly RareCar[] = [
             len: RUMBLE, width: 1.93, sill: 0.17, axles: axles(RUMBLE), wheel: { r: 0.36, w: 0.29, rim: 0.23, spokes: 5 },
             deck: [[0, 0.66], [0.07, 0.8], [0.4, 0.87], [1.7, 0.95], [3.4, 0.98], [4.1, 1.03], [4.6, 1.04], [4.7, 0.96]],
             cabin: { foot: 1.75, front: [2.4, 1.29], top: [2.85, 1.34], rear: [3.3, 1.3], end: 4.25, inset: 0.26 },
-            panes: [[2.15, 3.15]], doors: [1.95, 3.1], handles: [2.85],
+            panes: [[2.15, 3.15]], doors: [1.95, 3.1], handles: [2.85], face: { nose: 'dark', tail: 'dark', lamp: [0.52, 0.475] },
         },
         more(b, s, z) {
             // the stripes, over the bonnet, the roof and the tail
@@ -114,9 +116,13 @@ export const RARE: readonly RareCar[] = [
             b.box(-0.24, 0.24, 0.9, 1.1, z(0.85), z(1.45), CHROME);
             b.box(-0.2, 0.2, 0.96, 1.075, z(0.835), z(0.86), BLACK);
             pair(b, 0.93, 1.0, 0.16, 0.25, z(1.6), z(3.05), CHROME);
-            pair(b, 0.5, 0.6, 0.2, 0.29, z(RUMBLE - 0.1), z(RUMBLE + 0.08), CHROME);
-            // a lip on the tail
-            b.box(-0.8, 0.8, 1.03, 1.1, z(4.55), z(4.68), BLACK, true);
+            pair(b, 0.42, 0.5, 0.2, 0.27, z(RUMBLE - 0.3), z(RUMBLE + 0.05), CHROME);
+            // four round lamps in a dark mouth; three red bars on either side behind; a lip on the tail
+            for (const x of [0.4, 0.62]) roundLamps(b, false, { x, y: 0.475, z: z(x > 0.5 ? 0.02 : -0.01), r: 0.092, deep: 0.1 }, LIGHT, CHROME, BLACK);
+            for (const y of [0.43, 0.475, 0.52]) band(b, s, false, { y: [y, y + 0.01], out: 0.006, x: [0, 0.29] }, CHROME);
+            band(b, s, false, { y: [0.285, 0.325], out: 0.012, x: [0.42, 0.62] }, AMBER);
+            for (const x of [0.36, 0.5, 0.64]) band(b, s, true, { y: [0.68, 0.84], out: 0.012, x: [x, x + 0.1] }, x > 0.6 ? AMBER : RED);
+            band(b, s, true, { y: [0.985, 1.04], out: 0.05, to: 0.3 }, BLACK);
         },
     },
     {
@@ -125,7 +131,7 @@ export const RARE: readonly RareCar[] = [
             len: DREAM, width: 1.98, sill: 0.2, axles: axles(DREAM), wheel: { r: 0.35, w: 0.21, rim: 0.23, spokes: 9 }, roof: '#f6f3e8',
             deck: [[0, 0.72], [0.07, 0.85], [0.4, 0.92], [1.6, 0.97], [4.0, 0.98], [5.1, 0.95], [5.3, 0.86]],
             cabin: { foot: 1.6, front: [2.2, 1.37], top: [2.7, 1.44], rear: [3.35, 1.38], end: 3.95, inset: 0.22 },
-            panes: [[1.95, 2.65], [2.73, 3.4]], doors: [1.75, 2.69, 3.45], handles: [2.45, 3.2],
+            panes: [[1.95, 2.65], [2.73, 3.4]], doors: [1.75, 2.69, 3.45], handles: [2.45, 3.2], face: { nose: 'dark', lamp: [0.56, 0.575], plate: 0.47 },
         },
         more(b, s, z) {
             const body = surface('#ffffff', 0.3, 0.2, 1);
@@ -143,9 +149,12 @@ export const RARE: readonly RareCar[] = [
                 b.box(Math.min(sx * 0.985, sx * 1.01), Math.max(sx * 0.985, sx * 1.01), 0.68, 0.705, z(0.6), z(4.85), CHROME);
             });
             // bumpers, a wide grille, a figure on the bonnet
-            for (const d of [-0.1, DREAM]) b.box(-0.93, 0.93, 0.36, 0.5, z(d), z(d) + 0.1, CHROME, true);
-            pair(b, 0.36, 0.5, 0.33, 0.58, z(-0.14), z(-0.04), CHROME);
-            for (const y of [0.57, 0.63, 0.69]) b.box(-0.55, 0.55, y, y + 0.022, z(-0.03), z(0.02), CHROME);
+            for (const tail of [false, true]) band(b, s, tail, { y: [0.35, 0.46], out: 0.09, to: 0.42 }, CHROME);
+            for (const y of [0.5, 0.545, 0.59, 0.635]) band(b, s, false, { y: [y, y + 0.016], out: 0.02, x: [0, 0.36] }, CHROME);
+            for (const x of [0.47, 0.655]) roundLamps(b, false, { x, y: 0.575, z: z(x > 0.5 ? 0.02 : -0.02), r: 0.082, deep: 0.12 }, LIGHT, CHROME, CHROME);
+            band(b, s, false, { y: [0.672, 0.7], out: 0.03, to: 0.3 }, CHROME);
+            band(b, s, false, { y: [0.385, 0.425], out: 0.1, x: [0.5, 0.66] }, AMBER);
+            for (const x of [0.5, 0.68]) roundLamps(b, true, { x, y: 0.62, z: z(DREAM + (x > 0.6 ? 0.0 : 0.02)), r: 0.062, deep: 0.12 }, x > 0.6 ? AMBER : RED, CHROME, CHROME, 10);
             b.box(-0.012, 0.012, 0.93, 1.02, z(0.3), z(0.52), CHROME);
         },
     },

@@ -29,6 +29,8 @@ export type CarSpec = {
     taxi?: boolean;
     /** a dark mouth all the way down to the bumper, where others have a narrow grille over a painted one */
     mouth?: boolean;
+    /** no lamps, grille or fog lamps of the usual kind near by: it has its own (rare.ts); the nose and the tail are painted, or dark from side to side */
+    face?: { nose?: 'dark'; tail?: 'dark'; /** its headlamps' middle: to the side and up */ lamp: [number, number]; /** how high its front plate hangs */ plate?: number };
     /** a roof in a colour of its own */
     roof?: string;
 };
@@ -60,16 +62,26 @@ const mid = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (
 const UP = [0, 0.27, 0.63, 0.87, 0.97, 1.015, 1.03], IN = [0.035, 0, 0, 0.012, 0.075, 0.45, 1];
 
 /** How high the middle of the headlamps is, at the nose (m). */
-export const lampHeight = (s: CarSpec) => { const y0 = s.sill + 0.06; return y0 + (at(s.deck, 0) - y0) * (UP[2]! + (UP[3]! - UP[2]!) * 0.58); };
+export const lampHeight = (s: CarSpec) => {
+    if (s.face) return s.face.lamp[1];
+    const y0 = s.sill + 0.06;
+    return y0 + (at(s.deck, 0) - y0) * (UP[2]! + (UP[3]! - UP[2]!) * 0.58);
+};
 
-export function carBody(b: VehicleBuilder, s: CarSpec) {
-    const L = s.len, hw = s.width / 2, z = (d: number) => d - L / 2;
+/** The body from above, `d` metres back from the nose: half its width there, and how far back of its middle its sides are. */
+export function planOf(s: CarSpec) {
+    const L = s.len, hw = s.width / 2;
     const width = (d: number) => {
         const nose = Math.max(0, 1 - d / 0.6), tail = Math.max(0, 1 - (L - d) / 0.5);
         return hw * (1 - 0.2 * nose ** 2.2 - 0.12 * tail ** 2);
     };
     /** Seen from above the car's corners are round: so far back (m) the body's sides lie at the nose, and forwards at the tail, of what its middle does. */
     const back = (d: number) => 0.13 * Math.max(0, 1 - d / 0.34) ** 2 - 0.1 * Math.max(0, 1 - (L - d) / 0.3) ** 2;
+    return { width, back };
+}
+
+export function carBody(b: VehicleBuilder, s: CarSpec) {
+    const L = s.len, hw = s.width / 2, z = (d: number) => d - L / 2, { width, back } = planOf(s);
     /** how much of that a corner of the ring has: none in the car's middle */
     const ROUND = [1, 1, 1, 1, 0.95, 0.35, 0];
     const R = s.wheel.r + (s.cladding ? 0.075 : 0.055);
@@ -87,6 +99,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     const sides = (f: (sx: 1 | -1, m: (p: V3) => V3) => void) => { f(1, (p) => p); f(-1, ([x, y, q]) => [-x, y, q]); };
     const paintAt = (k: number, d: number, sx: number): Surface => {
         if (k === 0 && b.into === 'near' && (s.cladding || d < s.axles[0] - R || d > s.axles[1] + R)) return PLASTIC;
+        if (k === 2 && s.face && b.into === 'near') return BODY;
         if (k === 2 && d < 0.2) return HEADLAMP;
         if (k === 2 && d < 0.28) return AMBER[sx < 0 ? 0 : 1];
         if (k === 2 && d > L - 0.17) return TAILLAMP;
@@ -115,13 +128,13 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             const q = rings[tail ? rings.length - 1 : 0]!, out: V3 = [0, 0.2, tail ? 1 : -1];
             for (let c = 0; c + 1 < corners.length; c++) {
                 const k = corners[c]!, lo = q[k]!, hi = q[corners[c + 1]!]!;
-                const lamp = k === 2, inner = tail ? 0.6 : 0.5;
-                const centre = k === 0 ? PLASTIC : tail ? BODY : k === 2 || (k === 1 && (s.mouth || b.into === 'far')) ? GRILLE : BODY;
+                const own = s.face && b.into === 'near', dark = own && (k === 1 || k === 2) && (tail ? s.face!.tail : s.face!.nose), lamp = k === 2 && !own, inner = tail ? 0.6 : 0.5;
+                const centre = k === 0 ? PLASTIC : own ? (dark ? GRILLE : BODY) : tail ? BODY : k === 2 || (k === 1 && (s.mouth || b.into === 'far')) ? GRILLE : BODY;
                 const front = z(tail ? L : 0), l1: V3 = [lo[0] * inner, lo[1], front], h1: V3 = [hi[0] * inner, hi[1], front];
                 b.quad([-l1[0], l1[1], l1[2]], l1, h1, [-h1[0], h1[1], h1[2]], centre, out);
                 sides((_, m) => {
                     if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out);
-                    else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? (tail ? TAILLAMP : HEADLAMP) : k === 0 ? PLASTIC : BODY, out);
+                    else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? (tail ? TAILLAMP : HEADLAMP) : k === 0 ? PLASTIC : dark ? GRILLE : BODY, out);
                 });
             }
         }
@@ -160,14 +173,19 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
 
     // the cabin: its line from the windscreen's foot over the roof to the rear window's
     const c = s.cabin, foot = (d: number) => at(s.deck, d) - 0.02, tw = hw - c.inset;
-    type Rib = { d: number; y: number; w: number; bow: number; crown: number };
+    /** `drop`: how much lower its very edges are, so that the roof bends down to the sides */
+    type Rib = { d: number; y: number; w: number; bow: number; crown: number; drop?: number };
+    const DROP = 0.028;
     const screen: Rib = { d: c.foot, y: foot(c.foot), w: hw - 0.1, bow: 0.16, crown: 0.02 };
-    const front: Rib = { d: c.front[0], y: c.front[1], w: tw, bow: 0.07, crown: 0.04 };
-    const top: Rib = { d: c.top[0], y: c.top[1] - 0.04, w: tw + 0.01, bow: 0, crown: 0.04 };
-    const rear: Rib = { d: c.rear[0], y: c.rear[1], w: tw - 0.02, bow: -0.04, crown: 0.035 };
+    const front: Rib = { d: c.front[0], y: c.front[1], w: tw, bow: 0.07, crown: 0.04, drop: DROP };
+    const top: Rib = { d: c.top[0], y: c.top[1] - 0.04, w: tw + 0.01, bow: 0, crown: 0.04, drop: DROP };
+    const rear: Rib = { d: c.rear[0], y: c.rear[1], w: tw - 0.02, bow: -0.04, crown: 0.035, drop: DROP };
     const end: Rib = { d: c.end, y: foot(c.end), w: hw - 0.13, bow: -0.06, crown: 0.02 };
-    const between = (p: Rib, q: Rib, k: number): Rib => ({ d: p.d + (q.d - p.d) * k, y: p.y + (q.y - p.y) * k, w: p.w + (q.w - p.w) * k, bow: p.bow + (q.bow - p.bow) * k, crown: p.crown + (q.crown - p.crown) * k });
-    const point = (r: Rib, t: number): V3 => [t * r.w, r.y + r.crown * (1 - t * t), z(r.d - r.bow * (1 - t * t))];
+    const between = (p: Rib, q: Rib, k: number): Rib => ({ d: p.d + (q.d - p.d) * k, y: p.y + (q.y - p.y) * k, w: p.w + (q.w - p.w) * k, bow: p.bow + (q.bow - p.bow) * k, crown: p.crown + (q.crown - p.crown) * k, drop: (p.drop ?? 0) + ((q.drop ?? 0) - (p.drop ?? 0)) * k });
+    /** The line's corner at `q`, on the way from `p` to `r`, rounded: from `a` of the way to it, by one between, to `e` of the way on. */
+    const bend = (p: Rib, q: Rib, r: Rib, a: number, e: number): [Rib, Rib, Rib] => { const u = between(p, q, a), v = between(q, r, e); return [u, between(between(u, q, 0.5), between(q, v, 0.5), 0.5), v]; };
+    const fore = bend(screen, front, top, 0.94, Math.min(0.4, 0.13 / (top.d - front.d))), aft = bend(top, rear, end, 1 - Math.min(0.4, 0.13 / (rear.d - top.d)), s.van ? 0.05 : 0.1);
+    const point = (r: Rib, t: number): V3 => [t * r.w, r.y + r.crown * (1 - t * t) - (Math.abs(t) === 1 && b.into !== 'far' ? r.drop ?? 0 : 0), z(r.d - r.bow * (1 - t * t))];
     const roof = s.roof ? surface(s.roof, 0.3, 0.2) : s.darkRoof ? GLOSS : BODY;
     /** a strip of it, `across` columns: its middle columns `inner`, its edges `outer` */
     const strip = (p: Rib, q: Rib, across: number[], inner: Surface, outer: Surface, out: V3) => {
@@ -181,12 +199,16 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     const glass = (draw: () => void) => b.glazed(z(s.panes[0]![1] - 0.12), c.top[1] - 0.2, hw * 0.42, draw);
     b.into = 'near';
     strip(screen, between(screen, front, 0.1), fine, GLOSS, BODY, ahead);
-    glass(() => strip(between(screen, front, 0.1), between(screen, front, 0.95), fine, WINDOW, BODY, ahead));
-    strip(between(screen, front, 0.95), front, fine, roof, roof, ahead);
-    strip(front, top, fine, roof, roof, above);
-    strip(top, rear, fine, roof, roof, above);
+    glass(() => strip(between(screen, front, 0.1), fore[0], fine, WINDOW, BODY, ahead));
+    strip(fore[0], fore[1], fine, roof, roof, [0, 1, -1]);
+    strip(fore[1], fore[2], fine, roof, roof, above);
+    strip(fore[2], top, fine, roof, roof, above);
+    strip(top, aft[0], fine, roof, roof, above);
     if (s.van) {
-        strip(rear, end, [-1, -0.82, -0.15, 0.15, 0.82, 1], BODY, BODY, behind);
+        const van = [-1, -0.82, -0.15, 0.15, 0.82, 1];
+        strip(aft[0], aft[1], van, roof, roof, above);
+        strip(aft[1], aft[2], van, roof, roof, [0, 1, 1]);
+        strip(aft[2], end, van, BODY, BODY, behind);
         sides((_, m) => {
             const p = between(rear, end, 0.14), q = between(rear, end, 0.6);
             const out = (v: V3): V3 => [v[0], v[1], v[2] + 0.012];
@@ -195,8 +217,9 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         b.quad([-0.006, rear.y - 0.05, z(end.d) + 0.085], [0.006, rear.y - 0.05, z(end.d) + 0.085], [0.006, foot(L) - 0.5, z(L) + 0.006], [-0.006, foot(L) - 0.5, z(L) + 0.006], SEAM, behind);
     } else {
         const wide = s.panes.length > 2 || c.end > L - 0.5 ? [-1, -0.86, -0.45, 0, 0.45, 0.86, 1] : fine;
-        strip(rear, between(rear, end, 0.1), wide, roof, roof, behind);
-        glass(() => strip(between(rear, end, 0.1), between(rear, end, 0.86), wide, WINDOW, BODY, behind));
+        strip(aft[0], aft[1], wide, roof, roof, above);
+        strip(aft[1], aft[2], wide, roof, roof, [0, 1, 1]);
+        glass(() => strip(aft[2], between(rear, end, 0.86), wide, WINDOW, BODY, behind));
         strip(between(rear, end, 0.86), end, wide, BODY, BODY, behind);
     }
     b.into = 'far';
@@ -205,12 +228,13 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     strip(rear, end, [-1, 1], s.van ? BODY : WINDOW, s.van ? BODY : WINDOW, behind);
 
     // its sides, from the waist up to that line
-    const line = [screen, front, top, rear, end];
+    const plain = [screen, front, top, rear, end], bent = [screen, ...fore, top, ...aft, end];
     const upper = (d: number): V3 => {
+        const near = b.into !== 'far', line = near ? bent : plain;
         let i = 0;
         while (i < line.length - 2 && line[i + 1]!.d <= d) i++;
         const p = line[i]!, q = line[i + 1]!, k = Math.min(1, Math.max(0, (d - p.d) / (q.d - p.d)));
-        return mid([p.w, p.y, z(p.d)], [q.w, q.y, z(q.d)], k);
+        return mid([p.w, p.y - (near ? p.drop ?? 0 : 0), z(p.d)], [q.w, q.y - (near ? q.drop ?? 0 : 0), z(q.d)], k);
     };
     const lower = (d: number): V3 => [width(d) * (1 - 0.08), at(s.deck, d) - 0.035, z(d)];
     /** on the side, `k` of the way up, `out` off it */
@@ -218,7 +242,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     const wall = (ds: number[], k0: number, k1: number, out: number, surf: Surface) => sides((sx, m) => {
         for (let i = 0; i + 1 < ds.length; i++) b.quad(m(onSide(ds[i]!, k0, out)), m(onSide(ds[i + 1]!, k0, out)), m(onSide(ds[i + 1]!, k1, out)), m(onSide(ds[i]!, k1, out)), surf, [sx, 0.1, 0]);
     });
-    const span = (a: number, e: number, n: number) => [a, ...line.map((r) => r.d).filter((d) => d > a + 0.05 && d < e - 0.05), ...Array.from({ length: Math.max(0, n - 1) }, (_, i) => a + ((e - a) * (i + 1)) / n), e].sort((p, q) => p - q);
+    const span = (a: number, e: number, n: number) => [a, ...(b.into === 'far' ? plain : bent).map((r) => r.d).filter((d) => d > a + 0.05 && d < e - 0.05), ...Array.from({ length: Math.max(0, n - 1) }, (_, i) => a + ((e - a) * (i + 1)) / n), e].sort((p, q) => p - q);
     const first = s.panes[0]![0], last = s.panes[s.panes.length - 1]![1];
     b.into = 'near';
     wall([...new Set([...span(c.foot, c.end, 4), first - 0.07, ...s.panes.flat(), last + 0.07])].sort((p, q) => p - q), 0, 1, 0, BODY);
@@ -273,7 +297,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         // the nose and the tail below the lamps: a fog lamp in a dark hollow; the lid's side edge, a reflector
         {
             const q = ring(0, ends(0)), p = (k: number, t: number, off: number): V3 => { const e = mid(q[1]!, q[2]!, k), v = mid([e[0] * 0.5, e[1], z(0)], e, t); return [v[0], v[1], v[2] - off]; };
-            if (!s.mouth) {
+            if (!s.mouth && !s.face) {
                 b.quad(m(p(0.12, 0.3, 0.005)), m(p(0.12, 0.8, 0.005)), m(p(0.75, 0.72, 0.005)), m(p(0.75, 0.38, 0.005)), GRILLE, [0, 0, -1]);
                 const high = q[2]![1] - q[1]![1], f = Math.min(0.036, high * 0.26), wide = q[2]![0] * 0.5;
                 const g = (n: number): V3 => m(p(0.42 + Math.sin(n / 3 * Math.PI) * f / high, 0.55 + Math.cos(n / 3 * Math.PI) * f / wide, 0.01));
@@ -306,8 +330,8 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         if (s.rails) {
             const p = mid([front.w, front.y, z(front.d)], [top.w, top.y, z(top.d)], 0.4), q: V3 = [rear.w, rear.y, z(rear.d)];
             const bar = (v: V3, x: number, y: number): V3 => [v[0] + x, v[1] + y, v[2]];
-            b.quad(m(bar(p, -0.02, 0.06)), m(bar(p, -0.06, 0.06)), m(bar(q, -0.06, 0.06)), m(bar(q, -0.02, 0.06)), PLASTIC, [0, 1, 0]);
-            for (const x of [-0.02, -0.06]) b.quad(m(bar(p, x, 0.06)), m(bar(q, x, 0.06)), m(bar(q, x, 0.025)), m(bar(p, x, 0.025)), PLASTIC, [x > -0.04 ? sx : -sx, 0, 0]);
+            b.quad(m(bar(p, -0.02, 0.045)), m(bar(p, -0.06, 0.045)), m(bar(q, -0.06, 0.045)), m(bar(q, -0.02, 0.045)), PLASTIC, [0, 1, 0]);
+            for (const x of [-0.02, -0.06]) b.quad(m(bar(p, x, 0.045)), m(bar(q, x, 0.045)), m(bar(q, x, 0)), m(bar(p, x, 0)), PLASTIC, [x > -0.04 ? sx : -sx, 0, 0]);
         }
     });
     // number plates: 520 × 110 mm
@@ -315,19 +339,21 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         const x = 0.26 * out; // u runs to the right as you look at it
         b.sheet([[-x, y, zz], [x, y, zz], [x, y + 0.11, zz], [-x, y + 0.11, zz]], s.taxi ? TAXI_PLATE : WHITE_PLATE, [0, 0, out]);
     };
-    plate(ends(0) + 0.13, z(0) - 0.02, -1);
+    plate(s.face?.plate ?? ends(0) + 0.13, z(0) - (s.face ? 0.035 : 0.02), -1);
     plate(s.van || c.end > L - 0.5 ? at(s.deck, L) - 0.3 : ends(L) + 0.28, z(L) + 0.012, 1);
     // the grille's slats
-    {
+    if (!s.face) {
         const q = ring(0, ends(0)), y0 = q[s.mouth ? 1 : 2]![1], y1 = q[3]![1] - 0.03, n = s.mouth ? 4 : 2, x = q[2]![0] * 0.5;
         for (let i = 1; i <= n; i++) { const y = y0 + (y1 - y0) * i / (n + 1); b.quad([-x, y - 0.005, z(0) - 0.006], [x, y - 0.005, z(0) - 0.006], [x, y + 0.006, z(0) - 0.006], [-x, y + 0.006, z(0) - 0.006], PLASTIC, [0, 0.4, -1]); }
+    }
+    {
         // the fuel filler's flap, over the right rear wheel
         const d = Math.min(ar + 0.1, L - 0.75), g = (e: number, up: number): V3 => [width(e) + 0.004, at(s.deck, e) - up, z(e)], a = [g(d, 0.27), g(d + 0.16, 0.27), g(d + 0.16, 0.12), g(d, 0.12)];
         if (!s.bed) for (let i = 0; i < 4; i++) b.seam(a[i]!, a[(i + 1) % 4]!, 0.007, [1, 0, 0]);
     }
     // the grille's bright strip
     const strip0 = ring(0, ends(0)), y3 = strip0[3]![1] - 0.03, x3 = strip0[3]![0] * 0.5;
-    b.quad([-x3, y3, z(0) - 0.006], [x3, y3, z(0) - 0.006], [x3, y3 + 0.014, z(0) - 0.006], [-x3, y3 + 0.014, z(0) - 0.006], CHROME, [0, 0, -1]);
+    if (!s.face) b.quad([-x3, y3, z(0) - 0.006], [x3, y3, z(0) - 0.006], [x3, y3 + 0.014, z(0) - 0.006], [-x3, y3 + 0.014, z(0) - 0.006], CHROME, [0, 0, -1]);
     if (!s.van && !s.bed) {
         // the aerial's fin, high over the rear window
         const p = point(rear, 0), x = 0.02;
