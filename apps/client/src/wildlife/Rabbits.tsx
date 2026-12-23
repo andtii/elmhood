@@ -22,7 +22,6 @@ export const Rabbits = animalLayer({
     returnSpeed: 0.8,
     stride: { walk: 0.35, run: 0.55, runAbove: 0.25 },   // always hops when it moves
     bound: true,
-    legSwing: { walk: 0.5, run: 0.9 },
     head: { watch: 0.35, down: -0.55, sway: 0.05, dip: 0.02 },
     youngTint: KIT_TINT,
 });

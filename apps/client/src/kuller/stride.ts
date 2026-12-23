@@ -24,6 +24,9 @@ export const standing = (turn: number) => DOWN * Math.cos(turn) - AHEAD * Math.s
 /** The shoe's middle, behind the pivot. */
 const behind = (turn: number) => -DOWN * Math.sin(turn) - AHEAD * Math.cos(turn);
 
+/** A foot's way from behind (−1) to before (1) while it is in the air, `q` 0..1 of it: off with `k` of the speed the ground had under it, and put down with it. The animals' too (wildlife/gait.ts). */
+export const forward = (q: number, k: number) => -1 + 2 * q * q * (3 - 2 * q) - 2 * k * q * (1 - q) * (1 - 2 * q);
+
 /** How far a leg turns to each side for a foot that is down over `way`. */
 const widest = (way: number) => Math.min(0.72, way * 1.12);
 
@@ -43,7 +46,7 @@ export function legAt(phase: number, stride: number, down: number, lift: number,
     } else {
         // in the air: off with the speed it had, and put down with the ground's again (running, some of it)
         const q = (p - down) / (1 - down), k = Math.min(1.1, (1 - down) / down);
-        const e = -1 + (2 * q * q * (3 - 2 * q)) - 2 * k * q * (1 - q) * (1 - 2 * q);
+        const e = forward(q, k);
         const s = Math.sin(Math.PI * q);
         turn = wide * e;
         const f = e * 0.5 + 0.5;   // (on past its ends as the leg turns on past them)

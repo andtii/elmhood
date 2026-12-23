@@ -48,7 +48,6 @@ export const Moose = animalLayer({
     returnSpeed: 0.7,
     stride: { walk: 1.7, run: 3, runAbove: 2.4 },
     bound: false,
-    legSwing: { walk: 0.32, run: 0.55 },
     head: { watch: 0.25, down: -0.75, sway: 0.08, dip: 0.05 },
     youngTint: CALF_TINT,
     onEat: munch,

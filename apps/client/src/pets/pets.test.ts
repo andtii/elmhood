@@ -3,7 +3,7 @@ import { Matrix4, Vector3, type BufferGeometry } from 'three';
 import { DEFAULT_LOOK, encodeLook, type GameInfo } from '@elmhood/protocol';
 import { newParts, petModel, posePet, type Doing, type Pet } from './models.ts';
 import { petOf, playersIn, waits } from './owners.ts';
-import { legSwing } from '../wildlife/gait.ts';
+import { leap, stepAt, type Gait } from '../wildlife/gait.ts';
 
 const KINDS: Pet[] = ['dog', 'cat', 'moose'];
 const still: Doing = { v: 0, gait: 0, sit: 0, glad: -1, no: false, look: 0 };
@@ -55,9 +55,31 @@ describe('the animals', () => {
 });
 
 describe('four legs', () => {
-    it('go in diagonal pairs, and in fore and hind pairs in a bound', () => {
-        expect(legSwing(0, 1, 1, false)).toBeCloseTo(-legSwing(1, 1, 1, false));
-        expect(legSwing(2, 1, 1, false)).toBeCloseTo(-legSwing(3, 1, 1, false));
-        expect(legSwing(0, 1, 1, true)).toBeCloseTo(-legSwing(2, 1, 1, true));
+    const hooves = (gait: Gait, phase: number, stride: number, len = 0.6) => [0, 1, 2, 3].map((i) => {
+        const l = stepAt(gait, i, phase, len, stride, 1, { turn: 0, up: 0 });
+        return { high: l.up + len * (1 - Math.cos(l.turn)), x: len * Math.sin(l.turn) };
+    });
+    it('leave a hoof that is down where it was put, and none goes into the ground', () => {
+        for (const [gait, stride] of [['walk', 1.0], ['trot', 1.6], ['bound', 2.4], ['walk', 1.6]] as const) {
+            const n = 500;
+            let before = hooves(gait, 0, stride), planted = 0;
+            for (let s = 1; s <= n; s++) {
+                const now = hooves(gait, s / n, stride);
+                now.forEach((h, i) => {
+                    expect(h.high).toBeGreaterThan(-1e-9);
+                    if (h.high < 1e-9 && before[i]!.high < 1e-9) { planted++; expect(h.x - before[i]!.x).toBeCloseTo(-stride / n, 9); }
+                });
+                before = now;
+            }
+            expect(planted).toBeGreaterThan(n * 0.8);
+        }
+    });
+    it('walking are put down one by one, with two or three on the ground', () => {
+        for (let p = 0; p < 1; p += 0.01) { const n = hooves('walk', p, 1).filter((h) => h.high < 1e-9).length; expect(n).toBeGreaterThan(1); expect(n).toBeLessThan(4); }
+    });
+    it('trotting go in diagonal pairs, and in a bound the body leaps while none is down', () => {
+        const t = hooves('trot', 0.2, 1.4);
+        expect(t[0]!.x).toBeCloseTo(t[3]!.x); expect(t[1]!.x).toBeCloseTo(t[2]!.x);
+        for (let p = 0; p < 1; p += 0.01) if (leap(p) > 0.5) expect(hooves('bound', p, 2.4).every((h) => h.high > 0)).toBe(true);
     });
 });
