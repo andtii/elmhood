@@ -25,7 +25,7 @@ attribute vec4 iBody;   // body: up, pitch, roll; a number of its own (0..1)
 attribute vec4 iPaint;   // and how far its doors are open
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed, vHollow, vFoot, vTurn;
+flat varying float vSnow, vSeed, vHollow, vFoot, vTurn, vBlink;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -39,7 +39,7 @@ vec3 vehicleTurn( vec3 p ) {
 const FRAG = /* glsl */ `
 flat varying vec4 vSurf;
 flat varying vec3 vGlow;
-flat varying float vSnow, vSeed, vHollow, vFoot, vTurn;
+flat varying float vSnow, vSeed, vHollow, vFoot, vTurn, vBlink;
 varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
@@ -151,21 +151,32 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
 }
 // Behind a lamp's glass at q (builder.ts lens): what is there, and how much of its light comes out there.
 // In front two round lamps in a dark housing with a strip of light under them; behind, red over all with
-// the lamp that is always lit as a bar, and the white one for backing.
-vec3 lampAt( vec2 q, float soft, bool front, out float lit ) {
+// the lamp that is always lit as a bar, and the white one for backing; blinks: where the indicator is.
+vec3 lampAt( vec2 q, float soft, bool front, out float lit, out float blinks ) {
+    blinks = 0.0;
     float edge = smoothstep( 0.0, 0.05 + soft, min( q.y, 1.0 - q.y ) );
     if ( front ) {
         vec2 c = vec2( q.x < 0.52 ? 0.29 : 0.74, 0.58 );
         float d = length( ( q - c ) * vec2( 2.5, 1.0 ) ), lens = 1.0 - smoothstep( 0.33 - soft, 0.33 + soft, d );
         float strip = smoothstep( 0.05, 0.05 + soft, q.y ) * ( 1.0 - smoothstep( 0.17, 0.17 + soft, q.y ) );
-        lit = lens * ( 1.25 - 1.6 * d ) * 1.5 + strip * 1.1 + 0.05;
+        // (the lamp itself small and strong, the bowl round it weaker: at night too one sees what it is)
+        lit = lens * ( 0.16 + 1.7 * smoothstep( 0.2, 0.06, d ) ) + strip * 0.8 + 0.03;
         vec3 bowl = mix( vec3( 0.62, 0.66, 0.7 ), vec3( 0.16, 0.18, 0.2 ), smoothstep( 0.05, 0.3, d ) ) + 0.35 * ( 1.0 - smoothstep( 0.0, 0.1, d ) );
         return mix( mix( vec3( 0.035, 0.038, 0.042 ), vec3( 0.5, 0.53, 0.56 ), 0.75 * strip ), bowl, lens ) * ( 0.4 + 0.6 * edge );
     }
     float bar = smoothstep( 0.2, 0.2 + soft, q.y ) * ( 1.0 - smoothstep( 0.44, 0.44 + soft, q.y ) );
     float white = ( 1.0 - smoothstep( 0.24, 0.24 + soft, q.x ) ) * smoothstep( 0.5, 0.5 + soft, q.y );
     lit = ( 0.55 + 1.1 * bar ) * edge * ( 1.0 - white );
-    return mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
+    blinks = step( 1.5, vPane.z ) * smoothstep( 0.27, 0.27 + soft, q.x ) * ( 1.0 - smoothstep( 1.02, 1.02 + soft, q.x ) ) * smoothstep( 0.52, 0.52 + soft, q.y ) * edge;
+    lit *= 1.0 - blinks;
+    vec3 col = mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.36, 0.09, 0.012 ), blinks );
+    return mix( col, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
+}
+// The indicator round the corner from the headlamp, in the same dark housing: an amber glass over the strip of light.
+vec3 sideLampAt( vec2 q, float soft, out float lit ) {
+    float glass = smoothstep( 0.34, 0.34 + soft, q.y ) * ( 1.0 - smoothstep( 0.8, 0.8 + soft, q.y ) ), strip = smoothstep( 0.05, 0.05 + soft, q.y ) * ( 1.0 - smoothstep( 0.17, 0.17 + soft, q.y ) );
+    lit = glass;
+    return mix( mix( vec3( 0.035, 0.038, 0.042 ), vec3( 0.5, 0.53, 0.56 ), 0.75 * strip ), vec3( 0.3, 0.1, 0.02 ) * ( 0.75 + 0.25 * sin( q.x * 160.0 ) ), glass );
 }
 ${SKY_TO}
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
@@ -177,6 +188,7 @@ vHollow = mod( iCar.z, 64.0 ) > 31.5 ? 1.0 : 0.0;
 vSnow = aPart.w > 0.5 && aPart.w < 5.5 ? 0.0 : iCar.w;   // (the wipers have some, or they lie on top of it)
 vGlow = vec3( 0.0 );
 vSeed = iBody.w;
+vBlink = mod( floor( iCar.z / 4.0 + 0.01 ), 4.0 );   // 1: to the left, 2: to the right, 3: both
 vTurn = clamp( iCar.y, -0.6, 0.6 );
 vSheet = aPart.xy;
 if ( aSurf.x == ${PAINT}.0 ) vColor.rgb *= iPaint.rgb;
@@ -217,12 +229,16 @@ if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vS
 wxSnow = vSnow;
 if ( vSnow > 0.0 && uGround.x > 0.0 && vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) wxSnow *= slid( vSpot, vPane.y + 0.12 );
 #endif
-float lampLit = 1.0, dirt = 0.0;
+float lampLit = 1.0, dirt = 0.0, blinks = 0.0;
 #ifdef COAT
 float soft = max( fwidth( vSheet.y ), 0.02 );   // (before the branch: neighbouring pixels may take the other way)
 ${HOW_COATED}   // farther off the paint and the lamps are plain
 if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) {
-    diffuseColor.rgb = mix( diffuseColor.rgb, lampAt( vSheet, soft, vSurf.x == ${HEAD}.0, lampLit ), coated );
+    diffuseColor.rgb = mix( diffuseColor.rgb, lampAt( vSheet, soft, vSurf.x == ${HEAD}.0, lampLit, blinks ), coated );
+    lampLit = mix( 1.0, lampLit, coated );
+    blinks *= coated * step( 0.5, vSpot.x < 0.0 ? mod( vBlink, 2.0 ) : floor( vBlink * 0.5 ) );
+} else if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${LEFT_LAMP}.0 || vSurf.x == ${RIGHT_LAMP}.0 ) ) {
+    diffuseColor.rgb = mix( diffuseColor.rgb, sideLampAt( vSheet, soft, lampLit ), coated );
     lampLit = mix( 1.0, lampLit, coated );
 }
 // less of the sky's light the nearer the ground
@@ -272,7 +288,7 @@ if ( vSurf.x == ${SALOON}.0 ) {
     diffuseColor.rgb = mix( vec3( 0.02 ), diffuseColor.rgb, max( lies, dirt * 0.5 ) );
     // (through a drop one sees what is above)
     totalEmissiveRadiance += ( 1.0 - lies ) * cabin( vSpot, normalize( normalize( vRay ) + vec3( 0.0, 0.5 * bead, 0.0 ) ), uSkyHorizon * uGlassLight, vSurf.w ) * ( 0.04 + 0.5 * uGlassLight );
-} else totalEmissiveRadiance += vGlow * lampLit;
+} else totalEmissiveRadiance += vGlow * lampLit + vec3( 1.5, 0.5, 0.01 ) * blinks;
 #ifdef COAT
 #define SKY_IN ( vSurf.x > 0.5 && vSurf.x < 4.5 || vSurf.x == ${SALOON}.0 )
 #else
@@ -343,4 +359,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-17';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-18';

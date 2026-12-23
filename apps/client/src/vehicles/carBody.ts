@@ -50,6 +50,8 @@ const CHROME = surface('#c9ced1', 0.18, 0.9);
 const HEADLAMP = surface('#dfe6ea', 0.12, 0.2, HEAD);
 const TAILLAMP = surface('#7c0f0d', 0.15, 0, TAIL);
 const AMBER = [surface('#d07a26', 0.2, 0, LEFT_LAMP), surface('#d07a26', 0.2, 0, RIGHT_LAMP)] as const;
+/** ... and beside the headlamp, darker while it is out. */
+const CORNER = [surface('#7a431c', 0.2, 0, LEFT_LAMP), surface('#7a431c', 0.2, 0, RIGHT_LAMP)] as const;
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE), TAXI_PLATE = surface('#f2c53a', 0.5, 0, PLATE);
 const TAXI_SIGN = surface('#f4cf4a', 0.5, 0, SIGN);
 
@@ -103,7 +105,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         if (k === 0 && b.into === 'near' && (s.cladding || d < s.axles[0] - R || d > s.axles[1] + R)) return PLASTIC;
         if (k === 2 && s.face && b.into === 'near') return BODY;
         if (k === 2 && d < 0.2) return HEADLAMP;
-        if (k === 2 && d < 0.28) return AMBER[sx < 0 ? 0 : 1];
+        if (k === 2 && d < 0.28) return CORNER[sx < 0 ? 0 : 1];
         if (k === 2 && d > L - 0.17) return TAILLAMP;
         if (k > 3 && s.bed && d > s.bed[0] && d < s.bed[1]) return PLASTIC;
         return BODY;
@@ -120,7 +122,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                     const s0 = paintAt(k, (d0 + d1) / 2, sx), out: V3 = [sx * (1 - up), up + 0.01, 0];
                     const face: [V3, V3, V3, V3] = [m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!)];
                     // (the lamps go on round the corners)
-                    if (b.into === 'near' && (s0 === HEADLAMP || s0 === TAILLAMP)) b.lens(face, s0 === HEADLAMP ? [1 + d0 * 1.6, 1 + d1 * 1.6] : [1 + (L - d0) * 1.6, 1 + (L - d1) * 1.6], s0, out);
+                    if (b.into === 'near' && (s0 === HEADLAMP || s0 === TAILLAMP || s0 === CORNER[0] || s0 === CORNER[1])) b.lens(face, s0 !== TAILLAMP ? [1 + d0 * 1.6, 1 + d1 * 1.6] : [1 + (L - d0) * 1.6, 1 + (L - d1) * 1.6], s0, out, true);
                     else b.quad(...face, s0, out);
                 }
             });
@@ -135,7 +137,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                 const front = z(tail ? L : 0), l1: V3 = [lo[0] * inner, lo[1], front], h1: V3 = [hi[0] * inner, hi[1], front];
                 b.quad([-l1[0], l1[1], l1[2]], l1, h1, [-h1[0], h1[1], h1[2]], centre, out);
                 sides((_, m) => {
-                    if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out);
+                    if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out, true);
                     else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? (tail ? TAILLAMP : HEADLAMP) : k === 0 ? PLASTIC : dark ? GRILLE : BODY, out);
                 });
             }

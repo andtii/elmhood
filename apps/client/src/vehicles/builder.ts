@@ -83,9 +83,9 @@ export class VehicleBuilder {
         this.tri(a, c, d, s, out, [[0, 0], [1, 1], [0, 1]]);
     }
 
-    /** A lamp's glass, with what is behind it drawn on it (material.ts): corners from the bottom at the car's middle; `u` how far across it they are, 0 at the middle, 1 at the corner of the car, over 1 round it. */
-    lens([a, b, c, d]: [V3, V3, V3, V3], [u0, u1]: V2, s: Surface, out: V3) {
-        this.part = { x: 0, y: 0, z: 1, how: BODY };
+    /** A lamp's glass, with what is behind it drawn on it (material.ts): corners from the bottom at the car's middle; `u` how far across it they are, 0 at the middle, 1 at the corner of the car, over 1 round it. `blinks`: a tail lamp with the indicator in it. */
+    lens([a, b, c, d]: [V3, V3, V3, V3], [u0, u1]: V2, s: Surface, out: V3, blinks = false) {
+        this.part = { x: 0, y: 0, z: blinks ? 2 : 1, how: BODY };
         this.tri(a, b, c, s, out, [[u0, 0], [u1, 0], [u1, 1]]);
         this.tri(a, c, d, s, out, [[u0, 0], [u1, 1], [u0, 1]]);
         this.part = STILL;
