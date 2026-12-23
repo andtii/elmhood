@@ -1,10 +1,12 @@
 # Örtvägen and Blomstervägen (north part), Klöxhult
 
-**In work (#891): nothing here has been looked at in life yet.** What stands below is what the map and the laser say. The houses get their lines in
-`looks.ts` once they have been seen: a line needs the walls' colour, and none is guessed.
+Every house here has a line of its own in `looks.ts`, with its openings and its garden's front as they were seen.
 
 ## Sources
 
+- Google Street View, looked at only: nothing downloaded, traced or committed. **Most of it is from June 2011**, so what has been painted, built or planted since isn't here:
+  …515 to 519, 521, 528, 530, 532 and 534 to 540. From **May 2026**: …522, 523, 527, 529 and the gables beside them. SEEN_O3
+- Widths are scaled from the doors and the outline: 0.3 to 0.5 m off along a wall, 0.2 m in height, more farther in.
 - Outlines: OpenStreetMap. Heights, ridges, flat ends, dormers and low parts: Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0, read point by point
   over each house (metres from the house's left end as seen from the street; heights over the ground, some 0.2 m off; widths within a metre).
 - **w1156921515** and **w1156921517** have a line's `roofHeight` in spite of the laser's roof in the data: the pipeline took …515 for flat and laid …517's ridge at 6.0 m, but the laser's own points along the ridges are 6.7 and 6.6 m over the ground, read by hand.
@@ -48,27 +50,20 @@
 - **…531** and **…533** are no houses: a long low building before …532 (10.5 x 3.6 m) and one beside …534 (17.3 x 5.2 m), both with pitched roofs. **…520** is …521's garage, **…1689 to …1691** the garages
   of …556, 555 and 554, each at its house's left side.
 
-## To be seen
+## Guessed, or not as it is
 
-- At every house: the walls' material and colour, the gables' boards, roof tiles, trim, windows and doors with their places and sizes, chimneys' colours, the plinth, porch and steps;
-  along the street what stands there and where the drive and the path go in, both sides of the plot, bushes and trees; pavement or none.
-- Which houses the small sheds behind belong to, their colours; whose the garage of …533 is, and which way the doors of …520, 531, 533 and 1689 to 1691 face.
-- **515**: whether an end is a garage or carport.
-- **516**: what the flat end holds.
-- **517**: the dormer: gabled or lean-to.
-- **518**: what the flat end holds.
-- **519**: what the flat end holds.
-- **521**: the low part behind the right end (seen from the side).
-- **522**: the set-back left part: garage or rooms.
-- **523**: what the right end is (garage?).
-- **527**: what the two parts are.
-- **529**: the dormer's windows.
-- **528**: the roof outside the left gable.
-- **534**: the roof outside the right wall: carport?.
-- **536**: the roof over the door.
-- **537**: the low roof in front.
-- **538**: what the flat end holds; what stands before the gable.
-- **539**: the building at its right end.
-- **540**: the roof outside the left wall.
-- **554**: the right slope: solar panels?.
-- **556**: what the roof is laid with; solar panels?.
+- **Not seen**: the backs, and most side walls that no line names. Walls named `[]` were seen blank or are hidden; the others have made-up windows.
+- **Front doors in an open flat end** (…515, 517, 518, 519, 538): the door sits in the house's side wall under that roof; here it is at the carport's back. How deep each carport goes is a guess.
+- **…516**: the front door is in the left wall, how far back is by eye. **…517**: the striped awnings and the flagpole aren't drawn. **…518**: the ground floor behind the shrubs is a guess.
+- **…521**: the low part behind its right end isn't drawn. **…522**: its timber planters and the lift by the steps aren't drawn. **…523**: the panels on the left part's roof couldn't be counted.
+- **…530**: blue louvred shutters beside every window: no word for them. The small striped awnings are in one colour. Its carport is on the map as a shed.
+- **…532**: a small tiled porch roof out from the right slope isn't drawn. **…531** is its garage, with its door in the east end, onto the drive.
+- **…533** is most likely …534's garage, whose drive runs straight to it; a tree hides it, so its walls are …534's and its door is a guess. **…534**'s front door wasn't seen (put in the
+  left wall, by the drive); what stands along its right wall, some 2.6 m out, looks like a glazed room: only its rear corner was seen.
+- **…535**: one goes in from the south, by the drive; the door is in the dark carport and wasn't made out.
+- **…536** is blurred round the door, the ridge and the right middle: its door, and that the wall there is plain, are guesses. The dormer or large roof window over the gutter is a roof window here.
+- **…537**: the grey pergola at its front left corner isn't drawn; the tiles couldn't be seen from the street, their colour is a guess.
+- **…538** was being repaired in 2011 (new cream boards going up, the gable bare): it stands in the yellow of its other walls. The store at the back of its carport isn't drawn.
+- **…539**'s garage is on no map: `garden.buildings` has it, its front as seen, its depth and ridge by the laser.
+- **…540**: its front is the east side, with the door, to the turning place. The garage end's lower gutter and its set-back front aren't drawn, nor the low roof along the west side, which the laser
+  shows and nobody can see from the street.
