@@ -246,7 +246,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     if (b.height - y > 0.7) f.upper = { y, colour: new Color(b.upperColour), style: boardStyle(b) };
   }
   if (house && b.sides) f.sides = new Map([...sidesSaid(b)].map(([i, o]) => [i, { colour: new Color(o.wall), style: !o.walls ? f.style : o.walls === 'wood' ? boardStyle(b) : withCode(FacadeStyle.BrickHouse, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour }, masonryOf(o.walls, true, o.wall))), ...(o.gable && { gable: new Color(o.gable) }) }]));
-  if (house && b.openings) {
+  if ((house || style === FacadeStyle.Apartments) && b.openings) {
     const placed = placeOpenings(NOTHING, b), door = mainDoor(b, placed);
     f.blind = blindWalls(b);
     if (door && opts.doorEdge === undefined) Object.assign(f, { doorEdge: door.wall.i, doorAt: door.a / door.wall.L, doorM: door.a, doorY: door.y, ...(door.deep !== undefined && { recessed: true }) });

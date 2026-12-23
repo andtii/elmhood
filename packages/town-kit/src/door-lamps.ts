@@ -18,17 +18,18 @@ const GLASS = new Color('#f1e7cf'), IRON = new Color('#2f3234');
 const HAVE = 0.8, ON = 0.85;
 /** The lamp's middle over the door's threshold, and from the door's frame (m); so far over the threshold the frame's top is. */
 const UP = 1.85, BESIDE = 0.3, TOP = 2.25;
-/** Under a stairwell door's canopy: over the ground floor, and out from the wall (m). */
-const CANOPY = 2.55, OUT = 0.6;
+/** Under a stairwell door's canopy: so far out from the wall (m). */
+const OUT = 0.6;
 
 /** Draws the lamps by the doors of `b` in `m`; where those that are on shine from (world). */
 export function doorLamps(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions, site: HouseSite): V3[] {
   const f = buildingFacade(b, opts);
   if (!f) return [];
-  if (plainStyle(f.style) === FacadeStyle.Apartments) return stairDoors(b, f, site).map(({ x, z, nx, nz }): V3 => {
+  if (plainStyle(f.style) === FacadeStyle.Apartments) return stairDoors(b, f, site).flatMap(({ x, z, nx, nz, roof }): V3[] => {
+    if (roof === undefined) return [];
     const d = new LocalFrame(x, z, Math.atan2(nz, nx) - Math.PI / 2, b.base);
-    frameBox(m, d, -0.16, 0.16, OUT - 0.16, OUT + 0.16, CANOPY - 0.04, CANOPY + 0.08, GLASS);
-    return d.P(0, OUT, CANOPY - 0.08);
+    frameBox(m, d, -0.16, 0.16, OUT - 0.16, OUT + 0.16, roof - 0.04, roof + 0.08, GLASS);
+    return [d.P(0, OUT, roof - 0.08)];
   });
   const door = isHouse(b) && !f.recessed && chance(b.id, 'door lamp') < HAVE ? frontDoor(b, f) : null;
   if (!door) return [];

@@ -51,6 +51,15 @@ export type Opening = {
   main?: boolean;
 };
 export type Openings = Partial<Record<WallName, readonly Opening[]>>;
+/** As a line in looks.ts says one: with lists for `at` and `y` it is a whole pattern, one at each of them (every so often along the wall, at every storey). */
+export type OpeningSaid = Omit<Opening, 'at' | 'y'> & { at: number | readonly number[]; y?: number | readonly number[] };
+export type OpeningsSaid = Partial<Record<WallName, readonly OpeningSaid[]>>;
+
+/** Its patterns laid out, opening by opening. */
+export function spreadOpenings(said: OpeningsSaid): Openings {
+  const list = <T>(v: T | readonly T[]) => (Array.isArray(v) ? v : [v]) as readonly T[];
+  return Object.fromEntries(Object.entries(said).map(([side, l]) => [side, l!.flatMap((o) => (typeof o.at === 'number' && typeof o.y !== 'object' ? [o as Opening] : list(o.y).flatMap((y) => list(o.at).map((at): Opening => ({ ...o, at, y })))))]));
+}
 
 /** (for walls that are only measured) */
 const NOTHING = null as unknown as MeshBuilder;
@@ -237,6 +246,25 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
     }
   }
   if (o.awning) awning(w.m, w, a, o.w + 2 * AWNING.side, top + AWNING.up, new Color(o.awning), 0.8, 0.55, 0.16);
+}
+
+/** The openings of a block of flats: many, so each window is a few flat pieces. A door with `panes` is an entrance: so many leaves of glass beside each other. */
+export function addBlockOpenings(m: MeshBuilder, b: GenBuilding, trim: Color) {
+  placeOpenings(m, b).forEach((p, k) => {
+    const { a, y, o, wall: { w } } = p, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, seed = (i: number) => chance(b.id, `op${k}:${i}`), n = o.panes ?? 1;
+    if (kind === 'hatch' && o.colour) return w.rect(a - hw, a + hw, y, top, 0.025, new Color(o.colour));
+    if (kind === 'door' && o.panes) {
+      w.rect(a - hw - CASING, a + hw + CASING, y - 0.1, top + CASING, 0.04, o.colour ? new Color(o.colour) : trim);
+      for (let i = 0; i < n; i++) w.pane(a - hw + (o.w * i) / n + 0.09, a - hw + (o.w * (i + 1)) / n - 0.09, y + 0.12, top - 0.08, 0.055, seed(i));
+      return;
+    }
+    if (kind !== 'window' || o.round) return draw(p, b, { trim }, k);
+    w.rect(a - hw - 0.07, a + hw + 0.07, y - 0.09, top + 0.07, 0.04, trim);
+    w.pane(a - hw, a + hw, y, top, 0.055, seed(0), true);
+    for (let i = 1; i < n; i++) { const x = a - hw + (o.w * i) / n; w.rect(x - 0.04, x + 0.04, y, top, 0.07, trim); }
+    if (o.bars) w.rect(a - hw, a + hw, y + o.h * 0.62, y + o.h * 0.62 + 0.05, 0.07, trim);
+    if (o.awning) awning(w.m, w, a, o.w + 2 * AWNING.side, top + AWNING.up, new Color(o.awning), 0.8, 0.55, 0.16);
+  });
 }
 
 /** What is said of the walls of a garage or shed that stands by itself: its `openings`, or else its door's colour (`garage`), and then as many doors

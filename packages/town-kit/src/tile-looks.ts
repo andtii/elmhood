@@ -8,7 +8,7 @@ import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
 import { OVER_HOME, OVER_SMALL, roofParts } from './wings.ts';
 import { r2 } from '../../protocol/src/num.ts';
-import type { Openings } from './seen-walls.ts';
+import { spreadOpenings, type OpeningsSaid } from './seen-walls.ts';
 import type { SeenGarden } from './looks-garden.ts';
 
 export type HouseWalls = 'wood' | 'brick' | 'render';
@@ -105,8 +105,9 @@ export type TileLook = {
   /** solar panels: how many beside each other, in how many rows, in which slope, and where along it */
   solar?: SeenSolar;
   /** the windows and doors of the walls that were seen, each where it is (seen-walls.ts; needs `front`): such a wall gets these
-   *  and no made-up ones, an empty list none at all. Heights are over the ground in front, the plinth 0.2 m unless said */
-  openings?: Openings;
+   *  and no made-up ones, an empty list none at all. Heights are over the ground in front, the plinth 0.2 m unless said.
+   *  `at` and `y` may be lists: one at each place, at each height. A block of flats takes them too */
+  openings?: OpeningsSaid;
   /** upright battens on the walls about every metre, '#rrggbb', and a board along the eaves */
   battens?: string;
   band?: string;
@@ -249,7 +250,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.flat) o.flatEnd = l.flat;
     if (l.garden) o.garden = l.garden;
     // (what was seen of its walls is all there is: no made-up garage door or bay window among them)
-    if (l.openings) Object.assign(o, { openings: l.openings, garageDoor: '', bayWindow: false });
+    if (l.openings) Object.assign(o, { openings: spreadOpenings(l.openings), garageDoor: '', bayWindow: false });
     if (l.plain) o.kind = l.plain === 'carport' ? 'carport' : b.area >= 24 ? 'garage' : 'shed';
     else if (l.flats) o.kind = 'apartments';
     else if (l.type) {
