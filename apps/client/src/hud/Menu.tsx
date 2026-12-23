@@ -108,6 +108,7 @@ export const Menu = component(() => {
                     {gameNow() && call.id >= 0 && <button class="menu-row" onClick={act(leaveCall)}><Icon name="mic" /><span>Lägg på samtalet</span></button>}
                     {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Bli medlem eller logga in'}</span></button>}
                     {account.info?.role && <a class="menu-row" href="/admin/" target="_blank"><Icon name="figure" /><span>Ordning i stan: spelare och lappar</span></a>}
+                    <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>{TOUCH ? 'Hjälp: så spelar du' : 'Hjälp och tangenter'}</span><Key k="H" /></button>
                     <button class="menu-row" onClick={act(openSelfie)}><Icon name="camera" /><span>Selfie med kompisarna</span></button>
                     <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>
                     {account.info?.role === 'admin' && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}
@@ -123,7 +124,6 @@ export const Menu = component(() => {
                     <Toggle icon="gauge" label="Prestanda: fps, hack, vad tiden går till" on={view.perf} onChange={togglePerf} />
                 </div>
                 <footer class="menu-foot">
-                    <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>Hjälp och tangenter</span><Key k="H" /></button>
                     <small>{CREDITS}</small>
                     <small>Väder: SMHI och MET Norway (<a href="https://creativecommons.org/licenses/by/4.0/deed.sv" target="_blank" rel="noopener">CC BY 4.0</a>), Trafikverket</small>
                 </footer>

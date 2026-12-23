@@ -21,7 +21,7 @@
 .mu-play.wait { animation: mu-pulse 1s ease-in-out infinite; }
 @keyframes mu-pulse { 50% { opacity: 0.6; } }
 
-.mu-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; border-radius: 999px; background: #F6EFE4; color: #2E3A5C; }
+.mu-search { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; border-radius: 999px; background: #F6EFE4; color: #2E3A5C; }
 .mu-search input { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: 15px Nunito, sans-serif; outline: none; }
 
 .mu-cover { display: block; flex-shrink: 0; border-radius: 6px; object-fit: cover; box-shadow: 0 2px 8px #0004; overflow: hidden; }

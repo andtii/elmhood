@@ -1,6 +1,8 @@
 @media (max-width: 520px) { .trains { width: calc(100vw - 20px); font-size: 12px; } }
 .trains { position: absolute; top: var(--panel-top); right: var(--edge-r); width: min(470px, calc(100vw - 20px)); pointer-events: auto; background: #0a1a2ee6; border-radius: 8px; padding: 8px 10px 6px; font-size: 13px; text-shadow: none; }
 .trains-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.trains-head .tag { margin-left: auto; }
+.trains-x { display: grid; place-items: center; width: 44px; height: 36px; margin: -4px -6px -4px 4px; border: 0; border-radius: 8px; background: none; color: #F6EFE4; }
 .trains-head b { font-size: 14px; letter-spacing: 0.02em; }
 .trains .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.05em; }
 .trains .tag.live { background: #2e9b4f; }
@@ -9,6 +11,8 @@
 .trains th { text-align: left; font-weight: 600; font-size: 11px; color: #9fb3c8; padding: 2px 4px; border-bottom: 1px solid #ffffff22; }
 .trains td { padding: 3px 4px; border-bottom: 1px solid #ffffff10; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
 .trains td:first-child { font-variant-numeric: tabular-nums; color: #ffd75e; font-weight: 600; }
+/* on a phone held upright what is new of a train (its new time) goes before what the train is called */
+@media (max-width: 520px) { .trains td.muted:not([colspan]) { width: 40%; max-width: 0; } }
 .trains .late { color: #ff9b6a; }
 .trains tr.cancel td { text-decoration: line-through; color: #ff7a7a; }
 .trains .muted { color: #9fb3c8; }

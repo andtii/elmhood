@@ -9,6 +9,7 @@ import { boardAt } from './lineGraph.ts';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
 import { isOpen, togglePanel, closePanel, gameKey } from '../hud/panels.ts';
+import { BoardHead } from './BoardHead.tsx';
 import './trains.css';
 
 const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
@@ -44,10 +45,7 @@ export const TrainBoard = component((ctx) => {
         const source = timetable.source;
         return (
             <div class="trains panel" onClick={() => { if (TOUCH) closePanel('trains'); }}>
-                <div class="trains-head">
-                    <b>Tåg från {here || 'Älmhult'}</b>
-                    <span class={source === 'live' ? 'tag live' : 'tag sample'} title={timetable.note}>{TAGS[source] ?? 'SAMPLE · ej verklig'}</span>
-                </div>
+                <BoardHead panel="trains" title={`Tåg från ${here || 'Älmhult'}`} live={source === 'live'} tag={TAGS[source] ?? 'EXEMPEL · ej verklig'} note={timetable.note} />
                 {!board.here && <div class="trains-far">Ingen station här · närmaste är {here || 'Älmhult'}, {km(board.m)} bort</div>}
                 <table>
                     <thead><tr><th>Tid</th><th>Till / från</th><th>Spår</th><th>Tåg</th><th /></tr></thead>
@@ -64,7 +62,7 @@ export const TrainBoard = component((ctx) => {
                         {!list.length && <tr><td colSpan={5} class="muted">{source === 'loading' ? 'Hämtar tågen…' : 'Inga tåg de närmaste timmarna'}</td></tr>}
                     </tbody>
                 </table>
-                <div class="trains-foot muted">{timetable.note} · {TOUCH ? 'tryck för att stänga' : 'T stänger'}</div>
+                <div class="trains-foot muted">{timetable.note}{TOUCH ? '' : ' · T stänger'}</div>
             </div>
         );
     };

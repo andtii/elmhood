@@ -31,7 +31,7 @@ export const EmoteWheel = component((ctx) => {
             {emotes.open && (
                 <div class="em-backdrop" onPointerDown={(e: PointerEvent) => { if (e.target === e.currentTarget) toggleWheel(false); }}>
                     <div class="em-wheel">
-                        <div class="em-centre">{ui.hover >= 0 ? EMOTES[ui.hover].label : 'Emotes'}</div>
+                        <div class="em-centre">{ui.hover >= 0 ? EMOTES[ui.hover].label : 'Hälsa'}</div>
                         {EMOTES.map((em, i) => {
                             const a = -Math.PI / 2 + (i * 2 * Math.PI) / EMOTES.length;
                             return (
