@@ -1582,7 +1582,8 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
   by `onPlace`: whatever new is laid or stood out there asks it too.
 - **What a country road looks like** (`world/light/roadLook.ts`, `roadEnds.ts`, tested on every road): the files have the map's lines, and 6.5 m where it says no width; `asDrawn` makes the small ones
   narrower as the file is read, so whatever goes by a road's `w` there follows. Its wheel tracks and the snow in them are the towns' (`across` in `ground/wheelTracks.ts`). A road that comes out on
-  another ends at that one's edge, wider there (`mouthOf`); what stands or lies along a road keeps clear of it (`besideOf`, `mouthsOf`).
+  another ends at that one's edge, wider there (`mouthOf`); what stands or lies along a road keeps clear of it (`besideOf`, `mouthsOf`). Its verge of grass, and how far out from it a wood's
+  trees stand, is `vergeOf`: the verge is in the cell's ground colours, 5 m apart.
 - **Where a field meets a wood** (`world/light/woodEdge.ts`, pure, tested): young birches, spruces and bushes come out of the wood in thickets, and in some fields lies a heap of cleared stones
   (`boulderHeap` in town-kit), with a young tree by it. A guess, by the place alone. In a cell's `trees` a scale below 0 is a young one, below `-YOUNG` a yard's. The villages' tiles have the trees too,
   worked out as the client is built (`edge` in `edgeWays.ts`: only which squares of a grid have one is sent) and among the tile's own `trees` with the hint `y`; Älmhult's have none.
