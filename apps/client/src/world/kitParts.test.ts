@@ -7,12 +7,14 @@ import {
     spiralStair, steps, wallMaker, windowWithSill, type TileWall,
     barePole, bigDoor, chimney, endFace, gambrel, glassFront, makeSite, plainWindow, stoop, windowRow, type GenBuilding,
     armchairs, bed, beds, bench, bikeHoops, bollard, bowl, cafeTable, carpetRack, compost, dryer, greenhouse, grill, hedge, lampPost, lathe, litterBin,
+    balustrade, ballAndCross, chancelEnd, churchDoor, clockDormer, gabledPorch, churchLook, churchRoof, churchWalls, churchWindows, churchyardGate, clockFace, cornice, headstones, hoodCurve, manySided, roundWindow, sideWalls, stoneWall,
     patio, picnicTable, pickets, placeChance, blooming, playhouse, refuseHouse, sandbox, shrubs, sortingBin, summer, swings, trampoline, treePit, woodpile, type Yard,
 } from '@elmhood/town-kit';
 
 const c = new Color('#888');
 const f = new LocalFrame(100, -50, 0.3, 140);
 const ring: [number, number][] = [[-5, -3], [5, -3], [5, 3], [-5, 3]];
+const look = churchLook(), nave = { u0: -5, u1: 5, v0: -3, v1: 3 };
 const win = { casing: c, sash: c };
 
 /** Draws with `fn` on a wall 10 m wide and checks every corner is a number near the building. */
@@ -49,6 +51,13 @@ describe('town-kit parts', () => {
         latticeRail: (m, w) => latticeRail(m, w, 3, 3, 1.2, 1, c),
         downpipe: (_, w) => downpipe(w, 0.2, 0, 6, c),
         hipRoof: (m) => hipRoof(m, f, { u0: -5, u1: 5, W: 3, eave: 4, ridge: 6, colour: c, under: c }),
+        'hipRoof with a gable': (m) => hipRoof(m, f, { u0: -5, u1: 5, W: 3, eave: 4, ridge: 6, colour: c, under: c, hips: [0, 2] }),
+        churchWalls: (m) => churchWalls(m, f, nave, -1, 0.5, 6, look, { s: (w) => churchWindows(w, 3, 1.5, 1, 2.4, look), e: (w) => roundWindow(w, 3, 4, 0.8, look), n: (w) => { churchWindows(w, 2, 1.5, 1, 2.4, look, { rise: 0.3 }); }, w: (w) => churchDoor(w, 3, -0.4, 0.2, 1.6, 2.4, look, { main: false }) }),
+        gabledPorch: (m, w) => gabledPorch(m, new CladWall(m, w.f, w.ou, w.ov, w.tu, w.tv, w.nu, w.nv, w.len), 5, 4, -1, 0.5, 5, 6.5, 0.4, 3, look, (q) => churchDoor(q, 2, 0, 0.2, 1.5, 2.2, look)),
+        churchRoof: (m) => churchRoof(m, f, nave, 6, 9, [0, 2.5], look),
+        chancelEnd: (m) => chancelEnd(m, f, 5, 0, 3, 1, 5, -1, 0.5, 4, 6, look),
+        'a tower top': (m) => { manySided(m, f, 0, 0, 6, [...hoodCurve([3, 6], [1, 9]), [1, 11], [0, 12]], c); for (const w of sideWalls(m, f, 0, 0, 6, 1)) { clockFace(w, w.len / 2, 10, 0.4, look); clockDormer(w, w.len / 2, 8, 0.5, 1, c, look, { arched: w.nu > 0 }); w.done(); } ballAndCross(m, f, 0, 0, 12, 14, look); },
+        balustrade: (m) => { cornice(m, f, nave, 5.7, 6, 0.3, look); balustrade(m, f, nave, 6, 0.9, look); },
         flatRoof: (m) => flatRoof(m, f, ring, 4, 0.4, 0.3, c, c, c),
         mansardFace: (m) => mansardFace(m, f, [-5, 3], [5, 3], [-5, 2], [5, 2], 4, 7, c, c),
         boxDormer: (m, w) => { boxDormer(m, f, w, 4, 1.4, 5, 1.6, 3, 0.3, c, c).done(); },
@@ -127,6 +136,38 @@ describe('town-kit parts', () => {
     });
 });
 
+describe('a church', () => {
+    const O = new LocalFrame(0, 0, 0, 0);
+    it('the sides of a tower top stand where its body is, the first facing along u, from left to right', () => {
+        for (const n of [4, 6, 8]) sideWalls(new MeshBuilder(), O, 1, 2, n, 3).forEach((w, i) => {
+            const t = (i / n) * Math.PI * 2, [x, , z] = w.at(w.len / 2, 0);
+            expect(x).toBeCloseTo(1 + 3 * Math.cos(t)); expect(z).toBeCloseTo(2 + 3 * Math.sin(t));
+            expect(w.n[0]).toBeCloseTo(Math.cos(t)); expect(w.n[2]).toBeCloseTo(Math.sin(t));
+            // seen from outside, to the right is up x out
+            const [x1, , z1] = w.at(w.len, 0), [x0, , z0] = w.at(0, 0);
+            expect((x1 - x0) * w.n[2] - (z1 - z0) * w.n[0]).toBeGreaterThan(0);
+        });
+        const m = new MeshBuilder();
+        manySided(m, O, 1, 2, 6, [[3, 0], [3, 1]], c);
+        let far = 0;
+        for (let i = 0; i < m.pos.length; i += 3) far = Math.max(far, m.pos[i]!);
+        expect(far).toBeCloseTo(4);
+    });
+    it('a hood hangs in between its foot and its top', () => {
+        const h = hoodCurve([4, 0], [1, 6]);
+        expect(h[0]).toEqual([4, 0]); expect(h.at(-1)![0]).toBeCloseTo(1); expect(h.at(-1)![1]).toBe(6);
+        for (let i = 1; i < h.length; i++) expect(h[i]![0]).toBeLessThan(h[i - 1]![0]);
+        expect(h[2]![0]).toBeLessThan(4 - 3 * h[2]![1] / 6);
+    });
+    it('a chancel end meets the box it is built on', () => {
+        const m = new MeshBuilder();
+        chancelEnd(m, O, 5, 0, 3, 1, 3, 0, 0.5, 4, 6, look, undefined, 0);
+        let least = Infinity, wide = 0;
+        for (let i = 0; i < m.pos.length; i += 3) { least = Math.min(least, m.pos[i]!); wide = Math.max(wide, Math.abs(m.pos[i + 2]!)); }
+        expect(least).toBeCloseTo(5); expect(wide).toBeCloseTo(3);
+    });
+});
+
 describe('town-kit yard pieces', () => {
     const at = (fn: (b: Yard) => void, month = 6) => {
         const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: () => 140, month };
@@ -151,6 +192,9 @@ describe('town-kit yard pieces', () => {
         ['lampPost', (b) => lampPost(b, 100, -50, 0)],
         ['bikeHoops', (b) => bikeHoops(b, 100, -50, 0, 4, 1)],
         ['cafeTable', (b) => cafeTable(b, 100, -50, 0)],
+        ['stoneWall', (b) => stoneWall(b, [[95, -50], [104, -50], [104, -45]])],
+        ['churchyardGate', (b) => churchyardGate(b, 100, -50, 0.4, 2.4, { iron: true })],
+        ['headstones', (b) => { expect(headstones(b, 100, -50, 0.2, 12, 9)).toBeGreaterThan(8); expect(headstones(b, 100, -50, 0.2, 12, 9, { skip: () => true })).toBe(0); }],
         ['picnicTable', (b) => picnicTable(b, 100, -50, 0)],
         ['hedge', (b) => hedge(b, [[96, -50], [104, -50], [104, -46]])],
         ['pickets', (b) => pickets(b, [[96, -50], [104, -50]])],
