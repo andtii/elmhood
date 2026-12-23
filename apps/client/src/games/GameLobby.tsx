@@ -14,7 +14,7 @@ import { closePanel, gameKey } from '../hud/panels.ts';
 import { BOARDS, holesAt } from './boards.ts';
 import { Figure } from './figure.tsx';
 import { myGame, play, isAway } from './state.ts';
-import { hub, joinWord, nearestBoard } from './hub.ts';
+import { freeBoard, hub, joinWord } from './hub.ts';
 import { carryOut, joinGroup, lookFor, nameFor, pendingText, pressGame } from './flow.ts';
 import { inviteFriend } from './invite.ts';
 import { LobbyCard } from './Lobby.tsx';
@@ -42,20 +42,18 @@ export const closeLobby = () => { lobbyScreen.open = false; hub.pending = null; 
 // the bar's door (GameBar.tsx): out of the waiting room too; Esc, B and "Vänta i stan" only close the screen
 gameScreen({ on: () => lobbyScreen.open, full: true, leave: () => { if (myGame()?.kind === lobbyScreen.kind) quitGame(); closeLobby(); } });
 
-/** The board the screen is for: the one asked for, else the nearest of its kind. */
-function boardOf(kind: GameKind) {
-    return BOARDS.find((b) => b.id === lobbyScreen.board && b.kind === kind) ?? nearestBoard(kind, me.position.x, me.position.z, BOARDS);
-}
+/** The board the screen was opened at, if any (from Alla spel: none). */
+const askedFor = (kind: GameKind) => BOARDS.find((b) => b.id === lobbyScreen.board && b.kind === kind);
 
 /** One session in the list: the players' figures, whose it is, its state and seats, and the way in. */
-function Session(props: { g: GameInfo; def: GameLobbyDef; holes: number }) {
+function Session(props: { g: GameInfo; def: GameLobbyDef; place: string }) {
     const { g, def } = props, mine = g.players.includes(play.myId);
     return (
         <li class={`gl-session${mine ? ' gl-mine' : ''}`}>
             <span class="gl-figs">{g.players.slice(0, 4).map((id) => <span class={`gl-mini${isAway(g, id) ? ' gl-away' : ''}`}><Figure look={lookFor(id, nameFor(id, g))} size={34} /></span>)}</span>
             <span class="gl-session-text">
                 <b>{g.host === play.myId ? 'Din grupp' : `${g.hostName || '…'}s ${def.words.session}`}</b>
-                <small>{sessionState(g, props.holes)} · {g.players.length} av {def.most}{g.seats > 0 && g.phase !== 'lobby' ? ` · ${g.seats} plats${g.seats > 1 ? 'er' : ''} kvar` : ''}</small>
+                <small>{props.place}{sessionState(g, holesAt(g.board))} · {g.players.length} av {def.most}{g.seats > 0 && g.phase !== 'lobby' ? ` · ${g.seats} plats${g.seats > 1 ? 'er' : ''} kvar` : ''}</small>
             </span>
             {!mine && <button class="gl-btn gl-small" disabled={!!hub.pending || g.seats <= 0} onClick={() => joinGroup(g)}>{joinWord(g)}</button>}
         </li>
@@ -117,12 +115,15 @@ export const GameLobby = component((ctx) => {
         if (!lobbyScreen.open) return null;
         const def = lobbyDef(lobbyScreen.kind);
         if (!def) return null;
-        const board = boardOf(def.kind);
-        const holes = board ? holesAt(board.id) : 0;
+        const asked = askedFor(def.kind);
+        // on the way to one (a press): that one, not whichever is nearest during the jump
+        const board = BOARDS.find((b) => b.id === hub.pending?.board) ?? freeBoard(def.kind, me.position.x, me.position.z, BOARDS, play.games, asked);
         const mine = myGame();
         const here = mine && mine.phase !== 'over' && mine.kind === def.kind ? mine : null;
         const elsewhere = mine && mine.phase !== 'over' && !here ? mine : null;
-        const sessions = sessionsOf(play.games, def.kind, def.kind === 'kurragomma' ? '' : board?.id ?? '');
+        const sessions = sessionsOf(play.games, def.kind, asked && def.kind !== 'kurragomma' ? asked.id : '');
+        // whose place it is is told only where the list has several
+        const several = !asked && BOARDS.filter((b) => b.kind === def.kind).length > 1;
         const ids = sessions.flatMap((g) => g.players).slice(0, 5);
         const looks = ids.map((id) => lookFor(id, '')).concat(['Alva', 'Hugo', 'Elsa', 'Nils'].slice(0, Math.max(0, 3 - ids.length)).map((n) => lookFromSeed(n)));
         const playing = sessions.reduce((n, g) => n + g.players.length, 0);
@@ -152,21 +153,21 @@ export const GameLobby = component((ctx) => {
                     )}
                     {here && here.phase !== 'lobby' && (
                         <div class="gl-bar">
-                            <span>Du är med: {sessionState(here, holes).toLowerCase()}.</span>
+                            <span>Du är med: {sessionState(here, holesAt(here.board)).toLowerCase()}.</span>
                             <button class="gl-btn gl-small" onClick={closeLobby}>Tillbaka till spelet</button>
                         </div>
                     )}
                     <div class="gl-actions">
-                        {def.words.solo && <button class="gl-btn gl-main" disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'solo', board)}>▶ {def.words.solo}</button>}
-                        <button class={`gl-btn${def.words.solo ? '' : ' gl-main'}`} disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'host', board)}>{def.words.host}</button>
-                        <button class="gl-btn gl-ghost" disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'quick', board)}>{def.words.quick}</button>
+                        {def.words.solo && <button class="gl-btn gl-main" disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'solo', asked)}>▶ {def.words.solo}</button>}
+                        <button class={`gl-btn${def.words.solo ? '' : ' gl-main'}`} disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'host', asked)}>{def.words.host}</button>
+                        <button class="gl-btn gl-ghost" disabled={busy || !!mine} onClick={() => pressGame(def.kind, 'quick', asked)}>{def.words.quick}</button>
                     </div>
                     {hub.pending && (
                         <div class="gl-pending"><span class="gl-spin" />{pendingText(hub.pending)}<button class="gl-btn gl-small gl-ghost" onClick={() => { hub.pending = null; }}>Avbryt</button></div>
                     )}
                     {hub.note && <div class="gl-note">{hub.note}</div>}
                     <h3 class="gl-h">{sessions.length ? `Pågår nu (${sessions.length})` : def.words.none}</h3>
-                    {sessions.length > 0 && <ul class="gl-sessions">{sessions.map((g) => <Session g={g} def={def} holes={holes} />)}</ul>}
+                    {sessions.length > 0 && <ul class="gl-sessions">{sessions.map((g) => <Session g={g} def={def} place={several ? `${BOARDS.find((b) => b.id === g.board)?.name ?? 'Annan plats'} · ` : ''} />)}</ul>}
                 </>
             );
         }

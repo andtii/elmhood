@@ -11,7 +11,7 @@ import { outdoorTable } from './spots.ts';
 import { tableHere } from '../hall/tables.ts';
 import { lookOf } from './figure.tsx';
 import { busy, isHide, myGame, play } from './state.ts';
-import { boardGoal, groupGoal, hub, nearestBoard, nextStep, quickMatch, teeGoal, within, type Pending } from './hub.ts';
+import { boardGoal, freeBoard, groupGoal, hub, nearestBoard, nextStep, quickMatch, teeGoal, within, type Pending } from './hub.ts';
 
 /** A board's table in a room (a pub's pool or shuffleboard), where it stands now: one goes to it, on
  *  the room's floor; null for every other board (pingis' table stands outdoors). */
@@ -53,7 +53,7 @@ export function joinGroup(g: GameInfo) {
 }
 
 /** What a press asks for: a game of my own at once (`solo`), a lobby of my own (`host`), the best
- *  open group else a game of my own (`quick`). `board`: which course (else the nearest of `kind`). */
+ *  open group else a game of my own (`quick`). `board`: the one somebody stands at (else the nearest free one of `kind`). */
 export type Press = 'solo' | 'host' | 'quick';
 
 export function pressGame(kind: GameKind, what: Press, board?: Board | null) {
@@ -64,10 +64,10 @@ export function pressGame(kind: GameKind, what: Press, board?: Board | null) {
         const sign = board ?? nearestBoard(kind, me.position.x, me.position.z, BOARDS);
         return start({ action: 'create', kind, goal: sign ? boardGoal(sign) : null });
     }
-    const b = board ?? nearestBoard(kind, me.position.x, me.position.z, BOARDS);
+    const b = freeBoard(kind, me.position.x, me.position.z, BOARDS, play.games, board);
     if (!b) { hub.note = 'Det finns ingen bana i stan än.'; return; }
     if (what === 'quick') {
-        const found = quickMatch(play.games.filter((g) => g.board === b.id), kind, play.myId);
+        const found = quickMatch(board ? play.games.filter((g) => g.board === board.id) : play.games, kind, play.myId);
         if (found) return joinGroup(found);
     }
     if (what === 'host') return start({ action: 'host', kind, board: b.id, goal: boardGoal(b, roomTable(b)) });
@@ -102,8 +102,8 @@ export function carryOut(done: () => void) {
 export function pendingText(p: Pending): string {
     if (p.sent) return p.action === 'create' ? 'Startar leken…' : p.action === 'join' ? 'Går med…' : p.action === 'host' ? 'Öppnar lobbyn…' : 'Startar…';
     if (p.jumped || (p.goal && !within(p.goal, me.position.x, me.position.z, me.position.y))) {
-        if (p.goal?.y) return 'Hoppar till bordet…';
-        return p.kind === 'kurragomma' ? (p.action === 'join' ? 'Hoppar till värden…' : 'Hoppar till kurragömmans plats…') : p.action === 'play' ? 'Hoppar till första utkastet…' : p.action === 'join' ? 'Hoppar till gruppen…' : 'Hoppar till tavlan…';
+        if (p.goal?.y) return 'Hoppar dit…';
+        return p.kind === 'kurragomma' ? (p.action === 'join' ? 'Hoppar till värden…' : 'Hoppar till kurragömmans plats…') : p.action === 'play' ? (p.kind === 'discgolf' ? 'Hoppar till första utkastet…' : 'Hoppar dit…') : p.action === 'join' ? 'Hoppar till gruppen…' : 'Hoppar till tavlan…';
     }
     return 'Ett ögonblick…';
 }

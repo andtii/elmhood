@@ -3,7 +3,7 @@
 // own at its board, quick match: bestGroup, joining a group where it is), and the steps of carrying it
 // out (the jump, a moment standing, the message). Pure and tested (hub.test.ts); flow.ts carries it out.
 import { signal } from 'sigx';
-import { bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, JOIN_NEAR, type Board, type BoardTable, type CourseHole, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
+import { bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, JOIN_NEAR, oneAtATime, type Board, type BoardTable, type CourseHole, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
 import { toWorld } from '../pool/frame.ts';
 import { load, save } from '../storage.ts';
 
@@ -76,6 +76,19 @@ export function nearestBoard(kind: GameKind, x: number, z: number, boards: Board
         if (d < bd) { bd = d; best = b; }
     }
     return best;
+}
+
+/** Which board a press for `kind` is for: the nearest, but where one game at a time is played (a lane,
+ *  a table) the nearest nobody plays at, so nobody is sent to a taken lane beside a free one. `asked`:
+ *  the one somebody stands at: that one, or while it is taken a free one beside it in the same room. */
+export function freeBoard(kind: GameKind, x: number, z: number, boards: Board[], games: GameInfo[], asked?: Board | null): Board | null {
+    const free = (b: Board) => !oneAtATime(b.kind) || !games.some((g) => g.board === b.id && (g.phase === 'counting' || g.phase === 'playing'));
+    if (asked) {
+        if (free(asked)) return asked;
+        const hall = asked.table?.hall;
+        return (hall && nearestBoard(kind, asked.x, asked.z, boards.filter((b) => b.table?.hall === hall && free(b)))) || asked;
+    }
+    return nearestBoard(kind, x, z, boards.filter(free)) ?? nearestBoard(kind, x, z, boards);
 }
 
 /** How many play `kind` now (in a game that isn't over). */

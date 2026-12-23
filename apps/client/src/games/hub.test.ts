@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, GameInfo } from '@elmhood/protocol';
-import { boardGoal, groupGoal, joinWord, nearestBoard, nextStep, playersIn, TABLE_STAND, teeGoal, within, yawTo, type Pending } from './hub.ts';
+import { boardGoal, freeBoard, groupGoal, joinWord, nearestBoard, nextStep, playersIn, TABLE_STAND, teeGoal, within, yawTo, type Pending } from './hub.ts';
 import { toTable } from '../pool/frame.ts';
 
 const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 3, away: [], ...o });
@@ -72,6 +72,22 @@ describe('the games hub', () => {
         expect(joinWord(list[2]!)).toBe('Gå med');
         expect(nearestBoard('discgolf', 0, 0, [nine, { ...nine, id: 'far', x: 900 }])?.id).toBe('nine');
         expect(nearestBoard('kurragomma', 0, 0, [nine])).toBeNull();
+    });
+    it('sends nobody to a taken lane beside a free one', () => {
+        const lane = (n: number, hall = 'oak'): Board => ({ id: `lane-${n}`, kind: 'bowling', name: `Bana ${n}`, x: n * 2, z: 0, table: { x: n * 2, y: 0, z: 9, yaw: 0, length: 19, width: 1, hall } });
+        const lanes = [lane(1), lane(2), lane(3), lane(40, 'elsewhere')], on = (n: number, phase: GameInfo['phase'] = 'playing') => game({ kind: 'bowling', board: `lane-${n}`, phase });
+        const pick = (games: GameInfo[], asked?: Board) => freeBoard('bowling', 0, 0, lanes, games, asked)?.id;
+        expect(pick([])).toBe('lane-1');
+        expect(pick([on(1)])).toBe('lane-2');
+        expect(pick([on(1, 'counting'), on(2)])).toBe('lane-3');
+        expect(pick([on(1, 'lobby')])).toBe('lane-1');                        // they only wait there
+        expect(pick([on(1), on(2), on(3), on(40)])).toBe('lane-1');           // all taken: the server says so
+        // at a lane: that one, else a free one beside it, never one in another house
+        expect(pick([on(1)], lanes[1])).toBe('lane-2');
+        expect(pick([on(2)], lanes[1])).toBe('lane-1');
+        expect(pick([on(1), on(2), on(3)], lanes[1])).toBe('lane-2');
+        // many games at a time at a disc golf board
+        expect(freeBoard('discgolf', 0, 0, [nine], [game({ phase: 'playing' })])?.id).toBe('nine');
     });
     it('jumps, stands a moment, then asks; never twice, and gives up in time', () => {
         expect(nextStep(pending({}), 0, 500, 500, false)).toBe('jump');

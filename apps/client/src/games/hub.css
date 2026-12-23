@@ -39,9 +39,10 @@
 
 /* places without a lobby of their own (the arcade, the lit track): a row each, "Ta mig dit" jumps there */
 .hub-h2 { margin: 22px 0 10px; font: 600 20px Fredoka, Nunito, system-ui, sans-serif; }
-.hub-places { display: grid; gap: 10px; }
+.hub-places { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .hub-place { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 2px solid var(--gl-accent); border-radius: 16px; background: var(--gl-bg); color: #fff; text-align: left; cursor: pointer; font: inherit; }
 .hub-place:focus-visible, .hub-place.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
 .hub-place-icon { font-size: 34px; }
-.hub-place .hub-tile-text { flex: 1; }
-.hub-place .hub-tile-go { color: var(--gl-accent); white-space: nowrap; }
+.hub-place .hub-tile-text { flex: 1; min-width: 0; }
+.hub-place .hub-tile-text b { font-size: 20px; }
+.hub-place .hub-tile-go { align-self: center; margin: 0; white-space: nowrap; }
