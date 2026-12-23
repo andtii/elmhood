@@ -56,3 +56,12 @@ w1349805998's main roof lies over the west part, the whole depth of the house, a
 - …979 has no path to its door: none was seen, the lawn goes up to the steps.
 - …6007 looks out on the southern turning circle with the side its door is in: that is the front in its line. The hedge behind it
   has no word.
+
+## The chimneys (from the same views, December 2026)
+
+Each stands where it was seen, in its colour, all in `chimneys` in `looks.ts`; widths are by eye.
+
+- Measured along the front: …980, 984, 986, 982 (only a flue), …6001, 6008 and 6022. By eye ("a third from the left", "near the gable"): …977, 981, 991, 6010, 6013, 6041.
+- Seen, but not how far along: …993, 997, 998, 6015, 6024 and 6025. …991's colour wasn't noted: brick here.
+- Only flues, one drawn slim where there were several: …987, 988, 6005, 6016 and 6043; …989 has two small brown ones. How far in is a guess.
+- …6007 has one near the ridge, its colour and place not noted, and …6003's two weren't noted at all: made up. None was seen on …979 and 996.
