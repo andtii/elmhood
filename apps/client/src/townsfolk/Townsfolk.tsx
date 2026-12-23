@@ -17,6 +17,7 @@ import { traffic } from '../traffic/store.ts';
 import { taxis } from '../taxi/taxis.ts';
 import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { heightAt } from '../world/terrain.ts';
+import { buildingMaterial } from '../world/tileMeshes.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
@@ -130,7 +131,7 @@ export const Townsfolk = component((ctx) => {
     const root = new Group();
     root.name = 'townsfolk';
     const pawns = new Pawns(root, 200);
-    const dogs = new Dogs(root, 6), carried = new Carried(root), doors = new HomeDoors(root);
+    const dogs = new Dogs(root, 6), carried = new Carried(root), doors = new HomeDoors(root, buildingMaterial);
     const seen = new Map<string, Seen>();
     const list: Seen[] = [];
     const spare: Figure[] = [];

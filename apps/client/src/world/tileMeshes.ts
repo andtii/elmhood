@@ -2,7 +2,7 @@
 import { tileLoose } from '../physics/props/outOfTheWay.ts';
 import { topProps } from './ground/tops.ts';
 import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
-import { createBuildingMaterial, unpackDoors, type GenTile } from '@elmhood/town-kit';
+import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
 import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
@@ -92,7 +92,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     t.props = withoutYards(t.props);
     topProps(t, work.tops);
     t.props = withYards(t.props, work.yards);
-    const fronts = unpackDoors(work.homeDoors);
+    const fronts = work.homeDoors;
     tileDoors.set(t.id, fronts);
     disposables.push({ dispose: () => { if (tileDoors.get(t.id) === fronts) tileDoors.delete(t.id); } });
     // the light of the lamps by its houses' doors

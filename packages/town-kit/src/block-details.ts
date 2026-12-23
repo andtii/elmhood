@@ -14,7 +14,7 @@ import { plainStyle } from './seen-facade.ts';
 import { steps } from './parts/steps.ts';
 import { downpipe } from './parts/downpipe.ts';
 import type { RoofPart } from './wings.ts';
-import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings } from './seen-walls.ts';
+import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings, type DoorFace } from './seen-walls.ts';
 import { officesOf, worksDetails, worksDoors, worksGates, type Gate } from './works-details.ts';
 import { plate, raisedOf } from './hall-roof.ts';
 import { backDoors } from './back-doors.ts';
@@ -157,10 +157,10 @@ function entrancesOf(b: GenBuilding, f: WallFacade, walls: readonly Edge[]): Ent
   return at.map((a) => ({ e, a, hw: 1.2, sill: 0.02, top: 2.55, main: a === main, seen: false, roof: a >= 1.6 && a <= e.L - 1.6 }));
 }
 
-/** The doors of a block of flats that one can get out of: where each is and the way out of it, its sill (`y`), its size and how high its roof is over the floor. */
-export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number; y: number; w: number; h: number; roof?: number }[] {
+/** The doors of a block of flats that one can get out of: where each is and the way out of it, its sill (`y`), the wall it is in and where along it, whether the shader draws it, the opening that was seen, and how high its roof is over the floor. */
+export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number; y: number; edge: number; a: number; main: boolean; seen: boolean; roof?: number }[] {
   const { free } = aroundOf(b, site);
-  return entrancesOf(b, f, wallsOf(new MeshBuilder(), b)).filter((d) => free(d.e, d.a, 1.4) && (d.main || d.seen || d.roof)).map(({ e, a, hw, sill, top, roof, seen }) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], y: sill, w: seen ? 2 * hw - 0.3 : 1.6, h: (seen ? top - 0.05 : 2.35) - sill, ...(roof || !seen ? { roof: top } : {}) }; });
+  return entrancesOf(b, f, wallsOf(new MeshBuilder(), b)).filter((d) => free(d.e, d.a, 1.4) && (d.main || d.seen || d.roof)).map(({ e, a, sill, top, main, roof, seen }) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], y: sill, edge: e.i, a, main, seen, ...(roof || !seen ? { roof: top } : {}) }; });
 }
 
 /** How one walks out of stairwell door `d`, the ground before it `rise` over the floor: over its landing and down its steps, as `outOfDoor` has a home's. */
@@ -213,6 +213,10 @@ export function addBlockRoof(m: MeshBuilder, b: GenBuilding, parts: readonly Roo
   }
 }
 
+/** The two leaves of a made-up stairwell door (heights over the floor), in their frame. */
+export const STAIR_GLASS: readonly DoorFace[] = [{ x0: -0.85, x1: -0.04, glass: 0.3 }, { x0: 0.04, x1: 0.85, glass: 0.35 }].map((f) => ({ ...f, y0: 0.1, y1: 2.35, out: 0.07, c: new Color(0, 0, 0) }));
+export const STAIR_FRAME = DARK;
+
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false, shop: (x: number, z: number) => boolean = () => false) {
   const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
   if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, roofMetal(id)); roofThings(m, b, style, wall); }
@@ -258,8 +262,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       if (!seen && !roof) { if (main && low) up(e, a, room); continue; }
       if (!main && !seen) { // (the shader draws that one's door)
         w.block(a - 1, a + 1, -0.6, 2.5, 0, 0.06, DARK);
-        w.pane(a - 0.85, a - 0.04, 0.1, 2.35, 0.07, 0.3);
-        w.pane(a + 0.04, a + 0.85, 0.1, 2.35, 0.07, 0.35);
+        for (const f of STAIR_GLASS) w.pane(a + f.x0, a + f.x1, f.y0, f.y1, f.out, f.glass!);
       }
       if (roof) w.block(a - hw - 0.2, a + hw + 0.2, over + 0.07, over + 0.23, 0, 1.3, chance(id, 'canopy') < 0.5 ? DARK : CONCRETE);
       if (seen ? low : rise(e, a) < 0.1) up(e, a, seen ? room : hw, sill);

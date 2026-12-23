@@ -260,7 +260,8 @@ float fRough = -1.0;
     diffuseColor.rgb += (diffuseColor.rgb * 0.2 + vec3(0.003, 0.0028, 0.0024)) * dust * (1.0 - 0.6 * smoothstep(0.3, 0.6, diffuseColor.g));
   } else if (fStyle > 0.5) {
     float u = vFUV.x, v = vFUV.y, L = vFC.x, doorU = vFC.y;
-    float lvH = max(vFB.y, 2.2), top = vFB.z, seed = vFB.w;
+    bool leaf = vFB.y < 0.0; // (the leaf of a door that stands open: flat, it isn't in the wall; home-doors.ts)
+    float lvH = max(abs(vFB.y), 2.2), top = vFB.z, seed = vFB.w;
     vec2 fw = max(fwidth(vec2(u, v)), vec2(1e-4));
     float px = max(fw.x, fw.y);
     float fine = 1.0 - smoothstep(0.02, 0.07, px);
@@ -275,7 +276,7 @@ float fRough = -1.0;
       float fS = dot(fSun, fN);
       fRay = vec2(dot(fSun, fA), uSunAt.y) / max(fS, 0.12);
       fSunny = uSunClear * smoothstep(0.02, 0.15, fS);
-      fDeep = fNear;
+      fDeep = leaf ? 0.0 : fNear;
       fWallCol = diffuseColor.rgb;
     }
     bool gable = L < 0.0;
