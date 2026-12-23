@@ -33,6 +33,9 @@ const TINT: Record<Species, { h: [number, number]; s: [number, number]; l: [numb
     pine: { h: [0.2, 0.3], s: [0.1, 0.3], l: [0.78, 0.95] },
 };
 
+/** A young tree at a wood's edge (light/woodEdge.ts): no bird sits in it, and it is neither one of the wood nor one of the town. */
+export const isYoung = (hint: string | undefined) => hint === 'y';
+
 /** One placed tree. `y` is the model origin (0.1 m into the ground); `s` / `sy` scale the
  *  reference model horizontally / vertically; `hsl` is the crown tint. */
 export type TreeInst = { sp: Species; x: number; y: number; z: number; yaw: number; s: number; sy: number; hsl: [number, number, number]; /** one of a wood */ wood?: boolean };
