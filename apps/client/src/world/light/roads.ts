@@ -9,6 +9,7 @@ import { MAIN_ROAD } from '../ground/asphalt.ts';
 import { gridHeight } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles } from '../ground/cut.ts';
+import { strip, type V, type XZ } from '../ground/strip.ts';
 import type { Laid } from './roadEnds.ts';
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
@@ -49,10 +50,6 @@ const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
 export const CONE_LIFT = 0.04;
 export const SLAB = 0.8, BEAM = 0.45, KERB = 0.2, RAIL_TOP = 1.1, POSTS = 2, PIER = 0.8, SPAN = 30, PIER_ROOM = 3;
 
-type XZ = [number, number];
-/** A corner of a strip: where it is, how far along the road and across it. */
-type V = { x: number; z: number; s: number; t: number };
-
 /** A road's points in metres. */
 export const pointsOf = (r: FarRoad): XZ[] => { const o: XZ[] = []; for (let k = 0; k + 1 < r.p.length; k += 2) o.push([r.p[k]! / 10, r.p[k + 1]! / 10]); return o; };
 
@@ -84,34 +81,6 @@ export function withoutGaps(pts: XZ[], gaps: [number, number][]): { pts: XZ[]; s
         part.push(at(b));
         return { pts: part, s0: a };
     });
-}
-
-/** The strip of a line `w` m wide as quads (convex, in order along it; each segment's left half then its right), mitred
- *  at the bends; `s0` m along the road. `before` and `after`: a point of the road it goes on as at an end (roadEnds.ts),
- *  mitred towards it. */
-export function strip(pts: XZ[], w: number, s0 = 0, before?: XZ, after?: XZ): V[][] {
-    const n = pts.length, h = w / 2, L: V[] = [], R: V[] = [];
-    let s = s0;
-    for (let i = 0; i < n; i++) {
-        if (i > 0) s += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
-        const norm = (a: XZ, b: XZ): XZ => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; };
-        const n1 = i > 0 ? norm(pts[i - 1]!, pts[i]!) : before ? norm(before, pts[i]!) : norm(pts[i]!, pts[i + 1]!);
-        const n2 = i < n - 1 ? norm(pts[i]!, pts[i + 1]!) : after ? norm(pts[i]!, after) : n1;
-        let mx = n1[0] + n2[0], mz = n1[1] + n2[1];
-        const ml = Math.hypot(mx, mz);
-        if (ml < 1e-6) { mx = n1[0]; mz = n1[1]; } else { mx /= ml; mz /= ml; }
-        // the mitre's length, kept to twice the half width at sharp bends
-        const k = Math.min(2, 1 / Math.max(0.5, mx * n1[0] + mz * n1[1]));
-        const [x, z] = pts[i]!;
-        L.push({ x: x + mx * h * k, z: z + mz * h * k, s, t: h });
-        R.push({ x: x - mx * h * k, z: z - mz * h * k, s, t: -h });
-    }
-    // each segment in two halves, edge to middle line: the distance from the edge (the material's kerb, its grime
-    // and its snow) rises to the middle instead of being the edges' 0 straight across
-    const C = L.map((l, i) => ({ x: (l.x + R[i]!.x) / 2, z: (l.z + R[i]!.z) / 2, s: l.s, t: 0 }));
-    const quads: V[][] = [];
-    for (let i = 0; i + 1 < n; i++) quads.push([L[i]!, L[i + 1]!, C[i + 1]!, C[i]!], [C[i]!, C[i + 1]!, R[i + 1]!, R[i]!]);
-    return quads;
 }
 
 /** The dashes of a middle line along a line, as quads. */

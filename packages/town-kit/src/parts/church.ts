@@ -2,6 +2,8 @@
 // chancel or not, a rounded chancel end, the door under its fanlight, and the pieces a tower's top is stacked of: hoods,
 // lanterns of any number of sides, gables, a spire, clock faces, a balustrade, the ball and the cross. Each church says
 // where and how high (from the map and Lantmäteriet's laser), and what it was seen to have. First made for Virestad's.
+// Stenbrohult's (town/sites/stenbrohult) is older and draws its own: its `wall`, `opening`, flared roof, lantern, clocks and
+// cross could be `churchWalls`, `churchWindow`, `manySided`, `clockFace` and `ballAndCross`.
 import { Color } from 'three';
 import { type LocalFrame, frameBox } from '../hand.ts';
 import { FacadeStyle } from '../facade.ts';

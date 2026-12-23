@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
-import { gravelPath, strip } from './laidPath.ts';
+import { gravelPath } from './laidPath.ts';
 
 describe('a path laid by hand', () => {
-    it('is as wide as asked, and mitred where it bends', () => {
-        const [a, b] = strip([[0, 0], [10, 0], [10, 10]], 2);
-        expect(a!.map(([x, z]) => [x, z].map(Math.round))).toEqual([[0, 1], [0, -1], [11, -1], [9, 1]]);
-        expect(b![0]).toEqual(a![3]); expect(b![1]).toEqual(a![2]);
-    });
     it('lies over the ground as it is drawn, wherever it goes', () => {
         const n = 6, heights = Array.from({ length: n * n }, (_, i) => Math.sin(i * 1.7) * 2);
         const tile = { terrain: [{ step: 5, n, origin: [0, 0], heights }] } as unknown as GenTile, m = new MeshBuilder();
