@@ -116,6 +116,9 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
         }`);
 }
 
+/** How much darker what is seen between two pickets is than the pickets, where the gap is too narrow to be open. */
+const GAP_DARK = 0.65;
+
 /** Cuts away what lies between the bars of a pane (its u from BARS_U on, in metres), and the wires of a net (from NET_U down); everything else lies
  *  between. Near by each is as thick as it is, farther off a pixel wide; where they would stand closer than three pixels every second goes, then
  *  every fourth; a net's wires are gone then, and its posts and top wire are left, as one sees it. So the far look is the fence's own and stays where it is as one walks by: a dither in the picture's pixels flickered. */
@@ -128,12 +131,21 @@ function barsOnly(s: WebGLProgramParametersWithUniforms) {
         bool onBar( float x, float w, float bar, float most ) {
             float every = exp2( max( 0.0, ceil( log2( w * 3.0 ) ) ) );
             return every <= most && abs( fract( ( x - 0.5 ) / every + 0.5 ) - 0.5 ) * every < 0.5 * max( w, bar );
+        }
+        // how much of the way from 0 to x is gaps between pickets
+        float gapsTo( float x ) {
+            return ( floor( x + 0.5 ) + clamp( ( fract( x + 0.5 ) - 0.5 ) / ${(1 - PICKET).toFixed(2)}, -0.5, 0.5 ) ) * ${(1 - PICKET).toFixed(2)};
         }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        // (a wooden fence's pickets, wider than the gaps between them: farther off the gaps close, little by little, and there is a fence of boards, which stands still)
+        // (a wooden fence's pickets, wider than the gaps between them. A gap is open only while it is a good two pixels wide: narrower ones would be hit in
+        // one picture and missed in the next, and blink. From there on what is seen through it is a darker tone, by how much of the pixel the gap takes)
         bool pickets = vBars.x > ${(PICKETS_U - 0.5).toFixed(1)};
-        float picketAt = ( vBars.x - ${PICKETS_U.toFixed(1)} ) / ${PICKETS_GAP.toFixed(3)}, picketW = fwidth( picketAt );
-        if ( pickets && abs( fract( picketAt ) - 0.5 ) > 0.5 * mix( ${PICKET.toFixed(2)}, 1.02, smoothstep( 0.15, 0.4, picketW ) ) ) discard;
+        float picketAt = ( vBars.x - ${PICKETS_U.toFixed(1)} ) / ${PICKETS_GAP.toFixed(3)}, picketW = max( fwidth( picketAt ), 1e-4 );
+        if ( pickets ) {
+            if ( picketW < ${((1 - PICKET) / 2).toFixed(3)} && abs( fract( picketAt ) - 0.5 ) > ${(PICKET / 2).toFixed(3)} ) discard;
+            float wide = 1.5 * picketW;
+            diffuseColor.rgb *= 1.0 - ${GAP_DARK.toFixed(2)} * ( gapsTo( picketAt + 0.5 * wide ) - gapsTo( picketAt - 0.5 * wide ) ) / wide;
+        }
         // (a net's wires go up both ways)
         vec2 barsAt = vBars.x > 0.0 ? vec2( ( vBars.x - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)} ) : vec2( vBars.x + vBars.y, vBars.x - vBars.y ) / ${NET_GAP.toFixed(3)};
         vec2 barsW = max( fwidth( barsAt ), vec2( 1e-4 ) );
