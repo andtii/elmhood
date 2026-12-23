@@ -129,7 +129,6 @@ export { History } from './hall/History.tsx';
 export { HistoryView } from './hall/HistoryView.tsx';
 export { Billboard } from './events/Billboard.tsx';
 import { Halsning } from './halsning/Halsning.tsx';
-export { Brollopsdag } from './brollopsdag/Brollopsdag.tsx';
 export { EventsView } from './events/EventsView.tsx';
 export { Menu } from './hud/Menu.tsx';
 export { Help } from './hud/Help.tsx';
