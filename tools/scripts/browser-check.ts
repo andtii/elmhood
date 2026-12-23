@@ -723,8 +723,8 @@ async function checkContext(a: P) {
     await a.page.setViewportSize(size);
 }
 
-/** A made-up hand controller in the second slot: its stick walks the player, Back opens and closes the map, Start opens all games
- *  and B closes them, and the page knows what one plays with. */
+/** A made-up hand controller in the second slot: its stick walks the player, Back opens and closes the map, Start opens the menu, A its
+ *  first tile (all games) and B closes them, and the page knows what one plays with. */
 async function checkPad(p: P, run: Run) {
     await place(p, run.from, run.yaw);
     const hold = (buttons: number[], stick = 0) => p.page.evaluate(([down, y]) => {
@@ -745,10 +745,13 @@ async function checkPad(p: P, run: Run) {
     await press(8);
     await until('the map to close by the controller', 20000, () => probe(p, (e) => !e.map().open));
     await press(9);
+    await p.page.waitForSelector('.hud-menu', { timeout: 20000 });
+    await p.page.waitForSelector('.pad-ring', { timeout: 20000 });
+    await press(0);
     await p.page.waitForSelector('.hub', { timeout: 20000 });
     await press(1);
     await p.page.waitForSelector('.hub', { state: 'detached', timeout: 20000 });
-    report('pad', true, 'Back opened and closed the map, Start opened all games and B closed them');
+    report('pad', true, 'Back opened and closed the map, Start opened the menu with a ring on its first tile, A opened all games there and B closed them');
     await p.page.evaluate(() => { delete (navigator as { getGamepads?: unknown }).getGamepads; });
 }
 

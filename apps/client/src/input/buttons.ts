@@ -8,5 +8,5 @@ export type Button = keyof typeof BUTTON;
 /** In town. The same button may do several things: which of them, the player's place and what they are on say (player/Player.tsx). */
 export const TOWN = {
     jump: 'A', events: 'B', grab: 'X', flick: 'X', hold: 'Y', run: 'LB', bike: 'RB',
-    map: 'Back', games: 'Start', torch: 'Up', selfie: 'Down',
+    map: 'Back', menu: 'Start', torch: 'Up', selfie: 'Down',
 } as const satisfies Record<string, Button>;

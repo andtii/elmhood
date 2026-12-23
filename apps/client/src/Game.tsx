@@ -33,7 +33,6 @@ import { StopPlaces } from './buses/StopPlaces.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { BASE_FOV } from './mobile/portrait.ts';
 import { DPR, SMOOTH, TOUCH } from './device.ts';
-import { watchPlaying } from './input/playing.ts';
 import { VIEW } from './config.ts';
 import { Creator } from './kuller/Creator.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -236,7 +235,6 @@ const WorldOn = component((ctx) => {
 /** The game, once the player has walked in (App.tsx loads this module then). */
 export const Game = component((ctx) => {
     ctx.onUnmounted(listenForCreatorKey());
-    ctx.onUnmounted(watchPlaying());
     // what the ground under the player takes, begun before the world is there for it (the physics engine is on its way)
     workerAhead();
     const at = tileOfWorld(me.position.x, me.position.z);

@@ -74,6 +74,7 @@ import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
 import { besideSpot, landingSpot } from '../map/landing.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
+import { gameNow } from '../games/gameScreen.ts';
 import { mayFly } from '../account/members.ts';
 import { eventsUi } from '../events/store.ts';
 import { hub } from '../games/hub.ts';
@@ -192,7 +193,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const keys = useActionMap(
-        { jump: ['Space'], run: ['ShiftLeft', 'ShiftRight'], view: ['KeyV'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR'], events: ['KeyO'], bike: ['KeyX'], bus2: ['KeyZ'], torch: ['KeyQ'], flick: [], hold: [], map: [], selfie: [] },   // (the last ones have only a button)
+        { jump: ['Space'], run: ['ShiftLeft', 'ShiftRight'], view: ['KeyV'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR'], events: ['KeyO'], bike: ['KeyX'], bus2: ['KeyZ'], torch: ['KeyQ'], flick: [], hold: [], map: [], menu: [], selfie: [] },   // (the last ones have only a button)
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] },
@@ -861,6 +862,8 @@ export const Player = component((ctx) => {
         if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
+        // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
+        if (input.justPressed('menu') && !gameNow() && !frozen) openPanel('menu');
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
         if (selfie.on) {
             if (input.justPressed('jump')) shoot();
