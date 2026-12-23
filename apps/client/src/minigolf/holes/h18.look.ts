@@ -22,7 +22,7 @@ export default look({
         { on: 'cup', snap: true, after: 0.92, eye: [-1.28, 2.93, 1.47], at: [-1.55, 5.19, 0.415], for: 1.4 },
         { on: 'cup', snap: true, after: 2.32, eye: [0.264, 2.38, 2.123], at: [1.144, 4.08, 0.644], for: 1.4 },
         { on: 'cup', snap: true, after: 3.72, eye: [-0.26, 1.59, 1.695], at: [0.084, 7.51, 0.1],
-            tall: { eye: [-0.46, -3.68, 9.43], at: [0.02, 9.31, 0.16] }, for: 1.7 },
+            tall: { eye: [-0.46, -3.68, 9.43], at: [0.02, 9.31, 0.16] }, for: 2.7 },
     ],
     slow: [{ on: 'gun:end', for: 1.15, rate: 0.66 }],
     build(k) {
