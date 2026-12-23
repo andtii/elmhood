@@ -4,6 +4,7 @@
 //   node src/fetch.ts [osm] [places] [dem]
 //   node src/fetch.ts lm [--dry-run] [--fresh]   Lantmäteriet's ground (fetch-lm.ts; needs a login, not part of a plain run)
 //   node src/fetch.ts lm-houses [--fresh]       Lantmäteriet's buildings (fetch-lm-houses.ts; the same login)
+//   node src/fetch.ts lm-laser [--dry-run]      its laser points over Älmhult, for the roofs (fetch-lm-laser.ts; the same login)
 //   node src/fetch.ts --area Diö [osm] [places]   a town of the region, into data/raw/areas/<key>/ (area.ts)
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import { degrees, fetchExtract, loadExtract } from './osm-extract.ts';
 import { areaArg, loadRegion, resolveArea } from './area.ts';
 import { fetchLm } from './fetch-lm.ts';
 import { fetchLmHouses } from './fetch-lm-houses.ts';
+import { fetchLmLaser } from './fetch-lm-laser.ts';
 
 const UA = 'elmhood-pipeline/0.1';
 const BUFFER = 300; // metres beyond the area, so roads/terrain at the edge are complete
@@ -69,3 +71,4 @@ if (all || what.includes('osm')) fetchOsm();
 if (all || what.includes('places')) fetchPlaces();
 if (what.includes('lm')) await fetchLm(what);
 if (what.includes('lm-houses')) await fetchLmHouses(what);
+if (what.includes('lm-laser')) await fetchLmLaser(what);

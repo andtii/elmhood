@@ -14,17 +14,17 @@ import { loadGrid } from './proj.ts';
 import { loadRegion } from './area.ts';
 import { COARSE, FINE, SQUARE, basicAuth, cellKey, cellsNeeded, encodeCell, lmLogin, squareOf, squaresFrom, windowOf, type Cell, type Res, type Square, type StacItem } from './lm.ts';
 
-const ITEMS = 'https://api.lantmateriet.se/stac-hojd/v1/collections/dtm-cog/items';
+const LISTS = 'https://api.lantmateriet.se/stac-hojd/v1/collections';
 const UA = 'elmhood-pipeline/0.1';
 export const LM_DIR = join(RAW, 'lm/dem');
 export const cellFile = (dir: string, res: Res, key: string) => join(dir, `${res}m`, `${key}.lmh`);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The files in their list that touch a box of longitudes and latitudes. */
-async function listItems(bbox: number[]): Promise<StacItem[]> {
+/** The files in one of their lists that touch a box of longitudes and latitudes. */
+export async function listItems(bbox: number[], list = 'dtm-cog'): Promise<StacItem[]> {
   const out: StacItem[] = [];
-  let url: string | undefined = `${ITEMS}?limit=100&bbox=${bbox.map((v) => v.toFixed(4)).join(',')}`;
+  let url: string | undefined = `${LISTS}/${list}/items?limit=100&bbox=${bbox.map((v) => v.toFixed(4)).join(',')}`;
   for (let page = 0; url && page < 20; page++) {
     const res = await fetch(url, { headers: { 'User-Agent': UA } });
     if (!res.ok) throw new Error(`lm: their list answers ${res.status}`);

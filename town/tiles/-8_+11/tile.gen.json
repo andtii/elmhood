@@ -25,7 +25,7 @@
   ],
   "rails": [],
   "buildings": [
-    {"id":"lm-19656_-28857","kind":"detached","footprint":[[-1972.1,-2884.4],[-1966.7,-2892.2],[-1959.2,-2887],[-1964.5,-2879.3]],"base":145.01,"ground":144.11,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":2.93,"ridge":2.1763},"heightSource":"default","rect":0.99,"obb":{"cx":-1965.64,"cz":-2885.7,"angle":2.1763,"len":9.49,"wid":9.15},"area":86.06}
+    {"id":"lm-19656_-28857","kind":"detached","footprint":[[-1972.1,-2884.4],[-1966.7,-2892.2],[-1959.2,-2887],[-1964.5,-2879.3]],"base":145.01,"ground":144.11,"height":2.69,"levels":1,"roof":{"shape":"gabled","height":3.9,"ridge":2.1763},"heightSource":"laser","rect":0.99,"obb":{"cx":-1965.64,"cz":-2885.7,"angle":2.1763,"len":9.49,"wid":9.15},"area":86.06}
   ],
   "trees": [
     [-1998.97,-2775.53,0.92,"f"],

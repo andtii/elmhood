@@ -12,8 +12,9 @@ import type { XZ } from './osm.ts';
 /** A point of the laser's: world x and z, height above the sea, whether it hit the ground. */
 export type Hit = { x: number; z: number; y: number; ground: boolean };
 /** A building's roof as measured: the walls' top above the sea, the roof's height over it, its shape, whether the ridge runs
- *  across the outline's long side, and the middle of the part it lies over, where that isn't the outline's largest rectangle. */
-export type Roof = { id: string; top: number; roof: number; shape: 'flat' | 'gabled' | 'hipped'; across?: true; main?: XZ };
+ *  across the outline's long side, and the middle of the part it lies over, where that isn't the outline's largest
+ *  rectangle. `about`: no roof lies near most of the points, this is the likeliest (likeliestRoof). */
+export type Roof = { id: string; top: number; roof: number; shape: 'flat' | 'gabled' | 'hipped'; across?: true; main?: XZ; about?: true };
 
 const median = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
 /** Points lower than this over the ground are hedges and cars. */
@@ -98,6 +99,65 @@ export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0
     if (now.above <= ABOVE && now.on >= before + CLEARLY && (first || now.near >= MOST)) best = { ...q, roof };
   }
   return best?.roof ?? null;
+}
+
+/** Points farther off a roof than this (m) say no more of it: chimneys, branches, a part it doesn't have. */
+const FAR = 1.5;
+/** The likeliest roof has to lie so much (m) nearer the points than the house as it is drawn without; so near them; with so many of them on it (within half of NEAR of it on
+ *  either side); and with no more than so many half a metre over its ridge, which is a tree. */
+const NEARER = 0.15, ENOUGH_NEAR = 0.75, ON = 0.3, TREE = 0.12;
+/** And its ridge stands no more than so much (m) over the highest of them but one in a hundred. */
+const OVER = 0.5;
+
+/**
+ * Where no roof lies near most of the points (measureRoof says null: a house of many parts, large dormers, a branch over it): the one of all those the game
+ * can draw, wings and all, that lies nearest them on the whole. Its height is then right within some decimetres, its shape a likeness. Null when
+ * the points are few, when a tree stands over the house, or when what is drawn without lies as near.
+ */
+export function likeliestRoof(b: GenBuilding, hits: readonly Hit[], [dx, dz]: XZ = [0, 0]): Roof | null {
+  const o = over(b, hits);
+  if (!o) return null;
+  const all = o.up.map((h) => ({ x: h.x - dx, z: h.z - dz, y: h.y })).filter((h) => inRing(b.footprint, h.x, h.z) && edgeDist(b.footprint, h.x, h.z) > 0.4);
+  if (all.length < 40 || all.length < 0.45 * b.area) return null;
+  const n = Math.ceil(all.length / 500), pts = all.filter((_, i) => i % n === 0), q = new Float64Array(pts.length);
+  /** Where a roof of parts lies nearest the points: its walls' top, how far off they lie, the share on it and that over it. */
+  const lay = (d: GenBuilding, top?: number) => {
+    const parts = roofParts(d) ?? [], ups = pts.map((p) => roofUp(parts, p.x, p.z));
+    if (top === undefined) {
+      pts.forEach((p, i) => { q[i] = p.y - ups[i]!; });
+      q.sort();
+      let most = 0, from = 0;
+      for (let i = 0, j = 0; j < q.length; j++) { while (q[j]! - q[i]! > NEAR) i++; if (j - i + 1 > most) { most = j - i + 1; from = i; } }
+      top = q[from + (most >> 1)]!;
+    }
+    let off = 0, on = 0, above = 0;
+    pts.forEach((p, i) => { const e = Math.abs(p.y - top! - ups[i]!); off += Math.min(e, FAR); if (e < NEAR / 2) on++; if (p.y > top! + d.roof.height + 0.5) above++; });
+    return { top, off: off / pts.length, on: on / pts.length, above: above / pts.length };
+  };
+  const r1 = (v: number) => Math.round(v * 10) / 10, now = lay(b, b.base + b.height);
+  const { cx, cz, angle } = b.obb, c = Math.cos(angle), s = Math.sin(angle);
+  const ring = b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ), rects = b.rect < 0.96 ? mainRects(ring) : [];
+  const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0), mains = rects.filter((r) => area(r) >= OTHER * area(rects[0]!));
+  type Try = { roof: Roof; off: number; on: number; above: number };
+  const flat = lay({ ...b, roof: { shape: 'flat', height: 0 } });
+  let best: Try = { ...flat, roof: { id: b.id, top: r1(flat.top), roof: 0, shape: 'flat' } };
+  for (const m of mains.length ? mains : [null]) for (const across of [false, true]) {
+    const main: XZ | undefined = m && m !== mains[0] ? [r1(cx + ((m.u0 + m.u1) / 2) * c - ((m.v0 + m.v1) / 2) * s), r1(cz + ((m.u0 + m.u1) / 2) * s + ((m.v0 + m.v1) / 2) * c)] : undefined;
+    const as = (h: number): GenBuilding => withRoof({ ...b, heightSource: 'default' }, { id: b.id, top: b.base + 3, roof: h, shape: 'gabled', ...(across && { across: true as const }), ...(main && { main }) });
+    const W = roofParts(as(1))?.[0]?.W;
+    if (!W) continue;
+    for (const d of SLOPES) {
+      const k = slope(d);
+      if (k * W > 9) break;
+      const f = lay(as(k * W));
+      // (a roof has to say more than a flat one does)
+      if (f.off < best.off - (best.roof.shape === 'flat' ? 0.05 : 0)) best = { ...f, roof: { id: b.id, top: r1(f.top + k * EAVES - TILES), roof: r1(k * (W - EAVES)), shape: 'gabled', ...(across && { across: true as const }), ...(main && { main }) } };
+    }
+  }
+  if (best.off > now.off - NEARER || best.off > ENOUGH_NEAR || best.on < ON || best.above > TREE || best.roof.top - o.g < 1.7) return null;
+  const high = pts.map((p) => p.y).sort((p, r) => p - r)[Math.floor(pts.length * 0.99)]!;
+  if (best.roof.top + best.roof.roof > high + OVER) return null;
+  return { ...best.roof, about: true };
 }
 
 /** Of the points over the whole house: how many lie on its roofs as `d` has them drawn (within TIGHT, and as near as a measured roof's), and how many over its ridge (0..1). */

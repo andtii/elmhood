@@ -73,8 +73,7 @@ describe('the homes in a row', () => {
     });
 
     it('nobody has measured are as high as the measured row beside them, else as their type is', () => {
-        const b = one('+3_-1', 'w475102359'), by = one('+3_-1', 'w475102360'), far = { ...by, obb: { ...by.obb, cx: by.obb.cx + 500 } };
-        expect(b.heightSource).toBe('default');
+        const b = { ...one('+3_-1', 'w475102359'), heightSource: 'default' as const }, by = one('+3_-1', 'w475102360'), far = { ...by, obb: { ...by.obb, cx: by.obb.cx + 500 } };
         for (const h of refineBuildings(splitRows([b, by])).slice(0, 5)) expect([h.height, h.roof.height]).toEqual([by.height, by.roof.height]);
         expect(splitRows([b, far])[0]!.heightSource).toBe('default');
     });

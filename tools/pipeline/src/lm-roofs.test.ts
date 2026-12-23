@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { measureRoof, shiftOf, withRoof, withoutRoof, type Hit } from './lm-roofs.ts';
+import { likeliestRoof, measureRoof, shiftOf, withRoof, withoutRoof, type Hit } from './lm-roofs.ts';
 import type { GenBuilding } from './buildings.ts';
 import type { XZ } from './osm.ts';
 import { ROOFS_FILE } from './paths.ts';
@@ -42,6 +42,20 @@ test('an outline drawn beside its roof is found', () => {
 test('a tree over the house, or hardly a point, says nothing', () => {
   assert.equal(measureRoof(house(), flown((x, z) => 104 + ((x * 7.3 + z * 3.1) % 5))), null);
   assert.equal(measureRoof(house(), flown(along).filter((h, i) => h.ground || i % 9 === 0)), null);
+});
+test('no roof fits most of the points: the likeliest, when it is nearer than the house without', () => {
+  // large dormers on both sides and chimneys: a gable 6 m up, but fewer than half of the points on it
+  const rough = (x: number, z: number) => along(x, z) + 2 + ((x * 5.3 + z * 7.7) % 1.8) - 0.9;
+  const hits = flown(rough), r = likeliestRoof(house(), hits)!;
+  assert.equal(measureRoof(house(), hits), null);
+  assert.deepEqual([r.shape, r.about], ['gabled', true]);
+  assert.ok(Math.abs(r.top + r.roof - 107.7) < 0.5, JSON.stringify(r));
+  // drawn as it is already: nothing is won
+  assert.equal(likeliestRoof(withRoof(house(), { ...r, about: undefined }), hits), null);
+});
+test('the likeliest says nothing under a tree, nor of a few points', () => {
+  assert.equal(likeliestRoof(house(), flown((x, z) => 104 + ((x * 7.3 + z * 3.1) % 7))), null);
+  assert.equal(likeliestRoof(house(), flown(along).filter((h, i) => h.ground || i % 9 === 0)), null);
 });
 /** An L that can be cut two ways: 14 x 7.4 along x (the largest), or 7 x 14 along z. */
 const ell = (over: Partial<GenBuilding> = {}) => house({ footprint: [[0, 0], [14, 0], [14, 14], [7, 14], [7, 7.4], [0, 7.4]], rect: 0.76, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, area: 150, ...over });
@@ -85,8 +99,8 @@ test('put on a building: the height over its floor, the ridge along u, a tagged 
   const tagged = house({ heightSource: 'osm' });
   assert.equal(withRoof(tagged, { id: 'w1', top: 109, roof: 3, shape: 'gabled' }), tagged);
 });
-test('what is committed of the laser data: six fields a roof, no more', () => {
+test('what is committed of the laser data: seven fields a roof, no more', () => {
   const { roofs } = JSON.parse(readFileSync(ROOFS_FILE, 'utf8')) as { roofs: Record<string, unknown>[] };
   assert.ok(roofs.length > 2000);
-  for (const r of roofs) assert.ok(Object.keys(r).every((k) => ['id', 'top', 'roof', 'shape', 'across', 'main'].includes(k)) && /^([wr]\d+|lm-?\d+_-?\d+)/.test(String(r.id)), JSON.stringify(r));
+  for (const r of roofs) assert.ok(Object.keys(r).every((k) => ['id', 'top', 'roof', 'shape', 'across', 'main', 'about'].includes(k)) && /^([wr]\d+|lm-?\d+_-?\d+)/.test(String(r.id)), JSON.stringify(r));
 });
