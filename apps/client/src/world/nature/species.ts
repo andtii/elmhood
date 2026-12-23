@@ -11,21 +11,22 @@ export { SPECIES, type Species } from './placement.ts';
 
 export type Model = {
     trunk: BufferGeometry;       // bark material
-    crown: BufferGeometry;       // leaf-card material (broadleaf) or solid conifer material
-    crownKind: 'cards' | 'solid';
+    crown: BufferGeometry;       // leaf-card material
     midTrunk: BufferGeometry;    // the same two, coarse
     midCrown: BufferGeometry;
     low: BufferGeometry;         // solid material, trunk + crown in one
     height: number;              // reference height in metres
 };
 
-// leaf atlas thirds: broad leaves, birch leaves, pine needles; centres are opaque
-const UV_BROAD: [number, number, number, number] = [0.0, 0.0, 1 / 3, 1.0];
-const UV_BIRCH: [number, number, number, number] = [1 / 3, 0.0, 2 / 3, 1.0];
-const UV_PINE: [number, number, number, number] = [2 / 3, 0.0, 1, 1.0];
-const CORE_BROAD: [number, number, number, number] = [1 / 6, 0.5, 0.045, 0.15];
-const CORE_BIRCH: [number, number, number, number] = [0.5, 0.5, 0.045, 0.15];
-const CORE_PINE: [number, number] = [5 / 6, 0.5];
+// leaf atlas quarters: broad leaves, birch leaves, pine needles (their centres are opaque), a spruce's bough
+const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
+const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
+const UV_PINE: [number, number, number, number] = [1 / 2, 0, 3 / 4, 1];
+const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.034, 0.15];
+const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.034, 0.15];
+const CORE_PINE: [number, number] = [5 / 8, 0.5];
+/** The bough lies along its quarter, from the trunk (left) to its tip, opaque along the middle. */
+const BOUGH_U0 = 3 / 4, BOUGH_U1 = 1, CORE_SPRUCE: [number, number] = [3 / 4 + 0.08, 0.5];
 
 /** A coarse crown has one card of a cluster, this much larger. */
 const MID_CARD = 1.55;
@@ -117,7 +118,7 @@ function broadleaf(s: CrownSpec): Model {
     low.tube([0, -0.3, 0], [0, s.centre, 0], s.trunkR, s.trunkR * 0.6, 5, s.birch ? new Color(0.75, 0.75, 0.72) : new Color(0.12, 0.09, 0.07));
     low.blob([0, s.centre, 0], [s.rx * 0.92, s.ry * 0.92, s.rx * 0.92], 1, 0.12, lr,
         (ny) => { const k = 0.6 + 0.4 * (ny * 0.5 + 0.5); return s.lowCol.clone().multiplyScalar(k); });
-    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'cards', midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
+    return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
 }
 
 function spruce(seed: number): Model {
@@ -125,57 +126,74 @@ function spruce(seed: number): Model {
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     trunk.tube([0, -0.3, 0], [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, 0, 0.5, 0, 1);
     midTrunk.tube([0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 4, BARK, 0, 0.5, 0, 0.6);
-    const tiers = 10, base = H * 0.1, R0 = H * 0.21;
+    const base = H * 0.1, R0 = H * 0.21;
     const dark = hsl(0.35, 0.4, 0.09), light = hsl(0.3, 0.35, 0.2);
-    const ring = 9;
-    for (let t = 0; t < tiers; t++) {
-        const f0 = t / tiers, f1 = (t + 1.9) / tiers; // tiers overlap
-        const yb = base + (H - base) * f0, yt = Math.min(H, base + (H - base) * f1);
-        const R = R0 * Math.pow(1 - f0, 0.9) + 0.25;
-        const apex = crown.vert([0, yt, 0], [0, 1, 0], 0, 0, light);
-        const first = crown.count;
-        const rot = r() * 6;
-        for (let i = 0; i < ring; i++) {
-            const a = rot + (i / ring) * Math.PI * 2, rr = R * (0.75 + r() * 0.4);
-            const droop = -0.35 * rr * 0.4;
-            const p: V3 = [Math.cos(a) * rr, yb + droop, Math.sin(a) * rr];
-            const n: V3 = [Math.cos(a), 0.55, Math.sin(a)];
-            crown.vert(p, n, 0, 0, dark.clone().lerp(light, 0.35 + r() * 0.3));
-            // inner, slightly higher point between tips: gives a ragged, star-shaped tier
-            const a2 = a + Math.PI / ring, ri = rr * 0.55;
-            crown.vert([Math.cos(a2) * ri, yb + (yt - yb) * 0.12, Math.sin(a2) * ri], [Math.cos(a2), 0.3, Math.sin(a2)], 0, 0, dark);
-        }
-        const m = ring * 2;
-        for (let i = 0; i < m; i++) crown.idx.push(apex, first + ((i + 1) % m), first + i);
-        // underside so the tier does not look hollow from below
-        const under = crown.vert([0, yb + (yt - yb) * 0.25, 0], [0, -1, 0], 0, 0, dark.clone().multiplyScalar(0.6));
-        for (let i = 0; i < m; i++) crown.idx.push(under, first + i, first + ((i + 1) % m));
-    }
-    // coarse: every other tier, with fewer points, no underside
-    const midR = rng(seed + 9);
-    for (let t = 0; t < tiers; t += 2) {
-        const f = t / tiers, yb = base + (H - base) * f, yt = Math.min(H, base + (H - base) * (t + 3.2) / tiers);
-        const R = R0 * Math.pow(1 - f, 0.9) + 0.25, apex = midCrown.vert([0, yt, 0], [0, 1, 0], 0, 0, light), first = midCrown.count, n = 12, rot = midR() * 6;
-        for (let i = 0; i < n; i++) {
-            const tip = i % 2 === 0, a = rot + (i / n) * Math.PI * 2, rr = R * (tip ? 0.8 + midR() * 0.35 : 0.6);
-            midCrown.vert([Math.cos(a) * rr, yb + (tip ? -0.14 * rr : (yt - yb) * 0.1), Math.sin(a) * rr], [Math.cos(a), tip ? 0.55 : 0.3, Math.sin(a)], 0, 0, tip ? dark.clone().lerp(light, 0.5) : dark);
-        }
-        for (let i = 0; i < n; i++) midCrown.idx.push(apex, first + ((i + 1) % n), first + i);
-    }
-    low.tube([0, -0.3, 0], [0, H * 0.15, 0], 0.32, 0.25, 5, new Color(0.1, 0.07, 0.05));
-    const lowR = rng(seed + 5);
-    const lowCone = (y0: number, y1: number, R: number) => {
-        const ap = low.vert([0, y1, 0], [0, 1, 0], 0, 0, light);
-        const f = low.count;
-        for (let i = 0; i < 7; i++) {
-            const a = (i / 7) * Math.PI * 2, rr = R * (0.85 + lowR() * 0.3);
-            low.vert([Math.cos(a) * rr, y0, Math.sin(a) * rr], [Math.cos(a), 0.5, Math.sin(a)], 0, 0, dark.clone().lerp(light, 0.4));
-        }
-        for (let i = 0; i < 7; i++) low.idx.push(ap, f + ((i + 1) % 7), f + i);
+    /** how far out the crown goes, f of the way from its foot (0) to the top (1): a little less lowest down */
+    const out = (f: number) => (R0 * Math.pow(1 - f, 0.85) + 0.2) * (f < 0.08 ? 0.86 : 1);
+    const grey = (k: number) => new Color(k, k, k);
+    /** A bough: a ridge out from the trunk, sinking and lifted a little at its tip, its twigs hanging down on both sides. */
+    const bough = (g: Geo, a: number, y: number, R: number, wide: number, f: number, sink: number) => {
+        const cs = Math.cos(a), sn = Math.sin(a), up = 0.45 + 0.5 * f, lit = 0.75 + 0.25 * f;
+        const root: V3 = [cs * R * 0.06, y + R * 0.2, sn * R * 0.06], tip: V3 = [cs * R, y - R * (sink - 0.3 * f), sn * R];
+        const at = (t: number, side: number, drop: number): V3 => [root[0] + (tip[0] - root[0]) * t - sn * side, root[1] + (tip[1] - root[1]) * t - drop, root[2] + (tip[2] - root[2]) * t + cs * side];
+        const quad = (p: V3[], v: number[]) => {
+            const k = g.count;
+            for (let i = 0; i < 4; i++) {
+                const far = i === 1 || i === 2, q = p[i]!;
+                g.vert(q, [q[0] / R - sn * (v[i]! - 0.5), up, q[2] / R + cs * (v[i]! - 0.5)], far ? BOUGH_U1 : BOUGH_U0, v[i]!, grey((far ? 1.35 : 0.5) * lit));
+            }
+            g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        };
+        for (const s of [-1, 1]) quad([at(0, 0, 0), at(1, 0, 0), at(1, s * wide, wide * 0.95), at(0, s * wide, wide * 0.95)], [0.5, 0.5, s < 0 ? 0 : 1, s < 0 ? 0 : 1]);
     };
-    lowCone(base, H * 0.62, R0 + 0.2);
-    lowCone(H * 0.45, H, R0 * 0.6);
-    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'solid', midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
+    /** The dark inside of the crown: what is behind isn't seen through it. */
+    const inside = (g: Geo, n: number, k: number) => {
+        const top = g.vert([0, H * 0.97, 0], [0, 1, 0], ...CORE_SPRUCE, grey(1.3)), first = g.count;
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.vert([Math.cos(a) * R0 * k, base + 0.5, Math.sin(a) * R0 * k], [Math.cos(a), 0.3, Math.sin(a)], ...CORE_SPRUCE, grey(1)); }
+        for (let i = 0; i < n; i++) g.idx.push(top, first + ((i + 1) % n), first + i);
+    };
+    /** The leader: `n` leaves standing up through each other. */
+    const leader = (g: Geo, n: number) => {
+        for (let i = 0; i < n; i++) {
+            const a = 0.4 + (i / n) * Math.PI, k = g.count, w = 0.36, y0 = H - 1.7, x = Math.cos(a), z = Math.sin(a);
+            for (const [s, y, u] of [[-1, y0, BOUGH_U0 + 0.06], [-1, H + 0.25, BOUGH_U1], [1, H + 0.25, BOUGH_U1], [1, y0, BOUGH_U0 + 0.06]] as const) g.vert([x * w * s, y, z * w * s], [x * s, 0.8, z * s], u, s < 0 ? 0.15 : 0.85, grey(1.3));
+            g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        }
+    };
+    inside(crown, 7, 0.4);
+    const tiers = 14;
+    for (let t = 0; t < tiers; t++) {
+        const f = Math.pow(t / tiers, 0.92), n = Math.max(4, Math.round(7 * (1 - 0.5 * f))), turn = r() * 6.28;
+        for (let i = 0; i < n; i++) {
+            const ff = Math.max(0.01, Math.min(0.97, f + (r() - 0.5) * 0.7 / tiers)), R = out(ff) * (0.82 + r() * 0.36);
+            bough(crown, turn + ((i + (r() - 0.5) * 0.5) / n) * Math.PI * 2, base + (H - base) * ff + R * 0.12, R, 0.5 * R + 0.16, ff, 0.1 + r() * 0.22);
+        }
+    }
+    leader(crown, 2);
+    // coarse: skirts of boughs side by side, a triangle each
+    inside(midCrown, 5, 0.5);
+    const midR = rng(seed + 9), skirts = 7;
+    for (let t = 0; t < skirts; t++) {
+        const f = t / skirts, y = base + (H - base) * f, R = out(f) * 1.12, n = t < 4 ? 8 : 6, turn = midR() * 6.28, lit = 0.75 + 0.25 * f, high = Math.min(H, y + (H - base) * 1.5 / skirts);
+        for (let i = 0; i < n; i++) {
+            const a = turn + (i / n) * Math.PI * 2, half = Math.PI / n * 1.25, far = R * (0.85 + midR() * 0.3) / Math.cos(half), k = midCrown.count;
+            midCrown.vert([0, high, 0], [Math.cos(a), 0.9, Math.sin(a)], BOUGH_U0 + 0.02, 0.5, grey(0.65 * lit));
+            for (const s of [-1, 1]) midCrown.vert([Math.cos(a + s * half) * far, y - 0.12 * R, Math.sin(a + s * half) * far], [Math.cos(a + s * half), 0.5, Math.sin(a + s * half)], BOUGH_U1, 0.5 + 0.5 * s, grey(1.3 * lit));
+            midCrown.idx.push(k, k + 2, k + 1);
+        }
+    }
+    leader(midCrown, 1);
+    low.tube([0, -0.3, 0], [0, H * 0.15, 0], 0.32, 0.25, 3, new Color(0.1, 0.07, 0.05));
+    const lowR = rng(seed + 5);
+    for (const [y0, y1, R] of [[base, H * 0.56, R0], [H * 0.32, H * 0.8, R0 * 0.78], [H * 0.6, H, R0 * 0.5]] as const) {
+        const ap = low.vert([0, y1, 0], [0, 1, 0], 0, 0, dark.clone().lerp(light, 0.2)), f = low.count, turn = lowR() * 6;
+        for (let i = 0; i < 6; i++) {
+            const a = turn + (i / 6) * Math.PI * 2, tip = i % 2 === 0, rr = R * (tip ? 1.02 + lowR() * 0.2 : 0.8);
+            low.vert([Math.cos(a) * rr, y0 - (tip ? 0.5 : -0.4), Math.sin(a) * rr], [Math.cos(a), 0.5, Math.sin(a)], 0, 0, dark.clone().lerp(light, tip ? 0.45 : 0));
+        }
+        for (let i = 0; i < 6; i++) low.idx.push(ap, f + ((i + 1) % 6), f + i);
+    }
+    return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
 }
 
 function pine(seed: number): Model {
@@ -215,7 +233,7 @@ function pine(seed: number): Model {
     }
     low.tube([0, -0.3, 0], top, 0.28, 0.1, 5, new Color(0.35, 0.18, 0.1));
     low.blob([top[0], H * 0.84, top[2]], [3.0, 1.6, 3.0], 1, 0.2, rng(seed + 3), (ny) => dark.clone().lerp(light, Math.max(0, ny) * 0.8 + 0.1));
-    return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'cards', midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
+    return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
 }
 
 let models: Record<Species, Model> | undefined;

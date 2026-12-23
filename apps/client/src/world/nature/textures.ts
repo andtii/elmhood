@@ -19,12 +19,13 @@ function finish(c: HTMLCanvasElement) {
 /**
  * A leaf cluster seen from outside: many small leaves, dense in the middle and ragged at the
  * rim (alpha-tested). Three clusters side by side: broad leaves (linden / maple),
- * small birch leaves on hanging twigs, pine needle tufts. The very centre of each half is solid, so
- * crown-core geometry can sample an opaque texel.
+ * small birch leaves on hanging twigs, pine needle tufts, whose very centres are solid, so
+ * crown-core geometry can sample an opaque texel; and a spruce's bough from the trunk (left) out to
+ * its tip, seen from above, its middle line solid.
  */
 export const leafTexture = (() => {
     const S = 256;
-    const [c, g] = canvas(S * 3, S);
+    const [c, g] = canvas(S * 4, S);
     const r = rng(7);
     const cluster = (cx: number, size: number, count: number, hue: number, light: number, droop: boolean) => {
         // solid core
@@ -73,6 +74,24 @@ export const leafTexture = (() => {
             g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(b) * L, ty + Math.sin(b) * L); g.stroke();
         }
     }
+    // spruce: twigs off both sides of the bough, forwards, longest a third of the way out, each a brush of short needles; their tips the lightest
+    const needles = (x0: number, y0: number, x1: number, y1: number, half: number, light: number) => {
+        const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L;
+        for (let d = 0; d < L; d += 1.5) for (const s of [-1, 1]) {
+            const t = d / L, n = half * (1 - 0.45 * t) * (0.7 + r() * 0.6), x = x0 + ux * d, y = y0 + uy * d;
+            g.strokeStyle = `hsl(${80 + r() * 34}, ${18 + r() * 13}%, ${light * (0.65 + 0.6 * t) * (0.8 + r() * 0.4)}%)`;
+            g.lineWidth = 1.9;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + (ux * 0.75 - uy * s * 0.8) * n, y + (uy * 0.75 + ux * s * 0.8) * n); g.stroke();
+        }
+    };
+    const sx = S * 3, my = S / 2;
+    g.fillStyle = 'hsl(100, 22%, 23%)';
+    g.beginPath(); g.moveTo(sx, my - 26); g.lineTo(sx + S * 0.55, my - 12); g.lineTo(sx + S * 0.9, my); g.lineTo(sx + S * 0.55, my + 12); g.lineTo(sx, my + 26); g.fill();
+    for (let i = 0; i < 26; i++) for (const s of [-1, 1]) {
+        const t = (i + r() * 0.7) / 26, x = sx + 4 + t * S * 0.86, long = S * 0.5 * (0.55 + 0.45 * Math.min(1, t / 0.25)) * Math.pow(1 - t, 0.75) * (0.72 + r() * 0.36);
+        needles(x, my, Math.min(sx + S - 5, x + long * 0.55), my + s * Math.min(S / 2 - 7, long * 0.9), 11, 37);
+    }
+    needles(sx + 10, my, sx + S - 9, my, 9, 41);
     return finish(c);
 })();
 
