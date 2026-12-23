@@ -1,4 +1,4 @@
-// The doors hand-detailed buildings have built (Wall.door in hand.ts), so the client can open a
+// The doors hand-detailed buildings have built (Wall.door in hand.ts), and the shop windows by them (Wall.pane), so the client can open a
 // shop's when somebody walks up to it (apps/client/src/places/doors.ts), and the pipeline can tell
 // where the shops' doors are (tools/pipeline/src/hand-doors.ts). World coordinates.
 import type { V3 } from './mesh-builder.ts';
@@ -25,4 +25,14 @@ export const handDoors = new Map<string, HandDoor>();
 
 export function recordDoor(at: V3, n: V3, w: number, h: number, double: boolean, glazed: number, colour: number, way = false, main = false) {
   handDoors.set(`${at[0].toFixed(2)},${at[1].toFixed(2)},${at[2].toFixed(2)}`, { x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], w, h, double, glazed, colour, way, ...(main ? { main } : {}) });
+}
+
+/** A large pane at the ground of a hand-detailed building, no home's: a shop's window, as a rule. Its middle at its lower edge, the way it
+ *  faces, and how wide it is: where the light of an open shop falls out (apps/client/src/places/shopLamps.ts). */
+export type HandPane = { x: number; y: number; z: number; nx: number; nz: number; w: number };
+export const handPanes = new Map<string, HandPane>();
+/** So wide and high a pane is one, with its lower edge no higher than this over the building's base (m). */
+export const PANE = { w: 0.7, h: 1, y: 1.6 };
+export function recordPane(at: V3, n: V3, w: number) {
+  handPanes.set(`${at[0].toFixed(2)},${at[1].toFixed(2)},${at[2].toFixed(2)}`, { x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], w });
 }

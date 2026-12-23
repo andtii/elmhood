@@ -14,7 +14,7 @@ import { Color } from 'three';
 import { MeshBuilder, type FacadeVertex, type V3 } from './mesh-builder.ts';
 import { FacadeStyle } from './facade.ts';
 import type { GenBuilding } from './types.ts';
-import { recordDoor } from './doors.ts';
+import { PANE, recordDoor, recordPane } from './doors.ts';
 
 /** A 2D frame on the ground: P(u, v, y) -> world, origin (cx, cz) rotated by `angle`. */
 export class LocalFrame {
@@ -226,6 +226,7 @@ export class Wall {
   pane(a0: number, a1: number, y0: number, y1: number, out: number, seed = 0.5, home = false) {
     const fv = (a: number, y: number): FacadeVertex => [(a - a0) / (a1 - a0), (y - y0) / (y1 - y0), home ? a1 - a0 : 0, home ? y1 - y0 : 0, FacadeStyle.Glass, 0, 0, seed];
     this.rect(a0, a1, y0, y1, out, BLACK, fv);
+    if (!home && y0 < PANE.y && y1 - y0 >= PANE.h && a1 - a0 >= PANE.w) recordPane(this.at((a0 + a1) / 2, y0, out), this.n, a1 - a0);
   }
   /** Horizontal trim board (belt / frieze) with a small drip on top. */
   belt(a0: number, a1: number, y: number, h: number, col: Color, depth = 0.04) {
