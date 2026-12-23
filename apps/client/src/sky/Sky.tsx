@@ -155,7 +155,7 @@ export const Sky = component((ctx) => {
         const indoors = shelterHere();
         // (none of it in a room, a bus or a train: the haze there is what one sees through the windows)
         outside = Math.max(0, Math.min(1, outside + (indoors ? -dt : dt) * 2));
-        const veil = veilOf(e.fog, e.rain, fog.far);
+        const veil = veilOf(e.fog, e.rain, e.snowfall, fog.far);
         thickFog.set(outside * veil.share, fog.near, fog.far, veil.per);
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);

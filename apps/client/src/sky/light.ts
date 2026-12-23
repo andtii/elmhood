@@ -198,13 +198,13 @@ export function fogReach(q: Pick<LightIn, 'fog' | 'rain' | 'snowfall'>, view: nu
     return Math.pow(Math.max(1, view / 900), 1 - haze);
 }
 
-/** How far one goes in thick fog for it to take all but a third of the light (of the haze's end), and in the hardest rain (m). */
-const FOG_REACH = 0.48, RAIN_REACH = 420;
+/** How far one goes in thick fog for it to take all but a third of the light (of the haze's end), and in the hardest rain and snow (m). */
+const FOG_REACH = 0.48, RAIN_REACH = 420, SNOW_REACH = 120;
 
-/** What fog and rain take of the light for every metre, from the first one (worldShading.ts' `thickFog`): `share`: how much of the haze goes by that
+/** What fog, rain and snow take of the light for every metre, from the first one (worldShading.ts' `thickFog`): `share`: how much of the haze goes by that
  *  and not by three's own curve, `per`: 1 / the metres that leave a third. Rain is thin: the far hills go first, by how hard it falls, a drizzle
- *  changes next to nothing. `far`: where the haze ends (m). */
-export function veilOf(fog: number, rain: number, far: number): { share: number; per: number } {
-    const thick = smooth(fog, 0.2, 0.6), wet = smooth(rain, 0.05, 0.4);
-    return { share: Math.max(thick, wet), per: thick / (far * FOG_REACH) + wet * rain / RAIN_REACH };
+ *  changes next to nothing. Falling snow hides far more: the end of the street goes. `far`: where the haze ends (m). */
+export function veilOf(fog: number, rain: number, snowfall: number, far: number): { share: number; per: number } {
+    const thick = smooth(fog, 0.2, 0.6), wet = smooth(rain, 0.05, 0.4), white = smooth(snowfall, 0.05, 0.4);
+    return { share: Math.max(thick, wet, white), per: thick / (far * FOG_REACH) + wet * rain / RAIN_REACH + white * snowfall / SNOW_REACH };
 }
