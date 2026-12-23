@@ -24,6 +24,8 @@ import { dryRoom } from '../hall/geom.ts';
 import { doorHalos, updateLamps } from './lamps.ts';
 import { farLight, figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
+import { updateMist } from './mist.ts';
+import { heightAt } from '../world/terrain.ts';
 import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
 
 const SUN_DIST = 220;
@@ -114,6 +116,7 @@ export const Sky = component((ctx) => {
         // as far as the view on a clear day, as near as ever in fog, rain and snow (fogReach)
         const k = fogReach(q, VIEW);
         fog.near = l.fogNear * k; fog.far = l.fogFar * k;
+        updateMist(dt, e, me.position.x, me.position.z, fog.far, heightAt);
         three.scene.environmentIntensity = l.envIntensity;
         farLight.value.lerpColors(l.horizon, l.above, 0.6).multiplyScalar(l.envIntensity);
         plantLight.value.copy(l.plants); figureLight.value.copy(l.figures);
