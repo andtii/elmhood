@@ -58,15 +58,6 @@ function fitBushes(t: GenTile, mesh: Mesh, { at, size, from }: Bushes): () => vo
     });
 }
 
-/** The tile with its gardens' fruit trees among its own. */
-export function withGardens(t: GenTile, gardens: Garden[]): GenTile {
-    if (!gardens.length) return t;
-    return {
-        ...t,
-        trees: [...t.trees, ...gardens.flatMap((g) => g.things.filter((x) => x.kind === 'tree').map((x): [number, number, number, string] => [x.x, x.z, x.s, x.hint ?? 'o']))],
-    };
-}
-
 /** Makes and draws gardens here and now (a tile.tsx with gardens of its own). */
 export const buildGardens = (t: GenTile, gardens: Garden[]) => drawGardens(t, gardenGeo(t, gardens, dayOfYear(environment.date)));
 

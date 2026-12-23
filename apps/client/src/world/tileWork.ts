@@ -7,7 +7,7 @@ import type { Cut } from './ground/surf.ts';
 import { digOut, drawWalls } from './ground/cellarDrive.ts';
 import type { Sunk } from '../../../../packages/protocol/src/sunk.ts';
 import type { StreetData } from './ground/streetPaint.ts';
-import { planGardens, type Garden } from './gardens/plan.ts';
+import { planGardens, withGardens, type Garden } from './gardens/plan.ts';
 import { covered } from './gardens/models.ts';
 import type { Edges } from './gardens/overEdges.ts';
 import { binsOf, type Bins } from '../places/routine.ts';
@@ -32,6 +32,8 @@ import { drawFlatYards, flatYards, withoutYards } from './flatYard.ts';
 import { sampleGrid } from './terrain.ts';
 import { groundStands, standAt, standsOf, type Stand } from '../bikes/stands.ts';
 import { propTops, type Tops } from './ground/tops.ts';
+import { litterTops } from './nature/litterPlan.ts';
+import { placeTrees } from './nature/placement.ts';
 import { lawnMask, lawnOf } from './nature/lawnPlan.ts';
 import { buffersOf, inPieces, pack, type Packed, type Trimesh } from './packed.ts';
 
@@ -80,6 +82,8 @@ export type TileWork = {
     stands: Stand[];
     /** the street surface the props, the street's things and its signs stand on, where it is over the terrain (ground/tops.ts) */
     tops: Tops;
+    /** the pavements its trees' fallen leaves lie on (nature/litterPlan.ts litterTops) */
+    litter: Float32Array;
     /** what grows in its lawns (nature/lawnPlan.ts) */
     lawn: Float32Array;
     /** what is dug out of its ground */
@@ -180,6 +184,7 @@ export function workTile({ tile, streets, hand, shops, doors = shops, gardens: g
     return {
         ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
         loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), doors), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), homeDoors: fronts, buildings,
+        litter: litterTops(placeTrees(withGardens(t, gardens)), t.terrain[0], surfaces),
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: [...under, ...over], groundPieces: under.length,
         mass: block.triangles ? block.trimesh() : null,
