@@ -77,10 +77,6 @@ export function waterMaterial(): MeshStandardMaterial {
                 float d = length(vViewPosition);
                 float closeWater = 1. - smoothstep(45., 125., d);
                 vec2 g = vec2(0.);
-                for (int i=0; i<${active}; ++i) {
-                    vec4 w = uFronts[i];
-                    g += w.xy * (cos(dot(p,w.xy)+w.z) * w.w);
-                }
                 // Beyond the readable crests, broad wind patches break up the reflection.
                 float gust = sin(p.x*.081 - t*.098175) * sin(p.y*.117 + p.x*.039 - t*.147262);
                 // Short ripples turn across the travelling fronts in gusts.
@@ -88,12 +84,17 @@ export function waterMaterial(): MeshStandardMaterial {
                 float crossWind = sin(dot(p,vec2(.73,-.41)) + t*.638136 + 2.*gust);
                 vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477+crossWind),
                                  cos(dot(p,vec2(-4.9,8.2))+t*9.621128-1.6*crossWind));
-                g *= vRoom * (1.-smoothstep(20.,85.,d));
-                g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
-                g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
                 if (vFlow > 0.) {
                     float run = cos(6.2831853 * (vFlow - .625*t) + 1.4*crossWind + .55*fine.x);
-                    g += vec2(.024,-.032) * run + .024 * fine;
+                    g = vec2(.024,-.032) * run + .024 * fine;
+                } else {
+                    for (int i=0; i<${active}; ++i) {
+                        vec4 w = uFronts[i];
+                        g += w.xy * (cos(dot(p,w.xy)+w.z) * w.w);
+                    }
+                    g *= vRoom * (1.-smoothstep(20.,85.,d));
+                    g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
+                    g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
                 }
                 if (uLakeWeather.z > 0. && d < 22.) {
                     vec2 cell = p * 3.;
