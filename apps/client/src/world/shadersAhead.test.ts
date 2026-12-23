@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackSide, BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
+import { type Material, BackSide, BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
+import { drawnMeanwhile } from '@elmhood/town-kit';
 import { ahead, atOnce, shaderOf, shadersAhead, shadersFor, waits } from './shadersAhead.ts';
 
 const camera = new PerspectiveCamera(), geo = new BoxGeometry();
 afterEach(() => { ahead.on = true; });
 
 function made(over: (s: { compiled: { o: object; ready: () => void }[]; wait: (ms: number) => void }) => object = () => ({})) {
-    const scene = new Scene(), drawn: object[] = [], compiled: { o: object; ready: () => void }[] = [];
+    const scene = new Scene(), drawn: object[] = [], used: object[] = [], compiled: { o: object; ready: () => void }[] = [];
     let target: object | null = null, t = 0;
     const gl = {
-        renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, _m: unknown, o: object) => { drawn.push(o); },
+        renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, m: object, o: object) => { drawn.push(o); used.push(m); },
         compileAsync: (o: { traverse(f: (x: object) => void): void }) => new Promise<void>((ready) => { o.traverse((x) => compiled.push({ o: x, ready })); t += 3; }),
         getRenderTarget: () => target,
     };
@@ -17,7 +18,7 @@ function made(over: (s: { compiled: { o: object; ready: () => void }[]; wait: (m
     const it = shadersAhead(gl as never, scene, () => t);
     /** which of them a frame draws */
     const frame = (...ms: Mesh[]) => { drawn.length = 0; for (const m of ms) (gl.renderBufferDirect as (...a: unknown[]) => void)(camera, scene, m.geometry, m.material, m, null); return [...drawn]; };
-    return { scene, gl, it, frame, compiled, drawn, to: (x: object | null) => { target = x; }, wait: (ms: number) => { t += ms; } };
+    return { scene, gl, it, frame, compiled, drawn, used, to: (x: object | null) => { target = x; }, wait: (ms: number) => { t += ms; } };
 }
 
 describe('shadersAhead', () => {
@@ -223,5 +224,52 @@ describe('behind the player\'s back', () => {
         expect(s.it.behind()).toBe(false);
         expect(s.compiled.map((c) => c.o)).toEqual([seen, back, last]);
         expect(s.frame(back, like, last)).toEqual([back, like, last]);   // there at once when one turns round
+    });
+});
+
+describe('something plainer meanwhile', () => {
+    const settled = () => new Promise((r) => setTimeout(r));
+    it('draws with something plainer while a long one is on its way, asked for only once that takes long, and never with the one that is not ready', async () => {
+        const s = made(), long = new MeshStandardMaterial({ vertexColors: true }), plain = new MeshLambertMaterial(), m = new Mesh(geo, long);
+        drawnMeanwhile(long, plain);
+        const direct = s.gl.renderBufferDirect as (...a: unknown[]) => void, frame = () => { s.drawn.length = 0; direct(camera, s.scene, geo, long, m, null); return s.drawn.length; };
+        s.scene.add(m);
+        let shown = 0;
+        void s.it.all(m).then(() => { shown++; });
+        s.it.step(camera, 5);
+        expect([s.compiled.length, frame()]).toEqual([1, 0]);
+        s.wait(450); s.it.step(camera, 5); s.it.step(camera, 5);
+        expect(s.compiled.map((c) => (c.o as Mesh).material)).toEqual([long, plain]);
+        s.wait(1000); s.it.step(camera, 5);
+        expect([frame(), shown]).toEqual([0, 0]);   // (neither is ready)
+        s.compiled[1]!.ready();
+        await settled();
+        expect([frame(), shown]).toEqual([1, 1]);
+        expect(s.used.at(-1)).toBe(plain);
+        s.wait(20000); s.it.step(camera, 5);
+        expect([frame(), s.used.at(-1)]).toEqual([1, plain]);   // (as long as it takes)
+        void s.it.all(m).then(() => { shown++; });   // (another tile, meanwhile: it can show at once)
+        await settled();
+        expect(shown).toBe(2);
+        s.compiled[0]!.ready();
+        await settled();
+        expect([frame(), s.used.at(-1)]).toEqual([1, long]);
+    });
+    it('asks for nothing plainer where the long one comes soon', async () => {
+        const s = made(), long = new MeshStandardMaterial(), m = new Mesh(geo, long);
+        drawnMeanwhile(long, new MeshLambertMaterial());
+        s.scene.add(m); s.frame(m);
+        s.it.step(camera, 5); s.wait(100); s.it.step(camera, 5);
+        s.compiled[0]!.ready(); await settled();
+        s.wait(900); s.it.step(camera, 5);
+        expect([s.frame(m).length, s.compiled.length]).toEqual([1, 1]);
+    });
+    it('makes the long one here and now where the browser cannot compile beside the page, and nothing plainer', () => {
+        const long = new MeshStandardMaterial(), plain = new MeshLambertMaterial(), m = new Mesh(geo, long), asked: Material[] = [];
+        drawnMeanwhile(long, plain);
+        const s = made(() => ({ extensions: { has: () => false }, properties: { get: () => ({}) }, compile: (o: { traverse(f: (x: Mesh) => void): void }) => { o.traverse((x) => asked.push(x.material as Material)); return new Set([long]); } }));
+        s.scene.add(m); s.frame(m);
+        s.it.step(camera, 5); s.wait(2000); s.it.step(camera, 5);
+        expect([asked, s.frame(m).length, s.used.at(-1)]).toEqual([[long], 1, long]);
     });
 });

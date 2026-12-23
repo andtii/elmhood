@@ -10,6 +10,7 @@
 // it, and round a corner a dozen came in one frame. One whose picture was never sent waits a frame once this one has spent
 // PICTURES on sending: at least one goes a frame, and what has been drawn once is never left out for it. The ground doesn't
 // wait (`atOnce`): what lay there before it, farther off, is gone already, and for a frame there would be a hole down to the sky.
+import { meanwhile } from '@elmhood/town-kit';
 import { Mesh, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 
 type Drawn = Object3D & { isInstancedMesh?: boolean; instanceColor?: unknown; geometry?: Mesh['geometry'] };
@@ -26,10 +27,12 @@ export const ahead = { on: true };
  *  asking for it, or drawing with it the first time. */
 export const waits = { n: 0, beside: true, ready: 0, ask: 0, draw: 0, /** pictures that waited a frame for others */ pictures: 0 };
 
-/** A shader still not ready after this (ms) is drawn with all the same: better a stall than nothing. */
+/** A shader still not ready after this (ms) is drawn with all the same: better a stall than nothing (but not where there is something plainer to draw with). */
 const PATIENCE = 4000;
 /** Marks a material whose new picture never waits for a later frame: the ground's. */
 export const atOnce = <T extends Material>(m: T): T => { m.userData.atOnce = true; return m; };
+/** One that isn't ready after this (ms), and that something plainer can be drawn with till then, has that asked for: where shaders come fast nobody makes the plain ones. */
+const LONG = 400;
 /** ms a frame for pictures sent the first time */
 const PICTURES = 6;
 /** In `known`, beside the kinds: its pictures are on the graphics card. */
@@ -46,7 +49,7 @@ export function shaderOf(m: Material, kind: number): string {
     return [m.type, kind, m.side, m.transparent, m.alphaTest > 0, m.vertexColors, m.toneMapped, all.fog, all.flatShading, maps.join(), JSON.stringify(all.defines ?? 0), all.vertexShader, all.fragmentShader, m.customProgramCacheKey()].join('|');
 }
 
-type Waiting = { o: Drawn; since: number; /** asked for before it is in the scene */ early?: boolean; then: (() => void)[] };
+type Waiting = { o: Drawn; since: number; /** asked for before it is in the scene */ early?: boolean; then: (() => void)[]; /** what is drawn with meanwhile (town-kit's plain-facade.ts), and whether it has been asked for */ plain?: Material; helped?: boolean };
 
 /** Puts itself before `gl`'s drawing of `scene`. `step` is for every frame, `forget` for when the graphics card has lost everything. */
 export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () => performance.now()) {
@@ -76,7 +79,7 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
         if (bits & (1 << kind)) return true;
         const shader = shaderOf(m, kind);
         if (ready.has(shader)) { first = undrawn.delete(shader); known.set(m, bits | (1 << kind)); return true; }
-        if (!waiting.has(shader)) waiting.set(shader, { o, since: -1, then: [] });
+        if (!waiting.has(shader)) waiting.set(shader, { o, since: -1, then: [], plain: meanwhile(m) });
         return false;
     };
     const end = (shader: string, w: Waiting) => {
@@ -84,6 +87,15 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
         waiting.delete(shader); ready.add(shader); undrawn.add(shader);
         waits.n++; waits.ready = Math.max(waits.ready, now() - w.since);
         for (const f of w.then) f();
+    };
+    /** Has the plainer one asked for that `w` is drawn with meanwhile: whoever waits for `w` can show then. */
+    const help = (w: Waiting, plain: Material) => {
+        w.helped = true;
+        const shader = shaderOf(plain, kindOf(w.o)), show = () => { for (const f of w.then.splice(0)) f(); };
+        if (ready.has(shader)) { show(); return; }
+        // (three.js makes the shader of the material a thing has: the same thing, with this one)
+        const o = Object.create(w.o, { material: { value: plain } }) as Drawn, other = waiting.get(shader);
+        if (other) other.then.push(show); else waiting.set(shader, { o, since: -1, early: true, then: [show] });
     };
     /** The shadow map is drawn with one material of three.js' own for nearly all: each time it goes from a single thing to
      *  an instanced one or back three.js looks its shader up anew, some 15 times a frame. So the instanced have one of their own. */
@@ -101,7 +113,10 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
         if (!sc) { direct.call(gl, camera, sc, geometry, depthOf(material, object), object, group); return; }
         // (the shadow map above is drawn with no scene, and with small shaders)
         first = false;
-        if ((sc as unknown) !== scene || !ahead.on || may(material, object) || gl.getRenderTarget()) {
+        if ((sc as unknown) === scene && ahead.on && !gl.getRenderTarget() && !may(material, object)) {
+            const plain = meanwhile(material);
+            if (plain && ready.has(shaderOf(plain, kindOf(object)))) direct.call(gl, camera, sc, geometry, plain, object, group);
+        } else {
             let picture = false;
             if (gl.properties) {
                 const bits = known.get(material) ?? 0;
@@ -130,7 +145,11 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
         step(camera: Camera, ms: number) {
             const t0 = now();
             for (const [shader, w] of waiting) {
-                if (w.since >= 0) { if (now() - w.since > PATIENCE) end(shader, w); continue; }
+                if (w.since >= 0) {
+                    if (w.plain) { if (!w.helped && now() - w.since > LONG) help(w, w.plain); }
+                    else if (now() - w.since > PATIENCE) end(shader, w);
+                    continue;
+                }
                 if (!w.early && !here(w.o)) { waiting.delete(shader); continue; }   // gone already: the next one with it asks again
                 w.since = now();
                 const done = () => end(shader, w);
@@ -158,14 +177,15 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
             });
             return waiting.size > n;
         },
-        /** Resolves when all that is needed to draw what is under `root` is ready (it needn't be in the scene yet). */
-        async all(root: Object3D) {
+        /** Resolves when all that is needed to draw what is under `roots` is ready (it needn't be in the scene yet). */
+        async all(...roots: Object3D[]) {
             const asks: Promise<void>[] = [];
-            root.traverse((o: Drawn & { material?: Material | Material[] }) => {
+            for (const root of roots) root.traverse((o: Drawn & { material?: Material | Material[] }) => {
                 for (const m of [o.material ?? []].flat()) {
                     if (may(m, o)) continue;
                     const w = waiting.get(shaderOf(m, kindOf(o)))!;
                     w.early = true;
+                    if (w.helped && ready.has(shaderOf(w.plain!, kindOf(o)))) continue;   // (it can be drawn: with the plainer one)
                     asks.push(new Promise((r) => { w.then.push(r); }));
                 }
             });
@@ -182,5 +202,5 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
 
 let canvas: ReturnType<typeof shadersAhead> | null = null;
 export function setCanvas(it: typeof canvas) { canvas = it; }
-/** Has the shaders of what is under `root`, which is about to show, made ready first. */
-export const shadersFor = (root: Object3D): Promise<void> => canvas?.all(root) ?? Promise.resolve();
+/** Has the shaders of what is under `roots`, which are about to show, made ready first. */
+export const shadersFor = (...roots: Object3D[]): Promise<void> => canvas?.all(...roots) ?? Promise.resolve();

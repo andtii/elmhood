@@ -1,18 +1,7 @@
 // @vitest-environment happy-dom
 // A town's tile as the game makes it, before and after its town's tracks have come (towns.ts).
-import { expect, it, vi } from 'vitest';
-
-// the tile's textures are painted on canvases at import; only its track matters here
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData'
-            ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h })
-            : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
+import '../paintsNothing.ts';
+import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
