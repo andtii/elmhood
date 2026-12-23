@@ -10,7 +10,7 @@ import { gamepad } from '../court/moving.ts';
 import { padNav } from '../games/pad.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { Group, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
+import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import { BOWL_HEAD, BOWL_HW, BOWL_R, BOWL_STEP_MS, BOWL_X_MOST, bowlAim, bowlPath, bowlPinsFrom, bowlStart, bowlStep, pinX, pinY, type Board, type BoardTable, type BowlCard, type BowlCue, type BowlRun } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -24,10 +24,9 @@ import { play } from '../games/state.ts';
 import { bedPoints, tableSight } from '../games/sight.ts';
 import { toTable, toWorld } from '../pool/frame.ts';
 import { AimLine, tableGroup } from '../pool/model.ts';
-import { lampLit } from '../pool/Pool.tsx';
 import { distGain } from '../pool/sound.ts';
 import { typingIn } from '../hud/typing.ts';
-import { Ball, buildBumpers, buildLane, foulZ, LANE_Y, Pins, Screen } from './model.ts';
+import { Ball, buildBumpers, buildLane, foulZ, LANE_Y, Pins, Screen, LAMPLIGHT } from './model.ts';
 import { BOWL_HOLD_MS, bowl, bowlCard, bowlNote, bowlPress, myBowlCard, sendBowl } from './store.ts';
 import { bowlSounds, murmur, rumble } from './sound.ts';
 import { load, save } from '../storage.ts';
@@ -149,8 +148,8 @@ export const Bowling = component((ctx) => {
     const st = ctx.signal({ v: 0 });
     const root = new Group();
     root.name = 'bowling';
-    const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-    lampLit(mat, 0.3);
+    // (the lanes lie indoors, under lamps that are always on: the sky's light, grey by day, has no part in them)
+    const mat = new MeshBasicMaterial({ vertexColors: true, color: LAMPLIGHT, toneMapped: false });
     const bumpMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
     const built = new Map<string, Built>();
     const solids: { id: string; y: number; vertices: Float32Array; indices: Uint32Array }[] = [];
@@ -166,9 +165,6 @@ export const Bowling = component((ctx) => {
         const { geo, bed, solid } = buildLane(t.length, n);
         const group = tableGroup(t.x, t.y, t.z, t.yaw);
         const mesh = new Mesh(geo, mat);
-        mesh.receiveShadow = true;
-        lampLit(bed.material as MeshStandardMaterial, 0.3);
-        bed.receiveShadow = true;
         const bumpers = new Mesh(buildBumpers(t.length), bumpMat);
         bumpers.visible = false;
         const pins = new Pins(), ball = new Ball(), screen = new Screen(t.length), lines = new AimLine(7);
@@ -191,7 +187,7 @@ export const Bowling = component((ctx) => {
     function drop(id: string, x: Built) {
         root.remove(x.group);
         x.geo.dispose(); x.bed.geometry.dispose();
-        const bm = x.bed.material as MeshStandardMaterial;
+        const bm = x.bed.material as MeshBasicMaterial;
         bm.map?.dispose(); bm.dispose();
         x.bumpers.geometry.dispose();
         x.pins.dispose(); x.ball.dispose(); x.screen.dispose(); x.lines.dispose();
