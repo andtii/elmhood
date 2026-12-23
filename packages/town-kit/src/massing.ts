@@ -21,7 +21,7 @@ import { TRIM_PALETTE, facadeCode, masonryOf, plainStyle, withCode } from './see
 import { cutOutline, lowParts, topAt, stretches, type LowPart } from './low-part.ts';
 import { segDist } from '../../protocol/src/segment.ts';
 import { boardWall } from './parts/board-wall.ts';
-import { sidesSaid, addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, openHoles, placeOpenings } from './seen-walls.ts';
+import { boardStyle, wallStyle, sidesSaid, addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, openHoles, placeOpenings } from './seen-walls.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
 const OVERHANG = 0.35; // pitched roofs stick out past the walls
@@ -270,7 +270,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     const y = b.upperFrom !== undefined ? b.upperFrom + (b.foot ?? 0) : levels > 1 ? f.levelHeight : 2.55;
     if (b.height - y > 0.7) f.upper = { y, colour: new Color(b.upperColour), style: boardStyle(b) };
   }
-  if (house && b.sides) f.sides = new Map([...sidesSaid(b)].map(([i, o]) => [i, { colour: new Color(o.wall), style: !o.walls ? f.style : o.walls === 'wood' ? boardStyle(b) : withCode(FacadeStyle.BrickHouse, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour }, masonryOf(o.walls, true, o.wall))), ...(o.gable && { gable: new Color(o.gable) }) }]));
+  if (house && b.sides) f.sides = new Map([...sidesSaid(b)].map(([i, o]) => [i, { colour: new Color(o.wall), style: o.walls ? wallStyle(b, o.walls, o.wall) : f.style, ...(o.gable && { gable: new Color(o.gable) }) }]));
   if ((house || style === FacadeStyle.Apartments) && b.openings) {
     const placed = placeOpenings(NOTHING, b), door = mainDoor(b, placed);
     f.blind = blindWalls(b);
@@ -325,8 +325,6 @@ const isOutbuilding = (style: number) => { const s = plainStyle(style); return s
 function outbuildingCode(b: GenBuilding, boards = b.boards, masonry = b.walls === 'brick' || b.walls === 'render') {
   return facadeCode({ trimColour: b.trimColour ?? (masonry ? TRIM_PALETTE[0] : undefined), boards }, masonry && masonryOf(b.walls, b.brickSeen, b.colour));
 }
-/** The facade style of a house's boards, whatever its other walls are of. */
-const boardStyle = (b: GenBuilding, boards = b.boards) => withCode(FacadeStyle.House, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards }));
 /** (for walls that are only measured) */
 const NOTHING = new MeshBuilder();
 

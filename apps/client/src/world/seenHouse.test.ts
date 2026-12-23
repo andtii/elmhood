@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, bayHead, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, readCode, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -291,6 +291,43 @@ describe('a house as it was seen', () => {
         expect(Math.min(...on({ from: 0 }).solid.map((v) => v[1]))).toBeLessThan(9.4);
         expect(on({ out: undefined }).solid).toHaveLength(0);
         expect([isBay({ ...bay, kind: 'door' }), isBay(bay)]).toEqual([false, true]);
+    });
+    it('has a bay\'s roof under its own eaves: lower and flatter where they are near', () => {
+        const head = (h: number, wall: 'left' | 'back' = 'left') => { const b = seen({ openings: { ...LOOK.openings, [wall]: [{ at: 3, w: 2, h, y: 1, out: 0.6 }] } }), p = placeOpenings(new MeshBuilder(), b).find((q) => isBay(q.o))!; return { ...bayHead(p, b, roofParts(b)!), p, b }; };
+        const low = head(0.9), high = head(2.35);
+        expect([low.y1 - low.p.y - 0.9, low.fall].map((v) => Math.round(v * 100) / 100)).toEqual([0.2, 0.22]);
+        expect(low.through).toBeLessThan(0);
+        expect(high.y1 - high.p.y - 2.35).toBeLessThan(0.2);
+        expect(high.y1).toBeLessThan(high.b.height);
+        expect(high.fall).toBeLessThan(0.22);
+        // (its head up in them all the same, which the test on every line tells; a gable has none in the way)
+        expect(head(2.45).through).toBeGreaterThan(0.02);
+        expect(head(2.35, 'back')).toMatchObject({ fall: 0.22 });
+        expect(head(2.35, 'back').through).toBeLessThan(0);
+    });
+    it('has a part of a wall of another material where it was seen, under its windows and up to the eaves', () => {
+        const field = { at: 3, w: 4, h: 2.4, y: 1, kind: 'hatch', walls: 'wood', boards: 'lying', colour: '#2f4a36' } as const, m = new MeshBuilder(), b = seen({ walls: 'brick', openings: { ...LOOK.openings, back: [field, { at: 3, w: 1, h: 1, y: 1.4 }] } });
+        addBuilding(m, b, { street: [8, 26], details: { solid: new MeshBuilder(), site: { groundAt: () => 9.4 } } });
+        const g = m.geometry(), p = g.getAttribute('position')!, f = g.getAttribute('facadeB')!, at = Array.from({ length: p.count }, (_, i) => i).filter((i) => Math.abs(p.getZ(i) + 0.02) < 1e-4 && f.getX(i) > 0);
+        expect(at.length).toBeGreaterThanOrEqual(4);
+        for (const i of at) expect(readCode(f.getX(i))).toMatchObject({ brick: false, lying: true });
+        expect(Math.max(...at.map((i) => p.getY(i)))).toBeCloseTo(b.base + b.height, 4);
+        expect(Math.min(...at.map((i) => p.getY(i)))).toBeCloseTo(b.base + (b.foot ?? 0) + 1, 4);
+    });
+    it('has a board round it as high as it was seen: along the eaves, between the storeys, over the eaves in the gables alone', () => {
+        const run = (band: TileLook['band']) => { const m = new MeshBuilder(), b = seen({ openings: { front: LOOK.openings.front, front2: LOOK.openings.front2, left: [], right: [], back: [] }, ...(band && { band }) }); addBuilding(m, b, { street: [8, 26], details: { solid: new MeshBuilder(), site: { groundAt: () => 9.4 } } }); const p = m.geometry().getAttribute('position')!; return { b, n: p.count, ys: Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)] as const) }; };
+        const none = run(undefined), eaves = run('#222222'), low = run({ colour: '#222222', y: 2, h: 0.2 }), two = run([{ colour: '#222222', y: 2, h: 0.2 }, { colour: '#222222', y: 1 }]);
+        expect(eaves.n).toBeGreaterThan(none.n);
+        expect(two.n).toBeGreaterThan(low.n);
+        const y = low.b.base + (low.b.foot ?? 0) + 2.2, back = (r: typeof low, h: number) => r.ys.filter(([, v, z]) => Math.abs(z + 0.034) < 1e-4 && Math.abs(v - h) < 1e-3);
+        expect(back(low, y)).toHaveLength(2);
+        // over the eaves: not on the side with the eaves, in the gable only between its slopes
+        const over = low.b.height - (low.b.foot ?? 0) + 0.3, high = run({ colour: '#222222', y: over, h: 0.2 }), h = high.b.base + (high.b.foot ?? 0) + over + 0.2, on = high.ys.filter(([, v]) => Math.abs(v - h) < 1e-3);
+        expect(on.length).toBeGreaterThan(0);
+        expect(on.every(([x, , z]) => x > 0.2 && x < 15.8 || z > 0.2 && z < 14.8)).toBe(true);
+    });
+    it('takes an empty list of flat ends for none', () => {
+        expect(roofParts(seen({ flat: [] }))).toEqual(roofParts(seen()));
     });
     it('is lower at the end that was seen lower: walls, roof and what is in them, and the house\'s own wall over it', () => {
         const low = seen({ flat: { side: 'right', w: 4, h: 2.4 } }), top = low.base + lowParts(low)[0]!.top, foot = low.foot ?? 0, full = low.base + low.height;
@@ -716,6 +753,7 @@ describe('every committed line', () => {
                     const over = p.y + p.o.h + 0.1 - Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + k * (p.o.w / 2 + 0.1), d, roof, p.a))), [x, , z] = p.wall.w.at(p.a, 0, 0.15), deep = sampleGrid(t.terrain[0], x, z) - d.base - p.y;
                     const say = (what: string) => bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} ${what}`);
                     if ([-1, 1].some((k) => lowOver(d, p.wall, p.a + k * Math.max(0, p.o.w / 2 - 0.15)) ?.cut !== lowOver(d, p.wall, p.a)?.cut)) say('stands half in the low part (flat, h)');
+                    if (isBay(p.o) && bayHead(p, d, roof).through > 0.02) say(`is a bay whose head goes ${bayHead(p, d, roof).through.toFixed(2)} m up through the eaves`);
                     if (over > -0.01) say(`has its frame ${over.toFixed(2)} m over the wall`);
                     if (deep > 0.01) say(`stands ${deep.toFixed(2)} m in the ground`);
                     if (/door|garage|gate/.test(p.o.kind ?? '') && p.o.h < Math.min(1.85, placed[i]!.o.h)) say(`is ${p.o.h} m high`);
