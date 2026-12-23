@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // The gardens' bushes: as large near as far, broad on the ground, few triangles, flowers on their leaves; and every one in a garden is drawn, once.
 import '../paintsNothing.ts';
-import { describe, expect, it } from 'vitest';import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { resolve } from 'node:path';
 import { Triangle, Vector3, type BufferGeometry, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
