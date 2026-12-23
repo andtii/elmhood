@@ -149,9 +149,9 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - `w1409184792` has a white iron gate in the hedge and steps to its door from Tallgatan, where a garden's side takes no gate yet, and its wing a pitched roof: here one comes by the drive,
   and the wing with the carport is flat.
 - `w1409229446`'s recess with the door lies beside the projection, here in the projection itself; the screen
-  on the roof terrace is left out, and the round window is square.
-- `w1409228011`'s half-round window is square; the veranda on `w1409228012`'s south side is left out.
-- The metal round the chimneys of `w1409185071`, `w1409340100`, `w1409229453` and `w1409229446` is brick here; wire fences are boards and rails. The low bases
+  on the roof terrace is left out, and the round window is a little under the metre it was judged at, for the eaves.
+- The veranda on `w1409228012`'s south side is left out.
+- The copper-brown metal round `w1409185071`'s chimney is brick here. The low bases
   under the iron fences of `w1409347764` and `w1409347765` are left out: how high they are wasn't noted.
 
 - The carports before the terraces are roofs on posts in their colours, each with its long board wall to the neighbour (seen from the street
@@ -163,7 +163,7 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - Trims and doors take the nearest of the shared palettes.
 - Östergatan: `w1409347769`'s low addition of white boards to the north isn't on the map and is left out, as is `w1409347763`'s glazed veranda
   over a sunk garage. `w1409347762`'s bay is a wide window of three panes, `w1409347761`'s flat sheds aren't there.
-- `w1409528015` is red brick to Östergatan and white to Tallgatan: here all is white. Its birches and lilac on Östergatan are left out.
+- `w1409528015`: the red brick of its gables was seen on both; its back is white here, a guess. Its birches and lilac on Östergatan are left out.
 - `w1409347764`'s arch over its gate and the roofed veranda on `w1409347761`'s gable are left out.
 - `w1409340099`'s ridge is 2.6 m higher than the laser has it: the window seen in its gable to Tallgatan reaches some 6.4 m up, over where the laser
   puts the ridge, so walls and roof go by eye.
@@ -177,7 +177,7 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - The glazed rooms on `w1409178997`'s south gable (white boards to 1.2 m, glass over them) and on `w1409347769`'s come 2.8 m out, as seen from the street; how long they are
   and where along the wall they stand is the game's own. Every flight's railing is of straight iron tubes on both sides, also where one was seen on one side only, or of wood (`w1409347762`).
 - `w1409178998`'s blue lean-to and `w1409340097`'s balcony aren't drawn;
-  `w1409228010`'s bay is a wide window, its wing under the same roof's height rules as the rest.
+  `w1409228010`'s bay comes some 1 m out, by eye (June 2011), 4.2 m wide at the wall; here it is 3.6 m with straight sides, and begins just under its sill, a guess. Its wing under the same roof's height rules as the rest.
 - `lm3911_5959`'s porch is brick as the house, its iron fence of upright bars, not zigzag.
 
 ## Guessed
