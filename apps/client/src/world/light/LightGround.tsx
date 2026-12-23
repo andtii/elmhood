@@ -11,6 +11,7 @@ import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { tileId, parseTileId } from '@elmhood/protocol';
+import { LITEST } from '../../device.ts';
 import { solidMesh } from '../../physics/solidMesh.ts';
 import { useTimedFrame } from '../../meter/timing.ts';
 import { hud, me } from '../../state.ts';
@@ -234,7 +235,7 @@ export const LightGround = component((ctx) => {
         coming.add(id);
         // the tiles' painted colours along the same edges, which the cell's colours blend into (tileColour.ts)
         const colours = tileEdgeColours(tx, ty, (x, y) => tileData.get(tileId(x, y)));
-        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours })
+        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours, litest: LITEST })
             .then((cell) => draw({ ...cell, key: edgeKey(edges), sig: edgeSigs(edges) }, line, () => !gone && !cancelled.has(id), solid))
             .then((m) => {
                 if (!m) return;

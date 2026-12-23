@@ -48,6 +48,28 @@ describe('a mapped brook', () => {
         }
     });
 
+    it('uses fewer sections and plain banks on the phone without removing the bed or lake shore', () => {
+        const g = grid(), under: Growth[] = [];
+        const phone = streams(g, 10, wet, height, [], under, undefined, true)!;
+        const full = streams(g, 10, wet, height)!;
+        expect(phone.cuts.length).toBeLessThan(full.cuts.length);
+        expect(under.length).toBeLessThanOrEqual(96);
+        const cell = { ...g, normals: new Float32Array(363), shore: new Float32Array(242) };
+        cell.shore.set([98, 1]);
+        const cut = groundGrid({ x: 0, z: 0 }, cell, 11, 5, 10, 6, phone);
+        expect(cut.shore[0]).toBe(98);
+        expect(cut.shore[1]).toBe(1);
+        expect(cut.shore.subarray(2).every((v) => v === 0)).toBe(true);
+        const bottom = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(cut.bedStart)));
+        const water = bedOf(phone.water.position, phone.water.index);
+        for (const x of [5, 15, 25, 35, 45]) {
+            const z = 25 + .95 * Math.sin(x * .15);
+            expect(water(x, z)).not.toBeNull();
+            expect(bottom(x, z)).not.toBeNull();
+            expect(bottom(x, z)!).toBeLessThan(water(x, z)!);
+        }
+    });
+
     it('sets the water below the grass and above a walkable bed, with a matching cut through the old ground', () => {
         const g = grid(), under: Growth[] = [];
         const brook = streams(g, 10, wet, height, [], under)!;
