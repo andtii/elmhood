@@ -76,25 +76,26 @@ function twigs(): BufferGeometry {
 }
 
 /** Clusters of small flowers over its leaves, white, for a bush's own colour to be laid on. */
-function bloom(): BufferGeometry {
+/** `n` flowers over it, `big` times as large as a shrub's: many and large for a plant that is mostly flowers, and small itself. */
+function bloom(n: number, big: number): BufferGeometry {
     const g = new Geo(), r = rng(912), white = new Color(1, 1, 1);
-    for (let i = 0; i < 16; i++) {
-        const y = 0.05 + 0.9 * ((i + 0.5) / 16), a = i * 2.4 + 0.7, out = Math.sqrt(1 - y * y), dir = new Vector3(Math.cos(a) * out, y, Math.sin(a) * out), k = 0.98 * reachOf(dir), c = new Vector3(dir.x * RX * k, MID + dir.y * RY * k, dir.z * RX * k);
-        const t1 = new Vector3().crossVectors(dir, new Vector3(0, 1, 0)).normalize(), t2 = new Vector3().crossVectors(dir, t1), size = 0.032 + r() * 0.018, first = g.count;
+    for (let i = 0; i < n; i++) {
+        const y = 0.05 + 0.9 * ((i + 0.5) / n), a = i * 2.4 + 0.7, out = Math.sqrt(1 - y * y), dir = new Vector3(Math.cos(a) * out, y, Math.sin(a) * out), k = 0.98 * reachOf(dir), c = new Vector3(dir.x * RX * k, MID + dir.y * RY * k, dir.z * RX * k);
+        const t1 = new Vector3().crossVectors(dir, new Vector3(0, 1, 0)).normalize(), t2 = new Vector3().crossVectors(dir, t1), size = (0.032 + r() * 0.018) * big, first = g.count;
         for (let q = 0; q < 5; q++) { const b = (q / 5) * 6.283 + a; g.vert(c.clone().addScaledVector(t1, Math.cos(b) * size).addScaledVector(t2, Math.sin(b) * size), dir, WHITE[0], WHITE[1], white); }
         for (const q of [1, 2, 3]) g.idx.push(first, first + q, first + q + 1);
     }
     return g.geometry();
 }
 
-export type BushModels = Record<'near' | 'low' | 'twigs' | 'bloom', BufferGeometry>;
+export type BushModels = Record<'near' | 'low' | 'twigs' | 'bloom' | 'full', BufferGeometry>;
 let models: BushModels | undefined;
-export const bushModels = (): BushModels => (models ??= { near: near(), low: low(), twigs: twigs(), bloom: bloom() });
+export const bushModels = (): BushModels => (models ??= { near: near(), low: low(), twigs: twigs(), bloom: bloom(16, 1), full: bloom(42, 1.9) });
 
 /** The colours its flowers have (linear). */
 const BLOOMS = [[0.7, 0.07, 0.24], [0.8, 0.55, 0.05], [0.26, 0.1, 0.48], [0.8, 0.8, 0.86], [0.6, 0.03, 0.08]] as const;
 /** One bush: where, its yaw, how many times its model, and its own number, 0..1. */
-export type BushAt = { x: number; y: number; z: number; yaw: number; s: number; v: number; /** the colour of its flowers (linear), where that was said */ bloom?: readonly [number, number, number] };
+export type BushAt = { x: number; y: number; z: number; yaw: number; s: number; v: number; /** it is mostly flowers */ full?: boolean; /** how high it is (m), where that was said */ high?: number; /** the colour of its flowers (linear), where that was said */ bloom?: readonly [number, number, number] };
 /** Its leaves' colour (sRGB HSL, as a tree's tint), its boughs' and its flowers' if it has any, and its own shape: times the model's width, and its height. */
 export function bushLook(v: number): { hsl: [number, number, number]; wide: number; high: number; /** its boughs' colour (linear): brown, or red as a dogwood's */ bough: readonly [number, number, number]; bloom: readonly [number, number, number] | null } {
     const r = rng(Math.floor(v * 1e6) + 5);

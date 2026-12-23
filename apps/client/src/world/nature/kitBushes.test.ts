@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Color } from 'three';
-import { MeshBuilder, shrubs, type Yard } from '@elmhood/town-kit';
+import { MeshBuilder, bowl, shrubs, type Yard } from '@elmhood/town-kit';
 import { BUSH, bushLook } from './bush.ts';
 import { allKitBushes, kitBushes } from './kitBushes.ts';
 
@@ -24,4 +24,12 @@ it('takes a row set out by hand instead of its lumps, once, also when its tile i
 it('without flowers where none were said', () => {
     shrubs(yard(), [0, 50], [10, 50], 20, 0.5);
     for (const q of allKitBushes().filter((b) => b.z === 50)) expect(q.bloom ?? bushLook(q.v).bloom).toBeNull();
+});
+it('a bowl of flowers is plants full of them, as high as said, in its own season alone', () => {
+    const inBowl = () => allKitBushes().filter((b) => Math.hypot(b.x - 100, b.z - 100) < 1);
+    bowl({ ...yard(), month: 1 }, 100, 100, 0);
+    expect(inBowl()).toEqual([]);
+    bowl(yard(), 100, 100, 0);
+    expect(inBowl().length).toBe(3);
+    for (const q of inBowl()) { expect(q.full).toBe(true); expect(q.bloom).toBeTruthy(); expect(q.high).toBeGreaterThan(0.4); expect(q.high).toBeLessThan(0.65); expect(q.y).toBeCloseTo(140.5, 1); }
 });
