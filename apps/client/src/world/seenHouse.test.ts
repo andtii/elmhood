@@ -250,6 +250,9 @@ describe('a house as it was seen', () => {
         expect(Math.max(...roofParts(seen())!.map(reach))).toBeCloseTo(16, 5);
         const left = roofParts(seen({ flat: { side: 'left', w: 6 } }))!;
         expect(Math.min(...left.map((p) => Math.min(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)))))).toBeCloseTo(6, 5);
+        const both = roofParts(seen({ flat: [{ side: 'left', w: 3 }, { side: 'right', w: 4 }] }))!;
+        expect(Math.min(...both.map((p) => Math.min(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)))))).toBeCloseTo(3, 5);
+        expect(Math.max(...both.map(reach))).toBeCloseTo(12, 5);
     });
     it('is open where it was seen open: a carport in the outline, for the eye and the feet, and the drive goes to it', () => {
         const front = [{ at: -2.9, w: 5, h: 2.3, kind: 'open' }] as const, b = seen({ openings: { ...LOOK.openings, front } }), f = buildingFacade(b, { groundAt: () => 9.4 })!;

@@ -55,7 +55,7 @@ export type GenBuilding = {
   roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string; balconies?: readonly SeenBalcony[]; glassRooms?: readonly SeenRoom[];
   /** from the tile's looks.ts: the openings of the walls that were seen (seen-walls.ts), battens on the walls and a board along the
    *  eaves in these colours, and the end of the house that has a flat roof, `w` m of it */
-  openings?: Openings; battens?: string; band?: string; flatEnd?: { side: 'left' | 'right'; w: number };
+  openings?: Openings; battens?: string; band?: string; flatEnd?: FlatEnd | readonly FlatEnd[];
   /** the ground before the front, over the floor (m, mostly below 0), where the floor was laid by it (tile-looks.ts), and how high the plinth shows there */
   foot?: number; plinthSeen?: number;
   /** from the tile's looks.ts: what stands between the house and the street (looks-garden.ts) */
@@ -63,6 +63,9 @@ export type GenBuilding = {
   /** what stands round the garden of a house nobody has looked at (villa-yards.ts) */
   yard?: HomeYard;
 };
+
+/** So many metres of a house, at that end as seen from the street, have a flat roof (looks.ts). */
+export type FlatEnd = { side: 'left' | 'right'; w: number };
 
 /** A shed dormer as it was seen (looks.ts): its middle from the front's left corner as seen from the street, its width (m), its boards' colour. */
 export type SeenDormer = {
