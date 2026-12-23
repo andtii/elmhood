@@ -3,7 +3,7 @@
 // band at the eaves (`battens`, `band`). All in the house's own mesh, a few triangles each. Pure, tested.
 import { Color } from 'three';
 import type { MeshBuilder } from './mesh-builder.ts';
-import { sampleGrid } from '../../protocol/src/gridHeight.ts';
+import { sampleGrid } from '../../protocol/src/pastEdge.ts';
 import { r2 } from '../../protocol/src/num.ts';
 import type { GenBuilding, GenTile } from './types.ts';
 import { inPart, roofParts, type RoofPart } from './wings.ts';

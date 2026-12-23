@@ -11,7 +11,7 @@ import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/gar
 import { frontsOf, outAt, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { cut, hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
-import { packPast, postOf, sampleGrid, type Past } from '../../apps/client/src/world/pastEdge.ts';
+import { packPast, sampleGrid } from '../../packages/protocol/src/pastEdge.ts';
 import { hasFront } from '../../apps/client/src/world/asLoaded.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
@@ -82,8 +82,10 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
     };
     // the houses before which a paving strip of the next tile lies: what each tile can't tell by itself is asked of those round it
     const asked = new Map<string, { strip: string; i: number; p: XZ }[]>(), loaded = new Map<string, Loaded>();
+    // the ground past each tile's edge that is asked for, by its houses as they are laid and by all that is laid out after
+    const posts = new Map(ids.map((id) => [id, new Map<number, number>()]));
     for (const id of ids) {
-        const ask: { strip: string; i: number; p: XZ }[] = [], l = loadedTile(root, id, (strip, i, p) => { ask.push({ strip, i, p }); return undefined; });
+        const ask: { strip: string; i: number; p: XZ }[] = [], l = loadedTile(root, id, (strip, i, p) => { ask.push({ strip, i, p }); return undefined; }, posts.get(id));
         if (l) { loaded.set(id, l); asked.set(id, ask); }
     }
     for (const [id, ask] of asked) {
@@ -95,23 +97,11 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
             if (b) { fronts[strip] = (fronts[strip] ?? '').padEnd(i, '-') + (hasFront(b, { hand: (h) => l.hand.has(h), taken: l.taken }) ? 1 : 0); break; }
         }
         // (most say what the rest of the strip says already)
-        const l = Object.keys(fronts).length ? loadedTile(root, id, frontsOf({ out: [], in: [], fronts }))! : null;
+        const l = Object.keys(fronts).length ? loadedTile(root, id, frontsOf({ out: [], in: [], fronts }), posts.get(id))! : null;
         if (l && JSON.stringify(l.t.areas) !== JSON.stringify(loaded.get(id)!.t.areas)) { of(id).fronts = fronts; changed.set(id, l); }
     }
     for (const [id, l] of changed) loaded.set(id, l);
-    for (const [id, l] of loaded) {
-        // the ground past its edge is read from the next tile's, and what is asked of it is written down
-        const posts = new Map<number, number>(), g = l.t.terrain[0], past: Past = { get(key) {
-            let h = posts.get(key);
-            if (h === undefined) {
-                const [i, j] = postOf(key), x = g.origin[0] + i * g.step, z = g.origin[1] + j * g.step, n = tiles.get(tileId(Math.floor(x / 250), Math.floor(-z / 250)))?.t.terrain[0];
-                if (n) posts.set(key, h = n.heights[Math.round((z - n.origin[1]) / n.step) * n.n + Math.round((x - n.origin[0]) / n.step)]!);
-            }
-            return h;
-        } };
-        const t = { ...l.t, terrain: [{ ...g, past }] as unknown as GenTile['terrain'] };
-        tiles.set(id, { ...l, t, site: siteOf(t, l.streets ? standingIn(l.streets) : []), plots: [], posts, laid: [] });
-    }
+    for (const [id, l] of loaded) tiles.set(id, { ...l, site: siteOf(l.t, l.streets ? standingIn(l.streets) : []), plots: [], posts: posts.get(id)!, laid: [] });
     // the seen gardens that reach over an edge, each tile its part
     for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (of(to).seen ??= []).push(part);
     // first all that leave their tile, and every garden's ground: a way goes through nobody's
@@ -148,7 +138,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
             if (rest) rest[rest.length - 1]!.mail = Math.round(chance(g.id, 'mailcol') * 100) / 100;
         }
     }
-    // the ground past the edges that something stands on: what the houses' doors asked of it, and along the paths and drives
+    // the ground past the edges that something stands on: what the houses and their doors asked of it, and along the paths and drives
     for (const [id, l] of tiles) {
         const on = (x: number, z: number) => { if (!within(l.t, [x, z])) sampleGrid(l.t.terrain[0], x, z); };
         const along = (a: XZ, b: XZ, r: number) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2) + 1; for (let k = 0; k <= n; k++) for (const u of [-r, 0, r]) for (const v of [-r, 0, r]) on(a[0] + ((b[0] - a[0]) * k) / n + u, a[1] + ((b[1] - a[1]) * k) / n + v); };

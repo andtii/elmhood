@@ -1,11 +1,11 @@
 // The ground past a tile's edge, where something of the tile reaches over it: a house on the edge has its steps, its path and its
 // mailbox on ground that is its neighbour's. A tile's own samples end at its edge, so the few beyond it that are asked for are listed
 // as the client is built (tools/scripts/edgeWays.ts) and come with the tile. Pure; the tile worker uses it too.
-import { onSplit, sampleGrid as inTile } from '../../../../packages/protocol/src/gridHeight.ts';
+import { onSplit, sampleGrid as inTile } from './gridHeight.ts';
 
 type Grid = { step: number; n: number; origin: readonly [number, number]; heights: ArrayLike<number> };
 /** Heights of samples outside the grid, by `postKey`. */
-export type Past = { get(key: number): number | undefined };
+export type Past = { get(key: number): number | undefined; /** the same, but not written down as asked for (the tools' alone: loadedTiles.ts) */ peek?(key: number): number | undefined };
 
 /** Sample (i, j) of a grid, counted on past its edges. */
 export const postKey = (i: number, j: number) => (i + 512) * 2048 + j + 512;

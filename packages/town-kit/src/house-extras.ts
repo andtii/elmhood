@@ -1,7 +1,7 @@
 // What a line in looks.ts says stands on or by a house besides its walls, roof and door (tile-looks.ts): roof windows, a balcony
 // at the upper floor, a carport at the house's end or in a wing. All in the house's own mesh; `solid` gets what one bumps into.
 import { Color } from 'three';
-import type { MeshBuilder } from './mesh-builder.ts';
+import type { MeshBuilder, V3 } from './mesh-builder.ts';
 import type { CarportWall, GenBuilding, SeenDormer, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
@@ -173,7 +173,7 @@ const PORT = { w: 3.1, d: 5.6 };
 
 /** Where the carport at the house's end stands, as seen from the street: a frame with a from the house's wall outwards and o towards
  *  the street from its back; undefined where there is no room or the ground is too far under the floor. */
-export function carportAt(b: GenBuilding, front: Front, site: HouseSite = {}): { f: LocalFrame; w: number; d: number; ground: number; /** its middle, world x and z */ mid: XZ } | undefined {
+export function carportAt(b: GenBuilding, front: Front, site: HouseSite = {}): { f: LocalFrame; w: number; d: number; ground: number; /** its floor at the back by the house, at the back's other end, and the same two in front */ floor: readonly [number, number, number, number]; /** its middle, world x and z */ mid: XZ } | undefined {
   if (b.carport !== 'left' && b.carport !== 'right') return undefined;
   const s = b.carport === 'right' ? 1 : -1, rx = front.nz * s, rz = -front.nx * s;
   // the end wall: of those facing that way the one farthest out, long enough for a car
@@ -187,7 +187,10 @@ export function carportAt(b: GenBuilding, front: Front, site: HouseSite = {}): {
     if (site.taken && spots.some(([x, z]) => site.taken!(x, z))) continue;
     const hs = spots.filter((_, i) => i % 4 < 3).map(([x, z]) => site.groundAt?.(x, z) ?? b.base), ground = Math.max(...hs) - b.base;
     if (ground < -1.2 || ground > 0.5 || ground - (Math.min(...hs) - b.base) > 1.2) continue;
-    return { f: new LocalFrame(x0, z0, Math.atan2(rz, rx), b.base), w, d, ground, mid: [x0 + (rx * w + front.nx * d) / 2, z0 + (rz * w + front.nz * d) / 2] };
+    // the floor lies on the ground as it goes, flat between its corners, as high as it takes for no grass to stand up through it
+    const h9 = hs.map((h) => h - b.base), corner = [h9[0]!, h9[6]!, h9[2]!, h9[8]!] as const, on = (i: number) => { const u = [0, 0.5, 1][Math.floor(i / 3)]!, v = [0, 0.5, 1][i % 3]!; return (corner[0] * (1 - u) + corner[1] * u) * (1 - v) + (corner[2] * (1 - u) + corner[3] * u) * v; };
+    const up = Math.max(...h9.map((h, i) => h - on(i))) + 0.03, floor = [corner[0] + up, corner[1] + up, corner[2] + up, corner[3] + up] as const;
+    return { f: new LocalFrame(x0, z0, Math.atan2(rz, rx), b.base), w, d, ground, floor, mid: [x0 + (rx * w + front.nx * d) / 2, z0 + (rz * w + front.nz * d) / 2] };
   }
   return undefined;
 }
@@ -199,7 +202,7 @@ export const carportWall = (w: CarportWall) => (typeof w === 'string' ? { side: 
 export function addCarport(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, front: Front, site: HouseSite) {
   const c = carportAt(b, front, site);
   if (!c) return;
-  const { f, w, d, ground } = c, y1 = Math.min(ground + 2.5, b.height - 0.38), y0 = y1 - 0.2;
+  const { f, w, d, ground, floor } = c, y1 = Math.min(ground + 2.5, b.height - 0.38), y0 = y1 - 0.2;
   if (y0 - ground < 1.9) return;
   // (o runs along the frame's v or against it, by which end the carport is at)
   const sg = f.N(0, 1, 0)[0] * front.nx + f.N(0, 1, 0)[2] * front.nz > 0 ? 1 : -1;
@@ -207,11 +210,13 @@ export function addCarport(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, l
   for (const t of new Set([m, solid])) {
     box(t, 0, w + 0.15, -0.1, d + 0.15, y0, y1, look.trim, FELT);
     for (const o of [0.06, d / 2, d - 0.06]) box(t, w - 0.1, w, o - 0.05, o + 0.05, ground - 1.4, y0, look.trim);
-    box(t, 0, w, 0, d, ground - 1.4, ground + 0.03, PAVING);
+    const ring = [[0, 0, floor[0]], [w, 0, floor[1]], [w, sg * d, floor[3]], [0, sg * d, floor[2]]] as const, foot = Math.min(...floor) - 1.4;
+    t.quad(...(ring.map(([a, o, y]) => f.P(a, o, y)) as [V3, V3, V3, V3]), PAVING, [0, 1, 0]);
+    for (const [i, na, no] of [[0, 0, -sg], [1, 1, 0], [2, 0, sg]] as const) { const [a, o, y] = ring[i]!, [a1, o1, y1] = ring[i + 1]!; t.quad(f.P(a, o, foot), f.P(a1, o1, foot), f.P(a1, o1, y1), f.P(a, o, y), PAVING, f.N(na, no, 0)); }
     // (boards on the side away from the house, and at the back)
     for (const { side: s, h } of (b.carportWalls ?? []).map(carportWall)) if (s === b.carport || s === 'back') {
       const e = s === 'back' ? Wall.between(t, f, 0, 0, w, 0, 0, -sg) : Wall.between(t, f, w - 0.02, 0, w - 0.02, sg * d, 1, 0);
-      boardWall(e, 0, e.len, ground - 0.3, Math.min(y0, ground + h), b.walls === 'wood' ? look.wall : look.trim, chance(b.id, 'cw'));
+      boardWall(e, 0, e.len, Math.min(...floor) - 0.3, Math.min(y0, ground + h), b.walls === 'wood' ? look.wall : look.trim, chance(b.id, 'cw'));
     }
   }
 }

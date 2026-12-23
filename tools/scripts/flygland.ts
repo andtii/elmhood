@@ -15,7 +15,7 @@ import { blockWaterOf, type Levels } from '../../apps/client/src/world/water/lak
 import { H_STEP, LAND, toSteps, WAY, writeLand, type LandHead, type LandHouse, type LandThings, type LandWay } from '../../apps/client/src/flyg/landFile.ts';
 import { Raster, draw, type MapTile } from './mapimage.ts';
 import { decodePalettePng } from './regionmap.ts';
-import { knownOf } from './loadedTiles.ts';
+import { knownOf, withGround } from './loadedTiles.ts';
 
 const BLOCK = 5000, STEP = 50, MPP = 10, TILE = 250, T_N = 26, T_PX = 100, FLOOR = 60;
 const PATHS = new Set(['path', 'footway', 'steps', 'track', 'bridleway', 'cycleway', 'pedestrian']);
@@ -70,7 +70,7 @@ export function landBytes(root: string): Uint8Array {
         for (const q of t.roads) if (!(q as { tunnel?: boolean }).tunnel && q.pts.length > 1) things.ways.push(way(wayOf(q.kind), q.width, q.pts as [number, number][]));
         for (const q of t.rails) if (q.pts.length > 1) things.ways.push(way(WAY.rail, 1.6, q.pts as [number, number][]));
         for (const [x, z, sc, hint] of t.trees as [number, number, number, string][]) if (!hint?.startsWith('f')) things.trees.push(Math.round(x * 10), Math.round(z * 10), Math.round(sc * 100));
-        for (const b of buildingsAsLoaded(t, knownOf(root, t))) { const c = coloursOf(b); add(b, c.wall.getHex(), c.roof.getHex()); }
+        for (const b of buildingsAsLoaded(withGround(root, t), knownOf(root, t))) { const c = coloursOf(b); add(b, c.wall.getHex(), c.roof.getHex()); }
     });
     // between the towns
     const farAt = (x: number, z: number) => { const u = Math.min(w - 1.001, Math.max(0, (x - minX) / STEP)), v = Math.min(h - 1.001, Math.max(0, (z - minZ) / STEP)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = j * w + i; return (H[q]! * (1 - a) + H[q + 1]! * a) * (1 - b) + (H[q + w]! * (1 - a) + H[q + w + 1]! * a) * b; };

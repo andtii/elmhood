@@ -5,7 +5,8 @@ import { resolve } from 'node:path';
 import { inRing, stripLines, tileId } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { edgeWays } from '../../../../../tools/scripts/edgeWays.ts';
-import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
+import { genOf, knownOf, loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
+import { asLoaded } from '../asLoaded.ts';
 import { SurfaceBuilder } from '../ground/builder.ts';
 import { ribbon } from '../ground/roads.ts';
 import { siteOf } from '../site.ts';
@@ -19,6 +20,7 @@ const ROOT = resolve(process.cwd(), '../..');
 const grids = new Map<string, GenTile['terrain'][0] | null>();
 const grid = (id: string) => { if (!grids.has(id)) { const f = `${ROOT}/town/tiles/${id}/tile.gen.json`; grids.set(id, existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as GenTile).terrain[0]! : null); } return grids.get(id)!; };
 
+const idAt = ([x, z]: readonly [number, number]) => tileId(Math.floor(x / 250), Math.floor(-z / 250));
 const ways = edgeWays(ROOT);
 /** Every tile with something in that list, its gardens laid out with it. */
 const plans = new Map(Object.keys(ways).map((id) => {
@@ -38,6 +40,28 @@ describe('ways over the tiles\' edges', () => {
         }
         expect(bad).toEqual([]);
         expect(Math.min(homes, others)).toBeGreaterThan(50);
+    });
+
+    it('a seen house on an edge is laid by the ground before its front, the next tile\'s too, and the page has all of that ground', () => {
+        const bad: string[] = [], r = (v: number) => Math.round(v * 100) / 100;
+        let over = 0;
+        for (const [id, w] of Object.entries(ways)) {
+            const { t, streets } = loadedTile(ROOT, id, frontsOf(w))!, gen = genOf(ROOT, id)!, known = knownOf(ROOT, gen);
+            // as the page loads it: with the samples it was sent, not the next tile's own
+            const page = asLoaded(withPast(gen, w), known.town, { ...known, streets, fronts: frontsOf(w) }).buildings;
+            t.buildings.forEach((b, i) => {
+                const p = page[i]!;
+                if (p.id !== b.id || Math.abs(p.base - b.base) > 0.03 || Math.abs((p.foot ?? 0) - (b.foot ?? 0)) > 0.03 || Math.abs((p.ground ?? 0) - (b.ground ?? 0)) > 0.03) bad.push(`${id} ${b.id}: base ${p.base} on the page, ${b.base} by the ground`);
+                if (b.foot === undefined || b.front === undefined || !b.openings || b.row) return;   // (a row's homes share the floor of its whole outline)
+                const a = (b.front * Math.PI) / 180, x = Math.sin(a), z = -Math.cos(a), far = (q: readonly number[]) => q[0]! * x + q[1]! * z, most = Math.max(...b.footprint.map(far)), at = b.footprint.filter((q) => far(q) > most - 1).map((q) => [q[0] + x, q[1] + z] as const);
+                if (at.every((q) => idAt(q) === id) || !at.every((q) => grid(idAt(q)))) return;
+                over++;
+                const ground = at.reduce((q, c) => q + sampleGrid(grid(idAt(c))!, c[0], c[1]), 0) / at.length;
+                if (Math.abs(b.base + b.foot - ground) > 0.05) bad.push(`${id} ${b.id}: its front is laid on ${r(b.base + b.foot)}, the ground there is at ${r(ground)}`);
+            });
+        }
+        expect(bad).toEqual([]);
+        expect(over).toBeGreaterThan(3);
     });
 
     it('a seen garden that reaches over an edge is there on both sides of it, each part in its own tile', () => {

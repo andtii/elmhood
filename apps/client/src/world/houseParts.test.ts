@@ -173,6 +173,15 @@ describe('what a line in looks.ts puts on a house', () => {
             expect(beside.filter((q) => q.y > 10 && q.y < 12).length).toBe(0);
         }
     });
+    it('a carport\'s floor lies on the ground, also where it falls: no edge to drive up over, no grass through it', () => {
+        // (0.9 m down over its depth to the street, a hump in the middle)
+        for (const hump of [0, 0.2]) {
+            const groundAt = (_: number, z: number) => 9.9 - (0.9 * (z - 3.4)) / 5.6 + (Math.abs(z - 6.2) < 1 ? hump : 0), c = carportAt(seen({ carport: 'right' }), { nx: 0, nz: 1 }, { groundAt })!, base = c.f.base ?? 10;
+            const [b0, b1, f0, f1] = c.floor, over = [[b0, 3.4], [b1, 3.4], [f0, 9], [f1, 9]].map(([y, z]) => y! + base - groundAt(0, z!));
+            for (const o of over) { expect(o).toBeGreaterThan(0); expect(o).toBeLessThan(0.1 + hump); }
+            expect((b0 + f0) / 2 + base).toBeGreaterThan(groundAt(0, 6.2));
+        }
+    });
     it('walls of boards on the sides of a carport where they were seen, solid', () => {
         const own = (l: Partial<TileLook>) => { const d = draw(seen({ walls: 'wood', wall: '#00ff00', gable: '#ffffff', carport: 'right', ...l })); return [d.m, d.solid].map((q) => green(q).filter((p) => p.x > 16.1)); };
         expect(own({}).map((q) => q.length)).toEqual([0, 0]);

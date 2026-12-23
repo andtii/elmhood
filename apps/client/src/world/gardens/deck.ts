@@ -4,7 +4,7 @@ import type { Deck, XZ } from '@elmhood/town-kit';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { obox, paint } from '../nature/barrierGeo.ts';
 import { hex, type Geo } from '../nature/geo.ts';
-import { sampleGrid } from '../pastEdge.ts';
+import { sampleGrid } from '../../../../../packages/protocol/src/pastEdge.ts';
 import type { Site } from '../site.ts';
 import type { Front } from './seen.ts';
 
