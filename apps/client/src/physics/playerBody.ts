@@ -147,8 +147,10 @@ export class PlayerBody {
         const p0 = col.translation();
         centre.set(p0.x, p0.y, p0.z);
         if (this.riding && !this.riding.teleported) {
-            carryPoint(this.riding, centre, moved);
-            centre.copy(moved);
+            // The capsule stays vertical. Carry its feet, since rotating its
+            // centre with a pitching deck makes the feet skate across it.
+            carryPoint(this.riding, this.feet.set(centre.x, centre.y - FOOT, centre.z), moved);
+            centre.set(moved.x, moved.y + FOOT, moved.z);
             col.setTranslation(centre);
             this.turned = yawDelta(this.riding);
         }
