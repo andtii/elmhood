@@ -627,11 +627,38 @@ export type BuildingMaterialOptions = MeshStandardMaterialParameters & {
   reflect?: number;
 };
 
+// FOR TIMING ONLY, never for main: ?houses=main (as it is live), nothing (derivatives out of the branches), and on top of that:
+// loop (a window and the door over it drawn by one call in a loop, the pots' loop as long as there are pots): the same picture, and
+// what a part costs, each left out: nodoor, nobricks, nopanels, noroof, noplinth, nostyle, nopaint (no colours chosen), nowindow, nolife
+import * as live from './zz-old.ts';
+const TRIAL = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('houses') ?? '';
+const swap = (s: string, a: string, b: string) => { if (s.split(a).length !== 2) throw new Error(`${s.split(a).length - 1} x ${a}`); return s.replace(a, () => b); };
+const cutBody = (src: string, head: string, body: string) => { const i = src.indexOf(head); if (i < 0) throw new Error(head); const o = src.indexOf('{', i + head.length - 1); let d = 0, k = o; do { if (src[k] === '{') d++; if (src[k] === '}') d--; k++; } while (d); return src.slice(0, o) + `{ ${body} }` + src.slice(k); };
+function trial(s: string): string {
+  if (TRIAL === 'loop') {
+    s = swap(s, 'if (wDraw) fWindow(wAt, wHole, wArch, wFrame, wCasing, wFrameCol, wCasingCol, wMull, px, wRnd, col, fGlass);\n    if (wDoor) {', 'int wTimes = wDoor ? 2 : wDraw ? 1 : 0;\n    for (int i = 0; i < wTimes; i++) {\n    if (i > 0) {');
+    s = swap(s, 'fWindow(wAt, wDoorHole, 0.0, 0.08, 0.0, vec3(0.04), vec3(0.0), 1.0, px, 0.2, col, fGlass);\n    }', 'wHole = wDoorHole; wArch = 0.0; wFrame = 0.08; wCasing = 0.0; wFrameCol = vec3(0.04); wCasingCol = vec3(0.0); wMull = 1.0; wRnd = 0.2;\n    }\n    fWindow(wAt, wHole, wArch, wFrame, wCasing, wFrameCol, wCasingCol, wMull, px, wRnd, col, fGlass);\n    }');
+    s = swap(s, 'if (near > 0.0 && hw > 0.3 && t < 0.4) { // pot plants', 'int pots = near > 0.0 && hw > 0.3 && t < 0.4 ? 3 : 0;\n  if (pots > 0) {');
+    return swap(s, 'for (int i = 0; i < 3; i++) {\n      float r = fH1', 'for (int i = 0; i < pots; i++) {\n      float r = fH1');
+  }
+  if (TRIAL === 'nodoor') return cutBody(s, 'else if (doorBay && lvl < 0.5) {', '');
+  if (TRIAL === 'nobricks') return cutBody(s, 'vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed, float pale) {', 'return wall;');
+  if (TRIAL === 'nopanels') return cutBody(s, 'vec3 fPanels(vec3 wall, float u, float v, float pw, float ph, vec2 fw, float seed) {', 'return wall;');
+  if (TRIAL === 'noroof') return cutBody(cutBody(s, 'else if (fStyle == 11.0 || fStyle == 12.0) {', ''), 'else if (fStyle > 16.5) {', '');
+  if (TRIAL === 'noplinth') return cutBody(s, 'if (v < plinth) {', '');
+  if (TRIAL === 'nostyle') return swap(s, 'if (fStyle == 1.0) { // house', 'if (true) {');
+  if (TRIAL === 'nopaint') return cutBody(cutBody(cutBody(s, 'vec3 fTrimSeen(', 'return vec3(0.5);'), 'vec3 fDoorSeen(', 'return vec3(0.5);'), 'vec3 fDoorPaint(', 'return vec3(0.5);');
+  if (TRIAL === 'nowindow') return cutBody(s, 'void fWindow(', '');
+  if (TRIAL === 'nolife') return cutBody(s, 'vec2 fLife(', 'return vec2(0.0);');
+  return s;
+}
+
 /**
  * The material for MeshBuilder geometry built with facades (addBuilding). Uniforms are on
  * `material.userData.uniforms` (uSkyZenith, uSkyHorizon, uSkyGround, uReflect) for day/night tweaks.
  */
 export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): MeshStandardMaterial {
+  if (TRIAL === 'main') { const m = live.createBuildingMaterial(opts); Object.assign(m.userData.uniforms, buildingUniforms); return m; }
   const { skyZenith, skyHorizon, skyGround = '#3f463c', reflect = 0.9, ...params } = opts;
   // shadowSide BackSide: buildings are closed volumes, so casting from back faces keeps lit walls
   // free of shadow acne (which otherwise sparkles in the glossy window glass).
@@ -656,7 +683,8 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-23';
+  mat.customProgramCacheKey = () => `elmhood-building-facade-23${TRIAL}`;
+  if (TRIAL) { const was = mat.onBeforeCompile; mat.onBeforeCompile = (sh, r) => { was.call(mat, sh, r); sh.fragmentShader = trial(sh.fragmentShader); }; }
   drawnMeanwhile(mat, plainFacade(buildingUniforms));
   return mat;
 }
