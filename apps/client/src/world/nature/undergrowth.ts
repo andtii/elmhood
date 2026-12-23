@@ -4,7 +4,7 @@
 // (svamp/patches.ts), which stand nearer the trunks, are seen.
 import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { LITE, LITEST } from '../../device.ts';
+import { LITE } from '../../device.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { asSeen, inView, mayBeInView } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
@@ -113,8 +113,7 @@ function pebble() {
     return g.geometry();
 }
 
-const blades = LITEST ? 4 : LITE ? 7 : 13;
-const BANK_REACH = LITEST ? 16 : 25;
+const blades = LITE ? 7 : 13;
 let made: Record<Growth['kind'] | 'stalks' | 'yellow' | 'brown' | 'bare' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
@@ -126,7 +125,7 @@ export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x:
     const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { pebble: models.pebble, berries: leaves < 0.35 ? models.stalks : models.berries, young: models.young, stump: models.stump, log: models.log, rough: leaves < 0.35 ? models.bare : autumn > 0.7 ? models.brown : autumn > 0.15 ? models.yellow : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
     const kinds = (['berries', 'rough', 'sedge', 'young', 'stump', 'log', 'pebble'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
-        return own.length ? [{ own, reach: kind === 'pebble' || kind === 'sedge' ? BANK_REACH : REACH, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
+        return own.length ? [{ own, reach: kind === 'pebble' || kind === 'sedge' ? 25 : REACH, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
     });
     /** Has those in view drawn. */
     const fill = () => {
