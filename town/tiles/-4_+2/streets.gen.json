@@ -11,7 +11,7 @@
   ],
   "things": [],
   "bays": [
-    {"id":"garage:w1420055491","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-785.46,-505.94,-0.265]]}
+    {"id":"garage:w1420055491","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-785.41,-506.96,-0.265]]}
   ],
   "aprons": [],
   "dips": []
