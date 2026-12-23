@@ -7,7 +7,7 @@ import { speciesModels } from './species.ts';
 const box = (...all: BufferGeometry[]) => { const b = all.map((g) => { g.computeBoundingBox(); return g.boundingBox!; }); return { wide: Math.max(...b.map((q) => Math.max(q.max.x, -q.min.x, q.max.z, -q.min.z))), top: Math.max(...b.map((q) => q.max.y)), low: Math.min(...b.map((q) => q.min.y)) }; };
 const count = (g: BufferGeometry) => g.index!.count / 3;
 
-describe.each(['linden', 'birch'] as const)('a bare %s', (kind) => {
+describe.each(['linden', 'maple', 'birch'] as const)('a bare %s', (kind) => {
     const bare = bareModel(kind)!, leafy = speciesModels()[kind];
     it('is as high and as wide as in leaf, near and a little way off', () => {
         const a = box(leafy.crown);
