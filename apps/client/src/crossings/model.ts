@@ -126,8 +126,10 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
     // in pieces, so that they follow the road's fall
     for (const { a, b, nx, nz } of stops) for (let i = 0; i < 4; i++) {
         const on = (f: number, out: number): V3 | null => { const x = a[0] + (b[0] - a[0]) * f + nx * out, z = a[1] + (b[1] - a[1]) * f + nz * out, y = paved(x, z); return y === null ? null : [x, y + SLAB_LIFT, z]; };
-        const q = [on(i / 4, 0), on((i + 1) / 4, 0), on((i + 1) / 4, STOP_W), on(i / 4, STOP_W)].filter((p): p is V3 => !!p), up = (q[1]?.[2]! - q[0]?.[2]!) * (q[2]?.[0]! - q[0]?.[0]!) - (q[1]?.[0]! - q[0]?.[0]!) * (q[2]?.[2]! - q[0]?.[2]!);
-        if (q.length === 4) g.fan(up > 0 ? q : q.reverse(), [0, 1, 0], LINE);
+        const [p, r, o, e] = [on(i / 4, 0), on((i + 1) / 4, 0), on((i + 1) / 4, STOP_W), on(i / 4, STOP_W)];
+        if (!p || !r || !o || !e) continue;
+        const up = (r[2] - p[2]) * (o[0] - p[0]) - (r[0] - p[0]) * (o[2] - p[2]);
+        g.fan(up > 0 ? [p, r, o, e] : [e, o, r, p], [0, 1, 0], LINE);
     }
     return g.geometry();
 }

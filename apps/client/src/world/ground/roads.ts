@@ -659,6 +659,8 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
             const period = ln.dash ? ln.dash + ln.gap : total;
             for (let s0 = ln.dash ? ln.gap / 2 : 0; s0 < total; s0 += period) {
                 const s1 = Math.min(total, s0 + (ln.dash || total));
+                // (no dash that a level crossing's slabs cover a part of)
+                if (ln.dash && t.rails.some((r) => [0, 0.25, 0.5, 0.75, 1].some((f) => lineDist(r.pts, ...at(s0 + (s1 - s0) * f)) < 1.6))) continue;
                 // sample the dash; keep only runs outside junctions / crossings
                 const n = Math.max(1, Math.ceil((s1 - s0) / 0.5));
                 let run: XZ[] = [];

@@ -11,6 +11,8 @@ export const ARM_UP = (84 * Math.PI) / 180;
 const MEET = 0.12;
 /** The stop line lies this far outside the barrier (m). */
 const STOP = 1;
+/** ... and ends this far from the road's edge, before the line along it and the gutter (m). */
+const GUTTER = 0.65;
 /** The gantries stand this far outside the line (m). */
 const GANTRY_OFF = 3;
 
@@ -33,7 +35,7 @@ export function layoutOf(c: Crossing): Layout {
     out.cabinet = { x: cx, z: cz, nx: -dz, nz: dx };
     for (const s of [1, -1]) {
         const line = s * c.line, n = { nx: dx * s, nz: dz * s };
-        out.stops.push({ a: at(line + s * STOP, -s * 0.15), b: at(line + s * STOP, -s * (c.half - 0.3)), ...n });
+        out.stops.push({ a: at(line + s * STOP, -s * 0.15), b: at(line + s * STOP, -s * (c.half - GUTTER)), ...n });
         // whoever comes from this side drives against (dx, dz)·s: their right is side -s
         for (const right of [true, false]) {
             const side = (right ? -s : s) * (c.half + OFF), [x, z] = at(line, side);
