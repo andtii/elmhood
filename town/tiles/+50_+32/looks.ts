@@ -4,6 +4,7 @@ import type { HouseLooks } from '@elmhood/town-kit';
 // corrected from Street View (refs.md says which lines are seen). No type: that would change a
 // height the data doesn't give.
 export const looks: HouseLooks = {
+    'lm126131_-81180': { wall: '#efede5', roof: '#3b3e40', walls: 'render', plain: true },   // seen (photo): the way down to a cellar by the church's sacristy, a white gable under dark sheet metal
     'lm126929_-81291': { wall: '#dcbf77', roof: '#8c5a46', walls: 'wood' },   // guessed: detached, 111 m²; not yet seen
     'lm126968_-82061': { wall: '#84291c', roof: '#3c3d3f', walls: 'wood' },   // guessed: detached, 144 m²; not yet seen
     'lm127077_-80055': { wall: '#84291c', roof: '#3c3d3f', walls: 'wood' },   // guessed: detached, 124 m²; not yet seen
