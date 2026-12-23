@@ -5,6 +5,7 @@
 // Only what is in the hole and the shot decides: no chance, no time of the page's own.
 import type { Clock, Deck, Hole, Mover, P2, P3, Post, Ride, Throw, When, Zone } from './course.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
+import { segDist } from '../../../../packages/protocol/src/segment.ts';
 
 /** The ball's radius, the cup's, and how fast the putter can send it (m/s). */
 export const BALL_R = 0.035, CUP_R = 0.07, V_MAX = 6.5, V_MIN = 0.25;
@@ -104,6 +105,26 @@ function along(line: P2[], x: number, y: number, out: { d: number; k: number; l:
     }
     out.d = best; out.k = len > 0 ? at / len : 0; out.l = len;
 }
+/**
+ * How far along an open line (0..1) a floor beside it is: by the cross sections of a lane laid along it, mitred at its bends, each as far on over all its
+ * width. (By the nearest place, as `along` has it, it jumps on the inside of a bend: a step in the floor.)
+ */
+function acrossLane(line: P2[], x: number, y: number): number {
+    const n = line.length - 1, way = (j: number): P2 => { const a = line[j]!, b = line[j + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+    let best = Infinity, i = 0;
+    for (let j = 0; j < n; j++) { const d = segDist(x, y, line[j]!, line[j + 1]!); if (d < best) { best = d; i = j; } }
+    /** how far past the cross section at point j it is, measured along `leg`: the section halves the bend there */
+    const past = (j: number, leg: number) => {
+        const [dx, dy] = way(leg), [ax, ay] = way(Math.max(0, j - 1)), [bx, by] = way(Math.min(n - 1, j)), nx = ax + bx, ny = ay + by;
+        return ((x - line[j]![0]) * nx + (y - line[j]![1]) * ny) / Math.max(1e-6, dx * nx + dy * ny);
+    };
+    // (outside a bend its corner is the nearest of both its legs: the one on this side of the cross section)
+    if (i + 1 < n && past(i + 1, i) > 0) i++; else if (i > 0 && past(i, i) < 0) i--;
+    const p = Math.max(0, past(i, i)), q = Math.max(0, -past(i + 1, i));
+    let before = 0, all = 0;
+    for (let j = 0; j < n; j++) { const l = Math.hypot(line[j + 1]![0] - line[j]![0], line[j + 1]![1] - line[j]![1]); if (j < i) before += l; else if (j === i) before += l * (p + q > 0 ? p / (p + q) : 0); all += l; }
+    return all > 0 ? before / all : 0;
+}
 const near = { d: 0, k: 0, l: 0 };
 /** How far (x, y) is on the way from the line across `a` to the one across `b`: 0 at the first, 1 at the second. */
 function across(a: P2, b: P2, x: number, y: number) { const dx = b[0] - a[0], dy = b[1] - a[1]; return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); }
@@ -126,7 +147,7 @@ function shapeOf(zones: readonly Zone[], x: number, y: number): number {
         } else if (z.k === 'funnel') {
             const q = Math.hypot(x - z.c[0], y - z.c[1]) / z.c[2];
             if (q < 1) s -= z.h * (1 - q) * (1 - q);
-        } else if (z.k === 'climb') { along(z.line, x, y, near); s += z.rise * near.k; }
+        } else if (z.k === 'climb') s += z.rise * acrossLane(z.line, x, y);
         else if (z.k === 'trough') { along(z.line, x, y, near); const q = near.d / z.r; s += z.h * q * q * grown(z.ends ? clamp((Math.min(near.k, 1 - near.k) * near.l) / z.ends, 0, 1) : 1); }
     }
     return s;
