@@ -55,6 +55,8 @@ const BUDGET = LITEST ? { figures: 16, near: 60, view: 160 } : LITE ? { figures:
 const SPARE = 12;
 /** Beyond this a figure's animation runs every other frame (m). */
 const DETAIL = 35;
+/** Half as long as a dog or a pram is from its fore feet to its hind ones (m). */
+const HALF = 0.26;
 /** Within this a figure throws a shadow (m). */
 const SHADOW = LITE ? 22 : 40;
 /** Furthest a person steps aside (m), and from how far ahead (m). */
@@ -411,9 +413,19 @@ export const Townsfolk = component((ctx) => {
                 if (e.figure.with?.post) e.figure.with.post.at = e.gives;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
                 const under = e.figure.with?.under;
+                // on a slope what they have along stands on its own ground, not on the walker's (a bicycle has its own: bikes/pose.ts)
+                const own = under ?? e.figure.with?.by;
+                let up = 0, lean = 0;
+                if (own && !e.k.w.bike && e.d < DETAIL) {
+                    const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y), h = (z: number) => heightAt(e.x + own.x * c + z * s, e.z + z * c - own.x * s), here = heightAt(e.x, e.z), fore = h(own.z - HALF), hind = h(own.z + HALF);
+                    if (here !== null && fore !== null && hind !== null) { up = Math.max(-0.4, Math.min(0.4, (fore + hind) / 2 - here)); lean = Math.max(-0.5, Math.min(0.5, Math.atan2(fore - hind, 2 * HALF))); }
+                    const { group, dog } = e.figure.with!;
+                    group.rotation.x = dog || !under ? 0 : lean;
+                    group.position.y = up + own.z * Math.sin(group.rotation.x);
+                }
                 if (under && e.d < SMALL_FAR) {
                     g.updateWorldMatrix(true, false);
-                    contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
+                    contacts.push(m.makeTranslation(under.x, up, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
                 }
                 const dog = e.figure.with?.dog;
                 // (two out with their dogs pass each other: the dogs greet)
@@ -422,22 +434,22 @@ export const Townsfolk = component((ctx) => {
                     meets(dog, wrapAngle(Math.atan2(e.x - q.x, e.z - q.z) - g.rotation.y));
                     break;
                 }
-                if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
-                const f = e.figure, up = brolly && !hello && !rare;
-                if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
-                if (f.umbrella) f.umbrella.visible = up;
-                if (up && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
+                if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, up, under.z, lean, e.d, dt); }
+                const f = e.figure, shelters = brolly && !hello && !rare;
+                if (shelters && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
+                if (f.umbrella) f.umbrella.visible = shelters;
+                if (shelters && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
                 // (no cup in the hand that holds the umbrella or waves)
                 const { holds } = e.k.w;
-                if (e.does === 'phone' && f.mesh && !up && !hello && !rare && e.d < SEEN) {
+                if (e.does === 'phone' && f.mesh && !shelters && !hello && !rare && e.d < SEEN) {
                     const child = e.k.w.p.role === 'child', { bones } = f.mesh.skeleton;
                     if (step) carried.hold('phone', bones, 0, 0, child ? 0.8 : 1);
                     carried.push('phone', bones, 0, 0, child);
                 }
-                if (holds && f.mesh && !rare && size > 0.9 && e.d < SEEN && !(holds === 'cup' && (up || hello))) {
+                if (holds && f.mesh && !rare && size > 0.9 && e.d < SEEN && !(holds === 'cup' && (shelters || hello))) {
                     const child = e.k.w.p.role === 'child', { bones } = f.mesh.skeleton;
                     if (step) carried.hold(holds, bones, now / 1000, e.k.w.p.id);
-                    carried.push(holds, bones, now / 1000, e.k.w.p.id, child, holds === 'bag' && !up && !hello && e.does !== 'phone' && lookOf(e.k.w.p.look).accessories.includes('bag'));
+                    carried.push(holds, bones, now / 1000, e.k.w.p.id, child, holds === 'bag' && !shelters && !hello && e.does !== 'phone' && lookOf(e.k.w.p.look).accessories.includes('bag'));
                 }
             } else {
                 const grown = e.k.w.p.role === 'child' ? 0.7 : 1, tall = grown * size;
