@@ -82,21 +82,44 @@ bool lump( vec3 p, vec3 d, vec3 c, vec3 r, inout float near ) {
     near = t;
     return true;
 }
-// Through a car's window at p: the seats, the driver if it is driven, and out on the other side.
+// Is a cushion at c, r wide either way and rounded at its corners, before anything else on the way from p along d? With apart there are two of
+// it, so far to each side of c. How light it is there: its top most, its sides least.
+float cushion( vec3 p, vec3 d, vec3 c, vec3 r, float apart, float corner, inout float near ) {
+    vec3 o = p - c, w = ( r + vec3( apart, 0.0, 0.0 ) ) * sign( d ), a = ( -w - o ) / d, b = ( w - o ) / d;
+    float t = max( max( a.x, a.y ), a.z );
+    if ( t < 0.0 || t > near || t > min( min( b.x, b.y ), b.z ) ) return 0.0;
+    vec2 q = abs( o.xy + d.xy * t );
+    q = max( vec2( abs( q.x - apart ), q.y ) - r.xy + corner, 0.0 );
+    if ( dot( q, q ) > corner * corner * 1.02 ) return 0.0;
+    near = t;
+    return t == a.y ? 1.35 : t == a.z ? 1.0 : 0.6;
+}
+// Through a car's window at p: the seats, the dashboard and the wheel, the driver if it is driven, and out on the other side.
 vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
-    float near = 9.0, z = vPane.x, y = vPane.y, x = vPane.z;
-    vec3 col = p.y + d.y * 1.5 > y - 0.34 ? sky * 0.2 : vec3( 0.02 ), cloth = vec3( 0.05, 0.052, 0.055 );
-    for ( float s = -1.0; s < 1.5; s += 2.0 ) {
-        if ( s > 0.0 && x > 0.5 ) break;   // (a bus: only the driver's)
-        if ( lump( p, d, vec3( s * x, y - 0.02, z + 0.17 ), vec3( 0.14, 0.1, 0.06 ), near ) ) col = cloth;
-        if ( lump( p, d, vec3( s * x, y - 0.42, z + 0.16 ), vec3( 0.25, 0.36, 0.12 ), near ) ) col = cloth;
+    float near = 9.0, z = vPane.x, y = vPane.y, x = vPane.z, lies = y - 0.4, k;
+    vec3 col = p.y + d.y * 1.5 > y - 0.34 ? sky * 0.2 : vec3( 0.02 ), cloth = vec3( 0.036, 0.038, 0.041 );
+    // (the backs lean: the way there leans instead)
+    vec3 lp = vec3( p.xy, p.z - 0.2 * ( p.y - lies ) ), ld = vec3( d.xy, d.z - 0.2 * d.y );
+    float mid = x > 0.5 ? -x : 0.0, apart = x > 0.5 ? 0.0 : x;   // (a bus: only the driver's)
+    if ( ( k = cushion( lp, ld, vec3( mid, lies, z + 0.15 ), vec3( 0.23, 0.29, 0.055 ), apart, 0.09, near ) ) > 0.0 ) col = cloth * k;
+    if ( ( k = cushion( lp, ld, vec3( mid, y - 0.02, z + 0.14 ), vec3( 0.125, 0.07, 0.04 ), apart, 0.035, near ) ) > 0.0 ) col = cloth * k;
+    if ( x < 0.5 ) {
+        if ( ( k = cushion( lp, ld, vec3( 0.0, lies - 0.02, z + 1.0 ), vec3( 0.62, 0.29, 0.06 ), 0.0, 0.08, near ) ) > 0.0 ) col = cloth * k;
+        if ( ( k = cushion( lp, ld, vec3( 0.0, y - 0.07, z + 1.0 ), vec3( 0.12, 0.06, 0.04 ), x, 0.03, near ) ) > 0.0 ) col = cloth * k;
+        if ( ( k = cushion( p, d, vec3( 0.0, y - 0.48, z - 0.82 ), vec3( 0.68, 0.1, 0.2 ), 0.0, 0.04, near ) ) > 0.0 ) col = vec3( 0.022 ) * k;
     }
-    if ( x < 0.5 && lump( p, d, vec3( 0.0, y - 0.42, z + 1.0 ), vec3( 0.66, 0.36, 0.16 ), near ) ) col = cloth;
+    // the wheel: a ring that leans, its hub and spokes
+    k = dot( vec3( -x, y - 0.36, z - 0.5 ) - p, vec3( 0.0, 0.4, 1.0 ) ) / ( d.z + 0.4 * d.y );
+    if ( k > 0.0 && k < near ) {
+        vec2 q = vec2( p.x + d.x * k + x, ( p.y + d.y * k - y + 0.36 ) * 1.08 );
+        float r = dot( q, q );
+        if ( r < 0.036 && ( r > 0.025 || r < 0.003 || abs( q.y ) < 0.016 ) ) { near = k; col = vec3( 0.012 ); }
+    }
     if ( driven > 0.5 ) {
-        float k = fract( vSeed * 37.7 ), j = fract( vSeed * 91.3 );
+        k = fract( vSeed * 37.7 );
+        float j = fract( vSeed * 91.3 );
         if ( lump( p, d, vec3( -x, y - 0.42, z ), vec3( 0.22, 0.28, 0.15 ), near ) ) col = 0.3 * vec3( k, j, fract( vSeed * 13.1 ) ) + 0.03;
         if ( lump( p, d, vec3( -x, y - 0.02, z - 0.02 ), vec3( 0.095, 0.13, 0.105 ), near ) ) col = p.y + d.y * near > y + 0.03 || p.z + d.z * near > z + 0.02 ? mix( vec3( 0.04, 0.025, 0.015 ), vec3( 0.36, 0.23, 0.1 ), k * k ) : vec3( 0.5, 0.31, 0.21 );
-        if ( lump( p, d, vec3( -x, y - 0.36, z - 0.5 ), vec3( 0.19, 0.17, 0.03 ), near ) ) col = vec3( 0.015 );   // the wheel
     }
     if ( driven > 1.5 ) {   // and whoever it drives, behind on the right
         if ( lump( p, d, vec3( x, y - 0.42, z + 0.78 ), vec3( 0.21, 0.28, 0.15 ), near ) ) col = vec3( 0.2, 0.11, 0.05 );
