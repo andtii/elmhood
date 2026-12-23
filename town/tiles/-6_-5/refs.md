@@ -56,7 +56,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
   - **428** dark brown brick under a hipped roof with a row of solar panels, a brown door; a yellow-green hedge taller than a man round the corner.
   - **432** red-brown brick, hipped, a white window of four panes, the door up steps with black railings, a green awning; open lawn.
 - **Chimneys**, each where it was seen, of brick or clad in sheet metal (Ugglestigen June 2011, the others May 2026): **460** brown, **461** two dark grey, **463** and **464** black; **470** grey,
-  **471** two dark grey, **468**, **469**, **472**, **473** and **474** black; **432** two black, **483**, **484**, **486** and **499** a slim black one by the ridge, **487** dark grey. **466**, **467** and **428** of brick.
+  **471** two dark grey, **468**, **469**, **472**, **473** and **474** black; **432** two black, **483**, **484**, **486** and **499** a slim black one by the ridge, **487** dark grey. **467** and **428** of brick; **466**'s colour wasn't noted, it is drawn as brick.
 
 ## Guessed
 
@@ -74,7 +74,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **460**: the canopy over entrance and garage and the carport's brick pillars are finer than the map's outline.
 - **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables and on the whole of its left end by the garage, not round the garage door: a wall has one material along its length.
 - Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
-- **467**: a flat garage in black boards with a white door at its north end isn't in the map and isn't drawn; its edges are black but its window frames white in life
+- **467**: a flat garage in black boards with a white door at its north end isn't in the map: `garden.buildings` has it. How far back it stands wasn't noted (drawn in line with the low part), nor how deep it is; the house's edges are black but its window frames white in life
   (one colour here).
 - **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. The window pair high in its main gable sits 0.5 m
   lower and nearer the door than in life, to fit under the slope. Its south and back sides weren't seen.
@@ -87,7 +87,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **Ljungvägen's** wooden houses: the carports are open in front only, as their side is one wall with a flat roof here; **483** and **484** have black gutters and carports but white
   window frames in life (one colour here, white); **487**'s dormer has a low gabled roof in life, and its side windows behind the carport aren't drawn, nor its deck with white
   screens south of the house; its hedge along the side street stands on the block wall in life. **482**'s carport is part in, part outside the outline.
-- **Chimneys**: how far along the roof …432's, 483's, 484's, 486's, 499's and 428's stand wasn't measured, nor …466's colour; …481's wasn't seen for certain. Not drawn: a small sheet one on …467's low roof, two
+- **Chimneys**: how far along the roof …432's, 483's, 484's, 486's, 499's and 428's stand wasn't measured; …481's wasn't seen for certain. Not drawn: a small sheet one on …467's low roof, two
   black flue boxes on …428's ridge, vents and thin flues. **487**: its asphalt from the drive to the door is what lies under the carport, not seen as a path of its own.
 - **432**: the boards under its two wide windows are brick here. Flagpoles and masts aren't drawn.
 - Not drawn: the solar panels that may be on …497's roof (none were seen in May 2026), the band of white or black between the floors of Ljungvägen's wooden houses.
