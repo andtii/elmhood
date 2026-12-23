@@ -2,6 +2,7 @@
 // and rows that are written as trains come: where one is going, as on its display, and its number.
 // One texture for every train there is.
 import { CanvasTexture, SRGBColorSpace } from 'three';
+import { stepThrough } from '../../world/slots.ts';
 
 const SIZE = 1024;
 /** The rows: two columns of `ROWS`, each with a display's picture and a number's. */
@@ -82,7 +83,8 @@ function slashedO(g: CanvasRenderingContext2D, x: number, y: number, r: number, 
     g.restore();
 }
 
-function drawMarks(g: CanvasRenderingContext2D) {
+/** Paints them all, a few at a time. */
+function* drawMarks(g: CanvasRenderingContext2D) {
     const RED = '#e8452f', GREY = '#3c4045';
     {
         const [x, y, , h] = MARKS.oresundstag;
@@ -95,9 +97,11 @@ function drawMarks(g: CanvasRenderingContext2D) {
         g.translate(x + 80, y + 75); g.scale(k, 1); g.fillText(t, 0, 0);
         g.restore();
     }
+    yield;
     fit(g, 'pagatagen', 'Pågatågen', `600 #px ${NARROW}`, '#d9cdfb', 0.9);
     fit(g, 'skanetrafiken', 'Skånetrafiken', `500 #px ${NARROW}`, '#241a5e');
     fit(g, 'skanetrafikenFront', 'Skånetrafiken', `700 #px ${NARROW}`, '#f4f6fc');
+    yield;
     {
         // a wheel of petals over the county's name
         const [x, y, w] = MARKS.skane;
@@ -106,14 +110,18 @@ function drawMarks(g: CanvasRenderingContext2D) {
         g.restore();
         g.font = `700 27px ${SANS}`; g.fillStyle = '#eef0fa'; g.textAlign = 'center'; g.fillText('SKÅNE', x + w / 2, y + 118, w - 6); g.textAlign = 'left';
     }
+    yield;
     fit(g, 'first', '1’', `700 #px ${SANS}`, GREY, 1);
     fit(g, 'firstLine', '1’CLASS   1’KLASS   1’KLASSE   1’CLASS   1’KLASS   1’KLASSE', `600 #px ${SANS}`, GREY);
     fit(g, 'quietLine', 'SILENT ZONE   TYST KUPÉ   STILLEZONE   SILENT ZONE   TYST KUPÉ   STILLEZONE', `600 #px ${SANS}`, GREY);
+    yield;
     pictograms(g);
     krosatagen(g);
     sj(g);
+    yield;
     sjBlack(g);
-    snalltaget(g);
+    yield;
+    yield* snalltaget(g);
     fit(g, 'bistro', 'Bistro', `700 #px ${SANS}`, '#f1f3f2', 0.95);
 }
 
@@ -163,7 +171,7 @@ function sjBlack(g: CanvasRenderingContext2D) {
 
 /** Snälltåget's words, in white (the shader gives them their colours): narrow letters with thick stems,
  *  cut through where they are thin, as a stencil's are. Its mark: a red S on a white square. */
-function snalltaget(g: CanvasRenderingContext2D) {
+function* snalltaget(g: CanvasRenderingContext2D) {
     const SERIF = '"Bodoni 72", Didot, "Times New Roman", "Noto Serif", serif';
     const words: [Mark, string][] = [['snalltaget', 'Snälltåget'], ['loket', 'LOKET'], ['are', 'ÅRE'], ['stockholm', 'STOCKHOLM'], ['malmo', 'MALMÖ'], ['berlin', 'BERLIN'], ['krogen', 'KROGEN']];
     g.save();
@@ -190,6 +198,7 @@ function snalltaget(g: CanvasRenderingContext2D) {
             g.restore();
             at += cw;
         });
+        yield;
     }
     const [x, y, w, h] = MARKS.snallS;
     g.fillStyle = '#eceeee'; g.fillRect(x, y, w, h);
@@ -249,17 +258,25 @@ function pictograms(g: CanvasRenderingContext2D) {
     g.restore();
 }
 
-let canvas: HTMLCanvasElement | null = null, texture: CanvasTexture | null = null;
+let canvas: HTMLCanvasElement | null = null, texture: CanvasTexture | null = null, painted = false;
+/** Whether the marks are painted. The first to ask has them painted, in parts over the frames to come (world/slots.ts):
+ *  all at once took a frame for itself as the first train came. No train is drawn until they are. */
+export function marksPainted(): boolean {
+    atlas();
+    return painted;
+}
 export function atlas(): CanvasTexture {
     if (texture) return texture;
     canvas = document.createElement('canvas');
     canvas.width = canvas.height = SIZE;
     const g = canvas.getContext('2d');
-    if (g) drawMarks(g);
     texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 4;
     texture.premultiplyAlpha = true;   // (a mark covers what is under it by its alpha, without a dark edge)
+    const over = () => { painted = true; texture!.needsUpdate = true; };
+    if (g) stepThrough(drawMarks(g), () => false).then(over, (e: unknown) => { console.warn(`the trains' marks: ${String(e)}`); over(); });
+    else over();
     return texture;
 }
 
@@ -286,12 +303,14 @@ export function rowFor(to: string, number: string): number {
         const t = atlas(), g = canvas!.getContext('2d');
         if (g) {
             const x = Math.floor(row / ROWS) * 512, y = ROW_Y + (row % ROWS) * ROW_H;
+            g.save();   // (the marks may be half painted)
             g.clearRect(x, y, 512, ROW_H);
             g.fillStyle = '#fff'; g.textBaseline = 'middle';
             g.textAlign = 'center'; g.font = `600 34px ${SANS}`;
             g.fillText(to, x + SIGN_W / 2, y + ROW_H / 2 + 2, SIGN_W - 24);
             g.font = `600 42px ${SANS}`;
             g.fillText(number, x + SIGN_W + NUMBER_W / 2, y + ROW_H / 2 + 3, NUMBER_W - 8);
+            g.restore();
         }
         t.needsUpdate = true;
     }
