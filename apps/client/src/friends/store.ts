@@ -10,7 +10,9 @@ import { canSignIn, isAccount } from '../account/store.ts';
 import { askToJoin } from '../account/members.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
+import { hub } from '../games/hub.ts';
 import { inviteFriend } from '../games/invite.ts';
+import { lobbyScreen } from '../games/lobbyScreen.ts';
 import { roster } from '../map/store.ts';
 import { friendRows } from './rules.ts';
 import { onGroupNotice, refreshGroups } from './groups.ts';
@@ -90,6 +92,18 @@ export async function friendAct(r: FriendRequest) {
 export function invite(pid: string, game: GameInfo) {
     sendMessage({ type: 'notice', to: pid, kind: 'invite', game: game.id });
     friends.note = 'Inbjudan skickad.';
+    asked = { pid, at: performance.now() };
+}
+/** the last invitation sent: the server says nothing when it has gone, and why when it hasn't */
+let asked = { pid: '', at: -1e9 };
+const NOT_SENT = ['not online', 'not a friend', 'too many notices', 'friends need an account'];
+/** The server's no (`message`, `said` in Swedish) to an invitation just sent: told where it was sent from, and it can be sent again. */
+export function onInviteError(message: string, said: string) {
+    if (performance.now() - asked.at > 3000 || !NOT_SENT.includes(message)) return;
+    friends.note = said;
+    if (!lobbyScreen.open) return;
+    hub.note = said;
+    lobbyScreen.invited = lobbyScreen.invited.filter((p) => p !== asked.pid);
 }
 
 /** A new connection: hand the pass over again (the server keeps it only per connection). */

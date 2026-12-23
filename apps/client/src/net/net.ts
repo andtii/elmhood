@@ -6,7 +6,7 @@ import { shining } from '../flashlight/state.ts';
 import { myAdvLevel } from '../adventure/store.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
-import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
+import { friendsOnClose, friendsOnWelcome, onInviteError, onNotice } from '../friends/store.ts';
 import { safetyOnClose, safetyOnWelcome } from '../safety/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, StateSends, TICK_HZ, type ClientMessage, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
@@ -301,6 +301,7 @@ function onMessage(m: ServerMessage) {
             if (m.code === 'staff') hud.notice = said;
             if (performance.now() - lastGameAction < 3000) play.note = said;
             if (performance.now() - golfWire.lastSent < 3000) golf.note = said;
+            onInviteError(m.message, said);
             onGameRefused(said);
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
