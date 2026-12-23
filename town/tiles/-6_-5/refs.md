@@ -74,20 +74,18 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **460**: the canopy over entrance and garage and the carport's brick pillars are finer than the map's outline.
 - **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables and on the whole of its left end by the garage, not round the garage door: a wall has one material along its length.
 - Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
-- **467**: a flat garage in black boards with a white door at its north end isn't in the map: `garden.buildings` has it. Its drive of blocks is laid before the garage and the low part, some 7 m wide, the bush by the wall left of it; the hedge along the street is as long as the plot leaves. How far back it stands wasn't noted (drawn in line with the low part), nor how deep it is; the house's edges are black but its window frames white in life
-  (one colour here).
+- **467**: a flat garage in black boards with a white door at its north end isn't in the map: `garden.buildings` has it. Its drive of blocks begins level with the house's right end and is 4 to 5 m wide (within a metre); the bush by its wall stands left of the window here, so as not to hide it. Its front is about 5.5 m behind the house's (May 2026); how deep it is wasn't seen (at least 4.5 m).
 - **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. The window pair high in its main gable sits 0.5 m
   lower and nearer the door than in life, to fit under the slope. Its south and back sides weren't seen.
 - **469**: the part towards the street has a gable here, since it stands out from the outline; in life it seemed to have its eaves there.
-- **471**: the left half of its front is black boards over a metre of brick, the rest brick: all brick here. **470**: the piers of brick at its corners aren't drawn, and its bins stand by the drive in life, at its other end here, where there is room.
+- **471**: black boards over a metre of brick on the left half of its front and round the pair of windows right of the door: how far they reach is by eye. **470**: how wide its piers of brick at the corners are is a guess; its bins stand by the drive in life, at its other end here, where there is room.
 - **472** and **476**: the balcony lies over the recess in life, level with the gable; here it stands out 0.6 m, since a recess can't go up past the eaves. …472's garage stands
   free behind the house; in the map's outline they are one.
 - **473**: the half wall at the left end of its carport isn't drawn, nor the wing behind it. **477**: its last 3.6 m towards the back are a low part with a flat roof, 3.3 m over the ground (Laserdata skog © Lantmäteriet, processed, CC BY 4.0).
 - **474**: the brick and openings of its south side below the gable weren't to be told apart behind trees: bare here.
-- **Ljungvägen's** wooden houses: the carports are open in front only, as their side is one wall with a flat roof here; **483** and **484** have black gutters and carports but white
-  window frames in life (one colour here, white); **487**'s dormer has a low gabled roof in life, and its side windows behind the carport aren't drawn, nor its deck with white
+- **Ljungvägen's** wooden houses: the carports are open in front only, as their side is one wall with a flat roof here; **487**'s dormer has a low gabled roof in life, and its side windows behind the carport aren't drawn, nor its deck with white
   screens south of the house; its hedge along the side street stands on the block wall in life. **482**'s carport is part in, part outside the outline.
 - **Chimneys**: how far along the roof …432's, 483's, 484's, 486's, 499's and 428's stand wasn't measured; …481's wasn't seen for certain. Not drawn: a small sheet one on …467's low roof, two
   black flue boxes on …428's ridge, vents and thin flues. **487**: its asphalt from the drive to the door is what lies under the carport, not seen as a path of its own.
-- **432**: the boards under its two wide windows are brick here. Flagpoles and masts aren't drawn.
-- Not drawn: the solar panels that may be on …497's roof (none were seen in May 2026), the band of white or black between the floors of Ljungvägen's wooden houses.
+- **432**: the brown of the boards under its two wide windows is by eye. Masts aren't drawn, nor the flagpoles behind houses.
+- Not drawn: the solar panels that may be on …497's roof (none were seen in May 2026) nor …499's fretwork up in its gable. The bands between the floors of the wooden houses (…482 to 485, 497, 499, 500) are as high as they were seen.
