@@ -5,6 +5,7 @@ import { Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from
 import { figureMaterial } from '../kuller/material.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { bicycle } from '../townsfolk/company.ts';
+import { stillPatches, under, type Patch } from '../world/stillPatches.ts';
 import { onlySeen } from '../world/few.ts';
 import { PROPS_LOD_DISTANCE } from '../world/props/furniture.ts';
 import { stance } from './pose.ts';
@@ -42,17 +43,21 @@ export const Bikes = component((ctx) => {
     loose.count = 0;
 
     const drawStands = () => {
-        for (const [id, t] of tiles) if (tileSlots.get(id)?.size !== t.room) { t.stop(); root.remove(t.near); t.mesh.dispose(); tiles.delete(id); }
+        for (const [id, t] of tiles) if (tileSlots.get(id)?.size !== t.room) { t.stop(); root.remove(t.near); t.mesh.dispose(); tiles.delete(id); stillPatches.drop(`bikes ${id}`); }
         for (const [id, list] of tileSlots) {
             let t = tiles.get(id);
             if (!t) { const near = new Group(); root.add(near); tiles.set(id, t = { mesh: make(list.size, near), room: list.size, near, stop() {} }); }
             t.stop();
             t.mesh.count = 0;
+            const feet: Patch[] = [];
             for (const s of list.values()) {
                 const bike = standing(s);
-                if (bike) put(t.mesh, bike, s.x, s.y, s.z, s.a, s.pitch, 0);
+                if (!bike) continue;
+                put(t.mesh, bike, s.x, s.y, s.z, s.a, s.pitch, 0);
+                feet.push(under('bicycle', s.x, s.y, s.z, s.a)!);
             }
             done(t.mesh);
+            stillPatches.put(`bikes ${id}`, feet);
             t.mesh.computeBoundingSphere();
             t.stop = onlySeen(t.mesh);
         }
@@ -60,16 +65,20 @@ export const Bikes = component((ctx) => {
     const drawLoose = () => {
         const cam = three.camera!.position;
         loose.count = 0;
+        const feet: Patch[] = [];
         for (const b of away.values()) {
             if (b.rider || b.slot || !isBicycle(b.id) || loose.count === LOOSE || Math.hypot(b.x - cam.x, b.z - cam.z) > PROPS_LOD_DISTANCE) continue;
             stance(underOnPath, b.x, b.y, b.z, b.yaw, fit);
             put(loose, b.id, b.x, fit.y, b.z, b.yaw, fit.pitch, KICK);
+            feet.push(under('bicycle', b.x, fit.y, b.z, b.yaw)!);
         }
+        if (feet.length || hadLoose) stillPatches.put('bikes', feet);
+        hadLoose = feet.length > 0;
         loose.visible = loose.count > 0;
         if (loose.count) done(loose);
     };
 
-    let drawn = -1, since = 1;
+    let drawn = -1, since = 1, hadLoose = false;
     useTimedFrame('cyklar', (_, dt) => {
         const changed = drawn !== bikes.version;
         if (changed) { drawn = bikes.version; drawStands(); }
@@ -83,7 +92,7 @@ export const Bikes = component((ctx) => {
             t.near.visible = (!s || Math.hypot(s.center.x - cam.x, s.center.z - cam.z) < PROPS_LOD_DISTANCE);
         }
     });
-    ctx.onUnmounted(() => { for (const t of tiles.values()) { t.stop(); t.mesh.dispose(); } loose.dispose(); shape.dispose(); });
+    ctx.onUnmounted(() => { stillPatches.drop('bikes'); for (const [id, t] of tiles) { stillPatches.drop(`bikes ${id}`); t.stop(); t.mesh.dispose(); } loose.dispose(); shape.dispose(); });
     return () => <primitive object={root} />;
 });
 
