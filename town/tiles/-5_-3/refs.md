@@ -6,7 +6,7 @@ Work in progress: fifteen houses are still to be looked at.
 
 - Outlines: OpenStreetMap. Heights, ridges, flat ends, dormers and low parts: Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0, read point by point
   over each house (metres from the house's left end as seen from the street; heights over the ground, some 0.2 m off; widths within a metre).
-- The outlines lie 2 to 3 m south of the roofs the laser saw.
+- The outlines were moved to where the laser saw the roofs (`town/house-offsets.gen.json`, some 1.5 m north) after these notes on the laser were made: metres back from the front are a metre or two too many in them.
 
 ## What the laser shows
 
@@ -67,8 +67,8 @@ Work in progress: fifteen houses are still to be looked at.
 - Google Street View, looked at only: nothing downloaded, traced or committed. …511, 512 and 513: May 2026 for colours and gardens, June 2011 for most openings. …547 and 546: June 2011,
   but roof, colours and hedge (546: and carport) from May and June 2026. …548 to 552, 573 and 574: May 2026. …541, 542, 544 and 545: June 2011, so what has been painted, built or planted since isn't here.
 - **w1156921514** is blurred in Street View, as Google does when somebody asks: it has no line, and nobody should look for a way round it.
-- **…547**: its front door, and …546's, are in the west wall. Its main roof is 5.2 m high at the ridge; here the house has one ridge, as high as the front wing's (4.6 m).
-- **…511, 512, 513**: the garage lies some 2.2 m under the lawn; the ground here falls 1.5 m. The porches at the right end of …512 and 513, under a roof that goes on down from the house's, aren't drawn.
+- **…547**: its front door, and …546's, are in the west wall. Its main roof is 5.2 m high at the ridge; here the house has one ridge, as high as the front wing's (4.6 m). The ground by the west wall lies a metre over the ground before the gable, from which the line's heights count.
+- **…511, 512, 513**: the garage lies some 2.2 m under the lawn; the ground here falls 1.6 m along their fronts. The porches at the right end of …512 and 513, under a roof that goes on down from the house's, aren't drawn.
 - **…541**: the flat roof outside its left end is the laser's; it wasn't there in 2011. That it is a carport is a guess. The window upstairs in its right gable isn't drawn: here the garage's roof meets the house there.
 - **…542**: its ground floor to the street and its front door weren't seen (pines before them): made up, the door by the drive at the right end. Its eaves are by eye, and its balcony in the right gable is set 1.5 m into the house in life; here it hangs outside the wall.
 - **…548 to 551**: seen from the street the ridges look 7 to 8 m high; the laser has them 6.5 m over the ground round the house, and the ground falls a metre to the street, so the laser's stand. …548's and …552's front doors weren't seen: they are put where their neighbours have theirs. The low flat roof behind …550, 551 and 552 is the laser's; what it holds is a guess.
