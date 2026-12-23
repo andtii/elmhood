@@ -14,9 +14,9 @@ export const TRIM_PALETTE = ['#e9e6de', '#1c2124', '#2f4a36', '#5a2a20', '#8c8f8
 /** front doors */
 export const DOOR_PALETTE = ['#e9e6de', '#1f3a2a', '#5a3a22', '#7c2219', '#16181a'] as const;
 
-/** the code's place in the style: its number - code / CODE_SCALE, the code 1..767: under half a style,
+/** the code's place in the style: its number - code / CODE_SCALE, the code 1..1151: under half a style,
  *  and over 0.5, so the vertices keep it 32-bit (mesh-builder.ts `scattered`) */
-export const CODE_SCALE = 1600;
+export const CODE_SCALE = 2400;
 
 const MULL: Record<SeenWindows, number> = { plain: 1, split: 2, cross: 3 };
 
@@ -44,11 +44,12 @@ export function masonryOf(walls: string | undefined, seen: boolean | undefined, 
 }
 
 /** The code for what was seen of a house's walls (0: nothing, the seed decides). `brick`: a house of
- *  brick or render (FacadeStyle.BrickHouse), which then goes as House with the code saying so; 'laid': of brick whatever its colour. */
-export function facadeCode(seen: SeenWalls, brick: boolean | 'laid' = false): number {
+ *  brick or render (FacadeStyle.BrickHouse), which then goes as House with the code saying so; 'laid': of brick whatever its colour. `asBoards`: such a wall with
+ *  the windows of the boards that begin over it (cutsWindows), so that the two draw the same ones. */
+export function facadeCode(seen: SeenWalls, brick: boolean | 'laid' = false, asBoards = false): number {
   const m = seen.windows ? MULL[seen.windows] : 0, t = nearest(TRIM_PALETTE, seen.trimColour), d = nearest(DOOR_PALETTE, seen.doorColour);
-  if (!m && !t && !d && seen.boards !== 'lying' && brick !== 'laid') return 0;
-  const kind = brick === 'laid' ? 3 : brick ? 2 : seen.boards === 'lying' ? 1 : 0;
+  if (!m && !t && !d && seen.boards !== 'lying' && brick !== 'laid' && !(brick && asBoards)) return 0;
+  const kind = brick ? (brick === 'laid' ? 3 : 2) + (asBoards ? 2 : 0) : seen.boards === 'lying' ? 1 : 0;
   return m + 4 * (t + 8 * (d + 6 * kind));
 }
 
@@ -62,12 +63,22 @@ export const withCode = (style: number, code: number) => (code ? (CODED.includes
 export const plainStyle = (style: number) => Math.floor(style + 0.5);
 
 /** And back: what a style value says (as the shader reads it). */
-export function readCode(style: number): { style: number; mull: number; trim: number; door: number; lying: boolean; brick: boolean; laid: boolean } {
+export function readCode(style: number): { style: number; mull: number; trim: number; door: number; lying: boolean; brick: boolean; laid: boolean; asBoards: boolean } {
   const s = plainStyle(style), f = style - s;
   const code = f >= 0 || !CODED.includes(s) ? 0 : Math.floor(-f * CODE_SCALE + 0.5);
   const kind = Math.floor(code / 192);
-  return { style: s, mull: code % 4, trim: Math.floor(code / 4) % 8, door: Math.floor(code / 32) % 6, lying: kind === 1, brick: kind >= 2, laid: kind === 3 };
+  return { style: s, mull: code % 4, trim: Math.floor(code / 4) % 8, door: Math.floor(code / 32) % 6, lying: kind === 1, brick: kind >= 2, laid: kind === 3 || kind === 5, asBoards: kind >= 4 };
 }
+
+/** A house's made-up windows with all round them reach from here over their storey's floor to so far under the next one's, and the front door so high (m; as the shader has them). */
+const ROW = { from: 0.4, under: 0.45, most: 2.35 }, DOOR_TOP = 2.5;
+/** Does a line `y` over the floor go through a row of made-up windows, or the front door in that wall? */
+export function cutsWindows(y: number, levelHeight: number, door: boolean): boolean {
+  const lv = Math.max(levelHeight, 2.2), k = Math.floor(y / lv), v = y - k * lv;
+  return y > 0 && ((v > ROW.from && v < Math.min(ROW.most, lv - ROW.under)) || (door && y < DOOR_TOP));
+}
+/** The trim the shader would give a wooden house of that colour, as one of the palette's: said where two walls must have the same. */
+export const trimOf = (wall: Color, seed: number) => TRIM_PALETTE[wall.r * 0.3 + wall.g * 0.59 + wall.b * 0.11 > 0.45 && (seed * 7.9) % 1 > 0.6 ? 1 : 0];
 
 const lin = (hex: string) => {
   const c = new Color(hex); // three keeps colours linear: as the shader's vertex colours
