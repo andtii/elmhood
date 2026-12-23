@@ -5,7 +5,7 @@
 import { isVilla, type GenTile, type XZ } from '@elmhood/town-kit';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { lineDist, nearestOnSeg, outsideDist, segSegDist, segsCross } from '../../../../packages/protocol/src/segment.ts';
-import { sampleGrid } from './pastEdge.ts';
+import { sampleGrid } from '../../../../packages/protocol/src/pastEdge.ts';
 
 /** What of a tile's streets (streets.gen.json) it goes by: the asphalt that joins a car park to its street already, its bays, what stands there. */
 export type LotStreets = { aprons?: readonly { ring: XZ[] }[]; bays?: readonly { w: number; l: number; at: readonly (readonly [number, number, number])[] }[]; things?: readonly { p: XZ }[]; signs?: readonly { p: XZ }[] };

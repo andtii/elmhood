@@ -4,7 +4,7 @@
 // houses and streets on both sides of it, and each tile has the part that lies in it. Pure.
 import { homesIn, type GenTile, type XZ } from '@elmhood/town-kit';
 import { fairwaysNear } from '../mown.ts';
-import { unpackPast, type Runs } from '../pastEdge.ts';
+import { unpackPast, type Runs } from '../../../../../packages/protocol/src/pastEdge.ts';
 import type { Garden, Strip } from './plan.ts';
 import type { Beyond } from './ways.ts';
 

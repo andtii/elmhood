@@ -4,7 +4,7 @@ import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
 import { isVilla } from '../../../../packages/town-kit/src/house-look.ts';
 import { roomsAsBuildings } from '../../../../packages/town-kit/src/glass-room.ts';
 import { distToLine } from './nature/clearings.ts';
-import { sampleGrid } from './pastEdge.ts';
+import { sampleGrid } from '../../../../packages/protocol/src/pastEdge.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { segsCross } from '../../../../packages/protocol/src/segment.ts';
 

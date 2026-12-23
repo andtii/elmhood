@@ -16,7 +16,7 @@ import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { buildingsAsLoaded } from '../../apps/client/src/world/asLoaded.ts';
 import { fairwaysNear, isMown } from '../../apps/client/src/world/mown.ts';
-import { knownOf } from './loadedTiles.ts';
+import { knownOf, withGround } from './loadedTiles.ts';
 import { GROUND, coloursOf, homesIn, meanOpen, openColour, openShare, type GenTile, type OpenKind } from '../../packages/town-kit/src/index.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, roofTint, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
@@ -165,7 +165,7 @@ export function midIds(tileIds: string[]): string[] {
 /** A tile's buildings as the client draws them near (world/asLoaded.ts): the same houses in the same colours. */
 function asDrawn(root: string, t: MidTile): MidTile {
     const bytes = (c: { getHex(): number }) => { const h = c.getHex(); return [h >> 16, (h >> 8) & 255, h & 255] as [number, number, number]; };
-    return { ...t, buildings: buildingsAsLoaded(t as unknown as GenTile, knownOf(root, t)).map((b) => {
+    return { ...t, buildings: buildingsAsLoaded(withGround(root, t as unknown as GenTile), knownOf(root, t)).map((b) => {
         const { wall, roof } = coloursOf(b);
         return { ...b, seen: { rgb: bytes(wall), tint: roofTint(...bytes(roof)) } } as unknown as MidTile['buildings'][0];
     }) };

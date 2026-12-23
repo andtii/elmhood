@@ -5,7 +5,7 @@
 import { Color } from 'three';
 import type { MeshBuilder, V3 } from './mesh-builder.ts';
 import type { GenBuilding, GenTile, SeenRoom, XZ } from './types.ts';
-import { sampleGrid } from '../../protocol/src/gridHeight.ts';
+import { sampleGrid } from '../../protocol/src/pastEdge.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 import { lineDist, outsideDist } from '../../protocol/src/segment.ts';
 import { chance, isVilla, type HouseLook } from './house-look.ts';

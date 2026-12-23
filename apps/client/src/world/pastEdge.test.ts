@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packPast, postKey, postOf, sampleGrid, unpackPast } from './pastEdge.ts';
+import { packPast, postKey, postOf, sampleGrid, unpackPast } from '../../../../packages/protocol/src/pastEdge.ts';
 
 const hill = (i: number, j: number) => 100 + i * 0.3 + j * j * 0.05;
 const g = { step: 5, n: 5, origin: [250, -250] as [number, number], heights: Array.from({ length: 25 }, (_, k) => hill(k % 5, Math.floor(k / 5))) };
