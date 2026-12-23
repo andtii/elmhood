@@ -178,7 +178,7 @@ export function buildMeadow(t: GenTile, mask: MeadowMask, stand: PutStand): () =
             k.stand.set(k.m, k.c, k.order, 0, seen, 0);
         }
     };
-    const put = (k: Kind, cell: Cell, m = cell.m) => { const to = kinds[k]; to.m.set(m, to.n * 16); to.c.set(cell.c, to.n++ * 3); };
+    const put = (k: Kind, cell: Cell, at = cell.m) => { const to = kinds[k]; to.m.set(at, to.n * 16); to.c.set(cell.c, to.n++ * 3); };
     const far = asSeen(t.bounds, REACH + HALF, (x, z) => {
         for (const k of Object.values(kinds)) k.n = 0;
         const { y: autumn, w: dull } = seasonLook.value, now = `${dull.toFixed(2)} ${autumn > 0}`, all = REACH + HALF;
