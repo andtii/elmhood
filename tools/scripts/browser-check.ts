@@ -1724,16 +1724,19 @@ async function checkResume(a: P) {
         await a.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
         if (a.touch) await until(`${a.name}'s probe`, 30000, () => probe(a, (e) => { e.draw(false); return true; }));
         // a guest who was in town goes straight back in: no title screen, nothing to press
+        // (the line is there for 5 s: on a slow runner it may be gone again before the tee's tile is)
+        let said = '';
         const after = await until('A to be back in the round at the tee', 90000, async () => {
             const r = await probe(a, (e) => ({ s: e.state(), g: e.games(), c: e.golf().card, me: e.player() }));
+            said ||= r.g.back;
             const mine = r.g.games.find((q) => q.id === r.g.mine);
             const lie = r.c?.players.find((p) => p.id === r.s.id);
             const there = !!r.me && !!lie && !r.s.travelling && Math.hypot(r.me.x - lie.x, r.me.z - lie.z) < 4;
             return r.s.connected && r.s.id >= 0 && mine && r.c?.game === mine.id && there ? { ...r, mine } : null;
         }, 500);
         const ok = after.s.id !== id0 && after.mine.id === before.mine.id && after.mine.players.includes(after.s.id) && !after.mine.players.includes(id0)
-            && after.mine.away.length === 0 && after.c!.hole === before.c.hole && after.g.back.startsWith('Du är tillbaka i rundan');
-        report('resume', ok, `reloaded mid-round: game ${after.mine.id} (before ${before.mine.id}) on connection #${after.s.id} (before #${id0}), hole ${after.c!.hole + 1}, players [${after.mine.players}], away [${after.mine.away}], at the tee ${after.me!.x.toFixed(1)}, ${after.me!.z.toFixed(1)}, saying "${after.g.back}" after ${((Date.now() - t) / 1000).toFixed(0)} s`);
+            && after.mine.away.length === 0 && after.c!.hole === before.c.hole && said.startsWith('Du är tillbaka i rundan');
+        report('resume', ok, `reloaded mid-round: game ${after.mine.id} (before ${before.mine.id}) on connection #${after.s.id} (before #${id0}), hole ${after.c!.hole + 1}, players [${after.mine.players}], away [${after.mine.away}], at the tee ${after.me!.x.toFixed(1)}, ${after.me!.z.toFixed(1)}, saying "${said}" after ${((Date.now() - t) / 1000).toFixed(0)} s`);
         await probe(a, (e) => e.play('leave'));
     } catch (e) {
         report('resume', false, (e as Error).message);
