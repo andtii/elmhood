@@ -3,6 +3,7 @@
 // says of itself (fleet.ts): no draw call, matrix or light of their own for any of it.
 import { CanvasTexture, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from './coat.ts';
+import { DIRT, DROPS } from './wear.ts';
 import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
 /** Lamps that are on (the sum). */
@@ -122,6 +123,7 @@ vec3 lampAt( vec2 q, float soft, bool front, out float lit ) {
     return mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
 }
 ${SKY_TO}
+${DIRT}
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
 `;
 
@@ -169,7 +171,7 @@ if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vS
 #ifdef WORLD_SHADING
 wxSnow = vSnow;
 #endif
-float lampLit = 1.0;
+float lampLit = 1.0, dirt = 0.0;
 #ifdef COAT
 float soft = max( fwidth( vSheet.y ), 0.02 );   // (before the branch: neighbouring pixels may take the other way)
 ${HOW_COATED}   // farther off the paint and the lamps are plain
@@ -179,6 +181,10 @@ if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAI
 }
 // less of the sky's light the nearer the ground
 else if ( vSurf.x < ${GLASS}.0 ) diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.12, 0.75, vSpot.y );
+if ( coated > 0.0 && vSurf.x != ${INSIDE}.0 && vSurf.x != ${SIGN}.0 ) {
+    dirt = dirtAt( vSpot ) * coated * ( vSurf.x > ${PAINT}.5 ? 0.4 : 1.0 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, dirtColour(), dirt );
+}
 #endif
 if ( vSurf.x == ${PLATE}.0 ) {
     float ink = 0.0, t = ( vSheet.x - 0.14 ) / 0.82 * 6.6, i = floor( t < 3.0 ? t : t - 0.6 );
@@ -197,15 +203,21 @@ if ( vSurf.x == ${PLATE}.0 ) {
 
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
+${DROPS('vSpot')}
+float lies = 0.0;
+#ifdef WORLD_SHADING
+lies = wxLies;
+#endif
 float coat = vSurf.x == ${GLASS}.0 ? 0.12 : 0.0;
 bool ownSky = false;
 if ( vSurf.x == ${SALOON}.0 ) {
     vec3 in3 = saloon( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight );
-    diffuseColor.rgb = vec3( 0.02 );
-    totalEmissiveRadiance += in3 * max( vGlow * 1.6, vec3( 0.55 * uGlassLight ) );
+    diffuseColor.rgb = mix( vec3( 0.02 ), diffuseColor.rgb, lies );
+    totalEmissiveRadiance += ( 1.0 - lies ) * in3 * max( vGlow * 1.6, vec3( 0.55 * uGlassLight ) );
 } else if ( vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) {
-    diffuseColor.rgb = vec3( 0.02 );
-    totalEmissiveRadiance += cabin( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight, vSurf.w ) * ( 0.04 + 0.5 * uGlassLight );
+    diffuseColor.rgb = mix( vec3( 0.02 ), diffuseColor.rgb, max( lies, dirt * 0.5 ) );
+    // (through a drop one sees what is above)
+    totalEmissiveRadiance += ( 1.0 - lies ) * cabin( vSpot, normalize( normalize( vRay ) + vec3( 0.0, 0.5 * bead, 0.0 ) ), uSkyHorizon * uGlassLight, vSurf.w ) * ( 0.04 + 0.5 * uGlassLight );
 } else totalEmissiveRadiance += vGlow * lampLit;
 #ifdef COAT
 #define SKY_IN ( vSurf.x > 0.5 && vSurf.x < 4.5 || vSurf.x == ${SALOON}.0 )
@@ -216,19 +228,20 @@ if ( vSurf.x == ${SALOON}.0 ) {
 ownSky = SKY_IN;
 #endif
 ${SKY_IN_IT}
-if ( SKY_IN ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts), in the lamps' glass and the clear coat
+if ( SKY_IN && lies < 0.99 ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts), in the lamps' glass and the clear coat
     vec3 gv = normalize( vViewPosition );
     float gf = 1.0 - saturate( dot( normal, gv ) );
 #ifdef COAT
     if ( vSurf.x == ${PAINT}.0 ) {
         if ( coated > 0.0 ) {
+            coated *= ( 1.0 - lies ) * ( 1.0 - dirt );
             ${COAT_ON}
         }
     } else
 #endif
     {
         gf = 0.04 + 0.96 * pow( gf, 5.0 );
-        totalEmissiveRadiance += skyIn( gv ) * ( 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight;
+        totalEmissiveRadiance += skyIn( gv ) * ( 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight * ( 1.0 - lies );
     }
 }
 `;
@@ -266,11 +279,11 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
     s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${COAT}${FRAG}`)
         .replace('#include <color_fragment>', COLOUR_OF)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.y;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( vSurf.y, 0.95, dirt );')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
         .replace('#include <emissivemap_fragment>', GLOW)
         .replace('#include <lights_fragment_maps>', maps())
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-9';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-10';
