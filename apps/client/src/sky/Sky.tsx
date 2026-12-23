@@ -143,7 +143,7 @@ export const Sky = component((ctx) => {
         const s = key.current;
         if (!s) return;
         s.color.copy(light.key); s.intensity = light.keyIntensity;
-        s.shadow.intensity = light.shadow;
+        s.shadow.intensity = immersion.depth > 0 ? 0.12 * light.shadow : light.shadow;
         // Reuse the scene's lights and distance fog. The next update restores both.
         if (immersion.depth > 0) {
             const pool = immersion.pool, depth = immersion.depth;
@@ -151,6 +151,9 @@ export const Sky = component((ctx) => {
             fog.color.set(pool ? '#56bedb' : '#697c49').multiplyScalar(transmission * (pool ? 1 : 0.26 + 0.74 * smooth(q.sun, -5, 10)));
             fog.near = pool ? 1.5 : 0.35;
             fog.far = pool ? 24 : 5 + 9 * transmission;
+            // Recolour the existing dome only after the sky light was baked.
+            u.uFog.value.copy(fog.color);
+            u.uFogK.value = 1;
             s.intensity *= transmission;
             if (!pool) {
                 s.color.r *= transmission;
