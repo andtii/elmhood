@@ -118,6 +118,19 @@ export function boatSound(d: number, v: number): { gain: number; bright: number;
     return { gain: c * (0.08 + 0.12 * f), bright: 180 + 550 * Math.sqrt(f), wash: c * 0.14 * f, hiss: 650 + 2450 * f };
 }
 /** The same for a train at `v` m/s: standing, its fans. */
+/** How far off a mower is heard, and a rake, a broom or a shovel (m). */
+export const MOWER_EAR = 95, TOOL_EAR = 32;
+/** A garden mower's engine; it goes harder in the grass (`works`) than on its way. */
+export const mowerSound = (d: number, works: boolean) => ({ gain: carry(d, MOWER_EAR) * (works ? 0.2 : 0.13), bright: works ? 900 : 620 });
+/** One stroke with a tool as puffs of noise; `r` makes each a little different. */
+export function toolStroke(work: 'rake' | 'broom' | 'shovel', r: () => number): Grain[] {
+    const w = 0.85 + 0.3 * r();
+    // the shovel: in under the snow over the stones, and the soft heap as it lands
+    if (work === 'shovel') return [{ t: 0, d: 0.75 * w, f: 2300 * w, q: 0.8, g: 0.5 }, { t: 0.05, d: 0.6, f: 700, q: 0.6, g: 0.35 }, { t: 2.05, d: 0.28, f: 420 * w, q: 0.5, g: 0.55, low: true }];
+    if (work === 'broom') return [{ t: 0, d: 0.85 * w, f: 3300 * w, q: 0.5, g: 0.42 }];
+    // the rake: its teeth, one after the other, in grass and leaves
+    return [{ t: 0, d: 0.9 * w, f: 2500 * w, q: 0.6, g: 0.3 }, ...[0.1, 0.27, 0.45, 0.6].map((t) => ({ t: t * w, d: 0.09, f: 4200 * (0.8 + 0.4 * r()), q: 1.6, g: 0.3 }))];
+}
 export const trainSound = (d: number, v: number) => ({ gain: carry(d, 260) * (0.1 + 0.5 * Math.min(1, v / 30)), bright: 300 + v * 70 });
 
 /** Is a train braking for a stop at `t`: in a moving phase that ends where it stands? Älmhult's,

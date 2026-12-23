@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
-import { boatSound, BOAT_EAR, carSound, churchAt, CHURCHES, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { boatSound, BOAT_EAR, carSound, churchAt, CHURCHES, hum, step, stride, strokes, surfaceAt, trainSound, type Surface, MOWER_EAR, mowerSound, toolStroke } from './town.ts';
+import { strokesBy } from '../townsfolk/tools.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const load = (id: string) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -96,4 +97,20 @@ it('hears the engine at rest and brighter water under way, neither beyond earsho
     expect(fast.wash).toBeGreaterThan(0);
     expect(fast.hiss).toBeGreaterThan(idle.hiss);
     expect(boatSound(BOAT_EAR + 1, 18).gain).toBe(0);
+});
+
+describe('the work in the gardens', () => {
+    it('is heard near by, the mower farthest, never as loud as a voice', () => {
+        for (const d of [0, 5, 20, 60]) expect(mowerSound(d, true).gain).toBeGreaterThan(mowerSound(d + 5, true).gain);
+        expect(mowerSound(3, true).gain).toBeLessThan(0.25); expect(mowerSound(3, true).gain).toBeGreaterThan(mowerSound(3, false).gain);
+        expect(mowerSound(MOWER_EAR, true).gain).toBeLessThan(0.01);
+    });
+    it('has a stroke of its own for each tool, over before the next begins', () => {
+        for (const [work, every] of [['rake', 2.33], ['broom', 2.33], ['shovel', 3.31]] as const) {
+            expect(strokesBy(work, 100 + every) - strokesBy(work, 100)).toBeCloseTo(1, 1);
+            const g = toolStroke(work, () => 0.5);
+            expect(g.length).toBeGreaterThan(0);
+            for (const n of g) expect(n.t + n.d).toBeLessThan(every);
+        }
+    });
 });

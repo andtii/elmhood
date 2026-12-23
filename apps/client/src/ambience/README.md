@@ -15,6 +15,7 @@ recordings, no samples from anyone, so there is nothing to license or download.
 | birds | one oscillator per song, gliding through notes written from how each species sounds (`songs.ts`) |
 | footsteps, bus doors, train brakes | short puffs of filtered noise (`town.ts`) |
 | cars, buses, trains | noise (and a low sawtooth engine for the bus) through a filter that opens with speed |
+| garden mower; rake, broom, shovel | three low sawtooths and noise through a filter; puffs of noise, a stroke each, in time with the tool |
 | church bell | seven partials with a bell's ratios (hum, prime, minor third, fifth, octave, ...) |
 | station chime | two notes |
 
