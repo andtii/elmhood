@@ -28,7 +28,7 @@ const hole: Hole = {
     rides: [{ id: 'wash', when: { on: 'tyre' }, mouth: [-0.37, 2.15, 0.25], clock: { period: 5, on: 3.2 },
         ways: [[[-0.56, 2.15, 0], [-0.43, 2.15, 0.16], [0, 2.15, 0.18], [0.62, 2.15, 0.18], [0.82, 2.09, 0.16], [0.94, 1.95, 0.14]]],
         most: 3.65, carry: 0.36, out: 0.85 }],
-    plates: [{ id: 'bump', deck: 'road', c: [1.4, 3.26, 0.66] }],
+    plates: [{ id: 'frog', c: [-1.32, 3.16, 0.76] }, { id: 'bump', deck: 'road', c: [1.4, 3.26, 0.66] }],
     ways: {
         safe: [{ aim: -8.5 * Math.PI / 180, v: 2.25, t: 1 }, { aim: 2.9553, v: 1.26, t: 10 }, { aim: 2.9552, v: 0.9, t: 15 }],
         daring: [{ aim: -22.1 * Math.PI / 180, v: 4.1, t: 1 }, { aim: -3.109, v: 0.82, t: 10 }],
