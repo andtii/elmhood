@@ -360,8 +360,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             followY = fresh ? y : damp(followY, y, 18, dt);
             followZ = fresh ? z : damp(followZ, z, 9, dt);
             // a narrow screen stands farther off, and to the side the lane ahead lies on, so that no way in is off the picture
-            const lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : (look?.teeLift ?? 0) * (1 - smoothstep(Math.hypot(x - h.tee[0], y - h.tee[1]), 0.8, 2.2)), half = Math.tan((43 * Math.PI) / 360) * aspect;
-            const most = near < 0.5 ? 2.1 : 4, fitted = aspect < 0.9 && h.decks ? fit(half, 3.36 + 1.3 * lift - 2.19 * near, near, most) : null, wider = Math.max(1, 0.7 / aspect, Math.min(most, fitted?.zoom ?? 0));
+            const byTee = 1 - smoothstep(Math.hypot(x - h.tee[0], y - h.tee[1]), 0.8, 2.2), lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : (look?.teeLift?.[0] ?? 0) * byTee, off = h.theme === 'tower' ? lift : (look?.teeLift?.[1] ?? 0) * byTee, half = Math.tan((43 * Math.PI) / 360) * aspect;
+            const most = near < 0.5 ? 2.1 : 4, fitted = aspect < 0.9 && h.decks ? fit(half, 3.36 + 0.65 * (lift + off) - 2.19 * near, near, most) : null, wider = Math.max(1, 0.7 / aspect, Math.min(most, fitted?.zoom ?? 0));
             farther = fresh ? wider : damp(farther, wider, 5, dt); aside = fresh ? fitted?.side ?? 0 : damp(aside, fitted?.side ?? 0, 5, dt);
             const zoom = farther;
             // (a cup that lies between the ball and the camera: down towards it, or the picture's foot cuts it off)
@@ -379,7 +379,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 ease = 1 - Math.exp(-dt * (moment.along ? 16 : 7));
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
-                const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + lift - 2.1 * near - push) * zoom;
+                const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + off - 2.1 * near - push) * zoom;
                 // now and then: is the ball seen from there? Up over what hides it, and down again when it has been free a while
                 // (one ray a frame, or a phone stutters)
                 if (h.decks && looked < 0) {
