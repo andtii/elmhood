@@ -15,7 +15,8 @@ import { closeLobby, openLobby } from './GameLobby.tsx';
 import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
 import { holesAt } from './boards.ts';
 import { padNav } from './pad.ts';
-import { GAME_SPOTS } from './spots.ts';
+import { playPlaces, type PlayPlace } from './places.ts';
+import { sledding } from '../sledding/state.ts';
 import { teleport } from '../state.ts';
 import { busy } from './state.ts';
 import { pressLeave, quitGame } from './Leave.tsx';
@@ -40,21 +41,17 @@ export const closeHub = () => { hub.open = false; };
 /** Esc and B: from Topplistor back to the games, from there back to the town. */
 const back = () => { if (hub.lists) hub.lists = false; else closeHub(); };
 
-/** The places to play that have no lobby of their own (the arcade, the lit track): a jump there. */
-const PLACES = GAME_SPOTS.filter((s) => s.kind === 'arcade' || s.kind === 'elljus');
-function goTo(id: string) {
-    const s = PLACES.find((p) => p.id === id);
-    if (!s) return;
+/** A place without a lobby of its own (places.ts): a jump there, as from its mark on the map. */
+function goTo({ poi: { land } }: PlayPlace) {
     if (busy()) { hub.note = 'Inga hopp mitt i ett spel'; return; }
     closeHub();
-    teleport(s.x, s.z, s.yaw, 'spot');
+    teleport(land.x, land.z, land.yaw, land.beside ? 'beside' : 'spot');
 }
 /** From a list to its game: its lobby, or the arcade where its machine stands. */
 const playList = (d: ListDef) => {
     if (d.kind) { openLobby(d.kind); return; }
     hub.lists = false;                                   // the note, when no jump may be made, is there
-    const arcade = PLACES.find((p) => p.kind === 'arcade');
-    if (arcade) goTo(arcade.id);
+    goTo(playPlaces(sledding.snow)[0]!);                 // the arcade
 };
 /** L and the gamepad's Start: the list, or close whichever games view is open. */
 export const toggleHub = () => (hub.open || lobbyScreen.open ? (closeHub(), closeLobby()) : openHub());
@@ -137,10 +134,10 @@ export const Hub = component((ctx) => {
                         </div>
                         <h2 class="hub-h2">Fler ställen att spela</h2>
                         <div class="hub-places">
-                            {PLACES.map((p) => (
-                                <button class="hub-place" style={{ '--gl-bg': p.bg, '--gl-accent': p.ink }} onClick={() => goTo(p.id)}>
-                                    <span class="hub-place-icon">{p.icon}</span>
-                                    <span class="hub-tile-text"><b>{p.name}</b><small>{p.kind === 'arcade' ? 'Spelautomater, dart och mer' : 'Skidor när det är snö, löpning annars'}</small></span>
+                            {playPlaces(sledding.snow).map((p) => (
+                                <button class="hub-place" style={{ '--gl-bg': p.poi.bg, '--gl-accent': p.poi.ink }} onClick={() => goTo(p)}>
+                                    <span class="hub-place-icon">{p.poi.icon}</span>
+                                    <span class="hub-tile-text"><b>{p.poi.name}</b><small>{p.about}</small></span>
                                     <span class="hub-tile-go">Ta mig dit ›</span>
                                 </button>
                             ))}
