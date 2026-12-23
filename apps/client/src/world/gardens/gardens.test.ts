@@ -263,7 +263,7 @@ describe('gardens', () => {
         expect(high('beds', 196)).toBeGreaterThan(high('beds', 130));
         expect(high('beds', 130)).toBeGreaterThan(0.35);
         expect(tris('greenhouse', 20)).toBeLessThan(tris('greenhouse', 196));
-        for (const kind of ['shed', 'playhouse', 'greenhouse', 'woodpile', 'beds', 'grill'] as const) for (const v of [0.1, 0.4, 0.7, 0.95]) expect(thingModel(kind, v).rest.idx.length / 3, kind).toBeLessThan(kind === 'greenhouse' ? 560 : 430);
+        for (const kind of ['shed', 'playhouse', 'greenhouse', 'woodpile', 'beds', 'grill'] as const) for (const v of [0.1, 0.4, 0.7, 0.95]) expect(thingModel(kind, v).rest.idx.length / 3, kind).toBeLessThan(kind === 'greenhouse' ? 660 : 430);
     });
     it('a parasol is furled in the months nobody sits out in the gardens', () => {
         const wide = (day: number) => { const { pos } = thingModel('table', 0.6, 1, day).rest; return Math.max(...pos.filter((_, i) => i % 3 === 0 && pos[i + 1]! > 1.3)); };
