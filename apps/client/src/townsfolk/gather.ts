@@ -4,7 +4,7 @@ import type { TownEvent } from '@elmhood/protocol';
 import { SCREEN_FOOT, SPOT, toLocal } from '../events/place.ts';
 import { chance } from './mood.ts';
 import type { Net, Place } from '@elmhood/walk';
-import { pathAt, type Path, type Spot } from '@elmhood/walk';
+import { outOf, pathAt, type Path, type Spot } from '@elmhood/walk';
 
 /** A stop on a walk: after s m, for ms, facing yaw (NaN: as they came). */
 export type Pause = { s: number; ms: number; yaw: number };
@@ -75,7 +75,7 @@ export function venueAt(net: Net, venue: string): { v: number; door: number } | 
         if (n.length > 4 && name.length > 4 && (name.includes(n) || n.includes(name))) found ??= p;
     }
     // on the pavement outside its door
-    return found && { v: net.to[net.first[found.v]], door: found.v };
+    return found && { v: outOf(net, found.v).pop()!, door: found.v };
 }
 
 /** Whether the people of town `key` gather at the calendar's events: Älmhult's calendar is Älmhult's,

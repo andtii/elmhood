@@ -40,8 +40,12 @@ nothing is committed and it can't go stale.
   when there is one nearby.
 - **Clear.** A line that comes within 0.75 m of a building, or enters water, or crosses a fence, is dropped.
   Then only the largest connected part is kept.
-- **Doors.** A home or a destination joins the network by a straight stretch from its wall to the
-  nearest line, if that stretch is clear. One with no clear stretch is not used.
+- **Doors.** A home joins the network by the door one sees (`tools/scripts/doorWays.ts`): from right before it, over its landing and down
+  its steps, along its garden's own path or drive (beside a car that stands there) and out at its gate to the nearest line. The houses and
+  gardens are laid out for it as the game does it, so it goes through no hedge, fence, thing or neighbour's garden; a row of homes and a
+  block of flats have one for each of their doors. A home made by hand, or whose door has no such way (one in ten), and every other
+  destination without a door of its own join by a straight stretch from the wall nearest a line, if that is clear. One with neither is not
+  used. `outOf` in `packages/walk` gives a door's whole way to the street; a cyclist gets on at the foot of the steps.
 
 Costs are whole centimetres and the search only compares integers, so every browser finds the same
 route.

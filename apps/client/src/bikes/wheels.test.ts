@@ -27,7 +27,7 @@ const ROOT = resolve(process.cwd(), '../..');
 const IDS = ['+0_+0', '+0_-1', '-1_+0', '+1_+1', '+2_+3'];
 type Made = { t: GenTile; w: TileWork; /** the street's triangles by place */ near: ReturnType<typeof trianglesAt> };
 const made = new Map<string, Made>();
-const town = readTown(ROOT);
+const town = readTown(ROOT, '', false);
 
 beforeAll(async () => {
     await RAPIER.init();

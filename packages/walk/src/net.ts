@@ -15,7 +15,7 @@ export type Place = { id: string; k: PlaceKind; v: number; w: number; n?: string
  *  surface is above the terrain there (cm); `y` = its height where that isn't the terrain (bridges,
  *  underpasses; cm, by vertex). Edges, in threes: `e` = a (from the last edge's a), b (from a), kind;
  *  `kinds` = cost of a metre (cm), extra cost (cm), a sum of 1: in the carriageway
- *  (wait for cars), 2: only from a to b, 4: in the carriageway from a to b; and how far to the right of it one keeps (cm). */
+ *  (wait for cars), 2: only from a to b, 4: in the carriageway from a to b, 8: a door's own way out; and how far to the right of it one keeps (cm). */
 export type NetJson = { v: number[]; lift: number[]; y: [number, number][]; e: number[]; kinds: [number, number, number, number?][]; places: Place[] };
 
 export type Net = {
@@ -27,6 +27,8 @@ export type Net = {
     first: Int32Array; to: Int32Array; cost: Int32Array; cross: Uint8Array;
     /** how far to the right of the edge one keeps (m) */
     side: Float32Array;
+    /** 1: a door's own way out to the network */
+    own: Uint8Array;
     places: Place[];
 };
 
@@ -34,7 +36,7 @@ export function prepNet(j: NetJson): Net {
     const n = j.lift.length, m = j.e.length / 3;
     const net: Net = {
         n, x: new Float64Array(n), z: new Float64Array(n), lift: new Float32Array(n), y: new Float32Array(n).fill(NaN),
-        first: new Int32Array(n + 1), to: new Int32Array(m * 2), cost: new Int32Array(m * 2), cross: new Uint8Array(m * 2), side: new Float32Array(m * 2), places: j.places,
+        first: new Int32Array(n + 1), to: new Int32Array(m * 2), cost: new Int32Array(m * 2), cross: new Uint8Array(m * 2), side: new Float32Array(m * 2), own: new Uint8Array(m * 2), places: j.places,
     };
     for (let i = 0, x = 0, z = 0; i < n; i++) {
         x += j.v[i * 2]; z += j.v[i * 2 + 1];
@@ -54,11 +56,23 @@ export function prepNet(j: NetJson): Net {
         const a = A[k], b = B[k], [metre, extra, f, right = 0] = j.kinds[j.e[k * 3 + 2]];
         const dx = net.x[a] - net.x[b], dz = net.z[a] - net.z[b];
         const c = Math.ceil(Math.sqrt(dx * dx + dz * dz) * metre) + extra + 2;
-        let p = at[a]++; net.to[p] = b; net.cost[p] = c; net.cross[p] = f & 5 ? 1 : 0; net.side[p] = right / 100;
+        let p = at[a]++; net.to[p] = b; net.cost[p] = c; net.cross[p] = f & 5 ? 1 : 0; net.side[p] = right / 100; net.own[p] = f & 8 ? 1 : 0;
         if (f & 2) continue;
-        p = at[b]++; net.to[p] = a; net.cost[p] = c; net.cross[p] = f & 1; net.side[p] = right / 100;
+        p = at[b]++; net.to[p] = a; net.cost[p] = c; net.cross[p] = f & 1; net.side[p] = right / 100; net.own[p] = f & 8 ? 1 : 0;
     }
     return net;
+}
+
+/** From door `v` over its own way (down its steps, along its garden's path) to the network: every vertex, the last one outside on the street. */
+export function outOf(net: Pick<Net, 'first' | 'to' | 'own'>, v: number): number[] {
+    const out = [v];
+    for (let from = -1, at = v; ;) {
+        const k = net.first[at], n = net.first[at + 1] - k;
+        if (at !== v && !(n === 2 && net.own[k] && net.own[k + 1])) return out;
+        const next = net.to[k] === from ? net.to[k + 1] : net.to[k];
+        if (n < 1 || out.includes(next)) return out;
+        from = at; out.push(at = next);
+    }
 }
 
 /** How much nearer a step towards the goal counts: routes come out a little less than the shortest,

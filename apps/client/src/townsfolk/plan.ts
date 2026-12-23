@@ -4,7 +4,7 @@
 import { hashString, isOpen } from '@elmhood/protocol';
 import { rng } from '../world/nature/rand.ts';
 import { at, weekend } from './clock.ts';
-import type { Net, Place } from '@elmhood/walk';
+import { outOf, type Net, type Place } from '@elmhood/walk';
 import type { BusTie } from './riders.ts';
 import type { Box } from './post.ts';
 
@@ -198,7 +198,7 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
                 const q = homes[Math.floor(r() * homes.length)].v, d = away(net, v, q);
                 if (d < size * 0.5 || d > size * 1.2 || away(net, where, q) > size * 1.2) continue;
                 // the street outside, not the door
-                v = net.to[net.first[q]];
+                v = outOf(net, q).pop()!;
                 via.push(v);
                 span += d;
             }

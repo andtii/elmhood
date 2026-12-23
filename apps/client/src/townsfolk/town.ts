@@ -1,7 +1,7 @@
 // The people out walking near the player right now (docs/design/townsfolk.md, "Which people are drawn"):
 // from the day's plans, with a route looked up for each, a little every frame. No drawing here.
 import { dayOf } from './clock.ts';
-import { Router, type Net } from '@elmhood/walk';
+import { Router, outOf, type Net } from '@elmhood/walk';
 import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
 import { mountAt, ridePath, type Mount } from '@elmhood/walk';
 import { comeFrom, detour, layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
@@ -170,6 +170,12 @@ export class Town {
     }
 
     /** What is on in town: people gather at vertex `v` from `start` to `end`. */
+    /** How far to the right one keeps along `route`: hardly at all on a door's own way, down its steps and through its gate. */
+    private lanes(route: number[], lane: number) {
+        const out = outOf(this.net, route[0]!).length - 1, home = route.length - outOf(this.net, route[route.length - 1]!).length;
+        return (k: number) => (k < out || k > home ? Math.max(-0.1, Math.min(0.1, lane)) : lane);
+    }
+
     gather(on: { key: string; v: number; door: number; start: number; end: number; spots?: readonly NonNullable<Walk['stand']>[] }[]) {
         for (const key of this.guests.keys()) if (!on.some((e) => e.key === key)) this.guests.delete(key);
         for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end, this.population, e.spots));
@@ -218,7 +224,7 @@ export class Town {
         this.looking = null;
         const route = this.found;
         if (!leg || route.length < 2) { this.over.add(w.id); return true; }
-        const laid = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, w.p.lane);
+        const laid = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, this.lanes(route, w.p.lane));
         // off to a place of their own by the way (the concert's lawn), and back
         const lift = w.stand?.y === undefined ? 0 : w.stand.y - (this.ground?.(w.stand.x, w.stand.z) ?? w.stand.y);
         const post = laid && w.post ? visits(laid, w.post) : null;
