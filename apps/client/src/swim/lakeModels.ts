@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, CylinderGeometry, SphereGeometry, Vector3, type BufferGeometry } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, SphereGeometry, Vector3, BufferGeometry, Float32BufferAttribute } from 'three';
 import { joined, painted, placed, rod } from '../world/painted.ts';
 
 type V = [number, number, number];
@@ -7,31 +7,87 @@ const oval = (at: V, size: V, colour: string, turn: V = [0, 0, 0]) =>
 const stick = (a: V, b: V, r: number, colour: string) =>
     painted(rod(new Vector3(...a), new Vector3(...b), r, 6), colour);
 
-/** Nose towards +x. Vertical bars and orange fins on the perch, long jaw and flecks on the pike. */
+// From the nose back, each section gives x, the back, belly and half breadth.
+// The pike's jaw widens again towards its tip, below the line of the eye.
+type Section = [number, number, number, number];
+const jaw: Section[] = [
+    [0.47, -0.02, -0.02, 0], [0.463, -0.008, -0.032, 0.029], [0.44, -0.006, -0.038, 0.039],
+    [0.425, -0.005, -0.04, 0.039], [0.394, -0.004, -0.042, 0.037], [0.35, 0.009, -0.046, 0.035], [0.311, 0.036, -0.052, 0.041],
+    [0.28, 0.05, -0.058, 0.047], [0.236, 0.06, -0.065, 0.052], [0.19, 0.064, -0.071, 0.053],
+    [0.13, 0.07, -0.076, 0.058], [0.045, 0.074, -0.077, 0.061], [-0.06, 0.07, -0.071, 0.058],
+    [-0.15, 0.063, -0.06, 0.049], [-0.22, 0.054, -0.049, 0.041], [-0.28, 0.034, -0.034, 0.026],
+    [-0.332, 0.026, -0.026, 0.016], [-0.365, 0, 0, 0],
+];
+const arch: Section[] = [
+    [0.38, -0.018, -0.018, 0], [0.372, 0.001, -0.037, 0.024], [0.346, 0.021, -0.055, 0.036],
+    [0.306, 0.053, -0.077, 0.047], [0.26, 0.084, -0.096, 0.061], [0.212, 0.11, -0.116, 0.07],
+    [0.16, 0.144, -0.129, 0.079], [0.1, 0.164, -0.133, 0.084], [0.03, 0.17, -0.129, 0.085],
+    [-0.045, 0.161, -0.117, 0.078], [-0.12, 0.13, -0.098, 0.064], [-0.18, 0.099, -0.078, 0.05],
+    [-0.248, 0.06, -0.051, 0.034], [-0.297, 0.039, -0.036, 0.024], [-0.33, 0.033, -0.03, 0.017],
+    [-0.365, 0, 0, 0],
+];
+
+// A thin fan, with the rim shared between its two faces.
+function fan(x: number, y: number, colour: string, ...rim: number[]) {
+    const points = [];
+    for (let i = 0; i < rim.length; i += 2) {
+        const j = (i + 2) % rim.length;
+        points.push(x, y, 0.004, rim[i]!, rim[i + 1]!, 0, rim[j]!, rim[j + 1]!, 0,
+            x, y, -0.004, rim[j]!, rim[j + 1]!, 0, rim[i]!, rim[i + 1]!, 0);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(points, 3));
+    g.computeVertexNormals();
+    return painted(g, colour);
+}
+
+/** Nose towards +x. Use the sphere's rings as cross sections, with one continuous skin. */
 export function fishModel(pike: boolean) {
-    const fin = pike ? '#9a833a' : '#dc6026';
-    const body = placed(painted(new SphereGeometry(1, 20, 8), '#808747'), [0, 0, 0], [0.38, pike ? 0.073 : 0.15, pike ? 0.06 : 0.082]);
+    const fin = pike ? '#ad883d' : '#e55c22', dorsal = pike ? '#868343' : '#838844';
+    const rows = pike ? jaw : arch;
+    const body = painted(new SphereGeometry(1, 12, rows.length - 1), '#ffffff');
     const pos = body.attributes.position, colours = body.attributes.color;
-    const back = new Color(pike ? '#485133' : '#4e602d'), belly = new Color('#e6d49a'), c = new Color();
+    const back = new Color('#354929'), side = new Color(pike ? '#778545' : '#b0b343');
+    const belly = new Color('#efe1ac'), c = new Color();
     for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i);
-        const mark = pike ? Math.sin(72 * x + 120 * y) > 0.6 : Math.abs(Math.sin(26 * x)) < 0.42;
-        c.copy(back).lerp(belly, Math.max(0, Math.min(1, 0.38 - y * (pike ? 6 : 3.2))));
-        if (mark && y > -0.035) c.multiplyScalar(pike ? 1.65 : 0.4);
+        const [x, top, bottom, width] = rows[Math.floor(i / 13)]!;
+        const angle = (i % 13) * Math.PI / 6, h = Math.cos(angle);
+        pos.setXYZ(i, x, bottom + (top - bottom) * (1 + h) / 2, width * Math.sin(angle));
+        c.copy(side).lerp(h > 0 ? back : belly, h * h);
         colours.setXYZ(i, c.r, c.g, c.b);
     }
-    const parts = [body, oval([pike ? -0.2 : -0.04, pike ? 0.073 : 0.14, 0], [0.1, 0.048, 0.009], '#666c32', [0, 0, -0.32])];
-    if (pike) parts.push(oval([0.36, -0.015, 0], [0.11, 0.029, 0.038], '#a6a362'));
-    for (const sign of [-1, 1]) {
-        const cheek = sign * (pike ? 0.04 : 0.059);
+    body.computeVertexNormals();
+    const parts = [body, fan(-0.385, 0, fin, -0.31, 0.021, -0.465, 0.113, -0.5, 0.112,
+        -0.453, 0, -0.5, -0.112, -0.465, -0.113, -0.31, -0.021)];
+    if (pike) {
+        parts.push(fan(-0.229, 0.065, dorsal, -0.136, 0.046, -0.19, 0.11, -0.22, 0.132, -0.277, 0.13,
+            -0.306, 0.104, -0.29, 0.088, -0.269, 0.065, -0.272, 0.024, -0.194, 0.04));
+    } else {
         parts.push(
-            oval([0.263, 0.023, cheek], [0.022, 0.022, 0.009], '#f2ce55'),
-            oval([0.269, 0.023, cheek + sign * 0.007], [0.013, 0.013, 0.006], '#1d251b'),
-            oval([-0.038, pike ? -0.05 : -0.096, cheek], [0.085, 0.028, 0.01], fin, [0, sign * 0.38, 0.29]),
-            oval([-0.399, sign * 0.038, 0], [0.108, 0.043, 0.014], fin, [0, 0, -sign * 0.53]),
+            fan(0.034, 0.176, dorsal, 0.154, 0.119, 0.111, 0.259, 0.087, 0.237,
+                0.067, 0.273, 0.048, 0.242, 0.024, 0.266, 0.005, 0.232, -0.019, 0.25,
+                -0.032, 0.21, -0.063, 0.225, -0.097, 0.125),
+            fan(-0.166, 0.119, dorsal, -0.095, 0.115, -0.152, 0.181,
+                -0.222, 0.134, -0.202, 0.066),
         );
     }
-    return joined(parts);
+    const a = pike ? -0.22 : -0.16, b = pike ? -0.05 : -0.088;
+    parts.push(fan(a, b - 0.012, fin, a + 0.063, b + 0.028, a - 0.05, b + 0.039,
+        a - 0.085, b - 0.042, a - 0.033, b - 0.061));
+    for (const sign of [-1, 1]) {
+        const x = pike ? 0.288 : 0.272, y = pike ? 0.021 : 0.026, z = sign * (pike ? 0.039 : 0.055);
+        const r = pike ? 0.014 : 0.023;
+        parts.push(
+            oval([x, y, z], [r, r, 0.009], '#ffcf52'),
+            oval([x + 0.003, y, z + sign * 0.007], [r * 0.59, r * 0.59, 0.005], '#19231b'),
+            oval([0.081, pike ? -0.05 : -0.094, sign * (pike ? 0.057 : 0.078)],
+                [0.082, 0.025, 0.006], fin, [0, sign * 0.42, 0.42]),
+        );
+    }
+    const skin = body.index!.count;
+    const fish = joined(parts);
+    fish.setAttribute('flank', new Float32BufferAttribute(new Float32Array(fish.attributes.position.count).fill(1, 0, skin), 1));
+    return fish;
 }
 
 /** Plants are scaled vertically to the waterline at their roots. */

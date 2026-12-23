@@ -11,12 +11,35 @@ export function shoal(pike: boolean) {
     const radius = 2, spacing = 7, count = pike ? 1 : 4;
     const tails = { value: 0 };
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
-    mat.defines = { NO_WEATHER: '' };
+    mat.defines = { NO_WEATHER: '', ...(pike ? { PIKE: 1 } : {}) };
     mat.onBeforeCompile = (shader) => {
         shader.uniforms.uFins = tails;
-        shader.vertexShader = 'uniform float uFins;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        shader.vertexShader = 'uniform float uFins; attribute float flank; varying vec3 vFish;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            vFish = vec3(position.xy, flank);
             float tail = smoothstep(0.06, 0.49, -position.x);
             transformed.z += 0.124 * tail * sin(uFins + 6.0 * position.x + instanceMatrix[3].x);
+        `);
+        // Mark the skin in body space before the tail bends. Fade subpixel detail at a distance.
+        shader.fragmentShader = 'varying vec3 vFish;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            if (vFish.z > 0.5) {
+                float along = vFish.x, up = vFish.y;
+                #ifdef PIKE
+                    vec2 cell = vec2(17.0 * along, 35.0 * up + 0.5);
+                    float px = max(fwidth(cell.x), fwidth(cell.y));
+                    cell.x += 0.48 * floor(cell.y) + 1.8 * up;
+                    float spot = length(fract(cell) - 0.5);
+                    float fleck = 1.0 - smoothstep(0.19 - px, 0.22 + px, spot);
+                    fleck *= (1.0 - smoothstep(0.036, 0.052, abs(up))) * (1.0 - smoothstep(0.18, 0.25, along));
+                    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.81, 0.74, 0.32), fleck * (1.0 - smoothstep(0.3, 1.3, px)));
+                #else
+                    float band = (along + 0.258 + up * (0.09 - along)) / 0.089;
+                    float px = fwidth(band);
+                    float width = 0.115 + 0.11 * smoothstep(-0.06, 0.12, up);
+                    float bar = 1.0 - smoothstep(width - px, width + px + 0.015, abs(fract(band) - 0.5));
+                    bar *= smoothstep(-0.081, -0.025, up + 0.016 * mod(floor(band), 2.0));
+                    if (band >= 0.0 && band < 6.0) diffuseColor.rgb *= 1.0 - 0.88 * bar * (1.0 - smoothstep(0.3, 1.2, px));
+                #endif
+            }
         `);
     };
     const size = 2 * radius + 1;

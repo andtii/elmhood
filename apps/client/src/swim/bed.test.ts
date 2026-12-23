@@ -36,3 +36,20 @@ it('keeps finds on the bed while the perch move, hides the patch on dry land and
     } finally { patch.dispose(); }
     expect(released).toBe(patch.mesh.children.length);
 });
+
+it('keeps the markings on the body and each species in one draw within its original triangle budget', () => {
+    const patch = bed();
+    try {
+        for (const [name, budget] of [['perch', 604], ['pike', 640]] as const) {
+            const parts = patch.mesh.children.filter((m) => m.name === name);
+            expect(parts).toHaveLength(1);
+            const { geometry, material } = parts[0] as InstancedMesh;
+            expect(Array.isArray(material)).toBe(false);
+            const { position, flank } = geometry.attributes;
+            expect(position.count / 3).toBeLessThanOrEqual(budget);
+            expect(position.array.every(Number.isFinite)).toBe(true);
+            expect(flank!.count).toBe(position.count);
+            expect(new Set(flank!.array)).toEqual(new Set([0, 1]));
+        }
+    } finally { patch.dispose(); }
+});
