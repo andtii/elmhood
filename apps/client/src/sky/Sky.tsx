@@ -118,7 +118,7 @@ export const Sky = component((ctx) => {
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
         u.uCloud.value = NO_CLOUDS ? 0 : e.cloudCover;
         const seen = bowOf({ sun: q.sun, shower: e.shower, fog: e.fog, before: q.before }, l);
-        if (seen > 0.01 && !bow) { bow = makeRainbow(); bowAt.add(bow.mesh); }
+        if (seen > 0.01 && !bow) { bow = makeRainbow(u); bowAt.add(bow.mesh); }
         bow?.set(seen, sunDir);
         u.uSunDir.value.copy(sunDir); u.uSunK.value = smooth(q.sun, -1.5, 1) * (1 - l.grey);
         u.uMoonDir.value.copy(moonDir); u.uMoonK.value = smooth(q.moon, -1, 3) * (1 - l.grey) * (0.25 + 0.75 * l.night);
