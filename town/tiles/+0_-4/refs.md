@@ -63,8 +63,11 @@ How the houses look is in `looks.ts`, one line a house. Lengths along a street r
   lean-tos are in its outline, so the barn is wider than the real one. `…608` shows only its roof.
 - `w1192364612`'s garage under the glass room isn't drawn.
 - The flats' white bands with tall windows over the entrances, their windows in the roof and the garages in `…643`'s right gable aren't drawn.
-- The pairs' carports have roofs as high as the house's eaves here; the real ones are lower.
-- `w1192364607`'s garage, `…598`'s garage and hut and `w1409192414`'s garage with its flat roof aren't on the map, so they aren't drawn.
+- How high the pairs' low ends are: Laserdata skog © Lantmäteriet, processed, CC BY 4.0, good to 0.1–0.2 m. `w1409141768`'s right end is less sure and its left one had too few
+  points, so it is as high as the house's eaves here. By the laser `w1409142697`'s right end isn't low: left as it was, to look at again.
+- `w1192364607`'s garage is on no map: its width, front and colours were seen; how deep it is, its height and how its roof lies are guesses. Its glass blocks in the right wall aren't drawn.
+- `w1409194885`, `w1409192414`'s garage: its front was seen, 5.6 m by eye, 4.7 m on the map, so its two doors are drawn a little nearer each other; how high they are is a guess.
+- `…598`'s garage and hut are on no map and aren't drawn.
 - `w1192364605` shares its gravel opening with `…606`; the lower hedge on its north side is left out. It was mostly hidden by its hedge: the size of its cross gable is a guess, its south side wasn't seen.
 - `w1409183099`: its rear wing, the bay window (drawn as a window in the wall) and the deck at its west gable aren't drawn.
 - `w1409183101`'s north side and its garage, seen only in part; `…103`'s east and south sides and the canopy at its far end.
