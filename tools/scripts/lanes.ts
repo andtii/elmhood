@@ -151,3 +151,43 @@ export function parseWorktreeList(out: string): WorktreeEntry[] {
   }
   return res;
 }
+
+/** A worktree whose branch has a merged pull request, as `pnpm wt done` found it. */
+export type DoneWorktree = {
+  path: string; branch: string; pr: number; agent: string | null;
+  /** Its size, or null where it couldn't be measured. */
+  kb: number | null;
+  uncommitted: number;
+  /** Its last commit is in that pull request: a branch may have gone on after the merge. */
+  inPr: boolean;
+  /** Does a program stand in it? null: this machine can't say. */
+  busy: boolean | null;
+  /** The pipeline's raw data lies in it (other worktrees may link to it). */
+  raw: boolean;
+};
+
+/** Why such a worktree isn't to be removed just like that; '' when it may go. */
+export function holdsBack(w: DoneWorktree): string {
+  return [
+    w.uncommitted ? `${w.uncommitted} uncommitted` : '',
+    w.inPr ? '' : `commits that are not in #${w.pr}`,
+    w.busy ? 'a program runs in it' : '',
+    w.raw ? 'data/raw lies in it' : '',
+  ].filter(Boolean).join(', ');
+}
+
+/** What `pnpm wt done` says: those that may go, the largest first, each with its command; then those to look at first. */
+export function doneLines(all: DoneWorktree[]): string[] {
+  const size = (w: DoneWorktree) => (w.kb === null ? '' : `${(w.kb / 1048576).toFixed(1)} GB  `);
+  const line = (w: DoneWorktree, end: string) => `  ${size(w)}${w.path}  #${w.pr}${w.agent ? `  ${w.agent}` : ''}  ${end}`;
+  const sorted = [...all].sort((a, b) => (b.kb ?? 0) - (a.kb ?? 0));
+  const go = sorted.filter((w) => !holdsBack(w)), look = sorted.filter((w) => holdsBack(w));
+  const unsure = go.some((w) => w.busy === null) ? ' (whether a program runs in them can\'t be seen here)' : '';
+  return [
+    ...(go.length ? [`Worktrees whose pull request is merged, for whoever owns them to remove${unsure}:`, ...go.map((w) => line(w, `pnpm wt remove ${w.branch}`))] : []),
+    ...(look.length ? ['Merged too, but look first:', ...look.map((w) => line(w, holdsBack(w)))] : []),
+  ];
+}
+
+/** The folders programs stand in, from `lsof -a -d cwd -Fn`. */
+export const cwdsOf = (lsof: string): string[] => lsof.split('\n').filter((l) => l.startsWith('n/')).map((l) => l.slice(1));
