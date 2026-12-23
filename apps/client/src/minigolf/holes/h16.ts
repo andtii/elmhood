@@ -26,7 +26,7 @@ function drain(laps: number): P3[] {
 
 const hole: Hole = {
     n: 16, name: 'Fontänfintan', par: 3, theme: 'square',
-    tip: 'Sikta längs kanten. Tre varv ger bästa vägen!',
+    tip: 'Ta gången till vänster eller följ pilen. Tre varv är bäst!',
     tee: [0.53, 0.55], cup: [0.37, 6.46], cupDeck: 'garden',
     winds: true, teeV: 1.922, line: [[0.53, 0.55], [-1.546, 2.15], [-1.49, 3.62], [-1.27, 4.82], [-1.16, 6.78], [-0.38, 6.84], [0.36, 5.64], [0.37, 6.46]],
     opening: [
