@@ -6,6 +6,8 @@ import { joined, painted, rod } from '../world/painted.ts';
 import { dogGoes, newDog, type Dog } from '../wildlife/dogs.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { BACK, CRANK_Y, CRANK_Z, crankGeo, onPedals, SADDLE } from '../bikes/pedal.ts';
+import { FRONT, REAR } from '../bikes/pose.ts';
+import { bikeParts, carrier, plainWheel, spokedWheel, TYRE, WHEEL } from '../world/cycle.ts';
 import { FB } from '../kuller/figure.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import type { Avatar } from '../player/avatar.ts';
@@ -72,23 +74,10 @@ function makeChild(seed: number): Company {
 }
 
 const PAINT = ['#31564a', '#2E3A5C', '#7a2f2a', '#3a3a3f', '#8fa7b5', '#b98a3a'];
-/** A bicycle standing at the origin, facing -z. `detail`: round wheels and all, else a few bars. */
+/** A bicycle standing at the origin, facing -z. `detail`: round wheels and a carrier, else a light one (many stand in a row). */
 export function bicycle(paint: Color | string, detail: boolean): BufferGeometry {
-    const dark = '#26304A', p = (x: number, y: number, z: number) => new Vector3(x, y, z);
-    const bar = (a: Vector3, b: Vector3, r: number, c: Color | string) => painted(rod(a, b, r), c);
-    const parts = [
-        ...[-0.52, 0.5].map((z) => painted(new TorusGeometry(0.3, 0.025, detail ? 6 : 3, detail ? 22 : 10).rotateY(Math.PI / 2).translate(0, 0.325, z), dark)),
-        bar(p(0, 0.3, 0.05), p(0, 0.72, 0.2), 0.02, paint),          // seat tube
-        bar(p(0, 0.3, 0.05), p(0, 0.72, -0.36), 0.022, paint),       // down tube
-        bar(p(0, 0.58, 0.15), p(0, 0.74, -0.36), 0.02, paint),       // top tube
-        bar(p(0, 0.96, -0.3), p(0, 0.325, -0.52), 0.018, paint),     // fork and stem
-        bar(p(0, 0.3, 0.05), p(0, 0.325, 0.5), 0.016, paint),
-        bar(p(0, 0.6, 0.16), p(0, 0.325, 0.5), 0.014, paint),
-        bar(p(-0.27, 0.98, -0.28), p(0.27, 0.98, -0.28), 0.018, dark),
-        painted(new BoxGeometry(0.16, 0.06, 0.24).translate(0, 0.75, 0.22), dark),
-    ];
-    if (detail) for (const s of [-1, 1]) parts.push(painted(rod(p(s * 0.02, 0.69, 0.3), p(s * 0.08, 0.325, 0.5), 0.01), dark), painted(new BoxGeometry(0.06, 0.03, 0.22).translate(s * 0.05, 0.69, 0.46), dark));
-    return joined(parts);
+    const { frame, fore } = bikeParts(paint, FRONT, REAR), wheels = [FRONT, REAR].flatMap((z) => (detail ? [spokedWheel(WHEEL, TYRE)] : plainWheel()).map((g) => g.translate(0, WHEEL, z)));
+    return joined([...wheels, ...frame, ...fore, ...(detail ? carrier(REAR) : [])]);
 }
 
 /** The skinned figure of an avatar (its bones). */
