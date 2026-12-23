@@ -27,6 +27,12 @@ describe('roofs', () => {
     it('an outline with slanting walls is not cut', () => {
         expect(cutRects([[0, 0], [12, 4], [9, 12], [-3, 8]])).toBeNull();
     });
+    it('a short slanted corner is taken for a square one, a long one not', () => {
+        const l: XZ[] = [[0, 0], [14, 0], [14, 7], [8, 7], [8, 15], [0, 15]];
+        expect(cutRects([...l.slice(0, 3), [9.4, 7], [8, 8.4], ...l.slice(4)])).toEqual(cutRects(l));
+        expect(cutRects([[0, 1.5], [1.5, 0], ...l.slice(1)])).toEqual(cutRects(l));
+        expect(cutRects([...l.slice(0, 3), [12, 7], [8, 11], ...l.slice(4)])).toBeNull();
+    });
     it('a wing gets a lower roof that runs into the main one', () => {
         const parts = roofParts(house({ footprint: [[0, 0], [14, 0], [14, 14], [9, 14], [9, 8], [0, 8]], rect: 0.72, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 4 } }))!;
         expect(parts).toHaveLength(2);
