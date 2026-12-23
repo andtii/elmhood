@@ -33,6 +33,15 @@ describe('roofs', () => {
         expect(cutRects([[0, 1.5], [1.5, 0], ...l.slice(1)])).toEqual(cutRects(l));
         expect(cutRects([...l.slice(0, 3), [12, 7], [8, 11], ...l.slice(4)])).toBeNull();
     });
+    it('an outline too odd for that gets its roofs all the same where its walls are only a little off, but none that stands far out past them', () => {
+        const roofs = (footprint: XZ[]) => { const xs = footprint.map((p) => p[0]), zs = footprint.map((p) => p[1]), len = Math.max(...xs), wid = Math.max(...zs); return roofParts(house({ footprint, rect: Math.abs(ringArea(footprint)) / len / wid, obb: { cx: len / 2, cz: wid / 2, angle: 0, len, wid }, roof: { shape: 'gabled', height: 2 } })); };
+        // (an L whose one end leans, as a house in Liatorp; one with a slanting piece between two walls that run the same way)
+        expect(roofs([[0.6, 0], [15, 0], [15, 9.5], [10.5, 9.4], [10.5, 5], [0, 5.2]])).toHaveLength(2);
+        expect(roofs([[0, 0], [21, 0], [21, 7], [14, 7], [14, 20], [6, 20], [6, 12], [2.5, 12], [2.5, 8.2], [0, 7.4]])!.length).toBeGreaterThan(1);
+        // (a shed like half a hexagon; a kite)
+        expect(roofs([[0, 0], [6, 0], [4, 2.3], [2, 2.3]])).toBeNull();
+        expect(roofs([[0, 0], [12, 0], [12, 4], [6, 4], [5, 12]])).toBeNull();
+    });
     it('a wing gets a lower roof that runs into the main one', () => {
         const parts = roofParts(house({ footprint: [[0, 0], [14, 0], [14, 14], [9, 14], [9, 8], [0, 8]], rect: 0.72, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 4 } }))!;
         expect(parts).toHaveLength(2);
