@@ -23,3 +23,12 @@ it('refills only at the surface and never dives again from holding the button', 
     expect(d.air).toBe(AIR);
     expect(d.down).toBe(false);
 });
+
+it('holds depth at ordinary camera tilts through a long forward swim', () => {
+    for (const pitch of [-0.2, -0.15, -0.1, 0, 0.2]) {
+        const d = new Dive();
+        const depth = d.step(6, FLOAT, true, false, pitch, 0, false, 1 / 60);
+        for (let i = 0; i < 1200; i++) d.step(6, depth, false, false, pitch, 2.7, false, 1 / 60);
+        expect(d.depth).toBe(depth);
+    }
+});
