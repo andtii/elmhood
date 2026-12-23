@@ -8,6 +8,7 @@ import { mapState, mapToggle } from '../map/store.ts';
 import { searchUi } from '../search/Search.tsx';
 import { isHide, play } from '../games/state.ts';
 import { chat, openChat } from '../chat/store.ts';
+import { whenHere } from '../start/later.tsx';
 import { Icon } from './icons.tsx';
 import { closePanel, isOpen, togglePanel } from './panels.ts';
 import { atStation, nearStop } from './context.ts';
@@ -47,8 +48,8 @@ export const Dock = component((ctx) => {
                     <Icon name="bus" /><span class="lbl">Bussar</span><kbd>B</kbd>
                 </button>
             )}
-            <button class="chip icon dock-search" title="Sök adress (Enter)" aria-label="Sök adress" onClick={() => searchUi.open()}><Icon name="search" /></button>
-            <button class={mapState.open ? 'chip dock-map on' : 'chip dock-map'} title="Karta (M)" aria-label="Karta" onClick={() => mapToggle.fn?.(true)}>
+            <button class="chip icon dock-search" title="Sök adress (Enter)" aria-label="Sök adress" onClick={() => whenHere(() => searchUi.open())}><Icon name="search" /></button>
+            <button class={mapState.open ? 'chip dock-map on' : 'chip dock-map'} title="Karta (M)" aria-label="Karta" onClick={() => whenHere(() => mapToggle.fn?.(true))}>
                 <Icon name="map" /><span class="lbl">Karta</span><kbd>M</kbd>
             </button>
             <button class={isOpen('menu') ? 'chip dock-menu on' : 'chip dock-menu'} title="Meny" aria-label="Meny: tåg, buss, spel, figur, inställningar, hjälp" onClick={() => togglePanel('menu')}>
