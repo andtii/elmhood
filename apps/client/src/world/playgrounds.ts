@@ -8,7 +8,9 @@ import type { TileBench } from './props/tileBenches.ts';
 import file from '../../../../town/play.gen.json' with { type: 'json' };
 
 type Placed = [kind: PlayKind | 'bench', x: number, z: number, angle: number];
-export const allPlay = (file as unknown as { grounds: { things: Placed[] }[] }).grounds.flatMap((g) => g.things), byTile = new Map<string, Placed[]>();
+type PlayGround = { id: string; things: Placed[] };
+const grounds = (file as unknown as { grounds: PlayGround[] }).grounds;
+export const allPlay = grounds.flatMap((g) => g.things), byTile = new Map<string, Placed[]>();
 for (const p of allPlay) {
     const { tx, ty } = tileOfWorld(p[1], p[2]), id = tileId(tx, ty), l = byTile.get(id);
     if (l) l.push(p); else byTile.set(id, [p]);
@@ -16,6 +18,9 @@ for (const p of allPlay) {
 
 /** None of the wood's scattered trees stands over them. */
 export const PLAY_CLEARINGS: Clearing[] = allPlay.map(([, x, z]) => ({ pts: [[x, z]], r: 4.5 }));
+
+/** The playgrounds in a tile (by where their first thing stands), each with what of it stands there. */
+export const groundsOf = (id: string): PlayGround[] => grounds.flatMap((g) => { const here = g.things.filter((p) => { const { tx, ty } = tileOfWorld(p[1], p[2]); return tileId(tx, ty) === id; }); return here.length && here[0] === g.things[0] ? [{ id: g.id, things: here }] : []; });
 
 export const playOf = (id: string): readonly Placed[] => byTile.get(id) ?? [];
 

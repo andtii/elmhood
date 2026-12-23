@@ -1025,6 +1025,8 @@ Design and stages: `docs/design/townsfolk.md`.
 - The browser check turns them off for every step but `folk`, so nobody walks into a run.
 - From November to March a few of them walk as snowmen (section 63).
 - **People in their gardens** (`townsfolk/yardwork.ts`, pure, tested on every tile; `Gardeners.tsx`, `tools.ts`): by the house's id, the day and that hour's weather somebody comes out of the front door for a quarter of an hour, 9 to 19: shovels snow or sweeps along the path or drive, rakes, mows, waters. The same on every page; at most the three nearest are drawn. Never at a house made by hand, nor in a garden seen in life (`looks.ts` `garden`). Where one can be in a garden is `world/gardens/room.ts` (the cats' too), in the tile worker. `?gardeners=all`, or `mower`, `rake`, `can`, `broom`, `shovel`; `__elmhood.gardeners()`.
+- **Children at the playgrounds** (`playing/`, pure parts tested on every one; `Children.tsx`): a grown-up and one to four children, by the ground, the half hour and its weather, by day only; they come by a path and go by it, from no house. Each round of a minute everyone has something else: the swings, seesaws, spring horses and slides one can use oneself (`swings/`), the sandpit, the beam, a ball. `ground.ts` (the tile worker) has the ways between what stands there, `visit.ts` where each is at a moment. A seat a player has is the player's. `?children=all` or `off`; `__elmhood.children()`.
+- Figures a layer has out by name for a while (those in their gardens, these children) go through `townsfolk/cast.ts`: made one a frame, shadows, bodies, voices, the wave.
 - No celebrations: ordinary days only.
 
 ## 28. Streets (core area `streets`)

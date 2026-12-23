@@ -40,6 +40,7 @@ import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Moose } from './wildlife/Moose.tsx';
 export { Pets } from './pets/Pets.tsx';
 import { Cats } from './wildlife/Cats.tsx';
+import { Children } from './playing/Children.tsx';
 import { Gardeners } from './townsfolk/Gardeners.tsx';
 import { Birds } from './wildlife/Birds.tsx';
 export { Lekar } from './games/Lekar.tsx';
@@ -174,6 +175,7 @@ const LATER = [
     () => <Moose key="Moose" />,
     () => <Cats key="Cats" />,
     () => <Gardeners key="Gardeners" />,
+    () => <Children key="Children" />,
     () => <Birds key="Birds" />,
     () => <Ambience key="Ambience" />,
     () => <FolkSounds key="FolkSounds" />,
