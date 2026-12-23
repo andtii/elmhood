@@ -20,9 +20,11 @@ describe('a mapped brook', () => {
         try {
             registerTerrain(tile, null);
             expect(walkerY(15, 99.61, 25, 'walk')).toBe(100);
+            expect(walkerY(15, 99.61, 25, 'blow')).toBe(100);
             expect(walkerY(15, 99.61, 25, 'swim')).toBe(99.61);
             registerTerrain(tile, (_x, z) => z === 25 ? 99.6 : null);
             expect(walkerY(15, 100.02, 25, 'idle')).toBe(99.6);
+            expect(walkerY(15, 100.02, 25, 'wave')).toBe(99.6);
             expect(walkerY(15, 100.02, 24, 'run')).toBe(100.02);
             expect(walkerY(15, 100.02, 25, 'jump')).toBe(100.02);
             expect(walkerY(15, 101, 25, 'idle')).toBe(101);

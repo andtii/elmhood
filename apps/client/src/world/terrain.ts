@@ -3,6 +3,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge } from '@elmhood/protocol';
 import { sampleGrid } from '../../../../packages/protocol/src/pastEdge.ts';
 import { platformTopIn } from './ground/platformTop.ts';
+import { UPRIGHT } from '../kuller/upright.ts';
 import { tileAt } from './tileAt.ts';
 
 // null marks a light cell showing the original meadow instead of brooks.
@@ -30,7 +31,7 @@ export function heightAt(x: number, z: number): number | null {
 /** Draw a walker on the local surface when one device has a brook and
  * the other has meadow. Keep raised floors, jumps and rides at their own height. */
 export function walkerY(x: number, y: number, z: number, anim: string): number {
-    if (anim !== 'idle' && anim !== 'walk' && anim !== 'run') return y;
+    if (!UPRIGHT.has(anim)) return y;
     const g = grids.get(tileAt(x, z));
     if (g?.bed === undefined) return y;
     if (g.bed === null) {

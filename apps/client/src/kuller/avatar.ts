@@ -25,9 +25,7 @@ import { breath, BREATH_SEEN, newLungs } from '../world/breath.ts';
 import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { Twig } from '../wildlife/twig.ts';
 import { Torch } from '../flashlight/gear.ts';
-
-/** What a figure does with its feet on the ground under it. */
-const UPRIGHT = new Set(['idle', 'still', 'walk', 'run', 'wave', 'blow', 'dance', 'fart', 'beer', 'iron', 'give', 'selfie', 'jog', 'ski', 'skate']);
+import { UPRIGHT } from './upright.ts';
 
 /** And does it breathe so that one sees it (not under water, nor at the wheel). */
 const BREATHES = (a: string) => UPRIGHT.has(a) || a === 'sit' || a === 'sled' || a.startsWith('sb');
