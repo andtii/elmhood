@@ -1,7 +1,7 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
 // here are the first course's that are left, their themes from Älmhult:
-// rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
+// the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
 // every one of them through.
 import type { Hole, P2 } from './course.ts';
 import { arc, rect } from './holes/shapes.ts';
@@ -20,18 +20,6 @@ const bunSpiral = (): P2[] => {
 };
 
 const FIRST: Hole[] = [
-    {
-        n: 13, name: 'Kaninkaos', theme: 'rabbits', par: 3,
-        rings: [rect(-1.0, 0, 1.0, 7.4)],
-        // rabbits pop up out of their holes
-        movers: [
-            { k: 'gate', p0: [-0.4, 2.5], len: 0, r: 0.1, period: 3, on: 1.3, look: 'rabbit' },
-            { k: 'gate', p0: [0.4, 3.6], len: 0, r: 0.1, period: 4, phase: 1.2, on: 1.6, look: 'rabbit' },
-            { k: 'gate', p0: [-0.2, 4.7], len: 0, r: 0.1, period: 3.5, phase: 2.0, on: 1.4, look: 'rabbit' },
-            { k: 'gate', p0: [0.5, 5.6], len: 0, r: 0.1, period: 5, phase: 0.5, on: 2.0, look: 'rabbit' },
-        ],
-        tee: [0, 0.6], cup: [0, 6.8], line: [[0, 0.6], [0, 6.8]],
-    },
     {
         n: 14, name: 'Spring, bussen går!', theme: 'bus', par: 3,
         rings: [rect(-1.4, 0, 1.4, 7.4)],
