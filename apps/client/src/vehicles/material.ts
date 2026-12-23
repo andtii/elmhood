@@ -153,6 +153,8 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
 // In front two round lamps in a dark housing with a strip of light under them; behind, red over all with
 // the lamp that is always lit as a bar, and the white one for backing; blinks: where the indicator is.
 vec3 lampAt( vec2 q, float soft, bool front, out float lit, out float blinks ) {
+    // (one way out: with a return in the middle Direct3D's compiler warns of what it takes to be unset)
+    vec3 seen = vec3( 0.0 );
     lit = blinks = 0.0;
     float edge = smoothstep( 0.0, 0.05 + soft, min( q.y, 1.0 - q.y ) );
     if ( front ) {
@@ -162,15 +164,17 @@ vec3 lampAt( vec2 q, float soft, bool front, out float lit, out float blinks ) {
         // (the lamp itself small and strong, the bowl round it weaker: at night too one sees what it is)
         lit = lens * ( 0.16 + 1.7 * smoothstep( 0.2, 0.06, d ) ) + strip * 0.8 + 0.03;
         vec3 bowl = mix( vec3( 0.62, 0.66, 0.7 ), vec3( 0.16, 0.18, 0.2 ), smoothstep( 0.05, 0.3, d ) ) + 0.35 * ( 1.0 - smoothstep( 0.0, 0.1, d ) );
-        return mix( mix( vec3( 0.035, 0.038, 0.042 ), vec3( 0.5, 0.53, 0.56 ), 0.75 * strip ), bowl, lens ) * ( 0.4 + 0.6 * edge );
+        seen = mix( mix( vec3( 0.035, 0.038, 0.042 ), vec3( 0.5, 0.53, 0.56 ), 0.75 * strip ), bowl, lens ) * ( 0.4 + 0.6 * edge );
+    } else {
+        float bar = smoothstep( 0.2, 0.2 + soft, q.y ) * ( 1.0 - smoothstep( 0.44, 0.44 + soft, q.y ) );
+        float white = ( 1.0 - smoothstep( 0.24, 0.24 + soft, q.x ) ) * smoothstep( 0.5, 0.5 + soft, q.y );
+        lit = ( 0.55 + 1.1 * bar ) * edge * ( 1.0 - white );
+        blinks = step( 1.5, vPane.z ) * smoothstep( 0.27, 0.27 + soft, q.x ) * ( 1.0 - smoothstep( 1.02, 1.02 + soft, q.x ) ) * smoothstep( 0.52, 0.52 + soft, q.y ) * edge;
+        lit *= 1.0 - blinks;
+        vec3 col = mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.36, 0.09, 0.012 ), blinks );
+        seen = mix( col, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
     }
-    float bar = smoothstep( 0.2, 0.2 + soft, q.y ) * ( 1.0 - smoothstep( 0.44, 0.44 + soft, q.y ) );
-    float white = ( 1.0 - smoothstep( 0.24, 0.24 + soft, q.x ) ) * smoothstep( 0.5, 0.5 + soft, q.y );
-    lit = ( 0.55 + 1.1 * bar ) * edge * ( 1.0 - white );
-    blinks = step( 1.5, vPane.z ) * smoothstep( 0.27, 0.27 + soft, q.x ) * ( 1.0 - smoothstep( 1.02, 1.02 + soft, q.x ) ) * smoothstep( 0.52, 0.52 + soft, q.y ) * edge;
-    lit *= 1.0 - blinks;
-    vec3 col = mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.36, 0.09, 0.012 ), blinks );
-    return mix( col, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
+    return seen;
 }
 // The indicator round the corner from the headlamp, in the same dark housing: an amber glass over the strip of light.
 vec3 sideLampAt( vec2 q, float soft, out float lit ) {
@@ -361,4 +365,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-19';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-20';
