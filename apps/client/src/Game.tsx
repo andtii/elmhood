@@ -263,6 +263,7 @@ export const Game = component((ctx) => {
                         <Late of="MoverBodies" before />
                         <Late of="CarColliders" before />
                         <Late of="TaxiBodies" before />
+                        <Late of="RefuseBody" before />
                         <Late of="CrossingColliders" before />
                         <Lifts />
                         <Late of="BusBodies" before />

@@ -53,7 +53,7 @@ export function ride(r: Ride, k: Springs, t: number, x: number, z: number, yaw: 
     }
     if (dt < 0.002) return;   // the same moment again
     r.spin = turn(r.spin + along / k.r);
-    if (along > 0.02) r.steer += (clamp(Math.atan(k.base * dyaw / along) * 1.3, 0.55) - r.steer) * (1 - Math.exp(-7 * dt));
+    if (Math.abs(along) > 0.02) r.steer += (clamp(Math.atan(k.base * dyaw / along) * 1.3, 0.55) - r.steer) * (1 - Math.exp(-7 * dt));
     // what pulls at the body: along, across (eased: a street's bends are drawn with corners)
     const a = clamp((v - r.v) / dt, 5);
     r.side += (clamp(v * dyaw / dt, 5) - r.side) * (1 - Math.exp(-5 * dt));
