@@ -28,7 +28,7 @@ const tray: Deck = {
     zones: [{ k: 'sand', box: [-1.3, 0.1, 2.21, 0.51] }, { k: 'ridge', from: [1.8, 2.75], to: [1.8, 3.0], h: 0.013 }],
 };
 function dough(id: string, need: number, most: number, to: P3): Ride {
-    return { id, deck: 'tray', mouth: [-0.18, 2.2, 0.153], need, most, carry: 0.19,
+    return { id, deck: 'tray', mouth: [-0.18, 2.2, 0.196], need, most, carry: 0.19,
         ways: [[[-0.105, 2.1, 0], [-0.18, 2.2, 0.076], [-0.22, 2.27, 0.035]]],
         throws: [{ to, top: 2.04 }],
     };
@@ -45,6 +45,6 @@ const hole: Hole = {
     legV: [4.27, ...turn.map((_, i) => i <= 14 ? 4.96 : i < second ? 4.68 : i < end - 3 ? 3.15 : 0)],
     line: [tee, ...turn, cup],
     opening: [{ eye: [0, 0.24, 6], at: [0, 3.25, 0.4], s: 2.2 }, { eye: [0.83, 2.55, 4.2], at: [0, 4.36, 0.83], s: 1.7 }],
-    ways: { safe: [{ aim: 0.30, v: 4.42, t: 0 }, { aim: 1.952, v: 4.979, t: 6 }, { aim: -2.065, v: 0.617, t: 12 }], daring: [{ aim: -0.655, v: 3.24, t: 0 }, { aim: -0.111, v: 0.617, t: 6 }], moment: 'boing' },
+    ways: { safe: [{ aim: 0.30, v: 4.42, t: 0 }, { aim: 1.952, v: 4.979, t: 6 }, { aim: -1.023, v: 0.617, t: 12 }], daring: [{ aim: -0.655, v: 3.24, t: 0 }, { aim: -0.111, v: 0.617, t: 6 }], moment: 'boing' },
 };
 export default hole;
