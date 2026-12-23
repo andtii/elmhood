@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { placeBus, poseOf, prepare, schedOf, tailFirst, type BusPose, type Place, type Prepared } from '@elmhood/buses';
-import { TRUCK, TRUCK_WIDTH, refuseTimetable, type RefuseWay } from '@elmhood/protocol';
+import { TRUCK, TRUCK_WIDTH, refuseDay, refuseTimetable, type RefuseWay } from '@elmhood/protocol';
 import { refuseModel } from './model.ts';
 import { planOf } from './plan.ts';
-import { dayAt, inside, solidTo } from './rules.ts';
+import { inside, solidTo } from './rules.ts';
 
 const plan = (name: string) => prepare(refuseTimetable(JSON.parse(readFileSync(resolve(process.cwd(), '../../town/refuse', `${name}.json`), 'utf8')) as RefuseWay, name, '20260105'));
 const at: Place = { ax: 0, az: 0, bx: 0, bz: 0 }, pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
@@ -19,11 +19,14 @@ const turned = (a: number, b: number) => { const d = a - b; return Math.abs(d - 
 
 describe('the refuse truck', () => {
     it('is out on weekdays from seven, by the clock in Älmhult', () => {
-        expect(dayAt(Date.parse('2026-12-21T07:00:00+01:00'))).toBe(0);
-        expect(dayAt(Date.parse('2026-06-12T09:30:00+02:00'))).toBe(4);
-        expect(dayAt(Date.parse('2026-06-12T05:30:00+02:00'))).toBe(-1);
-        expect(dayAt(Date.parse('2026-12-21T16:00:00+01:00'))).toBe(-1);
-        expect(dayAt(Date.parse('2026-12-26T09:00:00+01:00'))).toBe(-1);
+        expect(refuseDay(Date.parse('2026-12-21T07:00:00+01:00'))).toBe(0);
+        expect(refuseDay(Date.parse('2026-06-12T09:30:00+02:00'))).toBe(4);
+        expect(refuseDay(Date.parse('2026-06-12T05:30:00+02:00'))).toBe(-1);
+        expect(refuseDay(Date.parse('2026-12-21T16:00:00+01:00'))).toBe(-1);
+        expect(refuseDay(Date.parse('2026-12-26T09:00:00+01:00'))).toBe(-1);
+        // nor on a Thursday, or a Monday, that is a day off
+        expect(refuseDay(Date.parse('2026-12-24T09:00:00+01:00'))).toBe(-1);
+        expect(refuseDay(Date.parse('2027-03-29T09:00:00+02:00'))).toBe(-1);
     });
 
     it('never jumps, nor turns on the spot, where it begins to back or comes out again', () => {

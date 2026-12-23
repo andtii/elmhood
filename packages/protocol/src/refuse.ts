@@ -2,9 +2,20 @@
 // `pnpm refuse`), and the same as a timetable of one bus, which is all it is to what draws it and drives round it
 // (packages/buses). How big it is, too: its way was found for a truck of that size. The server and the client read it.
 import type { BusTimetable } from './buses.ts';
+import { dayOff } from './dayOff.ts';
+import { toSwedish } from './events.ts';
 
 /** m: its length and width */
 export const TRUCK = 9, TRUCK_WIDTH = 2.5;
+
+/** Between these hours there may be a truck: it drives from seven, or eleven, to one at the latest (tools/scripts/refuseWay.ts). */
+const FROM_MIN = 6 * 60 + 54, TO_MIN = 14 * 60 + 45;
+
+/** The weekday whose way it drives at epoch ms `t`, Monday 0, or -1: no truck then, nor on any day off (dayOff.ts), when no bins are out. */
+export function refuseDay(t: number): number {
+    const local = Math.floor(toSwedish(t) / 60000), day = Math.floor(local / 1440), min = local - day * 1440;
+    return min >= FROM_MIN && min < TO_MIN && !dayOff(day) ? (day + 3) % 7 : -1;
+}
 
 export type RefuseWay = {
     /** the way of its middle, x and z in cm: the first point, then the steps from each to the next */

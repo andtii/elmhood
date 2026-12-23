@@ -41,6 +41,9 @@ test('bins go out the evening before collection and come in the same afternoon, 
     const m = { ...b, day: 0 };
     expect(binOut(m, 0, '2026-06-14', 21) || binOut(m, 1, '2026-06-14', 21)).toBe(true);
     expect(binOut(m, 0, '2026-06-13', 21) || binOut(m, 1, '2026-06-13', 21)).toBe(false);
+    // no truck comes on a day off: none are out on Christmas Eve, a Thursday, nor on the evening before, but on the evening of Sunday the 27th they are
+    const either = (d: number, date: string, hour: number) => binOut({ ...b, day: d }, 0, date, hour) || binOut({ ...b, day: d }, 1, date, hour);
+    expect([either(3, '2026-12-23', 21), either(3, '2026-12-24', 8), either(0, '2026-12-27', 21), either(3, '2026-12-17', 8)]).toEqual([false, false, true, true]);
 });
 
 test('a board stands outside while the place is open', () => {

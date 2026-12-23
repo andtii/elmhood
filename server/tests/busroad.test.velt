@@ -1,6 +1,6 @@
 // The buses the cars keep clear of: where the pages have them, and what the server does without a timetable.
-import { busSummary, checkTimetable, checkLive, checkTime } from "../../packages/buses/src/check";
-import { BUS_FIXTURE } from "../../packages/buses/src/check.fixture";
+import { backSummary, busSummary, checkTimetable, checkLive, checkTime } from "../../packages/buses/src/check";
+import { BACK_FIXTURE, BUS_FIXTURE } from "../../packages/buses/src/check.fixture";
 import { prepare } from "../../packages/buses/src/plan";
 import { BusRoad, loadBusRoad } from "../src/busroad";
 import { loadTraffic, loadCrossings, findTown } from "../src/traffic";
@@ -17,6 +17,16 @@ export function test_buses_are_where_the_pages_have_them() {
     worst = Math.max(worst, Math.abs(got[i] - BUS_FIXTURE[i]));
   }
   // (the fixture is written to a tenth of a millimetre)
+  assert(worst < 0.0001);
+}
+
+export function test_one_that_backs_is_where_the_pages_have_it() {
+  const got = backSummary();
+  assertEq(got.length, BACK_FIXTURE.length);
+  let worst = 0.0;
+  for (let i: usize = 0; i < got.length; i++) {
+    worst = Math.max(worst, Math.abs(got[i] - BACK_FIXTURE[i]));
+  }
   assert(worst < 0.0001);
 }
 
@@ -38,6 +48,29 @@ export async function test_the_towns_buses_and_a_feed() {
   // the server has just started: no feed yet, and one that is down
   road.hear({ source: "timetable", now: 0, updated: 0, note: "starting", vehicles: [], updates: [] });
   assert(road.at(1799822760000).length >= 8);
+}
+
+export async function test_the_refuse_truck_on_a_weekday() {
+  const town = await findTown("auto");
+  const file = await loadCrossings(town);
+  const road = await loadBusRoad(town, file!);
+  assert(road != null);
+  const truck = (t: number): number => {
+    let n = 0;
+    for (const s of road!.at(t)) {
+      if (s.id < -1000000) {
+        assert(s.drives == true);
+        n++;
+      }
+    }
+    return n;
+  };
+  // Wednesday 13 January 2027 at 08:30 and at 15:00, Epiphany (a Wednesday too) and Saturday at 08:30, and Thursday
+  assert(truck(1799825400000) >= 2);
+  assertEq(truck(1799848800000), 0);
+  assertEq(truck(1799825400000 - 7 * 86400000), 0);
+  assertEq(truck(1799825400000 + 3 * 86400000), 0);
+  assert(truck(1799825400000 + 86400000) >= 2);
 }
 
 export async function test_without_a_timetable_the_cars_drive_as_before() {

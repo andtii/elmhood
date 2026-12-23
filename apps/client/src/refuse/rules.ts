@@ -1,14 +1,5 @@
-// When the refuse truck is on the road, and when it is in anybody's way. Pure, tested in refuse.test.ts.
-import { TRUCK, TRUCK_WIDTH, toSwedish } from '@elmhood/protocol';
-
-/** Its way is fetched from this hour, and let go after that one: it drives from seven to about two (tools/scripts/refuseWay.ts). */
-const FROM = 6.9, TO = 14.75;
-
-/** The weekday whose way it drives at `t` (ms), Monday 0, or -1: no truck. */
-export function dayAt(t: number): number {
-    const d = new Date(toSwedish(t)), day = d.getUTCDay() - 1, h = d.getUTCHours() + d.getUTCMinutes() / 60;
-    return day >= 0 && day < 5 && h >= FROM && h < TO ? day : -1;
-}
+// When the refuse truck is in anybody's way. Pure, tested in refuse.test.ts.
+import { TRUCK, TRUCK_WIDTH } from '@elmhood/protocol';
 
 /** A player is this wide, half of it, with a little to spare (m). */
 const BODY = 0.45;
