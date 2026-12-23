@@ -10,7 +10,8 @@ import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { ringsOf } from '../../../../tools/scripts/cutTiles.ts';
 import { worksLands } from '../../../../tools/scripts/worksLands.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
-import { isWorks, waysOut } from './worksLand.ts';
+import { waysOut } from './waysOut.ts';
+import { isWorks } from './worksLand.ts';
 import { siteOf } from './site.ts';
 
 const ROOT = resolve(process.cwd(), '../..'), lands = worksLands(ROOT), ids = Object.keys(lands);
@@ -40,6 +41,8 @@ describe('the yards round the works', () => {
         for (const id of ids) {
             const { t } = loaded.get(id)!, l = lands[id]!;
             expect(existsSync(`${ROOT}/town/tiles/${id}/tile.tsx`), id).toBe(false);
+            // (nothing by the last tiles' outer edge, whose colour the open ground past it takes)
+            for (const [x, z] of l.areas.flatMap((a) => a.ring)) for (const [u, v] of [[-3, 0], [3, 0], [0, -3], [0, 3]] as const) expect(existsSync(`${ROOT}/town/tiles/${tileId(Math.floor((x + u) / 250), Math.floor(-(z + v) / 250))}`), `${id} ${x},${z}`).toBe(true);
             for (const p of [...l.areas.flatMap((a) => a.ring), ...l.barriers.flatMap((b) => b.pts), ...l.props.map((q) => q.p)]) expect(inside(t, p), `${id} ${p}`).toBe(true);
         }
     });

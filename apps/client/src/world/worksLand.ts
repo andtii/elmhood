@@ -3,12 +3,13 @@
 // lorry places before its docks and a lamp or two. All of it a guess from the building's id. A large one lies over its tile's edge, so it is worked
 // out for the whole town as the client is built (tools/scripts/worksLands.ts), and each tile gets its part into its own data as it is loaded (areas,
 // barriers, props, bays): whatever goes by those draws it, parks in it and keeps off it. Pure, tested on the whole town.
-import { FacadeStyle, buildingFacade, chance, facadeStyle, gatesOf, isVilla, type GenBuilding, type GenTile, type WayOut, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, chance, facadeStyle, isVilla, type GenBuilding, type GenTile, type WayOut, type XZ } from '@elmhood/town-kit';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { lineDist, outsideDist } from '../../../../packages/protocol/src/segment.ts';
 import { sampleGrid } from '../../../../packages/protocol/src/pastEdge.ts';
 import { apart, wayTo, type LotStreets } from './lotWays.ts';
 import { siteOf, type Site } from './site.ts';
+import { before } from './waysOut.ts';
 import { hasRoom } from './yardSpot.ts';
 
 /** A works so large (m²) has a yard. */
@@ -37,8 +38,6 @@ export type Works = {
 
 /** Is `b` such a works? */
 export const isWorks = (b: GenBuilding) => b.area >= WORKS && facadeStyle(b) === FacadeStyle.Industrial;
-/** The way out of its gates and doors, as tile `site` draws them. */
-export function waysOut(b: GenBuilding, site: Site): WayOut[] { const how = site.door(b), f = buildingFacade(b, how); return f ? gatesOf(b, f, how) : []; }
 
 /** The land of all of them, whole: tools/scripts/worksLands.ts cuts it at the tiles' edges. `drives`: the kinds of road cars drive on. */
 export function worksLand(all: readonly Works[], drives: ReadonlySet<string>): Land {
@@ -138,8 +137,6 @@ function inRows<T extends { x: number; z: number }>(l: readonly T[], way: (it: T
 }
 
 type Room = (x: number, z: number, angle: number, half: XZ) => boolean;
-/** Is something `r` round at (x, z) before one of its gates or doors. */
-const before = (out: readonly WayOut[], x: number, z: number, r: number) => out.some((q) => { const dx = x - q.x, dz = z - q.z, o = dx * q.nx + dz * q.nz; return o > -1 && o < q.deep + r && Math.abs(dx * q.nz - dz * q.nx) < q.wide + r; });
 /** The walls of its outline: the corner each begins at, along it, and out from it. */
 function* wallsRound(b: GenBuilding) {
     const ring = b.footprint, side = ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? 1 : -1;

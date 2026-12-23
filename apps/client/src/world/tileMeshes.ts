@@ -1,4 +1,5 @@
 // Turns generated tile data into three.js objects + physics trimeshes.
+import { tileLoose } from '../physics/props/outOfTheWay.ts';
 import { topProps } from './ground/tops.ts';
 import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
 import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
@@ -65,11 +66,12 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     root.name = `tile ${t.id}`;
     const colliders = work.colliders, walls = colliders.length;   // (the parts' are thin: they come after)
     const disposables: { dispose(): void }[] = [];
-    const { gardens, mass, bins, garageCars: cars } = work;
+    const { gardens, mass, bins, loose, garageCars: cars } = work;
     garageCars.set(t.id, cars);
     disposables.push({ dispose: () => { if (garageCars.get(t.id) === cars) garageCars.delete(t.id); } });
     tileBins.set(t.id, bins);
-    disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); } });   // (not those of a newer drawing)
+    tileLoose.set(t.id, loose);
+    disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); if (tileLoose.get(t.id) === loose) tileLoose.delete(t.id); } });   // (not those of a newer drawing)
     work.mass = null;
     // (what is dug out of its ground is in its height from now on: heightAt)
     if (work.sunk) t.terrain[0]!.sunk = work.sunk; else delete t.terrain[0]!.sunk;
