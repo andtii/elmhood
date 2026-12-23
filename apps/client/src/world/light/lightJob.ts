@@ -2,7 +2,7 @@
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { blockHeight, CLASS, LIGHT, LIGHT_N, LIGHT_STEP, classAt, cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
+import { blockHeight, CLASS, LIGHT, LIGHT_N, LIGHT_STEP, classAt, cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type BrookBlocks, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
 import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
 import type { FarRoad } from './roads.ts';
@@ -59,15 +59,16 @@ const NOWHERE: Places = { places: [], barns: new Set(), faces: new Map() };
 /** Each far block's lakes' levels by pixel (water/levels.ts), worked out once per block: a few kept (a megabyte
  *  each), the latest used last out. A block that isn't there (404: beyond the region) has none; a fetch that
  *  failed otherwise isn't kept, so the cell or tile asking asks again. */
-const waters = new Map<string, Promise<Float32Array | null>>();
+type WaterBlock = { b: MidBlock; classes: Uint8Array; levels: Float32Array };
+const waters = new Map<string, Promise<WaterBlock | null>>();
 const KEEP_WATER = 6;
-function waterOf(url: string, bx: number, by: number): Promise<Float32Array | null> {
+function waterOf(url: string, bx: number, by: number): Promise<WaterBlock | null> {
     const k = `${bx}_${by}`;
     let p = waters.get(k);
     if (p) { waters.delete(k); waters.set(k, p); return p; }
     // the other blocks' files are named as the cell's, by their place
     const named = url.replace(/f-?\d+_-?\d+\.bin/, `f${bx}_${by}.bin`);
-    p = blockOf(named).then(({ b, classes }) => blockWater(b, classes, bx, by), (e: unknown) => {
+    p = blockOf(named).then(({ b, classes }) => ({ b, classes, levels: blockWater(b, classes, bx, by) }), (e: unknown) => {
         if (e instanceof Missing) return null;
         if (waters.get(k) === p) waters.delete(k);
         throw e;
@@ -79,13 +80,17 @@ function waterOf(url: string, bx: number, by: number): Promise<Float32Array | nu
 
 /** The lake field's levels over tile or cell (tx, ty) and LAKE_MARGIN pixels round it (NaN: no lake), one level per
  *  lake: for a light cell, and for a town tile's lakes (water/townLakes.ts). `url`: any far block's file. */
-export async function lakeWindow(url: string, tx: number, ty: number): Promise<Float32Array> {
+export async function lakeWindow(url: string, tx: number, ty: number, blocks?: BrookBlocks): Promise<Float32Array> {
     const c = cellCorner(tx, ty), M = LAKE_MARGIN, W = LAKE_N + 2 * M, win = new Float32Array(W * W);
     // the blocks the window reaches (one, or two to four at a block's edge)
     const got = new Map<string, Float32Array | null>();
     for (const [x, z] of [[c.x - M * PIX, c.z - M * PIX], [c.x + 250 + M * PIX, c.z - M * PIX], [c.x - M * PIX, c.z + 250 + M * PIX], [c.x + 250 + M * PIX, c.z + 250 + M * PIX]] as const) {
         const bx = Math.floor(x / BLOCK), by = Math.floor(-z / BLOCK);
-        if (!got.has(`${bx}_${by}`)) got.set(`${bx}_${by}`, await waterOf(url, bx, by));
+        const key = `${bx}_${by}`;
+        if (got.has(key)) continue;
+        const entry = await waterOf(url, bx, by);
+        got.set(key, entry?.levels ?? null);
+        if (entry) blocks?.set(key, entry);
     }
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) win[j * W + i] = levelAt(c.x + (i - M + 0.5) * PIX, c.z + (j - M + 0.5) * PIX, (bx, by) => got.get(`${bx}_${by}`) ?? null);
     return win;
@@ -176,19 +181,22 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     // (roads or houses that fail to come leave the ground without them, not without its ground; the next cell asks again)
     const [{ b, classes }, roads, all] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[]), housesOf(url).catch(() => [] as FarHouse[])]);
     // the levels of the lakes in and round the cell, one per lake
-    const win = await lakeWindow(url, tx, ty), sites = sitesNear(SITES.values(), tx, ty);
+    const blocks: BrookBlocks = new Map();
+    const win = await lakeWindow(url, tx, ty, blocks), sites = sitesNear(SITES.values(), tx, ty);
     // the houses reaching into it (no tree on them), and those it draws: the ones whose middle lies in it
     const near = housesNear(all, tx, ty);
     // (without its roads a block's places aren't known: they would come out another way)
     const { places: every, barns, faces } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
     const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places);
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks);
     const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
     cell.houses = houseMesh(own.map((h) => standing(h, keep, barns.has(h.i))).filter((h) => h !== null), walls, { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] }, { faces, near, places, stones });
     return cell;
 }
 
 export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer,
+    ...(c.streams ? [c.streams.position.buffer, c.streams.index.buffer, c.streams.phase.buffer, c.streams.across.buffer] : []),
+    ...(c.cut ? [c.cut.pos.buffer, c.cut.uv.buffer, c.cut.shore.buffer, c.cut.normals.buffer, c.cut.index.buffer] : []),
     ...(c.roads ? [c.roads.pos.buffer, c.roads.nrm.buffer, c.roads.col.buffer, c.roads.tuv.buffer, c.roads.srf.buffer, c.roads.idx.buffer] : []),
     ...(c.roads?.deck ? [c.roads.deck.pos.buffer, c.roads.deck.nrm.buffer, c.roads.deck.col.buffer, c.roads.deck.tuv.buffer, c.roads.deck.srf.buffer, c.roads.deck.idx.buffer] : []),
     ...(c.roads?.crosses ? [c.roads.crosses.pos.buffer, c.roads.crosses.nrm.buffer, c.roads.crosses.col.buffer, c.roads.crosses.tuv.buffer, c.roads.crosses.srf.buffer, c.roads.crosses.idx.buffer] : []),
