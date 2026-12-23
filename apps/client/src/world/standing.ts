@@ -26,5 +26,6 @@ export const byHand = (id: string): XZ[] => (BY_HAND[id] ?? []).flatMap(([x, z, 
 /** Takes a garden's car away where a bay is (`garages`: the rows before garages a car stands in): one of them would stand in the other. */
 export function clearBays(gardens: Garden[], s: StreetData, garages: readonly Bays[] = []) {
     const bays = [...(s.bays ?? []).filter((r) => !beforeGarage(r)), ...garages].flatMap((r) => r.at);
-    for (const g of gardens) g.things = g.things.filter((t) => t.kind !== 'car' || !bays.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 5));
+    // (nor does a tree of theirs grow in one)
+    for (const g of gardens) g.things = g.things.filter((t) => (t.kind !== 'car' && t.kind !== 'tree') || !bays.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < (t.kind === 'car' ? 5 : 2.2)));
 }
