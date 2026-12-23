@@ -7,6 +7,21 @@ import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { SEEN_GLSL } from './seen-facade.ts';
 import { LIFE_GLSL } from './window-life.ts';
 
+/** The treetops and roofs in glass and on the lake. */
+export const SKYLINE_GLSL = /* glsl */ `
+float fH2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fH2(i), fH2(i + vec2(1.0, 0.0)), f.x), mix(fH2(i + vec2(0.0, 1.0)), fH2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float reflectedEdge(vec2 ray, vec2 place) {
+  vec2 fOver = ray / max(length(ray), 0.001) * 5.0 + place * 0.045;
+  float fTop = abs(fract((fOver.x + fOver.y) * 2.3) - 0.5); // (spruces, taller and lower)
+  return 0.15 * fNoise(fOver) + 0.05 * fNoise(fOver * 9.7) - 0.06 * fTop - 0.01;
+}
+`;
+
 const VERT_HEAD = /* glsl */ `
 attribute vec4 facadeA;
 attribute vec4 facadeB;
@@ -38,15 +53,10 @@ float fShare = 0.0;      // this facade's share of lit windows
 float fPane = 0.0;       // the number of the window at this pixel: no two hang quite alike
 
 float fH1(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
-float fH2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // How the surface leans at this pixel: how fast it rises out of the wall along u and v. The light goes by it (FRAG_RELIEF).
 vec2 fLean = vec2(0.0);
 float fNear = 0.0;       // 1 near by, 0 from some 25 m off: how much of it there is
-float fNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(fH2(i), fH2(i + vec2(1.0, 0.0)), f.x), mix(fH2(i + vec2(0.0, 1.0)), fH2(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${SKYLINE_GLSL}
 // anti-aliased 1 inside [lo, hi]
 float fBox(float x, float lo, float hi, float w) { return clamp(min(x - lo, hi - x) / w + 0.5, 0.0, 1.0); }
 // anti-aliased thin line around c
@@ -500,9 +510,7 @@ if (fGlass > 0.0) {
   fSun *= fSun; fSun *= fSun;
   fSky += uSunGlow * fSun * fSun;
   // what stands across the street, as a dark edge against the sky: treetops and roofs, made up, by the way one looks
-  vec2 fOver = fR.xz / max(length(fR.xz), 0.001) * 5.0 + vFW.xz * 0.045;
-  float fTop = abs(fract((fOver.x + fOver.y) * 2.3) - 0.5); // (spruces, taller and lower)
-  float fEdge = 0.15 * fNoise(fOver) + 0.05 * fNoise(fOver * 9.7) - 0.06 * fTop - 0.01;
+  float fEdge = reflectedEdge(fR.xz, vFW.xz);
   vec3 fFar = uSkyGround * mix(2.6, 1.0, smoothstep(-0.16, 0.03, fR.y)) + uSkyHorizon * 0.06; // (lawns and streets below them, in the light)
   fSky = mix(fFar, fSky, smoothstep(fEdge - 0.012, fEdge + 0.012, fR.y));
   totalEmissiveRadiance += fGlass * fSky * (0.4 + 0.6 * fFres) * uReflect * uGlassLight;

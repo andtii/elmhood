@@ -16,6 +16,7 @@ import { roomShown } from '../hall/shown.ts';
 import { timed } from '../meter/timing.ts';
 import { lake, poolAt } from './state.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
+import { reflectPosts } from '../world/water/reflections.ts';
 import { surfaceAt } from '../world/water/surface.ts';
 import { environment } from '../sky/environment.ts';
 import { WATER_ORDER, WATER_RGB } from '../world/water/material.ts';
@@ -109,11 +110,11 @@ export const Swim = component((ctx) => {
 
     // ---------- the jetties ----------
     const rapier = useRapier();
-    const made = new Map<string, { mesh: Mesh; collider: number; posts: Post[] }>();
+    const made = new Map<string, { mesh: Mesh; collider: number; release(): void; posts: Post[] }>();
     const drop = (id: string) => {
         const d = made.get(id)!;
         dropCollider(rapier.world, d.collider); removeFloor(`jetty-${id}`);
-        d.mesh.geometry.dispose(); d.mesh.removeFromParent(); made.delete(id);
+        d.release(); d.mesh.geometry.dispose(); d.mesh.removeFromParent(); made.delete(id);
     };
     const jetties = () => {
         for (const p of BATHS) {
@@ -128,7 +129,7 @@ export const Swim = component((ctx) => {
             const t = m.trimesh(), mesh = new Mesh(m.geometry(), wood);
             mesh.castShadow = mesh.receiveShadow = true;
             root.add(mesh);
-            made.set(p.id, { mesh, posts, collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
+            made.set(p.id, { mesh, posts, release: reflectPosts(posts), collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
             addFloor(`jetty-${p.id}`, (x, z) => (p.decks.some((q) => over(q, x, z)) ? l + DECK_UP : null));
         }
     };

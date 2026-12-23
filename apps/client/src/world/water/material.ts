@@ -1,6 +1,8 @@
 // One surface for the towns and the open lake. The ground is drawn first.
 // Keep writing depth for spray and swimmers, and draw both sides in one pass.
 import { Color, DoubleSide, MeshStandardMaterial, Vector4 } from 'three';
+import { SKYLINE_GLSL } from '@elmhood/town-kit';
+import { silhouettes, reflecting } from './reflections.ts';
 import { environment } from '../../sky/environment.ts';
 import { windVector } from '../../sky/weather.ts';
 import { amplitude, SWELLS, waveScale, WAVE_PERIOD } from './waves.ts';
@@ -45,6 +47,9 @@ export function waterMaterial(): MeshStandardMaterial {
     m.defines = { ...m.defines, NO_WEATHER: '' };
     m.name = 'water';
     m.onBeforeCompile = (sh) => {
+        sh.uniforms.uSilhouettes = silhouettes;
+        sh.uniforms.uReflecting = reflecting;
+        sh.uniforms.uLakeMirror = { value: 1 };
         sh.uniforms.uFronts = fronts;
         sh.uniforms.uLakeWeather = lakeWeather;
         sh.vertexShader = sh.vertexShader
@@ -55,13 +60,13 @@ export function waterMaterial(): MeshStandardMaterial {
                 vec3 objectNormal = vec3(0., 1., 0.);
                 float lift = 0.;
                 float dist = distance(cameraPosition.xz, position.xz);
-                if (dist < 25.) {
+                if (dist < 15.) {
                     for (int i=0; i<${active}; ++i) {
                         vec4 w = uFronts[i];
                         float phase = dot(position.xz, w.xy) + w.z;
                         lift += sin(phase) * w.w;
                     }
-                    lift *= aLake.y * (1.-smoothstep(14.,25.,dist));
+                    lift *= aLake.y * (1.-smoothstep(7.,15.,dist));
                 }
                 vLake = vec3(aLake, lift);
             `)
@@ -69,7 +74,12 @@ export function waterMaterial(): MeshStandardMaterial {
                 transformed.y += lift;
                 vWaterPos = transformed;`);
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\n' + shared + LAP)
+            .replace('#include <common>', '#include <common>\n' + shared + LAP + SKYLINE_GLSL + `
+                uniform sampler2D uSilhouettes;
+                uniform float uReflecting;
+                uniform float uLakeMirror;
+                float darkBand = 0.;
+            `)
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
                 vec2 p = vWaterPos.xz;
@@ -104,6 +114,22 @@ export function waterMaterial(): MeshStandardMaterial {
                     }
                     g += slope * vLake.y * (1.-smoothstep(20.,85.,d));
                     normal = normalize(normal - faceDirection * closeWater * (viewMatrix * vec4(g.x,0.,g.y,0.)).xyz);
+                    if (gl_FrontFacing && uLakeMirror > .5) {
+                        vec3 ray = normalize(vWaterPos - cameraPosition);
+                        vec3 reflected = reflect(ray, normalize(vec3(-g.x,1.,-g.y)));
+                        if (reflected.y < .28) {
+                            float tops = reflectedEdge(reflected.xz, cameraPosition.xz*.08);
+                            darkBand = .68 * (1.-smoothstep(tops-.018,tops+.022,reflected.y));
+                        }
+                        if (uReflecting > .5) {
+                            float az = atan(reflected.z,reflected.x)*.15915494;
+                            vec3 strip = texture2D(uSilhouettes,vec2(az,.5)).rgb;
+                            float shape = smoothstep(strip.x-.012,strip.x+.008,reflected.y)
+                                * (1.-smoothstep(strip.y-.004,strip.y+.012,reflected.y));
+                            darkBand = max(darkBand, shape * step(.05,strip.z) * (.98-.28*strip.z));
+                        }
+                        darkBand *= closeWater * (1.-.4*chop);
+                    }
                     float grazing = 1. - abs(dot(normal,normalize(vViewPosition)));
                     float shallow = 1. - smoothstep(.05,1.9,depth);
                     float edge = 1. - smoothstep(.0,.13,depth + .035*lapAt(p));
@@ -113,10 +139,13 @@ export function waterMaterial(): MeshStandardMaterial {
                     vec3 froth = mix(peat * (1.-.28*gust*chop),vec3(.7,.74,.66),min(.86,lace*.76+crest));
                     vec3 water = gl_FrontFacing ? froth : vec3(.09,.23,.22);
                     diffuseColor.rgb = mix(diffuseColor.rgb,water,closeWater);
-                    diffuseColor.a = mix(1.,gl_FrontFacing ? mix(1.-.72*shallow,1.,grazing*grazing) : .48+.5*grazing, closeWater);
+                    diffuseColor.a = mix(1.,gl_FrontFacing ? mix(1.-.72*shallow,1.,max(grazing*grazing,darkBand)) : .48+.5*grazing, closeWater);
                     roughnessFactor = mix(roughnessFactor,.065+.12*chop,closeWater);
                 }
-            }`);
+            }`)
+            .replace('#include <opaque_fragment>', `
+                outgoingLight *= mix(vec3(1.),vec3(.12,.22,.17),darkBand);
+                #include <opaque_fragment>`);
     };
     return made = m;
 }

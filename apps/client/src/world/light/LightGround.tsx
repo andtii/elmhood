@@ -25,6 +25,7 @@ import { cellCorner, cellHeight, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, 
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
 import { waterQuads } from '../water/lake.ts';
+import { updateReflections } from '../water/reflections.ts';
 import { detailWater, waterSheet } from '../water/sheet.ts';
 import { tickWater } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
@@ -273,7 +274,11 @@ export const LightGround = component((ctx) => {
 
     useTimedFrame('mark', (_, dt) => {
         tickWater();
-        if (three.camera) detailWater(three.camera.position.x, three.camera.position.z);
+        if (three.camera) {
+            const { x, y, z } = three.camera.position;
+            detailWater(x, z);
+            updateReflections(x, y, z);
+        }
         roads.update();
         houses.update();
         acc += dt;

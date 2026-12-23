@@ -11,7 +11,7 @@ import { WATER_ORDER, waterMaterial } from './material.ts';
 type Grid = Parameters<typeof sampleGrid>[0];
 const cells: Sheet[] = [];
 const pool: Patch[] = [];
-const STEP = 10, LIFT = 25;
+const STEP = 8, LIFT = 15;
 
 class Patch implements WaterTriangles {
     geometry = new BufferGeometry();
@@ -54,8 +54,8 @@ class Patch implements WaterTriangles {
             this.room = lakeRoom(y);
             // Coarse edges are at most 10 m. Include every face that can
             // touch a lifted vertex, even just before the next grid snap.
-            if ((ax - x) ** 2 + (az - z) ** 2 < (LIFT + 18) ** 2)
-                subdivide(this, 2, ax, az, bx, bz, cx, cz, y);
+            if (((ax + bx + cx) / 3 - x) ** 2 + ((az + bz + cz) / 3 - z) ** 2 < (LIFT + 13) ** 2)
+                subdivide(this, 0.79, ax, az, bx, bz, cx, cz, y);
             else this.face(ax, az, bx, bz, cx, cz, y);
         }
         this.grid = null;
