@@ -102,7 +102,8 @@ export function frontDoor(b: GenBuilding, f: WallFacade): { x: number; z: number
   if (i < 0) return null;
   const ring = b.footprint, [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
   const L = Math.hypot(bx - ax, bz - az);
-  if (L < 2.2) return null;
+  // (a made-up one needs that much wall; one that was seen, in a veranda's side say, is where it is)
+  if (L < 2.2 && f.doorM === undefined) return null;
   let area = 0;
   for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) area += ring[j][0] * ring[k][1] - ring[k][0] * ring[j][1];
   const s = Math.sign(area), d = f.doorM ?? doorAlong(L, f.doorAt ?? 0.5, bayWidth(f.style)), ux = (bx - ax) / L, uz = (bz - az) / L;
