@@ -14,3 +14,14 @@ Each building has its own `refs.md`.
 
 - Exactly where the picnic tables, the board and the terraces stand. The terraces (summer only)
   keep to the strip between the pavement's walking line and the trees.
+
+# The houses in `looks.ts`
+
+Looked at in Google Street View, imagery of May 2026, by eye and in words; no picture was kept. Places along a wall are counted in the building's own outline.
+
+- **w552878077, w552878078** (Prinsgatan, west side): the street side of both, the south gable of ...077. Guessed: how the openings stand in ...077's north gable and the balcony's place in ...078's (their order was seen, not measured). Not in the data's words: ...078's three red chimneys, its garage doors in the cellar, its gable door with a railing.
+- **w553348567, w553348566** (Prinsgatan, east side) and **w553348569** (Östergatan): the street side. The three are of one type, so the metres of ...566 are those counted on ...567, the order of its windows was seen. ...566 is two blocks in one outline. Which cellar windows there are: only those seen, hedges hide the rest. Their gables have one upright strip of windows, not put in.
+- **w553348572, w553348573, w553348574** (low terraces off Östergatan), from 50 to 84 m away, partly hidden. ...572: its colours, the red door to the car park and the hedge there; its windows are made up (its north gable showed none in the part one could see). ...573: the gable to Östergatan and the door in its north side; the window sills were hidden (0.9 m is a guess). ...574: the blank south gable, the glazed doors on the west side (the northern ones' places are guesses) and the board screens; its front door was not seen.
+- **w1409187411**: a garage at the end of a drive on Odengatan, open in front.
+- Not seen: the back of every one, and the coverings of the flat roofs.
+- Not done yet, no line: w552878076, w553348568 and the garages w1409450831.
