@@ -18,7 +18,8 @@ import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
-import { layMends } from './layMends.ts';
+import { layMends, layYards } from './layMends.ts';
+import { yardWay } from './yardPaint.ts';
 import { lowAt, lowKerbs, nearLow } from './driveKerbs.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
@@ -260,6 +261,17 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     layMends(g, asphalted, iron.filter((i) => i.k === 'cover'), marks, (x, z) => fc.at(x, z), (p) => fc.at(p[0], p[1]) < -0.08 && offTracks(p) && !painted.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)
         && Math.min(p[0] - t.bounds.minX, t.bounds.maxX - p[0], p[1] - t.bounds.minZ, t.bounds.maxZ - p[1]) > 0.1
         && drive.filter((d, i) => { const [x0, z0, x1, z1] = reach[i]!; return p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1 && lineDist(d.r.pts, p[0], p[1]) < d.r.width / 2; }).length < 2);
+
+    const yards = t.areas.filter((a) => a.kind === 'industrial' || a.kind === 'commercial');
+    if (yards.length) {
+        // (on its own asphalt alone: no other ground laid over it, no house, street, pavement or path there)
+        const boxed = (rings: readonly (readonly XZ[])[], r = 0) => rings.map((ring) => ({ ring, x0: Math.min(...ring.map((p) => p[0])) - r, x1: Math.max(...ring.map((p) => p[0])) + r, z0: Math.min(...ring.map((p) => p[1])) - r, z1: Math.max(...ring.map((p) => p[1])) + r }));
+        const on = (l: ReturnType<typeof boxed>, [x, z]: XZ) => l.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inRing([x, z], q.ring as XZ[]));
+        const houses = boxed(t.buildings.map((q) => q.footprint)), all = boxed(t.areas.map((q) => q.ring)), nr = yards.map((q) => t.areas.indexOf(q));
+        const walks = roads.filter((r) => !drive.some((d) => d.r === r)), { minX, maxX, minZ, maxZ } = t.bounds;
+        layYards(g, yards, yardWay(t.buildings), marks, (i, p) => p[0] > minX + 0.05 && p[0] < maxX - 0.05 && p[1] > minZ + 0.05 && p[1] < maxZ - 0.05
+            && on([all[nr[i]!]!], p) && !on(all.slice(nr[i]! + 1), p) && !on(houses, p) && fc.at(p[0], p[1]) > 0.15 && (!anyPave || fp.at(p[0], p[1]) > 0.15) && !walks.some((r) => lineDist(r.pts, p[0], p[1]) < r.width / 2 + 0.1));
+    }
 
     // the paths under each other, under the streets and under a zebra's ends
     const paths = new Layers(), streetsTop = new Layers(), own = new SurfaceBuilder();

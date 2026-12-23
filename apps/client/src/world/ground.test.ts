@@ -8,7 +8,7 @@ import { paintLand } from './ground.ts';
 
 const square = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const tile = (areas: [kind: string, ring: XZ[], hole?: XZ[]][], pts: XZ[]) => ({
-    id: '+0_+0', bounds: { minX: 0, maxX: 250, minZ: 0, maxZ: 250 }, areas: areas.map(([kind, ring, hole]) => ({ kind, ring, ...(hole && { holes: [hole] }) })), rails: [],
+    id: '+0_+0', bounds: { minX: 0, maxX: 250, minZ: 0, maxZ: 250 }, buildings: [], areas: areas.map(([kind, ring, hole]) => ({ kind, ring, ...(hole && { holes: [hole] }) })), rails: [],
     roads: [{ edge: 'r', kind: 'service', width: 4, pts, surface: 'asphalt' }],
 }) as unknown as GenTile;
 
@@ -17,7 +17,8 @@ function painted(t: GenTile, at: readonly XZ[]): string[] {
     const k = GROUND_TEXTURE / 250, out = at.map(() => ''), stack: XZ[][][] = [];
     let rings: XZ[][] = [], clip: XZ[][] | null = null;
     const inside = (l: XZ[][], p: XZ) => l.filter((r) => inRing(r, ...p)).length % 2 === 1;
-    const paint = (colour: unknown, where: (p: XZ) => boolean) => at.forEach((p, i) => { if ((!clip || inside(clip, p)) && where(p)) out[i] = String(colour); });
+    // (a yard's lanes are a veil over its asphalt: what is under them is still that)
+    const paint = (colour: unknown, where: (p: XZ) => boolean) => at.forEach((p, i) => { if (!String(colour).startsWith('rgba(') && (!clip || inside(clip, p)) && where(p)) out[i] = String(colour); });
     const g = {
         fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '', lineJoin: '',
         fillRect(_x: number, _y: number, w: number) { if (w === GROUND_TEXTURE) paint(this.fillStyle, () => true); },
