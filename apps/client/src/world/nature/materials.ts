@@ -14,7 +14,7 @@ import { BARS_GAP, BARS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U } from './bar
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
     /** its panes of iron bars and wire netting (barrierGeo.ts) are cut away between them */ bars?: boolean;
-    /** a crown that follows the season: 'cards' (the leaf atlas; its pine third doesn't) or 'low' (the distant model) */ season?: 'cards' | 'low' };
+    /** a crown that follows the season: 'cards' (the leaf atlas; its conifers don't) or 'low' (the distant model) */ season?: 'cards' | 'low' };
 
 const AMBIENT_SKY = new Color('#b9cfe6');
 
@@ -82,7 +82,7 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
         {
             float broad = 1.0;
             #if ${cards}
-                broad = step(uv.x, 0.667);
+                broad = step(uv.x, 0.5);
             #endif
             vec2 at = vec2(0.0);
             #ifdef USE_INSTANCING
@@ -105,7 +105,7 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * step(0.001, vTree.z) * (1.0 - vTree.y));
             if (vTree.x > 0.5) {
                 #if ${cards}
-                    vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 3.0, vMapUv.y));
+                    vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 4.0, vMapUv.y));
                     diffuseColor = vec4(tw.rgb, smoothstep(0.05, 0.4, tw.a));
                 #else
                     // seen from far off, a bare crown is a brown haze

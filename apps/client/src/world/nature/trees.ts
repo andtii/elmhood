@@ -19,7 +19,6 @@ const REACH = 26;
 
 const mats = {
     leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
-    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true, see: 'pixel' }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: 'pixel' }),
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
     /** the distant model of a tree that sheds its leaves */
@@ -111,11 +110,11 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
             col.setHSL(it.hsl[0], it.hsl[1], it.hsl[2]).toArray(colours, i * 3);
             at.set([it.x, it.z], i * 2);
         });
-        const broad = sp !== 'spruce' && sp !== 'pine', leaf = md.crownKind === 'cards' ? mats.leaves : mats.solid;
+        const broad = sp !== 'spruce' && sp !== 'pine';
         // bare twigs throw next to no shadow (and the shadow map can't tell them from leaves)
         const shadow = !(broad && seasonLook.value.x < 0.35);
         const stand = (trunk: BufferGeometry, crown: BufferGeometry) => new Stand(n, [
-            { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: leaf, tinted: true, shadow },
+            { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: mats.leaves, tinted: true, shadow },
         ], object);
         return {
             at, matrices, colours, order: new Uint16Array(n), shown: new Uint16Array(n), far: 0, ball: ballOf(md.low),
