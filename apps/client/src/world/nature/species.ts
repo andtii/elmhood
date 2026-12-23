@@ -5,7 +5,7 @@
 import { Color, Vector3, type BufferGeometry } from 'three';
 import { Geo, hsl, type V3 } from './geo.ts';
 import { rng } from './rand.ts';
-import type { Species } from './placement.ts';
+import { BARK_M, type Species } from './placement.ts';
 
 export { SPECIES, type Species } from './placement.ts';
 
@@ -55,28 +55,42 @@ const PINE_CLUMPS = [[0.1, 0.87, 0, 1.9, 1.9], [-1.5, 0.82, 0.6, 1.9, 1.0], [1.6
 /** What a far leafy tree's corner belongs to, in its u: the trunk; the leaves, gone when it is bare; the boughs, there only then (`seasonal`, materials.ts). */
 const FAR_TRUNK = 0, FAR_LEAVES = 1, FAR_BOUGHS = 2;
 
+/** A stretch of trunk or bough in bark, whose picture goes on up along it: `from` is how far up (m) it begins. */
+function limb(g: Geo, a: V3, b: V3, r0: number, r1: number, seg: number, c: Color, birch: boolean, from: number, cTop?: Color) {
+    g.tube(a, b, r0, r1, seg, c, birch ? 0.5 : 0, birch ? 1 : 0.5, from / BARK_M, (from + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) / BARK_M, cTop);
+}
+/** A birch is dark and rough at its foot, white from so high (m). */
+const FOOT = new Color(0.1, 0.09, 0.08), FOOT_M = 1.3;
+
 function broadleaf(s: CrownSpec): Model {
     const r = rng(s.seed);
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const C = new Vector3(0, s.centre, 0);
-    const u0 = s.birch ? 0.5 : 0, u1 = s.birch ? 1 : 0.5;
+    const birch = !!s.birch;
 
     // trunk with a little sway, then branches up into the crown
     const lean: V3 = [(r() - 0.5) * 0.25, s.trunkTop, (r() - 0.5) * 0.25];
     const mid: V3 = [lean[0] * 0.4, s.trunkTop * 0.5, lean[2] * 0.4];
-    trunk.tube([0, -0.3, 0], mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK, u0, u1, 0, 0.5);
-    trunk.tube(mid, lean, s.trunkR * 0.85, s.trunkR * 0.6, 7, BARK, u0, u1, 0.5, 1);
+    if (birch) {
+        const k = FOOT_M / mid[1], up: V3 = [mid[0] * k, FOOT_M, mid[2] * k], at = s.trunkR * (1.15 - 0.3 * k);
+        limb(trunk, [0, -0.3, 0], up, s.trunkR * 1.25, at, 7, FOOT, birch, 0, BARK);
+        limb(trunk, up, mid, at, s.trunkR * 0.85, 7, BARK, birch, FOOT_M + 0.3);
+    } else limb(trunk, [0, -0.3, 0], mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK, birch, 0);
+    limb(trunk, mid, lean, s.trunkR * 0.85, s.trunkR * 0.6, 7, BARK, birch, mid[1] + 0.3);
     for (let i = 0; i < s.branches; i++) {
         const a = (i / s.branches) * Math.PI * 2 + r() * 0.8;
         const from: V3 = [lean[0] * 0.8, s.trunkTop * (0.75 + r() * 0.25), lean[2] * 0.8];
         const reach = 0.55 + r() * 0.3;
         const to: V3 = [Math.cos(a) * s.rx * reach, s.centre + (r() * 0.5 + 0.05) * s.ry * (s.birch ? 0.6 : 1), Math.sin(a) * s.rx * reach];
-        trunk.tube(from, to, s.trunkR * 0.45, s.trunkR * 0.12, 5, BARK, u0, u1, 0.6, 1);
+        limb(trunk, from, to, s.trunkR * 0.45, s.trunkR * 0.12, 5, BARK, birch, 0);
     }
-    if (!s.birch) trunk.tube(lean, [lean[0], s.centre + s.ry * 0.6, lean[2]], s.trunkR * 0.6, s.trunkR * 0.15, 5, BARK, u0, u1, 0.7, 1);
-    else trunk.tube(lean, [lean[0] * 1.5, s.centre + s.ry * 0.85, lean[2] * 1.5], s.trunkR * 0.6, s.trunkR * 0.12, 5, BARK, u0, u1, 0.7, 1);
+    if (!s.birch) limb(trunk, lean, [lean[0], s.centre + s.ry * 0.6, lean[2]], s.trunkR * 0.6, s.trunkR * 0.15, 5, BARK, birch, lean[1] + 0.3);
+    else limb(trunk, lean, [lean[0] * 1.5, s.centre + s.ry * 0.85, lean[2] * 1.5], s.trunkR * 0.6, s.trunkR * 0.12, 5, BARK, birch, lean[1] + 0.3);
 
-    midTrunk.tube([0, -0.3, 0], [lean[0], s.centre, lean[2]], s.trunkR * 1.1, s.trunkR * 0.4, 4, BARK, u0, u1, 0, 1);
+    if (birch) {
+        limb(midTrunk, [0, -0.3, 0], [0, FOOT_M, 0], s.trunkR * 1.2, s.trunkR, 4, FOOT, birch, 0, BARK);
+        limb(midTrunk, [0, FOOT_M, 0], [lean[0], s.centre, lean[2]], s.trunkR, s.trunkR * 0.4, 4, BARK, birch, FOOT_M + 0.3);
+    } else limb(midTrunk, [0, -0.3, 0], [lean[0], s.centre, lean[2]], s.trunkR * 1.1, s.trunkR * 0.4, 4, BARK, birch, 0);
 
     // crown: an inner solid core (fills gaps) + leaf-card clusters near the surface
     const nrm = (p: Vector3) => new Vector3((p.x - C.x) / (s.rx * s.rx), (p.y - C.y) / (s.ry * s.ry) + 0.15 / s.ry, (p.z - C.z) / (s.rx * s.rx)).normalize();
@@ -150,8 +164,8 @@ function broadleaf(s: CrownSpec): Model {
 function spruce(seed: number): Model {
     const H = 17, r = rng(seed);
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
-    trunk.tube([0, -0.3, 0], [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, 0, 0.5, 0, 1);
-    midTrunk.tube([0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 3, BARK, 0, 0.5, 0, 0.6);
+    limb(trunk, [0, -0.3, 0], [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, false, 0);
+    limb(midTrunk, [0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 3, BARK, false, 0);
     const base = H * 0.1, R0 = H * 0.21;
     const dark = hsl(0.35, 0.4, 0.09), light = hsl(0.3, 0.35, 0.2);
     /** how far out the crown goes, f of the way from its foot (0) to the top (1): a little less lowest down */
@@ -229,9 +243,9 @@ function pine(seed: number): Model {
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const top: V3 = [(r() - 0.5) * 0.8, H * 0.82, (r() - 0.5) * 0.8];
     // grey bark low, orange-brown "fox" bark higher up
-    trunk.tube([0, -0.3, 0], [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), 0, 0.5, 0, 0.5, new Color(1.5, 0.8, 0.45));
-    trunk.tube([top[0] * 0.4, H * 0.4, top[2] * 0.4], top, 0.2, 0.09, 6, new Color(1.5, 0.8, 0.45), 0, 0.5, 0.5, 1, new Color(1.6, 0.85, 0.45));
-    midTrunk.tube([0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), 0, 0.5, 0, 1, new Color(1.6, 0.85, 0.45));
+    limb(trunk, [0, -0.3, 0], [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), false, 0, new Color(1.5, 0.8, 0.45));
+    limb(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], top, 0.2, 0.09, 6, new Color(1.5, 0.8, 0.45), false, H * 0.4 + 0.3, new Color(1.6, 0.85, 0.45));
+    limb(midTrunk, [0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), false, 0, new Color(1.6, 0.85, 0.45));
     const clumps = 12;
     for (let i = 0; i < clumps; i++) {
         const f = i / (clumps - 1);                       // 0 = lowest clump, 1 = leader
@@ -239,7 +253,7 @@ function pine(seed: number): Model {
         const y = H * (0.66 + f * 0.3) + (r() - 0.5) * 0.8;
         const c: V3 = [top[0] + Math.cos(a) * d, y, top[2] + Math.sin(a) * d];
         const rad = 0.8 + r() * 0.7 + (1 - f) * 0.4;
-        if (d > 0.6) trunk.tube([top[0] * 0.9, y - 0.8, top[2] * 0.9], c, 0.08, 0.04, 4, new Color(1.4, 0.8, 0.5), 0, 0.5, 0.8, 1);
+        if (d > 0.6) limb(trunk, [top[0] * 0.9, y - 0.8, top[2] * 0.9], c, 0.08, 0.04, 4, new Color(1.4, 0.8, 0.5), false, 0);
         // a needle-tuft clump: dark core + a few mostly flat cards
         const C = new Vector3(...c);
         crown.blob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, (ny) => { const k = 0.45 + 0.3 * Math.max(0, ny); return new Color(k, k, k); }, CORE_PINE);

@@ -106,7 +106,7 @@ How the houses look is in `looks.ts`, one line a house.
 - `w1106018896`'s black screen by the drive and `w1409178300`'s bare iron posts are left out.
 - The low bases under the fences of `w1409184791`, `w1409184798` and `w1106018893` are left out: how high they are wasn't noted (`w1106018893`'s
   concrete wall and railing are 0.9 m together: here all is railing, of straight bars, not wavy). The netting's grey at `w1408922621` is a guess.
-- `w1408922617`'s red-brown band between the storeys is left out.
+- `w1408922617`'s red-brown band between the storeys: seen from the street (May 2026), its lower edge some 3.4 m over the ground and 0.2 m high, by eye (a hedge hides the foot of the wall); that it runs along the back too is a guess.
 - `w1408922614`'s house stands some two metres over the street, with a stair from the drive.
 - `w1409178303` has a low white extension to the south; here it is brick as the rest.
 - `w1409178996`'s kerb has stone posts a metre high: left out.

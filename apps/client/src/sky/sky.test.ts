@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ForecastData, WeatherReply } from '@elmhood/protocol';
 import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
-import { lampFalloff, platformLamps, splat } from './lamps.ts';
+import { EyesInDark, lampFalloff, lampsRound, platformLamps, splat, type Lamp } from './lamps.ts';
 import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
 import { seasonOf } from './season.ts';
 import { falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
@@ -170,7 +170,7 @@ describe('the environment', () => {
 });
 
 describe('the light', () => {
-    const q = (o: Partial<LightIn>): LightIn => ({ sun: 45, moon: -20, moonLit: 0, cloud: 0.1, fog: 0, rain: 0, snowfall: 0, snowCover: 0, ...o });
+    const q = (o: Partial<LightIn>): LightIn => ({ sun: 45, moon: -20, moonLit: 0, cloud: 0.1, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0, before: 0, ...o });
     const light = (o: Partial<LightIn>) => lightAt(q(o), new Light());
     it('is bright at noon, dark at night, and never jumps in between', () => {
         expect(light({})).toMatchObject({ night: 0, stars: 0, moonlight: false });
@@ -191,6 +191,17 @@ describe('the light', () => {
     it('a full moon lights the night, clouds take it away', () => {
         expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);
         expect(light({ sun: -30, moon: 40, moonLit: 1, cloud: 1 }).keyIntensity).toBeLessThan(0.05);
+    });
+    it('is worth more to eyes used to the dark, at night only, and less on snow', () => {
+        const night = { sun: -30, moon: 40, moonLit: 1 }, a = light(night), b = light({ ...night, dark: 1 });
+        for (const k of ['fillIntensity', 'envIntensity', 'keyIntensity'] as const) expect(b[k] / a[k]).toBeGreaterThan(1.7);
+        expect(b.plants.g / a.plants.g).toBeGreaterThan(1.4);
+        expect(b.zenith.equals(a.zenith)).toBe(true);
+        expect(b.fog.equals(b.horizon)).toBe(true);
+        expect(light({ ...night, dark: 1, snowCover: 1 }).fillIntensity / a.fillIntensity).toBeLessThan(1.5);
+        expect(light({ dark: 1 }).envIntensity).toBeCloseTo(light({}).envIntensity);
+        // far below a day's
+        expect(b.fillIntensity * b.fillUp.g + b.envIntensity * b.horizon.g).toBeLessThan(2.2);
     });
     it('a grey day has no shadows; fog closes in', () => {
         const g = light({ cloud: 1 });
@@ -228,6 +239,21 @@ describe('the light', () => {
 });
 
 describe('the lamps', () => {
+    it('keep the eyes from getting used to the dark, a street of them wholly', () => {
+        const lamp = (x: number, small = false): Lamp => ({ x, y: 150, z: 0, r: 18, k: 1, small });
+        expect(lampsRound(0, 0, [[lamp(300)]])).toBe(0);
+        expect(lampsRound(0, 0, [[lamp(-20), lamp(12), lamp(45)]])).toBe(1);
+        expect(lampsRound(0, 0, [[lamp(10, true)]])).toBeLessThan(0.4);
+        const eyes = new EyesInDark();
+        expect(eyes.step(0.02, 0, 0, () => 1)).toBe(0);
+        // out of the light: slowly
+        for (let t = 0; t < 2; t += 0.02) eyes.step(0.02, 10, 0, () => 0);
+        expect(eyes.k).toBeGreaterThan(0.1); expect(eyes.k).toBeLessThan(0.3);
+        for (let t = 0; t < 40; t += 0.02) eyes.step(0.02, 10, 0, () => 0);
+        expect(eyes.k).toBeGreaterThan(0.95);
+        // a jump: at once
+        expect(eyes.step(0.02, 500, 0, () => 1)).toBe(0);
+    });
     it('light the ground most right below, and not at all past their reach', () => {
         expect(lampFalloff(0, 20)).toBe(1);
         expect(lampFalloff(8, 20)).toBeLessThan(lampFalloff(4, 20));

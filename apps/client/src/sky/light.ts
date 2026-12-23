@@ -33,6 +33,10 @@ export type LightIn = {
     sun: number; moon: number;
     /** 0..1 */
     moonLit: number; cloud: number; fog: number; rain: number; snowfall: number; snowCover: number;
+    /** how used the eyes are to the dark, 0..1: all the way where no lamp is near (lamps.ts' EyesInDark) */
+    dark: number;
+    /** how much of a cloud is before the sun just now, 0..1 (passing.ts) */
+    before: number;
 };
 
 export class Light {
@@ -68,6 +72,8 @@ const SHADE: [h: number, light: number][] = [[-9, 0.245], [-5, 0.27], [-2, 0.34]
 const FROM_ABOVE = 0.91;
 const luma = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
+/** How much more the light of a night is worth to eyes used to the dark. */
+const ADAPT = 1.1;
 const NIGHT_PLANTS = new Color('#8ea6da'), NIGHT_FIGURES = new Color('#7f93c8');
 const WHITE = new Color(1, 1, 1), DAY_UP = new Color('#f4f0e8'), DAY_DOWN = new Color('#5f6b4a'), NIGHT_UP = new Color('#9db0d8'), NIGHT_DOWN = new Color('#3c4762'), SNOW_DOWN = new Color('#b9c4d0');
 
@@ -105,7 +111,10 @@ export function lightAt(q: LightIn, out: Light): Light {
         out.key.lerpColors(suns[s].c, suns[s + 1].c, clamp((q.sun - suns[s].h) / (suns[s + 1].h - suns[s].h)));
         // (a low sun is the light one sees an evening by: stronger than it measures, or its gold drowns in the sky's grey)
         out.keyIntensity = 3.4 * sunK * (1 + 0.72 * smooth(q.sun, -8, 2) * (1 - smooth(q.sun, 11, 28))) * through;
-        out.shadow = smooth(q.sun, 2, 9) * (1 - out.grey);
+        // a cloud goes before the sun: less of its light and softer shadows, and a little more from all round (below)
+        const before = q.before * (1 - out.grey);
+        out.keyIntensity *= 1 - 0.62 * before;
+        out.shadow = smooth(q.sun, 2, 9) * (1 - out.grey) * (1 - 0.7 * before);
     } else {
         out.key.copy(MOONLIGHT);
         out.keyIntensity = 0.5 * q.moonLit * smooth(q.moon, 2, 18) * smooth(-q.sun, 2, 9) * through;
@@ -123,11 +132,18 @@ export function lightAt(q: LightIn, out: Light): Light {
     const clear = (mix(s0, s1, clamp((q.sun - h0) / (h1 - h0))) - luma(out.fillUp) * out.fillIntensity / Math.PI) / mix(luma(out.horizon), luma(out.above), FROM_ABOVE);
     out.envIntensity = mix(Math.max(0.6, Math.min(1.5, clear)), mix(0.75, 0.9, 1 - sunK) * (1 + 0.5 * day), out.grey);
 
+    // out where no lamp is lit the eyes get used to the dark: all there is of light is worth more (less on snow,
+    // which is bright as it is), and the sky is paler low down, so that woods and hills stand out against it
+    const used = 1 + ADAPT * q.dark * (1 - day) * (1 - 0.7 * q.snowCover);
+    out.fillIntensity *= used; out.envIntensity *= used; out.keyIntensity *= out.moonlight ? used : 1;
+    out.horizon.multiplyScalar(1 + 0.5 * (used - 1)); out.fog.copy(out.horizon);
+    if (!out.moonlight) out.envIntensity *= 1 + 0.08 * q.before * day * (1 - out.grey);
+
     // snow throws the light back up at everything
     out.envIntensity *= 1 + 0.35 * q.snowCover * day;
     const lit = day * mix(mix(0.72, 1, sunK), 0.82, out.grey);
-    out.plants.copy(NIGHT_PLANTS).multiplyScalar(0.24).lerp(WHITE, lit);
-    out.figures.copy(NIGHT_FIGURES).multiplyScalar(0.8).lerp(WHITE, lit);
+    out.plants.copy(NIGHT_PLANTS).multiplyScalar(0.24 * (1 + 0.6 * (used - 1))).lerp(WHITE, lit);
+    out.figures.copy(NIGHT_FIGURES).multiplyScalar(0.8 + 0.1 * (used - 1)).lerp(WHITE, lit);
     return out;
 }
 const tmp = new Color();

@@ -54,6 +54,7 @@ import { Shops } from './places/Shops.tsx';
 import { Routine } from './places/Routine.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { PlatformClocks } from './trains/PlatformClocks.tsx';
+import { Signals } from './trains/Signals.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { Heroes } from './heroes/Heroes.tsx';
 import { Breath } from './world/Breath.tsx';
@@ -369,6 +370,7 @@ const LATER = [
     () => <Crossings key="Crossings" />,
     () => <PlatformSign key="PlatformSign" />,
     () => <PlatformClocks key="PlatformClocks" />,
+    () => <Signals key="Signals" />,
     () => <Shops key="Shops" />,
     () => <Routine key="Routine" />,
     () => <PlaceTag key="PlaceTag" />,

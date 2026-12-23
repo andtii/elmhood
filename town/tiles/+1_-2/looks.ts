@@ -70,7 +70,7 @@ export const looks: HouseLooks = {
       right: [{ at: 2.6, w: 1.3, h: 1.4, y: 1.3, panes: 2 }, { at: 6.8, w: 1.2, h: 1.4, y: 1.3, panes: 2 }],
     },
     garden: { street: [{ wall: 1.1, colour: '#8d8d87', behind: 2, m: 19 }, { drive: 'slabs', m: 4 }], plants: [[8, 5, 'bush', 2], [-4, 5, 'leafy', 7]] } },
-  w1408922617: { ...BOARDS, stepRail: '#8a97a3', type: 'two', wall: '#a3adba', windows: 'plain', roof: '#35363a', front: WEST, balconies: [{ at: 9.2, w: 2, y: 3.4, deep: 0.9, colour: WHITE }], porch: 'gabled', plinth: 0.4,
+  w1408922617: { ...BOARDS, stepRail: '#8a97a3', type: 'two', wall: '#a3adba', band: { colour: '#75342f', y: 3.4, h: 0.2 }, windows: 'plain', roof: '#35363a', front: WEST, balconies: [{ at: 9.2, w: 2, y: 3.4, deep: 0.9, colour: WHITE }], porch: 'gabled', plinth: 0.4,
     openings: {
       front: [{ at: 4, w: 0.8, h: 1.3, y: 1.7 }, { at: 8.8, w: 2, h: 1.3, y: 1.7, panes: 2 }, { at: 4, w: 0.75, h: 1.4, y: 3.9 }, { at: 8.2, w: 1.2, h: 1.3, y: 4 }, { at: 9.4, w: 0.7, h: 1.9, y: 3.4 }],
       left: [{ at: 2.2, w: 1.1, h: 1.2, y: 1.8 }, { at: 5.7, w: 1, h: 2.1, kind: 'door', colour: '#e8e6e2', main: true }, { at: 4.3, w: 1.1, h: 1.3, y: 4 }],

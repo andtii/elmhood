@@ -239,6 +239,22 @@ float fRough = -1.0;
     }
     diffuseColor.rgb = col;
     fRough = fStyle == 11.0 ? 0.85 : 0.5;
+  } else if (fStyle > 16.5) {
+    // roofing felt: strips 1 m wide and some 8 m long, no two of quite the same tone, each lapping the next; dust where water has stood
+    vec2 q = vFUV + vFB.w;
+    vec2 w = max(fwidth(q), vec2(1e-4));
+    float strip = floor(q.y), y = fract(q.y), x = q.x / 8.0 + fH1(strip * 0.37 + 0.1), end = fract(x) * 8.0;
+    float there = 1.0 - smoothstep(0.35, 0.9, w.y);
+    float t = 0.15 * (fH2(vec2(floor(x), strip)) - 0.5) * there;
+    // the lap: a dark edge, a little of the tar pressed out of it; as wide as it is, or a pixel and paler
+    float lap = max(fBox(y, 0.0, 0.03, w.y) * min(1.0, 0.03 / w.y), fBox(end, 0.0, 0.04, w.x) * min(1.0, 0.04 / w.x) * there);
+    t -= 0.42 * lap - 0.1 * fBox(y, 0.03, 0.11, w.y) * there;
+    if (w.y < 0.03) t += 0.22 * (fNoise(q * 85.0) - 0.5) * (1.0 - smoothstep(0.006, 0.03, w.y));
+    float pool = fNoise(q * 0.23) * 0.65 + fNoise(q * 0.9 + 7.0) * 0.35;
+    diffuseColor.rgb *= 1.0 + t + 0.2 * (pool - 0.5);
+    // (its rim is where the dust is left)
+    float dust = smoothstep(0.46, 0.64, pool) * (0.6 + 0.4 * (1.0 - smoothstep(0.6, 0.74, pool)));
+    diffuseColor.rgb += (diffuseColor.rgb * 0.2 + vec3(0.003, 0.0028, 0.0024)) * dust * (1.0 - 0.6 * smoothstep(0.3, 0.6, diffuseColor.g));
   } else if (fStyle > 0.5) {
     float u = vFUV.x, v = vFUV.y, L = vFC.x, doorU = vFC.y;
     float lvH = max(vFB.y, 2.2), top = vFB.z, seed = vFB.w;
@@ -515,7 +531,7 @@ float fRough = -1.0;
     diffuseColor.rgb = col;
     fRough = mix(metal ? 0.6 : 0.82, 0.08, fGlass);
   } else {
-    // steps, landings, ramps, balcony slabs, flat roofs of felt: what is grey and has no pattern of its own is never quite even.
+    // steps, landings, ramps, balcony slabs: what is grey and has no pattern of its own is never quite even.
     // By where it is in the world (it has no measure of its own), aslant so that no side is streaked.
     float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
     float grey = (1.0 - smoothstep(0.1, 0.24, (mx - mn) / max(mx, 0.001))) * smoothstep(0.015, 0.04, mx) * (1.0 - smoothstep(0.5, 0.65, mx));
@@ -627,6 +643,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-16';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-17';
   return mat;
 }
