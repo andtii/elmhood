@@ -29,10 +29,6 @@ function roof(g: Geo, x: number, z: number, y: number, h: number, c: Color) {
         g.fan(s > 0 ? u : u.reverse(), [0, -z, -s * h], dim(c, 0.6));
     }
 }
-function gables(g: Geo, x: number, z: number, y: number, h: number, c: Color) {
-    g.fan([[x, y, z], [x, y, -z], [x, y + h, 0]], [1, 0, 0], c);
-    g.fan([[-x, y, -z], [-x, y, z], [-x, y + h, 0]], [-1, 0, 0], c);
-}
 function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
     const pts: V3[] = [];
     for (let i = 0; i < n; i++) { const a = (-i / n) * Math.PI * 2; pts.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
