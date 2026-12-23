@@ -1,3 +1,5 @@
+import type { GenTile } from '@elmhood/town-kit';
+import { registerTerrain, unregisterTerrain, walkerY } from '../terrain.ts';
 import { describe, expect, it } from 'vitest';
 import { bedOf } from '../ground/trianglesAt.ts';
 import { CLASS, brookMap } from '../light/lightWork.ts';
@@ -13,6 +15,22 @@ const wet = (_x: number, z: number) => z === 25;
 const height = (x: number) => -x;
 
 describe('a mapped brook', () => {
+    it('draws walkers on the local bank or meadow from either profile', () => {
+        const tile = { id: '+0_-1', terrain: [grid()] } as unknown as GenTile;
+        try {
+            registerTerrain(tile, null);
+            expect(walkerY(15, 99.61, 25, 'walk')).toBe(100);
+            expect(walkerY(15, 99.61, 25, 'swim')).toBe(99.61);
+            registerTerrain(tile, (_x, z) => z === 25 ? 99.6 : null);
+            expect(walkerY(15, 100.02, 25, 'idle')).toBe(99.6);
+            expect(walkerY(15, 100.02, 24, 'run')).toBe(100.02);
+            expect(walkerY(15, 100.02, 25, 'jump')).toBe(100.02);
+            expect(walkerY(15, 101, 25, 'idle')).toBe(101);
+            registerTerrain(tile);
+            expect(walkerY(15, 99.61, 25, 'walk')).toBe(99.61);
+        } finally { unregisterTerrain(tile.id); }
+    });
+
     it('keeps the lake and restores each reach when walking back', () => {
         const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1, 150, 0, 0, 151, 0, 0, 150, 0, 1]);
         const index = new Uint32Array([2, 1, 0, 0, 1, 2, 3, 4, 5]), out = index.slice();
@@ -45,62 +63,6 @@ describe('a mapped brook', () => {
         for (const kind of ['pebble', 'sedge']) {
             const own = under.filter((g) => g.kind === kind);
             expect(own.some((a) => own.some((b) => b !== a && Math.hypot(b.x - a.x, b.z - a.z) < 1))).toBe(true);
-        }
-    });
-
-    it('spreads a mapped right angle over small turns on both phone banks', () => {
-        const bend = (x: number, z: number) => z === 25 && x <= 25 || x === 25 && z > 25;
-        const { banks } = streams(grid(), 10, bend, height, [], [], undefined, true)!;
-        for (let i = 1; i < banks.length; i++) {
-            const a = banks[i - 1]!.bed, b = banks[i]!.bed;
-            for (const [j, k] of [[0, 1], [3, 2]] as const) {
-                const [x, z] = a[k]!;
-                expect(b[j]![0]).toBeCloseTo(x);
-                expect(b[j]![1]).toBeCloseTo(z);
-                const dx = x - a[j]![0], dz = z - a[j]![1];
-                const nx = b[k]![0] - x, nz = b[k]![1] - z;
-                const cosine = (dx * nx + dz * nz) / (Math.hypot(dx, dz) * Math.hypot(nx, nz));
-                expect(cosine).toBeGreaterThan(Math.cos(25 * Math.PI / 180));
-            }
-        }
-    });
-
-    it('keeps the phone channel open through a fork and tapers only the tributary', () => {
-        const g = grid(), under: Growth[] = [];
-        const phone = streams(g, 10, (x, z) => z === 25 || x === 25 && z < 25, height, [], under, undefined, true)!;
-        const water = bedOf(phone.water.position, phone.water.index);
-        const cell = { ...g, normals: new Float32Array(363), shore: new Float32Array(242) };
-        const cut = groundGrid({ x: 0, z: 0 }, cell, 11, 5, 10, 6, phone);
-        const bottom = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(cut.bedStart)));
-        for (const [x, z] of [[25, 25], [25, 24.5], [25, 25.5], [25, 23], [23, 25], [27, 25]] as const) {
-            const y = water(x, z);
-            expect(y).not.toBeNull();
-            expect(y!).toBeLessThan(99.8);
-            expect(bottom(x, z)).not.toBeNull();
-            expect(bottom(x, z)!).toBeLessThan(y!);
-        }
-        expect(under.some((p) => p.kind === 'sedge' && Math.hypot(p.x - 25, p.z - 25) < 10)).toBe(true);
-    });
-
-    it('uses fewer sections and plain banks on the phone without removing the bed or lake shore', () => {
-        const g = grid(), under: Growth[] = [];
-        const phone = streams(g, 10, wet, height, [], under, undefined, true)!;
-        const full = streams(g, 10, wet, height)!;
-        expect(phone.cuts.length).toBeLessThan(full.cuts.length);
-        expect(under.length).toBeLessThanOrEqual(96);
-        const cell = { ...g, normals: new Float32Array(363), shore: new Float32Array(242) };
-        cell.shore.set([98, 1]);
-        const cut = groundGrid({ x: 0, z: 0 }, cell, 11, 5, 10, 6, phone);
-        expect(cut.shore[0]).toBe(98);
-        expect(cut.shore[1]).toBe(1);
-        expect(cut.shore.subarray(2).every((v) => v === 0)).toBe(true);
-        const bottom = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(cut.bedStart)));
-        const water = bedOf(phone.water.position, phone.water.index);
-        for (const x of [5, 15, 25, 35, 45]) {
-            const z = 25 + .95 * Math.sin(x * .15);
-            expect(water(x, z)).not.toBeNull();
-            expect(bottom(x, z)).not.toBeNull();
-            expect(bottom(x, z)!).toBeLessThan(water(x, z)!);
         }
     });
 

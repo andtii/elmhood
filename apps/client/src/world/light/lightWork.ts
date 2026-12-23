@@ -164,7 +164,7 @@ const SOFT = 10;
  *  reads as blue bands on dry land. Water with fewer than this many water pixels in the 5 × 5 round it is a
  *  stream, drawn as the damp green along it; lakes and ponds stay water. */
 const LAKE_PX = 12;
-const STREAM_RGB = hex('#393e30');
+const STREAM_RGB = hex('#4f6a3f'), BANK_RGB = hex('#393e30');
 const NO_RAILS: RailSegs = new Float32Array(0);
 
 /** The land's colour at (x, z): railway land along the line, as the tiles paint their track beds (the 10 m
@@ -247,12 +247,12 @@ const OPEN_CLASS: Partial<Record<number, OpenKind>> = { [CLASS.open]: 'base', [C
 const ROADS = new Set<number>([CLASS.street, CLASS.main, CLASS.casing]), VERGE = hex('#78804a');
 /** The grass along a road: the field's beside it, paler and drier. */
 const vergeAt = (x: number, z: number) => openColour('base', x, z, true).map((v, i) => (v + VERGE[i]!) / 2);
-function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes, mown: readonly [number, number][][]): number[] {
+function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes, mown: readonly [number, number][][], stream: number[]): number[] {
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
     const k = classAt(b, classes, x, z);
     // (a road is drawn on the ground: under it and beside it is its verge)
     if (ROADS.has(k) || k === CLASS.railway) return vergeAt(x, z);
-    if (k === CLASS.water && !isLake(b, classes, x, z)) return STREAM_RGB;
+    if (k === CLASS.water && !isLake(b, classes, x, z)) return stream;
     const open = OPEN_CLASS[k];
     return open && !mown.some((r) => inRing(r, x, z)) ? grassAt(open, x, z, homes) : RGB[k] ?? RGB[0]!;
 }
@@ -386,7 +386,7 @@ export function brookMap(b: MidBlock, classes: Uint8Array, blocks?: BrookBlocks)
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). `listed`: the level crossings
  *  whose crosses and signals are drawn elsewhere (town/crossings.json). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks, litest = false): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks | null): LightCell {
     const c = cellCorner(tx, ty);
     // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
     const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
@@ -422,7 +422,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         let r = 0, g = 0, bl = 0, w = 0;
         const line = nearestRail(rails, x, z, BED_LAND + SOFT * Math.SQRT2) ? rails : NO_RAILS;
         for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) {
-            const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2, homes, mown);
+            const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2, homes, mown, blocks === null ? STREAM_RGB : BANK_RGB);
             r += rgb[0]! * wk; g += rgb[1]! * wk; bl += rgb[2]! * wk; w += wk;
         }
         land.set([r / w, g / w, bl / w], (j * LAND_N + i) * 3);
@@ -446,7 +446,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     blendColours(colour, colours);
     // its roads (roads.ts): those that touch it, with a gap where one meets the line on a bank or in a cutting (it
     // goes under or over the line on a bridge there) or is a bridge itself; level crossings go over the bed
-    const map = brookMap(b, classes, blocks);
+    // A null halo keeps narrow water as damp meadow on the lightest profile.
+    const map = blocks === null ? undefined : brookMap(b, classes, blocks);
     const trees: number[] = [], rings = new Map<FarHouse, [number, number][]>();
     const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && clearOf(x, z);
     const clearOf = (x: number, z: number) => !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z, true)
@@ -458,7 +459,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     }
     const under = undergrowthOf(Array.from({ length: trees.length / 3 }, (_, k) => [trees[k * 3]!, trees[k * 3 + 1]!] as const), { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }).filter((g) => inWood(g.x, g.z)
         // Blueberry clumps and off-centre fern fronds reach 1.5 m from their root.
-        && !map.wet(g.x - 2, g.z) && !map.wet(g.x + 2, g.z) && !map.wet(g.x, g.z - 2) && !map.wet(g.x, g.z + 2));
+        && (!map || !map.wet(g.x - 2, g.z) && !map.wet(g.x + 2, g.z) && !map.wet(g.x, g.z - 2) && !map.wet(g.x, g.z + 2)));
     // young trees and bushes where the wood meets a field, and by the heaps of stones out in it
     const open = (x: number, z: number) => { const k = classAt(b, classes, x, z); return k === CLASS.open || k === CLASS.grass || k === CLASS.farmland; };
     const edge = woodEdge(c.x, c.z, LIGHT, (x, z) => classAt(b, classes, x, z) === CLASS.forest, (x, z) => open(x, z) && clearOf(x, z) && !lakes.at(x, z) && !mown.some((r) => inRing(r, x, z)) && openShare(x, z, homes) > 0.9 && !stones.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 2));
@@ -487,10 +488,10 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    const channels = streams({ origin: [c.x, c.z], n: LIGHT_N, step: LIGHT_STEP, heights }, PX, (x, z) =>
+    const channels = map && streams({ origin: [c.x, c.z], n: LIGHT_N, step: LIGHT_STEP, heights }, PX, (x, z) =>
         map.wet(x, z) &&
         !(edges.n && z < c.z || edges.s && z > c.z + LIGHT || edges.w && x < c.x || edges.e && x > c.x + LIGHT) &&
-        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under, map.wooded, litest);
+        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under, map.wooded);
     const margins = near.lines.map((r) => ({ pts: r.pts, off: r.w / 2 + MEADOW_OFF }));
     if (channels) for (const pts of channels.cuts) margins.push({ pts, off: MEADOW_OFF });
     const meadow = meadowMask(c.x, c.z, field, margins, [...houses.map(({ o: [x, z, , len, wid] }) => [x / 10, z / 10, Math.hypot(len, wid) / 20 + MEADOW_OFF] as const), ...stones.map((s) => [s.x, s.z, s.r + 1] as const)]);
