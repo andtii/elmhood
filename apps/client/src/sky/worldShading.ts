@@ -139,7 +139,8 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         #ifdef STANDARD
             float lie = smoothstep( 0.6, 0.95, up );
             float pool = wxPuddle * smoothstep( 0.985, 0.998, up ) * smoothstep( 0.62, 0.74, 0.7 * n + 0.3 * f ) * smoothstep( 0.35, 0.8, wet );
-            roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.42 ), wet * lie );
+            // (grass drinks it: shining as a street does, a lawn went grey)
+            roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.42 ), wet * lie * ( 0.2 + 0.8 * wxPuddle ) );
             roughnessFactor = mix( roughnessFactor, 0.06, pool );
             float icy = wxPuddle * uGround.z * lie * smoothstep( 0.45, 0.65, 0.6 * n + 0.4 * f );
             roughnessFactor = mix( roughnessFactor, 0.18, icy );
