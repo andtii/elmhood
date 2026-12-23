@@ -29,8 +29,15 @@ const rides: Ride[] = [
     { ...bell, id: 'soft', when: { on: 'solo' }, out: 1.41 },
     bell,
 ];
+const posts: { at: P2; r: number; kick: number }[] = [
+    { at: [-0.055, 2.56], r: 0.26, kick: 0.68 },
+    { at: [-1.385, 3.54], r: 0.28, kick: 0.87 },
+    { at: [0.145, 4.49], r: 0.28, kick: 0.89 },
+    { at: [-1.37, 2.19], r: 0.16, kick: 0.82 },
+    { at: [0.516, 3.27], r: 0.16, kick: 0.89 },
+];
 const hole: Hole = {
-    n: 15, name: 'Discoputten', theme: 'radio', par: 3, tee, cup, teeV: 3.05,
+    n: 15, name: 'Discoputten', theme: 'radio', par: 3, tee, cup, teeV: 3.05, winds: true,
     tip: 'Sikta på trummorna eller följ kanten till höger!',
     decks: [{
         id: 'floor', ring: rim, h: 0.056,
@@ -38,23 +45,19 @@ const hole: Hole = {
         zones: [
             { k: 'ramp', box: [-2.3, 0.16, 2.3, tee[1]], along: 'y', rise: -0.056 },
             { k: 'ramp', box: [-2.3, foot, 2.3, crest], along: 'y', rise: grade * (crest - foot) },
+            // The uphill side catches slow returns before a drum can kick them uphill again.
+            ...posts.map(({ at: [x, y], r }) => ({ k: 'sand' as const, c: [x, y + r + 0.05, 0.19] as [number, number, number] })),
             { k: 'funnel', c: [...cup, 0.76], h: 0.048 },
         ],
     }],
-    posts: [
-        { at: [-0.055, 2.56], r: 0.26, kick: 0.68 },
-        { at: [-1.385, 3.54], r: 0.28, kick: 0.87 },
-        { at: [0.145, 4.49], r: 0.28, kick: 0.89 },
-        { at: [-1.37, 2.19], r: 0.16, kick: 0.82 },
-        { at: [0.516, 3.27], r: 0.16, kick: 0.89 },
-    ],
+    posts,
     rides,
     sums: [
         { id: 'first', of: ['centre', 'bass'], n: 1 },
         { id: 'solo', of: ['centre', 'snare'] },
         { id: 'disco', of: ['soft', 'bell'], n: 1 },
     ], keeps: ['disco'],
-    line: [tee, [1.484, 4.61], [1.92, 5.56], [0.948, 6.211], [-0.03, 7.05], cup],
+    line: [tee, [1.484, 4.61], [-0.4, 5.05], [0.5, 4.6], [1.92, 5.56], [0.948, 6.211], [-0.03, 7.05], cup],
     opening: [{ eye: [0, 0.2, 5.7], at: [0, 3.77, 0.2], s: 2 }, { eye: [0.12, 2.69, 5], at: [0, 5.8, 0.26], s: 1.6 }],
     ways: {
         safe: [{ aim: 0.236, v: 3.18, t: 0 }, { aim: -0.862, v: 1.139, t: 5 }, { aim: -2.164, v: 1.21, t: 8 }],
