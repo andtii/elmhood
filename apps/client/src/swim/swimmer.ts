@@ -9,17 +9,20 @@ import { DEEP, DIVE_AT, DIVE_DOWN, DIVE_S, FLOAT, COLD_S, REACH, SWIM_FAST, buoy
 type P = { x: number; y: number; z: number };
 /** What the swimmer asks of the world. */
 export type Lake = {
-    /** the water's level at (x, z), null: none */
-    level(x: number, z: number): number | null;
-    ground(x: number, z: number): number | null;
-    /** the nearest place where one can stand */
-    shore(x: number, z: number): [number, number] | null;
-    /** a jetty's top close by in the way (dx, dz) one swims, to climb up on */
-    deck(x: number, z: number, dx: number, dz: number): P | null;
+    /** the water's level at (x, z), null: none; for somebody at the height `y` (a pool's is only for those in its hall) */
+    level(x: number, z: number, y: number): number | null;
+    /** its bottom */
+    ground(x: number, z: number, y: number): number | null;
+    /** the nearest place where one can stand; null: not needed (a pool) */
+    shore(x: number, z: number, y: number): [number, number] | null;
+    /** a jetty's top or a pool's rim close by in the way (dx, dz) one swims, to climb up on; `push`: how long one pushes at it first (s) */
+    deck(x: number, z: number, dx: number, dz: number, y: number): (P & { push?: number }) | null;
     /** the top of the jetty straight over (or under) (x, z), null: none */
     over(x: number, z: number): number | null;
-    /** the water is cold */
-    cold: boolean;
+    /** the water there is cold */
+    cold(x: number, z: number, y: number): boolean;
+    /** how much faster a jump from where one stands goes upwards (a springboard's tip) */
+    spring?(x: number, y: number, z: number): number;
 };
 export type SwimIn = { vx: number; vz: number; dive: boolean };
 
@@ -41,10 +44,15 @@ export class Swimmer {
     /** in the air over deep water: how one goes in */
     private air: '' | 'swim-dive' | 'swim-bomb' = '';
     private moving = false;
+    /** on a springboard's tip a tick ago */
+    private spring = 1;
 
     /** Each tick on foot: into the water, or on the way down to it. True once one swims. */
     walked(b: PlayerBody, w: Lake): boolean {
-        const { x, y, z } = b.curr, l = w.level(x, z), g = l == null ? null : w.ground(x, z);
+        const { x, y, z } = b.curr, l = w.level(x, z, y), g = l == null ? null : w.ground(x, z, y);
+        // off a springboard's tip: thrown higher
+        if (!b.motor.grounded && this.spring > 1 && b.motor.vy > 2) b.motor.vy *= this.spring;
+        this.spring = b.motor.grounded ? w.spring?.(x, y, z) ?? 1 : 1;
         if (l != null && this.freed(b, w)) return true;
         if (l == null || g == null || l - g <= DEEP) { this.air = ''; return false; }
         if (swims(false, l - g, l - y)) { this.begin(-b.motor.vy); return true; }
@@ -81,11 +89,11 @@ export class Swimmer {
             if (h.t >= CLIMB) { b.reset(); this.stop(); }
             return;
         }
-        const l = w.level(x, z), g = w.ground(x, z);
+        const l = w.level(x, z, y), g = w.ground(x, z, y);
         if (l == null || g == null || !swims(true, l - g, l - y)) { this.stop(); return; }
         if (this.under <= 0 && this.freed(b, w)) return;
-        if ((this.lookIn -= dt) <= 0) { this.lookIn = LOOK; this.shore = w.shore(x, z); }
-        this.chill = w.cold ? this.chill + dt : 0;
+        if ((this.lookIn -= dt) <= 0) { this.lookIn = LOOK; this.shore = w.shore(x, z, y); }
+        this.chill = w.cold(x, z, y) ? this.chill + dt : 0;
         if (this.chill > COLD_S && this.shore) this.home = true;
 
         let { vx, vz } = i;
@@ -103,9 +111,9 @@ export class Swimmer {
         const target = down ? Math.max(g + 0.1, l - DIVE_DOWN) : l - FLOAT;
 
         // up against a jetty: up on it
-        const v = Math.hypot(wx, wz), deck = this.moving && !down ? w.deck(x, z, wx / v, wz / v) : null;
+        const v = Math.hypot(wx, wz), deck = this.moving && !down ? w.deck(x, z, wx / v, wz / v, y) : null;
         this.push = deck ? this.push + dt : 0;
-        if (deck && this.push > PUSH && b.clearAt(deck.x, deck.y, deck.z)) { this.hop = { a: { x, y, z }, b: deck, t: 0 }; this.push = 0; return; }
+        if (deck && this.push > (deck.push ?? PUSH) && b.clearAt(deck.x, deck.y, deck.z)) { this.hop = { a: { x, y, z }, b: deck, t: 0 }; this.push = 0; return; }
 
         // the water carries: the motor's gravity is taken back, and one who does nothing drifts to a stop
         const m = b.motor;

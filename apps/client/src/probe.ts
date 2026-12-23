@@ -192,7 +192,7 @@ import { pets } from './pets/state.ts';
 import { trampUi } from './trampoline/state.ts';
 import { offer, tameUi } from './wildlife/tame.ts';
 import { allMats } from './trampoline/mats.ts';
-import { lakeTemp, swimUi } from './swim/state.ts';
+import { lake, lakeTemp, swimUi } from './swim/state.ts';
 import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
@@ -340,7 +340,7 @@ export function installProbe() {
         sled: () => ({ snow: sledding.snow, on: !!sledding.sled, speed: sledding.sled ? Math.hypot(sledding.sled.vx, sledding.sled.vz) : 0, yaw: sledding.sled?.yaw ?? null, anim: me.anim }),
         pets: () => ({ drawn: pets.drawn, near: [...(pets.all ?? [])].map(([id, { kind, f, d }]) => ({ id, kind, x: f.x, y: f.y, z: f.z, yaw: f.yaw, v: f.v, sit: f.sit, glad: f.glad, here: f.here, d })) }),
         tramp: () => ({ ...trampUi, anim: me.anim, near: [...allMats()].map((m) => ({ ...m, d: Math.hypot(m.x - me.position.x, m.z - me.position.z) })).sort((a, b) => a.d - b.d).slice(0, 5) }),
-        swim: () => ({ ...swimUi, anim: me.anim, y: me.position.y, level: waterAt(me.position.x, me.position.z), ground: heightAt(me.position.x, me.position.z), temp: lakeTemp() }),
+        swim: () => ({ ...swimUi, anim: me.anim, y: me.position.y, level: lake.level(me.position.x, me.position.z, me.position.y), ground: lake.ground(me.position.x, me.position.z, me.position.y), temp: lakeTemp() }),
         moose: () => ({ prompt: tameUi.prompt, ...offer, anim: me.anim }),
         golf: () => {
             const d = golfLocal.disc;

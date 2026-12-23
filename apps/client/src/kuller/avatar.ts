@@ -70,7 +70,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         if (puff && !puff.update(dt)) { g.remove(puff.group); puff.dispose(); puff = null; }
         surprised = Math.max(0, surprised - dt);
         if (a === 'run') { ran += dt; rest = 0; } else if (a === 'idle' || a === 'blow') { rest += dt; if (rest > 4) ran = 0; }
-        const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' || (isSwim(a) && lake.cold) ? 'frusen' : ran > 8 ? 'trott' : 'glad';
+        const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' || (isSwim(a) && lake.cold(g.position.x, g.position.z, g.position.y)) ? 'frusen' : ran > 8 ? 'trott' : 'glad';
         if (anim.expression !== e) anim.setExpression(e);
         anim.update(dt, speed, a, dir, rise);
         const tp = anim.track;

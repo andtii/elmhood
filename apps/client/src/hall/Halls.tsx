@@ -14,6 +14,7 @@ import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, perched, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
+import { isSwim } from '../swim/rules.ts';
 import { cellUv, drawNote, newAtlas, rowsFor } from './atlas.ts';
 import { heldRows, type Sheet } from './sheet.ts';
 import { wishes, ticketsRev } from './wishes.ts';
@@ -165,8 +166,10 @@ export const Halls = component((ctx) => {
 
         // inside a hall: first-person, the way you'd see a room; back as you were on the way out
         const inside = knownHalls.find((h) => inHall(h, px, py, pz));
-        if (inside && !forced) { forced = true; before = hud.view; hud.view = 'first'; }
-        if (!inside && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
+        // (who swims in its pool is seen from behind, as in a lake)
+        const eyes = !!inside && !(inside.pool && isSwim(me.anim));
+        if (eyes && !forced) { forced = true; before = hud.view; hud.view = 'first'; }
+        if (!eyes && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
         // under a hall's floor (a reload, a fall or a jump puts you on the ground beneath it): out by the
         // door, or up onto the floor when the hall names no way in, or when you jumped to this very spot and
         // fell through, because the house wasn't solid yet

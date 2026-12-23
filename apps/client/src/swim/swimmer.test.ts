@@ -19,7 +19,7 @@ function lakeside(cold = false, at = -3, y = 0.2, z = at < 0 ? 20 : 0) {
     world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(v), new Uint32Array(idx)));
     world.createCollider(RAPIER.ColliderDesc.cuboid(JETTY.len / 2, 0.05, JETTY.wid / 2).setTranslation(JETTY.x + JETTY.len / 2, DECK_UP - 0.05, 0));
     const lake: Lake = {
-        level: (x) => (x > 0 ? 0 : null), ground: bottom, shore: (x, z) => (x > 9 ? [9, z] : [x, z]), cold,
+        level: (x) => (x > 0 ? 0 : null), ground: bottom, shore: (x, z) => (x > 9 ? [9, z] : [x, z]), cold: () => cold,
         over: (x, z) => (over(JETTY, x, z) ? DECK_UP : null),
         deck: (x, z, dx, dz) => { const to = upOn(JETTY, x, z, dx, dz); return to && { x: to[0], y: DECK_UP, z: to[1] }; },
     };
