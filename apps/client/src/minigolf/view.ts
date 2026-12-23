@@ -15,6 +15,7 @@ import { mini, controls } from './store.ts';
 import { buildHole } from './build.ts';
 import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
+import { nightfall } from './nightfall.ts';
 import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole } from './course.ts';
 import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, postsOf, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
@@ -35,7 +36,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     scene.environmentIntensity = 0.38;
     const outdoors = !!look && EVENING;
     const wood = bench(h, !outdoors);
-    if (outdoors) scene.add(surroundings(sky));
+    const around = outdoors ? surroundings(sky) : null;
+    if (around) scene.add(around);
     const sun = new T.DirectionalLight('#ffdfaa', 2.3);
     sun.position.set(-4, 7, 0.5);
     sun.target.position.set(0, 0, -3.8);
@@ -52,7 +54,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     }
     const pool = new T.PointLight('#ffd29a', 5, 5);
     pool.position.set(0.5, 1.8, -3.6);
-    scene.add(sun, sun.target, pool, new T.HemisphereLight('#fff8e8', '#5a8897', 1.65), wood);
+    const dome = new T.HemisphereLight('#fff8e8', '#5a8897', 1.65);
+    scene.add(sun, sun.target, pool, dome, wood);
+    const evening = nightfall({ scene, sun, pool, dome, wall: around?.getObjectByName('wall') as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial> | undefined });
     const m = new MeshBuilder(),
         labels = new Labels(2);
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 });
@@ -256,6 +260,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             if (dressed && (state === -1 || (!rolling && (mini.ready || state < 0))) && state !== s) { state = s; dressed.lie(s); }
             if (rolling) state = -2;
             dressed?.update({ t: elapsed, x, y, z, air, hidden: !visible }, rolling ? elapsed : -1, t, dt);
+            if (dressed) evening(dressed.night());
             for (const view of pieces.views) view.update(t);
             if (lights) lights.material.emissiveIntensity = reduced.matches ? 0.8 : 1 + 0.68 * Math.sin(t * 4);
             const ready = mini.ready;
