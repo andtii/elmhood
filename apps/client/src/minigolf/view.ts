@@ -212,6 +212,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         followY = 0,
         followZ = 0,
         along = 0, // how long a cut has gone along with the ball (s)
+        snapped = false, // the last picture was from a cut that is there at once
         fresh = true;
     const target = new T.Quaternion(), lean = new T.Quaternion(), AHEAD = new T.Vector3(0, 0, 1);
     const pivot = new T.Vector3(),
@@ -345,7 +346,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 camera.aspect = aspect;
                 camera.updateProjectionMatrix();
             }
-            const survey = mini.survey;
+            const cut = dressed?.cut() ?? null, survey = mini.survey && !cut?.snap;
             fog.density = survey ? 0.009 : 0.039;
             const rate = fresh || reduced.matches ? 1 : 1 - Math.exp(-dt * 12);
             const near = 1 - smoothstep(Math.hypot(x - h.cup[0], y - h.cup[1], h.decks ? 2 * (z - lieHeight(h, h.cup[0], h.cup[1], made(h).cup.i)) : 0), 0.22, 2.4);
@@ -360,7 +361,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             // (a cup that lies between the ball and the camera: down towards it, or the picture's foot cuts it off)
             lower = h.decks ? 0.5 * near * Math.min(1, Math.max(0, followY - h.cup[1])) : 0;
             let ease = rate;
-            const moment = survey ? null : dressed?.cut() ?? null;
+            const moment = survey ? null : cut;
             if (survey) {
                 eye.set(0, Math.max(16, 6.6 / aspect), -3.68);
                 pivot.set(0, 0, -3.7);
@@ -369,7 +370,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 if (moment.at) pivot.set(...moment.at); else if (moment.along) pivot.set(x, z, -y); else pivot.set(followX, followZ, -followY);
                 // a narrow screen stands farther off
                 eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
-                ease = 1 - Math.exp(-dt * (moment.along ? 16 : 7));
+                ease = moment.snap ? 1 : 1 - Math.exp(-dt * (moment.along ? 16 : 7));
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
                 const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + off - 2.1 * near - push) * zoom;
@@ -406,6 +407,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                     }
                 }
             }
+            // (back from such a place at once too)
+            if (snapped) ease = 1;
+            snapped = !!moment?.snap;
             camera.position.sub(shaken).lerp(eye, ease);
             // going along with the ball it looks from where it is, not from where it is on its way to, and soon without lag: a quick ball stays in the picture
             along = moment?.along ? along + dt : 0;
