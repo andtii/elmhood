@@ -11,6 +11,7 @@
 // built in (whoever keeps the builder would keep over a hundred bytes a vertex), and the geometry
 // is indexed (a quad is four vertices, not six) with normals and colours packed.
 import { BufferAttribute, BufferGeometry, Color, DataUtils, Float16BufferAttribute, Vector3 } from 'three';
+import { sortInParts } from './in-parts.ts';
 
 export type V3 = [number, number, number];
 /** Per-vertex facade data: [u, v, edgeLen, doorU, style, levelHeight, wallTop, seed]. */
@@ -30,6 +31,8 @@ const scattered = (style: number) => style > 0.5 && style < 8.5 || style === 13;
  * is too small to see from where the camera is needn't be drawn (the client's world/lod.ts).
  */
 export const WIDTHS = [0.4, 0.25, 0.16, 0.1, 0.06, 0.03];
+/** A geometry of so many triangles or more has those of each width in order by where they lie, and says where in `userData.parts` (in-parts.ts). */
+const PARTED = 1000;
 
 // What geometry() does, part by part: `p` positions, `c` colours, `a` and `b` facade data of `n` vertices, three a
 // triangle. Written out, without a vector or an array a triangle: these are the longest steps of most
@@ -187,7 +190,7 @@ export class MeshBuilder {
     for (const parts = this.geometryParts(); ;) { const r = parts.next(); if (r.done) return r.value; }
   }
 
-  /** The same in four parts, for a build that yields between its own (`const geo = yield* m.geometryParts()`). */
+  /** The same in five parts, for a build that yields between its own (`const geo = yield* m.geometryParts()`). */
   *geometryParts(): Generator<void, BufferGeometry, void> {
     const { pos: p, col: c, fa: a, fb: b } = this, n = p.length / 3;
     this.pos = []; this.col = []; this.fa = []; this.fb = [];
@@ -199,6 +202,7 @@ export class MeshBuilder {
     yield;
     const { index, wide } = wideFirst(p, c, normal, area, at, kept.length);
     out.userData.wide = wide;
+    if (n >= PARTED * 3) { yield; out.userData.parts = sortInParts(out.getAttribute('position').array, index, n, wide); }
     out.setIndex(new BufferAttribute(index, 1));
     out.computeBoundingSphere();
     return out;
