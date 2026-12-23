@@ -17,9 +17,8 @@ export const NECK: [number, number, number] = [0, 0.03, -0.062];
 export const LEGS = 0.082;
 
 const BASE = new Color('#d8d8d8');
-const NAPE = new Color('#f0f0f0');   // a jackdaw's grey nape, a sparrow's pale cheek
 const BEAK = new Color('#2a2622');
-const EYE = new Color('#e8e4d8');
+const EYE = new Color('#0d0c0c');
 
 /** Instance colour per kind: body and wings. */
 export const TINT: Record<BirdKind, Color> = {
@@ -39,20 +38,33 @@ function bend(g: BufferGeometry, f: (x: number, y: number, z: number) => [number
     return g;
 }
 
+/** Each corner of `g` darker or lighter, by where it is (times its bird's own colour). */
+function shaded(g: BufferGeometry, f: (x: number, y: number, z: number) => number) {
+    const p = g.getAttribute('position'), c = g.getAttribute('color');
+    for (let i = 0; i < p.count; i++) { const k = f(p.getX(i), p.getY(i), p.getZ(i)); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
+    return g;
+}
+const between = (a: number, b: number, v: number) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+
 export function birdBody(): BufferGeometry {
     // a drop: full at the breast, drawn out to the rump, and a flat tail that widens
     const trunk = bend(new SphereGeometry(1, 9, 7).scale(0.045, 0.045, 0.095), (x, y, z) => { const k = z > 0 ? 1 - 3.2 * z : 1; return [x * k, y * k + z * 0.05, z]; });
     const tail = bend(new SphereGeometry(1, 6, 4).scale(0.03, 0.007, 0.07), (x, y, z) => [x * (0.75 + 5 * (z + 0.07)), y - z * 0.12, z + 0.125]);
-    return body([painted(trunk, BASE), painted(tail, BASE)]);
+    // (a paler breast and belly under a darker back, and the tail darker still)
+    return body([shaded(painted(trunk, BASE), (_, y) => 1.9 - 1.05 * between(-0.03, 0.015, y)), shaded(painted(tail, BASE), () => 0.75)]);
 }
 
 /** The head, turning about the neck at the origin. */
 export function birdHead(): BufferGeometry {
-    const beak = painted(new ConeGeometry(0.012, 0.045, 5).rotateX(-Math.PI / 2).translate(0, 0.02, -0.072), BEAK);
+    const beak = painted(new ConeGeometry(0.0135, 0.036, 5).scale(0.8, 1, 1).rotateX(-Math.PI / 2 - 0.12).translate(0, 0.013, -0.071), BEAK);
+    // a round skull, drawn out behind into the neck
+    const skull = painted(bend(new SphereGeometry(1, 10, 8).scale(0.035, 0.035, 0.04).translate(0, 0.018, -0.022), (x, y, z) => { const u = between(0, 0.05, z - y + 0.02); return [x, y - 0.014 * u, z + 0.016 * u]; }), BASE);
+    // a dark cap down over the forehead, pale cheeks and nape (a jackdaw's silver neck, a sparrow's cheeks)
+    const head = shaded(skull, (_, y, z) => 1.8 - 1.3 * between(0.02, 0.036, y - 0.35 * (z + 0.022)));
     return body([
-        ell(0.035, 0.035, 0.04, 0, 0.018, -0.022, NAPE, 8, 6), beak,
-        ell(0.008, 0.008, 0.008, 0.029, 0.026, -0.038, EYE, 5, 4),
-        ell(0.008, 0.008, 0.008, -0.029, 0.026, -0.038, EYE, 5, 4),
+        head, beak,
+        ell(0.0055, 0.0095, 0.008, 0.0295, 0.021, -0.036, EYE, 5, 4),
+        ell(0.0055, 0.0095, 0.008, -0.0295, 0.021, -0.036, EYE, 5, 4),
     ]);
 }
 
@@ -67,7 +79,8 @@ export function birdLegs(): BufferGeometry {
 /** Half a wing reaching out along +x from its hinge at the origin: broad there, narrower and swept back at its end. */
 export function birdWing(): BufferGeometry {
     const g = new SphereGeometry(1, 8, 4).scale(0.06, 0.007, 0.05).translate(0.054, 0, 0.012);
-    return body([painted(bend(g, (x, y, z) => { const u = Math.max(0, x / 0.114); return [x, y, z * (1.12 - 0.42 * u) + 0.022 * u * u]; }), BASE)]);
+    const half = painted(bend(g, (x, y, z) => { const u = Math.max(0, x / 0.114); return [x, y, z * (1.12 - 0.42 * u) + 0.022 * u * u]; }), BASE);
+    return body([shaded(half, (_, __, z) => 1.05 - 0.4 * between(0.01, 0.05, z))]);   // (its hind edge darker)
 }
 
 export const birdMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: DoubleSide });
