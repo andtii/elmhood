@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { sampleTrains } from '@elmhood/protocol';
 import { nearestTrack, rail, type RailData } from '../world/rail/railData.ts';
-import { getCatenary } from '../world/rail/trackMesh.ts';
+import { getCatenary } from '../world/rail/catenary.ts';
 import { makePlans, poseAt, type Pose } from './plan.ts';
 import { isGreen, signalsOf } from './signals.ts';
 

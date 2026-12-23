@@ -8,7 +8,7 @@ import { me } from '../state.ts';
 import { Geo, hsl, type V3 } from '../world/nature/geo.ts';
 import { propMaterial } from '../world/nature/materials.ts';
 import { rail } from '../world/rail/railData.ts';
-import { getCatenary } from '../world/rail/trackMesh.ts';
+import { getCatenary } from '../world/rail/catenary.ts';
 import { currentPlans } from './carPose.ts';
 import { lineGraph } from './lineGraph.ts';
 import { isGreen, signalsOf, type Signal } from './signals.ts';

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DECKS, deckOver } from './decks.ts';
-import { CONTACT_H, DECK_ROOM, getCatenary, messengerY, UNDER_DECK } from './trackMesh.ts';
+import { CONTACT_H, DECK_ROOM, getCatenary, messengerY, UNDER_DECK } from './catenary.ts';
 import { roundLine } from '../../trains/roundLine.ts';
 import { drawnAt } from '../../trains/lineGraph.ts';
 import type { RailData } from './railData.ts';
