@@ -462,6 +462,18 @@ float fRough = -1.0;
     }
     diffuseColor.rgb = col;
     fRough = mix(metal ? 0.6 : 0.82, 0.08, fGlass);
+  } else {
+    // steps, landings, ramps, balcony slabs, flat roofs of felt: what is grey and has no pattern of its own is never quite even.
+    // By where it is in the world (it has no measure of its own), aslant so that no side is streaked.
+    float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+    float grey = (1.0 - smoothstep(0.1, 0.24, (mx - mn) / max(mx, 0.001))) * smoothstep(0.015, 0.04, mx) * (1.0 - smoothstep(0.5, 0.65, mx));
+    if (grey > 0.0) {
+      vec2 p = mod(vec2(vFW.x + 0.7 * vFW.y, vFW.z - 0.6 * vFW.y), 97.0);
+      float px = max(fwidth(vFW.x) + fwidth(vFW.z), fwidth(vFW.y));
+      float t = 0.24 * (fNoise(p * 1.1) - 0.5) + 0.16 * (fNoise(p * 6.3) - 0.5);
+      if (px < 0.03) t += 0.2 * (fNoise(vec2(0.8 * p.x + 0.6 * p.y, 0.8 * p.y - 0.6 * p.x) * 85.0) - 0.5) * (1.0 - smoothstep(0.006, 0.03, px));
+      diffuseColor.rgb *= 1.0 + t * grey;
+    }
   }
 }
 `;
@@ -561,6 +573,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-12';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-13';
   return mat;
 }
