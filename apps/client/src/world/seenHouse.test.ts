@@ -9,7 +9,7 @@ import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
-import { segDist } from '../../../../packages/protocol/src/segment.ts';
+import { segDist, segsCross } from '../../../../packages/protocol/src/segment.ts';
 import { STREET } from '../../../../packages/protocol/src/street.ts';
 import { shapeGround } from './ground/shape.ts';
 import { sampleGrid } from './terrain.ts';
@@ -594,6 +594,36 @@ describe('the garden before it', () => {
         expect(far.b.z).toBeCloseTo(16.5, 3);
         expect(large.off).toBeGreaterThan(1.3);
         expect(large.b.z).toBeLessThan(15 + edge);
+    });
+    it('keeps a bush by a house near the street inside the wall there, smaller where it must be, and never puts it on the pavement', () => {
+        const t = tile(seen({ garden: { street: [{ wall: 0.5, m: 26 }, { drive: 'asphalt', m: 4 }], plants: [[9, 1.2, 'bush', 1.8], [12, 1.2, 'bush', 1], [10, 4, 'fruit', 4]] } }));
+        for (const z of [26, 24, 22, 21, 20.5]) {
+            const g = planGardens({ ...t, roads: [{ ...t.roads[0]!, pts: [[-90, z], [140, z]] }] })[0]!, walls = g.fences.filter((f) => f.laid && f.kind === 'wall');
+            expect(walls.length, `a wall, the street at ${z}`).toBeGreaterThan(0);
+            for (const q of g.things.filter((x) => x.kind !== 'mailbox')) for (const f of walls) expect(segsCross([8, 7.5], [q.x, q.z], f.pts[0], f.pts[1]), `the ${q.kind} at ${q.x}, ${q.z}, the street at ${z}`).toBe(false);
+        }
+    });
+    it('is laid out as it was seen however little of its plot the streets round it leave', () => {
+        const t = tile(seen({ garden: { street: [{ hedge: 1, m: 26 }, { drive: 'asphalt', m: 4 }] } })), way = (edge: string, pts: XZ[]) => ({ ...t.roads[0]!, edge, width: 3, pts });
+        const roads = [way('s', [[-90, 19], [140, 19]]), way('n', [[-90, -2], [140, -2]]), way('w', [[-2, -90], [-2, 140]]), way('e', [[18, -90], [18, 140]])];
+        const g = planGardens({ ...t, roads })[0]!;
+        expect(g.fences.some((f) => f.kind === 'hedge')).toBe(true);
+        expect(g.strips.some((q) => q.kind === 'drive')).toBe(true);
+        // (nobody has seen this one: no garden is made up where there is no room for any)
+        expect(planGardens({ ...t, roads, buildings: [{ ...t.buildings[0]!, garden: undefined }] })[0]?.fences ?? []).toEqual([]);
+    });
+    it('has no fence through a street that bends round it, nor through a house that stands out to the street', () => {
+        const t = tile(seen({ garden: { street: [{ fence: 0.9, m: 26 }, { drive: 'asphalt', m: 4 }] } })), by = house({ id: 'w2', kind: 'shed', footprint: [[8, 20], [12, 20], [12, 23.5], [8, 23.5]], obb: { cx: 10, cz: 21.75, angle: 0, len: 4, wid: 3.5 }, area: 14, roof: { shape: 'flat', height: 0 } });
+        const bend: GenTile['roads'] = [{ ...t.roads[0]!, pts: [[-90, 26], [6, 26], [30, 10], [60, -40]] }];
+        for (const g of [{ ...t, roads: bend }, { ...t, buildings: [...t.buildings, by] }]) {
+            const fences = planGardens(g)[0]!.fences.filter((f) => f.laid && f.kind === 'fence');
+            expect(fences.length).toBeGreaterThan(0);
+            for (const { pts: [p, q] } of fences) for (let i = 1; i < 20; i++) {
+                const x = p[0] + ((q[0] - p[0]) * i) / 20, z = p[1] + ((q[1] - p[1]) * i) / 20;
+                expect(g.buildings.some((b) => inRing(b.footprint, x, z)), `in a house at ${x}, ${z}`).toBe(false);
+                for (const r of g.roads) for (let k = 1; k < r.pts.length; k++) expect(segDist(x, z, r.pts[k - 1]!, r.pts[k]!), `in the street at ${x}, ${z}`).toBeGreaterThan(r.width / 2 - 0.2);
+            }
+        }
     });
     it('takes in the large garage beside the house, when a line says that garage was seen', () => {
         const t = tile(seen({ garden: { street: [{ hedge: 1, m: 16 }, { drive: 'blocks', m: 6 }] } }));

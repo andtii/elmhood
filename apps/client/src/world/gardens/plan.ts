@@ -221,12 +221,15 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         const bare = (p: XZ) => !near.inHouse(...p) && !near.onPaving(...p), on = (dx: number, dz: number): XZ => [from[0] + dx, from[1] + dz], straightOut = on(door.nx, door.nz);
         // (from the foot of steps along the wall it may go on along the wall, where a shed stands before them)
         const aside = foot && on((from[0] - door.x) / foot.far, (from[1] - door.z) / foot.far), step: Strip = { a: from, b: aside && !bare(straightOut) ? aside : straightOut, w: 1.2, kind: 'path', v: r('path') }, open = bare(step.b);
-        if (ring.length < 3 || Math.abs(ringArea(ring)) < b.area + 60 || !inRing(ring, Math.min(maxX - 0.5, Math.max(minX + 0.5, c[0])), Math.min(maxZ - 0.5, Math.max(minZ + 0.5, c[1])))) {   // (its middle, or the tile's edge beside it)
+        const holds = ring.length >= 3 && inRing(ring, Math.min(maxX - 0.5, Math.max(minX + 0.5, c[0])), Math.min(maxZ - 0.5, Math.max(minZ + 0.5, c[1])));   // (its middle, or the tile's edge beside it)
+        if (!seen && (!holds || Math.abs(ringArea(ring)) < b.area + 60)) {
             if (open) out.push({ id: b.id, plot: b.footprint, fences: [], strips: [step], things: [] });
             continue;
         }
 
-        const g: Garden = { id: b.id, plot: ring, fences: [], strips: [], things: [] };
+        // (what was seen of a garden is laid out however little of its plot the streets round it leave; where they leave none of it, that and nothing else)
+        if (!holds) ring = tags = [];
+        const g: Garden = { id: b.id, plot: holds ? ring : b.footprint, fences: [], strips: [], things: [] };
         const inPlot = (x: number, z: number) => inRing(ring, x, z);
         /** Free for something of this radius: inside, and clear of houses, streets, paving, water. */
         const free = (x: number, z: number, rad: number) => {
