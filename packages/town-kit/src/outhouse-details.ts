@@ -1,16 +1,19 @@
 // What ends the roof of a garage or a shed that stands by itself: round a flat one an edge that stands out over the walls, along the eaves of a pitched one a
-// gutter with its downpipe, and in its gables a vent. Which have a gutter follows from the building's id: a guess. In the buildings' own mesh, a few triangles each.
+// gutter with its downpipe, and in its gables a vent; and before a door that lies
+// over the ground a ramp, or steps to a shed's. Which have a gutter follows from the building's id: a guess. In the buildings' own mesh, a few triangles each.
 import { Color } from 'three';
-import { wallsOf } from './block-details.ts';
+import { ramp, wallsOf } from './block-details.ts';
 import { FacadeStyle, walled } from './facade.ts';
 import { LocalFrame } from './hand.ts';
 import { frontDoor } from './house-details.ts';
 import { chance } from './house-look.ts';
-import { buildingFacade, type BuildingOptions } from './massing.ts';
+import { buildingFacade, type BuildingOptions, type WallFacade } from './massing.ts';
 import type { MeshBuilder } from './mesh-builder.ts';
 import { downpipe } from './parts/downpipe.ts';
 import { eaveGutter } from './parts/gutter.ts';
+import { steps } from './parts/steps.ts';
 import { plainStyle } from './seen-facade.ts';
+import { garageOpenings } from './seen-walls.ts';
 import type { GenBuilding } from './types.ts';
 import { OVER_SMALL } from './wings.ts';
 
@@ -43,10 +46,31 @@ function vent(m: MeshBuilder, f: LocalFrame, u: number, d: number, up: number, c
   for (const k of [-1, 0, 1]) on(0.13, y + k * 0.06 - 0.016, y + k * 0.06 + 0.016, 0.026, SLOT);
 }
 
-/** Draws what ends the roof of `b` in `m`, if it is a garage or a shed. */
-export function outhouseDetails(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions) {
+/** A door lies so far over the ground (m) that a car or a foot needs help up, and so far that it takes more than this; a ramp's rise for each metre, and its longest; half a made-up door's width. */
+const LIFT = { from: 0.12, gate: 1.15, door: 0.8 }, SLOPE = 0.33, LONGEST = 3.5, HALF = { gate: 1.25, door: 0.45 }, STEP = new Color('#a09e98');
+
+/** What leads up to the doors of a garage or a shed `b`: on which wall, its middle along it, half its width, how far under the floor its foot is, and how far out that. Null where the
+ *  door lies at the ground, or too high over it. (The plan of the gardens parks its car clear of it.) */
+export function doorRamp(b: GenBuilding, f: WallFacade, opts: BuildingOptions, m: MeshBuilder) {
+  const gate = plainStyle(f.style) === FacadeStyle.Garage, seen = garageOpenings(m, b, f.doorEdge ?? -1).filter((p) => (p.o.kind === 'garage' || p.o.kind === 'gate' || p.o.kind === 'door') && Math.abs(p.y) < 0.1);
+  if (!walled(b) || !opts.groundAt || b.openings && !seen.length) return null;
+  const made = frontDoor(b, f), e = seen[0]?.wall ?? wallsOf(m, b).find((q) => q.i === f.doorEdge), mine = seen.filter((p) => p.wall.i === e?.i);
+  if (!e || !mine.length && !made) return null;
+  const [x0, , z0] = e.w.at(0, 0), [x1, , z1] = e.w.at(1, 0), a = made ? (made.x - x0) * (x1 - x0) + (made.z - z0) * (z1 - z0) : 0, half = gate ? HALF.gate : HALF.door;
+  const lo = mine.length ? Math.min(...mine.map((p) => p.a - p.o.w / 2)) : a - half, hi = mine.length ? Math.max(...mine.map((p) => p.a + p.o.w / 2)) : a + half, mid = (lo + hi) / 2;
+  const under = (out: number) => { const [x, , z] = e.w.at(mid, 0, out); return opts.groundAt!(x, z) - b.base; }, way = (g: number) => (gate ? Math.min(LONGEST, 0.3 - g / SLOPE) : 0.33 * Math.max(1, Math.round(-g / 0.16)));
+  // (the ground may fall on under it: as far down as its foot comes)
+  const g = under(way(under(0.6))), out = way(g), [x, , z] = e.w.at(mid, 0, out);
+  return g > -LIFT.from || g < -(gate ? LIFT.gate : LIFT.door) || opts.against?.(x, z) || opts.taken?.(x, z) ? null : { e, a: mid, half: Math.min((hi - lo) / 2 + 0.12, mid - 0.02, e.L - mid - 0.02), g, out, gate };
+}
+
+/** Draws what ends the roof of `b` in `m`, if it is a garage or a shed, and what leads up to its door, in `solid` too. */
+export function outhouseDetails(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions, solid = m) {
   const f = buildingFacade(b, opts), style = f && plainStyle(f.style);
   if (style !== FacadeStyle.Garage && style !== FacadeStyle.Shed || b.kind === 'barn' || !walled(b)) return;
+  const up = doorRamp(b, f!, opts, m);
+  if (up?.gate) ramp(up.e.w, up.a, up.half, up.g, solid, up.out);
+  else if (up) for (const s of new Set([m, solid])) steps(up.e.w, up.a - up.half, up.a + up.half, up.g, 0.02, STEP, 0.33, 0.16, 0, 0.3, s);
   if (b.roof.shape === 'flat' || b.roof.height <= 0) { if (!b.flatEnd) flatEdge(m, b, opts.against); return; }
   // (one pitched roof over the whole of it: those with wings keep theirs plain)
   if (b.roof.shape !== 'gabled' || b.rect < 0.96 || b.flatEnd || b.rowBody) return;

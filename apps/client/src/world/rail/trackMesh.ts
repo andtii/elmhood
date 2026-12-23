@@ -6,6 +6,7 @@
 // Geometry is generated along each edge with chainage from the edge start, and a tile only
 // emits the pieces whose midpoint lies inside it, so tracks continue seamlessly across tiles.
 // Draw calls per tile: ballast, masts, cantilevers, wires, and rails (rails.ts) and sleepers by the piece.
+import { whole } from '../slots.ts';
 import { CONTACT_H, getCatenary, MESSENGER_H, messengerY } from './catenary.ts';
 import { deckOver } from './decks.ts';
 import { buildRailBridges, overBridge, trackFloor } from './bridges.ts';
@@ -23,7 +24,7 @@ import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { platformTopIn } from '../ground/platformTop.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
-import { hasTrough, layTrough } from './trough.ts';
+import { hasTrough, layTrough, TROUGH, troughIn, troughSide } from './trough.ts';
 import { sleeperMaterial } from './sleeperMaterial.ts';
 import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge } from './railData.ts';
 
@@ -258,10 +259,15 @@ export function edgeSections(e: RailEdge): Section[] {
 // ---- the tile ----
 type RailTile = { object: Group; collider: Trimesh | null; dispose(): void } | null;
 
+/** How far it is along the track to the border of the ground `g`, the shorter way, from o m beside it at S (m). */
+export const toBorder = (g: Grid, S: Section, o: number): number => {
+    const x = S.x - S.tz * o, z = S.z + S.tx * o, [x0, z0] = g.origin, size = (g.n - 1) * g.step;
+    return Math.max(0, Math.min(Math.min(x - x0, x0 + size - x) / Math.max(1e-6, Math.abs(S.tx)), Math.min(z - z0, z0 + size - z) / Math.max(1e-6, Math.abs(S.tz))));
+};
+
 /** The tracks in tile `t` from Älmhult's graph, or from `data` (a town of the region's), all at once. */
 export function buildRailTile(t: GenTile, data: RailData = rail): RailTile {
-    const it = railTile(t, data);
-    for (;;) { const r = it.next(); if (r.done) return r.value; }
+    return whole(railTile(t, data));
 }
 
 /** The same a part at a time: it yields between them (tileMeshes.ts runs one a step). */
@@ -286,15 +292,15 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         const S = finer(edgeSections(e), (a, b) => open && near(a) && (heapedAt(g, a) || heapedAt(g, b)));
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
         const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined, open) }; } return rows[i]!; };
-        // the cable trough beside it, where it has one at both ends of a piece
-        const has: boolean[] = [], at = (i: number) => (has[i] ??= hasTrough(e, S[i]!, data, taken)), trough = (i: number) => at(i) && at(i + 1);
+        // the cable trough beside it, where it has one at both ends of a piece, to the tile's own border
+        const has: boolean[] = [];
+        for (const [a, b, ends, last] of troughIn(S, t.bounds, (i) => (has[i] ??= hasTrough(e, S[i]!, data, taken)))) layTrough(ballast, a, b, beside, (q) => toBorder(g, q, troughSide(q) * TROUGH), SURF.kerb, [ends, last]);
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
             ballastSegment(ballast, row(i), row(i + 1));
             for (const k of [0, 1] as const) between(ballast, g, row(i), row(i + 1), k);
             rails.track(a, b);
-            if (trough(i)) layTrough(ballast, a, b, beside, SURF.kerb, [!i || !trough(i - 1), i + 2 >= S.length || !trough(i + 1)]);
             if (++made % PART === 0) yield;
         }
         placeSleepers(e, S, inTile, sleepers, data, false, open ? sunk : street);

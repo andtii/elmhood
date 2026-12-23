@@ -313,6 +313,7 @@ export const Game = component((ctx) => {
                     <RemotePlayers />
                     <Late of="Pets" />
                     <Late of="Trampolines" />
+                    <Late of="KitBushes" />
                     <Late of="SelfieCamera" />
                     <Late of="Bikes" />
                     <Late of="Commuters" />

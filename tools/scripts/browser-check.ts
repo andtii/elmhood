@@ -90,6 +90,9 @@ import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
 import { closingsOf, WARN_FULL, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
+import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
+import { swedishDay } from '../../packages/protocol/src/civil.ts';
+import { ordinaryDay } from '../../packages/buses/src/ordinary.ts';
 import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, twoFar, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
@@ -1978,16 +1981,13 @@ async function checkChat(a: P, b: P) {
     }
 }
 
-/** A town bus that waits at its first stop in town on the next Tuesday–Thursday morning: its trip,
+/** A town bus that waits at its first stop in town on the page's morning under ?buses=H (`ordinaryDay`): its trip,
  *  where that stop is, and the hour the buses' clock is to be at (?buses=H): shortly before it stands there
  *  as itself, a minute or more before it leaves (the page's clock starts at H and runs on). */
 function waitingBus(): { trip: number; x: number; z: number; hour: number; dep: number; arr: number; stop: string } | null {
-    const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as {
-        dates: string[]; services: number[][]; routes: { town: boolean }[]; stops: { name: string; x: number; z: number }[];
-        trips: { r: number; svc: number; c: number[] }[];
-    };
-    const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const di = tt.dates.findIndex((d) => d >= today && [2, 3, 4].includes(new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay()));
+    const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as BusTimetable;
+    // (the page's own rule for the day)
+    const di = tt.dates.indexOf(ordinaryDay(tt, swedishDay(Date.now())) ?? '');
     if (di < 0) return null;
     let best: { trip: number; dep: number; vis: number; cost: number } | null = null;
     const runs = tt.trips.filter((t) => tt.services[t.svc]!.includes(di));

@@ -5,7 +5,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, PoolOutgoing, ShufOutgoing, BkOutgoing, BowlOutgoing, BouleOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
+import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, QueueOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, PoolOutgoing, ShufOutgoing, BkOutgoing, BowlOutgoing, BouleOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, loadCrossings, setCrossings } from "./traffic";
@@ -30,6 +30,7 @@ import { busLoop, currentLive } from "./buses";
 import { BusRoad, loadBusRoad } from "./busroad";
 import { REMEMBER } from "../../packages/buses/src/waits";
 import { Spot } from "../../packages/traffic/src/people";
+import { CarThere } from "../../packages/traffic/src/sim";
 import { CallQuota } from "../../packages/protocol/src/callQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
 
@@ -616,6 +617,16 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       buses?.closed(closings);
       world.with((w) => { w.closings = closings; });
     }
+    if (buses != null && someone) {
+      const at = buses.asking(now);
+      if (at.length > 0) {
+        const near: CarThere[] = world.with((w) => w.carsRound(at));
+        if (buses.settle(now, near)) {
+          const rooms = buses.rooms();
+          world.with((w) => w.queue(rooms));
+        }
+      }
+    }
     const onRoad: Spot[] = buses != null && someone ? buses.at(now) : [];
     const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace, onRoad));
     const carTexts = new Map<i64, string[]>(); // by player, encoded; more than one where towns meet
@@ -671,6 +682,10 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const online: OnlineOutgoing[] = world.with((w) => w.onlineTick());
     for (const o of online) {
       sends.push(reply(o.socket, { type: "online", players: o.players }));
+    }
+    const queues: QueueOutgoing[] = world.with((w) => w.queueTick());
+    for (const q of queues) {
+      sends.push(reply(q.socket, { type: "queue", rooms: q.rooms }));
     }
     const rosters: RosterOutgoing[] = world.with((w) => w.rosters(t));
     for (const r of rosters) {

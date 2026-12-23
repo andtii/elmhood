@@ -17,7 +17,7 @@ const LAWN = /^(residential|grass)$/;
 const NONE = /^(forest|farmland|water|sand|railway|parking|bus_station|pitch|platform|paved|industrial|commercial|cemetery)$/;
 
 /** 1 where the tile has a lawn, a point a metre: not under what is `laid` (the drawn streets' corners and their triangles), a garden's paths, houses, tracks. */
-export function lawnMask(t: Land, homes: Homes, laid: { position: ArrayLike<number>; index: ArrayLike<number> } | null, strips: readonly { a: readonly [number, number]; b: readonly [number, number]; w: number }[]): { g: Grid; lawn: Uint8Array } {
+export function lawnMask(t: Land, homes: Homes, laid: readonly ({ position: ArrayLike<number>; index: ArrayLike<number> } | null)[], strips: readonly { a: readonly [number, number]; b: readonly [number, number]; w: number }[]): { g: Grid; lawn: Uint8Array } {
     const g: Grid = { n: 250, step: 1, x0: t.bounds.minX + 0.5, z0: t.bounds.minZ + 0.5 }, size = g.n * g.n, lawn = new Uint8Array(size).fill(1), kept = new Uint8Array(size), one = new Uint8Array(size), hard = new Uint8Array(size);
     for (const a of t.areas) {
         if (!LAWN.test(a.kind) && !NONE.test(a.kind)) continue;
@@ -32,8 +32,8 @@ export function lawnMask(t: Land, homes: Homes, laid: { position: ArrayLike<numb
         for (let k = from; k < to; k++) if (one[k]) { lawn[k] = is; kept[k] = a.mown ? 1 : 0; }
     }
     const three: XZ[] = [[0, 0], [0, 0], [0, 0]];   // (the same for all of them: a tile has some fifty thousand)
-    if (laid) for (let i = 0; i < laid.index.length; i += 3) {
-        for (let q = 0; q < 3; q++) { const v = laid.index[i + q]! * 3; three[q]![0] = laid.position[v]!; three[q]![1] = laid.position[v + 2]!; }
+    for (const l of laid) if (l) for (let i = 0; i < l.index.length; i += 3) {
+        for (let q = 0; q < 3; q++) { const v = l.index[i + q]! * 3; three[q]![0] = l.position[v]!; three[q]![1] = l.position[v + 2]!; }
         fillRing(g, hard, three);
     }
     for (const b of t.buildings) fillRing(g, hard, b.footprint);
@@ -46,11 +46,13 @@ export function lawnMask(t: Land, homes: Homes, laid: { position: ArrayLike<numb
         // (a point beside something else is too near it, and so is the tile's edge, past which nobody has looked)
         for (let dj = -1; dj <= 1 && lawn[k]; dj++) for (let di = -1; di <= 1; di++) { const x = i + di, z = j + dj; if (x < 0 || z < 0 || x >= g.n || z >= g.n || hard[z * g.n + x]) { lawn[k] = 0; break; } }
         // (out from the houses the fields begin, with grass of their own: meadow.ts)
-        if (lawn[k] && !kept[k] && openShare(g.x0 + i, g.z0 + j, homes) > 0.3) lawn[k] = 0;
+        if (lawn[k] && !kept[k] && openShare(g.x0 + i, g.z0 + j, homes) > LAWN_ENDS) lawn[k] = 0;
     }
     return { g, lawn };
 }
 
+/** Farther out from the houses than this (openShare) the fields have grass of their own (meadow.ts, from 0.9). */
+export const LAWN_ENDS = 0.85;
 export const LAWN_KINDS = ['tufts', 'daisies', 'dandelions', 'clover'] as const;
 export type LawnKind = (typeof LAWN_KINDS)[number];
 /** How far apart (m) the places are where a patch may be, and how far one reaches from its middle at `s` 1. */
@@ -62,11 +64,13 @@ const ROUND = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.
 export const LAWN_EACH = 5;
 
 /** The patches in a tile's lawn. */
-export function lawnOf({ g, lawn }: { g: Grid; lawn: Uint8Array }): Float32Array {
-    const out: number[] = [], is = (x: number, z: number) => { const i = Math.round((x - g.x0) / g.step), j = Math.round((z - g.z0) / g.step); return i >= 0 && j >= 0 && i < g.n && j < g.n && lawn[j * g.n + i] === 1; };
-    const M = Math.floor((g.n * g.step) / APART);
+export const lawnOf = ({ g, lawn }: { g: Grid; lawn: Uint8Array }) => lawnPatches(g.x0, g.z0, g.n * g.step, (x, z) => { const i = Math.round((x - g.x0) / g.step), j = Math.round((z - g.z0) / g.step); return i >= 0 && j >= 0 && i < g.n && j < g.n && lawn[j * g.n + i] === 1; });
+
+/** The patches in a square `size` m wide from (x0, z0), where `is` says it is lawn: all of a patch is. */
+export function lawnPatches(x0: number, z0: number, size: number, is: (x: number, z: number) => boolean): Float32Array {
+    const out: number[] = [], M = Math.floor(size / APART);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-        const cx = g.x0 + (i + 0.5) * APART, cz = g.z0 + (j + 0.5) * APART;
+        const cx = x0 + (i + 0.5) * APART, cz = z0 + (j + 0.5) * APART;
         if (!is(cx, cz)) continue;
         const r = rng(hashXZ(cx, cz, 101)), x = cx + (r() - 0.5) * APART * 0.9, z = cz + (r() - 0.5) * APART * 0.9, s = 0.7 + r() * 0.6, pick = r(), turn = r() * 6.28;
         // each has stretches of lawn of its own, where it grows close, and is hardly met outside them

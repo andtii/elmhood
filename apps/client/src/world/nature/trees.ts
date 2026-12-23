@@ -11,7 +11,7 @@ import type { TreeInst } from './placement.ts';
 import { LITE } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
 import { bareModel } from './bare.ts';
-import { twigMaterial } from './twigMaterial.ts';
+import { boughMaterial, twigMaterial } from './twigMaterial.ts';
 import { treeNow } from './turn.ts';
 import { buildDrifts } from './drifts.ts';
 import { buildLawn } from './lawn.ts';
@@ -20,7 +20,7 @@ import { buildMeadow } from './meadow.ts';
 import type { MeadowMask } from './meadowPlan.ts';
 import { buildUndergrowth, type PutStand } from './undergrowth.ts';
 import type { Growth } from './undergrowthPlan.ts';
-import { bushLook, bushModels, type BushAt } from './bush.ts';
+import { BUSH, bushLook, bushModels, type BushAt } from './bush.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
@@ -40,7 +40,7 @@ const mats: Record<'leaves' | 'bark' | 'low' | 'lowBroad' | 'bush' | 'lowBush', 
 };
 
 /** Made when a bare tree is first drawn. */
-let twigs: Material | undefined;
+let twigs: Material | undefined, boughs: Material | undefined;
 
 /** One model's meshes for some of a species' trees: they share where the trees stand. */
 class Stand {
@@ -128,12 +128,12 @@ export const lawn = (t: GenTile, patches: Float32Array) => low('lawn', (stand) =
 
 /** A bush in full is drawn no farther off than this (m), its flowers a little less far. */
 const BUSH_NEAR = LITE ? 32 : 55;
-/** The bushes of a tile's gardens (bush.ts), of the crowns' materials: in full near the camera, else as a few solid lumps. */
-export function buildBushes(t: GenTile, list: readonly BushAt[]): Trees | null {
+/** The bushes of a tile's gardens (bush.ts), of the crowns' materials: in full near the camera, else as a few solid lumps; none beyond `far` m, where that is given. */
+export function buildBushes(t: Pick<GenTile, 'bounds'>, list: readonly BushAt[], far?: number): Trees | null {
     if (!list.length) return null;
     const object = new Group(), n = list.length, md = bushModels(), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), up = new Vector3(0, 1, 0), col = new Color();
     object.name = 'bushes';
-    const at = new Float32Array(n * 2), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3), blooms = new Float32Array(n * 3), boughs = new Float32Array(n * 3), looks = list.map((b) => bushLook(b.v));
+    const at = new Float32Array(n * 2), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3), blooms = new Float32Array(n * 3), boughs = new Float32Array(n * 3), looks = list.map((b) => ({ ...bushLook(b.v), ...(b.bloom && { bloom: b.bloom }), ...(b.high && { high: b.high / (b.s * BUSH.high) }) }));
     list.forEach((b, i) => {
         m.compose(p.set(b.x, b.y, b.z), q.setFromAxisAngle(up, b.yaw), new Vector3(b.s * looks[i]!.wide, b.s * looks[i]!.high, b.s * looks[i]!.wide)).toArray(matrices, i * 16);
         col.setHSL(...looks[i]!.hsl).toArray(colours, i * 3);
@@ -144,19 +144,22 @@ export function buildBushes(t: GenTile, list: readonly BushAt[]): Trees | null {
     const order = new Uint16Array(n), flowering = new Uint16Array(n), { x: leaves, y: autumn } = seasonLook.value;
     const near = new Stand(n, [{ geo: md.near, mat: mats.bush, tinted: true, shadow: leaves > 0.35 }], object, 3), low = new Stand(n, [{ geo: md.low, mat: mats.lowBush, tinted: true, shadow: false }], object, 3);
     // (from when the leaves are out until they turn)
-    const bloom = leaves > 0.9 && autumn === 0 && looks.some((l) => l.bloom) ? new Stand(n, [{ geo: md.bloom, mat: mats.bush, tinted: true, shadow: false }], object, 3) : null;
+    const blossom = (full: boolean) => ({ full, stand: new Stand(n, [{ geo: full ? md.full : md.bloom, mat: mats.bush, tinted: true, shadow: false }], object, 3) });
+    const blossoms = leaves > 0.9 && autumn === 0 ? [false, true].filter((full) => looks.some((l, i) => l.bloom && !!list[i]!.full === full)).map(blossom) : [];
     // (some have shed their leaves)
     const bare = leaves < 1 ? new Stand(n, [{ geo: md.twigs, mat: mats.lowBush, tinted: true, shadow: false }], object, 3) : null;
-    const unseen = asSeen(t.bounds, BUSH_NEAR, (x, z) => {
-        const c = sortSeen(at, x, z, order, IN_FULL ? Infinity : BUSH_NEAR, BUSH_NEAR);
+    const unseen = asSeen(t.bounds, far ?? BUSH_NEAR, (x, z) => {
+        const c = sortSeen(at, x, z, order, IN_FULL ? Infinity : BUSH_NEAR, far ?? BUSH_NEAR);
         near.set(matrices, colours, order, 0, c.near, c.near);
-        low.set(matrices, colours, order, c.near, n, 0);
+        low.set(matrices, colours, order, c.near, far ? c.near + c.mid : n, 0);
         bare?.set(matrices, boughs, order, 0, c.near, 0);
-        let k = 0;
-        if (bloom) for (let i = 0; i < c.near; i++) if (looks[order[i]!]!.bloom) flowering[k++] = order[i]!;
-        bloom?.set(matrices, blooms, flowering, 0, k, 0);
+        for (const { full, stand } of blossoms) {
+            let k = 0;
+            for (let i = 0; i < c.near; i++) if (looks[order[i]!]!.bloom && !!list[order[i]!]!.full === full) flowering[k++] = order[i]!;
+            stand.set(matrices, blooms, flowering, 0, k, 0);
+        }
     });
-    return { object, dispose: () => { unseen(); for (const s of [near, low, bloom, bare]) s?.meshes.forEach((im) => im.dispose()); } };
+    return { object, dispose: () => { unseen(); for (const s of [near, low, bare, ...blossoms.map((b) => b.stand)]) s?.meshes.forEach((im) => im.dispose()); } };
 }
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
@@ -191,7 +194,7 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
         ], object);
         // those that have shed their leaves have boughs and twigs of their own while they are near (bare.ts)
         const own = broad ? bareModel(sp) : null, shed = Uint8Array.from(list, (it) => (own && treeNow(it.x, it.z, seasonLook.value.x, seasonLook.value.y).bare ? 1 : 0)), some = shed.includes(1);
-        const bareStand = (wood: BufferGeometry, twig: BufferGeometry) => new Stand(n, [{ geo: wood, mat: mats.bark, tinted: false, shadow: true }, { geo: twig, mat: twigs ??= twigMaterial(), tinted: false, shadow: false }], object);
+        const bareStand = (wood: BufferGeometry, twig: BufferGeometry) => new Stand(n, [{ geo: wood, mat: boughs ??= boughMaterial(), tinted: false, shadow: true }, { geo: twig, mat: twigs ??= twigMaterial(), tinted: false, shadow: false }], object);
         return {
             shed: some ? shed : null, part: new Uint16Array(some ? n : 0),
             bare: some && own ? bareStand(own.wood, own.twigs) : null, bareMid: some && own ? bareStand(own.midWood, own.midTwigs) : null,

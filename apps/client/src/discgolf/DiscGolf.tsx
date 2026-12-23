@@ -18,10 +18,11 @@ import { jumpToLie } from './lie.ts';
 import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { myGame, play } from '../games/state.ts';
+import { heard } from '../games/heard.ts';
 import { flightEnded, launch, step, type Cast, type Disc } from './flight.ts';
 import { around } from './around.ts';
 import { colourFor, discFor, golf, golfAiming, golfMode, GREEN_FROM, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, round, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
-import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
+import { basketNow, charge, flyMine, handNow, local, reportWind, throwNow } from './throw.ts';
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
 import { GuideMarks, TEE_COLOUR, type Guide } from './guide.ts';
@@ -156,7 +157,7 @@ export const DiscGolf = component((ctx) => {
             step(d, STEP, cast, local.basket, around);
             golfSounds.disc(d, d.plate && d.phase === 'chains' ? local.basket?.chains?.struck ?? 0 : 0, true);
             if (flightEnded(d.phase)) {
-                local.landedV = myCard()?.v ?? 0;
+                local.landedV = myCard()?.v ?? 0; local.as = play.myId;
                 golf.flying = false;
                 const h = holeOf(myCard()!);
                 if (h && d.phase !== 'basket') discLies(d, h, flownBy(d), golf.style === 'putt');
@@ -266,12 +267,16 @@ export const DiscGolf = component((ctx) => {
         } else swing = 0;
         if (golf.charging) { if (golf.power !== pulled) golfSounds.pull(pulled = golf.power, GREEN_FROM); } else pulled = 0;
 
-        // the others' throw in the air
+        // the others' throw in the air; and mine, when its landing never got to the server
         const f = c.flight;
-        if (f && f.id !== play.myId) {
-            const key = `${f.id}:${f.at}`;
-            if (key !== theirsKey) { theirsKey = key; theirs = flyTheirs(f, c.wind); golfSounds.throw(f.x, f.z, Math.hypot(f.vx, f.vy, f.vz) / 22, false); }
-        } else if (!f) { theirs = null; theirsKey = ''; }
+        if (f) {
+            const news = heard(c.game, f, play.myId, { rolling: !!local.disc && local.landedV < 0, as: local.as }, theirsKey);
+            // (mine is told as it lands here: not before the course is solid again, on a page loaded anew)
+            const flies = !news.mine || !news.roll || (!!basketNow() && !!cast(f.x, f.y, f.z, 0, -1, 0, 6));
+            if (flies) theirsKey = news.key;
+            if (news.roll && news.mine) { if (flies) flyMine(f, flyTheirs(f, c.wind)); }
+            else if (news.roll) { theirs = flyTheirs(f, c.wind); golfSounds.throw(f.x, f.z, Math.hypot(f.vx, f.vy, f.vz) / 22, false); }
+        } else { theirs = null; theirsKey = ''; }
 
         // how far it has come, and how it sounds in the air
         if (local.disc && golf.flying) { const m = Math.round(flownBy(local.disc)); if (m !== golf.flown) golf.flown = m; }

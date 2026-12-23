@@ -19,6 +19,8 @@ export { ACTIVE, type Spot } from './people.ts';
 
 /** Something lying in the road that cars stop for: a loose prop at rest (r: its radius, m). */
 export type Thing = { x: number; z: number; r: number };
+/** A car as it is on the road, for a bus that comes up behind it (packages/buses room.ts): its middle, the way it goes, its length (m) and speed. */
+export type CarThere = { x: number; z: number; dx: number; dz: number; len: number; v: number };
 /** What one client should be sent this tick: changed or new segments, and cars it can drop. */
 export type CarBatch = { client: number; list: CarSeg[]; gone: number[] };
 
@@ -463,6 +465,23 @@ export class Traffic {
     }
     this.people = this.crowd.withBuses;
     this.spawn(t, players, active);
+  }
+
+  /** The cars within `d` m of any of the places `at` (x, z, x, z …). */
+  carsRound(at: number[], d: number): CarThere[] {
+    const out: CarThere[] = [];
+    for (const c of this.cars.values()) {
+      let near = false;
+      for (let i = 0; i + 1 < at.length; i += 2) if (len2(c.x - at[i], c.z - at[i + 1]) <= d) near = true;
+      if (!near) continue;
+      const s = Math.max(0, Math.min(c.cur.s, this.g.paths[c.cur.lane].len - 0.5));
+      pointOn(this.g, c.cur.lane, s, this.pt);
+      const x = this.pt.x, z = this.pt.z;
+      pointOn(this.g, c.cur.lane, s + 0.5, this.pt);
+      const l = Math.max(0.001, len2(this.pt.x - x, this.pt.z - z));
+      out.push({ x: c.x, z: c.z, dx: (this.pt.x - x) / l, dz: (this.pt.z - z) / l, len: c.len, v: c.v });
+    }
+    return out;
   }
 
   /** Whether a bus is as near car `c` as it plans ahead (decide's horizon, and a junction past it): else it has none to look at. */

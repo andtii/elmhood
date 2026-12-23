@@ -5,6 +5,7 @@
 // Vehicle frame: -z forward (like the players at yaw 0), x to the right, y up from the road.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
+import { whole } from '../world/slots.ts';
 import { Rows } from './rows.ts';
 
 /** What a surface is (material.ts). */
@@ -167,7 +168,9 @@ export class VehicleBuilder {
      * in the index. The middle one is the near one with plainer wheels: the index holds the near
      * body's and both's triangles a second time after its wheels, so each model is one range.
      */
-    geometry(): BufferGeometry {
+    geometry(): BufferGeometry { return whole(this.geometryParts()); }
+    /** The same, a list of its faces at a time. */
+    *geometryParts(): Generator<void, BufferGeometry> {
         const { wheels, near, both, far, mid } = this.lists;
         const pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], part: number[] = [], index: number[] = [];
         // the vertices there are, by everything they hold (rounded)
@@ -175,6 +178,7 @@ export class VehicleBuilder {
         const starts: number[] = [];
         for (const list of [wheels, near, both, far, mid]) {
             starts.push(index.length);
+            yield;
             // the faces that meet in each corner: smoothed over, but for those at an angle
             const corners = new Rows(6, list.length * 3), n = list.length;
             const face = new Float64Array(n * 3), length = new Float64Array(n), of = new Int32Array(n * 3);

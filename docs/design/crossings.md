@@ -106,7 +106,7 @@ in those sample hours (without the made-up branch trains).
   all of it on the other side (as for junctions). Waiting for a train is a reason of its own (`W_TRAIN`), which the
   deadlock breaker and the "stuck for 90 s" rule leave alone.
 - **Buses** are computed from the timetable on each client, so they can't just stop. One that would reach a closed
-  crossing is held at the line until it opens and then makes up the time, by the same function for everyone.
+  crossing is held at the line (behind the cars there: `docs/design/traffic.md`, "Buses") until it opens and then makes up the time, by the same function for everyone.
 - **Townsfolk on foot and on bicycles** stop short of the barrier from the first red light and go on when it has risen over their
   heads, a moment apart; one past that place when the light comes on goes on over, with time to spare. Afterwards they
   make up the time. At Skånevägen they go over on the path; at the others only bicycles do, on the road. The commuters'

@@ -32,8 +32,8 @@ import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
 import { pick, pointOn } from '../../packages/traffic/src/motion.ts';
 import { People } from '../../packages/traffic/src/people.ts';
-import { BusPlaces, BusWaits, pointAt, poseOf, prepare, runsAt, schedOf, serviceBase, type Live } from '../../packages/buses/src/index.ts';
-import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
+import { BusPlaces, BusWaits, BUS_STEP, LONGEST, askedAt, pointAt, poseOf, prepare, runsAt, schedOf, serviceBase, settleRoom, type Live } from '../../packages/buses/src/index.ts';
+import type { BusTimetable, QueueRoom } from '../../packages/protocol/src/buses.ts';
 import type { Closing } from '../../packages/protocol/src/crossings.ts';
 import { TRUCK, TRUCK_WIDTH, refuseTimetable, type RefuseWay } from '../../packages/protocol/src/refuse.ts';
 import { opt } from './args.ts';
@@ -149,7 +149,8 @@ for (const seed of SEEDS) {
     t.spot.x = here.x; t.spot.z = here.z; t.spot.vx = fx * t.v; t.spot.vz = fz * t.v;
   };
   const crowd = new People(), places = new BusPlaces();
-  const live: Live = { delay: new Map(), canceled: new Set(), waits: new BusWaits(crossings, closingsAt) };
+  let rooms: QueueRoom[] = [], looked = -1;
+  const live: Live = { delay: new Map(), canceled: new Set(), waits: new BusWaits(crossings, closingsAt, () => rooms) };
   if (BUSES === 'late') plan?.tt.trips.forEach((_, i) => { if (i % 2) live.delay.set(`${i}|${BUS_DAY}`, 60 + (i * 97) % 540); });
   const sides = new Map<string, boolean>();
   let over = 0, onTrack = 0;
@@ -198,6 +199,13 @@ for (const seed of SEEDS) {
     } else { walker.vx = 0; walker.vz = 0; }
     const closed = tr.gates.map((c, k) => { const at = ((now - t0) / 1000 + k * 100) % 240; c.shut = TRAINS && at < 70; return TRAINS ? at : -1; });
     for (const t of taxis) drive(t, TICK / 1000);
+    // where the buses stand behind the cars, as the server settles it
+    const at = busFrom + (now - t0), half = Math.floor(at / BUS_STEP);
+    if (plan && half !== looked) {
+      looked = half;
+      const near = askedAt(plan, live.waits!, at);
+      if (near.length) rooms = [...rooms.filter((r) => r.warn > at - 600000), ...settleRoom(plan, live.waits!, at, tr.carsRound(near, LONGEST))];
+    }
     const wide = plan ? places.at(plan, busFrom + (now - t0), live) : [];
     if (truck) {
       const at = truckPlaces.at(truck, busFrom + ahead + (now - t0), truckLive);

@@ -8,6 +8,7 @@
 import type { Aboard } from './aboard.ts';
 import type { CallAction, CallState, RingMsg } from './calls.ts';
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
+import type { QueueRoom } from './buses.ts';
 import type { AreaRoads, CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
@@ -137,6 +138,7 @@ export type ServerMessage =
   | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[]; steps?: number[]; echo?: number[]; ask?: number }   // (while a load test runs, loadSteps.ts: steps and echo to its players, ask to the real ones) everything within your interest area, the games, and who is new to you
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | CarsMsg                                         // car traffic near you (cars.ts)
+  | { type: 'queue'; rooms: QueueRoom[] }           // how much room cars take before the buses at closed level crossings: all that tells now, when it changes (buses.ts)
   | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim
   | { type: 'chats'; list: ChatInfo[] }             // every chat in your interest area (yours too), when that changes
   | { type: 'chat'; chat: number; from: number; text: string }   // a line in your chat

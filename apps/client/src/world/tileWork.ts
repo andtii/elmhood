@@ -1,7 +1,7 @@
 // The heavy part of making a tile (its ground, its gardens' plan, its buildings): numbers in,
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
-import { MeshBuilder, OPEN_KINDS, addBuilding, cellarGate, doorLamps, doorStep, homeDoors, homesIn, openPicture, openingsFit, outhouseDetails, type GenTile, type HomeDoor, type OpenKind, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, OPEN_KINDS, addBuilding, balconyThings, cellarGate, doorLamps, doorStep, homeDoors, homesIn, openPicture, openingsFit, outhouseDetails, type BalconySeason, type GenTile, type HomeDoor, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import { digOut, drawWalls } from './ground/cellarDrive.ts';
@@ -34,7 +34,8 @@ import { groundStands, standAt, standsOf, type Stand } from '../bikes/stands.ts'
 import { propTops, type Tops } from './ground/tops.ts';
 import { litterTops } from './nature/litterPlan.ts';
 import { placeTrees } from './nature/placement.ts';
-import { lawnMask, lawnOf } from './nature/lawnPlan.ts';
+import { bedLook, lawnMask, lawnOf } from './nature/lawnPlan.ts';
+import { monthOf, sitsOut } from '../sky/season.ts';
 import { buffersOf, inPieces, pack, type Packed, type Trimesh } from './packed.ts';
 
 export type TileJob = {
@@ -105,6 +106,12 @@ export type TileWork = {
 /** A shop's front reaches this far from its door (m). */
 export const FRONT = 4;
 
+/** What the balconies have out on a day of the year: midsummer unless said, as the gardens. */
+export function balconySeason(day = 180): BalconySeason {
+    const bed = bedLook(day);
+    return { boxes: bed === 'flowers' ? 'flowers' : bed === 'leaves' || bed === 'bulbs' ? 'leaves' : 'none', out: sitsOut(monthOf(day)) };
+}
+
 /** The physics takes about a millisecond for a thousand triangles (on a fast computer). */
 const PIECE = 6000;
 
@@ -164,7 +171,8 @@ export function workTile({ tile, streets, hand, shops, doors = shops, gardens: g
         for (const at of doorLamps(mb, b, opts, opts)) if (!shopAt(at[0], at[2])) lit.push(...at);
         for (const d of homeDoors(b, opts, opts)) if (!shopAt(d.x, d.z)) fronts.push(d);
         doorStep(mb, b, opts, opts, shopAt);
-        outhouseDetails(mb, b, opts);
+        outhouseDetails(mb, b, opts, solid);
+        balconyThings(mb, b, opts, balconySeason(day));
     }
     for (const q of gardens) if (q.id && q.down) drawWalls([mb, solid], q.down, (x, z) => sampleGrid(lawn, x, z));
     // what stands in the works' yards, in the buildings' mesh
@@ -183,7 +191,7 @@ export function workTile({ tile, streets, hand, shops, doors = shops, gardens: g
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
         ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
-        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), doors), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), homeDoors: fronts, buildings,
+        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), doors), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces.map((q) => q ?? null), [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), homeDoors: fronts, buildings,
         litter: litterTops(placeTrees(withGardens(t, gardens)), t.terrain[0], surfaces),
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: [...under, ...over], groundPieces: under.length,
