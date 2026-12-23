@@ -33,6 +33,8 @@ export function useActions<A extends string, X extends string>(keys: Keys<A, X>,
     useFrame(() => pad.look(gamepad()), { priority: FIRST });
     return {
         axes: pad.axes,
+        /** A button of the controller's, not the key that does the same. */
+        button: pad.justPressed,
         axis: keys.axis,
         isDown: (a: A) => keys.isDown(a) || pad.isDown(buttons[a]),
         justPressed: (a: A) => keys.justPressed(a) || pad.justPressed(buttons[a]),

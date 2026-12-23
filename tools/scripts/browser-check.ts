@@ -727,11 +727,11 @@ async function checkContext(a: P) {
  *  first tile (all games) and B closes them, and the page knows what one plays with. */
 async function checkPad(p: P, run: Run) {
     await place(p, run.from, run.yaw);
-    const hold = (buttons: number[], stick = 0) => p.page.evaluate(([down, y]) => {
+    const hold = (buttons: number[], stick = 0, look = 0) => p.page.evaluate(([down, y, turn]) => {
         const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), touched: false, value: down.includes(i) ? 1 : 0 }));
-        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [null, { index: 1, id: 'made up', connected: true, mapping: 'standard', axes: [0, y, 0, 0], buttons, timestamp: 0 }] });
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [null, { index: 1, id: 'made up', connected: true, mapping: 'standard', axes: [0, y, turn, 0], buttons, timestamp: 0 }] });
         dispatchEvent(new Event('gamepadconnected'));
-    }, [buttons, stick] as const);
+    }, [buttons, stick, look] as const);
     const press = async (b: number) => { await hold([b]); await sleep(400 * SLOW); await hold([]); await sleep(200 * SLOW); };
     const start = (await probe(p, (e) => e.player()))!;
     await hold([], -1);
@@ -740,8 +740,19 @@ async function checkPad(p: P, run: Run) {
     await hold([]);
     const by = await probe(p, (e) => e.playing());
     report('pad', by === 'pad', `a controller's stick walked the player ${moved.toFixed(2)} m; one plays with: ${by}`);
+    const yaw = (await probe(p, (e) => e.player()))!.yaw;
+    await hold([], 0, 1);
+    await until('the right stick to turn the look', 20000, async () => Math.abs((await probe(p, (e) => e.player()))!.yaw - yaw) > 0.3);
+    await hold([]);
+    await press(14);
+    await p.page.waitForSelector('.em-wheel', { timeout: 20000 });
+    await press(1);
+    await p.page.waitForSelector('.em-wheel', { state: 'detached', timeout: 20000 });
+    report('pad', true, 'the right stick turned the look, the d-pad opened the emotes and B closed them');
     await press(8);
     await until('the map to open by the controller', 20000, () => probe(p, (e) => e.map().open));
+    await press(0);
+    await p.page.waitForSelector('.map-sel', { timeout: 20000 });
     await press(8);
     await until('the map to close by the controller', 20000, () => probe(p, (e) => !e.map().open));
     await press(9);
@@ -751,7 +762,7 @@ async function checkPad(p: P, run: Run) {
     await p.page.waitForSelector('.hub', { timeout: 20000 });
     await press(1);
     await p.page.waitForSelector('.hub', { state: 'detached', timeout: 20000 });
-    report('pad', true, 'Back opened and closed the map, Start opened the menu with a ring on its first tile, A opened all games there and B closed them');
+    report('pad', true, 'Back opened and closed the map, A chose the place under its cross, Start opened the menu with a ring on its first tile, A opened all games there and B closed them');
     await p.page.evaluate(() => { delete (navigator as { getGamepads?: unknown }).getGamepads; });
 }
 

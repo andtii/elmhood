@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mover, nextOf, screenNow, walker, ways, type Way } from './focus.ts';
-import { gamepad, taken } from './pad.ts';
+import { gamepad, picture, take, taken } from './pad.ts';
 import { playing } from './playing.ts';
 
 const box = (x: number, y: number, w = 40, h = 40) => ({ left: x, top: y, right: x + w, bottom: y + h });
@@ -9,7 +9,7 @@ const pad = () => ({ connected: true, mapping: 'standard', axes: [...axes], butt
 /** `el` lies there (happy-dom lays nothing out). */
 const lay = (el: Element, x: number, y: number, w = 40, h = 40) => { el.getBoundingClientRect = () => ({ ...box(x, y, w, h), width: w, height: h, x, y, toJSON() {} }) as DOMRect; Object.defineProperty(el, 'offsetWidth', { value: w, configurable: true }); el.scrollIntoView = () => {}; };
 
-beforeEach(() => { down = []; axes = [0, 0, 0, 0]; taken.by = ''; playing.by = 'pad'; vi.stubGlobal('navigator', { getGamepads: () => [pad()] }); gamepad(); });
+beforeEach(() => { down = []; axes = [0, 0, 0, 0]; take(''); playing.by = 'pad'; vi.stubGlobal('navigator', { getGamepads: () => [pad()] }); gamepad(); });
 afterEach(() => { document.body.innerHTML = ''; vi.unstubAllGlobals(); });
 
 describe('the nearest button that way', () => {
@@ -92,4 +92,22 @@ it('one walks on beside the boards and the chat, whose buttons have the d-pad', 
     axes = [0, -1, 0, 0]; down = [12];
     walker()(pad(), 0, 0.016);
     expect([taken.by, gamepad()!.axes[1], gamepad()!.buttons.length]).toEqual(['buttons', -1, 0]);
+});
+
+it('the map: the stick moves it, A chooses under the cross, and then goes to the card\'s button', () => {
+    document.body.innerHTML = '<div class="map"><button id="zoom">+</button></div>';
+    const map = document.querySelector('.map')!, said: string[] = [];
+    lay(map, 0, 0, 500, 500); lay(map.querySelector('#zoom')!, 400, 400);
+    picture.by = { pan: (x, z) => said.push(`pan ${Math.sign(x)} ${Math.sign(z) || 0}`), zoom: (k) => said.push(k > 1 ? 'in' : 'out'), tap: () => {
+        said.push('tap'); map.insertAdjacentHTML('beforeend', '<button class="map-go">dit</button>');
+        const go = map.querySelector<HTMLElement>('.map-go')!; lay(go, 200, 300); go.addEventListener('click', () => said.push('dit'));
+    } };
+    const step = walker(); let t = 0; const at = (b: number[], a = [0, 0, 0, 0]) => { down = b; axes = a; step(pad(), t += 20, 0.02); };
+    at([]); at([], [1, 0, 0, 0]); at([7]); at([0]);
+    for (let i = 0; i < 8; i++) at([]);
+    at([0]);
+    expect(said).toEqual(['pan -1 0', 'in', 'tap', 'dit']);
+    at([], [0, -1, 0, 0]); at([0]);   // moved on: A is the cross's again
+    expect(said.slice(4)).toEqual(['pan 0 1', 'tap']);
+    picture.by = null;
 });

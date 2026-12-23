@@ -3,7 +3,7 @@
 // a new kind of screen is a line in SCREENS. A ring shows where one is. (A game's own cards: games/pad.ts.)
 // main.tsx loads this file when there is a controller, and only then.
 import { BUTTON } from './buttons.ts';
-import { rawPad, stick, take } from './pad.ts';
+import { picture, rawPad, steerStick, stick, take } from './pad.ts';
 import { playing, watchPlaying } from './playing.ts';
 
 export type Way = 'up' | 'down' | 'left' | 'right';
@@ -98,6 +98,7 @@ export function mover() {
     };
     return {
         reset() { at = null; was = null; if (ringAt) ring(null); },
+        on: (root: Element) => !!here(root),
         /** On the first button there is, unless on one already. */
         begin(root: Element, wanted: readonly string[]) { if (!here(root)) go(first(root, wanted)); },
         /** Keeps the ring there. */
@@ -147,18 +148,22 @@ export function ways() {
 }
 
 /** Whatever takes the controller while it is up, what lies uppermost first. `first`: where one begins (else its
- *  first button that doesn't close it). `esc` false: B does nothing. `walk`: one goes on walking with the left stick. */
-const SCREENS: readonly { at: string; first?: readonly string[]; esc?: false; walk?: true }[] = [
+ *  first button that doesn't close it). `esc` false: B does nothing. `walk`: one goes on walking with the left stick.
+ *  `cross`: a picture (pad.ts): the left stick moves it, the triggers zoom and A chooses what is under the cross, until the
+ *  d-pad goes to a button. `close`: the button B presses, where Esc doesn't close it. */
+const SCREENS: readonly { at: string; first?: readonly string[]; esc?: false; walk?: true; cross?: true; close?: string }[] = [
     { at: '.trouble', first: ['.go'], esc: false },
     { at: '.join.over', esc: false },
     { at: '.lv-ask' },
     { at: '.kc', first: ['.kc-shuffle'] },
     { at: '.em-wheel' },
+    { at: '.note-writer', first: ['textarea'], close: '.note-row:last-child button' },
     { at: '.hud .hud-menu, .hud .hud-help', first: ['.menu-grid .menu-tile', '.board-start button'] },
     { at: '.hi', first: ['.hi-card'] },
     { at: '.ev-view' },
     { at: '.gl', first: ['.gl-main'] },
     { at: '.hub', first: ['.hub-tile, .hub-place, .tl-on'] },
+    { at: '.map', cross: true, first: ['.map-go', '.map-sel button', '.map-person', '.map-zoom button'] },
     { at: '.hud .panel', walk: true },
     // a name is thrown with the dice, so nobody has to write to get in
     { at: '.join', first: ['.tk-form:has(input:placeholder-shown) .tk-dice', '.tk-go', '.sign-go'], esc: false },
@@ -179,26 +184,38 @@ function escape() {
 }
 
 const FAST = 900;
+/** How fast the map goes by (px a second) and is zoomed (times a second), with the stick and the triggers all the way out. */
+const PAN = 900, ZOOM = 5;
+type Btn = 'A' | 'B' | 'Start' | 'Back';
 /** One look at the controller: `step(pad, now, dt)`. */
 export function walker() {
-    const m = mover(), way = ways(), down: Partial<Record<'A' | 'B' | 'Start', boolean>> = {};
-    let root: Element | null = null;
-    const pressed = (pad: Gamepad, b: 'A' | 'B' | 'Start') => { const is = !!pad.buttons[BUTTON[b]]?.pressed, w = !!down[b]; down[b] = is; return is && !w; };
+    const m = mover(), way = ways(), down: Partial<Record<Btn, boolean>> = {};
+    let root: Element | null = null, chosen = 0;
+    const pressed = (pad: Gamepad, b: Btn) => { const is = !!pad.buttons[BUTTON[b]]?.pressed, w = !!down[b]; down[b] = is; return is && !w; };
     return (pad: Gamepad, now: number, dt: number) => {
         const up = screenNow(), fresh = (up?.root ?? null) !== root;
         if (fresh) { root = up?.root ?? null; m.reset(); }
         take(!up ? '' : up.s.walk ? 'buttons' : 'all');
-        const a = pressed(pad, 'A'), b = pressed(pad, 'B'), start = pressed(pad, 'Start'), to = way(pad, now, !!up && !up.s.walk, fresh);
+        const a = pressed(pad, 'A'), b = pressed(pad, 'B'), start = pressed(pad, 'Start'), back = pressed(pad, 'Back'), to = way(pad, now, !!up && !up.s.walk && !up.s.cross, fresh);
         if (!up) return;
         const wanted = up.s.first ?? [];
-        if (playing.by === 'pad') m.begin(up.root, wanted);
+        if (playing.by === 'pad' && !up.s.cross) m.begin(up.root, wanted);
         if (fresh) return;   // what opened it is still held
         m.stay(up.root);
         if (to) m.move(up.root, to, wanted);
         const y = stick(pad.axes[3] ?? 0);
         if (y) scroll(up.root, y * FAST * dt);
+        if (up.s.cross && picture.by) {
+            const x = steerStick(pad.axes[0] ?? 0), z = steerStick(pad.axes[1] ?? 0), k = (pad.buttons[BUTTON.RT]?.value ?? 0) - (pad.buttons[BUTTON.LT]?.value ?? 0);
+            if (x || z) { m.reset(); picture.by.pan(-x * PAN * dt, -z * PAN * dt); }
+            if (k) picture.by.zoom(ZOOM ** (k * dt));
+            if (back) { escape(); return; }
+            // a card has come up for what was under the cross: on its button at once, so A goes there
+            if (a && !m.on(up.root)) { picture.by.tap(); chosen = 6; return; }
+            if (chosen && !--chosen) { const go = up.root.querySelector('.map-go'); if (go) m.begin(up.root, wanted); }
+        }
         if (a) m.press(up.root, wanted);
-        else if (b) { if (!m.leave() && up.s.esc !== false) escape(); }
+        else if (b) { if (m.leave()) return; if (up.s.close) up.root.querySelector<HTMLElement>(up.s.close)?.click(); else if (up.s.esc !== false) escape(); }
         else if (start && up.root.matches('.hud-menu')) escape();
     };
 }
