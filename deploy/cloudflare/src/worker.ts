@@ -73,7 +73,8 @@ import { GRAFFITI_PATH, handleGraffiti } from '../../../packages/protocol/src/gr
 import { d1TagStore, ensureGraffitiSchema, forgetTags } from './graffiti.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
-import { greetingAdmin, GREETING_PATH, handleGreeting } from '../../../packages/protocol/src/greeting.ts';
+import { GREETING_PATH, handleGreeting } from '../../../packages/protocol/src/greeting.ts';
+import { greetingAdmin } from '../../../packages/protocol/src/greetingAdmin.ts';
 import { d1GreetingStore, ensureGreetingSchema } from './greeting.ts';
 import { d1AccountStore, d1AdminStore, d1PlayerStore, d1ReportStore, ensureSchema, forgetOld, newGuestToday } from './players.ts';
 import { handleReport, handleReportList } from '../../../packages/protocol/src/report.ts';

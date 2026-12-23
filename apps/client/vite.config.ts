@@ -40,7 +40,8 @@ import { almhultTileIds, areaKey as areaKeyOf, townKeys, townTileIds as tilesOfT
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { MEMBERS_ONLY_SETTING } from '../../packages/protocol/src/members.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
-import { GREETING, GREETING_PATH, greetingAdmin, handleGreeting, memoryGreetingStore } from '../../packages/protocol/src/greeting.ts';
+import { GREETING, GREETING_PATH, handleGreeting, memoryGreetingStore } from '../../packages/protocol/src/greeting.ts';
+import { greetingAdmin } from '../../packages/protocol/src/greetingAdmin.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';

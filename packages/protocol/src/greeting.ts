@@ -18,8 +18,6 @@
 //   DELETE /api/greeting/<day>/photo   admin: the photo only
 //   DELETE /api/greeting/<day>         admin: the greeting and its photo
 import { jsonReply, sameOrigin } from './api.ts';
-import { staffOf } from './admin.ts';
-import type { AccountStore } from './signin.ts';
 
 export const GREETING_PATH = '/api/greeting';
 
@@ -64,14 +62,9 @@ export interface GreetingStore {
     removePhoto(day: string): Promise<void>;
 }
 
-/** Who may write greetings: an admin's name, or the refusal. */
+/** Who may write greetings: an admin's name, or the refusal (greetingAdmin.ts makes one; kept apart so
+ *  the game, which only reads today's greeting, doesn't load the accounts' code). */
 export type GreetingAdmin = (req: Request, now: number) => Promise<string | Response>;
-/** Admins, signed in with a passkey as for /api/admin (admin.ts `staffOf`). `now` in ms. */
-export const greetingAdmin = (store: Pick<AccountStore, 'session'>): GreetingAdmin => async (req, now) => {
-    const s = await staffOf(req, store, Math.floor(now / 1000));
-    if (s instanceof Response) return s;
-    return s.me.role === 'admin' ? s.me.name : refuse('Hälsningstavlan är bara för admins.', 403);
-};
 
 const sv = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
 /** The date (YYYY-MM-DD) in Sweden at `ms`. */
@@ -102,7 +95,7 @@ export function cleanText(body: unknown): GreetingText | null {
 }
 
 const isJpeg = (b: ArrayBuffer) => { const a = new Uint8Array(b, 0, Math.min(3, b.byteLength)); return a[0] === 0xff && a[1] === 0xd8 && a[2] === 0xff; };
-const refuse = (error: string, status: number, code?: 'sign-in') => jsonReply({ error, ...(code ? { code } : {}) }, status);
+export const refuse = (error: string, status: number, code?: 'sign-in') => jsonReply({ error, ...(code ? { code } : {}) }, status);
 const jpegReply = (b: ArrayBuffer | ReadableStream, cache: string) => new Response(b, { headers: { 'content-type': 'image/jpeg', 'cache-control': cache } });
 
 /** Removes every greeting before today, with its photo. */
