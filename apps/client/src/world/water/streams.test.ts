@@ -31,6 +31,23 @@ describe('a mapped brook', () => {
         expect(under.filter((p) => p.kind === 'sedge' && Math.hypot(p.x - 20, p.z - 25) < 4).length).toBeGreaterThan(0);
     });
 
+    it('bows a reach, shades only wooded water and groups growth along both banks', () => {
+        const g = grid(), under: Growth[] = [];
+        const bend = (x: number, z: number) => z === 25 && x <= 25 || x === 25 && z > 25;
+        const wood = streams(g, 10, bend, height, [], under, () => true)!;
+        const open = streams(g, 10, bend, height)!;
+        expect(wood.water.shade.length).toBe(wood.water.position.length / 3);
+        expect(wood.water.shade.every((v) => Math.abs(v - 1) < .001)).toBe(true);
+        expect(open.water.shade.every((v) => v === 0)).toBe(true);
+        expect(wood.water.position).toEqual(open.water.position);
+        const mid = wood.banks.map(({ bed }) => [(bed[0]![0] + bed[3]![0]) / 2, (bed[0]![1] + bed[3]![1]) / 2] as const);
+        expect(mid.filter(([x, z]) => x > 15 && x < 25 && z < 30).length).toBeGreaterThan(1);
+        for (const kind of ['pebble', 'sedge']) {
+            const own = under.filter((g) => g.kind === kind);
+            expect(own.some((a) => own.some((b) => b !== a && Math.hypot(b.x - a.x, b.z - a.z) < 1))).toBe(true);
+        }
+    });
+
     it('sets the water below the grass and above a walkable bed, with a matching cut through the old ground', () => {
         const g = grid(), under: Growth[] = [];
         const brook = streams(g, 10, wet, height, [], under)!;

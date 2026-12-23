@@ -144,7 +144,13 @@ The collider and height lookup use the same bed. Where an end points
 into a road, bring it up to a concrete pipe in the verge. The pipe is
 scenery. The road stays continuous.
 
+A curve follows the direction at each end of a reach. Shorter sections
+in bends and a little sideways movement between ends break up the grid.
 The banks share the ground map and the lake's wet sand and gravel.
+The water uses four samples of the mapped woodland across each section
+to dim the sky reflection. The lit gravel still shows near the edge.
+Select whole clumps of sedge and stones by position so a busy cell
+doesn't spend its entire planting budget along the first few bends.
 The strips extend into the next map block using the land pixels already
 read for lake levels. Only places where both blocks have mapped water
 connect. The creek ends where a full town tile takes over.
