@@ -44,6 +44,7 @@ const hole: Hole = {
     rides: [dough('boing', 2.86, 3.31, [0.01, 4.23, top]), dough('short', 2.25, 2.86, [0.2, 3.33, 0.61])],
     legV: [4.27, ...turn.map((_, i) => i <= 14 ? 4.96 : i < second ? 4.68 : i < end - 3 ? 3.15 : 0)],
     line: [tee, ...turn, cup],
-    ways: { safe: [{ aim: 0.30, v: 4.42, t: 0 }, { aim: 1.952, v: 4.979, t: 6 }, { aim: -2.065, v: 0.617, t: 12 }], daring: [{ aim: -0.655, v: 3.39, t: 0 }, { aim: -0.111, v: 0.617, t: 6 }], moment: 'boing' },
+    opening: [{ eye: [0, 0.24, 6], at: [0, 3.25, 0.4], s: 2.2 }, { eye: [0.83, 2.55, 4.2], at: [0, 4.36, 0.83], s: 1.7 }],
+    ways: { safe: [{ aim: 0.30, v: 4.42, t: 0 }, { aim: 1.952, v: 4.979, t: 6 }, { aim: -2.065, v: 0.617, t: 12 }], daring: [{ aim: -0.655, v: 3.24, t: 0 }, { aim: -0.111, v: 0.617, t: 6 }], moment: 'boing' },
 };
 export default hole;
