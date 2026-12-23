@@ -16,6 +16,7 @@ import { keepAudioRunning } from '../voice/unlock.ts';
 import { speaking } from '../voice/mesh.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { radio } from '../radio/store.ts';
+import { musicTaken } from '../radio/ownMusic.ts';
 import { music } from '../music/store.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { rng } from '../world/nature/rand.ts';
@@ -115,7 +116,7 @@ export const Ambience = component((ctx) => {
         const step = acc;
         slow += acc; acc = 0;
         const gain = ambienceGain();
-        engine.setMaster(document.hidden ? 0 : gain * hushGain(snowHush(air)) * duck(speaking.size > 0, (!!radio.station && !radio.blocked) || music.playing, voiceHud.speaking));
+        engine.setMaster(document.hidden ? 0 : gain * hushGain(snowHush(air)) * duck(speaking.size > 0, (!!radio.station && !radio.blocked && !musicTaken()) || music.playing, voiceHud.speaking));
         if (!engine.alive) return;
         if (slow > 1) { slow = 0; airOf(environment, air); }
         const x = me.position.x, z = me.position.z;

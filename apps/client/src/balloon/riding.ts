@@ -6,12 +6,12 @@ import { longDate } from '../events/format.ts';
 import { serverNow } from '../net/clock.ts';
 import { clock, renderTime } from '../physics/loop.ts';
 import type { PlayerBody } from '../physics/playerBody.ts';
-import { forecast, overrides } from '../sky/environment.ts';
 import { me } from '../state.ts';
 import { DeckRide, type Deck } from '../vehicles/deck.ts';
 import type { Turn } from '../vehicles/rider.ts';
+import { CallOffs } from '../world/calledOff.ts';
 import { standAt } from '../world/terrain.ts';
-import { badWeather, BEFORE, balloonAt, FIELD, FIRST, flysToday, LAST, newBalloonFrame, nextDay, nextFlight, pretend, way, wayOf, type BalloonFrame } from './flight.ts';
+import { BEFORE, balloonAt, FIELD, FIRST, flysToday, LAST, LIMITS, newBalloonFrame, nextDay, nextFlight, pretend, way, wayOf, type BalloonFrame } from './flight.ts';
 import { atGate, OFF, ON, ROOM, SEATS, SOLID } from './plan.ts';
 
 const asked = new URLSearchParams(globalThis.location?.search ?? '').get('balloon');
@@ -26,17 +26,9 @@ type Balloon = Deck<BalloonFrame>;
 export const balloon: Balloon = { key: KEY, f: newBalloonFrame(), frame: newBalloonFrame(), taken: new Set(), bodies: null };
 const ALL = [balloon], NONE: Balloon[] = [];
 
-/** Flights settled: whether each is called off, and what for. Settled as its window begins, and never changed after. */
-const settled = new Map<number, string>();
+const flights = new CallOffs(LIMITS, BEFORE);
 /** What the flight at `at` (ms) is called off for ('': it flies). */
-export function calledOff(at: number): string {
-    const have = settled.get(at);
-    if (have !== undefined) return have;
-    // (a ?weather of one's own is no weather for the others)
-    const rows = overrides.weather ? [] : forecast()?.timeSeries ?? [], why = badWeather(rows, at);
-    if (rows.length && serverNow() > at - BEFORE * 60_000) { if (settled.size > 60) settled.clear(); settled.set(at, why); }
-    return why;
-}
+export const calledOff = (at: number) => flights.why(at);
 /** Somebody who says they are aboard has seen it take off: then it flies here too. */
 const off = (at: number) => calledOff(at) !== '' && !(at <= serverNow() + BEFORE * 60_000 && at > serverNow() - 1_500_000 && deck.others(KEY) > 0);
 export const isOff = off;

@@ -1,16 +1,19 @@
 // The hot-air balloon: which days it flies, when each flight goes, and where it is at a moment (docs/design/balloon.md).
 // Pure, tested in flight.test.ts on the town's own houses and trees. Nothing is sent: every page reckons it from the clock.
-import { civilOf, fromSwedish, toSwedish, type ForecastRow } from '@elmhood/protocol';
+import { civilOf } from '@elmhood/protocol';
 import type { DeckFrame } from '../vehicles/deck.ts';
 import { paced, placeOn, rounded, sampled, spotAt, type Loop, type P } from '../vehicles/loop.ts';
+import { dayMin, momentOf, weekdayOf, type Limits } from '../world/badWeather.ts';
 
-const DAY = 86_400_000, MIN = 60_000;
+const MIN = 60_000;
 /** Its field, the grass pitch west of the railway: the basket's middle, and the ground there. */
 export const FIELD = { x: -330, z: -412, y: 140.12 };
 /** The first flight and the last (minutes into the Swedish day), and between them. */
 export const FIRST = 600, LAST = 1200, EVERY = 30;
 /** A slot's window begins so long before it goes (min): by then the last one is down, and it is settled whether this one flies. */
 export const BEFORE = 10;
+/** The weather it stays down in. */
+export const LIMITS: Limits = { before: 20, after: 80, wind: 9, wet: 1.5, fog: true };
 /** Filled, or packed, in so long (min); on a flying day that begins so long before the first flight. */
 const FILL = 3;
 const FAST = 3.2, PUSH = 0.06, SIDE = 0.12;
@@ -39,10 +42,10 @@ export const WAY_COUNT = WAYS.length;
 export const pretend = { min: null as number | null };
 
 /** Is that day (days since 1970) one it flies: the first Saturday of its month. */
-export const flyingDay = (days: number) => civilOf(days).d <= 7 && (days + 3) % 7 === 5;
+export const flyingDay = (days: number) => civilOf(days).d <= 7 && weekdayOf(days) === 5;
 /** The Swedish day of a moment, and the minutes into it, as the timetable has them. */
-function local(ms: number) { const t = toSwedish(ms) + (pretend.min ?? 0) * MIN, day = Math.floor(t / DAY); return { day, min: (t - day * DAY) / MIN }; }
-const real = (day: number, min: number) => fromSwedish(day * DAY + min * MIN - (pretend.min ?? 0) * MIN);
+const local = (ms: number) => dayMin(ms + (pretend.min ?? 0) * MIN);
+const real = (day: number, min: number) => momentOf(day, min) - (pretend.min ?? 0) * MIN;
 const span = () => (pretend.min === null ? { first: FIRST, last: LAST } : { first: 0, last: 1440 - EVERY });
 const open = (day: number) => pretend.min !== null || flyingDay(day);
 
@@ -102,18 +105,4 @@ export function balloonAt(ms: number, off: (at: number) => boolean, out: Balloon
     out.slope = 0.012 * calm * Math.sin(t * 0.7);
     out.fire = t < UP ? burst(t + 4, 9, 3.4) : down > 0 ? (down < DOWN - 12 ? burst(down, 21, 2) : 0) : burst(t, 24, 2.6);
     return out;
-}
-
-/** Is it no weather to fly in, by the forecast's hours round `at` (ms)? What for ('' when it is). */
-export function badWeather(rows: readonly ForecastRow[], at: number): '' | 'för blåsigt' | 'för mycket regn' | 'dimma' | 'åska' | 'för mycket snö' {
-    for (const r of rows) {
-        const t = Date.parse(r.time), d = r.data;
-        if (!(t > at - 20 * MIN && t < at + 80 * MIN)) continue;
-        if (d.symbol_code === 11 || d.symbol_code === 21) return 'åska';
-        if (d.wind_speed >= 9) return 'för blåsigt';
-        const wet = d.precipitation_amount_mean ?? 0;
-        if (wet >= 1.5) return (d.precipitation_frozen_part ?? 0) > 50 ? 'för mycket snö' : 'för mycket regn';
-        if (d.symbol_code === 7 || (d.visibility_in_air ?? 20) < 1.5) return 'dimma';
-    }
-    return '';
 }

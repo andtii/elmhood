@@ -56,6 +56,8 @@ export type Walk = {
     bike?: boolean;
     /** sits on this bench (by way of its vertex, until `until`), on its place `seat` (0..2; seatBenches) */
     sit?: Place; seat?: number;
+    /** stands there, off the network by its vertex, facing yaw (the concert's lawn) */
+    stand?: { x: number; z: number; yaw: number };
     /** m as the crow flies, by way of `via` */
     span: number;
     /** about how far from the player now (m): whose route to look up first */
@@ -67,7 +69,7 @@ export type Walk = {
  *  again and each number read is a new object. So make walks here only, and add no field to one afterwards. */
 export const walk = (w: Walk): Walk => ({
     id: w.id, p: w.p, from: w.from, to: w.to, start: w.start, day: w.day, must: w.must, speed: w.speed, hurry: w.hurry, until: w.until, back: w.back,
-    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, span: w.span, near: w.near,
+    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, stand: w.stand, span: w.span, near: w.near,
 });
 
 const away = (net: Net, a: number, b: number) => Math.sqrt((net.x[a] - net.x[b]) ** 2 + (net.z[a] - net.z[b]) ** 2);
@@ -249,8 +251,9 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
     };
 }
 
-/** The guests of something that is on at vertex `v` from `start` to `end`: from home, to stand about there, and home again. `key`: what it is. */
-export function guests(net: Net, person: (id: number) => Person | null, key: string, v: number, start: number, end: number, people = POPULATION): Walk[] {
+/** The guests of something that is on at vertex `v` from `start` to `end`: from home, to stand about there, and home again. `key`: what it is; `spots`: where
+ *  each stands, off the network by `v` (else in a row on the way there). */
+export function guests(net: Net, person: (id: number) => Person | null, key: string, v: number, start: number, end: number, people = POPULATION, spots?: readonly NonNullable<Walk['stand']>[]): Walk[] {
     const homes = net.places.filter((p) => p.k === 'home' && away(net, p.v, v) < 900), out: Walk[] = [];
     if (!homes.length) return out;
     const r = rng(hashString(`event:${key}`)), n = 7 + Math.floor(r() * 6);
@@ -261,7 +264,7 @@ export function guests(net: Net, person: (id: number) => Person | null, key: str
         const span = away(net, home.v, v);
         out.push(walk({
             id: `e${key}.${i}`, p: { ...p, home, lane: r() * 1.1 - 0.5 }, from: home.v, to: home.v, via: [v], day: 0, must: true, speed: p.speed, hurry: 1,
-            start: come - ((span * 1.4) / p.speed) * 1000, until: leave, back: 0.8 + i * 0.7, span: span * 2, near: 0,
+            start: come - ((span * 1.4) / p.speed) * 1000, until: leave, back: spots ? 0 : 0.8 + i * 0.7, stand: spots?.[i % spots.length], span: span * 2, near: 0,
         }));
     }
     return out;

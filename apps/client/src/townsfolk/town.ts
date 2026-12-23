@@ -4,7 +4,7 @@ import { dayOf } from './clock.ts';
 import { Router, type Net } from '@elmhood/walk';
 import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
 import { mountAt, ridePath, type Mount } from '@elmhood/walk';
-import { layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
+import { detour, layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
 import { facing, look, type Pause } from './gather.ts';
 import { hurry, sitsOut, staysIn } from './mood.ts';
 import type { Weather } from '../sky/weather.ts';
@@ -139,9 +139,9 @@ export class Town {
     }
 
     /** What is on in town: people gather at vertex `v` from `start` to `end`. */
-    gather(on: { key: string; v: number; door: number; start: number; end: number }[]) {
+    gather(on: { key: string; v: number; door: number; start: number; end: number; spots?: readonly NonNullable<Walk['stand']>[] }[]) {
         for (const key of this.guests.keys()) if (!on.some((e) => e.key === key)) this.guests.delete(key);
-        for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end, this.population));
+        for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end, this.population, e.spots));
     }
 
     /** A little of the work: plans the day, or looks up the next person's route. False when there is
@@ -181,15 +181,17 @@ export class Town {
         this.looking = null;
         const route = this.found;
         if (!leg || route.length < 2) { this.over.add(w.id); return true; }
-        const path = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, w.p.lane);
+        const laid = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, w.p.lane);
+        // off to a place of their own by the way (the concert's lawn), and back
+        const path = laid && w.stand && this.turn > 0 ? detour(laid, this.turn, w.stand.x, w.stand.z) : laid;
         if (!path) { this.over.add(w.id); return true; }
         let pause = w.bike || w.along === 'child' ? null : look(w.id, path);
         if (w.until && this.turn > 0) {
-            const s = Math.max(1, path.cum[this.turn] - (w.back ?? 0)), o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
+            const s = w.stand ? path.cum[this.turn + 1] : Math.max(1, path.cum[this.turn] - (w.back ?? 0)), o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
             pathAt(path, s, o);
             const v = w.via![0];
             // on a bench: facing the way it faces (seats/benches.ts); else the place they came for
-            const yaw = w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
+            const yaw = w.stand ? w.stand.yaw : w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
             pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
         const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN, tracks: tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), slow: slowness(w.id), shut: 0, s: NaN };
