@@ -157,16 +157,16 @@ function entrancesOf(b: GenBuilding, f: WallFacade, walls: readonly Edge[]): Ent
   return at.map((a) => ({ e, a, hw: 1.2, sill: 0.02, top: 2.55, main: a === main, seen: false, roof: a >= 1.6 && a <= e.L - 1.6 }));
 }
 
-/** The doors of a block of flats that one can get out of: where each is and the way out of it, its sill (`y`) and how high its roof is over the floor. */
-export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number; y: number; roof?: number }[] {
+/** The doors of a block of flats that one can get out of: where each is and the way out of it, its sill (`y`), its size and how high its roof is over the floor. */
+export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number; y: number; w: number; h: number; roof?: number }[] {
   const { free } = aroundOf(b, site);
-  return entrancesOf(b, f, wallsOf(new MeshBuilder(), b)).filter((d) => free(d.e, d.a, 1.4) && (d.main || d.seen || d.roof)).map(({ e, a, sill, top, roof, seen }) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], y: sill, ...(roof || !seen ? { roof: top } : {}) }; });
+  return entrancesOf(b, f, wallsOf(new MeshBuilder(), b)).filter((d) => free(d.e, d.a, 1.4) && (d.main || d.seen || d.roof)).map(({ e, a, hw, sill, top, roof, seen }) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], y: sill, w: seen ? 2 * hw - 0.3 : 1.6, h: (seen ? top - 0.05 : 2.35) - sill, ...(roof || !seen ? { roof: top } : {}) }; });
 }
 
 /** How one walks out of stairwell door `d`, the ground before it `rise` over the floor: over its landing and down its steps, as `outOfDoor` has a home's. */
 export function outOfStairs(d: { x: number; z: number; nx: number; nz: number; y: number }, rise: number): { x: number; z: number; y: number | null }[] {
   const at = (o: number, y: number | null) => ({ x: d.x + d.nx * o, z: d.z + d.nz * o, y }), up = d.y - rise;
-  return up < 0.17 ? [at(0.35, null)] : [at(0.35, d.y), at(0.8, d.y), at(1 + Math.ceil(up / 0.18) * 0.3, null)];
+  return up < 0.17 ? [at(0.35, null)] : [at(0.35, d.y), at(0.8, d.y), at(0.8 + (Math.ceil(up / 0.18 - 1e-6)) * 0.3, null)];
 }
 
 type Around = ReturnType<typeof aroundOf>;

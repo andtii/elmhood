@@ -1,7 +1,7 @@
 // The heavy part of making a tile (its ground, its gardens' plan, its buildings): numbers in,
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
-import { MeshBuilder, OPEN_KINDS, addBuilding, cellarGate, doorLamps, homesIn, openPicture, openingsFit, type GenTile, type OpenKind, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, OPEN_KINDS, addBuilding, cellarGate, doorLamps, homeDoors, homesIn, packDoors, openPicture, openingsFit, type GenTile, type HomeDoor, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import { digOut, drawWalls } from './ground/cellarDrive.ts';
@@ -85,6 +85,8 @@ export type TileWork = {
     buildings: Packed | null;
     /** the lamps by the made-up buildings' doors that are on: x, y, z of each */
     doorLamps: Float32Array;
+    /** its homes' front doors (town-kit's home-doors.ts, packed) */
+    homeDoors: Float32Array;
     colliders: Trimesh[];
     /** how many of `colliders`, from the first, are the ground one stands on: the terrain and the street surfaces and structures (ground/topAt.ts) */
     groundPieces: number;
@@ -146,7 +148,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, d
     const colliders: Trimesh[] = [cutTerrainCollider(dug.of[0]!, dug.idx, cuts), ...ground.colliders];
 
     // Generated buildings, merged into one mesh
-    const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder(), lit: number[] = [];
+    const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder(), lit: number[] = [], fronts: HomeDoor[] = [];
     for (const b of t.buildings) {
         if (skip.has(b.id)) { addBuilding(block, b); continue; }
         const foot = feet.get(b.id), opts = { ...site.door(b), ...(foot !== undefined && { sink: (b.ground ?? b.base) - foot + 0.3 }) };
@@ -154,6 +156,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, d
         addBuilding(mb, b, { ...opts, details: { solid, site: opts, bare: shopAt } });
         addBuilding(solid, b, { ...opts, against: undefined }); // what you bump into: the house itself, and its porch (its walls whole)
         for (const at of doorLamps(mb, b, opts, opts)) if (!shopAt(at[0], at[2])) lit.push(...at);
+        for (const d of homeDoors(b, opts, opts)) if (!shopAt(d.x, d.z)) fronts.push(d);
     }
     for (const q of gardens) if (q.id && q.down) drawWalls([mb, solid], q.down, (x, z) => sampleGrid(lawn, x, z));
     // what stands in the works' yards, in the buildings' mesh
@@ -172,7 +175,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, d
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
         ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
-        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), shops), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
+        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), shops), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), homeDoors: packDoors(fronts), buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: [...under, ...over], groundPieces: under.length,
         mass: block.triangles ? block.trimesh() : null,

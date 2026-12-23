@@ -2,7 +2,7 @@
 import { tileLoose } from '../physics/props/outOfTheWay.ts';
 import { topProps } from './ground/tops.ts';
 import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
-import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
+import { createBuildingMaterial, unpackDoors, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
 import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
@@ -20,6 +20,7 @@ import type { Gap } from './nature/gaps.ts';
 import { tileBins } from '../places/routine.ts';
 import { tileGrounds } from '../playing/tileGrounds.ts';
 import { tileYards } from '../townsfolk/tileYards.ts';
+import { tileDoors } from '../townsfolk/homeDoors.ts';
 import { tileCats } from '../wildlife/tileCats.ts';
 import { openings } from './gardens/ways.ts';
 import { garageCars } from '../parking/parked.ts';
@@ -91,6 +92,9 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     t.props = withoutYards(t.props);
     topProps(t, work.tops);
     t.props = withYards(t.props, work.yards);
+    const fronts = unpackDoors(work.homeDoors);
+    tileDoors.set(t.id, fronts);
+    disposables.push({ dispose: () => { if (tileDoors.get(t.id) === fronts) tileDoors.delete(t.id); } });
     // the light of the lamps by its houses' doors
     const doors = lampsAt(work.doorLamps), lampKey = `doors ${t.id}`;
     addLamps(lampKey, doors);

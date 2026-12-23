@@ -1,0 +1,11 @@
+{
+  "title": "Dörrarna öppnas",
+  "text": "När någon går ut eller kommer hem svänger ytterdörren upp. På kvällen lyser det i hallen.",
+  "date": "2026-12-23",
+  "at": {
+    "x": -466,
+    "z": -548,
+    "yaw": 1.9
+  },
+  "kind": "life"
+}
