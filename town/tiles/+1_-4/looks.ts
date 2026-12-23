@@ -220,7 +220,7 @@ export const looks: HouseLooks = {
     openings: {
       front: [{ at: 2.6, w: 1.4, h: 1.2, y: 2, panes: 2 }, { at: 7.8, w: 1.4, h: 1.2, y: 2, panes: 2 }],
       front2: [{ at: 2.1, w: 2.2, h: 0.95, y: 1.8, panes: 3 }],
-      right: [{ at: 2, w: 1.3, h: 1.3, y: 1.8, panes: 2 }, { at: 4.8, w: 1, h: 2.1, y: 1, kind: 'door', colour: '#3f2d22', main: true }, { at: 2.8, w: 1.1, h: 1.2, y: 4.4, panes: 2 }, { at: 4.6, w: 0.8, h: 1.8, y: 4 }],
+      right: [{ at: 2, w: 1.3, h: 1.3, y: 1.8, panes: 2 }, { at: 4.4, w: 1, h: 2.1, y: 1, kind: 'door', colour: '#3f2d22', main: true }, { at: 2.8, w: 1.1, h: 1.2, y: 4.4, panes: 2 }, { at: 4.6, w: 0.8, h: 1.8, y: 4 }],
     },
     garden: { street: [{ hedge: 1.8, m: 21.2 }, { drive: 'gravel', m: 5.8 }], plants: [[-3, -1, 'thuja', 7.5], [-4, -1, 'thuja', 7]] } },
   w1409347792: { ...GARAGE, walls: 'brick', wall: '#e4e3dc', trim: '#8d9091', roof: '#3a3b3d', roofShape: 'flat', front: 125, openings: { front: [{ at: -1.8, w: 2.8, h: 2.1, kind: 'garage', colour: '#3f2d22' }] } },

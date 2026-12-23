@@ -193,6 +193,7 @@ The west side's southern eight, as north of here (tile +1_-3): houses with rooms
 - `w1409347775`'s garage: that it is the building the map has there, and that its dark opening is a gate.
 - How wide `w1409231334`'s opening is; a dark gate stands for it.
 - `w1409239437`'s and `w1409527509`'s garage doors' places in their walls.
+- `w1409527509`'s door stands 0.4 m nearer the street than judged by eye: the garage is 0.5 m from that wall, and its steps need the room.
 - That a paved walk leads from each drive to the steps where the picture shows only that one goes that way.
 - How far each stretch of a garden's edge runs, and the sizes of trees and shrubs.
 
