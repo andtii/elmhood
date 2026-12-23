@@ -9,7 +9,7 @@ import { DOG_LEG, dogLeg, dogParts } from '../wildlife/dogModel.ts';
 import { CAT_LEG, catLeg, catParts } from '../wildlife/catModel.ts';
 import { CALF_TINT, MOOSE_RIG, mooseBody, mooseHead, mooseLeg } from '../wildlife/mooseModel.ts';
 import { coarse } from '../wildlife/coarse.ts';
-import { legSwing } from '../wildlife/gait.ts';
+import { leap, rock, stepAt, type Step } from '../wildlife/gait.ts';
 
 export type Pet = Exclude<PetKind, 'none'>;
 type V3 = readonly [number, number, number];
@@ -74,18 +74,20 @@ export type Doing = { v: number; gait: number; sit: number; glad: number; no: bo
 export type Parts = { body: Matrix4; head: Matrix4; tail: Matrix4; legs: [Matrix4, Matrix4, Matrix4, Matrix4] };
 export const newParts = (): Parts => ({ body: new Matrix4(), head: new Matrix4(), tail: new Matrix4(), legs: [new Matrix4(), new Matrix4(), new Matrix4(), new Matrix4()] });
 
-const e = new Euler(0, 0, 0, 'YXZ'), q = new Quaternion(), at = new Vector3(), one = new Vector3(1, 1, 1), part = new Matrix4();
+const e = new Euler(0, 0, 0, 'YXZ'), q = new Quaternion(), at = new Vector3(), one = new Vector3(1, 1, 1), part = new Matrix4(), leg: Step = { turn: 0, up: 0 };
 
 /** Puts the parts of a `m` standing at `base` (its feet, its heading and its size) where they are at `t` seconds. */
 export function posePet(m: PetModel, d: Doing, base: Matrix4, t: number, out: Parts) {
     const { x, y, z } = m.at, k = m.size;
     const bounding = d.v > m.bounds, ph = (d.gait / (bounding ? m.run : m.walk)) * Math.PI * 2;
-    const amp = Math.min(1, d.v / 1.2) * (bounding ? 0.9 : 0.55);
+    const phase = ph / (Math.PI * 2), much = Math.min(1, d.v / 0.2) * (1 - d.sit), stride = (bounding ? m.run : m.walk) / k;
+    // (a small one trots as soon as it is in a hurry)
+    const gait = bounding ? 'bound' : d.v > m.walk * 2.2 ? 'trot' : 'walk';
     const hops = d.glad >= 0 && !d.no ? Math.abs(Math.sin(d.glad * 8)) : 0;
-    const bob = (bounding ? 0.07 * Math.max(0, Math.sin(ph)) : 0.012 * Math.abs(Math.sin(ph)) * Math.min(1, d.v)) / k + (hops * 0.16) / k;
+    const bob = (bounding ? 0.1 * leap(phase) : 0.012 * Math.abs(Math.sin(ph)) * Math.min(1, d.v)) / k + (hops * 0.16) / k;
     // sitting: the haunches down on the ground, the fore legs straight; lying: all of it down
     const drop = y * (m.lies ? 0.83 : 0.62) * d.sit;
-    const up = (m.lies ? 0 : Math.asin(Math.min(0.9, drop / (2 * z)))) + (bounding ? 0.12 * Math.sin(ph + 0.6) : 0) + hops * 0.18;
+    const up = (m.lies ? 0 : Math.asin(Math.min(0.9, drop / (2 * z)))) + (bounding ? 0.12 * rock(phase) : 0) + hops * 0.18;
     // turned round its hind legs' hips
     e.set(up, 0, 0);
     part.compose(at.set(0, y - drop + bob, z), q.setFromEuler(e), one);
@@ -102,7 +104,8 @@ export function posePet(m: PetModel, d: Doing, base: Matrix4, t: number, out: Pa
     }
     for (let i = 0; i < 4; i++) {
         const fore = i < 2, down = m.lies ? 1.43 * d.sit : fore ? -up : 1.32 * d.sit - up;
-        part.makeRotationX(legSwing(i, ph, amp, bounding) + down).setPosition(i % 2 ? x : -x, y, fore ? -z : z);
+        stepAt(gait, i, phase, y, stride, much, leg);
+        part.makeRotationX(leg.turn + down).setPosition(i % 2 ? x : -x, y + leg.up, fore ? -z : z);
         out.legs[i]!.multiplyMatrices(out.body, part);
     }
 }

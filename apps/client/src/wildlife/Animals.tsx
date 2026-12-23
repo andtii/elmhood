@@ -19,7 +19,7 @@ import { carsAt } from '../traffic/passing.ts';
 import { TOUCH } from '../device.ts';
 import { coarse } from './coarse.ts';
 import { Pool, WHITE } from './pool.ts';
-import { legSwing } from './gait.ts';
+import { leap, rock, stepAt, type Step } from './gait.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { endOffer, offer, offerTick, pickFor, step as stepTo, type Giver } from './tame.ts';
 import { remotes } from '../net/net.ts';
@@ -52,7 +52,6 @@ export type Species = {
     stride: { walk: number; run: number; runAbove: number };
     /** running gait: bound (fore pair, hind pair, like a deer) or a fast trot (diagonal pairs) */
     bound: boolean;
-    legSwing: { walk: number; run: number };
     head: {
         watch: number;     // head pitch while watching the player
         down: number;      // head pitch with the head right down (grazing, rooting)
@@ -84,7 +83,7 @@ type Local = {
     fx: number; fz: number;         // flight offset from the shared pose
     flee: number; dirX: number; dirZ: number; rest: number;
     x: number; z: number; y: number; yaw: number; speed: number;
-    gait: number; head: number;
+    gait: number; run: number; head: number;
     watching: boolean;
 };
 
@@ -93,6 +92,7 @@ type Kept = { h: Herd; keys: string[]; backs: string[] };
 const kept = (h: Herd): Kept => ({ h, keys: h.members.map((_, i) => `${h.id}/${i}`), backs: h.members.map((_, i) => `${h.id}/${i}b`) });
 
 const tmp = new Matrix4();
+const leg: Step = { turn: 0, up: 0 };
 
 export function animalLayer(S: Species) {
     return component((ctx) => {
@@ -170,7 +170,7 @@ export function animalLayer(S: Species) {
                     let L = locals.get(key);
                     const fresh = !L;
                     if (!L) {
-                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), head: 0, watching: false };
+                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), run: 0, head: 0, watching: false };
                         locals.set(key, L);
                     }
                     // reacting to the local player
@@ -235,12 +235,12 @@ export function animalLayer(S: Species) {
                     // gait: walk (diagonal pairs), then bound (fore pair, hind pair) or a fast trot;
                     // small legs take more strides for the same speed
                     const running = L.speed > S.stride.runAbove;
-                    const bounding = running && S.bound;
                     L.gait += dt * L.speed / ((running ? S.stride.run : S.stride.walk) * k);
                     const ph = L.gait * Math.PI * 2;
-                    const amp = running ? S.legSwing.run : Math.min(L.speed / (S.stride.walk * k), 1) * S.legSwing.walk;
-                    const bob = (bounding ? 0.12 * Math.max(0, Math.sin(ph)) : (running ? 0.03 : 0.012) * Math.abs(Math.sin(ph * 2)) * (amp > 0.05 ? 1 : 0)) * k;
-                    const pitch = (bounding ? 0.12 * Math.sin(ph + 0.6) : 0) - L.head * 0.08;
+                    L.run += ((running ? 1 : 0) - L.run) * Math.min(1, dt * 7);
+                    const much = Math.min(1, L.speed / 0.2), walks = much * (1 - L.run);
+                    const dip = ((S.bound ? 0 : 0.03 * Math.abs(Math.sin(ph))) * L.run + 0.01 * Math.sin(ph * 2) * walks) * k, bob = dip + (S.bound ? 0.14 * leap(L.gait) * L.run * k : 0);
+                    const rocks = S.bound ? 0.13 * rock(L.gait) * L.run : 0, pitch = rocks - L.head * 0.08;
                     // slope: pitch along the ground
                     const fy = heightAt(x - Math.sin(L.yaw) * 0.5, z - Math.cos(L.yaw) * 0.5) ?? ground;
                     const by = heightAt(x + Math.sin(L.yaw) * 0.5, z + Math.cos(L.yaw) * 0.5) ?? ground;
@@ -253,13 +253,14 @@ export function animalLayer(S: Species) {
 
                     const c = mem.young ? tint : WHITE;
                     const s = S.size * k;
-                    e.set(slope + pitch, L.yaw, 0);
+                    // (walking, the weight goes over the legs of one side and then the other's)
+                    e.set(slope + pitch, L.yaw, 0.018 * Math.sin(ph) * walks);
                     q.setFromEuler(e);
                     m.compose(p.set(x, ground + bob - L.head * S.head.dip * k, z), q, scale.set(s, s, s));
                     bodies.push(m, c);
                     // head: up and alert, or down to the ground (a boar's snout works side to side)
                     const eats = fed || (called && offer.eating);
-                    const headPitch = eats ? (mem.young ? 0.42 : -0.32) + 0.05 * Math.sin(t * 9) : watching ? S.head.watch : S.head.down * L.head + (running ? 0.25 : 0);
+                    const headPitch = eats ? (mem.young ? 0.42 : -0.32) + 0.05 * Math.sin(t * 9) : watching ? S.head.watch : S.head.down * L.head + 0.25 * L.run + 0.045 * Math.sin(ph * 2 + 1) * walks;
                     const sway = S.head.sway * L.head * Math.sin(t * 2.3 + mem.phase);
                     e.set(headPitch, sway, 0);
                     part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y, S.rig.neck.z);
@@ -267,9 +268,15 @@ export function animalLayer(S: Species) {
                     if (gearPool && mem.male) gearPool.push(tmp, c);
                     for (let li = 0; li < S.rig.legs.length; li++) {
                         const at = S.rig.legs[li];
-                        let swing = legSwing(li, ph, amp, bounding);
+                        const len = at[1], long = 1 / S.size;
+                        let swing = 0, lift = 0;
+                        if (L.run < 0.99) { stepAt('walk', li, L.gait, len, S.stride.walk * long, much, leg); swing = leg.turn * (1 - L.run); lift = leg.up * (1 - L.run); }
+                        if (L.run > 0.01) { stepAt(S.bound ? 'bound' : 'trot', li, L.gait, len, S.stride.run * long, much, leg); swing += leg.turn * L.run; lift += leg.up * L.run; }
+                        // (the hooves go by the ground, not by how the body rocks over them)
+                        swing -= rocks;
+                        lift += at[2] * rocks - dip / s;
                         if (!running && L.head > 0.5 && li < 2) swing += (li === 0 ? 0.12 : -0.05) * L.head; // splayed to reach the ground
-                        part.makeRotationX(swing).setPosition(at[0], at[1], at[2]);
+                        part.makeRotationX(swing).setPosition(at[0], at[1] + lift, at[2]);
                         legs.push(tmp.multiplyMatrices(m, part), c);
                     }
                 }

@@ -21,6 +21,5 @@ export const Deer = animalLayer({
     returnSpeed: 1.2,
     stride: { walk: 1.1, run: 2.6, runAbove: 2.5 },
     bound: true,
-    legSwing: { walk: 0.38, run: 0.75 },
     head: { watch: 0.15, down: -1.95, sway: 0, dip: 0.04 },
 });
