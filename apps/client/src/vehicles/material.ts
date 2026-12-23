@@ -3,7 +3,7 @@
 // says of itself (fleet.ts): no draw call, matrix or light of their own for any of it.
 import { CanvasTexture, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from './coat.ts';
-import { DIRT, DROPS, LEFT_ON_ROOF, SWING, WIPED } from './wear.ts';
+import { DIRT, DROPS, LEFT_ON_ROOF, SNOW_ON, SWING, WIPED } from './wear.ts';
 import { GLASS, HEAD, LEFT_LAMP, INSIDE, MIRRORS, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
 /** Lamps that are on (the sum). */
@@ -154,7 +154,7 @@ float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 
 const COLOUR = /* glsl */ `
 vSurf = vec4( aSurf.x, aSurf.yz / 255.0, mod( iCar.z, 32.0 ) > 15.5 ? iCar.z > 63.5 ? 2.0 : 1.0 : 0.0 );
 vHollow = mod( iCar.z, 64.0 ) > 31.5 ? 1.0 : 0.0;
-vSnow = aPart.w > 0.5 ? 0.0 : iCar.w;
+vSnow = aPart.w > 0.5 && aPart.w < 5.5 ? 0.0 : iCar.w;   // (the wipers have some, or they lie on top of it)
 vGlow = vec3( 0.0 );
 vSeed = iBody.w;
 vSheet = aPart.xy;
@@ -194,6 +194,7 @@ if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vS
 #include <color_fragment>
 #ifdef WORLD_SHADING
 wxSnow = vSnow;
+if ( vSnow > 0.0 && uGround.x > 0.0 && vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) wxSnow *= slid( vSpot, vPane.y + 0.12 );
 #endif
 float lampLit = 1.0, dirt = 0.0;
 #ifdef COAT
@@ -231,6 +232,8 @@ ${DROPS('vSpot', '( vFoot > 0.0 && vSurf.w > 0.5 ? wipedAt( vSpot, length( dn.xz
 float lies = 0.0;
 #ifdef WORLD_SHADING
 lies = wxLies;
+// (snow isn't as smooth as what it lies on)
+if ( vSnow > 0.0 && lies > 0.05 && vViewPosition.z < 25.0 ) normal = normalize( normal + vec3( lumps( vSpot ) * 0.2 * lies * smoothstep( 25.0, 12.0, vViewPosition.z ), 0.0 ) );
 if ( vSurf.w > 0.5 && vSurf.x < ${PAINT}.5 && uGround.x >= 0.3 ) {
     float left = leftOnRoof( inverseTransformDirection( normal, viewMatrix ).y );
     lies = max( lies, left );
@@ -310,7 +313,7 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
     s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${COAT}${FRAG}`)
         // (after the fog's: there the world's weather is declared)
-        .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${DIRT}${WIPED}${LEFT_ON_ROOF}`)
+        .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${DIRT}${WIPED}${LEFT_ON_ROOF}${SNOW_ON}`)
         .replace('#include <color_fragment>', COLOUR_OF)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( vSurf.y, 0.95, dirt );')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
@@ -319,4 +322,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-14';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-15';
