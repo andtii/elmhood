@@ -40,8 +40,9 @@ export type Look = {
     colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
     /** a deck by its id that has colours of its own; `sand`: of its `sand` zones, where they are something else that is slow (a crash mat, flour) */
     decks?: Record<string, { felt?: string; sand?: string; wall?: string; top?: string }>;
-    /** by the ride's id; a gutter in the accent's colour when left out */
-    rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
+    /** by the ride's id; a gutter in the accent's colour when left out. `only`: which of its ways are drawn, by their numbers (left out: all), when several lie in one
+     *  pipe a few centimetres apart: the ball must be seen inside what is drawn on every one of them */
+    rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean; only?: readonly number[] }>;
     slow?: Slow[];
     cuts?: Cut[];
     build(k: Kit): void;
@@ -297,7 +298,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         const s = l.rides?.[r.id] ?? { as: 'gutter' as Track }, colour = s.colour ?? l.colours.accent, colour2 = s.colour2 ?? l.colours.top;
         if (s.as === 'none') return;
         const bowl = (n: number) => Array.from({ length: n }, (_, i): P2 => { const a = Math.PI + (i / (n - 1)) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024]; }), half = (n: number) => sheet(bowl(n), 0.008);
-        ways.map((w) => (r.carry && r.until ? rest(w, r.until) : w)).forEach((w) => {
+        ways.filter((_, i) => !s.only || s.only.includes(i)).map((w) => (r.carry && r.until ? rest(w, r.until) : w)).forEach((w) => {
             const add = (g: T.BufferGeometry, c: string) => still.parts.push(painted(g, c));
             if (s.as === 'pipe') {
                 panes.parts.push(painted(swept(w, circle(0.064, 12), 0.06, true), clearGlass));
