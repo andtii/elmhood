@@ -1,45 +1,52 @@
-# Virestads kyrka (OSM w376894943)
+# Virestads kyrka and its churchyard (OSM w376894943)
 
 ## References
 
-- OpenStreetMap: the church's ring (w376894943, `building=church`, `amenity=place_of_worship`): the nave
-  (37.4 × 19.1 m), the tower at its west end (6.9 × 8.85 m) and the sacristy at its east end (6.7 × 8.85 m).
-  Nothing about heights.
-- Swedish Wikipedia, https://sv.wikipedia.org/wiki/Virestads_kyrka (the text only): a stone church built
-  1799-1800 in the neoclassical style, with parts of the medieval church in it; a nave ending in a straight
-  chancel wall with the sacristy behind it in the east; the tower in the west, with a cap (tornhuv) with a
-  balustrade and a small lantern, and the tower clock of 1810 in the cap; the main door through the tower's
-  ground floor; the sacristy's own door on the south; the roof of copper sheet.
-- White render: the owner's word.
-- Not yet looked at in Street View or any photo.
+- OpenStreetMap: the church's ring: the nave (37.4 × 19.1 m), the tower at its west end, the sacristy at its east end.
+- Laserdata skog © Lantmäteriet, processed, CC BY 4.0 (flown 2022 and 2026, looked at 2026-12-23): every height of the
+  church, the roofs' shapes, the tower's place and width, the large trees' places, heights and crowns. The points
+  themselves are not here.
+- Photos on Wikimedia Commons, looked at only: "Virestads kyrka ext1.jpg" (from the south-east, outside the wall), "ext2.jpg"
+  (from under the southern trees) and "ext3.jpg" (the tower from the west), all summer pictures.
+- Google Street View from the roads west and north of the churchyard (May 2026), looked at 2026-12-23 and written down in
+  words only.
+- Swedish Wikipedia, https://sv.wikipedia.org/wiki/Virestads_kyrka (the text only): built 1799-1800, the hood with a
+  balustrade and a lantern, the clock of 1810, the main door through the tower.
 
-## Modelled
+## Measured (metres above the sea, `church.ts`)
 
-- **Walls:** white render on a grey stone plinth, the building's generated base; the plinth goes down to the
-  ground, which falls about 2 m to the north and west.
-- **Nave:** five tall round-arched windows with small panes on each long side; a round window high up in the
-  chancel wall, over the sacristy's roof; a copper gable roof.
-- **Sacristy:** a door in the middle of its south wall, two stone steps up from the ground in front of it, a
-  round-arched window to the east, a hipped copper roof.
-- **Tower:** the main door (two leaves under a half-round fanlight) in the west face, one stone step over the
-  ground in front of it (the ground there is some 2.5 m below the base, so the door does not stand on the
-  plinth); a round-arched window over it and on the north and south faces; a louvred round-arched opening near
-  the top on each face; a cornice.
-- **Tower top:** a balustrade round the edge; inside it a drum with the clock on each face; a copper hood bending
-  in to a small white lantern with an opening on each face; its copper roof, a gilded ball and a cross.
-- **Collider:** the nave and the sacristy to half their roofs, the tower to the top of its hood.
+- Nave: the roof 158.9 at the walls' line, the ridge 165.05, hipped to the east over 8 m, a gable to the west.
+- Sacristy: 155.4 and 158.4, hipped to the east.
+- Tower: 8.3 m square; its eaves 171.6, the hood from ±5.25 m bending in to a platform ±2 m at 175.25, the balustrade to
+  176.1, the lantern's roof 177.6 to 179.1, the top of the cross 180.7.
+- The laser's church lies 1 to 3 m beside OSM's; OSM's place is kept, and the tower stands where the plan's does.
+- The trees: 17 in rows on the west, south and north-east sides, and ten small ones, 4.3 m high, along the northern wall.
+
+## Seen in the photos
+
+- White render on a low grey plinth; the nave's roof of green-grey copper, the tower's hood darker and browner.
+- Five windows under low arches on the south side, the middle one short, over a brown door; dark sills; dark downpipes;
+  a small high window each side of the tower in the west gable; the sacristy's narrow door and small window on the south.
+- Tower: a dark band where its storeys meet; slatted openings under low arches; the main door in a deep round niche with a
+  frame of blocks, a black tablet over it (its words are left out); black clocks with gilded hands standing on the hood.
+- The lantern: eight-sided, glazed between dark posts; a gilded ball and cross.
+- Churchyard south of the church: single rows of headstones from north to south, gravel paths across it, to the south door
+  and to the sacristy, low clipped hedges along the church, a taller one in the south; a dry stone wall in the east with
+  lamps outside it, a glass ball on a grey post each; asphalt round the tower, paving stones from the west up to it.
+
+- From the roads: a dry wall of grey fieldstone, 1 to 1.2 m high, straight along both; the gate opposite the tower with
+  two square rough posts and black iron leaves, a wooden bench on each side of it outside the wall; the row of large trees just
+  inside the western wall, heavily pollarded lindens along the northern one; north of the church rows of headstones
+  along low clipped hedges that run towards it.
 
 ## Guessed
 
-- **Every height** (above the base): nave wall 8 m, roof rise 6 m; sacristy wall 4.4 m, roof rise 2.6 m;
-  tower body 18 m, the drum 2.4 m over it, the hood 3.6 m, the lantern 2.2 m, the cross to about 31 m.
-- **Colours:** the copper's green patina, the plinth's grey, the doors' brown, the gilding.
-- **Openings:** how many windows, their size and shape, the doors' size, where the louvres and clocks are.
-- The cap's shape (a four-sided hood bending in, in steps), and that the clock is on the drum.
-- To be corrected from Street View or photos.
-
-## Not in the data
-
-- The church's door in `town/areas/virestad/places.gen.json` was on the sacristy's east wall (the wall nearest a
-  street): neither drawn door stood within a step of the ground, so `pnpm build-places` (core) passed them by.
-  Both do now; rebuilding Virestad's places takes the church's door from here.
+- The north side: as the south one, without the door. How many rows and hedges there are north of the church, and where.
+- Where exactly the rows, paths, hedges and the east wall lie: worked out from the photos' places and angles, some two metres off
+  at most by the church, more at the far ends. Which stones stand in a row, their shapes and plants: made up, and no
+  name or word is on any of them.
+- The kinds of the trees (linden in the west and north-east, maple in the south: leaves in the photos).
+- Where the western and northern walls run: just outside the trees along them, clear of the streets. How they end in the south
+  and the east was not seen: left out there until it is known, as are other gates.
+- Not made: the black lanterns by the tower, the pots on the gate's posts, a sign and an upright slab by the gate.
+- The shed south-east of the church (lm126131_-81180): white with a dark roof, as the corner of it in a photo.
