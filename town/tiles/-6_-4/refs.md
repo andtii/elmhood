@@ -42,7 +42,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 
 # Fjällgatan
 
-The houses …504 to …513, …516 to …528, …530 and their garages have a line each. …532 at the east end isn't done, nor are …514 and …515 (tile -7_-4) and …529 and …531 (-5_-4).
+The houses …504 to …513, …516 to …528, …530, …532 and their garages have a line each. …514 and …515 are in tile -7_-4, …529 and …531 in -5_-4.
 
 ## Sources
 
@@ -67,6 +67,8 @@ The houses …504 to …513, …516 to …528, …530 and their garages have a l
 - **On the slope**, each long side to the street, the garage underneath at the right, light brick below and boards from the sills up:
   **527** brown-black with a glazed veranda at the left and a drive of grid pavers; **528** pale grey behind field stones, a carport at the
   right; **530** grey, a gabled porch over the door, boulders and conifers.
+- **The east end**, west of its turning place: **532** pale yellow boards over white brick, the garage in the cellar at the right and a carport beside it, a wooden door up
+  some ten steps, solar panels over nearly the whole slope; a grey block wall with a hedge behind.
 - The south side has a kerb and an asphalt pavement; the north side has neither west of the side street. All lamps stand on the south side.
 
 ## Guessed, or not as it is
@@ -85,6 +87,8 @@ The houses …504 to …513, …516 to …528, …530 and their garages have a l
   south is taken for the glazed veranda. Its greenhouse, slatted screen and black shed aren't drawn.
 - **…530** stands on the tile's edge; its drives, the wall between them and the boulders are laid over it, their lengths fitted to the plot. The hedges are as long as the plots, not as measured by eye.
 - The cellar houses' ground falls 1–2 m in the map and more in life: walls a little higher at the left and lower at the right than seen.
+- **…532** stands over the tile's edge: its floor and openings go by the ground at the edge, half a metre higher than before its front. So its garage door hangs some 0.45 m over the drive.
+  Neither end wall was seen (the windows there are made up), nor the carport's depth; its roof is dark in life. Its metal chimneys are drawn in brick.
 - No words for: a weeping birch (an ordinary one), sloping walls beside a drive (…527), railings on steps (…528, 530), pickets.
 - Solar panels (…508, 511, 516, 519, 525 to 528): the slope as seen, how many by eye. One field is drawn where …508 and …526 have two; …511 has them on its
   other slope too, …513 on its left hip.
