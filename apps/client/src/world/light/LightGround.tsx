@@ -126,7 +126,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
-            for (let t = 0; t < cell.trees.length; t += 3) trees.push([cell.trees[t]!, cell.trees[t + 1]!, cell.trees[t + 2]!, 'f']);
+            for (let t = 0; t < cell.trees.length; t += 3) { const s = cell.trees[t + 2]!; trees.push([cell.trees[t]!, cell.trees[t + 1]!, Math.abs(s), s < 0 ? 'tb' : 'f']); }
             like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
         },
         () => {

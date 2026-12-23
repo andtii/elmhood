@@ -15,6 +15,7 @@ import { NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
 import { Geo } from '../nature/geo.ts';
+import type { Place } from './farms.ts';
 
 /** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. A bridge's
  *  `b` is its verdict on the light ground (tools/pipeline/src/far-bridges.ts): 'ground', its road lies on the ground;
@@ -40,12 +41,14 @@ export const MEND_LIFT = PAINT_LIFT, ROAD_ROUGH = 0.92;
 const POST_R = 0.07;
 /** The middle line: its width and its dash and gap along the road (m), as on Swedish country roads. */
 export const LINE_W = 0.15, DASH = 3, GAP = 9;
+/** A yard's gravel lies so high over the ground (m), and has a rim so wide. */
+const YARD_LIFT = 0.04, RIM = 1.6;
 /** How far from a road a tree may stand (m beyond its edge): clear of the verge and of what one stands on at a bus
  *  stop (buses/stopPlace.ts). */
 export const TREE_ROOM = 2.8;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
-const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196'), TARRED = lin(TAR), FRESH = lin(NEW);
+const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), YARD = lin('#8b8069'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196'), TARRED = lin(TAR), FRESH = lin(NEW);
 // ground/surf.ts SURF
 const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
 /** A deck over the line: its slab under the road, the edge beam beyond the road, the kerb on it, the railing's top
@@ -117,7 +120,7 @@ export type Ground = { x0: number; z0: number; step: number; n: number; heights:
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
 export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
-    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = []): RoadMesh | null {
+    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = []): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const samples = { step: g.step, n: g.n, origin: [g.x0, g.z0] as const, heights: g.heights };
     /** Lays convex polygon `q` on the ground, `lift` above it, cut at the ground's triangles. */
@@ -159,6 +162,17 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
             lay(q, PAINT_LIFT, PAINT, S_PAINT, LINE_W / 2);
         }
         if (!r.g && r.w >= 4) mended(r, pts);
+    }
+    // the yards and the ways in to them (farms.ts), under the roads they come from; a yard's rim, where grass comes into the gravel, is RIM wide
+    for (const { yard, way } of places) {
+        if (yard) {
+            const c = yard.reduce(([x, z], p) => [x + p[0] / yard.length, z + p[1] / yard.length] as const, [0, 0] as readonly [number, number]);
+            const inner = yard.map((p): XZ => { const l = Math.hypot(c[0] - p[0], c[1] - p[1]) || 1, k = Math.min(0.6, RIM / l); return [p[0] + (c[0] - p[0]) * k, p[1] + (c[1] - p[1]) * k]; });
+            const v = (p: XZ, edge: number): V => ({ x: p[0], z: p[1], s: 0, t: RIM - edge });
+            lay(inner.map((p) => v(p, RIM)), YARD_LIFT, YARD, S_GRAVEL, RIM);
+            yard.forEach((p, i) => { const j = (i + 1) % yard.length; lay([v(p, 0), v(yard[j]!, 0), v(inner[j]!, RIM), v(inner[i]!, RIM)], YARD_LIFT, YARD, S_GRAVEL, RIM); });
+        }
+        if (way) for (const q of strip(way.pts, way.w)) lay(q, YARD_LIFT + 0.008, YARD, S_GRAVEL, way.w / 2);
     }
     // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)
     for (const q of cones) lay(q.map(([x, z]) => ({ x, z, s: 0, t: 0 })), CONE_LIFT, STONE, S_GRANITE, 99);
