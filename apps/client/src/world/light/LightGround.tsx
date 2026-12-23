@@ -25,8 +25,7 @@ import { cellCorner, cellHeight, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, 
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
 import { waterQuads } from '../water/lake.ts';
-import { tickWater, WATER_ORDER, waterMaterial } from '../water/material.ts';
-import { environment } from '../../sky/environment.ts';
+import { tickWater, setLakeRoom, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
 import { edgeSigs, landingOf, lightCap, remakeDue, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
@@ -120,7 +119,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 const wg = new BufferGeometry();
                 wg.setAttribute('position', new BufferAttribute(wq.position, 3));
                 wg.setIndex(new BufferAttribute(wq.index, 1));
-                wg.computeVertexNormals(); wg.computeBoundingSphere();
+                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg);
                 const wm = new Mesh(wg, waterMaterial());
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
@@ -277,7 +276,7 @@ export const LightGround = component((ctx) => {
     };
 
     useTimedFrame('mark', (_, dt) => {
-        tickWater(performance.now() / 1000, environment.wind);
+        tickWater();
         roads.update();
         houses.update();
         acc += dt;

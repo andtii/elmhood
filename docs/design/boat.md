@@ -27,3 +27,75 @@ Möckeln is one lake at one level (136.38 m) from Bökhult's jetty to Diö's. Th
 ## A next step
 
 One to steer oneself (a rowing boat at each jetty, taken like a bicycle). A passenger in it would be carried by another player's page, so it needs the server.
+
+## Water and motion (#871, design)
+
+The lake bed gives us depth, the far blocks give us lake area and the sky already eases
+wind speed and direction. Use those inputs with the server clock. Keep each travelling
+wave fixed in world coordinates and change its strength as the wind turns. Rotating
+a whole lake around the station would send waves racing past Diö.
+
+### From the bank
+
+```
+eye     low sight line --------------------------- sky colour
+   \    high sight line
+    \   dark water      wind patches        far blue
+sand \___________________________________________ surface
+          \ stones      \_________ lake bed
+```
+
+The existing sky and sun light the ripples and rain. Wet sand darkens at
+the edge. The opaque underside is visible on a dive. Swimming owns the
+underwater tint and camera transitions.
+
+### From the deck
+
+```
+        level horizon  --------------------------
+           eye o            bow rises
+    stern ____|______________/
+       ~~~^~~~~~~~^~~~~~~~~^~~~~~    samples across the beam too
+```
+
+Take the mean under the hull and the differences fore and aft and across it.
+A long hull spans short chop. Speed adds bow lift and turn rate gives bank.
+Keep the existing route and stop times. The deck, solid boxes and people use
+one frame, with the camera looking towards a steady horizon.
+
+### From the water
+
+```
+                 /\       bow spray
+                |  |
+               /|__|\
+             /   ::   \    diverging crests
+          .     .  .     .  broken bubbles and fading wash
+```
+
+Both kinds of boat use the same hull response and wake, scaled to their size.
+Keep the foam separate from the hull so it stays on the lake. A swimmer feels
+the passing crest as a small change of level. Pools have none of this.
+
+### What the original game showed at Bökhult
+
+In the five departure frames the wake starts as two straight white strokes.
+The jetty casts a shadow but its piles have no contact with the moving water.
+From the lake bed there is nothing between the camera and the sky. From above,
+Broka sjö and Möckeln have the same blue surface. Aboard, the windows are
+black rectangles. The fenders are small boxes and the lights have no holders.
+
+### Surface implementation
+
+The sky already smooths speed and direction. The positive squared projections
+onto eight fixed directions sum to two. That makes the maximum crest independent
+of heading. Depth suppresses the lift at land. Lake area estimates the room for
+the wind to work, with the smaller area used for lakes at identical centimetre
+levels. This is an approximation, particularly in sheltered bays.
+
+Light cells and town polygons keep their original flat meshes. Both use the
+same opaque material. The bed supplies depth for physics and is hidden from
+above. The wave slopes fade between 20 and 85 metres, leaving broad gusts
+in the brightness and roughness. The colour meets the far palette at 125 m.
+The tablet trial ruled out the finer moving mesh and transparent shallows
+for this version. Neither side needs another scene render.

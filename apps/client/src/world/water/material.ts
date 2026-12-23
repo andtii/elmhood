@@ -1,56 +1,99 @@
-// The game's one water material: lit by the scene (the sun, the moon, the sky's light, so it darkens at
-// night), the sky reflected by the image-based light, no snow or puddles on it, no discard and no
-// reflection pass (AGENTS.md section 29). Small ripples: six waves of three lengths summed into the normal in
-// the fragment shader, stronger with the wind, gone with distance so they never shimmer; no texture.
-// Drawn after the ground and before the far layer's blocks.
-import { Color, MeshStandardMaterial, Vector2 } from 'three';
+// One opaque surface for town tiles and open water. The same four
+// active wave fronts tilt the reflected sky and carry the boats.
+import { BufferAttribute, Color, DoubleSide, MeshStandardMaterial, Vector4, type BufferGeometry } from 'three';
+import { lakeRoom } from './surface.ts';
+import { environment } from '../../sky/environment.ts';
+import { windVector } from '../../sky/weather.ts';
+import { amplitude, SWELLS, waveScale, WAVE_PERIOD } from './waves.ts';
 
 let made: MeshStandardMaterial | null = null;
-
-/** Draw order of water: after the ground it lies in (0), before what is seen through haze far off. */
 export const WATER_ORDER = 1;
+export const WATER_RGB = '#2f5a73';
 
-/** What the ripples go by: x seconds (wrapped), y their strength (0 calm .. 1 windy). */
-const waves = { value: new Vector2(0, 0.3) };
+const wind = { x: 0, z: 0 };
+// Only the downwind half of the spectrum contributes.
+const active = SWELLS.length / 2;
+const fronts = { value: Array.from({ length: active }, () => new Vector4()) };
+export const lakeWeather = { value: new Vector4() };
 
-/** Once a frame: the time (s) and the wind (m/s). */
-export function tickWater(seconds: number, wind: number) {
-    waves.value.set(seconds % 3600, Math.min(1, 0.08 + wind / 12));
+export function tickWater() {
+    const t = (environment.now / 1000) % WAVE_PERIOD;
+    windVector(1, environment.windDirection, wind);
+    const strength = waveScale(environment.wind, Infinity);
+    lakeWeather.value.set(t, strength, environment.rain, environment.daylight);
+    let n = 0;
+    for (let i = 0; i < SWELLS.length; i++) {
+        const w = SWELLS[i]!;
+        const h = amplitude(w, wind) * strength;
+        if (h > 1e-10) fronts.value[n++]!.set(w.kx, w.kz, w.phase - t * w.omega, h);
+    }
+    while (n < active) fronts.value[n++]!.set(0, 0, 0, 0);
 }
 
-/** The water's colour, for the far layers' water too (mid/far blocks), so they meet the near water. */
-export const WATER_RGB = '#2f5a73';
+/** Shared phase at the line between moving water and wet sand. */
+export const LAP = 'float lapAt(vec2 p) { return sin(dot(p,vec2(2.4,1.6))-uLakeWeather.x*2.159845); }';
+export function setLakeRoom(geometry: BufferGeometry) {
+    const p = geometry.getAttribute('position'), room = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) room[i] = lakeRoom(p.getY(i));
+    geometry.setAttribute('aRoom', new BufferAttribute(room, 1));
+}
+
+const shared = `
+varying vec3 vWaterPos;
+varying float vRoom;
+uniform vec4 uLakeWeather;
+uniform vec4 uFronts[${active}];
+`;
 
 export function waterMaterial(): MeshStandardMaterial {
     if (made) return made;
-    const m = new MeshStandardMaterial({ color: new Color(WATER_RGB), roughness: 0.12, metalness: 0.0, envMapIntensity: 1.1 });
+    const m = new MeshStandardMaterial({ color: new Color(WATER_RGB), roughness: 0.12, envMapIntensity: 1.1, side: DoubleSide });
     m.defines = { ...m.defines, NO_WEATHER: '' };
     m.name = 'water';
     m.onBeforeCompile = (sh) => {
-        sh.uniforms.uWaves = waves;
+        sh.uniforms.uFronts = fronts;
+        sh.uniforms.uLakeWeather = lakeWeather;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;')
-            .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+            .replace('#include <common>', '#include <common>\n' + shared + 'attribute float aRoom;')
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+                vRoom = aRoom;
+                vWaterPos = transformed;`);
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;\nuniform vec2 uWaves;')
+            .replace('#include <common>', '#include <common>\n' + shared + 'float darkBand = 0.;')
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
-                // small waves of three lengths (0.6, 1.3, 2.8 m), two each in directions that never line up, at
-                // the speed water waves of that length go; their slopes tilt the normal (world space, then view).
-                // The short ones are gone by 25 m, the long ones by 120 (finer than a pixel they would shimmer)
-                vec2 p = vWaterPos.xz; float t = uWaves.x, far = length(vWaterPos - cameraPosition);
-                float fs = 1.0 - smoothstep(12.0, 25.0, far), fm = 1.0 - smoothstep(30.0, 60.0, far), fl = 1.0 - smoothstep(70.0, 120.0, far);
-                vec2 g = vec2(0.0), d;
-                d = vec2(0.932, 0.362);  g += d * cos(dot(p, d) * 10.47 + t * 10.1) * 0.55 * fs;
-                d = vec2(-0.516, 0.857); g += d * cos(dot(p, d) * 9.31 + t * 9.6 + 1.7) * 0.45 * fs;
-                d = vec2(0.276, 0.961);  g += d * cos(dot(p, d) * 4.83 + t * 6.9) * 0.6 * fm;
-                d = vec2(-0.894, -0.448); g += d * cos(dot(p, d) * 5.37 + t * 7.3 + 4.1) * 0.5 * fm;
-                d = vec2(0.719, -0.695); g += d * cos(dot(p, d) * 2.24 + t * 4.7) * 0.7 * fl;
-                d = vec2(-0.208, -0.978); g += d * cos(dot(p, d) * 2.61 + t * 5.1 + 2.9) * 0.55 * fl;
-                vec3 tilt = vec3(-g.x, 0.0, -g.y) * 0.028 * uWaves.y;
-                normal = normalize(normal + (viewMatrix * vec4(tilt, 0.0)).xyz);
-            }`);
+                vec2 p = vWaterPos.xz;
+                float t = uLakeWeather.x, strength = uLakeWeather.y;
+                float d = length(vViewPosition);
+                float closeWater = 1. - smoothstep(45., 125., d);
+                vec2 g = vec2(0.);
+                for (int i=0; i<${active}; ++i) {
+                    vec4 w = uFronts[i];
+                    g += w.xy * (cos(dot(p,w.xy)+w.z) * w.w);
+                }
+                // Beyond the readable crests, broad wind patches break up the reflection.
+                float gust = sin(p.x*.081 - t*.098175) * sin(p.y*.117 + p.x*.039 - t*.147262);
+                vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477), cos(dot(p,vec2(-4.9,8.2))+t*9.621128));
+                g *= vRoom * (1.-smoothstep(20.,85.,d));
+                g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
+                if (uLakeWeather.z > 0. && d < 22.) {
+                    vec2 cell = p * 3.;
+                    float age = fract(t * 2. + fract(dot(floor(cell),vec2(.73,.39))));
+                    vec2 r = fract(cell) - .5;
+                    float ring = 1. - smoothstep(.01,.08,abs(length(r)-age*.46));
+                    g += r * ring * (1.-age) * uLakeWeather.z * (1.-smoothstep(10.,22.,d));
+                }
+                normal = normalize(normal - faceDirection * closeWater * (viewMatrix * vec4(g.x,0.,g.y,0.)).xyz);
+                float sky = dot(normal, normalize(vViewPosition));
+                darkBand = closeWater * (1.-smoothstep(.035,.13,sky)) * (.55-.2*strength);
+                vec3 ink = gl_FrontFacing ? vec3(.022,.068,.075) * (1.-.26*gust*strength*vRoom) : vec3(.09,.23,.22);
+                diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
+                roughnessFactor = mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
+            }
+            `)
+            .replace('#include <opaque_fragment>', `
+                outgoingLight *= mix(vec3(1.),vec3(.12,.22,.17),darkBand);
+                #include <opaque_fragment>`);
     };
-    made = m;
-    return m;
+    return made = m;
 }

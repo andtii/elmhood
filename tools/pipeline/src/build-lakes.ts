@@ -167,6 +167,15 @@ if (import.meta.main) {
     const kept = out.lakes.filter((l) => l.spread <= SPREAD);
     console.log(`${kept.length} lakes with one level (of ${out.lakes.length} with a part 100 m from every shore)`);
     for (const l of out.lakes) console.log(`  ${l.pixels * 100} m² (${l.inner * 100} m² inside) at ${l.x}, ${l.z}: level ${l.level} m, spread ${l.spread} m${l.spread > SPREAD ? '  <- left out: not one level' : ''}`);
+    // Approximate open-water area for the client only. Levels have centimetre
+    // precision; where two coincide take the smaller to err towards shelter.
+    const areas: Record<number, number> = {};
+    for (const l of kept) {
+        const cm = Math.round(l.level * 100);
+        areas[cm] = Math.min(areas[cm] ?? Infinity, l.pixels * LAKE_PX ** 2);
+    }
+    writeFileSync(join(root, 'apps/client/src/world/water/areas.gen.json'), JSON.stringify(areas) + '\n');
+    if (process.argv.includes('--areas-only')) process.exit(0);
     // where a track would lie under a lake's water (line and towns' rails) or near its level
     const rails: [number, number, number][] = [];
     for (const f of [join(root, 'town/line.gen.json'), join(root, 'town/rail.gen.json'), ...readdirSync(join(root, 'town/areas')).map((a) => join(root, 'town/areas', a, 'rail.gen.json'))]) {

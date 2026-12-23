@@ -2,7 +2,7 @@
 // the game's one water material. The ground under the water is lowered (townLakes.ts), so it shows.
 import { BufferAttribute, BufferGeometry, Mesh, ShapeUtils, Vector2 } from 'three';
 import { lakesOfTile } from './townWater.ts';
-import { WATER_ORDER, waterMaterial } from './material.ts';
+import { setLakeRoom, WATER_ORDER, waterMaterial } from './material.ts';
 
 export function buildTownWater(id: string): { object: Mesh; dispose(): void } | null {
     const lakes = lakesOfTile(id);
@@ -22,7 +22,7 @@ export function buildTownWater(id: string): { object: Mesh; dispose(): void } | 
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3));
     g.setIndex(idx);
-    g.computeVertexNormals(); g.computeBoundingSphere();
+    g.computeVertexNormals(); g.computeBoundingSphere(); setLakeRoom(g);
     const m = new Mesh(g, waterMaterial());
     m.renderOrder = WATER_ORDER; m.receiveShadow = true; m.name = `water ${id}`;
     return { object: m, dispose() { g.dispose(); } };

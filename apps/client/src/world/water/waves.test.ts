@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { DEEP, lakeDepth } from './lake.ts';
-import { WAVE_PERIOD, waveAt } from './waves.ts';
+import { amplitude, SWELLS, WAVE_PERIOD, waveAt } from './waves.ts';
 
 it('gives the tangent to the moving surface, including across the clock wrap', () => {
     const x = -432.5, z = -2029.8, t = WAVE_PERIOD * 14000000, e = 0.0001;
@@ -24,4 +24,18 @@ it('keeps pools flat, ponds sheltered and a calm lake nearly still', () => {
     expect(peak(0, DEEP)).toBeLessThan(0.007);
     expect(peak(12, DEEP)).toBeGreaterThan(0.18);
     expect(peak(50, DEEP)).toBeLessThanOrEqual(0.26);
+});
+
+it('turns the energy with the wind without moving the phase grid', () => {
+    for (let i = 0; i < 360; i++) {
+        const a = i * Math.PI / 180;
+        const wind = { x: Math.cos(a), z: Math.sin(a) };
+        let sum = 0;
+        for (const w of SWELLS) {
+            const h = amplitude(w, wind);
+            if (w.x * wind.x + w.z * wind.z <= 0) expect(h).toBe(0);
+            sum += h;
+        }
+        expect(sum).toBeCloseTo(0.26, 10);
+    }
 });
