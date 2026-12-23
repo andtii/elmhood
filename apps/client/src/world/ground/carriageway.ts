@@ -3,7 +3,7 @@
 // the kerb). Kept apart from the drawing so that the buses' paths can be laid and checked against
 // the same asphalt without a graphics library (tools/scripts/busroads.ts).
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { type Paving, BUILT_UP_LAND, GRAVEL_SURFACES, STREET, bridgeOf, onBridge, streetEdges } from '@elmhood/protocol';
+import { type Paving, BUILT_UP_LAND, GRAVEL_SURFACES, STREET, bridgeOf, onBridge, onBuiltUp, streetEdges } from '@elmhood/protocol';
 import { Field } from './field.ts';
 import { WALL_KERB, housesIn } from './housesIn.ts';
 import { onward } from './onward.ts';
@@ -32,9 +32,7 @@ export function carriageway(t: GenTile, aprons: Apron[] = []) {
     const drive: Info[] = [];
     for (const r of roads) {
         if (!DRIVE.has(r.kind)) continue;
-        const mid = r.pts[Math.floor(r.pts.length / 2)];
-        const built = inBuiltUp(mid) || inBuiltUp(r.pts[0]);
-        const { kerb, pave } = streetEdges(r, built);
+        const { kerb, pave } = streetEdges(r, onBuiltUp(r.pts, inBuiltUp));
         const cls = GRAVEL_SURFACES.has(r.surface ?? '') ? 1 : r.surface === 'sett' || r.surface === 'paving_stones' || r.surface === 'pebblestone' ? 2 : 0;
         const a = r.pts[0], b = r.pts[r.pts.length - 1];
         drive.push({ r, i: drive.length, way: r.edge.split(':')[0], kerb, pave, cls, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), o: a });

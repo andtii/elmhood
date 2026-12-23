@@ -3,7 +3,7 @@
 // One that runs along a street is moved out to behind its pavement, one that comes to it ends there, and one across a path
 // has an opening. Whoever reads a tile's barriers does it by this (the client as a tile loads, the townsfolk's network, the
 // audit): the tile's own data has the map's. Pure.
-import { BUILT_UP_LAND, streetEdges } from './frontage.ts';
+import { BUILT_UP_LAND, onBuiltUp, streetEdges } from './frontage.ts';
 import { inRing } from './ring.ts';
 import { segMeet } from './segMeet.ts';
 import { nearestOnSeg, outsideDist } from './segment.ts';
@@ -42,7 +42,7 @@ export class StreetSides {
   constructor(t: Pick<StreetTile, 'roads' | 'areas'>, drives: ReadonlySet<string>) {
     const land = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind)), builtUp = ([x, z]: XZ) => land.some((a) => inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)));
     this.bands = t.roads.filter((r) => drives.has(r.kind) && !r.h && !r.bridge && !r.tunnel && r.pts.length > 1).map((r) => {
-      const { kerb, pave } = streetEdges(r, builtUp(r.pts[r.pts.length >> 1]!) || builtUp(r.pts[0]!));
+      const { kerb, pave } = streetEdges(r, onBuiltUp(r.pts, builtUp));
       const side = (s: 'left' | 'right') => r.width / 2 + (kerb ? STREET.kerb : 0) + (pave === 'both' || pave === s ? STREET.pavement : 0);
       const [left, right] = [side('left'), side('right')];
       return { pts: r.pts, left, right, box: boxOf(r.pts, Math.max(left, right)) };

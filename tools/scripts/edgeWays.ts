@@ -101,6 +101,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         if (l && JSON.stringify(l.t.areas) !== JSON.stringify(loaded.get(id)!.t.areas)) { of(id).fronts = fronts; changed.set(id, l); }
     }
     for (const [id, l] of changed) loaded.set(id, l);
+    for (const [id, l] of loaded) if (Object.keys(l.whole).length) of(id).whole = l.whole;
     for (const [id, l] of loaded) tiles.set(id, { ...l, site: siteOf(l.t, l.streets ? standingIn(l.streets) : []), plots: [], posts: posts.get(id)!, laid: [] });
     // the seen gardens that reach over an edge, each tile its part
     for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (of(to).seen ??= []).push(part);

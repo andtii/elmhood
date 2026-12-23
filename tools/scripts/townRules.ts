@@ -5,7 +5,7 @@ import { triangle, type Mesh } from '../../apps/client/src/world/triangles.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { edgeDist, lineDist, nearestOnSeg, segSegDist } from '../../packages/protocol/src/segment.ts';
 import { segMeet } from '../../packages/protocol/src/segMeet.ts';
-import { GRAVEL_SURFACES, streetEdges } from '../../packages/protocol/src/frontage.ts';
+import { GRAVEL_SURFACES, onBuiltUp, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { STREET, type XZ } from '../../packages/protocol/src/street.ts';
 import { ringArea } from '../../packages/town-kit/src/facade.ts';
 import { SUNK } from '../../packages/town-kit/src/floors.ts';
@@ -16,6 +16,7 @@ export const KINDS = {
     'road-other': { what: 'another surface in a roadway (gravel in asphalt, asphalt in gravel)', worth: 8, full: 12 },
     'seam-steps': { what: 'asphalt and stone or gravel that meet in a stair of squares', worth: 5, full: 10 },
     'pavement-ground': { what: 'grass or gravel in a pavement', worth: 6, full: 6 },
+    'pavement-cut': { what: 'a street whose pavement or kerb ends where the next tile begins', worth: 7, full: 1 },
     'scrap': { what: 'a scrap of grass shut in between street, car park and walls', worth: 2, full: 12 },
     'surface-flips': { what: 'a street whose surface changes and changes back', worth: 6, full: 30 },
     'tunnel-hollow': { what: 'a street that dips into the hollow of a tunnel\'s trench', worth: 8, full: 2 },
@@ -144,7 +145,7 @@ export function topOf({ position, index }: Mesh, x: number, z: number, most: num
 
 // ---------------------------------------------------------------- streets
 
-export type Road = { edge: string; kind: string; width: number; pts: XZ[]; surface?: string; name?: string; sidewalk?: string; h?: number[]; bridge?: boolean; tunnel?: boolean; worn?: readonly [boolean, boolean] };
+export type Road = { edge: string; kind: string; width: number; pts: XZ[]; surface?: string; name?: string; sidewalk?: string; built?: boolean; h?: number[]; bridge?: boolean; tunnel?: boolean; worn?: readonly [boolean, boolean] };
 /** What a roadway is made of, as the client sorts it. */
 export type Stuff = 'asphalt' | 'gravel' | 'stone';
 const STUFFS: readonly Stuff[] = ['asphalt', 'gravel', 'stone'];
@@ -199,7 +200,7 @@ export class Plan {
                 else if (!was || end < ending[k]!) this.laid[k] = bit;
                 if (!was || end < ending[k]! || (end === ending[k] && rank(e.kind) > rank(roads[was - 1]!.kind))) { this.road[k] = i + 1; ending[k] = end; if (!end) this.laid[k] = bit; }
             });
-            const { pave } = streetEdges(e, builtUp(e.pts[Math.floor(e.pts.length / 2)]!) || builtUp(e.pts[0]!));
+            const { pave } = streetEdges(e, onBuiltUp(e.pts, builtUp));
             if (pave === 'both') this.band(e, e.width / 2 + STREET.pavement - r.cell / 2, (k, d) => { if (d > e.width / 2 + STREET.kerb + r.cell / 2) this.pavement[k] = 1; });
         });
         for (let k = 0; k < N; k++) if (this.road[k]) this.pavement[k] = 0;
@@ -314,6 +315,18 @@ export function scraps(tile: string, plan: Plan, { garden, walk, island }: Parti
 
 export type Edge = { id: string; from: string; to: string; kind: string; drivable: boolean; width: number; pts: XZ[]; surface?: string; name?: string; bridge?: boolean; tunnel?: boolean; h?: number[] };
 export const lengthOf = (pts: readonly XZ[]) => pts.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - pts[i - 1]![0], p[1] - pts[i - 1]![1]) : 0), 0);
+/** The streets that have a kerb or a pavement in one tile and not in the next: `pieces`, a street's in every tile it passes, each with whether that tile says it
+ *  is on built-up land. Where it goes from the one into the other. */
+export function cutPavements(pieces: readonly { tile: string; r: Road; land: boolean }[], tileOf: (p: XZ) => string): Fault[] {
+    const out: Fault[] = [];
+    for (const [, all] of Map.groupBy(pieces.filter(({ r }) => !r.h && !r.bridge && !r.tunnel && r.pts.length > 1), ({ r }) => r.edge)) {
+        const says = ({ r, land }: (typeof all)[0]) => { const { kerb, pave } = streetEdges(r, land); return `${kerb} ${pave}`; }, a = all[0]!, b = all.find((o) => o.tile !== a.tile && says(o) !== says(a));
+        if (!b) continue;
+        const pts = [a, b].flatMap((o) => { const i = o.r.pts.findIndex((p, k) => k > 0 && tileOf(p) !== tileOf(o.r.pts[k - 1]!)); return i > 0 ? [halfWay([o.r.pts[i - 1]!, o.r.pts[i]!])] : []; }), [x, z] = pts[0] ?? b.r.pts[0]!;
+        out.push({ kind: 'pavement-cut', tile: a.tile, x, z, size: 1, what: `${nameOf(a.r)}: not the same in ${a.tile} and ${b.tile}` });
+    }
+    return out;
+}
 /** The point half way along a line. */
 export function halfWay(pts: readonly XZ[]): XZ {
     let left = lengthOf(pts) / 2;

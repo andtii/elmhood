@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { STREET } from '../../packages/protocol/src/street.ts';
 import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import type { TownPlace } from '../../packages/protocol/src/places.ts';
-import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
+import { BUILT_UP_LAND, onBuiltUp, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import { buildRideNet } from './ridenet.ts';
@@ -248,7 +248,7 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
         if (foot && inside(platforms, mid)) continue;
         let offR = 0, offL = 0, kR = 1, kL = 1, liftR = 3, liftL = 3;
         if (!foot) {
-            const { pave } = streetEdges(e, inside(builtUp, mid) || inside(builtUp, e.pts[0]));
+            const { pave } = streetEdges(e, onBuiltUp(e.pts, (p) => inside(builtUp, p)));
             const paved = e.width / 2 + STREET.kerb + 1, bare = Math.max(0.3, e.width / 2 - 0.45), k = BARE[e.kind] ?? 4;
             const r = !up && (pave === 'both' || pave === 'right'), l = !up && (pave === 'both' || pave === 'left');
             offR = r ? paved : bare; offL = l ? paved : bare;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { XZ } from '../../packages/protocol/src/street.ts';
-import { BARE, Plan, Raster, along, doorFaults, endFaults, halfWay, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type House, type Road } from './townRules.ts';
+import { BARE, Plan, Raster, along, cutPavements, doorFaults, endFaults, halfWay, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type House, type Road } from './townRules.ts';
 import type { Mesh } from '../../apps/client/src/world/triangles.ts';
 
 const SURF = { asphalt: 0, slabs: 1, gravel: 2, setts: 7, grass: 6 }, T = '+0_+0', BOUNDS = { minX: 0, maxX: 60, minZ: 0, maxZ: 60 };
@@ -233,4 +233,16 @@ test('two houses alike are twins, but not far apart, nor in one row', () => {
     assert.deepEqual(find(h('a', 0, 'red'), h('b', 50, 'red')), []);
     assert.deepEqual(find(h('a', 0, 'red', 'r'), h('b', 10, 'red', 'r')), []);
     assert.deepEqual(find(h('a', 44, 'red'), h('b', 46, 'red')).length, 2);   // over a cell's edge
+});
+
+test('a pavement that is in one tile and not in the next', () => {
+    const r: Road = { edge: 'w1:0', kind: 'residential', width: 6, pts: [[-20, 0], [20, 0]], name: 'Gatan' }, at = (p: readonly [number, number]) => (p[0] < 0 ? 'a' : 'b');
+    const two = (a: Partial<Road>, landA: boolean, b: Partial<Road>, landB: boolean) => cutPavements([{ tile: 'a', r: { ...r, ...a }, land: landA }, { tile: 'b', r: { ...r, ...b }, land: landB }], at);
+    const [f] = two({}, true, {}, false);
+    assert.equal(f!.kind, 'pavement-cut');
+    assert.deepEqual([f!.x, f!.z], [0, 0]);
+    assert.equal(two({}, true, {}, true).length, 0);
+    assert.equal(two({}, true, { built: true }, false).length, 0);
+    assert.equal(two({ sidewalk: 'left' }, true, { sidewalk: 'right' }, true).length, 1);
+    assert.equal(two({}, true, { bridge: true }, false).length, 0);
 });
