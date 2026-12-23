@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { CarportWall, FlatEnd, GenBuilding, GenTile, SeenBalcony, SeenRoom, SeenDormer, SeenSides, SeenSolar } from './types.ts';
+import type { CarportWall, FlatEnd, GenBuilding, GenTile, SeenBalcony, SeenChimney, SeenRoom, SeenDormer, SeenSides, SeenSolar } from './types.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -67,8 +67,8 @@ export type TileLook = {
   door?: string;
   /** the boards stand (lockpanel) or lie (fasspont) */
   boards?: 'standing' | 'lying';
-  /** how many chimneys: none, one or two (beats `chimney`) */
-  chimneys?: 0 | 1 | 2;
+  /** how many chimneys: none, one or two (beats `chimney`); or a list of them, each where and as it was seen: `[{ at: 5, colour: '#26282b', w: 0.9 }]` */
+  chimneys?: 0 | 1 | 2 | readonly SeenChimney[];
   /** a garage in the wing that faces as the front does: its door's colour, '#rrggbb'; false: none.
    *  The front door is then on the wall behind it */
   garage?: string | false;
@@ -217,7 +217,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.door) o.doorColour = l.door;
     if (l.boards) o.boards = l.boards;
     if (l.chimney !== undefined) o.chimney = l.chimney;
-    if (l.chimneys !== undefined) { o.chimneys = l.chimneys; o.chimney = l.chimneys > 0; }
+    if (l.chimneys !== undefined) { const n = typeof l.chimneys === 'number' ? l.chimneys : l.chimneys.length; o.chimneys = Math.min(n, 2) as 0 | 1 | 2; o.chimney = n > 0; if (typeof l.chimneys !== 'number') o.chimneysSeen = l.chimneys; }
     if (l.dormers !== undefined) o.dormers = l.dormers;
     if (l.dormer) o.dormer = l.dormer;
     if (l.dormerAt && 'length' in l.dormerAt) { o.dormersSeen = l.dormerAt; o.dormers = 0; } else if (l.dormerAt) o.dormerAt = l.dormerAt;
