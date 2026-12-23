@@ -1,5 +1,6 @@
 export * from './types.ts';
 export * from './palette.ts';
+export * from './open-ground.ts';
 export * from './mesh-builder.ts';
 export * from './canvas-picture.ts';
 export * from './facade.ts';

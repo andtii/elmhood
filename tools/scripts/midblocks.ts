@@ -16,7 +16,7 @@ import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { buildingsAsLoaded } from '../../apps/client/src/world/asLoaded.ts';
 import { knownOf } from './loadedTiles.ts';
-import { coloursOf, type GenTile } from '../../packages/town-kit/src/index.ts';
+import { GROUND, coloursOf, homesIn, meanOpen, openColour, openShare, type GenTile, type OpenKind } from '../../packages/town-kit/src/index.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, roofTint, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
@@ -37,15 +37,18 @@ export type MidTile = MapTile & {
 export const MID_MPP = 5;
 
 /** The ground's colours as seen from afar, by the map's classes (mapimage.ts PALETTE). */
+/** Open ground's colour from afar: lighter than the near one's, as the grass always was (its blades and their shadows blur). */
+const afar = (c: readonly number[]) => c.map((v, i) => Math.round(v + ([0x7f, 0x93, 0x55][i]! - parseInt(GROUND.base!.slice(1 + 2 * i, 3 + 2 * i), 16)))) as [number, number, number];
+
 export const MID_PALETTE: [number, number, number][] = [
-    [0x7f, 0x93, 0x55], //  0 open land
+    afar(meanOpen('base')), //  0 open land
     [0x84, 0x95, 0x60], //  1 residential (lawns, gardens)
     [0x8a, 0x88, 0x82], //  2 industrial, commercial
     [0x3c, 0x52, 0x2e], //  3 forest floor
-    [0x72, 0x92, 0x4a], //  4 grass, park
+    afar(meanOpen('grass')), //  4 grass, park
     [0x5e, 0x8a, 0x44], //  5 pitch
     [0x6a, 0x85, 0x4e], //  6 cemetery
-    [0x9a, 0x98, 0x60], //  7 farmland
+    afar(meanOpen('farmland')), //  7 farmland
     [0xc4, 0xb5, 0x88], //  8 sand
     [0x7b, 0x79, 0x75], //  9 paved
     [0x7e, 0x76, 0x6c], // 10 railway land
@@ -60,6 +63,25 @@ export const MID_PALETTE: [number, number, number][] = [
     [0x7e, 0x7a, 0x74], // 19 its edge
 ];
 const FOREST = 3;
+
+/** The classes of open ground, and what each is by a house: lawn. */
+const OPEN: Partial<Record<number, { kind: OpenKind; lawn: number }>> = { 0: { kind: 'base', lawn: 1 }, 4: { kind: 'grass', lawn: MID_PALETTE.length }, 7: { kind: 'farmland', lawn: 1 } };
+/** The colours a town's own fields have from here, after the map's classes: the lawns' grass, then some shades from the driest to the lushest. */
+const SHADES: [number, number, number][] = [[0x72, 0x92, 0x4a], ...['#9d9a55', '#949552', '#8a904f', '#80904c', '#768f49', '#6b8a46'].map((c) => afar([1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))))];
+const TOWN_PALETTE = [...MID_PALETTE, ...SHADES];
+/** Paints the fields of a town's block, by the same rule as the tiles (town-kit's open-ground.ts). */
+function fields(r: Raster, homes: readonly number[]) {
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+        const o = OPEN[r.px[y * r.w + x]!];
+        if (!o) continue;
+        const wx = r.b.minX + (x + 0.5) * r.mpp, wz = r.b.minZ + (y + 0.5) * r.mpp;
+        if (openShare(wx, wz, homes) < 0.5) { r.px[y * r.w + x] = o.lawn; continue; }
+        const c = afar(openColour(o.kind, wx, wz));
+        let best = 1, bd = Infinity;
+        for (let k = 1; k < SHADES.length; k++) { const s = SHADES[k]!, d = (s[0] - c[0]) ** 2 + (s[1] - c[1]) ** 2 + (s[2] - c[2]) ** 2; if (d < bd) { bd = d; best = k; } }
+        r.px[y * r.w + x] = MID_PALETTE.length + best;
+    }
+}
 
 /** A steady hash of a string, 0..1. */
 function hash01(s: string) {
@@ -115,6 +137,7 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
     // the ground's colours, and the forest's share of each cell
     const r = new Raster({ minX: c.x, minZ: c.z, maxX: c.x + MID, maxZ: c.z + MID }, MID_MPP);
     draw(r, tiles);
+    fields(r, homesIn(tiles.flatMap((t) => t.buildings).filter((b) => (b as { obb?: object }).obb) as unknown as Parameters<typeof homesIn>[0]));
     const forest = new Uint8Array((n - 1) * (n - 1)), per = step / MID_MPP;
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
         let f = 0;
@@ -123,7 +146,7 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
     }
     const buildings: MidBuilding[] = [];
     for (const t of tiles) for (const b of t.buildings) { const m = midBuilding(b); if (m) buildings.push(m); }
-    return encodeMid({ bx, by, n, size: MID, subs: 4, cells, heights, forest, buildings, png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, MID_PALETTE)) });
+    return encodeMid({ bx, by, n, size: MID, subs: 4, cells, heights, forest, buildings, png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, TOWN_PALETTE)) });
 }
 
 /** The blocks there are, from the tiles there are. */

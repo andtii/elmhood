@@ -1,7 +1,7 @@
 // The heavy part of making a tile (its ground, its gardens' plan, its buildings): numbers in,
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
-import { MeshBuilder, addBuilding, doorLamps, type GenTile, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, OPEN_KINDS, addBuilding, doorLamps, homesIn, openPicture, type GenTile, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
@@ -45,6 +45,8 @@ export type TileWork = {
     /** the gardens made (gardens/gardens.ts draws them) */
     garden: GardenGeo | null;
     terrain: Packed;
+    /** its open ground's colours by what the map says there, a picture each (town-kit's open-ground.ts), for the ground's picture */
+    open: OpenPictures;
     surface: Packed | null; structures: Packed | null; marks: Packed | null;
     cuts: Cut[];
     /** this many of the terrain's indices come first that no cut reaches */
@@ -129,7 +131,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     groundStands(stands, g, surfaces);
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
-        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), clear: drawn.clear, cuts, stands, tops, yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
+        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,
@@ -137,7 +139,15 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     };
 }
 
-export const buffersOfWork = (w: TileWork) => buffersOf(
+export type OpenPictures = Partial<Record<OpenKind, Uint8ClampedArray<ArrayBuffer>>>;
+/** Its fields, of the kinds it has. */
+function openOf(t: GenTile): OpenPictures {
+    const out: OpenPictures = {}, homes = t.homes ?? homesIn(t.buildings);
+    for (const k of OPEN_KINDS) { const p = k === 'base' || t.areas.some((a) => a.kind === k) ? openPicture(k, t.bounds.minX, t.bounds.minZ, 250, homes) : null; if (p) out[k] = p; }
+    return out;
+}
+
+export const buffersOfWork = (w: TileWork) => [...Object.values(w.open).map((p) => p.buffer), ...buffersOf(
     [w.terrain, w.surface, w.structures, w.marks, w.buildings, w.garden?.things ?? null, w.garden?.hedges ?? null],
     [...w.colliders, ...(w.mass ? [w.mass] : []), ...(w.garden?.collider ? [w.garden.collider] : [])],
-);
+)];

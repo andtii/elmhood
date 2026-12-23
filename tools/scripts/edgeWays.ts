@@ -4,7 +4,7 @@
 //
 //   node tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
-import { chance, isVilla, type GenTile } from '../../packages/town-kit/src/index.ts';
+import { chance, homesIn, isVilla, nearBox, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/garageDrives.ts';
@@ -155,6 +155,12 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         for (const s of l.laid.flatMap((g) => g.strips)) along(s.a, s.b, s.w / 2 + 1);
         for (const g of out[id]?.seen ?? []) { for (const f of g.fences) along(f.pts[0]!, f.pts[1]!, 0.5); for (const x of g.things) along([x.x, x.z], [x.x, x.z], 1); }
         if (l.posts.size) of(id).past = packPast(l.t.terrain[0], l.posts);
+    }
+    // the neighbours' houses by whose walls a tile's open ground is lawn
+    for (const [id, { t }] of tiles) {
+        const homes = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => (x || y ? homesIn(tiles.get(tileId(t.tx + x, t.ty + y))?.t.buildings ?? []) : []))), near: number[] = [];
+        for (let i = 0; i < homes.length; i += 3) if (nearBox(t.bounds, homes[i]!, homes[i + 1]!, homes[i + 2]!)) near.push(homes[i]! - t.bounds.minX, homes[i + 1]! - t.bounds.minZ, homes[i + 2]!);
+        if (near.length) of(id).homes = near;
     }
     return out;
 }

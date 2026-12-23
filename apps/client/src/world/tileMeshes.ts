@@ -110,7 +110,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     const trees = placeTrees(withGardens(t, gardens));
     const steps: Step[] = [
         () => {
-            const tex = paintGround(t);
+            const tex = paintGround(t, work.open);
             tex.flipY = true;
             // trenches / underpasses cut holes in the terrain, in the triangles they reach
             const shore = shoreOfTile(t.id);

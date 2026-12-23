@@ -2,7 +2,7 @@
 // worked out once for the whole town as the client is built (tools/scripts/edgeWays.ts): the tile a way comes from is told that it goes
 // on, and the next one lays the rest of it. A garden that was seen (looks.ts) and reaches over an edge is laid out whole there, by the
 // houses and streets on both sides of it, and each tile has the part that lies in it. Pure.
-import type { GenTile, XZ } from '@elmhood/town-kit';
+import { homesIn, type GenTile, type XZ } from '@elmhood/town-kit';
 import { unpackPast, type Runs } from '../pastEdge.ts';
 import type { Garden, Strip } from './plan.ts';
 import type { Beyond } from './ways.ts';
@@ -10,7 +10,8 @@ import type { Beyond } from './ways.ts';
 /** A tile's: where its own ways leave it and go on (dm), and the rest of its neighbours', each from the edge to its street. */
 export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where something of the tile stands on it (pastEdge.ts) */ past?: Runs;
     /** what lies in it of the seen gardens that reach over an edge: its own houses' by their id, its neighbours' with none */ seen?: Garden[];
-    /** of its paving strips whose house stands over the edge, by their id: point by point along the wall, 1 a garden, 0 paving, - not known */ fronts?: Record<string, string> };
+    /** of its paving strips whose house stands over the edge, by their id: point by point along the wall, 1 a garden, 0 paving, - not known */ fronts?: Record<string, string>;
+    /** the neighbours' houses that stand so near its edge that its ground is their lawn (town-kit's open-ground.ts), from its north-west corner */ homes?: number[] };
 
 /** What the next tile says of the strips (villaFronts.ts `over`). */
 export const frontsOf = (e: Edges | undefined) => e?.fronts && ((strip: string, i: number): boolean | undefined => ({ 1: true, 0: false } as Record<string, boolean>)[e.fronts![strip]?.[i] ?? '']);
@@ -20,6 +21,9 @@ export function withPast(t: GenTile, e: Edges | undefined): GenTile {
     const past = unpackPast(t.terrain[0], e?.past);
     return past ? { ...t, terrain: [{ ...t.terrain[0], past } as GenTile['terrain'][0], ...t.terrain.slice(1)] as GenTile['terrain'] } : t;
 }
+
+/** The tile with the houses its lawns go by, its own and those past its edges. */
+export const withHomes = (t: GenTile, e: Edges | undefined): GenTile => ({ ...t, homes: [...homesIn(t.buildings), ...(e?.homes ?? []).map((v, i) => v + (i % 3 === 0 ? t.bounds.minX : i % 3 === 1 ? t.bounds.minZ : 0))] });
 
 export const outAt = ([x, z]: XZ): XZ => [Math.round(x * 10), Math.round(z * 10)];
 
