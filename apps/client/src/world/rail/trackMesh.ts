@@ -23,6 +23,7 @@ import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { platformTopIn } from '../ground/platformTop.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
+import { hasTrough, layTrough } from './trough.ts';
 import { sleeperMaterial } from './sleeperMaterial.ts';
 import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge } from './railData.ts';
 
@@ -275,6 +276,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     let made = 0;
     // (a light cell between the towns has no streets of its own)
     const open = !t.roads, sunk = (x: number, z: number, y: number) => sampleGrid(g, x, z) + LAID > y;
+    const taken = (x: number, z: number) => mapped(x, z) || !!street?.(x, z), beside = (S: Section, o: number, along: number) => landBy(g, S, o, along);
 
     for (const e of data.edges) {
         let hit = false;
@@ -284,12 +286,15 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         const S = finer(edgeSections(e), (a, b) => open && near(a) && (heapedAt(g, a) || heapedAt(g, b)));
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
         const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined, open) }; } return rows[i]!; };
+        // the cable trough beside it, where it has one at both ends of a piece
+        const has: boolean[] = [], at = (i: number) => (has[i] ??= hasTrough(e, S[i]!, data, taken)), trough = (i: number) => at(i) && at(i + 1);
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
             ballastSegment(ballast, row(i), row(i + 1));
             for (const k of [0, 1] as const) between(ballast, g, row(i), row(i + 1), k);
             rails.track(a, b);
+            if (trough(i)) layTrough(ballast, a, b, beside, SURF.kerb, [!i || !trough(i - 1), i + 2 >= S.length || !trough(i + 1)]);
             if (++made % PART === 0) yield;
         }
         placeSleepers(e, S, inTile, sleepers, data, false, open ? sunk : street);
