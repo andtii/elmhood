@@ -15,7 +15,7 @@ import { busStopPole } from '../world/props/signs.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { footOf } from './stopFoot.ts';
 import { busPlan, startBuses, BUSES_OFF } from './store.ts';
-import { project, pointAt, type Prepared } from '@elmhood/buses';
+import { BAYS, project, pointAt, STATION, type Prepared } from '@elmhood/buses';
 
 const NEAR = 300, FAR = 420;            // build within / drop beyond (m)
 const PLATE_W = 0.62, PLATE_H = 0.2, PLATE_Y = 1.74;   // under the map's sign plate (2.3 m ± 0.35)
@@ -28,7 +28,10 @@ function signsOf(p: Prepared): Sign[] {
     const by = new Map<string, { x: number; z: number; a: number; own: boolean; name: string; codes: string[] }>();
     for (const s of p.tt.stops) {
         let x = s.x, z = s.z, a = 0, own = true;
-        if (s.pole.length === 3) { [x, z, a] = s.pole; own = false; }
+        // (the feed has the terminal's bays all at one place)
+        const bay = s.name === STATION ? BAYS[s.code as keyof typeof BAYS] : undefined;
+        if (bay) { [x, z, a] = bay.sign; own = false; }
+        else if (s.pole.length === 3) { [x, z, a] = s.pole; own = false; }
         else {
             // our own sign: the plate faces along the nearest bus shape (traffic sees it coming)
             let best = Infinity;

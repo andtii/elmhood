@@ -7,7 +7,7 @@
 | What a town says of its buses' roads: roads no bus takes, turns none makes, yards paved wider than mapped, stops at a road's mouth | `tools/scripts/bus-towns/<key>.ts` (`TownRoads` in `busroads.ts`) |
 | The day's quota of Trafiklab realtime calls, both operators together (pure, tested; the Velt server compiles it); counting the calls, the planes' too: `callQuota.ts`; keeping them across a restart or a sleep (pure, tested) | `packages/protocol/src/busQuota.ts`; `callQuotaKeep.ts`, run by the Worker's Durable Object |
 | The buses' paths: the feed's shapes laid on the roads (matched, in the lane, bent as a bus turns); pure, tested | `tools/scripts/busroads.ts`; what is asphalt: `asphalt.ts` |
-| The terminal's bays and the ways in and out of them | `tools/scripts/bus-terminal.ts` |
+| The terminal's bays, and where each one's pole stands: on its kerb, by the front door, not out in the lane where the map has it (tested: `signSpot.test.ts`); the ways in and out of them | `packages/buses/src/terminal.ts`; `tools/scripts/bus-terminal.ts` |
 | Types for the timetable and for `GET /buses` | `packages/protocol/src/buses.ts`; WGS84 → world without proj4 in `sweref.ts` |
 | Live positions and delays, `GET /buses` | `server/src/buses.velt` (GTFS-RT protocol buffers decoded by hand) |
 | Where each bus is at a moment, and queueing at the stops; the boards' departures; the nearest place on a bus's way (pure, tested in `apps/client/src/buses/`; `plan.ts`, `waits.ts` and `road.ts` are TypeScript that Velt compiles) | `packages/buses/src/` (`plan.ts`, `boards.ts`, `project.ts`); a timetable made ready for the page, its lines kept: `apps/client/src/buses/ready.ts` |

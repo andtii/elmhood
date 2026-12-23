@@ -1,6 +1,8 @@
 // Where a bus stop sign the map has stands (world/props/signs.ts draws it, buses/BusStops.tsx hangs
 // the stop's name plate on it): where the map puts it, unless that is in a bench, as at Dihult in
-// Diö, where the map's sign and bench are 0.3 m apart. Then beside the bench's end. Pure, tested.
+// Diö, where the map's sign and bench are 0.3 m apart: then beside the bench's end; or out in the
+// lanes of Älmhult's terminal, as all its bays' signs are: then on the kerb by the bay. Pure, tested.
+import { BAYS, poleAt } from '@elmhood/buses';
 
 type Prop = { kind: string; p: readonly [number, number] | number[]; a?: number };
 
@@ -11,6 +13,7 @@ export const BESIDE = 0.4;
 
 /** The spot of a sign mapped at (x, z), with the tile's `props` round it. */
 export function signSpot(x: number, z: number, props: readonly Prop[]): [number, number] {
+    for (const b of Object.values(BAYS)) if (Math.abs(b.sign[0] - x) < 0.05 && Math.abs(b.sign[1] - z) < 0.05) return poleAt(b);
     for (const b of props) {
         if (b.kind !== 'bench') continue;
         const dx = x - b.p[0]!, dz = z - b.p[1]!;

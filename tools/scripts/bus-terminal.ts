@@ -8,22 +8,17 @@
 // Two aisles, north-south: the west one between the shelter island (H, G) and the islands E/C and
 // F/D, the east one between those and the strip with bay B. Buses keep right in both: southbound
 // along H and G (west), northbound along F and E (west) and B (east).
+import { BAYS as TERMINAL, STATION } from '../../packages/buses/src/terminal.ts';
 import type { XZ } from './busroads.ts';
 
-/** A bay: the spot the front door stops at, 1.6 m out from the kerb, the kerb on the bus's right. */
+/** The spot the front door stops at, 1.6 m out from the kerb, the kerb on the bus's right. */
 export type Bay = { x: number; z: number };
 
-export const STATION = 'Älmhult station';
+export { STATION };
 
-/** The bays by their letter. A is not here: it is an ordinary stop on Knutsgatan. */
-export const BAYS: Record<string, Bay> = {
-    B: { x: 62.0, z: 14.4 },
-    E: { x: 46.9, z: 11.5 },
-    F: { x: 39.8, z: 38.5 },
-    G: { x: 30.4, z: 49.0 },
-    H: { x: 34.4, z: 26.0 },
-    Gemöskolan: { x: 645.6, z: -695.8 },
-};
+/** The bays by their letter: the terminal's a bus can get to (packages/buses terminal.ts; C and D below), and the school's. */
+const { B, E, F, G, H } = TERMINAL;
+export const BAYS: Record<string, Bay> = { B, E, F, G, H, Gemöskolan: { x: 645.6, z: -695.8 } };
 
 /** Stops whose buses turn round on a drive of their own, and the spot they stand at. */
 export const TURNS: Record<string, string> = { Gemöskolan: 'Gemöskolan' };
