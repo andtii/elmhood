@@ -2,17 +2,32 @@
 // (Track rendering is owned by the railway code; see rails.ts for the old unused version.)
 import { ShapeUtils, Vector2 } from 'three';
 import type { GenTile, XZ } from '@elmhood/town-kit';
+import { segDist } from '@elmhood/protocol';
 import { APRON } from '../platformThings.ts';
 import { sampleGrid } from '../terrain.ts';
-import { SurfaceBuilder, tint } from './builder.ts';
+import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './surf.ts';
 
 type Grid = GenTile['terrain'][0];
 
 const PLATFORM_H = 0.75;
-const C = { platform: tint('#77787a'), edge: tint('#d9d6cc'), line: tint('#e8e8e2'), strip: tint('#c9c5b8') };
+const C = { platform: tint('#77787a'), edge: tint('#d9d6cc'), line: tint('#e8e8e2'), strip: tint('#c9c5b8'), wall: tint('#a19e95'), foot: tint('#68625a') };
 /** How far in from a track's edge the safety line begins, how wide it is, and the ribbed strip beside it (m). */
 const LINE = 0.9, LINE_W = 0.1, STRIP_W = 0.35;
+/** How wide the edge stones are, and how much farther in than that a corner's stone may reach where the platform ends in a point (times as wide). */
+const STONE = 0.35, POINT = 4;
+/** How thick the edge stones are, seen from the track (m). */
+const THICK = 0.14;
+
+/** Where what lies `a` m in from the edge o -> p and what lies `b` m in from the edge p -> q meet: the mitre at corner p. `sgn`: 1 for a ring whose area is positive. Pure. */
+export function mitre(o: XZ, p: XZ, q: XZ, a: number, b: number, sgn: number): XZ {
+    const way = (s: XZ, e: XZ): XZ => { const l = Math.hypot(e[0] - s[0], e[1] - s[1]) || 1; return [(e[0] - s[0]) / l, (e[1] - s[1]) / l]; };
+    const u = way(o, p), v = way(p, q), nu: XZ = [-u[1] * sgn, u[0] * sgn], nv: XZ = [-v[1] * sgn, v[0] * sgn], cross = nu[0] * nv[1] - nu[1] * nv[0];
+    // (straight on: no corner to meet in)
+    if (Math.abs(cross) < 0.02) return [p[0] + nv[0] * b, p[1] + nv[1] * b];
+    const x = (a * nv[1] - b * nu[1]) / cross, z = (b * nu[0] - a * nv[0]) / cross, far = Math.hypot(x, z), most = Math.max(a, b) * POINT, f = far > most ? most / far : 1;
+    return [p[0] + x * f, p[1] + z * f];
+}
 
 export function buildPlatforms(t: GenTile, b: SurfaceBuilder) {
     const g = t.terrain[0];
@@ -52,37 +67,53 @@ function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: numb
     // the way it runs: what is painted along its edges isn't across its ends
     let far = 0, ax = 1, az = 0;
     for (const p of P) for (const q of P) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d > far) { far = d; ax = (q[0] - p[0]) / d; az = (q[1] - p[1]) / d; } }
+    const N = P.length, border = P.map((p, k) => onBorder(p, P[(k + 1) % N]));
+    const along = P.map((p, k) => { const q = P[(k + 1) % N], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return !border[k] && !shore[k] && l >= 0.05 && Math.abs(((q[0] - p[0]) * ax + (q[1] - p[1]) * az) / l) >= 0.85; });
+    /** The corner k of what lies `o` m in from its edge (the one after it, or `back`: before it): against the next tile's, the same on the next edge, or that edge's stones. */
+    const corner = (k: number, o: number, back = false): XZ => {
+        const e = (k + N - 1) % N, other = back ? k : e, there = border[other] ? 0 : o > STONE && !along[other] ? STONE : o;
+        return mitre(P[e], P[k], P[(k + 1) % N], back ? o : there, back ? there : o, sgn);
+    };
+    /** Room for both strips where the platform is narrow? */
+    const wide = ([x, z]: XZ, k: number) => P.every((p, i) => i === k || !along[i] || segDist(x, z, p, P[(i + 1) % N]) > LINE + LINE_W + STRIP_W - 0.02);
     for (let k = 0; k < P.length; k++) {
         const p = P[k], q = P[(k + 1) % P.length];
-        if (onBorder(p, q)) continue;
+        if (border[k]) continue;
         const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz);
         if (L < 0.05) continue;
         const ox = (dz / L) * sgn, oz = (-dx / L) * sgn;
-        const n = Math.max(1, Math.ceil(L / 2.5));
+        const n = Math.max(1, Math.ceil(L / 2.5)), i0 = corner(k, STONE), i1 = corner((k + 1) % N, STONE, true), inner = (f: number): XZ => [i0[0] + (i1[0] - i0[0]) * f, i0[1] + (i1[1] - i0[1]) * f];
         for (let s = 0; s < n; s++) {
             const f0 = s / n, f1 = (s + 1) / n;
-            const a0: XZ = [p[0] + dx * f0, p[1] + dz * f0], a1: XZ = [p[0] + dx * f1, p[1] + dz * f1];
+            const a0: XZ = [p[0] + dx * f0, p[1] + dz * f0], a1: XZ = [p[0] + dx * f1, p[1] + dz * f1], c0 = inner(f0), c1 = inner(f1);
             const y0 = hy[k] + (hy[(k + 1) % P.length] - hy[k]) * f0, y1 = hy[k] + (hy[(k + 1) % P.length] - hy[k]) * f1;
-            // wall
-            const w0 = b.v(a0[0], y0, a0[1], ox, 0, oz, C.edge, L * f0, 0, SURF.granite, 0.9);
-            const w1 = b.v(a1[0], y1, a1[1], ox, 0, oz, C.edge, L * f1, 0, SURF.granite, 0.9);
-            const w2 = b.v(a1[0], sampleGrid(g, a1[0], a1[1]) - 0.1, a1[1], ox, 0, oz, C.edge, L * f1, 1, SURF.granite, 0.9);
-            const w3 = b.v(a0[0], sampleGrid(g, a0[0], a0[1]) - 0.1, a0[1], ox, 0, oz, C.edge, L * f0, 1, SURF.granite, 0.9);
-            b.quadFacing(w0, w1, w2, w3, ox, oz, true);
+            // the edge stones' own side, and under it the wall: greyer, and dirty from the brakes' dust towards the ballast
+            const side = (h0: number, h1: number, l0: number, l1: number, hi: Tint, lo: Tint) => {
+                const at = (a: XZ, y: number, f: number, v: number, c: Tint) => b.v(a[0], y, a[1], ox, 0, oz, c, L * f, v, SURF.granite, 0.9);
+                b.quadFacing(at(a0, h0, f0, 0, hi), at(a1, h1, f1, 0, hi), at(a1, l1, f1, 1, lo), at(a0, l0, f0, 1, lo), ox, oz, true);
+            };
+            const g0 = sampleGrid(g, a0[0], a0[1]) - 0.1, g1 = sampleGrid(g, a1[0], a1[1]) - 0.1, t0 = Math.max(g0, y0 - THICK), t1 = Math.max(g1, y1 - THICK);
+            side(y0, y1, t0, t1, C.edge, C.edge);
+            if (y0 - g0 > THICK || y1 - g1 > THICK) side(t0, t1, g0, g1, C.wall, C.foot);
             // edge stones on top (inset strip, slightly proud)
-            const e = 0.35, lift = 0.012;
+            const e = STONE, lift = 0.012;
             const e0 = b.v(a0[0], y0 + lift, a0[1], 0, 1, 0, C.edge, L * f0, 0, SURF.slabs, 0.8);
             const e1 = b.v(a1[0], y1 + lift, a1[1], 0, 1, 0, C.edge, L * f1, 0, SURF.slabs, 0.8);
-            const e2 = b.v(a1[0] - ox * e, y1 + lift, a1[1] - oz * e, 0, 1, 0, C.edge, L * f1, e, SURF.slabs, 0.8);
-            const e3 = b.v(a0[0] - ox * e, y0 + lift, a0[1] - oz * e, 0, 1, 0, C.edge, L * f0, e, SURF.slabs, 0.8);
+            const e2 = b.v(c1[0], topAt(c1[0], c1[1], y1) + lift, c1[1], 0, 1, 0, C.edge, L * f1, e, SURF.slabs, 0.8);
+            const e3 = b.v(c0[0], topAt(c0[0], c0[1], y0) + lift, c0[1], 0, 1, 0, C.edge, L * f0, e, SURF.slabs, 0.8);
             b.triUp(e0, e1, e2); b.triUp(e0, e2, e3);
         }
         // along a track: the white safety line, and a strip of ribbed slabs inside it that a stick finds
-        if (shore[k] || Math.abs((dx * ax + dz * az) / L) < 0.85) continue;
+        if (!along[k]) continue;
         for (const [from, to, c, surf] of [[LINE, LINE + LINE_W, C.line, SURF.paint], [LINE + LINE_W, LINE + LINE_W + STRIP_W, C.strip, SURF.slabs]] as const) {
             // (in pieces: the mesh is drawn a stretch at a time, inView.ts)
-            const m = Math.max(1, Math.round(L / 8)), at = (i: number, o: number) => { const x = p[0] + (dx * i) / m - ox * o, z = p[1] + (dz * i) / m - oz * o; return b.v(x, topAt(x, z, hy[k] + ((hy[(k + 1) % P.length] - hy[k]) * i) / m) + 0.014, z, 0, 1, 0, c, (L * i) / m, o, surf, 0.8); };
-            for (let i = 0; i < m; i++) { const s0 = at(i, from), s1 = at(i + 1, from), s2 = at(i + 1, to), s3 = at(i, to); b.triUp(s0, s1, s2); b.triUp(s0, s2, s3); }
+            const m = Math.max(1, Math.round(L / 8)), ends = [from, to].map((o) => [corner(k, o), corner((k + 1) % N, o, true)]);
+            const on = (i: number, side: 0 | 1): XZ => { const [s, e] = ends[side]!; return [s![0] + ((e![0] - s![0]) * i) / m, s![1] + ((e![1] - s![1]) * i) / m]; };
+            const at = (i: number, side: 0 | 1) => { const [x, z] = on(i, side), u = (x - p[0]) * (dx / L) + (z - p[1]) * (dz / L); return b.v(x, topAt(x, z, hy[k] + ((hy[(k + 1) % N] - hy[k]) * u) / L) + 0.014, z, 0, 1, 0, c, u, side ? to : from, surf, 0.8); };
+            for (let i = 0; i < m; i++) {
+                if (!wide(on(i, 1), k) || !wide(on(i + 1, 1), k)) continue;
+                const s0 = at(i, 0), s1 = at(i + 1, 0), s2 = at(i + 1, 1), s3 = at(i, 1); b.triUp(s0, s1, s2); b.triUp(s0, s2, s3);
+            }
         }
     }
 }
