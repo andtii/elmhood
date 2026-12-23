@@ -40,7 +40,7 @@ float wipedAt( vec3 p, float steep, float foot, vec2 xs, float arm ) {
 }
 `;
 
-/** The snow that is left on the roof of one in three that are driven on a snowy day, on its own places (`lies`, 0..1): `up`, how much the face looks up. Needs `vSpot` and `vSeed`. */
+/** The snow that is left on the roof of one in three that are driven on a snowy day, on its own places (0..1); `up`: how much the face looks up. Needs `vSpot`, and stands where DIRT does. */
 export const LEFT_ON_ROOF = /* glsl */ `
 float leftOnRoof( float up ) {
     #ifdef WORLD_SHADING
