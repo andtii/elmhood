@@ -17,7 +17,7 @@ export const TOUCH = 0.6;
 export const GOOD = 0.6;
 /** Its own fit farther than this from its neighbours' median is an odd one (m): it takes theirs, unless its own is so good that no tree
  *  beside it can have made it: in a street drawn wrong one house may be drawn right. */
-export const ODD = 2, SURE = 0.75;
+export const ODD = 1.5, SURE = 0.75;
 /** Neighbours: within this (m), and so many of them. */
 export const NEAR = 60, FAR = 150, FEW = 4;
 /** Less than this is left alone, and none goes farther than MOST (m). */

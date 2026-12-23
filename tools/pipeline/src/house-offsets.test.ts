@@ -24,6 +24,13 @@ test('a weak fit and an odd one take their neighbours\' median', () => {
   assert.ok(listed.join().includes('w3'));
 });
 
+test('one that would go another way than its street does so only when its own fit is sure', () => {
+  // (1.8 m from its neighbours' way, as where a building the map lacks stands beside it)
+  const at = (fit: number) => { const l = street(); l[2] = house('w2', 28, 0, [-1.8, 0], { fit }); return of(offsets(l, [])).w2!; };
+  has({ w2: at(0.7) }, { w2: [0, -2] });
+  assert.ok(at(0.8)[0] < -1.5);
+});
+
 test('a lone one without a fit stays', () => { assert.deepEqual(offsets([house('w0', 0, 0, null)], []).moves, []); });
 
 test('those that touch move as one, by the largest; with one made by hand none does', () => {
