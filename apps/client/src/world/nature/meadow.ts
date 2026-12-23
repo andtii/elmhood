@@ -65,13 +65,13 @@ let made: Record<'plain' | 'daisies' | 'lupins', BufferGeometry> | undefined;
 const stretch = (x: number, z: number, wide: number, salt: number) => rng(hashXZ(Math.floor(x / wide), Math.floor(z / wide), salt))();
 
 const linear = new Color();
-/** What the blades at (x, z) are coloured with: the field's colour there, gone to straw as the ground does in winter (ground/materials.ts TERRAIN_FRAG). */
+/** What the blades at (x, z) are coloured with: the field's colour there, gone to straw in winter, paler than the ground under it (ground/materials.ts TERRAIN_FRAG). */
 function fieldColour(kind: 'base' | 'grass' | 'farmland', x: number, z: number, out: Float32Array, at: number) {
-    const [r, g, b] = openColour(kind, x, z), dull = seasonLook.value.w * 0.75;
+    const [r, g, b] = openColour(kind, x, z), dull = seasonLook.value.w;
     linear.setRGB(r / 255, g / 255, b / 255, 'srgb');
     const l = linear.r * 0.3 + linear.g * 0.59 + linear.b * 0.11;
-    out[at] = linear.r + (l * 1.12 - linear.r) * dull;
-    out[at + 1] = linear.g + (l * 1.01 - linear.g) * dull;
+    out[at] = linear.r + (l * 1.5 - linear.r) * dull;
+    out[at + 1] = linear.g + (l * 1.05 - linear.g) * dull;
     out[at + 2] = linear.b + (l * 0.61 - linear.b) * dull;
 }
 
