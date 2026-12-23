@@ -34,7 +34,7 @@ export type Now = {
  *  right (below 0: to the left), 12 at most. `snap`: there at once, and away again at once, for a place the ball goes that can't be seen from
  *  outside (under a floor): the camera doesn't travel through what is between. From a fixed `eye` only (no `round`, no `follow`). The only cuts that are
  *  shown with reduced motion and over the view from above too: the ball would be out of sight. */
-export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean; tilt?: number; snap?: boolean };
+export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; tall?: { eye?: P3; at?: P3 }; round?: P2; follow?: boolean; tilt?: number; snap?: boolean };
 /** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, that
  *  track with a floor of coloured glass between its edges (the ball is seen from below and behind too), or nothing (its look draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
 export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'glassTrack' | 'none';
@@ -52,7 +52,7 @@ export type Look = {
     teeLift?: [up: number, back: number];
     slow?: Slow[];
     cuts?: Cut[];
-    /** the hole stays so many seconds (4 at most) once the ball is in the cup, before the next putt or the next hole: for a big moment that begins there */
+    /** the hole stays so many seconds (4 at most, the course's last hole 6) once the ball is in the cup, before the next putt or the next hole: for a big moment that begins there */
     stay?: number;
     build(k: Kit): void;
 };
@@ -96,6 +96,8 @@ export type Kit = {
     /** A lamp's light on the felt round (x, y), `r` m wide and fading to nothing (round the cup: beside its hole). Keep it within the floor's
      *  edges. Its material's `opacity` is how strong it is. A draw call each. */
     pool(x: number, y: number, r: number, colour?: string, deck?: string): T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
+    /** Several lamps' light of one colour in one draw call, plainer than a `pool`: [x, y, r] each, all as strong as its material's `opacity`. */
+    pools(at: [x: number, y: number, r: number][], colour?: string, deck?: string): T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
     each(fn: (n: Now) => void): void;
     /** when the ball sets off switch `name`, or for every event of that kind ('land', 'cup', 'wall', …) */
     when(name: string, fn: (e: ShotEvent) => void): void;
@@ -107,6 +109,9 @@ export type Kit = {
         ring(at: V, colour?: string, r?: number): void;
         /** the camera trembles, 1 a lot */
         shake(k?: number): void;
+        /** Dusk to blue night over the hole and all round it, 0 (as it was) to 1: said every frame it is so (`each`), eased by the look. What
+         *  shines by itself stays as bright. */
+        night(k: number): void;
     };
     /** sounds.ts's, and `tone` and `hiss` for one's own */
     sound: typeof sounds & typeof voice;
@@ -124,8 +129,10 @@ export type Dressed = {
     update(ball: Sample, since: number, t: number, dt: number): void;
     /** the camera's trembling, and its place now if a big moment has it */
     shake(): number;
+    /** how much of night it is (0..1) */
+    night(): number;
     /** The camera's place now; `along`: it goes with the ball, so it must keep up. `snap`: at once. */
-    cut(): { eye: V; at: V | null; along?: boolean; tilt?: number; snap?: boolean } | null;
+    cut(tallScreen?: boolean): { tall: boolean; eye: V; at: V | null; along?: boolean; tilt?: number; snap?: boolean } | null;
     light: T.PointLight | null;
     dispose(): void;
 };
@@ -191,7 +198,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         framesOf(w, 0.1, upright).forEach(({ p, a, u }) => { const b = new T.BoxGeometry(gauge + 0.04, 0.008, 0.022); b.applyMatrix4(new T.Matrix4().makeBasis(a, u, new T.Vector3().crossVectors(a, u)).setPosition(p.clone().addScaledVector(u, y - 0.013))); still.parts.push(painted(b, colour2)); });
     };
     const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let now = 0, trembling = 0, flare = { s: 1, left: 0, k: 0 }, cutting: { c: Cut; at: number }[] = [];
+    let now = 0, trembling = 0, dusk = 0, flare = { s: 1, left: 0, k: 0 }, cutting: { c: Cut; at: number }[] = [];
 
     const solid = (m: Model, g: Model, to: T.Object3D, name = '') => {
         for (const [q, w] of [[m, mat], [g, shine]] as const) if (q.parts.length) { const mesh = new T.Mesh(joined(q.parts), w); mesh.castShadow = w === mat; mesh.receiveShadow = w === mat; mesh.name = name; to.add(mesh); }
@@ -200,6 +207,22 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
     const rings = quiet ? [] : Array.from({ length: 3 }, () => { const r = new T.Mesh(new T.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); r.visible = false; r.name = 'fx'; object.add(r); return { r, left: 0, to: 1 }; });
     let ring = 0;
     const none = () => {};
+    /** a lamp's light laid on the floor, fading to nothing at its edge */
+    const poolAt = (x: number, y: number, r: number, colour: string, deck: string | undefined, round: number, steps: number) => {
+        const inner = Math.hypot(x - h.cup[0], y - h.cup[1]) < 0.05 ? CUP_R + 0.013 : 0, geo = new T.RingGeometry(inner, r, round, steps), p = geo.getAttribute('position'), c = new T.Color(colour), tint: number[] = [];
+        for (let i = 0; i < p.count; i++) {
+            const px = p.getX(i), py = p.getY(i), k = T.MathUtils.smoothstep(1 - Math.hypot(px, py) / r, 0, 1);
+            tint.push(c.r * k, c.g * k, c.b * k);
+            p.setXYZ(i, x + px, kit.floor(x + px, y + py, deck) + 0.005, -y - py);
+        }
+        geo.setAttribute('color', new T.Float32BufferAttribute(tint, 3));
+        return geo;
+    };
+    const lamplight = (geos: T.BufferGeometry[]) => {
+        const m = new T.Mesh(joined(geos), new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        m.name = 'fx'; object.add(m); faded.push(m.material);
+        return m;
+    };
     const kit: Kit = {
         hole: h, at, still, glow, glass: panes, part,
         floor: (x, y, d) => heightOn(d ? R.byId.get(d)! : R.floors[0]!, x, y),
@@ -256,25 +279,16 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             return out;
         },
         bulbs: (p, s) => bulbs.add(p, s),
-        pool(x, y, r, colour = '#ffd98a', deck) {
-            const inner = Math.hypot(x - h.cup[0], y - h.cup[1]) < 0.05 ? CUP_R + 0.013 : 0, geo = new T.RingGeometry(inner, r, 40, 10), p = geo.getAttribute('position'), c = new T.Color(colour), tint: number[] = [];
-            for (let i = 0; i < p.count; i++) {
-                const px = p.getX(i), py = p.getY(i), k = T.MathUtils.smoothstep(1 - Math.hypot(px, py) / r, 0, 1);
-                tint.push(c.r * k, c.g * k, c.b * k);
-                p.setXYZ(i, x + px, kit.floor(x + px, y + py, deck) + 0.005, -y - py);
-            }
-            geo.setAttribute('color', new T.Float32BufferAttribute(tint, 3));
-            const m = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-            m.name = 'fx'; object.add(m); faded.push(m.material);
-            return m;
-        },
+        pool: (x, y, r, colour = '#ffd98a', deck) => lamplight([poolAt(x, y, r, colour, deck, 40, 10)]),
+        pools: (list, colour = '#ffd98a', deck) => lamplight(list.map(([x, y, r]) => poolAt(x, y, r, colour, deck, 12, 4))),
         each: (fn) => { each.push(fn); },
         when: (name, fn) => { whens.push([name, fn]); },
-        fx: quiet ? { sparks: none, puff: none, drops: none, crumbs: none, flash: none, ring: none, shake: none } : {
+        fx: quiet ? { sparks: none, puff: none, drops: none, crumbs: none, flash: none, ring: none, shake: none, night: none } : {
             sparks: (p, b) => specks!.sparks(p, b), puff: (p, b) => specks!.puff(p, b), drops: (p, b) => specks!.drops(p, b), crumbs: (p, b) => specks!.crumbs(p, b),
             flash(p, colour = '#ffe2a8', k = 1, s = 0.5) { light!.position.set(p[0], p[1] + 0.25, p[2]); light!.color.set(colour); flare = { s, left: s, k: k * (calm ? 1.5 : 6) }; },
             ring(p, colour = '#ffffff', r = 0.5) { const q = rings[ring = (ring + 1) % 3]!; q.r.position.set(p[0], p[1] + 0.02, p[2]); (q.r.material as T.MeshBasicMaterial).color.set(colour); q.left = 0.5; q.to = r; },
             shake(k = 0.5) { if (!calm) trembling = Math.max(trembling, k); },
+            night(k) { dusk = k; },
         },
         sound: quiet ? new Proxy({}, { get: () => none }) as Kit['sound'] : { ...sounds, ...voice },
         sign(x, y, k, w, high, text, more = {}) {
@@ -360,15 +374,18 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             cutting = since < 0 ? [] : cutting.filter((q) => t <= q.at + q.c.for);
         },
         shake: () => trembling,
-        cut() {
+        night: () => dusk,
+        cut(tallScreen) {
             const cut = cutting.findLast((q) => now >= q.at);
             if (!cut || (calm && !cut.c.snap)) return null;
-            const { eye, at: to, round, follow, tilt, snap } = cut.c, a = to ? at(...to) : null;
-            if (snap) return { eye: at(...eye), at: a, tilt: calm ? 0 : tilt, snap };
-            if (follow && last) return { eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true, tilt };
-            if (!round || !last) return { eye: at(...eye), at: a, tilt };
+            const { round, follow, tilt, snap } = cut.c;
+            const frame = tallScreen ? cut.c.tall : undefined, tall = !!frame;
+            const eye = frame?.eye ?? cut.c.eye, to = frame?.at ?? cut.c.at, a = to ? at(...to) : null;
+            if (snap) return { tall, eye: at(...eye), at: a, tilt: calm ? 0 : tilt, snap };
+            if (follow && last) return { tall, eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true, tilt };
+            if (!round || !last) return { tall, eye: at(...eye), at: a, tilt };
             const l = Math.hypot(last.x - round[0], last.y - round[1]) || 1, ox = (last.x - round[0]) / l, oy = (last.y - round[1]) / l;
-            return { eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true, tilt };
+            return { tall, eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true, tilt };
         },
         dispose() {
             object.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); });

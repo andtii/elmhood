@@ -109,7 +109,8 @@ export type Mover = {
  * `until`: carried only so many metres of the way, then on by its own weight (a lift, then a slide): `<id>:free` is set off there.
  * `clock`: the mouth is open only then. `leaves`: it waits at the start until the beginning of that clock's next period.
  * `need`: slower than this it isn't taken in; `most`: faster than this it rolls on over the mouth. `drag`: how it slows (m/s², 0.3). `out`: its speed when let go; `throws`: thrown instead,
- * number floor(t / every) of them. The ball is seen all the way, and a ride is short (6 s at most: the others wait). A switch by its id when it begins, by `<id>:end` when it is over.
+ * number floor(t / every) of them as it leaves; with several ways, the one with its way's number (a cannon that fires as it pointed when the ball rolled in,
+ * however long the fuse burns). The ball is seen all the way, and a ride is short (6 s at most: the others wait). A switch by its id when it begins, by `<id>:end` when it is over.
  */
 export type Ride = {
     id: string; mouth: Circle; deck?: string;
