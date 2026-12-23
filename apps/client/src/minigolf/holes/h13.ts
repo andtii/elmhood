@@ -34,6 +34,13 @@ const rides: Ride[] = [
         ways: [[[0.04, 6.43, 0.06], [0.04, 6.45, 0.69], [-0.08, 6.51, 0.75], [-0.23, 6.53, 0.61]]],
         carry: 1.65, every: 0.5, throws: [{ to: [-0.38, 6.29, 0], top: 0.67 }, { to: [-0.57, 6.64, 0], top: 0.67 }],
     },
+    {
+        // A ball that reaches the first mouth outside its beat takes the mole's seam.
+        id: 'mole', mouth: [-0.26, 2.4, 0.071], clock: { period, on: 3.9, phase: -1.1 }, carry: 1.06, out: 0,
+        ways: [[[-0.26, 2.36, 0], [-0.38, 2.31, 0.035], [-0.58, 2.18, 0.025],
+            [-0.97, 2.12, 0.025], [-1.21, 1.99, 0.04], [-1.2, 1.94, 0.32],
+            [-1.1, 1.91, 0.46], [-0.96, 1.87, 0.45], [-0.84, 1.85, 0.22], [-0.8, 1.85, 0]]],
+    },
 ];
 const hole: Hole = {
     n: 13, name: 'Kaninkaos', theme: 'rabbits', par: 3,
@@ -46,6 +53,12 @@ const hole: Hole = {
             { k: 'hill', c: [-1.05, 3.09, 0.91], h: 0.34 },
             { k: 'hill', c: [-0.09, 3.63, 0.72], h: 0.24 },
             { k: 'hill', c: [-1.38, 4.84, 0.72], h: 0.19 },
+            // Spoil at the back of each burrow, shallow enough to putt across.
+            { k: 'hill', c: [-0.28, 2.56, 0.235], h: 0.035 },
+            { k: 'hill', c: [0.86, 3.7, 0.226], h: 0.032 },
+            { k: 'hill', c: [-0.62, 5, 0.234], h: 0.034 },
+            { k: 'hill', c: [0.22, 6.37, 0.198], h: 0.024 },
+            { k: 'hill', c: [-1.26, 2.12, 0.223], h: 0.034 },
             { k: 'funnel', c: [...cup, 0.69], h: 0.046 },
         ],
     }],
