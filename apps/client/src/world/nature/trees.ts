@@ -18,11 +18,8 @@ const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
 const REACH = 26;
 
 const mats = {
-    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
+    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: true, see: 'vertex' }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: 'pixel' }),
-    low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
-    /** the distant model of a tree that sheds its leaves */
-    lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'low' }),
 };
 
 /** One model's meshes for some of a species' trees: they share where the trees stand. */
@@ -119,7 +116,7 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
         return {
             at, matrices, colours, order: new Uint16Array(n), shown: new Uint16Array(n), far: 0, ball: ballOf(md.low),
             near: stand(md.trunk, md.crown), mid: stand(md.midTrunk, md.midCrown),
-            low: new Stand(n, [{ geo: md.low, mat: broad ? mats.lowBroad : mats.low, tinted: true, shadow: false }], object),
+            low: new Stand(n, [{ geo: md.low, mat: mats.leaves, tinted: true, shadow: false }], object),
         };
     });
     /** Those far off are by far the most, and throw no shadow: only the ones in view are drawn. */
