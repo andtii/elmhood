@@ -153,7 +153,7 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
 // In front two round lamps in a dark housing with a strip of light under them; behind, red over all with
 // the lamp that is always lit as a bar, and the white one for backing; blinks: where the indicator is.
 vec3 lampAt( vec2 q, float soft, bool front, out float lit, out float blinks ) {
-    blinks = 0.0;
+    lit = blinks = 0.0;
     float edge = smoothstep( 0.0, 0.05 + soft, min( q.y, 1.0 - q.y ) );
     if ( front ) {
         vec2 c = vec2( q.x < 0.52 ? 0.29 : 0.74, 0.58 );
@@ -201,6 +201,8 @@ else if ( aSurf.x > ${GLASS}.5 ) {
     else if ( aSurf.x == ${SIGN}.0 ) vGlow = dark && mod( iCar.z, 128.0 ) < 63.5 ? vec3( 0.55, 0.4, 0.1 ) : vec3( 0.0 );
     else if ( aSurf.x == ${SALOON}.0 ) vGlow = dark ? vec3( 0.9, 0.72, 0.45 ) : vec3( 0.0 );
     else if ( aSurf.x == ${INSIDE}.0 ) vGlow = dark ? color.rgb * vec3( 1.0, 0.8, 0.5 ) : vec3( 0.0 );
+    // (a car's far off, plain: all of the lamp on that side)
+    if ( aSurf.x == ${TAIL}.0 && aPart.z > 0.3 && aPart.z < 0.5 && ( position.x < 0.0 ? left : right ) ) vGlow = vec3( 1.5, 0.5, 0.01 );
 }
 `;
 
@@ -236,7 +238,7 @@ ${HOW_COATED}   // farther off the paint and the lamps are plain
 if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) {
     diffuseColor.rgb = mix( diffuseColor.rgb, lampAt( vSheet, soft, vSurf.x == ${HEAD}.0, lampLit, blinks ), coated );
     lampLit = mix( 1.0, lampLit, coated );
-    blinks *= coated * step( 0.5, vSpot.x < 0.0 ? mod( vBlink, 2.0 ) : floor( vBlink * 0.5 ) );
+    blinks *= step( 0.5, vSpot.x < 0.0 ? mod( vBlink, 2.0 ) : floor( vBlink * 0.5 ) );
 } else if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${LEFT_LAMP}.0 || vSurf.x == ${RIGHT_LAMP}.0 ) ) {
     diffuseColor.rgb = mix( diffuseColor.rgb, sideLampAt( vSheet, soft, lampLit ), coated );
     lampLit = mix( 1.0, lampLit, coated );
@@ -359,4 +361,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-18';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-19';

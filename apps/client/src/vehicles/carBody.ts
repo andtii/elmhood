@@ -123,6 +123,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                     const face: [V3, V3, V3, V3] = [m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!)];
                     // (the lamps go on round the corners)
                     if (b.into === 'near' && (s0 === HEADLAMP || s0 === TAILLAMP || s0 === CORNER[0] || s0 === CORNER[1])) b.lens(face, s0 !== TAILLAMP ? [1 + d0 * 1.6, 1 + d1 * 1.6] : [1 + (L - d0) * 1.6, 1 + (L - d1) * 1.6], s0, out, true);
+                    else if (s0 === TAILLAMP) b.farTail(() => b.quad(...face, s0, out));
                     else b.quad(...face, s0, out);
                 }
             });
@@ -138,7 +139,8 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                 b.quad([-l1[0], l1[1], l1[2]], l1, h1, [-h1[0], h1[1], h1[2]], centre, out);
                 sides((_, m) => {
                     if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out, true);
-                    else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? (tail ? TAILLAMP : HEADLAMP) : k === 0 ? PLASTIC : dark ? GRILLE : BODY, out);
+                    else if (lamp && tail) b.farTail(() => b.quad(m(l1), m(lo), m(hi), m(h1), TAILLAMP, out));
+                    else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? HEADLAMP : k === 0 ? PLASTIC : dark ? GRILLE : BODY, out);
                 });
             }
         }
