@@ -278,6 +278,7 @@ export const Game = component((ctx) => {
                         <Late of="Konsert" before />
                         <Skateparks />
                         <Late of="GraffitiWall" before />
+                        <Late of="Power" before />
                         <Late of="Mtb" before />
                         <Late of="Courses" before />
                         <Late of="Linbana" before />

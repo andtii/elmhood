@@ -119,6 +119,7 @@ export { Trampolines } from './trampoline/Trampolines.tsx';
 export { TrampolineHud } from './trampoline/TrampolineHud.tsx';
 export { WaterskiHud } from './waterski/WaterskiHud.tsx';
 export { Waterski } from './waterski/Waterski.tsx';
+export { Power } from './power/Power.tsx';
 export { Portal } from './paradis/Portal.tsx';
 export { FlygPortal } from './flyg/Portal.tsx';
 export { DiscGolf } from './discgolf/DiscGolf.tsx';
