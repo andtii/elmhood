@@ -1,19 +1,23 @@
-# The town map's picture for the jobs that build the client (ci.yml): drawing it is most of a build, and it
-# only changes with the town's data and the code that draws it. tools/scripts/mapCache.ts says which picture
+# The town map's picture and Paradisfjället's mountain for the jobs that build the client (ci.yml): making them is most
+# of a build, and they only change with what they are made from. tools/scripts/mapCache.ts says which ones
 # this checkout needs, and looks at that again as it builds. A branch finds main's pictures and its own.
 # Only CI keeps them: a release draws its own. After pnpm install.
 name: map picture
-description: The town map's picture from the cache, for pnpm build
+description: The town map's picture and the mountain from the cache, for pnpm build
 runs:
   using: composite
   steps:
     - id: key
       shell: bash
       run: |
-        key="$(node tools/scripts/mapCache.ts)"
-        echo "key=$key" >> "$GITHUB_OUTPUT"
+        keys="$(node tools/scripts/mapCache.ts)"
+        echo "$keys" >> "$GITHUB_OUTPUT"
         echo "ELMHOOD_MAP_CACHE=$RUNNER_TEMP/map-picture" >> "$GITHUB_ENV"
     - uses: actions/cache@v4
       with:
         path: ${{ runner.temp }}/map-picture
-        key: map-${{ steps.key.outputs.key }}
+        key: map-${{ steps.key.outputs.map }}
+    - uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/map-picture/mountain
+        key: mountain-${{ steps.key.outputs.mountain }}

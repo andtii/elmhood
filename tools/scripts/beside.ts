@@ -9,7 +9,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 
 const MADE = {
     /** Paradisfjället */
-    mountain: async () => (await import('./mountainFile.ts')).mountainBytes(),
+    mountain: async (root: string) => (await import('./mapCache.ts')).mountainFile(root),
     /** the kommun for the flying game, packed (7: a twentieth larger than 9, in a sixth of the time) */
     flygland: async (root: string): Promise<Uint8Array> => gzipSync((await import('./flygland.ts')).landBytes(root), { level: 7 }),
     /** the mid layer's blocks, by their file's name */
