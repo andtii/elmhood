@@ -32,6 +32,7 @@ export * from './villa-yards.ts';
 export * from './tile-looks.ts';
 export * from './front-frame.ts';
 export * from './garden-buildings.ts';
+export * from './garage-leaf.ts';
 export * from './seen-walls.ts';
 export * from './low-part.ts';
 export * from './large-buildings.ts';
