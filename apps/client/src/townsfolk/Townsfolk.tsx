@@ -21,6 +21,7 @@ import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { HEIGHT, RADIUS } from '../physics/playerBody.ts';
 import { stance } from '../bikes/pose.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
+import { Carried, SEEN } from './carry.ts';
 import { figureOf, makeCompany, type Company } from './company.ts';
 import { childLook, lookOf } from './looks.ts';
 import { Pawns, stepOn, type Gait } from './pawns.ts';
@@ -117,7 +118,7 @@ export const Townsfolk = component((ctx) => {
     const root = new Group();
     root.name = 'townsfolk';
     const pawns = new Pawns(root, 200);
-    const dogs = new Dogs(root, 6);
+    const dogs = new Dogs(root, 6), carried = new Carried(root);
     const seen = new Map<string, Seen>();
     const list: Seen[] = [];
     const spare: Figure[] = [];
@@ -227,7 +228,7 @@ export const Townsfolk = component((ctx) => {
         if (++looked % 60 === 0) followPlayer(me.position.x, me.position.z);
         const town = state.off ? null : state.town;
         if (!town) { // after the first rush of loading
-            if (list.length) { for (const e of list) dropFigure(e); list.length = 0; seen.clear(); pawns.flush(); dogs.flush(); }
+            if (list.length) { for (const e of list) dropFigure(e); list.length = 0; seen.clear(); pawns.flush(); dogs.flush(); carried.flush(); }
             waited += dt;
             if (waited > 4) loadTown(me.position.x, me.position.z);
             return;
@@ -391,6 +392,13 @@ export const Townsfolk = component((ctx) => {
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
                 if (f.umbrella) f.umbrella.visible = up;
                 if (up && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
+                // (no cup in the hand that holds the umbrella or waves)
+                const { holds } = e.k.w;
+                if (holds && f.mesh && !rare && size > 0.9 && e.d < SEEN && !(holds === 'cup' && (up || hello))) {
+                    const child = e.k.w.p.role === 'child', { bones } = f.mesh.skeleton;
+                    if (step) carried.hold(holds, bones, now / 1000, e.k.w.p.id);
+                    carried.push(holds, bones, now / 1000, e.k.w.p.id, child, holds === 'bag' && !up && !hello && lookOf(e.k.w.p.look).accessories.includes('bag'));
+                }
             } else {
                 const grown = e.k.w.p.role === 'child' ? 0.7 : 1, tall = grown * size;
                 gait.speed = e.speed / grown; gait.sat = e.sat;
@@ -406,6 +414,7 @@ export const Townsfolk = component((ctx) => {
         }
         pawns.flush();
         dogs.flush();
+        carried.flush();
     });
 
     state.drawn = () => list.map((e) => [e.k.w.id, e.x, e.z]);
@@ -417,6 +426,7 @@ export const Townsfolk = component((ctx) => {
         seen.clear();
         pawns.dispose();
         dogs.dispose();
+        carried.dispose();
     });
     return () => <primitive object={root} />;
 });

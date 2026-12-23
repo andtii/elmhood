@@ -10,10 +10,10 @@ export function lookOf(i: number): CharacterLook {
     return cache[i] ??= i < LOOKS ? makeLook(i) : postLook(i);
 }
 const GREY = HAIR.find((h) => h.label === 'Grå')!.value, YOUNG = HAIR.filter((h) => h.value !== GREY).map((h) => h.value);
-/** A child's: no beard, no grey hair, often a hat. */
+/** A child's: no beard, no grey hair, no shoulder bag, often a hat. */
 export function childLook(i: number): CharacterLook {
     const r = rng(hashString(`townsfolk-child:${i}`)), look = { ...lookOf(i % LOOKS) };
-    look.accessories = look.accessories.filter((a) => a !== 'beard');
+    look.accessories = look.accessories.filter((a) => a !== 'beard' && a !== 'bag');   // (a school bag: carry.ts)
     if (r() < 0.4) look.hat = 'beanie';
     if (look.hair === GREY) look.hair = YOUNG[Math.floor(r() * YOUNG.length)]!;
     return look;
