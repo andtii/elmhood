@@ -15,5 +15,4 @@ export const STREETS_NARROW: ReadonlySet<string> = new Set([
   'eneryda w44483019',
   'liatorp Hjortholmsvägen',
   'liatorp Tegnérvägen',
-  'liatorp Växjövägen',
 ]);
