@@ -80,6 +80,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform vec2 uRain;
     float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
+    float wxGlitter = 0.0; // the snow's glitter, where the sun reaches it
     float wxShine = 0.0;   // how much of a mirror the wet makes of this pixel: 0 dry or steep .. 1 a puddle
 #endif
 `;
@@ -109,6 +110,7 @@ export const cheaper = {
 
 ShaderChunk.lights_fragment_end += /* glsl */`
 #ifdef WORLD_SHADING
+if ( wxGlitter > 0.0 ) reflectedLight.directDiffuse *= 1.0 + 2.5 * wxGlitter;
 if ( uLampMap.w > 0.001 ) {
     vec3 wp = cameraPosition - vViewPosition * mat3( viewMatrix );
     vec2 luv = ( wp.xz - uLampMap.xy ) * uLampMap.z;
@@ -204,6 +206,25 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         #endif
         diffuseColor.rgb *= 1.0 - wet * ( 0.12 + 0.2 * clamp( up, 0.0, 1.0 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.94, 0.92, 0.89 ) * ( 0.94 + 0.06 * f ), snow );
+        float drift = snow * smoothstep( 0.8, 0.97, up ) * smoothstep( 110.0, 30.0, length( vViewPosition ) );
+        if ( drift > 0.02 ) {
+            // what lies on the ground is no sheet: the wind has laid it in low drifts, with small ripples across them near by
+            float a = q.x * 0.52 + q.y * 0.31 + 1.8 * sin( q.y * 0.17 + 0.6 * sin( q.x * 0.21 ) ), b = q.y * 0.83 - q.x * 0.36 + 1.5 * sin( q.x * 0.29 );
+            float near = smoothstep( 22.0, 5.0, length( vViewPosition ) ), c = q.x * 3.7 + q.y * 1.6 + 1.4 * sin( a ) + 2.0 * sin( q.y * 0.9 );
+            vec2 tilt = 0.17 * cos( a ) * vec2( 0.86, 0.51 ) + 0.13 * cos( b ) * vec2( - 0.4, 0.92 ) + 0.1 * near * cos( c ) * vec2( 0.92, 0.4 );
+            normal = normalize( normal + ( viewMatrix * vec4( tilt.x, 0.0, tilt.y, 0.0 ) ).xyz * drift );
+            // (and in their hollows it is bluer)
+            diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.84, 0.9, 0.97 ), drift * ( 0.5 - 0.3 * sin( a ) - 0.2 * sin( b ) ) );
+            if ( near > 0.4 ) {
+                // a crystal here and there throws the sun at whoever stands just there
+                // (the pattern comes again every 7 m: far from the town's middle a sine of so large a number is stripes)
+                vec3 at = fract( mod( floor( q * 55.0 ), 389.0 ).xyx * 0.1031 );
+                at += dot( at, at.yzx + 33.33 );
+                float h = fract( ( at.x + at.y ) * at.z );
+                vec3 way = normalize( vViewPosition );
+                wxGlitter = drift * smoothstep( 0.4, 0.9, near ) * step( 0.989, fract( h * 17.0 + 3.0 * ( way.x + way.y ) ) );
+            }
+        }
     }
 }
 #endif
