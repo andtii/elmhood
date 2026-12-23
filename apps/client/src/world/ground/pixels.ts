@@ -106,7 +106,8 @@ export function detailPixels(): Uint8Array<ArrayBuffer> {
         grass[i] = 0.42 + (r() - 0.5) * 0.08 + (fbm(u, v, 8, 4, 13) - 0.5) * 0.3;
     }
     // aggregate stones in asphalt (light and dark), stones on the gravel, flowers/dry bits in grass
-    dots(asphalt, S, 14000, 1, 2.4, () => (r() < 0.6 ? 0.16 : -0.14), r);
+    dots(asphalt, S, 22000, 1, 2.6, () => (r() < 0.55 ? 0.19 : -0.17), r);
+    dots(asphalt, S, 900, 2, 3.4, () => (r() < 0.75 ? 0.22 : -0.18), r);
     pebbles(gravel, S, rng(77));
     blades(grass, S, 130000, r);
     const data = new Uint8Array(S * S * 4);

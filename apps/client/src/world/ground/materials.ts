@@ -85,12 +85,12 @@ const FRAG_COLOUR = /* glsl */`
     float tone = 0.88 + 0.24 * mc.r;
     if (t < 0.5) {
         // a darker band of grime along the kerb (what has been mended is laid on it: mends.ts)
-        tone *= 0.9 + 0.2 * texture2D(uMacro, vWxz * 0.0045 + vec2(0.13, 0.57)).b; // one stretch older than the next
+        tone *= 0.84 + 0.32 * texture2D(uMacro, vWxz * 0.0045 + vec2(0.13, 0.57)).b; // one stretch older than the next
         tone *= mix(1.04, 0.97, smoothstep(0.3, 0.7, texture2D(uMacro, vWxz * 0.11).b));
         tone *= mix(0.8, 1.0, clamp(vSurf.z / 0.7, 0.0, 1.0));
         // where the wheels go it is worn smooth and pale, between them a little darker of what drips
         float lane = abs(mod(vSurf.z, 3.25) - 1.65);
-        tone *= 1.0 + (0.055 * (1.0 - smoothstep(0.2, 0.6, abs(lane - 0.76))) - 0.045 * (1.0 - smoothstep(0.1, 0.5, lane))) * step(vSurf.z, 7.0);
+        tone *= 1.0 + (0.1 * (1.0 - smoothstep(0.15, 0.55, abs(lane - 0.76))) - 0.07 * (1.0 - smoothstep(0.1, 0.5, lane))) * step(vSurf.z, 7.0);
     } else if (t > 3.5 && t < 4.5) {
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
     } else if (t > 6.5) {
@@ -125,7 +125,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-11';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-12';
     return m;
 }
 
