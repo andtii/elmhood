@@ -164,8 +164,9 @@ function withBends(l: Line): Line {
     const n = Math.max(2, Math.ceil(l.len / SLOW_STEP) + 1);
     const a: Point = { x: 0, z: 0, dx: 0, dz: 0 }, b: Point = { x: 0, z: 0, dx: 0, dz: 0 };
     const cost = zeros(n);
+    let behind = 0, ahead = 0;
     for (let i = 0; i < n; i++) {
-        pointAt(l, i * SLOW_STEP - 4, a); pointAt(l, i * SLOW_STEP + 4, b);
+        behind = nextPoint(l, i * SLOW_STEP - 4, behind, a); ahead = nextPoint(l, i * SLOW_STEP + 4, ahead, b);
         const turn = acos(a.dx * b.dx + a.dz * b.dz) / 8;     // per metre
         // (tail first it goes no faster than that anyway, and where the way folds it doesn't bend)
         cost[i] = crawls(l, i * SLOW_STEP) ? 1 : Math.max(1, FREE / Math.sqrt(SIDEWAYS / Math.max(turn, 1e-6)));
@@ -337,6 +338,20 @@ export function pointAt(l: Line, s: number, out: Point): Point {
     if (s <= 0) hi = Math.min(1, n - 1);
     else if (s >= l.len) lo = Math.max(0, n - 2);
     else while (hi - lo > 1) { const m = (lo + hi) >> 1; if (l.s[m] <= s) lo = m; else hi = m; }
+    return onPiece(l, s, lo, hi, out);
+}
+
+/** pointAt, for whoever goes along a whole line: `from` is the piece the last one was on, a shorter way along; which it is on now is returned. */
+function nextPoint(l: Line, s: number, from: number, out: Point): number {
+    const n = l.xs.length;
+    let lo = from;
+    if (s >= l.len) lo = Math.max(0, n - 2);
+    else while (lo < n - 2 && l.s[lo + 1] <= s) lo++;
+    onPiece(l, s, lo, Math.min(lo + 1, n - 1), out);
+    return lo;
+}
+
+function onPiece(l: Line, s: number, lo: number, hi: number, out: Point): Point {
     const L = l.s[hi] - l.s[lo], f = L > 0 ? (s - l.s[lo]) / L : 0;
     out.x = l.xs[lo] + f * (l.xs[hi] - l.xs[lo]);
     out.z = l.zs[lo] + f * (l.zs[hi] - l.zs[lo]);
@@ -398,8 +413,10 @@ export function passes(l: Line, x: number, z: number, max: number): Pass[] {
     const keep = () => { if (falling && last <= max) out.push({ s: at, off: last }); };
     for (let i = 1; i < l.xs.length; i++) {
         const ax = l.xs[i - 1], az = l.zs[i - 1], dx = l.xs[i] - ax, dz = l.zs[i] - az, L2 = dx * dx + dz * dz;
-        const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0;
-        const d = Math.hypot(x - ax - t * dx, z - az - t * dz);
+        // (one that can't come so near is only told as far off: most of a long line is)
+        const reach = max + Math.abs(dx) + Math.abs(dz), off = Math.abs(x - ax) > reach || Math.abs(z - az) > reach;
+        const t = !off && L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0;
+        const d = off ? Infinity : Math.hypot(x - ax - t * dx, z - az - t * dz);
         if (d > last) keep();
         falling = d < last || (d === last && falling);
         last = d; at = l.s[i - 1] + t * (l.s[i] - l.s[i - 1]);

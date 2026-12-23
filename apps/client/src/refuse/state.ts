@@ -5,7 +5,7 @@
 //
 // Dev, in any build: ?refuse=9.5 has it always half past nine on a weekday; ?refuse=off leaves it out.
 import { BusWaits, runsAt, serviceBase, tailFirst, type Live, type Prepared, type Run } from '@elmhood/buses';
-import { TRUCK, swedishDay, type Closing, type RefuseWay } from '@elmhood/protocol';
+import { TRUCK, refuseDay, swedishDay, type Closing, type RefuseWay } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { frameAt, type BusFrame, type BusRun } from '../buses/frame.ts';
 import { CROSSINGS, closings } from '../crossings/store.ts';
@@ -13,7 +13,6 @@ import { timed } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { LEAVE, areaKey, boxDistance, nearTown, type TownBox } from '../world/stream/towns.ts';
 import { planOf, type Ask } from './plan.ts';
-import { dayAt } from './rules.ts';
 
 const files = import.meta.glob<{ default: unknown }>('../../../../town/refuse/*.json');
 const towns = region.towns as TownBox[], HOME = 'Älmhult', home = towns.find((t) => t.name === HOME)!;
@@ -29,7 +28,7 @@ export function refuseOffset(): number {
     if (by === null) {
         // the next weekday, today with it, at that hour, and on from there
         const now = serverNow(), at = (k: number) => serviceBase(swedishDay(now + k * 86_400_000)) + hour * 3_600_000;
-        const k = [0, 1, 2, 3].find((d) => dayAt(at(d)) >= 0);
+        const k = [0, 1, 2, 3, 4, 5, 6].find((d) => refuseDay(at(d)) >= 0);
         by = k === undefined ? 0 : at(k) - now;
     }
     return by;
@@ -46,7 +45,7 @@ export function followTruck(x: number, z: number) {
     const real = performance.now();
     if (REFUSE_OFF || real < next) return;
     next = real + 1000;
-    const t = serverNow() + refuseOffset(), day = dayAt(t);
+    const t = serverNow() + refuseOffset(), day = refuseDay(t);
     at = nearTown(towns, (k) => k !== areaKey(HOME) && keys.has(k), x, z, at);
     const town = at || (boxDistance(home, x, z) < LEAVE ? areaKey(HOME) : '');
     const name = day >= 0 && town ? `${town}-${day}` : '', date = swedishDay(t), want = files[`../../../../town/refuse/${name}.json`] ? `${name} ${date}` : '';

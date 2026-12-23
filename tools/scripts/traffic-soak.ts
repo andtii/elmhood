@@ -17,7 +17,10 @@
 // Buses (--buses on): Älmhult's, by the timetable of a Wednesday from 06 on, as the server has the cars keep clear of
 // them (packages/buses road.ts); --buses late: every other one up to ten minutes late.
 //
-//   node tools/scripts/traffic-soak.ts [--drivers 2] [--buses on] [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
+// The refuse truck (--truck 3: Thursday's, 0 Monday's): on its way from when it sets off, with a player always near it, so there are
+// cars where it is, and one who stands in the lane of the blind street it backs into next. --minutes 345 is the longest round.
+//
+//   node tools/scripts/traffic-soak.ts [--drivers 2] [--buses on] [--truck 3] [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
 //
 // Prints per seed: cars, how many move, the longest any car has stood still, how many locks the
 // deadlock breaker undid and how many stuck cars left unseen. Exits 1 when a car stood still
@@ -29,9 +32,10 @@ import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
 import { pick, pointOn } from '../../packages/traffic/src/motion.ts';
 import { People } from '../../packages/traffic/src/people.ts';
-import { BusPlaces, BusWaits, prepare, serviceBase, type Live } from '../../packages/buses/src/index.ts';
+import { BusPlaces, BusWaits, pointAt, poseOf, prepare, runsAt, schedOf, serviceBase, type Live } from '../../packages/buses/src/index.ts';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 import type { Closing } from '../../packages/protocol/src/crossings.ts';
+import { TRUCK, TRUCK_WIDTH, refuseTimetable, type RefuseWay } from '../../packages/protocol/src/refuse.ts';
 import { opt } from './args.ts';
 
 const MINUTES = Number(opt('minutes') ?? 180);
@@ -60,6 +64,11 @@ const closingsAt = (t: number): Closing[] => !TRAINS ? [] : crossings.flatMap((c
   const n = Math.floor(((t - busFrom) / 1000 + k * 100) / 240);
   return [n - 3, n - 2, n - 1, n].map((q) => { const warn = busFrom + (q * 240 - k * 100) * 1000; return { id: c.id, warn, down: warn + 10000, from: warn + 25000, to: warn + 60000, up: warn + 70000 }; });
 });
+
+// the refuse truck, its clock ahead of the buses' by `ahead`
+const TRUCK_DAY = opt('truck');
+const way = TRUCK_DAY === undefined ? null : read<RefuseWay>(`refuse/${AREA || 'almhult'}-${TRUCK_DAY}.json`);
+const truck = way && prepare(refuseTimetable(way, AREA || 'almhult', BUS_DAY)), ahead = way ? way.from * 1000 - 6 * 3600000 : 0;
 
 /** Distance from (x, z) to the nearest car path, and that path's half width. */
 function nearestPath(x: number, z: number): { d: number; half: number; path: number } {
@@ -148,6 +157,13 @@ for (const seed of SEEDS) {
   const told = new Set<number>();
   let now = 1.8e12;
   const t0 = now;
+  // (one who rides is in no car's way, and has cars round them)
+  const by: Spot = { id: 77, x: 0, z: 0, vx: 0, vz: 0, rides: true };
+  const inTheWay: Spot = { id: 78, x: 0, z: 0, vx: 0, vz: 0, rides: false }, dead = { x: 0, z: 0, dx: 0, dz: 0 }, pose = { s: 0, v: 0, stop: -1, standing: false };
+  if (truck) players.push(by, inTheWay);
+  const into = new Set<number>(), spot = { x: 0, z: 0 };
+  let nosed = 0, tailed = 0, waited = 0;
+  const truckPlaces = new BusPlaces(1e6), truckLive: Live = { delay: new Map(), canceled: new Set(), waits: new BusWaits(crossings, (t) => closingsAt(t - ahead).map((c) => ({ ...c, warn: c.warn + ahead, down: c.down + ahead, from: c.from + ahead, to: c.to + ahead, up: c.up + ahead }))) };
   const steps = Math.round((MINUTES * 60000) / TICK);
   let maxStill = 0, sumMoving = 0, samples = 0, lastIssued = 0;
   const wall = performance.now();
@@ -182,7 +198,32 @@ for (const seed of SEEDS) {
     } else { walker.vx = 0; walker.vz = 0; }
     const closed = tr.gates.map((c, k) => { const at = ((now - t0) / 1000 + k * 100) % 240; c.shut = TRAINS && at < 70; return TRAINS ? at : -1; });
     for (const t of taxis) drive(t, TICK / 1000);
-    crowd.update(Math.floor(now), players, plan ? places.at(plan, busFrom + (now - t0), live) : []);
+    const wide = plan ? places.at(plan, busFrom + (now - t0), live) : [];
+    if (truck) {
+      const at = truckPlaces.at(truck, busFrom + ahead + (now - t0), truckLive);
+      wide.push(...at);
+      if (at.length > 1) {
+        by.x = at[0].x; by.z = at[0].z;
+        // somebody stands in the blind street it backs into next, or is in, near the end of its way there
+        const run = runsAt(truck, busFrom + ahead + (now - t0), truckLive)[0], line = truck.lines[0];
+        if (run && poseOf(schedOf(truck, 0), run.tau, pose)) {
+          const k = line.back.findIndex((b, i) => i % 2 === 1 && b > pose.s - 20);
+          if (k > 0) { pointAt(line, line.back[k] - 8, dead); inTheWay.x = dead.x; inTheWay.z = dead.z; }
+        }
+        // is it in a car? (a car as a line along its middle, the truck as wide as both)
+        const [a, b] = at as [Spot, Spot], l = len2(a.x - b.x, a.z - b.z) || 1, ux = (a.x - b.x) / l, uz = (a.z - b.z) / l, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, tail = a.vx * ux + a.vz * uz < 0;
+        for (const c of tr.cars.values()) {
+          if (c.stillAt >= 0 && len2(c.x - mx, c.z - mz) < 60) waited = Math.max(waited, now - Math.max(c.stillAt, c.trainAt));
+          if (Math.abs(c.x - mx) > 12 || Math.abs(c.z - mz) > 12) continue;
+          const hit = [-0.45, 0, 0.45].some((k) => { pointOn(g, c.cur.lane, c.cur.s + c.len * k, spot); const x = spot.x - mx, z = spot.z - mz; return Math.abs(x * ux + z * uz) < TRUCK / 2 && Math.abs(x * uz - z * ux) < TRUCK_WIDTH / 2 + 0.7; });
+          if (!hit) { into.delete(c.id); continue; }
+          if (into.has(c.id)) continue;
+          into.add(c.id); if (tail) tailed++; else nosed++;
+          if (nosed + tailed <= 12) console.log(`  through a car at ${mx.toFixed(0)},${mz.toFixed(0)}, ${tail ? 'tail' : 'nose'} first at ${len2(a.vx, a.vz).toFixed(1)} m/s, it ${c.stillAt >= 0 ? 'stands' : `drives ${c.v.toFixed(1)}`}`);
+        }
+      }
+    }
+    crowd.update(Math.floor(now), players, wide);
     tr.step(now, players, [], crowd);
     tr.gates.forEach((c, k) => {
       for (const car of tr.cars.values()) {
@@ -222,6 +263,7 @@ for (const seed of SEEDS) {
   }
   const ms = (performance.now() - wall) / steps;
   console.log(`seed ${seed}: ${MINUTES} min, moving on average ${((100 * sumMoving) / Math.max(1, samples)).toFixed(1)}% of cars, longest still ${(maxStill / 1000).toFixed(0)} s, breaker ${tr.broken}, stuck cars taken off ${tr.cleared}, ${ms.toFixed(2)} ms per tick`);
+  if (truck) console.log(`seed ${seed}: the truck went through ${nosed} cars nose first and ${tailed} tail first; the longest one stood within 60 m of it: ${(waited / 1000).toFixed(0)} s`);
   console.log(`seed ${seed}: ${over} cars over the level crossings, ${onTrack} ticks with one on a closed one's track`);
   if (onTrack > 0) underTrain = true;
   worst = Math.max(worst, maxStill);

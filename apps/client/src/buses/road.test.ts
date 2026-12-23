@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BusTimetable, Closing, CrossingFile } from '@elmhood/protocol';
 import { BusPlaces, BusWaits, LENGTH, placeBus, prepare, schedOf, seenAt, serviceBase, type Live, type Place } from '@elmhood/buses';
-import { busSummary } from '../../../../packages/buses/src/check.ts';
-import { BUS_FIXTURE } from '../../../../packages/buses/src/check.fixture.ts';
+import { backSummary, busSummary } from '../../../../packages/buses/src/check.ts';
+import { BACK_FIXTURE, BUS_FIXTURE } from '../../../../packages/buses/src/check.fixture.ts';
 
 const town = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), '../../town', f), 'utf8')) as unknown;
 
@@ -15,6 +15,15 @@ describe('the buses as the cars see them', () => {
         const got = busSummary();
         expect(got.length).toBe(BUS_FIXTURE.length);
         expect(Math.max(...got.map((v, i) => Math.abs(v - BUS_FIXTURE[i]!)))).toBeLessThan(1e-4);
+    });
+
+    it('so are one that backs into a street, and where the cars behind it keep back to meanwhile', () => {
+        const got = backSummary();
+        expect(got.length).toBe(BACK_FIXTURE.length);
+        expect(Math.max(...got.map((v, i) => Math.abs(v - BACK_FIXTURE[i]!)))).toBeLessThan(1e-4);
+        // three places each time from near the fold until it is well in, and its nose never behind its tail
+        const ids = got.filter((v) => v < -1000 && Number.isInteger(v));
+        expect(new Set(ids).size).toBe(3);
     });
 
     it('lie along the bus as it is drawn: on time, late, and held at a crossing', () => {

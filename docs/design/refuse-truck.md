@@ -22,7 +22,7 @@ Counted on the tiles as the game has them, with today's rule for which day a nei
 - **A timetable like a bus's.** The way and the times are a `BusTimetable` of one trip a day: the stops are where it empties, a few homes at a time, and have no names. So `packages/buses` works out where it is from the shared clock, the same on every page and on the server, and nothing is sent. It has a file of its own, so no board, sign or ride knows of it.
 - **Made ahead** by a script (`pnpm refuse`), from the bins, the road graph and `busroads.ts` (lanes, `bend`, the kerbs). It takes the nearest street not yet done, over the graph, and comes in and leaves by a road out of town, unseen. It keeps 2.5 m of truck clear of every wall, fence, hedge, parked car, lamp, sign and mailbox: a little aside where that is enough, else another way. Of 3084 homes it misses 22, in streets it can't get into so. A test fails when more than a few homes, or things in its way, have come since.
 - **Backing.** A shape gets an optional list of the stretches driven tail first. `placeBus` then has the axles the other way round and goes straight on past the turning point, where the way folds. It drives past the mouth, backs in to the last home and empties on the way out. A shape without the list, so every bus, is worked out exactly as before.
-- Its dates are every weekday from the clock, not a list that runs out. Public holidays are ordinary days, as for the shops.
+- Its dates are every weekday from the clock, not a list that runs out. On a day off (`dayOff`, as the post) there is no truck, and no bins are out for it.
 
 ## Which bins
 
@@ -34,7 +34,7 @@ A truck of our own: a white cab, a plain green body with a loader at the back, o
 
 ## How the server's cars see it
 
-By `packages/buses/src/road.ts` and `server/src/busroad.velt` as they are: `BusRoad` gets the truck's timetable as a second one to look in, and cars keep behind it and wait. Only in Älmhult, as with the buses. The setting that turns the buses off in traffic turns this off too.
+By `packages/buses/src/road.ts` and `server/src/busroad.velt`: `BusRoad` has the truck's timetable as a second one to look in, and cars keep behind it and wait. Before it backs into a street the cars after it are held a truck's length and more farther behind, so that it has room to. Only in Älmhult, as with the buses. The setting that turns the buses off in traffic turns this off too.
 
 A long queue behind a truck that stops every 30 m would be a nuisance, so `traffic-soak.ts` runs a Thursday morning first: no car may stand longer than it may today. If one does, the truck draws in to the kerb where the street is wide enough, before anything else is tried.
 

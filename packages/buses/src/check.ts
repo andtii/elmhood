@@ -4,6 +4,7 @@
 // stop. Plain TypeScript Velt compiles.
 import type { BusLive, BusTimetable, BusTrip } from '../../protocol/src/buses.ts';
 import type { Closing, Crossing } from '../../protocol/src/crossings.ts';
+import { refuseTimetable } from '../../protocol/src/refuse.ts';
 import { liveDelays, prepare, serviceBase, type Live } from './plan.ts';
 import { BusPlaces } from './road.ts';
 import { BusWaits } from './waits.ts';
@@ -52,6 +53,23 @@ export function busSummary(): number[] {
     for (let s = -20; s < 640; s += 7.3) {
         const t = Math.floor(checkTime(s));
         for (const b of places.at(p, t, live)) { out.push(b.id); out.push(b.x); out.push(b.z); out.push(b.vx); out.push(b.vz); }
+        out.push(0);
+    }
+    return out;
+}
+
+/** The same of one that drives past a street's mouth, backs 60 m into it and comes out again the other way (the refuse truck). */
+export function backSummary(): number[] {
+    const pts: number[] = [0, 0];
+    const line = (n: number, dx: number, dz: number) => { for (let i = 0; i < n; i++) { pts.push(dx); pts.push(dz); } };
+    // 200 m east; back 16 m, round a corner and 50 m north; out again, on west
+    line(20, 1000, 0);
+    line(3, -200, 0); line(1, -200, -80); line(1, -140, -140); line(1, -80, -200); line(10, 0, -500);
+    line(10, 0, 500); line(1, -80, 200); line(1, -140, 140); line(1, -200, 80); line(10, -1000, 0);
+    const p = prepare(refuseTimetable({ pts, back: [20, 36], stops: [EIGHT + 30, EIGHT + 39, 203.4, EIGHT + 85, EIGHT + 97, 268, EIGHT + 125, EIGHT + 125, 420], from: EIGHT, at: 3.4 }, 'check', DATE));
+    const live: Live = { delay: new Map<string, number>(), canceled: new Set<string>() }, places = new BusPlaces(1000), out: number[] = [];
+    for (let s = 1; s < 125; s += 3.3) {
+        for (const b of places.at(p, Math.floor(checkTime(s)), live)) { out.push(b.id); out.push(b.x); out.push(b.z); out.push(b.vx); out.push(b.vz); }
         out.push(0);
     }
     return out;
