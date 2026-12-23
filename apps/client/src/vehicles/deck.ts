@@ -105,7 +105,6 @@ export class DeckRide<D extends Deck> {
     }
     drop(all: readonly D[]) { for (const d of all) { d.bodies?.dispose(); d.bodies = null; } }
 
-    private clear(p: P3): P3 { const { wall, floor, front, rear } = this.k.room, x = wall - 0.45; return { x: Math.max(-x, Math.min(x, p.x)), y: floor, z: Math.max(front + 0.4, Math.min(rear - 0.4, p.z)) }; }
     private floor(d: D): Floor {
         const { front, rear } = this.k.room;
         return { mid: { x: 0, z: (front + rear) / 2 }, ok: ({ x, z }) => { const c = clearOf(this.k.room, { x, y: 0, z }); return c.x === x && c.z === z; }, others: () => othersAboard(d.f, this.k.room) };
