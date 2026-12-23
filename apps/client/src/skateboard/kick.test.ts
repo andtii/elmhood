@@ -5,7 +5,7 @@ import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { FB } from '../kuller/figure.ts';
 import { tooClose } from '../rideview/orbit.ts';
 import { kickAt } from './kick.ts';
-import { BOARD_KINDS, BOARDS, type BoardKind } from './kinds.ts';
+import { BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { DECK } from './model.ts';
 import { PLACES } from './parks.ts';
 import { cruiseOf, gripOf, newRoll, ROLLS, stepRoll } from './ride.ts';
