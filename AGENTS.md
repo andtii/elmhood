@@ -389,6 +389,7 @@ them (section 39).
 | `pnpm run fetch lm [--dry-run]` | Lantmäteriet's ground model, the parts we need (to `data/raw/lm/`; needs `LM_USER` and `LM_PASSWORD` in `server/.env`). `docs/design/lm-ground.md` |
 | `pnpm run fetch lm-houses`, `pnpm build-lm-houses <Town>...` | The buildings OSM lacks in a town, from Lantmäteriet's Byggnad, into `town/areas/<key>/houses.gen.json` (Älmhult's: `town/houses.gen.json`; what a tile there draws by hand is left out, `tools/pipeline/src/hand-drawn.ts`); then `build-tile`, `build-streets` and `build-places` with `--area`. `docs/design/lm-houses.md` |
 | `pnpm run fetch lm-laser`, `pnpm build-lm-roofs [--apply] [--theirs] [--rest]` | Älmhult's walls and roofs as Lantmäteriet's laser measured them, into `town/roofs.gen.json` and on the tiles (`heightSource` `laser`); `--apply` only puts them on, without the raw data, `--theirs` measures only those `build-lm-houses` has just added, `--rest` only those without a roof. `docs/design/lm-houses.md` |
+| `node src/build-house-offsets.ts <id>...` in `tools/pipeline` | How far the houses of these tiles lie from where the laser saw their roofs, into `town/house-offsets.gen.json`; every build of the pipeline then has them moved. Then `build-tile` and `build-streets`. `docs/design/lm-houses.md` |
 | `pnpm build-places` | Regenerate `town/places.gen.json` (section 25) |
 | `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
