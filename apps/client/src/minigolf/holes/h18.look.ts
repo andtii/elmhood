@@ -50,6 +50,7 @@ function yard(k: Kit) {
     bounds.forEach(([l, r], j) => {
         for (let i = 0; i < 10; i++) {
             const w = (r! - l!) / 10;
+            if (j < 4 && Math.abs(l! + w * (i + 0.5) - k.hole.tee[0]) < 0.3) continue;
             m.block(['#adb4bd', '#c2c1c2', '#b0b9c9'][(i * 3 + j + i * j) % 3]!,
                 at(l! + w * (i + 0.5), 0.289 + j * 0.175, 0.521), [w - 0.009, 0.004, 0.166]);
         }
