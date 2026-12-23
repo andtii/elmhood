@@ -23,10 +23,10 @@ const press = tapX('glide');
 export const GlideHud = component((ctx) => {
     const ui = promptFree(ctx);
     return () => {
-        const g = glideUi, p = g.prompt;
+        const g = glideUi, p = g.prompt, over = g.lake ? 'vattnet' : 'marken';
         const line = g.lift ? `Hissen ${g.lift === 'up' ? 'upp' : 'ner'} · ${g.floor} m${TOUCH ? '' : ' · X hoppar över'}`
-            : g.falling ? `Fritt fall · ${g.height} m över marken · ${g.speed} km/h`
-            : g.flying && g.gear ? `${NAME[g.gear]} · ${g.height} m över marken · ${g.speed} km/h`
+            : g.falling ? `Fritt fall · ${g.height} m över ${over} · ${g.speed} km/h`
+            : g.flying && g.gear ? `${NAME[g.gear]} · ${g.height} m över ${over} · ${g.speed} km/h`
             : g.gear && !p ? `${NAME[g.gear]} på · ta sats och hoppa från kanten` : '';
         const how = g.falling ? FALLS : (g.flying || (g.gear && !p)) && g.gear ? HOW[g.gear] : '';
         return (

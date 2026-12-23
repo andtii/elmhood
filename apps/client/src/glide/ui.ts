@@ -15,6 +15,8 @@ export const glideUi = signal({
     black: 0,
     floor: 0,
     height: 0,
+    /** over a lake */
+    lake: false,
     speed: 0,
 });
 
