@@ -7,8 +7,8 @@ const rim = (a: number, b: number, n: number) => arc(-0.6, 2.7, 1.4, a, b, n);
 const hole: Hole = {
     n: 6, name: 'Tekoppskarusellen', theme: 'tea', par: 3,
     tip: 'Rulla med karusellen eller slå hårt på grönt!',
-    tee: [0.4, 0.5], cup: [-0.03, 5.45],
-    line: [[0.4, 0.5], [0.24, 1.8], [0.76, 2.7], [1, 3.8], [-0.03, 5.45]],
+    tee: [0.4, 0.5], cup: [0.04, 5.45],
+    line: [[0.4, 0.5], [0.24, 1.8], [0.76, 2.7], [1, 3.8], [0.04, 5.45]],
     ways: {
         safe: [{ aim: 0, v: 1.8, t: 0 }, { aim: -1.49, v: 1, t: 6 }],
         daring: [{ aim: -0.0593, v: 5.5, t: 0 }],
@@ -24,7 +24,12 @@ const hole: Hole = {
             ...arc(0.1, 5.28, 1.54, -0.3, 3.88, 30),
         ],
         walls: [rim(0.46, 0.74, 3)],
-        zones: [{ k: 'turn', c: [-0.6, 2.7, 1.4], period }],
+        zones: [
+            { k: 'turn', c: [-0.6, 2.7, 1.4], period },
+            { k: 'funnel', c: [0.04, 5.45, 0.32], h: 0.05 },
+            // Steam from the left sends a wayward ball back to the gates before it takes another lap.
+            { k: 'wind', box: [-2, 1.65, 0.16, 3.85], ax: 10, ay: -1, up: 0, top: 0.12 },
+        ],
     }],
     movers: ['rose', 'mint', 'lemon'].map((id, i) => ({
         k: 'spin', p0: [-0.6, 2.7], orbit: 0.73, len: 0, r: 0.18,
