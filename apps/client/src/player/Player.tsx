@@ -483,7 +483,7 @@ export const Player = component((ctx) => {
         else if (skier.ski && (busy() || skiPress.pressed)) { skiPress.pressed = false; skier.end(b); }
         if (swimmer.on && (travel.target || miniMove.to || flying || pilot.busy)) swimmer.stop();
         if ((pilot.busy || pilot.gear) && (travel.target || busy())) pilot.stop(); // nor the lift or the gear, worn on the roof too
-        if (skyJump.go) { skyJump.go = false; if (!busy() && !travel.target) { flying = hud.flying = false; if (skyJump.up) { b.place(b.curr.x, b.curr.y + skyJump.up, b.curr.z); skyJump.up = 0; } pilot.jump(b, skyJump.yaw, skyJump.vx, skyJump.vz); aim = me.yaw = skyJump.yaw; turnLeft = 0; steering = false; } }
+        if (skyJump.go) { skyJump.go = false; if (!busy() && !travel.target) { flying = hud.flying = false; if (hands.held) hands.release(hands.held); if (skyJump.up) { b.place(b.curr.x, b.curr.y + skyJump.up, b.curr.z); skyJump.up = 0; } pilot.jump(b, skyJump.yaw, skyJump.vx, skyJump.vz); aim = me.yaw = skyJump.yaw; turnLeft = 0; steering = false; } }
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         if (linbana.ride && (travel.target || busy())) linbana.ride = null; // nor the chairlift (paradis/)
         // on a train between the towns (trains/riding.ts): the train carries us

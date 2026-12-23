@@ -37,6 +37,8 @@ export type DeckKind<D extends Deck> = {
     /** is `l` (its frame) before the gate? */
     atGate(l: P3): boolean;
     seats?: { near(l: P3, taken: Pick<ReadonlySet<number>, 'has'>): number; at(i: number): P3; up(i: number): P3 };
+    /** one may leave it under way, while its gate is `open` then: `out` puts them in the air outside it */
+    jump?: { open(d: D): boolean; out(b: PlayerBody, d: D): void };
     /** its size outside, when it has a roof and walls */
     shell?: ReturnType<NonNullable<Vehicle['shell']>>;
     /** it sets off with the player: what is said, and for how long (s) */
@@ -104,6 +106,8 @@ export class DeckRide<D extends Deck> {
 
     /** `p` (its frame) on its floor, clear of its walls: put back against one that leans, a body has no floor under it, and would be put back there for ever. */
     private clear(p: P3): P3 { const { wall, floor, front, rear } = this.k.room, x = wall - 0.45; return { x: Math.max(-x, Math.min(x, p.x)), y: floor, z: Math.max(front + 0.4, Math.min(rear - 0.4, p.z)) }; }
+    /** Out of it under way. */
+    private leap(b: PlayerBody, d: D) { this.k.jump!.out(b, d); sayRide('', 0); offer(this.k.icon, '', false); }
 
     /** The one the player is aboard or beside (within `m` of its middle). */
     near(b: PlayerBody, m: number): boolean { const { x, y, z } = b.curr; return this.on || this.k.all().some((d) => d.bodies && Math.hypot(d.f.x - x, d.f.y - y, d.f.z - z) < m); }
@@ -137,7 +141,11 @@ export class DeckRide<D extends Deck> {
         const mine = can && rider.seat < 0 ? this.of(rider.key) : undefined, jumped = !!mine?.bodies && clock.snapped;
         if (mine?.bodies && (jumped || (!d && !k.gateOpen(mine)))) { d = mine; if (!jumped || !mine.bodies.carries(b)) rider.enter(b, mine.key, mine.f, this.clear(this.last)); }
         sayTick(dt);
-        if (rider.key && d?.key !== rider.key) this.letGo();
+        if (rider.key && d?.key !== rider.key) {
+            const old = this.of(rider.key);
+            this.letGo();
+            if (old && !d && can && k.jump?.open(old)) { this.leap(b, old); return false; }   // walked out of its gate up there
+        }
         if (!d) this.tell(b, null);
         let main: Action = '';
         if (d) {
@@ -149,6 +157,10 @@ export class DeckRide<D extends Deck> {
             const { wall } = k.room;
             if (rider.seat < 0 && !jumped && !k.gateOpen(d) && l.x * k.side > wall - 0.2) rider.enter(b, d.key, d.f, this.clear(l));
             if (d.f.standing) main = 'off';
+            else if (k.jump?.open(d)) {
+                if (vehiclePress.main) { this.letGo(); this.leap(b, d); return false; }
+                main = 'jump';
+            }
             if (vehiclePress.main && main) { rider.leave(b, d, k.off, (gx, gz) => k.ground(d, gx, gz)); this.tell(b, null); offer(k.icon, main, false); return false; }
             if (aboard.refused) { aboard.refused = false; rider.refused = true; sayRide('Någon annan sitter där'); }
             const s = k.seats, sits = !!s && rider.seats(b, d, rider.seat < 0 ? s.near(l, { has: (i) => d.taken.has(i) || this.otherOn(d.key, i) }) : -1, s.at, s.up, walk, dt, turn);

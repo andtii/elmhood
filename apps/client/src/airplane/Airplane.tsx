@@ -54,8 +54,8 @@ export const Airplane = component((ctx) => {
         const m = (made ??= make());
         frameMatrix(f, it.matrix);
         it.matrixWorldNeedsUpdate = true;
-        // open where it stands; it shuts as it sets off
-        const open = f.standing ? 1 : 0;
+        // open where it stands, and up there while one may jump
+        const open = f.standing || f.jump ? 1 : 0;
         slid += Math.max(-dt * 1.2, Math.min(dt * 1.2, open - slid));
         m.door.position.z = slid * (DOOR.w - 0.05);
         // its engine starts a minute before it goes

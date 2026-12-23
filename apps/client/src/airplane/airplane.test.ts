@@ -12,6 +12,8 @@ import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { flights, way } from './flight.ts';
 import { airplane } from './model.ts';
 import { DOOR, OFF, ROOM, SEATS } from './plan.ts';
+import { Pilot } from '../glide/pilot.ts';
+import { skyJump } from '../glide/ui.ts';
 import { dropPlane, HOME, inPlane, KEY, plane, planeNear, planeStep, planeTick, waitLine } from './riding.ts';
 
 const DT = 1 / 60, T0 = Date.UTC(2027, 6, 7, 7, 0, 0);
@@ -70,6 +72,57 @@ it('takes one on by its door, carries one up, standing and on a seat, through it
     expect([inPlane(), aboard.at]).toEqual([false, undefined]);
     expect(p.curr.y).toBeCloseTo(HOME.y, 0);
     expect(Math.hypot(p.curr.x - HOME.x, p.curr.z - HOME.z)).toBeLessThan(4);
+}, 60_000);
+
+it('lets one jump while its door is open up there, from a seat or on foot, and nobody at any other time', () => {
+    const up = (t: number) => { clock.t = T0 + t * 1000; clock.snapped = true; run(DT); clock.snapped = false; run(0.2); }, w = way();
+    const board = () => { skyJump.go = false; clock.t = T0 - 30_000; run(0.1); toWorld(plane.f, OFF.x - 0.8, 0, DOOR.z, at); p.place(at.x, at.y, at.z); run(0.2); vehiclePress.main = true; run(0.3); expect(inPlane()).toBe(true); };
+    // the door is shut on the way up: neither X nor walking at it lets one out
+    board(); up(w.opens - 20);
+    expect(vehicleUi.main).toBe('');
+    vehiclePress.main = true; run(1, [-3, 0]);
+    expect([inPlane(), skyJump.go]).toEqual([true, false]);
+    // who stands leaning on it as it opens stays in, unless they walk on
+    up(w.opens - 1); run(0.6, [-3, 0]); run(1.5);
+    expect([inPlane(), skyJump.go], JSON.stringify(local())).toEqual([true, false]);
+    // open: X, on a seat
+    up(w.opens + 3);
+    expect([vehicleUi.main, vehicleUi.note]).toEqual(['jump', 'Dörren är öppen! Hoppa ut, eller följ med ner']);
+    put(0, SEATS[7]!.z + 0.2); run(0.1); seatPress.pressed = true; run(0.2);
+    expect(aboard.at?.s).toBeGreaterThanOrEqual(0);
+    vehiclePress.main = true; run(DT);
+    expect([inPlane(), skyJump.go, aboard.at, plane.taken.size, vehicleUi.note]).toEqual([false, true, undefined, 0, '']);
+    expect(Math.hypot(skyJump.vx, skyJump.vz)).toBeCloseTo(plane.f.v, 1);
+    expect(p.curr.y).toBeGreaterThan(HOME.y + 550);
+    // or simply out through the door
+    board(); up(w.opens + 10); put(-0.4, DOOR.z);
+    run(2, [-3, 0]);
+    expect([inPlane(), skyJump.go]).toEqual([false, true]);
+    // who stays goes down with it
+    board(); up(w.opens + 5); up(w.shuts + 2);
+    expect([inPlane(), vehicleUi.main]).toEqual([true, '']);
+    expect(vehicleUi.note).toMatch(/^Dörren stängs. Landar/);
+    skyJump.go = false;
+}, 60_000);
+
+it('and the parachute brings them down near the field, whenever they jump', () => {
+    const w = way(), pilot = new Pilot(RAPIER, world, () => null, () => HOME.y);
+    for (let t = w.opens + 0.5; t < w.shuts; t += 4) {
+        clock.t = T0 + t * 1000; planeTick(RAPIER, world, DT, HOME.x, HOME.y, HOME.z);
+        const f = plane.f;
+        toWorld(f, OFF.x, ROOM.floor, DOOR.z, at); p.place(at.x, at.y, at.z);
+        pilot.jump(p, f.yaw, -Math.sin(f.yaw) * f.v, -Math.cos(f.yaw) * f.v);
+        let secs = 0, near = Infinity;
+        for (; pilot.flight && secs < 200; secs += DT) {
+            // straight for where it stands
+            const aim = Math.atan2(-(HOME.x - p.curr.x), -(HOME.z - p.curr.z));
+            pilot.tick(p, { ahead: 0, aim, pull: false }, DT);
+            near = Math.min(near, Math.hypot(p.curr.x - HOME.x, p.curr.z - HOME.z));
+        }
+        expect(secs).toBeGreaterThan(60); expect(secs).toBeLessThan(150);
+        expect(near, `out at ${t.toFixed(0)} s`).toBeLessThan(60);
+        expect(p.curr.y).toBeCloseTo(HOME.y, 0);
+    }
 }, 60_000);
 
 it('carries whoever leans on its walls and its shut door all through its bends', () => {

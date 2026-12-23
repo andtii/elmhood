@@ -1,6 +1,6 @@
 # The jump plane at Älmhults flygfält (lane core/airplane; wish #723)
 
-**Being built**, part by part (below). "Ta sig till Möcklanda. Få åka med flygplan och sen hoppa fallskärm. Eller flyga omkring."
+**Built**, but for flying it oneself (last below). "Ta sig till Möcklanda. Få åka med flygplan och sen hoppa fallskärm. Eller flyga omkring."
 
 ## What is there
 
@@ -34,7 +34,7 @@ Everybody must be in the same plane, so the phone decides: **600 m over the fiel
 ## Aboard, and out
 
 - "Stig på" (X, RB, a tap), a bench along each side, eight places, walk about, V to look from outside. Whoever sits says so in `aboard`, as in the boat and the balloon.
-- At 600 m the door slides up: "Dags att hoppa!" for the 40 s of the jump run. X, or walking out, jumps. **Nobody is ever put out**: who stays lands with it.
+- At 600 m the door slides up: "Dörren är öppen! Hoppa ut, eller följ med ner" for the 36 s of the jump run. X, or walking out, jumps. **Nobody is ever put out**: who stays lands with it.
 - **Free fall** of some 11 s: belly down, arms out, W faster, S slower, A and D turn. Hoppa opens the parachute; at 200 m over the ground it opens by itself, always. Nobody can fall without one.
 - **Then it is the tower's parachute**, the same code, steered as now. From 200 m its 1.1 m/s would take 3 minutes, so it sinks faster the higher it is and is the tower's own from 70 m down: a minute and a half or so. At the tower nothing changes.
 - Down: on one's feet anywhere, on a roof too. **In the lake** it is a splash, then one swims (section 71). The tower's code takes the lake's bottom for ground today; that is put right. Swimming ashore from the middle of Möckeln would take many minutes, so the parachute is blown towards the last land it was over when it is low over deep water, and one always comes down within 70 m of where one can stand.
@@ -67,7 +67,7 @@ High wing, one propeller, fixed wheels, a sliding door on the left, benches: a s
 1. **The parachute from higher up** (built): free fall, opening by itself, sinking by height, water, blown to land. Tested against the real colliders in the middle of town, and out over Möckeln: everyone ends on the ground, a roof or swimming within 70 m of the shore, none in a house or under the ground. Nothing players see yet.
 2. **The field** (built): mown runway with its markers, a windsock.
 3. **The plane flies** (built): timetable, way, model, sound, riding along and landing with it, the sign with the next flights, the mark on the map. Tested: it touches nothing (houses, trees, ground, the balloon) on any flight, and lands where it stood. Streaming measured. News.
-4. **The jump**: the door, the prompt, out and down; how others see it. News, "Önskat i #723".
+4. **The jump** (built): the door, the prompt, out and down; how others see it. News, "Önskat i #723".
 
 ## Flying it oneself, later
 

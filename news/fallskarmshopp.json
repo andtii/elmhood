@@ -1,0 +1,12 @@
+{
+  "title": "Hoppa fallskärm från flygplanet",
+  "text": "När planet från Älmhults flygfält är över fältet öppnas dörren. Hoppa ut, fall fritt en stund och styr ner fallskärmen dit du vill. Den öppnas alltid av sig själv.",
+  "date": "2026-12-23",
+  "wish": 723,
+  "at": {
+    "x": 2003,
+    "z": -2447,
+    "yaw": 2.69
+  },
+  "kind": "vehicle"
+}

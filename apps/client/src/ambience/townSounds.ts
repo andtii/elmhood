@@ -153,9 +153,9 @@ export class TownSounds {
         // the balloon's burner: a roar while it burns
         const f = balloon.frame, far = f.fire > 0.05 ? Math.hypot(f.x - me.position.x, f.y - me.position.y, f.z - me.position.z) : Infinity;
         if (far < BURNER_EAR) this.engine.move('ballong', 'train', burnerSound(far, f.fire), this.pan(f.x, f.z), 900);
-        // the jump plane's engine: idling, harder as it takes off and climbs; dull inside it
+        // the jump plane's engine: idling, harder as it takes off and climbs; dull inside it, but for the open door
         const p = plane.frame, off = !p.standing || (p.at - t < 60_000 && p.at > t && !p.off) ? Math.hypot(p.x - me.position.x, p.y - me.position.y, p.z - me.position.z) : Infinity;
-        if (off < PLANE_EAR) { const s = planeSound(inPlane() ? 160 : off, p.standing ? 0 : Math.max(0.15, Math.min(1, p.v / 40 + p.slope * 3))); this.engine.move('flygplan', 'putter', s.gain, inPlane() ? 0 : this.pan(p.x, p.z), s.bright); }
+        if (off < PLANE_EAR) { const s = planeSound(inPlane() ? (p.jump ? 60 : 160) : off, p.standing ? 0 : Math.max(0.15, Math.min(1, p.v / 40 + p.slope * 3))); this.engine.move('flygplan', 'putter', s.gain, inPlane() ? 0 : this.pan(p.x, p.z), s.bright); }
         for (const b of boats) this.boat(b.key, b.frame.x, b.frame.z, b.frame.v, 1);
     }
 
