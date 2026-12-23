@@ -2,9 +2,9 @@
 // them takes longer than a frame by far, so a worker does it: until they come the ground is drawn
 // with an even grey, the mean of what they hold. Without a worker they are made on the spot.
 import { DataTexture, RepeatWrapping, LinearMipmapLinearFilter, LinearFilter, RGBAFormat, UnsignedByteType } from 'three';
-import { CLOUD_SIZE, DETAIL_SIZE, MACRO_SIZE, cloudPixels, detailPixels, macroPixels } from './pixels.ts';
+import { BALLAST_SIZE, CLOUD_SIZE, DETAIL_SIZE, MACRO_SIZE, ballastPixels, cloudPixels, detailPixels, macroPixels } from './pixels.ts';
 
-export { DETAIL_PERIOD } from './pixels.ts';
+export { BALLAST_PERIOD, DETAIL_PERIOD } from './pixels.ts';
 
 type Pixels = Uint8Array<ArrayBuffer>;
 const GREY = new Uint8Array([128, 128, 128, 128]);
@@ -35,10 +35,11 @@ class Shared {
 }
 
 let asked: Worker | null = null;
-const detail = new Shared(detailPixels, DETAIL_SIZE), macro = new Shared(macroPixels, MACRO_SIZE), clouds = new Shared(cloudPixels, CLOUD_SIZE, 1);
+const detail = new Shared(detailPixels, DETAIL_SIZE), macro = new Shared(macroPixels, MACRO_SIZE), clouds = new Shared(cloudPixels, CLOUD_SIZE, 1), ballast = new Shared(ballastPixels, BALLAST_SIZE);
 
 export const detailTexture = () => detail.get();
 export const macroTexture = () => macro.get();
+export const ballastTexture = () => ballast.get();
 /** The clouds' (sky/dome.ts): until it comes a clear sky has none. */
 export const cloudTexture = () => clouds.get();
 
@@ -50,12 +51,12 @@ export function makeTextures() {
         worker = new Worker(new URL('./textures.worker.ts', import.meta.url), { type: 'module', name: 'textures' });
     } catch { return; }
     asked = worker;
-    worker.onmessage = ({ data }: MessageEvent<{ detail: Pixels; macro: Pixels; clouds: Pixels }>) => {
-        detail.fill(data.detail); macro.fill(data.macro); clouds.fill(data.clouds);
+    worker.onmessage = ({ data }: MessageEvent<{ detail: Pixels; macro: Pixels; clouds: Pixels; ballast: Pixels }>) => {
+        detail.fill(data.detail); macro.fill(data.macro); clouds.fill(data.clouds); ballast.fill(data.ballast);
         worker.terminate();
     };
     worker.onerror = (e) => {   // it didn't start
         console.warn(`no texture worker: ${e.message}`);
-        detail.fill(); macro.fill(); clouds.fill();
+        detail.fill(); macro.fill(); clouds.fill(); ballast.fill();
     };
 }

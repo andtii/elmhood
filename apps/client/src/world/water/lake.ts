@@ -5,8 +5,8 @@
 // the ground under the water goes down from the shore, and the land within BANK of it eases down to the
 // water, so the bank meets it.
 
-/** How deep the water is (m) `d` metres in from the shore: 0 at the shore, SHALLOW by SHELF in, DEEP beyond. */
-export const SHALLOW = 1.5, SHELF = 15, DEEP = 2.5, DEEP_AT = 40;
+/** How deep the water is (m) `d` metres in from the shore: 0 at the shore, SHALLOW by SHELF in, DEEP at 40 m (full wave exposure), then the basin. */
+export const SHALLOW = 1.5, SHELF = 15, DEEP = 2.5, DEEP_AT = 40, BASIN = 6, BASIN_AT = 65;
 /** Land within this of a lake (m) eases down to the water's level. */
 export const BANK = 10;
 /** The widest bank anywhere (m): how far from a shore the lake field answers. */
@@ -30,6 +30,7 @@ const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u 
 export function lakeDepth(d: number): number {
     if (d <= 0) return 0;
     if (d <= SHELF) return SHALLOW * smooth(d / SHELF);
+    if (d > DEEP_AT) return DEEP + (BASIN - DEEP) * smooth((d - DEEP_AT) / (BASIN_AT - DEEP_AT));
     return SHALLOW + (DEEP - SHALLOW) * smooth((d - SHELF) / (DEEP_AT - SHELF));
 }
 

@@ -72,9 +72,9 @@ function deck(b: SurfaceBuilder, d: Deck) {
     const { at, top, half, end, b: br } = d, inner = half - BEAM;
     const ring = (d0: number, d1: number, u0: number, u1: number): XZ[] => [at(d0, u0), at(d1, u0), at(d1, u1), at(d0, u1)];
     const under = (down: number) => (p: XZ) => top(p) - down;
-    plate(b, ring(-end, end, -inner, inner), under(BALLAST), 1, C.ballast, SURF.gravel, false, 1);
+    plate(b, ring(-end, end, -inner, inner), under(BALLAST), 1, C.ballast, SURF.ballast, false, 1);
     // (what one walks on is level with the ballast's top, as the ground is beside the tracks elsewhere)
-    const walk = ring(-end, end, -inner, inner).map((p) => b.v(p[0], top(p) - WALK, p[1], 0, 1, 0, C.ballast, 0, 0, SURF.gravel, 1));
+    const walk = ring(-end, end, -inner, inner).map((p) => b.v(p[0], top(p) - WALK, p[1], 0, 1, 0, C.ballast, 0, 0, SURF.ballast, 1));
     b.solid.push(walk[0]!, walk[2]!, walk[1]!, walk[0]!, walk[3]!, walk[2]!);
     plate(b, ring(-br.open, br.open, -inner, inner), under(DECK_DEEP), -1, C.under, SURF.granite, true);
     for (const s of [-1, 1]) {

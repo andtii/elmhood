@@ -3,12 +3,16 @@
 // detail (1024², period DETAIL_PERIOD metres): one luminance pattern per channel, mean ~0.5,
 //   R asphalt (aggregate + fine noise), G concrete slabs 0.4 m with joints,
 //   B gravel (pebbles), A grass (blades + clumps).
+// ballast (512², period BALLAST_PERIOD metres): a railway's crushed stone, lit, in colour.
 // macro (256², tileable smooth noise): R fbm tone, G blobs (patching), B second fbm.
 // clouds (256², for the sky's dome, sky/dome.ts): R where a cloud is, in heaps, G smooth noise, B the curls at its edge.
 
 export const DETAIL_PERIOD = 4; // metres covered by one repeat of the detail texture
 export const SLAB = 0.4;        // concrete slab size in metres (10 per period)
-export const DETAIL_SIZE = 1024, MACRO_SIZE = 256, CLOUD_SIZE = 256;
+export const DETAIL_SIZE = 1024, MACRO_SIZE = 256, CLOUD_SIZE = 256, BALLAST_SIZE = 512;
+/** Stones across the ballast's picture, and how wide one is (m). */
+const STONES = 32, STONE = 0.058;
+export const BALLAST_PERIOD = STONES * STONE;
 
 function rng(seed: number) {
     let s = seed >>> 0;
@@ -95,6 +99,30 @@ export function detailPixels(): Uint8Array<ArrayBuffer> {
     const b = (f: number) => Math.max(0, Math.min(255, Math.round(f * 255)));
     for (let i = 0; i < S * S; i++) {
         data[i * 4] = b(asphalt[i]); data[i * 4 + 1] = b(paving[i]); data[i * 4 + 2] = b(gravel[i]); data[i * 4 + 3] = b(grass[i]);
+    }
+    return data;
+}
+
+/** 512², RGBA: crushed stone 4..7 cm across, each piece with a facet that is lit and one that is not, its own grey or brown, some large ones on top
+ *  of the small, dark on the side away from the light. (Worked out for each pixel of the ground it cost the graphics card half a millisecond.) */
+export function ballastPixels(): Uint8Array<ArrayBuffer> {
+    const S = BALLAST_SIZE, N = STONES, data = new Uint8Array(S * S * 4), at = rng(4711), own = Array.from({ length: N * N }, () => Array.from({ length: 6 }, at));
+    const step = (lo: number, hi: number, x: number) => { const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const qx = ((x + 0.5) / S) * N, qy = ((y + 0.5) / S) * N, cx = Math.floor(qx), cy = Math.floor(qy);
+        let a = 9, b = 9, ox = 0, oy = 0, stone = own[0]!;
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+            const o = own[((cy + j + N) % N) * N + ((cx + i + N) % N)]!, dx = qx - cx - i - 0.12 - 0.76 * o[0]!, dy = qy - cy - j - 0.12 - 0.76 * o[1]!;
+            const d = Math.max(Math.abs(dx) + 0.35 * Math.abs(dy), Math.abs(dy) + 0.25 * Math.abs(dx)) - 0.34 * o[2]!; // (straight edges: crushed, not worn round)
+            if (d < a) { b = a; a = d; ox = dx; oy = dy; stone = o; } else b = Math.min(b, d);
+        }
+        const turn = 6.2832 * stone[3]!, side = step(0.15, -0.35, 0.8 * oy - 0.6 * ox);
+        let lum = 0.34 + 0.22 * stone[4]! + 0.14 * step(-0.05, 0.05, ox * Math.cos(turn) + oy * Math.sin(turn));
+        // its lower side goes down into shade, its upper one shows nearly to its edge
+        lum *= 0.4 + 0.6 * step(0, 0.1 + 0.32 * side, b - a);
+        const warm = stone[5]! > 0.6 ? [1.09, 0.99, 0.88] : [1, 1, 1];
+        for (let c = 0; c < 3; c++) data[(y * S + x) * 4 + c] = Math.round(lum * warm[c]! * 255);
+        data[(y * S + x) * 4 + 3] = 255;
     }
     return data;
 }

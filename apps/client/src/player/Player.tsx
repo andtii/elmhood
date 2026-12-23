@@ -141,8 +141,9 @@ import { remotes } from '../net/net.ts';
 import { serverNow } from '../net/clock.ts';
 import { skiPress, skiUi } from '../waterski/state.ts';
 import { coldSki, WETSUIT } from '../waterski/wear.ts';
-import { lake, swimLines, swimUi } from '../swim/state.ts';
-import { SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
+import { AIR, immersion } from '../swim/dive.ts';
+import { atBath, lake, lakeTemp, poolAt, swimLines, swimUi } from '../swim/state.ts';
+import { COLD, SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
 import { ASK, endOffer, offer, startOffer, tamePress, tameUi, turned } from '../wildlife/tame.ts';
 import { shine, toggleFlashlight } from '../flashlight/state.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
@@ -218,13 +219,13 @@ export const Player = component((ctx) => {
     // on water skis (waterski/)
     const skier = new WaterSkier(), skiIn = { steer: 0, fast: false, jump: false, trick: null as Trick | null, most: Infinity };
     const inWay: { x: number; z: number }[] = [];
-    const dressNow = () => (skier.ski && coldSki(skier.ski.anim) ? WETSUIT : wornCostume());
+    const dressNow = () => (swimUi.suit || skier.ski && coldSki(skier.ski.anim) ? WETSUIT : wornCostume());
     let swum = 0;
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
     const seatWorld: SeatWorld = { can: false, offer: false, walk: 0, taken: otherOn };
     const intent = { ahead: 0, run: false, jump: false, up: false, down: false, frozen: false };
-    let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
+    let pitch = -0.15, flying = false, saveIn = 1, skiGlide = 0;
     // on a pulka (sledding/): how long we have walked down a sledding hill, and a pause after getting up
     let downFor = 0, upFor = 0;
     let wasAiming = false, stopAtLie = false;
@@ -233,10 +234,10 @@ export const Player = component((ctx) => {
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
-    let camNow = CAM_DIST, close = false;
+    let camNow = CAM_DIST, close = false, airFar = 0;
     /** the camera swung round from behind a corner while one stands (rideview/orbit.ts), and where one stood and looked last */
     const aside: Aside = { t: 0, to: 0, now: 0 }, stood = { x: 0, z: 0, yaw: 0, pitch: 0 };
-    const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false };
+    const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false, held: false, pitch: 0 };
     const turnBus = { set: NaN, add: 0 };
 
     // on a bicycle (bikes/): how it moves, which way we look (it turns there), and its drawing
@@ -585,7 +586,8 @@ export const Player = component((ctx) => {
         } else if (swimmer.on) {
             // in the water: swim the way we look, Space dives (swim/swimmer.ts)
             const v = intent.frozen ? 0 : push * (intent.run ? SWIM_FAST : SWIM), p = b.curr;
-            swimIn.vx = fwd.x * v; swimIn.vz = fwd.z * v; swimIn.dive = intent.jump;
+            swimIn.vx = fwd.x * v; swimIn.vz = fwd.z * v; swimIn.dive = intent.jump; swimIn.held = intent.up; swimIn.pitch = pitch;
+            swimmer.suit = swimUi.suit;
             if (atEdge(heightAt, p.x, p.z, swimIn.vx, swimIn.vz, closedDry, closedBy)) { sayBorder(p.x, p.z, swimIn.vx, swimIn.vz); swimIn.vx = swimIn.vz = 0; }
             b.movers = movers.pool;
             b.nMovers = movers.gather(p.x, p.z);
@@ -813,6 +815,8 @@ export const Player = component((ctx) => {
             // a trampoline beside us; on one, the way down (trampoline/)
             const tp = tramp.on ? 'off' : !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
             if (trampUi.prompt !== tp) trampUi.prompt = tp;
+            swimUi.offer = fp && !sitting.seat && !swimmer.on && !skier.ski && lakeTemp() < COLD && atBath(c.x, c.z, 5);
+            if (swimUi.suit && !swimmer.on && (skier.ski || !atBath(c.x, c.z, 20))) swimUi.suit = false;
             const wp = skier.ski ? 'off' : skier.near(b.curr) && !inRound && !travel.target && !hands.held && !sk.has && afoot() ? 'on' : '';
             if (skiUi.prompt !== wp) skiUi.prompt = wp;
             // a moose that is used to people near (wildlife/tame.ts)
@@ -894,8 +898,8 @@ export const Player = component((ctx) => {
         intent.down = input.isDown('down') || touch.down;
         // a press is kept until a tick consumes it (the motor buffers it a little longer)
         // at my lie in disc golf Space throws (discgolf/DiscGolf.tsx), it doesn't jump
-        if (!frozen && !golf.ready && !mini.ready && (input.justPressed('jump') || (touch.jump && !jumpHeld))) intent.jump = true;
-        jumpHeld = touch.jump;
+        if (!frozen && !golf.ready && !mini.ready && (input.justPressed('jump') || touch.jumpPressed)) intent.jump = true;
+        touch.jumpPressed = false;
         // anything the player does after a jump ends what the halls may put right about where it landed
         if (travel.landed?.still && (f || s || intent.jump || intent.up || sitting.seat || !!seatedIn() || flying)) travel.landed.still = false;
 
@@ -929,9 +933,7 @@ export const Player = component((ctx) => {
         if (skiUi.line !== skier.line) skiUi.line = skier.line;
         if (skiUi.small !== skier.small) skiUi.small = skier.small;
         if (swimmer.anim && !flying && !pilot.busy && !sitting.seat && !linbana.ride) me.anim = swimmer.anim;
-        const [sl, ss] = swimLines(swimmer, TOUCH, swum < 6);
-        if (swimUi.line !== sl) swimUi.line = sl;
-        if (swimUi.small !== ss) swimUi.small = ss;
+        swimLines(swimmer, TOUCH, swum < 6);
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') && !sk.on ? 'wave' : null);
@@ -1030,7 +1032,42 @@ export const Player = component((ctx) => {
         const afloat = onBoat();
         boatLift += ((afloat ? Math.max(-0.09, Math.min(0.09, STILL_DECK - ny)) * 0.6 : 0) - boatLift) * Math.min(1, dt * 12);
         let behind = false;   // the third-person camera behind the player (world/seeThrough.ts cuts what is between)
-        if (rideCam(cam, drawn, dt)) {
+        immersion.depth = 0;
+        const surface = swimmer.on ? lake.level(nx, nz, ny) : null;
+        const submerged = surface != null && surface - ny > 1.55 && (swimmer.dive.down || swimmer.dive.air < AIR);
+        // Cull land beyond the visibility of the water, including materials with no scene fog.
+        if (submerged && !airFar) {
+            airFar = cam.far;
+            cam.far = poolAt(nx, ny, nz) ? 26 : 15;
+            cam.updateProjectionMatrix();
+        } else if (!submerged && airFar) {
+            cam.far = airFar; airFar = 0;
+            aside.t = aside.to = aside.now = 0;
+            cam.updateProjectionMatrix();
+        }
+        if (submerged) {
+            immersion.pool = !!poolAt(nx, ny, nz);
+            const eye = ny + 0.88;
+            cam.position.set(nx, eye, nz);
+            if (third) {
+                camTarget.set(nx, eye, nz);
+                // Over one shoulder so the kick does not hide the rest of the swimmer.
+                const angle = camYaw + 0.43, tilt = Math.max(-1.35, pitch - 0.25);
+                camOut.set(Math.sin(angle) * Math.cos(tilt), -Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
+                const reach = 3.35;
+                const distance = Math.min(reach, cameraWay(camTarget, camOut, reach, true));
+                cam.position.addScaledVector(camOut, Math.max(0, distance - 0.15));
+                const bed = lake.ground(cam.position.x, cam.position.z, ny);
+                cam.position.y = Math.min(surface - 0.32, Math.max((bed ?? ny) + 0.35, cam.position.y));
+                cam.lookAt(camTarget);
+                if (distance < 1.25) avatar.group.visible = false;
+            }
+            if (!third || !avatar.group.visible) {
+                cam.position.set(nx, eye, nz);
+                cam.rotation.set(pitch, me.yaw, 0, 'YXZ');
+            }
+            immersion.depth = surface - cam.position.y;
+        } else if (rideCam(cam, drawn, dt)) {
             // outside the bus or the train one sits in (rideview/)
         } else if (!third) {
             cam.position.set(nx, ny + boatLift + (car ? 1.25 : EYE) - dip - (sitting.seat || !!seatedIn() || (trainRide.spot?.seat ?? -1) >= 0 ? SEATED_EYE : 0), nz);
@@ -1107,6 +1144,11 @@ export const Player = component((ctx) => {
         setTurn('');
         trampUi.prompt = ''; trampUi.on = false;
         skiUi.prompt = ''; skiUi.line = '';
+        if (airFar) {
+            const cam = three.camera as PerspectiveCamera;
+            cam.far = airFar; cam.updateProjectionMatrix();
+        }
+        immersion.depth = 0; swimUi.suit = swimUi.offer = swimUi.down = swimUi.swimming = false; swimUi.air = AIR;
         swimUi.line = '';
         glideUi.prompt = ''; glideUi.black = 0;
     });

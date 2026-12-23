@@ -7,8 +7,8 @@ export const FLOAT = 1.15;
 export const DEEP = 1.15, STAND = 1.0;
 /** Swimming and swimming fast (m/s); walking is 3. */
 export const SWIM = 1.7, SWIM_FAST = 2.7;
-/** How long a dive lasts (s), how deep it goes (m, the feet under the surface), and where it is deep enough for one (m). */
-export const DIVE_S = 1.5, DIVE_DOWN = 2.5, DIVE_AT = 1.5;
+/** Minimum depth for a dive. */
+export const DIVE_AT = 1.5;
 /** So far from where one can stand one may swim (m). */
 export const REACH = 70;
 /** Colder water than this is cold (°C), and after so long in it one swims ashore (s). */

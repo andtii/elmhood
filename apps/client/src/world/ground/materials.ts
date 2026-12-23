@@ -3,14 +3,14 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { lakeWeather, LAP } from '../water/material.ts';
 import { PEBBLES } from './stone.ts';
 import { PLOUGH_GLSL } from './plough.ts';
 import { MeshStandardMaterial, Vector3, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
-import { detailTexture, macroTexture, DETAIL_PERIOD } from './textures.ts';
+import { ballastTexture, detailTexture, macroTexture, BALLAST_PERIOD, DETAIL_PERIOD } from './textures.ts';
 
 import type { Cut } from './surf.ts';
 export { SURF, type Cut } from './surf.ts';
@@ -28,6 +28,7 @@ vSurf = surf;
 vWxz = (modelMatrix * vec4(transformed, 1.0)).xz;
 `;
 const FRAG_PARS = /* glsl */`${PLOUGH_GLSL}
+uniform sampler2D uBallast;
 uniform sampler2D uDetail;
 uniform sampler2D uMacro;
 varying vec2 vTuv;
@@ -78,7 +79,8 @@ const FRAG_COLOUR = /* glsl */`
     vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 mc = texture2D(uMacro, vWxz * 0.019);
     float t = vSurf.x;
-    if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
+    if (t > 8.5) diffuseColor.rgb *= texture2D(uBallast, vTuv * ${(1 / BALLAST_PERIOD).toFixed(5)}).rgb * (1.55 + 0.9 * dt.b) * (0.86 + 0.28 * mc.r); // (the gravel's grain, for where its stones are too small to see)
+    else if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
     else {
     float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv) + 0.1 * (dt.r - 0.5);
     float tone = 0.88 + 0.24 * mc.r;
@@ -113,6 +115,7 @@ function patchSurface(m: MeshStandardMaterial) {
     m.onBeforeCompile = (s) => {
         s.uniforms.uDetail = { value: detailTexture() };
         s.uniforms.uMacro = { value: macroTexture() };
+        s.uniforms.uBallast = { value: ballastTexture() };
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
@@ -121,7 +124,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-8';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-10';
     return m;
 }
 
@@ -155,7 +158,8 @@ const TERRAIN_FRAG = /* glsl */`
 // the lake's level, which the vertices carry with how near a lake they are (water/lake.ts setShore)
 const SHORE_FRAG = /* glsl */`
 if (vShore.y > 0.02) {
-    float above = vWy - vShore.x / vShore.y;
+    float lakeLevel = vShore.x / vShore.y;
+    float above = vWy - lakeLevel;
     float band = (1.0 - smoothstep(0.2, 0.45, above)) * smoothstep(0.2, 0.7, vShore.y);
     // Gravel in patches, mostly at and just below the wet line.
     float stone = pebbles(vWxz) * (1. - smoothstep(.015,.16,above));
@@ -166,6 +170,19 @@ if (vShore.y > 0.02) {
     // bank is about 15 cm above the lake where the bed gives way to it.
     float lap = lapAt(vWxz);
     float wet = 1. - smoothstep(.02, .22, above + lap * .055 * uLakeWeather.y + .05 * (d.r - .5));
+    if (cameraPosition.y < lakeLevel && above < -0.15) {
+        // Silt collects in patches between low ridges of sand.
+        float silt = texture2D(uDetail, vWxz * 0.048).r;
+        float ripple = sin(vWxz.x * 17.0 + vWxz.y * 6.0 + 8.0 * silt + d.r);
+        float patchMask = smoothstep(0.38, 0.68, silt + 0.18 * (d.g - 0.5));
+        float submerged = smoothstep(0.15, 0.9, -above);
+        wet *= 1.0 - submerged;
+        stone *= mix(1.0, patchMask * patchMask * 0.46, submerged);
+        float nearBed = 1.0 - smoothstep(2.0, 7.0, distance(cameraPosition.xz, vWxz));
+        float ridges = nearBed * smoothstep(0.43, 0.58, silt);
+        sand *= 1.0 + submerged * (0.32 * nearBed + 0.065 * ridges * ripple - 0.16 * patchMask);
+        sand *= 1.0 - 0.48 * smoothstep(1.0, 6.0, -above);
+    }
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(sand, grey, stone) * (1.-.38*wet), band);
 }
 `;
