@@ -1,4 +1,5 @@
-// town/play.gen.json: what stands on the kommun's playgrounds (play.ts), from OpenStreetMap's extract (leisure=playground, playground=*)
+// town/play.gen.json: what stands on the kommun's playgrounds (play.ts) and where its sports pitches lie (pitches.ts), from
+// OpenStreetMap's extract (leisure=playground, playground=*, leisure=pitch)
 // and the tiles that are there, which say where there is room.
 //   node src/build-play.ts      (pnpm build-play; needs the extract: pnpm run fetch extract)
 // Run it again when a tile with a playground is built anew: apps/client/src/world/playgrounds.test.ts says when something stands in a house.
@@ -11,6 +12,7 @@ import { loadOsm, type XZ } from './osm.ts';
 import { degrees, loadExtract } from './osm-extract.ts';
 import { RAW, TILES, TOWN } from './paths.ts';
 import { areaOf, layOut, saidKind, type PlayGround, type Room } from './play.ts';
+import { pitchesOf } from './pitches.ts';
 import { frame, loadGrid } from './proj.ts';
 import { tileId, tileOfWorld } from '../../../packages/protocol/src/grid.ts';
 import { inRing } from '../../../packages/protocol/src/ring.ts';
@@ -30,7 +32,7 @@ const TOGETHER = 45;
 const json = <T>(f: string): T => JSON.parse(readFileSync(f, 'utf8')) as T;
 const raw = join(RAW, 'play.json');
 mkdirSync(RAW, { recursive: true });
-writeFileSync(raw, loadExtract().pick(degrees(loadRegion()), (type, t) => type !== 'relation' && (t.leisure === 'playground' || !!t.playground)));
+writeFileSync(raw, loadExtract().pick(degrees(loadRegion()), (type, t) => type !== 'relation' && (t.leisure === 'playground' || t.leisure === 'pitch' || !!t.playground)));
 const osm = loadOsm(frame(loadGrid()).lonLatToWorld, raw), border = loadBorder();
 
 type Board = { table?: { x: number; z: number; length: number; width: number }; court?: { x: number; z: number; len: number; wid: number } };
@@ -90,6 +92,7 @@ for (const first of said) {
   if (seen) out.push({ id: first.id, seen, things });
   console.log(`  by itself ${first.id} at ${first.p.map(Math.round)}: ${things.map((t) => t[0]).join(', ') || 'NO ROOM'} of ${group.map((s) => s.kind).join(', ')}`);
 }
+const pitches = pitchesOf(osm.areas.filter((a) => within(border, ...middle(a.outer)) && tileAt(...middle(a.outer))));
 out.sort((a, b) => (a.id < b.id ? -1 : 1));
-writeFileSync(join(TOWN, 'play.gen.json'), writeLines({ note: 'What stands on the playgrounds (tools/pipeline/src/build-play.ts): the first `seen` of each as the map has them, the rest a guess by its size. Never edit by hand.', sources: ['© OpenStreetMap contributors (ODbL)'] }, { grounds: out }));
-console.log(`play: ${out.reduce((n, g) => n + g.things.length, 0)} things on ${out.length} grounds -> town/play.gen.json`);
+writeFileSync(join(TOWN, 'play.gen.json'), writeLines({ note: 'What stands on the playgrounds (tools/pipeline/src/build-play.ts): the first `seen` of each as the map has them, the rest a guess by its size; the sports pitches as boxes. Never edit by hand.', sources: ['© OpenStreetMap contributors (ODbL)'] }, { grounds: out, pitches }));
+console.log(`play: ${out.reduce((n, g) => n + g.things.length, 0)} things on ${out.length} grounds, ${pitches.length} pitches -> town/play.gen.json`);
