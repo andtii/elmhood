@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { Texture, Vector2, Vector3 } from 'three';
 import { bowOf, makeRainbow } from './rainbow.ts';
 import { showerNow } from './weather.ts';
 
@@ -25,7 +25,7 @@ describe('the rainbow', () => {
         expect(stopped(15)).toBe(0);
     });
     it('stands opposite the sun, as high as it should: 42 degrees less the sun\'s height', () => {
-        const b = makeRainbow(), h = 12 * Math.PI / 180;
+        const b = makeRainbow({ uCloud: { value: 0 }, uGrey: { value: 0 }, uDrift: { value: new Vector2() }, uNoise: { value: new Texture() as never } }), h = 12 * Math.PI / 180;
         b.set(1, new Vector3(Math.cos(h), Math.sin(h), 0));
         const u = (b.mesh.material as unknown as { uniforms: Record<string, { value: Vector3 }> }).uniforms, p = b.mesh.geometry.getAttribute('position');
         let top = -1, west = 0;
