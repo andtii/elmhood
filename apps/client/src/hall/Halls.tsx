@@ -14,9 +14,9 @@ import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, perched, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
-import { cellUv, drawNote, newAtlas } from './atlas.ts';
-import { heldSheet, type Sheet } from './sheet.ts';
-import { wishes, wishesRev } from './wishes.ts';
+import { cellUv, drawNote, newAtlas, rowsFor } from './atlas.ts';
+import { heldRows, type Sheet } from './sheet.ts';
+import { wishes, ticketsRev } from './wishes.ts';
 import type { Hall, HallBoard, HallDoor } from './types.ts';
 import { hallsByTile, hallsOf } from './found.ts';
 
@@ -29,7 +29,7 @@ export const aim = { board: null as HallBoard | null, u: -1, v: -1 };
 const SHOW = 120;          // metres: boards and doors are drawn within this of the player
 const NEAR_POLL = 60;      // metres: poll notes often within this of a hall
 
-type BoardView = { board: HallBoard; group: Group; notes: Mesh<BufferGeometry, MeshBasicMaterial>; atlas: Sheet | null; rev: number };
+type BoardView = { board: HallBoard; group: Group; notes: Mesh<BufferGeometry, MeshBasicMaterial>; atlas: Sheet | null; rows: number; rev: number };
 type DoorView = { door: HallDoor; leaves: Group[]; open: number };
 
 // a hall is lit the same day and night, whatever the sky does
@@ -51,14 +51,18 @@ function boardGroup(b: HallBoard): BoardView {
     cork.rotation.y = yaw;
     const notesMesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: '#e8e6e0', toneMapped: false }));
     for (const m of [back, cork, notesMesh]) { m.receiveShadow = false; m.castShadow = false; group.add(m); }
-    return { board: b, group, notes: notesMesh, atlas: null, rev: -1 };
+    return { board: b, group, notes: notesMesh, atlas: null, rows: 1, rev: -1 };
 }
 
-/** What its notes are drawn on, `d` metres off: made, kept or let go of. */
+/** The notes up on a board: the hundred last. */
+const upOn = (b: HallBoard) => notes.list.filter((x) => x.board === b.id).slice(-100);
+
+/** What its notes are drawn on, `d` metres off: made, kept or let go of; another one when they take more or fewer rows. */
 function holdNotes(v: BoardView, d: number) {
-    const on = heldSheet(v.atlas, d, SHOW, newAtlas);
-    if (on === v.atlas) return;
-    v.atlas = on; v.rev = -1;
+    const rows = d < SHOW && v.rev !== notesRev.v + ticketsRev.v ? rowsFor(upOn(v.board).length) : v.rows;
+    if (!heldRows(v, rows, d, SHOW, newAtlas)) return;
+    const on = v.atlas;
+    v.rev = -1;
     v.notes.material.map = on?.tex ?? null;
     v.notes.material.needsUpdate = true;   // (a shader may have been made for it without a picture: shadersAhead.ts)
     v.notes.visible = !!on;
@@ -67,7 +71,7 @@ function holdNotes(v: BoardView, d: number) {
 /** Rebuilds a board's notes: one quad per note (slightly twisted), textured from the atlas. */
 function fillBoard(v: BoardView) {
     const b = v.board;
-    let list = notes.list.filter((x) => x.board === b.id).slice(-100);
+    let list = upOn(b);
     // the note being moved is drawn where you aim, on top of the others
     const held = drag.id ? list.find((x) => x.id === drag.id) : undefined;
     if (held) list = [...list.filter((x) => x !== held), { ...held, u: drag.u, v: drag.v }];
@@ -77,7 +81,7 @@ function fillBoard(v: BoardView) {
     const n = boardNormal(b), h = NOTE_SIZE / 2;
     list.forEach((note, i) => {
         drawNote(g, i, note, wishes.board.notes[note.id]);
-        const [u0, v0, u1, v1] = cellUv(i);
+        const [u0, v0, u1, v1] = cellUv(i, v.rows);
         const c = boardPoint(b, note.u, note.v, 0.065 + i * 0.0006);
         const cs = Math.cos(note.tilt), sn = Math.sin(note.tilt);
         // corners in the board plane: x along `right`, y up, twisted by tilt
@@ -96,7 +100,7 @@ function fillBoard(v: BoardView) {
     v.notes.geometry.dispose();
     v.notes.geometry = geo;
     tex.needsUpdate = true;
-    v.rev = notesRev.v + wishesRev.v;
+    v.rev = notesRev.v + ticketsRev.v;
 }
 
 function doorGroup(d: HallDoor): { group: Group; view: DoorView } {
@@ -206,7 +210,7 @@ export const Halls = component((ctx) => {
             v.group.visible = dist < SHOW;
             holdNotes(v, dist);
             if (!v.group.visible) continue;
-            if (v.rev !== notesRev.v + wishesRev.v) fillBoard(v);
+            if (v.rev !== notesRev.v + ticketsRev.v) fillBoard(v);
             const hit = aimAt(v.board, [eye.x, eye.y, eye.z], [dir.x, dir.y, dir.z], 7);
             if (hit) { aimed = v; au = hit.u; av = hit.v; }
             else if (dist < 4.5 && Math.abs(py - c[1]) < 3) by = v;

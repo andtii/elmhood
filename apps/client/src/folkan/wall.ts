@@ -1,8 +1,8 @@
 // Folkets Hus' posters and programme board, hung where its tile says (town/tiles/+1_+2): one canvas
-// for all of them, one mesh, one draw call. The faces are unlit, so they shine like the lit showcases
+// and one mesh for the board and one for the posters (as one they were 15 MB to send to the graphics card at once). The faces are unlit, so they shine like the lit showcases
 // they are, at night too. Redrawn only when the programme changes or the day does, never per frame.
 // The tile draws the cases round them; this draws only what is behind their glass.
-import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import { canvasPicture, repaint } from '@elmhood/town-kit';
 import { comingWeek, type FolkanShow } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
@@ -19,22 +19,21 @@ export type FolkanWall = { board?: FolkanPanel; posters: FolkanPanel[] };
 
 export const POSTERS_MAX = 4;
 const ROWS_MAX = 8;
-const SIZE = 2048, BOARD_H = 1024, SLOT_W = SIZE / POSTERS_MAX, HEIGHT = BOARD_H + 768;
+const SIZE = 2048, BOARD_H = 1024, SLOT_W = SIZE / POSTERS_MAX, SLOT_H = 768;
 /** how far in front of the wall the faces stand (m) */
 const OUT = 0.006;
 
-/** The canvas' rectangle for a panel: the board above, the posters in slots below; its shape the panel's. */
+/** Its canvas' rectangle for a panel, a poster's in its slot; its shape the panel's. */
 function regionOf(p: FolkanPanel, board: boolean, slot: number) {
     if (board) { const h = Math.min(BOARD_H, Math.round(SIZE * p.h / p.w)); return { x: 0, y: 0, w: Math.round(Math.min(SIZE, BOARD_H * p.w / p.h)), h }; }
-    const w = Math.min(SLOT_W, Math.round((HEIGHT - BOARD_H) * p.w / p.h));
-    return { x: slot * SLOT_W, y: BOARD_H, w, h: Math.min(HEIGHT - BOARD_H, Math.round(w * p.h / p.w)) };
+    const w = Math.min(SLOT_W, Math.round(SLOT_H * p.w / p.h));
+    return { x: slot * SLOT_W, y: 0, w, h: Math.min(SLOT_H, Math.round(w * p.h / p.w)) };
 }
 
-/** Build the faces; mount `object`, call `dispose` when done. */
-export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): void } {
-    const posters = spec.posters;
-    const slots = Math.min(POSTERS_MAX, posters.length);
-    const faces = [...(spec.board ? [{ p: spec.board, r: regionOf(spec.board, true, 0) }] : []), ...posters.map((p, i) => ({ p, r: regionOf(p, false, i % POSTERS_MAX) }))];
+type Face = { p: FolkanPanel; r: { x: number; y: number; w: number; h: number } };
+
+/** Faces painted on one canvas of `high`, as one mesh. */
+function sheetOf(name: string, faces: Face[], high: number, paint: (g: CanvasRenderingContext2D) => void) {
     const pos = new Float32Array(faces.length * 12), uv = new Float32Array(faces.length * 8), idx: number[] = [];
     faces.forEach(({ p, r }, i) => {
         // right as seen from in front: (nz, -nx)
@@ -43,7 +42,7 @@ export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): voi
         const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
         corners.forEach(([sx, sy], k) => {
             pos.set([cx + rx * sx * p.w / 2, p.y + sy * p.h / 2, cz + rz * sx * p.w / 2], i * 12 + k * 3);
-            const u = (r.x + (sx > 0 ? r.w : 0)) / SIZE, v = 1 - (r.y + (sy > 0 ? 0 : r.h)) / HEIGHT;
+            const u = (r.x + (sx > 0 ? r.w : 0)) / SIZE, v = 1 - (r.y + (sy > 0 ? 0 : r.h)) / high;
             uv.set([u, v], i * 8 + k * 2);
         });
         idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
@@ -53,42 +52,40 @@ export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): voi
     geo.setAttribute('uv', new BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeBoundingSphere();
+    const tex = canvasPicture(SIZE, high, paint, 8)!, mat = new MeshBasicMaterial({ map: tex, toneMapped: false }), mesh = new Mesh(geo, mat);
+    mesh.name = name;
+    return { mesh, tex, dispose() { geo.dispose(); mat.dispose(); tex.dispose(); } };
+}
 
-    let drawn = '';
+/** Build the faces; mount `object`, call `dispose` when done. */
+export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): void } {
+    const slots = Math.min(POSTERS_MAX, spec.posters.length), board = spec.board && { p: spec.board, r: regionOf(spec.board, true, 0) };
+    const posters = spec.posters.map((p, i) => ({ p, r: regionOf(p, false, i % POSTERS_MAX) }));
     const thisWeek = (now: number) => comingWeek(folkanData.shows, now);
     // what the picture depends on: the programme, the day (Idag / Imorgon), the shows gone by
     const keyOf = (now: number, week: FolkanShow[]) => `${folkanData.version}:${localDay(now)}:${week.length}`;
-    const tex = canvasPicture(SIZE, HEIGHT, (g) => {
-        const now = serverNow(), week = thisWeek(now);
-        drawn = keyOf(now, week);
-        const live = folkanData.source === 'live';
-        const chosen = live ? pickPosters(week, slots) : [];
-        faces.forEach(({ r }, i) => {
-            if (spec.board && i === 0) {
-                const rows = live ? boardRows(week, now, ROWS_MAX) : [];
-                drawBoard(g, r, rows, Math.max(0, week.length - rows.length));
-            } else {
-                const k = i - (spec.board ? 1 : 0);
-                // a panel that shows a slot again: drawn once
-                if (k < slots) {
-                    const show = chosen[k] ?? null;
-                    drawPoster(g, r, show, week, show ? folkanPicture(show) : null);
-                }
-            }
-        });
-    }, 8)!;
-    const mat = new MeshBasicMaterial({ map: tex, toneMapped: false });
-    const mesh = new Mesh(geo, mat);
-    mesh.name = 'folkan-posters';
-    // sent to the graphics card when it first shows, some 15 MB: not before our server has answered, and the posters'
-    // pictures with it unless they are slow, so it goes once and not three times
-    mesh.visible = false;
+    let drawn = keyOf(serverNow(), thisWeek(serverNow()));
+    const sheets: ReturnType<typeof sheetOf>[] = [];
+    if (board) sheets.push(sheetOf('folkan-board', [board], BOARD_H, (g) => {
+        const now = serverNow(), week = thisWeek(now), rows = folkanData.source === 'live' ? boardRows(week, now, ROWS_MAX) : [];
+        drawBoard(g, board.r, rows, Math.max(0, week.length - rows.length));
+    }));
+    if (slots) sheets.push(sheetOf('folkan-posters', posters, SLOT_H, (g) => {
+        const week = thisWeek(serverNow()), chosen = folkanData.source === 'live' ? pickPosters(week, slots) : [];
+        // (a panel that shows a slot again: drawn once)
+        posters.slice(0, slots).forEach(({ r }, k) => { const show = chosen[k] ?? null; drawPoster(g, r, show, week, show ? folkanPicture(show) : null); });
+    }));
+    const object = new Group();
+    object.add(...sheets.map((s) => s.mesh));
+    // sent to the graphics card when they first show: not before our server has answered, and the posters' pictures with
+    // them unless they are slow, so they go once and not three times
+    object.visible = false;
     let late: ReturnType<typeof setTimeout> | undefined;
     const draw = () => {
-        const now = serverNow();
-        if (keyOf(now, thisWeek(now)) !== drawn) repaint(tex);
-        if (mesh.visible || folkanData.source === 'none') return;
-        if (folkanWaits()) late ??= setTimeout(() => { mesh.visible = true; }, PATIENCE); else mesh.visible = true;
+        const now = serverNow(), key = keyOf(now, thisWeek(now));
+        if (key !== drawn) { drawn = key; for (const s of sheets) repaint(s.tex); }
+        if (object.visible || folkanData.source === 'none') return;
+        if (folkanWaits()) late ??= setTimeout(() => { object.visible = true; }, PATIENCE); else object.visible = true;
     };
     draw();
 
@@ -96,7 +93,7 @@ export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): voi
     // a show that has begun goes off the board, and a new day says Idag: look every ten minutes
     const timer = window.setInterval(draw, 600000);
     return {
-        object: mesh,
-        dispose() { stop(); clearTimeout(late); clearInterval(timer); geo.dispose(); mat.dispose(); tex.dispose(); },
+        object,
+        dispose() { stop(); clearTimeout(late); clearInterval(timer); for (const s of sheets) s.dispose(); },
     };
 }

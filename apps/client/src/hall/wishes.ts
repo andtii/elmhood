@@ -19,6 +19,8 @@ export const wishes = signal({
 });
 /** bumped when any of it changes, so the scene can draw its boards anew without watching signals */
 export const wishesRev = { v: 0 };
+/** as wishesRev, when the notes' tickets have changed: all that the notes themselves show of it */
+export const ticketsRev = { v: 0 };
 
 /** What you look at on them; written by Screens (the scene), read by ScreenHud (the page). */
 export const screenUi = signal({
@@ -36,7 +38,7 @@ async function refresh(): Promise<void> {
     const get = async (url: string) => { try { const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' }); return r.ok ? await r.json() as unknown : null; } catch { return null; } };
     const [b, d] = await Promise.all([get(WISHES_PATH), get(DOTS_PATH)]);
     const board = readBoard(b);
-    if (board && changed(wishes.board, board)) { wishes.board = board; wishesRev.v++; }
+    if (board && changed(wishes.board, board)) { if (changed(wishes.board.notes, board.notes)) ticketsRev.v++; wishes.board = board; wishesRev.v++; }
     takeDots(d);
 }
 
