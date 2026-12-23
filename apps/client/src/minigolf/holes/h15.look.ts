@@ -114,9 +114,9 @@ function stage(k: Kit) {
         const x = (i - 1) * 0.879;
         const body = k.part(make, [x, base, back]);
         const shoes = [-1, 1].map((s) => k.part((d) => {
-            d.stick(i === 0 ? '#ffd59f' : dark, [0, 0.048, 0], [0, i === 2 ? 0.14 : 0.216, 0], 0.044);
-            round(d, i ? dark : violet, [0, 0.056, 0.046], [0.077, 0.057, 0.118]);
-            if (i !== 1) d.block(lemon, [0, 0.047, 0.157], [0.075, 0.032, 0.022]);
+            d.stick(i === 0 ? '#ffd59f' : '#4d3155', [0, 0.048, 0], [0, i === 2 ? 0.14 : 0.216, 0], 0.044);
+            round(d, i ? '#402655' : violet, [0, 0.056, 0.046], [0.077, 0.057, 0.118]);
+            d.block(lemon, [0, 0.047, 0.157], [0.075, 0.032, 0.022]);
         }, [x + 0.099 * s, base, back]));
         return { body, shoes, x };
     });
@@ -130,17 +130,19 @@ function stage(k: Kit) {
                 light.add(new T.BoxGeometry(0.073, 0.073, 0.009).rotateX(-a).rotateY(b), [chrome, mint, '#ffffff', violet, '#7dc3ff', pink][(j * 7 + i * i) % 6]!, [p.x, p.y, p.z]);
             }
         }
-    }, [0, 2.02, -7.34]);
-    m.stick(chrome, [0, 2.21, -7.34], [0, 2.5, -7.34], 0.023);
-    const cable = k.part((d) => d.stick(chrome, [0, 0, 0], [0, -1, 0], 0.018), [0, 2.19, -7.34]);
-    m.block(dark, [0, 2.18, -7.37], [0.29, 0.14, 0.32]);
+    }, [0.77, 2.58, -7.07]);
+    // A top-mounted winch keeps the globe clear of the front beam as it drops.
+    m.block(dark, [0.77, 2.62, -7.69], [0.11, 0.92, 0.14]);
+    m.block(dark, [0.77, 3.04, -7.39], [0.14, 0.1, 0.74]);
+    g.block(mint, [0.77, 3.04, -7.012], [0.11, 0.064, 0.015]);
+    const cable = k.part((d) => d.stick(chrome, [0, 0, 0], [0, -1, 0], 0.018), [0.77, 3.04, -7.07]);
     k.each(({ on, dt, ball, calm }) => {
         const t = on('disco'), dance = !calm && t > beat && t < 4.3;
         const beats = (t - beat) / beat;
         const down = t < 0 ? 0 : calm ? 1 : T.MathUtils.smoothstep(t, 0.18, 1);
-        mirror.position.y = 2.58 - down * 0.81;
+        mirror.position.y = 2.58 - down * 0.89;
         mirror.rotation.y = calm ? 0 : Math.max(0, t) * 2.9;
-        cable.scale.y = Math.max(0.01, 2.19 - mirror.position.y);
+        cable.scale.y = 3.04 - mirror.position.y;
         jump = Math.max(0, jump - dt * 5);
         cones.position.z = back + 0.38 + (calm ? 0 : 0.053 * Math.max(jump, dance ? Math.max(0, Math.cos(2 * pi * beats)) : 0));
         trio.forEach(({ body, shoes, x }, i) => {
@@ -151,7 +153,7 @@ function stage(k: Kit) {
             body.rotation.y = Math.atan2(ball.x - x, Math.max(1.7, 7.76 - ball.y)) * 0.49;
             shoes.forEach((shoe, j) => {
                 const side = j * 2 - 1, lift = Math.max(0, side * step);
-                shoe.position.set(x + side * (0.099 + lift * 0.104), base + lift * 0.082, back + lift * 0.105);
+                shoe.position.set(x + side * (0.099 + lift * 0.067), base + lift * 0.082, back + lift * 0.105);
                 shoe.rotation.x = lift * 0.42;
             });
         });
@@ -219,6 +221,7 @@ function drums(k: Kit) {
             age += dt;
             const pulse = Math.max(0, 1 - age / 0.31);
             drum.rotation.y = calm ? 0 : side * pulse * 0.62;
+            if (!calm && age <= dt && i < 3) k.fx.flash(at, c, 0.64, 0.23);
             lights.bright = calm ? 0.55 : on('disco') >= 0 && on('disco') < beat ? 0.04 : 0.24 + 1.5 * pulse;
             if (pad) pad.position.x = x + side * (r + 0.019 - 0.029 * Math.max(0, 1 - Math.abs(age - 0.075) / 0.075));
         });
@@ -229,6 +232,7 @@ function drums(k: Kit) {
 function danceFloor(k: Kit) {
     // Follow the measured roll, including the bank. Leave the suggested line visible down the middle.
     const h = k.hole;
+    const posts = postsOf(h);
     for (const [i, route] of [h.ways!.safe, h.ways!.daring].entries()) {
         const { aim, v, t } = route[0]!, { path } = shoot(h, ...h.tee, aim, v, t, 0);
         let last = path[0]!;
@@ -236,12 +240,12 @@ function danceFloor(k: Kit) {
             if (Math.hypot(p.x - last.x, p.y - last.y) < 0.364) continue;
             const a = Math.atan2(p.x - last.x, p.y - last.y);
             last = p;
-            if (p.y > 6.12 || Math.abs(p.x) > 1.8 || i && h.rides!.some(({ mouth: [x, y] }) => Math.hypot(x - p.x, y - p.y) < 0.21)) continue;
+            if (p.y > 6.12 || Math.abs(p.x) > 1.8 || (i && h.rides!.some(({ mouth: [x, y] }) => Math.hypot(x - p.x, y - p.y) < 0.21))) continue;
             const point = (side: number, along: number): V => {
                 const x = p.x + side * Math.cos(a) + along * Math.sin(a), y = p.y - side * Math.sin(a) + along * Math.cos(a);
                 return k.at(x, y, k.floor(x, y) + 0.008);
             };
-            for (const s of [-1, 1]) k.glow.stick(i ? pink : mint, point(s * 0.091, -0.058), point(s * 0.018, 0.017), 0.014);
+            for (const s of [-1, 1]) k.glow.stick(i ? pink : mint, point(s * 0.091, -0.058), point(s * 0.018, 0.017), 0.019);
         }
     }
     const flecks = k.part((_, light) => {
@@ -256,7 +260,7 @@ function danceFloor(k: Kit) {
         for (let j = 0; j < 19; j++) for (let a = -5; a <= 5; a++) {
             const x = a * 0.352, y = 0.812 + j * 0.352;
             if (y < 1.95 && (x < -y + 0.085 || x > 0.75 + y * 0.5) || y > 5.25 && Math.hypot(x, y - 5.25) > 1.85) continue;
-            if (Math.hypot(x - h.cup[0], y - h.cup[1]) < 1 || postsOf(h).some(({ at: [u, w], r }) => Math.hypot(x - u, y - w - r - 0.05) < 0.408)) continue;
+            if (Math.hypot(x - h.cup[0], y - h.cup[1]) < 1 || posts.some(({ at: [u, w], r }) => Math.hypot(x - u, y - w - r - 0.05) < 0.408)) continue;
             const z = k.floor(x, y);
             const tilt = Math.atan((k.floor(x, y + 0.15) - k.floor(x, y - 0.15)) / 0.3);
             light.add(new T.PlaneGeometry(0.328, 0.328), [pink, '#237fff', violet, '#08d5df'][(j + a * a + 2 * a + 4) % 4]!, k.at(x, y, z + 0.003), undefined, [tilt - pi / 2, 0, 0]);
@@ -265,21 +269,24 @@ function danceFloor(k: Kit) {
     const colours = (panels.children[0] as T.Mesh).geometry.getAttribute('color'), original = colours.array.slice();
     const around = k.pool(...h.cup, 0.53, lemon);
     const spot = k.pool(0, 5.5, 0.26, '#fffdf0');
-    let last = -1;
+    let last = -1, previous = -1;
     k.each(({ ball, on, calm }) => {
         const t = on('disco'), b = (t - beat) / beat, active = t >= beat && t < 4.3;
         flecks.visible = active;
         if (active && !calm) flecks.position.x = 0.31 * Math.sin(b * 1.8);
-        const level = t < 0 ? 0.044 : calm ? 0.37 : t < beat ? 0.006 : active ? 0.57 : 0.24;
-        for (let i = 0; i < colours.count; i++) {
-            const a = Math.floor(i / 6), q = level * (calm || !active ? 1 : 1 + 0.65 * Math.cos(pi * (b + a * 0.72)));
-            colours.setXYZ(i, original[i * 3]! * q, original[i * 3 + 1]! * q, original[i * 3 + 2]! * q);
+        const level = t < 0 ? 0.055 : calm ? 0.37 : t < beat ? 0.006 : active ? 0.57 : 0.24;
+        if ((active && !calm) || previous !== level) {
+            previous = level;
+            for (let i = 0; i < colours.count; i++) {
+                const a = Math.floor(i / 6), q = level * (calm || !active ? 1 : 1 + 0.65 * Math.cos(pi * (b + a * 0.72)));
+                colours.setXYZ(i, original[i * 3]! * q, original[i * 3 + 1]! * q, original[i * 3 + 2]! * q);
+            }
+            colours.needsUpdate = true;
         }
-        colours.needsUpdate = true;
         around.material.opacity = active ? 0.49 : 0.32;
-        spot.visible = t >= beat && ball.y > 4.95 && Math.hypot(ball.x - h.cup[0], ball.y - h.cup[1]) > 0.36;
-        spot.position.set(ball.x, ball.z - k.floor(0, 5.5), 5.5 - ball.y);
-        spot.material.opacity = 0.69;
+        spot.visible = t >= beat && ball.y > 4.95;
+        spot.position.set(ball.x, ball.z - k.floor(0, 5.5) + 0.004, 5.5 - ball.y);
+        spot.material.opacity = 0.69 * T.MathUtils.smoothstep(Math.hypot(ball.x - h.cup[0], ball.y - h.cup[1]), 0.15, 0.31);
         if (t < 0) last = -1;
         if (active && Math.floor(b) > last) {
             last = Math.floor(b);
@@ -291,10 +298,10 @@ function danceFloor(k: Kit) {
 }
 
 export default look({
-    decks: { floor: { sand: '#90509b' } }, smooth: true, teeLift: [1.42, 0.66],
+    decks: { floor: { sand: '#90509b' } }, smooth: true, teeLift: [1.65, 0.82],
     colours: { felt: '#313366', wall: '#512582', top: '#73eaff', flag: '#ffac22', sign: '#312073', accent: '#fc5787', sky: '#413f78' },
     rides: { centre: { as: 'none' }, soft: { as: 'none' }, bass: { as: 'none' }, snare: { as: 'none' }, bell: { as: 'none' } },
-    cuts: [{ on: 'disco', after: 0.39, for: 3.21, eye: [-0.12, 2.72, 2.35], at: [-0.14, 6.5, 0.88] },
+    cuts: [{ on: 'disco', after: 0.39, for: 3.21, eye: [0.61, 2.55, 2.54], at: [-0.04, 6.5, 0.88] },
         { on: 'disco', after: 3.6, for: 1.2, eye: [-1.12, 5.24, 2.12], at: [-1.12, 6.48, 0.23] }],
     build(k) {
         stage(k);
