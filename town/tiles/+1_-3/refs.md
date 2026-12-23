@@ -162,7 +162,8 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - `w1409339888` has a flat-roofed garage at its back to the north and `w1409339889` a raised deck before the set-back wing: not drawn.
 - Trims and doors take the nearest of the shared palettes.
 - Östergatan: `w1409347769`'s low addition of white boards to the north isn't on the map and is left out, as is `w1409347763`'s glazed veranda
-  over a sunk garage. `w1409347762`'s bay is a wide window of three panes, `w1409347761`'s flat sheds aren't there.
+  over a sunk garage. `w1409347762`'s bay (looked at again, May 2026: 2.9 m wide at the wall, 1.7 at its front, 0.7 m out, by eye) has straight sides here,
+  between the two widths; that it goes down to the ground is a guess (its hedge hides the foot). `w1409347761` has no bay in its front or gables. `w1409347761`'s flat sheds aren't there.
 - `w1409528015`: the red brick of its gables was seen on both; its back is white here, a guess. Its birches and lilac on Östergatan are left out.
 - `w1409347764`'s arch over its gate and the roofed veranda on `w1409347761`'s gable are left out.
 - `w1409340099`'s ridge is 2.6 m higher than the laser has it: the window seen in its gable to Tallgatan reaches some 6.4 m up, over where the laser
@@ -177,7 +178,7 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - The glazed rooms on `w1409178997`'s south gable (white boards to 1.2 m, glass over them) and on `w1409347769`'s come 2.8 m out, as seen from the street; how long they are
   and where along the wall they stand is the game's own. Every flight's railing is of straight iron tubes on both sides, also where one was seen on one side only, or of wood (`w1409347762`).
 - `w1409178998`'s blue lean-to and `w1409340097`'s balcony aren't drawn;
-  `w1409228010`'s bay comes some 1 m out, by eye (June 2011), 4.2 m wide at the wall; here it is 3.6 m with straight sides, and begins just under its sill, a guess. Its wing under the same roof's height rules as the rest.
+  `w1409228010`'s bay comes some 1.1 m out, by eye (June 2011), 3.5 m wide at the wall and 2 at its front, and stands on the ground; here it is 2.9 m with straight sides. It was pink then, as the house: here it has the house's grey of today. Its wing under the same roof's height rules as the rest.
 - `lm3911_5959`'s porch is brick as the house, its iron fence of upright bars, not zigzag.
 
 ## Guessed
