@@ -3,6 +3,7 @@
 import { ArgParser } from "velt/cli";
 import { args } from "velt/process";
 import { startServer } from "./server";
+import { planesOff } from "./planes";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { joinKeys, blockedWords } from "./token";
 import { setting } from "./env";
@@ -16,6 +17,7 @@ function parser(): ArgParser {
     .option("traffic-busy", { default: "-1", help: "Hold car traffic at this percentage of the rush hour (testing); -1: follow the time of day" })
     .option("matches", { default: `${MATCHES_MOST}`, help: "Matches (innebandy, football, hockey) played at once" })
     .option("events", { default: "auto", help: "Where the event billboard's events come from: almhult (www.almhult.se), ics (EVENTS_ICS_URL), sample, or auto (ics when EVENTS_ICS_URL is set, else almhult)" })
+    .option("planes", { default: "on", help: "off: no feed of real aircraft is asked, and there are none (the browser check, tests)" })
     .positional("command", "serve");
 }
 
@@ -29,6 +31,9 @@ async function main() {
       const keys = await joinKeys();
       const words = await blockedWords();
       const membersOnly = (await setting(MEMBERS_ONLY_SETTING)) == "1";
+      if (opts.getOr("planes", "on") == "off") {
+        planesOff();
+      }
       const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100, keys, opts.getOr("events", "auto"), words, (opts.getInt("matches") ?? (MATCHES_MOST as i64)) as number, membersOnly);
       console.log(`elmhood server on ws://${host}:${server.port}/ws`);
       break;
