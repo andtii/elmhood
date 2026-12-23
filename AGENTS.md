@@ -296,7 +296,7 @@ for what reads tiles without a page): in what is done as a tile loads, sample th
 
 **What stands round the garden of a house nobody has seen** (`packages/town-kit/src/villa-yards.ts`): to the street a fence, a hedge, a low wall, boulders with a hedge behind or nothing, in the words and as often as in the gardens seen (`STREET`); neighbours there were alike no oftener than by chance, so each home chooses for itself; only what the drives are laid with goes by the neighbourhood. The sides are a guess. `pnpm audit:town --alike` counts both: set the shares again when more are seen.
 
-**A garden's bushes** are the trees' kind (`apps/client/src/world/nature/bush.ts`, tested; `buildBushes` in `trees.ts`): leaves that turn, fall and are snowed on, one model in as many shapes and colours as there are bushes; `gardenGeo.ts` only says where they stand. Thujas are still solid, in the hedges' mesh.
+**A garden's bushes** are the trees' kind (`apps/client/src/world/nature/bush.ts`, tested; `buildBushes` in `trees.ts`): leaves that turn, fall and are snowed on, one model in as many shapes and colours as there are bushes, bare boughs from the ground in winter, one in five evergreen; `gardenGeo.ts` only says where they stand. Thujas are still solid, in the hedges' mesh.
 
 **What grows before such a house** (`apps/client/src/world/gardens/front.ts`, tested): as many trees and bushes, of the kinds and heights, as before the 194 houses whose front gardens were seen in December 2026; `plan.ts` puts them where there is room, once every path and drive is laid.
 

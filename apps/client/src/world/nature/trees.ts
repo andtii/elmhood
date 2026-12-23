@@ -26,6 +26,9 @@ const mats = {
     /** the far models, solid: a conifer's, and that of a tree that sheds its leaves */
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
     lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'far' }),
+    /** a bush, in full, far off, and its bare boughs: less light comes through it than through a crown high up, so that in the evening it is as dark as the hedge beside it */
+    bush: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.5, translucency: 0.15, sway: true, season: 'cards', bush: true, see: 'vertex' }),
+    lowBush: vegetationMaterial({ ambient: 0.5, translucency: 0.15, doubleSided: true, season: 'far', bush: true }),
 };
 
 /** One model's meshes for some of a species' trees: they share where the trees stand. */
@@ -106,26 +109,30 @@ export function buildBushes(t: GenTile, list: readonly BushAt[]): Trees | null {
     if (!list.length) return null;
     const object = new Group(), n = list.length, md = bushModels(), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), up = new Vector3(0, 1, 0), col = new Color();
     object.name = 'bushes';
-    const at = new Float32Array(n * 2), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3), blooms = new Float32Array(n * 3), looks = list.map((b) => bushLook(b.v));
+    const at = new Float32Array(n * 2), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3), blooms = new Float32Array(n * 3), boughs = new Float32Array(n * 3), looks = list.map((b) => bushLook(b.v));
     list.forEach((b, i) => {
         m.compose(p.set(b.x, b.y, b.z), q.setFromAxisAngle(up, b.yaw), new Vector3(b.s * looks[i]!.wide, b.s * looks[i]!.high, b.s * looks[i]!.wide)).toArray(matrices, i * 16);
         col.setHSL(...looks[i]!.hsl).toArray(colours, i * 3);
+        boughs.set(looks[i]!.bough, i * 3);
         blooms.set(looks[i]!.bloom ?? [0, 0, 0], i * 3);
         at.set([b.x, b.z], i * 2);
     });
     const order = new Uint16Array(n), flowering = new Uint16Array(n), { x: leaves, y: autumn } = seasonLook.value;
-    const near = new Stand(n, [{ geo: md.near, mat: mats.leaves, tinted: true, shadow: leaves > 0.35 }], object, 3), low = new Stand(n, [{ geo: md.low, mat: mats.lowBroad, tinted: true, shadow: false }], object, 3);
+    const near = new Stand(n, [{ geo: md.near, mat: mats.bush, tinted: true, shadow: leaves > 0.35 }], object, 3), low = new Stand(n, [{ geo: md.low, mat: mats.lowBush, tinted: true, shadow: false }], object, 3);
     // (from when the leaves are out until they turn)
-    const bloom = leaves > 0.9 && autumn === 0 && looks.some((l) => l.bloom) ? new Stand(n, [{ geo: md.bloom, mat: mats.leaves, tinted: true, shadow: false }], object, 3) : null;
+    const bloom = leaves > 0.9 && autumn === 0 && looks.some((l) => l.bloom) ? new Stand(n, [{ geo: md.bloom, mat: mats.bush, tinted: true, shadow: false }], object, 3) : null;
+    // (some have shed their leaves)
+    const bare = leaves < 1 ? new Stand(n, [{ geo: md.twigs, mat: mats.lowBush, tinted: true, shadow: false }], object, 3) : null;
     const unseen = asSeen(t.bounds, BUSH_NEAR, (x, z) => {
         const c = sortSeen(at, x, z, order, IN_FULL ? Infinity : BUSH_NEAR, BUSH_NEAR);
         near.set(matrices, colours, order, 0, c.near, c.near);
         low.set(matrices, colours, order, c.near, n, 0);
+        bare?.set(matrices, boughs, order, 0, c.near, 0);
         let k = 0;
         if (bloom) for (let i = 0; i < c.near; i++) if (looks[order[i]!]!.bloom) flowering[k++] = order[i]!;
         bloom?.set(matrices, blooms, flowering, 0, k, 0);
     });
-    return { object, dispose: () => { unseen(); for (const s of [near, low, bloom]) s?.meshes.forEach((im) => im.dispose()); } };
+    return { object, dispose: () => { unseen(); for (const s of [near, low, bloom, bare]) s?.meshes.forEach((im) => im.dispose()); } };
 }
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {

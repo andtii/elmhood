@@ -50,6 +50,31 @@ function low(): BufferGeometry {
     return g.geometry();
 }
 
+/** A bush without its leaves, near by: thin boughs from the ground up, each branching once, white-brown to be coloured, and the leaves it shed in a low heap round
+ *  its foot. (All of it the bare boughs of a far tree to the material, which shows them only when the leaves have gone.) */
+function twigs(): BufferGeometry {
+    const g = new Geo(), r = rng(913), MAINS = 13;
+    const strip = (a: Vector3, b: Vector3, w0: number, w1: number, tone: number, up: number) => {
+        // turned a way of its own, so that some are seen broad from every side; snow lies on what faces `up`
+        const along = b.clone().sub(a).normalize(), side = new Vector3().crossVectors(along, new Vector3(r() - 0.5, 0.1, r() - 0.5).normalize()).normalize(), k = g.count, flat = Math.sqrt(1 - up * up) / (Math.hypot(along.x, along.z) + 1e-6), n: V3 = [along.x * flat, up, along.z * flat];
+        for (const [p, w, s] of [[a, w0, -1], [a, w0, 1], [b, w1, -1], [b, w1, 1]] as const) g.vert([p.x + side.x * w * s, p.y + side.y * w * s, p.z + side.z * w * s], n, FAR_BOUGHS, 0, new Color(tone, tone, tone));
+        g.idx.push(k, k + 1, k + 3); if (w1 > 0.002) g.idx.push(k, k + 3, k + 2);
+    };
+    for (let i = 0; i < MAINS; i++) {
+        const a = i * 2.4 + r() * 0.5, out = 0.1 + 0.4 * Math.sqrt((i + 0.5) / MAINS), cs = Math.cos(a), sn = Math.sin(a), tone = 0.75 + r() * 0.5, y = BUSH.high * (0.36 + r() * 0.18);
+        const foot = new Vector3(cs * 0.09, -0.02, sn * 0.09), fork = new Vector3(cs * out * 0.62, y, sn * out * 0.62);
+        strip(foot, fork, 0.017, 0.012, tone, 0.15);
+        for (const s of [-1, 1]) {
+            const b = a + s * (0.35 + r() * 0.5), far = out * (0.95 + r() * 0.25);
+            strip(fork, new Vector3(Math.cos(b) * far, Math.min(BUSH.high * 1.05, y + BUSH.high * (0.3 + r() * 0.3)), Math.sin(b) * far), 0.012, 0, tone * 1.15, 0.5);
+        }
+    }
+    const top = g.vert([0, 0.07, 0], [0, 1, 0], FAR_BOUGHS, 0, new Color(0.7, 0.7, 0.7)), first = g.count;
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283, d = 0.36 + r() * 0.12; g.vert([Math.cos(a) * d, -0.03, Math.sin(a) * d], [Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3], FAR_BOUGHS, 0, new Color(0.55, 0.55, 0.55)); }
+    for (let i = 0; i < 7; i++) g.idx.push(top, first + ((i + 1) % 7), first + i);
+    return g.geometry();
+}
+
 /** Clusters of small flowers over its leaves, white, for a bush's own colour to be laid on. */
 function bloom(): BufferGeometry {
     const g = new Geo(), r = rng(912), white = new Color(1, 1, 1);
@@ -62,17 +87,18 @@ function bloom(): BufferGeometry {
     return g.geometry();
 }
 
-export type BushModels = Record<'near' | 'low' | 'bloom', BufferGeometry>;
+export type BushModels = Record<'near' | 'low' | 'twigs' | 'bloom', BufferGeometry>;
 let models: BushModels | undefined;
-export const bushModels = (): BushModels => (models ??= { near: near(), low: low(), bloom: bloom() });
+export const bushModels = (): BushModels => (models ??= { near: near(), low: low(), twigs: twigs(), bloom: bloom() });
 
 /** The colours its flowers have (linear). */
 const BLOOMS = [[0.7, 0.07, 0.24], [0.8, 0.55, 0.05], [0.26, 0.1, 0.48], [0.8, 0.8, 0.86], [0.6, 0.03, 0.08]] as const;
 /** One bush: where, its yaw, how many times its model, and its own number, 0..1. */
 export type BushAt = { x: number; y: number; z: number; yaw: number; s: number; v: number };
-/** Its leaves' colour (sRGB HSL, as a tree's tint), its flowers' if it has any, and its own shape: times the model's width, and its height. */
-export function bushLook(v: number): { hsl: [number, number, number]; wide: number; high: number; bloom: readonly [number, number, number] | null } {
+/** Its leaves' colour (sRGB HSL, as a tree's tint), its boughs' and its flowers' if it has any, and its own shape: times the model's width, and its height. */
+export function bushLook(v: number): { hsl: [number, number, number]; wide: number; high: number; /** its boughs' colour (linear): brown, or red as a dogwood's */ bough: readonly [number, number, number]; bloom: readonly [number, number, number] | null } {
     const r = rng(Math.floor(v * 1e6) + 5);
     const tint: [number, number, number] = [0.2 + r() * 0.1, 0.28 + r() * 0.2, 0.6 + r() * 0.2], bloom = v > 0.55 ? BLOOMS[Math.floor(r() * BLOOMS.length)]! : null, low = r();   // (a low one spreads)
-    return { hsl: tint, wide: 0.85 + low * 0.4, high: 1.2 - low * 0.4 + r() * 0.12, bloom };
+    const wide = 0.85 + low * 0.4, high = 1.2 - low * 0.4 + r() * 0.12, red = r();
+    return { hsl: tint, wide, high, bough: red < 0.25 ? [0.3, 0.07, 0.045] : [0.17 + 0.1 * red, 0.115 + 0.055 * red, 0.075 + 0.02 * red], bloom };
 }
