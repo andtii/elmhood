@@ -8,10 +8,11 @@
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import {
-    Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshStandardMaterial, type BufferGeometry, type CanvasTexture,
+    Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry, type CanvasTexture,
 } from 'three';
 import { lowestRound, footprintUV, MeshBuilder, canvasPicture, type GenBuilding, type V3 } from '@elmhood/town-kit';
-import { GABLE_N, GABLE_S, GABLE_W, hallLayout, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
+import { GABLE_N, GABLE_S, GABLE_W, hallLayout, PILASTERS, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
+import { waitingRoom } from './waiting-room.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -33,7 +34,6 @@ const OVER = 0.5;
 
 // u positions (metres along the ridge, + = south) read off the photos and the OSM steps
 const STEPS = [11.7, -5.7, -21];
-const PILASTERS = [-17.5, -6.5, 4.5, 17.5];
 
 export default component<BuildingDetailProps>((ctx) => {
     const shown = new Group();
@@ -353,110 +353,10 @@ export default component<BuildingDetailProps>((ctx) => {
         }
 
         yield;
-        // ---- the waiting hall inside ----------------------------------------------------------
-        // Drawn in its own mesh that takes no shadows (the roof would leave it in the dark): a stone
-        // chequer floor, green panelling under cream plaster with the windows open through the wall,
-        // a white ceiling with pendant lamps, and old wooden benches. On the north wall, where the
-        // idea wall was, hang the monitors with trains and buses.
-        const inside = new MeshBuilder(), lamps = new MeshBuilder();
+        // ---- the waiting hall inside: waiting-room.ts; on its north wall, where the idea wall was, the monitors ----
+        const room = yield* waitingRoom(g);
         {
-            const I = {
-                floorA: new Color('#c9c4b8'), floorB: new Color('#8f8a80'), panel: new Color('#3f5a49'), plaster: new Color('#efe6cf'),
-                rail: new Color('#5b3b24'), ceiling: new Color('#f6f2e8'), wood: new Color('#8a5a32'), iron: C.iron, lamp: new Color('#fff1c4'),
-            };
-            const { u0, u1, v0, v1, floor: fy, ceiling: cy } = hall;
-            // floor tiles, 0.6 m chequer
-            const T = 0.6;
-            for (let u = u0, i = 0; u < u1 - 1e-6; u += T, i++) for (let v = v0, j = 0; v < v1 - 1e-6; v += T, j++) {
-                const ua = Math.min(u + T, u1), va = Math.min(v + T, v1);
-                inside.quad(P(u, v, fy + 0.012), P(ua, v, fy + 0.012), P(ua, va, fy + 0.012), P(u, va, fy + 0.012), (i + j) % 2 ? I.floorA : I.floorB, N(0, 0, 1));
-            }
-            inside.quad(P(u0, v0, cy), P(u1, v0, cy), P(u1, v1, cy), P(u0, v1, cy), I.ceiling, N(0, 0, -1));
-            type Hole = { a0: number; a1: number; y0: number; y1: number };
-            /**
-             * An inside wall from (ua, va) to (ub, vb) facing (nu, nv), with holes (a along the wall from
-             * its start): panelling to 1.05 m over the floor, plaster above; the holes get reveals back to
-             * the outside face, `depth` metres behind.
-             */
-            const wall = (ua: number, va: number, ub: number, vb: number, nu: number, nv: number, holes: Hole[], depth: number) => {
-                const len = Math.hypot(ub - ua, vb - va), tu = (ub - ua) / len, tv = (vb - va) / len;
-                const at = (a: number, y: number, back = 0): V3 => P(ua + tu * a - nu * back, va + tv * a - nv * back, y);
-                const n = N(nu, nv, 0);
-                const cuts = [...new Set([0, len, ...holes.flatMap((h) => [h.a0, h.a1])])].filter((a) => a >= 0 && a <= len).sort((a, b) => a - b);
-                const band = (y0: number, y1: number, col: Color) => {
-                    for (let k = 0; k + 1 < cuts.length; k++) {
-                        const a0 = cuts[k]!, a1 = cuts[k + 1]!, mid = (a0 + a1) / 2;
-                        let spans: [number, number][] = [[y0, y1]];
-                        for (const h of holes) if (mid > h.a0 && mid < h.a1)
-                            spans = spans.flatMap(([p, q]) => [[p, Math.min(q, h.y0)], [Math.max(p, h.y1), q]] as [number, number][]).filter(([p, q]) => q > p + 1e-4);
-                        for (const [p, q] of spans) inside.quad(at(a0, p), at(a1, p), at(a1, q), at(a0, q), col, n);
-                    }
-                };
-                band(fy, fy + 1.05, I.panel);
-                band(fy + 1.05, cy, I.plaster);
-                // a dark rail along the top of the panelling, broken at the holes
-                for (let k = 0; k + 1 < cuts.length; k++) {
-                    const a0 = cuts[k]!, a1 = cuts[k + 1]!, mid = (a0 + a1) / 2;
-                    if (holes.some((h) => mid > h.a0 && mid < h.a1 && h.y0 < fy + 1.1)) continue;
-                    inside.quad(at(a0, fy + 1.02, -0.03), at(a1, fy + 1.02, -0.03), at(a1, fy + 1.1, -0.03), at(a0, fy + 1.1, -0.03), I.rail, n);
-                }
-                for (const h of holes) {
-                    const y0 = Math.max(h.y0, fy), y1 = Math.min(h.y1, cy);
-                    inside.quad(at(h.a0, y0), at(h.a0, y0, depth), at(h.a0, y1, depth), at(h.a0, y1), I.plaster, N(tu, tv, 0));
-                    inside.quad(at(h.a1, y0), at(h.a1, y0, depth), at(h.a1, y1, depth), at(h.a1, y1), I.plaster, N(-tu, -tv, 0));
-                    inside.quad(at(h.a0, y1), at(h.a1, y1), at(h.a1, y1, depth), at(h.a0, y1, depth), I.plaster, N(0, 0, -1));
-                    if (y0 > fy + 0.05) inside.quad(at(h.a0, y0), at(h.a1, y0), at(h.a1, y0 - 0.03, depth), at(h.a0, y0 - 0.03, depth), I.plaster, N(0, 0, 1));   // falling out under the outer sill
-                }
-            };
-            // town wall (v0, facing +v), running +u: the door and the windows south of it
-            const townHoles: Hole[] = [{ a0: HD0 - u0, a1: HD1 - u0, y0: fy, y1: HDT }];
-            for (const a of townBays(L)) if (a > u0 + 0.7 && a < u1 - 0.7 && Math.abs(a - hall.door) > 1.3 && !PILASTERS.some((p) => Math.abs(a - p) < 0.9))
-                townHoles.push({ a0: a - 0.575 - u0, a1: a + 0.575 - u0, y0: fl + 1.15, y1: fl + 3.3 });
-            wall(u0, v0, u1, v0, 0, 1, townHoles, WALL_T);
-            // track wall (v1, facing -v), running -u: its windows are at u = -a (see the track facade above)
-            const trackHoles: Hole[] = [];
-            for (let a = -L + 2.2; a <= L - 2.2; a += 3.0) {
-                const u = -a;
-                if (u > u0 + 0.7 && u < u1 - 0.7 && Math.abs(a - GABLE_N) >= 1.6) trackHoles.push({ a0: u1 - u - 0.575, a1: u1 - u + 0.575, y0: 1.1, y1: 3.2 });
-            }
-            wall(u1, v1, u0, v1, 0, -1, trackHoles, WALL_T);
-            // south end wall (u1, facing -u), running -v: the two tall windows at v = ±3.2
-            wall(u1, v0, u1, v1, -1, 0, [-3.2, 3.2].map((v) => ({ a0: v - v0 - 0.55, a1: v - v0 + 0.55, y0: fl + 1.15, y1: fl + 3.25 })), WALL_T);
-            // north wall (u0, facing +u)
-            wall(u0, v1, u0, v0, 1, 0, [], 0);
-
-            const ibox = (m: MeshBuilder, ua: number, ub: number, va: number, vb: number, ya: number, yb: number, col: Color) => {
-                const p = P;
-                m.quad(p(ua, va, yb), p(ub, va, yb), p(ub, vb, yb), p(ua, vb, yb), col, N(0, 0, 1));
-                m.quad(p(ua, va, ya), p(ub, va, ya), p(ub, vb, ya), p(ua, vb, ya), col, N(0, 0, -1));
-                m.quad(p(ua, va, ya), p(ub, va, ya), p(ub, va, yb), p(ua, va, yb), col, N(0, -1, 0));
-                m.quad(p(ua, vb, ya), p(ub, vb, ya), p(ub, vb, yb), p(ua, vb, yb), col, N(0, 1, 0));
-                m.quad(p(ua, va, ya), p(ua, vb, ya), p(ua, vb, yb), p(ua, va, yb), col, N(-1, 0, 0));
-                m.quad(p(ub, va, ya), p(ub, vb, ya), p(ub, vb, yb), p(ub, va, yb), col, N(1, 0, 0));
-            };
-            /** An old waiting-room bench along u: slatted seat, high back on the `back` side (±1 in v), iron ends. */
-            const bench = (uc: number, vc: number, len: number, back: number) => {
-                const ua = uc - len / 2, ub = uc + len / 2, d = 0.42;
-                for (let k = 0; k < 4; k++) {
-                    const va = vc - d / 2 + (k * d) / 4 + 0.01;
-                    ibox(inside, ua, ub, Math.min(va, va + d / 4 - 0.02), Math.max(va, va + d / 4 - 0.02), fy + 0.44, fy + 0.48, I.wood);
-                }
-                const vb = vc + back * (d / 2);
-                for (let k = 0; k < 3; k++) ibox(inside, ua, ub, Math.min(vb, vb + back * 0.04), Math.max(vb, vb + back * 0.04), fy + 0.6 + k * 0.17, fy + 0.72 + k * 0.17, I.wood);
-                for (const ue of [ua + 0.08, uc, ub - 0.08]) {
-                    ibox(inside, ue - 0.03, ue + 0.03, vc - d / 2, vc + d / 2, fy, fy + 0.46, I.iron);
-                    ibox(inside, ue - 0.03, ue + 0.03, Math.min(vb + back * 0.01, vb + back * 0.05), Math.max(vb + back * 0.01, vb + back * 0.05), fy, fy + 1.1, I.iron);
-                }
-            };
-            const mid = (u0 + u1) / 2 + 0.8;
-            // two back-to-back benches down the middle, two along the track wall, one under the south windows
-            for (const du of [-2.2, 2.2]) { bench(mid + du, -0.3, 3.4, 1); bench(mid + du, 0.3, 3.4, -1); }
-            for (const du of [-2.6, 2.6]) bench(mid + du, v1 - 0.35, 3.0, 1);
-            // pendant lamps: a rod and a warm glowing bowl, in two rows
-            for (const lu of [u0 + 3, mid + 1.6, u1 - 2]) for (const lv of [-2.6, 2.6]) {
-                ibox(inside, lu - 0.012, lu + 0.012, lv - 0.012, lv + 0.012, cy - 1.1, cy, I.iron);
-                ibox(lamps, lu - 0.22, lu + 0.22, lv - 0.22, lv + 0.22, cy - 1.32, cy - 1.1, I.lamp);
-            }
+            const { u0, floor: fy } = hall;
             // where the idea wall was: the monitors (halls.ts; the client draws them), and under them where it is now
             const north = facade(u0, 0, 0, 1, 1, 0);
             north.sign(0, fy + 1.15, 5.58, 0.26, 'Idéväggen har flyttat till kommunhuset, Stortorget 1. Alla lappar är med!', '#2e3a5c', '#f2c14e');
@@ -464,17 +364,16 @@ export default component<BuildingDetailProps>((ctx) => {
 
         yield;
         // ---- assemble ------------------------------------------------------------------------
-        const bodyGeo = body.geometry(), glassGeo = glass.geometry(), insideGeo = inside.geometry(), lampGeo = lamps.geometry();
+        const bodyGeo = body.geometry(), glassGeo = glass.geometry(), insideGeo = room.lit, lampGeo = room.glow;
         const bodyMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
         const glassMat = new MeshStandardMaterial({ color: '#2b3740', roughness: 0.06, metalness: 0.85, envMapIntensity: 1.4 });
         const root = new Mesh(bodyGeo, bodyMat);
         root.castShadow = root.receiveShadow = true;
         root.name = 'Älmhults station';
         root.add(new Mesh(glassGeo, glassMat));
-        const insideMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: '#1c1a16' });
-        const lampMat = new MeshStandardMaterial({ vertexColors: true, emissive: '#ffd890', emissiveIntensity: 0.9 });
-        const insideMesh = new Mesh(insideGeo, insideMat), lampMesh = new Mesh(lampGeo, lampMat);
-        insideMesh.receiveShadow = false; insideMesh.castShadow = false;
+        // (lit once and for all by its own lamps: under the roof the sky gives it nothing)
+        const insideMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+        const insideMesh = new Mesh(insideGeo, insideMat), lampMesh = new Mesh(lampGeo, insideMat);
         root.add(insideMesh, lampMesh);
         const signMats: MeshStandardMaterial[] = [];
         for (const sg of signs) {
@@ -484,7 +383,7 @@ export default component<BuildingDetailProps>((ctx) => {
         }
 
         made.push({ dispose: () => {
-            for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, insideGeo, lampGeo, insideMat, lampMat, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
+            for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, insideGeo, lampGeo, insideMat, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
         } });
 
         shown.add(root);

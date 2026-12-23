@@ -5,6 +5,8 @@ import type { GenBuilding } from '@elmhood/town-kit';
 export const WALL_H = 5.6;    // eaves above the terrace-side ground
 export const TERRACE_H = 0.85, TERRACE_D = 2.9;
 export const GABLE_S = 11.7, GABLE_N = -12.5, GABLE_W = 7.6;
+/** the pilasters along both long sides (u) */
+export const PILASTERS = [-17.5, -6.5, 4.5, 17.5];
 /** the walls' thickness where you can walk in */
 export const WALL_T = 0.3;
 
