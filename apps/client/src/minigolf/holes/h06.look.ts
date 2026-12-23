@@ -15,8 +15,8 @@ function cups(k: Kit) {
             m.add(new T.CylinderGeometry(0.154, 0.139, 0.037, 28), cream, [0, 0.154, 0]);
             m.add(new T.CylinderGeometry(0.16, 0.16, 0.008, 28), tea, [0, 0.22, 0]);
             for (const [radius, y] of [[r, 0.038], [0.166, 0.22], [0.11, 0.064]] as const)
-                m.add(new T.TorusGeometry(radius, 0.009, 6, 28), gold, [0, y, 0], undefined, [Math.PI / 2, 0, 0]);
-            m.add(new T.TorusGeometry(0.064, 0.017, 8, 24), cream, [0.177, 0.15, 0]);
+                m.add(new T.TorusGeometry(radius, 0.009, 5, 22), gold, [0, y, 0], undefined, [Math.PI / 2, 0, 0]);
+            m.add(new T.TorusGeometry(0.064, 0.017, 6, 18), cream, [0.177, 0.15, 0]);
             for (let j = 0; j < 10; j++) {
                 const a = j * tau / 10;
                 m.oval(gold, [0.135 * Math.cos(a), 0.114, 0.135 * Math.sin(a)], [0.015, 0.016, 0.015]);
@@ -26,7 +26,7 @@ function cups(k: Kit) {
             if (t >= 0 && !n.calm) g.rotation.y += tau * 3 * (1 - Math.exp(-3 * t));
         });
         const light = k.part((_, glow) => {
-            glow.add(new T.TorusGeometry(0.171, 0.013, 6, 28), '#fff882', [0, 0.223, 0], undefined, [Math.PI / 2, 0, 0]);
+            glow.add(new T.TorusGeometry(0.171, 0.013, 4, 22), '#fff882', [0, 0.223, 0], undefined, [Math.PI / 2, 0, 0]);
         });
         cup.add(light);
         k.each(n => { light.visible = n.on(id!) >= 0 || n.on('music') >= 0; });
@@ -55,25 +55,28 @@ function cups(k: Kit) {
 
 function gateway(k: Kit) {
     const { still: m, at } = k;
-    const left = [0.109, 3.907] as const, right = [0.434, 3.644] as const;
+    const deck = k.hole.decks![0]!;
+    const left = deck.ring[0]!, right = deck.walls![0]!.at(-1)!;
     for (const [x, y] of [left, right]) {
         m.stick(red, at(x, y), at(x, y, 0.82), 0.026);
         for (const h of [0.18, 0.72, 0.82]) m.oval(gold, at(x, y, h), [0.042, 0.04, 0.042]);
     }
     const crown = at(0.27, 3.775, 0.95);
     for (const [x, y] of [left, right]) m.stick(gold, at(x, y, 0.82), crown, 0.034);
-    m.oval(cocoa, crown, [0.177, 0.177, 0.127], undefined, 2);
-    m.add(new T.TorusGeometry(0.146, 0.021, 8, 32), gold, at(0.27, 3.7, 0.95));
+    m.oval(cocoa, crown, [0.177, 0.177, 0.127], undefined, 1);
+    m.add(new T.TorusGeometry(0.146, 0.021, 6, 24), gold, at(0.27, 3.7, 0.95));
     // At 5.5 m/s the nearest cup sweeps across the shot at 1.2–1.45 s of each gap.
     const gap = k.hole.movers![0]!.period / k.hole.movers!.length;
     for (const go of [false, true]) {
         const colour = go ? '#23ff72' : '#ff2636';
-        const lens = k.part((_, glow) => glow.oval(colour, [0, 0, 0], [0.13, 0.13, 0.117], undefined, 2), at(0.27, 3.69, 0.95));
-        const halo = k.bulbs([at(0.27, 3.54, 0.95)], { colours: [colour], size: 0.56 });
-        k.each(n => {
-            lens.visible = ((n.t + 0.13) % gap < 1.2) === go;
-            halo.bright = lens.visible ? 1 : 0;
-        });
+        const lens = k.part((_, glow) => {
+            glow.add(new T.CylinderGeometry(0.13, 0.13, 0.048, 24), colour, [0, 0, 0], undefined, [Math.PI / 2, 0, 0]);
+            if (go) {
+                for (const side of [-1, 1]) glow.block(cocoa, [side * 0.04, 0.038, 0.03], [0.128, 0.047, 0.01], [0, 0, -side * 0.77]);
+                glow.block(cocoa, [0, -0.02, 0.03], [0.05, 0.15, 0.01]);
+            } else glow.block(cream, [0, 0, 0.03], [0.2, 0.06, 0.01]);
+        }, at(0.27, 3.64, 0.95));
+        k.each(n => { lens.visible = ((n.t + 0.13) % gap < 1.2) === go; });
     }
     for (const y of [3.25, 3.53, 3.81]) for (const s of [-1, 1])
         m.block(cream, at(1.02 + s * 0.074, y, 0.006), [0.19, 0.006, 0.045], [0, -s * 0.55, 0]);
@@ -83,17 +86,76 @@ function gateway(k: Kit) {
     });
 }
 
+function teapot(p: Kit['still']) {
+    p.oval(cream, [0, 0.29, 0], [0.24, 0.21, 0.24], undefined, 1);
+    p.add(new T.TorusGeometry(0.105, 0.025, 6, 18), red, [-0.208, 0.305, 0]);
+    p.stick(cream, [0.13, 0.28, 0], [0.31, 0.45, 0], 0.052);
+    p.oval(red, [0, 0.475, 0], [0.15, 0.05, 0.15]);
+    p.oval(gold, [0, 0.54, 0], [0.047, 0.05, 0.047]);
+}
+
+function service(k: Kit) {
+    const { still: m, at } = k;
+    const pot = k.part(teapot, at(-1.59, 4.12, -0.23));
+    pot.scale.setScalar(1.7);
+    pot.rotation.y = -0.68;
+    // The kettle feeds a brass pipe along the rim. The three jets point across the floor.
+    const pipe = arc(-0.6, 2.7, 1.415, 2.35, 3.94, 12);
+    const jets = [pipe[0]!, pipe[6]!, pipe[12]!];
+    let last = at(-1.59, 4.12, 0.14);
+    for (const [x, y] of pipe) {
+        const to = at(x, y, 0.135);
+        m.stick(gold, last, to, 0.031);
+        last = to;
+    }
+    const wind = k.hole.decks![0]!.zones!.find(z => z.k === 'wind')!;
+    const [x0, y0, x1, y1] = wind.box!;
+    for (const [x, y] of jets) {
+        m.stick(red, at(x, y, 0.135), at(x + 0.085, y, 0.135), 0.04);
+        k.glass.oval(cream, at(x + 0.26, y - 0.023, 0.135), [0.19, 0.026, 0.036], [0, -0.1, 0]);
+    }
+    let next = 0;
+    k.each(n => {
+        if (n.calm || (n.t < next && next - n.t < 1)) return;
+        const { x, y } = n.ball;
+        const blowing = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+        next = n.t + (blowing ? 0.055 : 0.14);
+        for (const [a, b] of jets) k.fx.puff(at(a + 0.1, b, 0.135), {
+            n: blowing ? 4 : 2, speed: blowing ? 4 : 2.3, spread: 0.08, way: [wind.ax, 0, -wind.ay], size: 0.07, life: 0.72,
+        });
+    });
+    // Gingham napkins with raspberry thumbprint biscuits and white sugar cubes.
+    for (const [x, y] of [[-1.11, 0.66], [1.46, 1.33], [1.39, 6.96]] as const) {
+        for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++)
+            m.block([cream, '#ef9290', red][Math.abs(i % 2) + Math.abs(j % 2)]!, at(x + i * 0.16, y + j * 0.16, -0.079), [0.16, 0.018, 0.16]);
+        m.add(new T.CylinderGeometry(0.48, 0.39, 0.05, 32), cream, at(x, y, -0.045));
+        m.add(new T.TorusGeometry(0.453, 0.009, 4, 22), gold, at(x, y, -0.018), undefined, [Math.PI / 2, 0, 0]);
+        for (let i = 0; i < 3; i++) {
+            const a = i * tau / 3, u = x + 0.214 * Math.cos(a), v = y + 0.214 * Math.sin(a);
+            if (i === 1) {
+                for (const side of [-1, 0, 1]) m.block('#fffaf1', at(u + side * 0.076, v, side ? 0.051 : 0.192), [0.141, 0.142, 0.14]);
+            } else {
+                m.add(new T.CylinderGeometry(0.133, 0.157, 0.098, 16), '#e59d43', at(u, v, 0.029));
+                m.oval(red, at(u, v, 0.081), [0.079, 0.027, 0.079]);
+                for (let j = 0; j < 10; j++) m.oval('#ffc773', at(u + 0.109 * Math.sin(j * tau / 10), v + 0.109 * Math.cos(j * tau / 10), 0.07), [0.05, 0.038, 0.05]);
+            }
+        }
+    }
+    for (const x of [-1.89, 1.94]) {
+        const y = x < 0 ? 5.2 : 3.65, silver = '#bec9d4';
+        m.stick(silver, at(x, y, -0.048), at(x, y + 0.9, -0.043), 0.042);
+        m.oval(silver, at(x, y + 1.07, -0.045), [0.139, 0.049, 0.223]);
+        m.oval(gold, at(x, y, -0.047), [0.07, 0.042, 0.105]);
+    }
+}
+
 function carousel(k: Kit) {
     const { at, still: m } = k;
     const hub = at(-0.6, 2.7, 1.65);
     k.post(0, p => {
         p.add(new T.CylinderGeometry(0.21, 0.23, 0.15, 24), red, [0, 0.08, 0]);
         p.add(new T.CylinderGeometry(0.037, 0.056, 1.58, 16), gold, [0, 0.85, 0]);
-        p.oval(cream, [0, 0.29, 0], [0.24, 0.21, 0.24], undefined, 2);
-        p.add(new T.TorusGeometry(0.105, 0.025, 8, 24), red, [-0.208, 0.305, 0]);
-        p.stick(cream, [0.13, 0.28, 0], [0.31, 0.45, 0], 0.052);
-        p.oval(red, [0, 0.475, 0], [0.15, 0.05, 0.15]);
-        p.oval(gold, [0, 0.54, 0], [0.047, 0.05, 0.047]);
+        teapot(p);
     });
     m.oval(gold, hub, [0.08, 0.09, 0.08], undefined, 1);
     const roof = k.part((p, glow) => {
@@ -137,8 +199,12 @@ function carousel(k: Kit) {
 export default look({
     colours: { felt: '#217e80', wall: '#bc263e', top: gold, flag: red, sign: '#861934', accent: '#a8e1c8', sky: '#713958' },
     slow: [{ on: 'music', for: 0.58, rate: 0.43 }],
-    cuts: [{ on: 'music', for: 1.4, eye: [2.4, 2.3, 2.6], at: [0, 4, 0.25] }],
+    cuts: [
+        { on: 'music', for: 0.62, eye: [2.78, 3.05, 3.65], at: [-0.18, 3.36, 0.58] },
+        { on: 'music', after: 0.62, for: 0.7, eye: [2.4, 3.7, 1.85], at: [0, 5.05, 0] },
+    ],
     build(k) {
+        service(k);
         cups(k);
         gateway(k);
         carousel(k);

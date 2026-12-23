@@ -1,4 +1,4 @@
-import type { Hole } from '../course.ts';
+import type { Hole, P2 } from '../course.ts';
 import { arc } from './shapes.ts';
 
 const period = 5.4;
@@ -25,14 +25,15 @@ const hole: Hole = {
             [-0.16, 0.12], [0.62, 0.12],
             ...rim(-0.53, -0.12, 4),
             [1.32, 2.9], [1.57, 3.52],
-            ...arc(0.1, 5.28, 1.54, -0.3, 3.88, 30),
+            // Skew the far rim so a putt hit too hard rebounds beside the cup.
+            ...arc(0.1, 5.28, 1.54, -0.3, 3.88, 30).map(([x, y]): P2 => [x - 0.22 * Math.max(0, y - 5.4), y]),
         ],
         walls: [rim(0.46, 0.74, 3)],
         zones: [
             { k: 'turn', c: [-0.6, 2.7, 1.4], period },
-            { k: 'funnel', c: [0.01, 5.45, 0.28], h: 0.032 },
+            { k: 'funnel', c: [0.01, 5.45, 0.36], h: 0.05 },
             // Steam from the left sends a wayward ball back to the gates before it takes another lap.
-            { k: 'wind', box: [-2, 1.65, 0.16, 3.85], ax: 10, ay: -1, up: 0, top: 0.12 },
+            { k: 'wind', box: [-2, 1.65, 0.16, 3.95], ax: 10, ay: -1, up: 0, top: 0.12 },
         ],
     }],
     movers: ['rose', 'mint', 'lemon'].map((id, i) => ({
