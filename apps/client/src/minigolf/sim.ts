@@ -5,7 +5,6 @@
 // Only what is in the hole and the shot decides: no chance, no time of the page's own.
 import type { Clock, Deck, Hole, Mover, P2, P3, Post, Ride, Throw, When, Zone } from './course.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
-import { segDist } from '../../../../packages/protocol/src/segment.ts';
 
 /** The ball's radius, the cup's, and how fast the putter can send it (m/s). */
 export const BALL_R = 0.035, CUP_R = 0.07, V_MAX = 6.5, V_MIN = 0.25;
@@ -93,39 +92,54 @@ export const deckThere = (d: Pick<Deck, 'when' | 'clock'>, on: Switches | null, 
 /** A floor that comes and goes is drawn by itself, and has no legs. */
 export const comesAndGoes = (d: Pick<Deck, 'when' | 'clock'>) => !!(d.when ?? d.clock);
 
-/** The nearest place on an open line: writes the distance and how far along it is (0..1). */
-function along(line: P2[], x: number, y: number, out: { d: number; k: number; l: number }) {
-    let best = Infinity, at = 0, len = 0;
-    for (let i = 0; i + 1 < line.length; i++) {
-        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+/** The nearest place on an open line: writes the distance, how far along it is (0..1), how long the line is and which leg it is on. */
+function along(line: P2[], x: number, y: number, out: { d: number; k: number; l: number; i: number }) {
+    const { from, legs, all } = laid(line);
+    let best = Infinity, at = 0, bx = 0, by = 0, on = 0;
+    for (let i = 0; i < legs.length; i++) {
+        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = legs[i]!;
         const s = l > 0 ? clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (l * l), 0, 1) : 0;
-        const d = Math.hypot(x - a[0] - dx * s, y - a[1] - dy * s);
-        if (d < best) { best = d; at = len + s * l; }
-        len += l;
+        const ex = x - a[0] - dx * s, ey = y - a[1] - dy * s, d = ex * ex + ey * ey;
+        if (d < best) { best = d; at = from[i]! + s * l; bx = ex; by = ey; on = i; }
     }
-    out.d = best; out.k = len > 0 ? at / len : 0; out.l = len;
+    out.d = Math.hypot(bx, by); out.k = all > 0 ? at / all : 0; out.l = all; out.i = on;
 }
 /**
  * How far along an open line (0..1) a floor beside it is: by the cross sections of a lane laid along it, mitred at its bends, each as far on over all its
  * width. (By the nearest place, as `along` has it, it jumps on the inside of a bend: a step in the floor.)
  */
 function acrossLane(line: P2[], x: number, y: number): number {
-    const n = line.length - 1, way = (j: number): P2 => { const a = line[j]!, b = line[j + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-    let best = Infinity, i = 0;
-    for (let j = 0; j < n; j++) { const d = segDist(x, y, line[j]!, line[j + 1]!); if (d < best) { best = d; i = j; } }
-    /** how far past the cross section at point j it is, measured along `leg`: the section halves the bend there */
-    const past = (j: number, leg: number) => {
-        const [dx, dy] = way(leg), [ax, ay] = way(Math.max(0, j - 1)), [bx, by] = way(Math.min(n - 1, j)), nx = ax + bx, ny = ay + by;
-        return ((x - line[j]![0]) * nx + (y - line[j]![1]) * ny) / Math.max(1e-6, dx * nx + dy * ny);
-    };
+    const n = line.length - 1, { from, all, cuts } = laid(line);
+    along(line, x, y, near);
+    let i = near.i;
+    /** how far past the cross section at point j it is, measured along leg j, or along the one before */
+    const past = (j: number, before = false) => { const c = cuts[j]!; return ((x - line[j]![0]) * c.nx + (y - line[j]![1]) * c.ny) / (before ? c.before : c.after); };
     // (outside a bend its corner is the nearest of both its legs: the one on this side of the cross section)
-    if (i + 1 < n && past(i + 1, i) > 0) i++; else if (i > 0 && past(i, i) < 0) i--;
-    const p = Math.max(0, past(i, i)), q = Math.max(0, -past(i + 1, i));
-    let before = 0, all = 0;
-    for (let j = 0; j < n; j++) { const l = Math.hypot(line[j + 1]![0] - line[j]![0], line[j + 1]![1] - line[j]![1]); if (j < i) before += l; else if (j === i) before += l * (p + q > 0 ? p / (p + q) : 0); all += l; }
-    return all > 0 ? before / all : 0;
+    if (i + 1 < n && past(i + 1, true) > 0) i++; else if (i > 0 && past(i) < 0) i--;
+    const p = Math.max(0, past(i)), q = Math.max(0, -past(i + 1, true));
+    return all > 0 ? (from[i]! + (from[i + 1]! - from[i]!) * (p + q > 0 ? p / (p + q) : 0)) / all : 0;
 }
-const near = { d: 0, k: 0, l: 0 };
+/** A line's own numbers, worked out once: how long each leg is, how far on each point is, and the cross section there (it halves the bend). */
+interface Laid { legs: number[]; from: number[]; all: number; cuts: { nx: number; ny: number; before: number; after: number }[] }
+const lines = new WeakMap<P2[], Laid>();
+function laid(line: P2[]): Laid {
+    const known = lines.get(line);
+    if (known) return known;
+    const legs: number[] = [], from = [0], ways: P2[] = [];
+    for (let j = 0; j + 1 < line.length; j++) {
+        const dx = line[j + 1]![0] - line[j]![0], dy = line[j + 1]![1] - line[j]![1], l = Math.hypot(dx, dy);
+        legs.push(l); from.push(from[j]! + l); ways.push([dx / (l || 1e-9), dy / (l || 1e-9)]);
+    }
+    const cuts = line.map((_, j) => {
+        const a = ways[Math.max(0, j - 1)]!, b = ways[Math.min(ways.length - 1, j)]!, nx = a[0] + b[0], ny = a[1] + b[1];
+        const on = (w: P2) => Math.max(1e-6, w[0] * nx + w[1] * ny);
+        return { nx, ny, before: on(a), after: on(b) };
+    });
+    const l = { legs, from, all: from.at(-1)!, cuts };
+    lines.set(line, l);
+    return l;
+}
+const near = { d: 0, k: 0, l: 0, i: 0 };
 /** How far (x, y) is on the way from the line across `a` to the one across `b`: 0 at the first, 1 at the second. */
 function across(a: P2, b: P2, x: number, y: number) { const dx = b[0] - a[0], dy = b[1] - a[1]; return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); }
 
