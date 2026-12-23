@@ -46,27 +46,34 @@ function rough(fern: boolean): BufferGeometry {
     return g.geometry();
 }
 
-let made: Record<'berries' | 'rough' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
+function pebble() {
+    const g = new Geo();
+    g.blob([0, .13, 0], [1, .72, .8], 0, .21, rng(83), (ny) => new Color(.13, .115, .09).multiplyScalar(.74 + .5 * ny), WHITE);
+    return g.geometry();
+}
+
+const blades = TOUCH ? 7 : 13;
+let made: Record<Growth['kind'] | 'bare' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
  *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
 export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: (most: number, geo: BufferGeometry) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void }): (() => void) | null {
     if (!list.length) return null;
-    const models = made ??= { berries: berries(), rough: rough(true), bare: rough(false), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
+    const models = made ??= { berries: berries(), rough: rough(true), bare: rough(false), sedge: sedge(false, blades), straw: sedge(true, blades), pebble: pebble() }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
     // (in winter the ferns are gone and the sedge is straw)
-    const { x: leaves, w: dull } = seasonLook.value, now = { berries: models.berries, rough: leaves < 0.35 ? models.bare : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
-    const kinds = (['berries', 'rough', 'sedge'] as const).flatMap((kind) => {
+    const { x: leaves, w: dull } = seasonLook.value, now = { pebble: models.pebble, berries: models.berries, rough: leaves < 0.35 ? models.bare : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
+    const kinds = (['berries', 'rough', 'sedge', 'pebble'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
-        return own.length ? [{ own, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
+        return own.length ? [{ own, reach: kind === 'pebble' || kind === 'sedge' ? 25 : REACH, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
     });
     return asSeen(t.bounds, REACH, (x, z) => {
         for (const k of kinds) {
             let n = 0;
             k.own.forEach((g, i) => {
                 const d = Math.hypot(g.x - x, g.z - z);
-                if (d >= REACH) return;
+                if (d >= k.reach) return;
                 if ((k.may[i] ||= clear(g.x, g.z) ? 1 : -1) < 0) return;
-                const s = g.s * Math.min(1, (REACH - d) / GROWS);
+                const s = g.s * Math.min(1, (k.reach - d) / GROWS);
                 m.compose(p.set(g.x, k.y[i]!, g.z), q.setFromAxisAngle(up, g.yaw), sv.setScalar(s)).toArray(k.m, i * 16);
                 k.order[n++] = i;
             });
