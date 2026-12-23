@@ -1,6 +1,6 @@
 # Örtvägen (south part), Blomstervägen, Västra Ringvägen, Blåbärsvägen and Floragatan, Klöxhult
 
-Work in progress: eighteen houses are still to be looked at.
+Work in progress: fifteen houses are still to be looked at.
 
 ## Sources
 
@@ -65,10 +65,12 @@ Work in progress: eighteen houses are still to be looked at.
 ## What the pictures show, and what they don't
 
 - Google Street View, looked at only: nothing downloaded, traced or committed. …511, 512 and 513: May 2026 for colours and gardens, June 2011 for most openings. …547 and 546: June 2011,
-  but roof, colours and hedge (546: and carport) from May and June 2026. …548 to 551: May 2026. …541, 542, 544 and 545: June 2011, so what has been painted, built or planted since isn't here.
+  but roof, colours and hedge (546: and carport) from May and June 2026. …548 to 552, 573 and 574: May 2026. …541, 542, 544 and 545: June 2011, so what has been painted, built or planted since isn't here.
 - **w1156921514** is blurred in Street View, as Google does when somebody asks: it has no line, and nobody should look for a way round it.
 - **…547**: its front door, and …546's, are in the west wall. Its main roof is 5.2 m high at the ridge; here the house has one ridge, as high as the front wing's (4.6 m).
 - **…511, 512, 513**: the garage lies some 2.2 m under the lawn; the ground here falls 1.5 m. The porches at the right end of …512 and 513, under a roof that goes on down from the house's, aren't drawn.
 - **…541**: the flat roof outside its left end is the laser's; it wasn't there in 2011. That it is a carport is a guess. The window upstairs in its right gable isn't drawn: here the garage's roof meets the house there.
 - **…542**: its ground floor to the street and its front door weren't seen (pines before them): made up, the door by the drive at the right end. Its eaves are by eye, and its balcony in the right gable is set 1.5 m into the house in life; here it hangs outside the wall.
-- **…548 to 551**: seen from the street the ridges look 7 to 8 m high; the laser has them 6.5 m over the ground round the house, and the ground falls a metre to the street, so the laser's stand. …548's front door wasn't seen: it is put where its neighbours have theirs. The low flat roof behind …550 and 551 is the laser's; what it holds is a guess.
+- **…548 to 551**: seen from the street the ridges look 7 to 8 m high; the laser has them 6.5 m over the ground round the house, and the ground falls a metre to the street, so the laser's stand. …548's and …552's front doors weren't seen: they are put where their neighbours have theirs. The low flat roof behind …550, 551 and 552 is the laser's; what it holds is a guess.
+- **…574**: its lower front part is the garage, with the door in its right side. What the laser has 4.9 m high before the right half is a weeping birch, no building. The front part's lopsided roof (down to 0.9 m at the left) and the two windows over it aren't drawn, and the front door, which wasn't seen, is a guess, in the right wall by the drive.
+- **…573**: the low gable in front is an open porch over the front door; the garage is the low left end. The laser's chimney in the back slope wasn't seen; the one in the front slope is drawn.
