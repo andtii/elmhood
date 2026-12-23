@@ -342,7 +342,6 @@ export const Shuffle = component((ctx) => {
         const waiting = shuf.sentV === mine?.v && now - shuf.sentAt < 5000;
         const held = !!live.built && now < live.built.holdUntil;
         if (shuf.session && !shuf.aiming && mine && !mine.over && mine.turn === play.myId && !shuf.rolling && !waiting && !held) takePuck();
-        document.body.classList.toggle('sh-aiming', shuf.session);
         shuf.board = mine ? SHUF_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (shuf.note && now > shuf.noteUntil) shuf.note = '';
     });

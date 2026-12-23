@@ -9,7 +9,8 @@ import { serverNow } from '../net/clock.ts';
 import { localDay } from '../events/format.ts';
 import { drawBoard, drawPoster } from './draw.ts';
 import { boardRows, pickPosters } from './pick.ts';
-import { folkanData, folkanPicture, watchFolkan } from './store.ts';
+import { PATIENCE } from '../world/pictures.ts';
+import { folkanData, folkanPicture, folkanWaits, watchFolkan } from './store.ts';
 
 /** A face on a wall: its middle (world), which way it looks (unit, horizontal), its size (m). */
 export type FolkanPanel = { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number };
@@ -76,16 +77,26 @@ export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): voi
             }
         });
     }, 8)!;
-    const draw = () => { const now = serverNow(); if (keyOf(now, thisWeek(now)) !== drawn) repaint(tex); };
     const mat = new MeshBasicMaterial({ map: tex, toneMapped: false });
     const mesh = new Mesh(geo, mat);
     mesh.name = 'folkan-posters';
+    // sent to the graphics card when it first shows, some 15 MB: not before our server has answered, and the posters'
+    // pictures with it unless they are slow, so it goes once and not three times
+    mesh.visible = false;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const draw = () => {
+        const now = serverNow();
+        if (keyOf(now, thisWeek(now)) !== drawn) repaint(tex);
+        if (mesh.visible || folkanData.source === 'none') return;
+        if (folkanWaits()) late ??= setTimeout(() => { mesh.visible = true; }, PATIENCE); else mesh.visible = true;
+    };
+    draw();
 
     const stop = watchFolkan(draw);
     // a show that has begun goes off the board, and a new day says Idag: look every ten minutes
     const timer = window.setInterval(draw, 600000);
     return {
         object: mesh,
-        dispose() { stop(); clearInterval(timer); geo.dispose(); mat.dispose(); tex.dispose(); },
+        dispose() { stop(); clearTimeout(late); clearInterval(timer); geo.dispose(); mat.dispose(); tex.dispose(); },
     };
 }

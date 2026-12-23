@@ -16,7 +16,7 @@
 .pin-view canvas:active { cursor: grabbing; }
 @media (max-aspect-ratio: 6/5) {
     .pin-camera { left: auto; right: 3%; }
-    .arc-over .pin-camera { right: 108px; }
+    .arc-over .pin-camera { top: var(--under-bar); }
 }
 /* Keep the moving scenery behind the score quieter than the lit playfield. */
 .pin-view::before {

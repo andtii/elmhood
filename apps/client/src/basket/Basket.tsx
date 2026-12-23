@@ -255,7 +255,6 @@ export const Basket = component((ctx) => {
         const waiting = bk.sentV === mine?.v && now - bk.sentAt < 5000;
         if (bk.session && !bk.aiming && mine && !mine.over && mine.turn === play.myId && !bk.flying && !waiting && now > bk.wordUntil - WORD_MS * 0.4) takeBall();
         if (mine && !mine.over && mine.spot >= 0) bk.spot = mine.spot;
-        document.body.classList.toggle('bk-aiming', bk.session);
         bk.board = mine ? BK_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (bk.note && now > bk.noteUntil) bk.note = '';
         if (bk.word && now > bk.wordUntil) bk.word = '';
@@ -268,7 +267,6 @@ export const Basket = component((ctx) => {
         room(null);
         for (const [id, x] of built) drop(id, x);
         live.built = null;
-        document.body.classList.remove('bk-aiming');
     });
 
     return () => <primitive object={root} />;

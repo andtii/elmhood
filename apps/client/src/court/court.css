@@ -1,9 +1,5 @@
-/* A court match's HUD (CourtHud.tsx): the town's steps aside (games/gamebar.css), and so do its touch buttons. */
+/* A court match's HUD (CourtHud.tsx; pingis has the first rule too): the town's steps aside (games/gamebar.css), and so do its touch buttons. */
 .court-play .lk-pill, .court-play .touch :is(.tbtn, .tprompt, .stick-hint) { display: none; }
-
-/* the score stands under the bar, or beside it where there is room */
-.court-play .hud { --banner-top: var(--under-bar); }
-@media (min-width: 800px) { .court-play .hud { --banner-top: var(--edge-t); } }
 
 .ct-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 8px; border-radius: 14px; background: linear-gradient(180deg, #1d2333f7, #151a28f2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: 0 4px 14px #0006; }
 .ct-team { padding: 3px 10px; border-radius: 8px; color: #fff; font-weight: 700; text-shadow: 0 1px 2px #0008; }
@@ -11,11 +7,9 @@
 .ct-score { min-width: 22px; text-align: center; font-size: 22px; }
 .ct-clock { padding: 2px 10px; border-radius: 8px; background: #000a; font: 700 18px ui-monospace, Menlo, monospace; color: #ffe27a; }
 .ct-clock.ot { color: #ff7a5a; }
-.ct-quit { border: 0; border-radius: 8px; padding: 3px 9px; background: #F6EFE41a; color: inherit; font: 600 13px Nunito, system-ui, sans-serif; cursor: pointer; }
 @media (max-width: 560px) {
     .ct-bar { gap: 4px; font-size: 13px; }
     .ct-team { padding: 2px 4px; }
-    .ct-quit { padding-inline: 5px; }
     .ct-score { font-size: 18px; }
     .ct-clock { font-size: 15px; }
     .ct-bar .ct-clock.ot { white-space: normal; font-size: 13px; text-align: center; max-width: 13ch; padding-inline: 4px; }

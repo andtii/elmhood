@@ -4,7 +4,7 @@
 // What a garden can have too goes the gardens' way (gardens/plan.ts), benches and bins as the map's own (one sits on them), the rest in
 // the buildings' mesh.
 import { Color } from 'three';
-import { FacadeStyle, buildingFacade, carpetRack, chance, facadeStyle, refuseHouse, stairDoors, wallsOf, MeshBuilder, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, buildingFacade, carpetRack, chance, facadeStyle, patios, refuseHouse, stairDoors, wallsOf, MeshBuilder, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { StreetSides } from '../../../../packages/protocol/src/barriersOff.ts';
 import { DRIVE } from './ground/carriageway.ts';
@@ -44,11 +44,11 @@ export function flatYards(t: GenTile, skipped: (id: string) => boolean, site: Si
         const how = site.door(b), f = buildingFacade(b, how);
         if (!f) return [];
         const g: Garden = { id: b.id, plot: [...b.footprint], fences: [], strips: [], things: [] }, doors = stairDoors(b, f, how);
-        // (one that opens on paving needs no path)
-        const open = doors.filter((d) => !site.near(d.x, d.z, 4).onPaving(d.x + d.nx, d.z + d.nz)).map((d) => ({ ...d, r: 0.7 }));
+        // (one that opens on paving needs no path; before one past the tile's edge the ground is the next tile's, which isn't known here)
+        const open = doors.filter((d) => d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ && !site.near(d.x, d.z, 4).onPaving(d.x + d.nx, d.z + d.nz)).map((d) => ({ ...d, r: 0.7 }));
         g.doors = open;
         out.gardens.push(g);
-        return [{ b, g, doors, open }];
+        return [{ b, g, doors, open, low: patios(b, f, how) }];
     });
     for (const { b, g, open } of all) for (const d of open) {
         const way = wayOut(site, t.bounds, [...gardens, ...out.gardens], g, [d.x + d.nx, d.z + d.nz], 1.6, out.gardens.flatMap((o) => o.strips));
@@ -60,10 +60,10 @@ export function flatYards(t: GenTile, skipped: (id: string) => boolean, site: Si
         g.strips.push(...own.strips);
     }
     const strips = [...gardens, ...out.gardens].flatMap((g) => g.strips);
-    for (const { b, g, doors } of all) yard(b, g, doors);
+    for (const { b, g, doors, low } of all) yard(b, g, doors, low);
     return out;
 
-    function yard(b: GenBuilding, g: Garden, doors: ReturnType<typeof stairDoors>) {
+    function yard(b: GenBuilding, g: Garden, doors: ReturnType<typeof stairDoors>, low: ReturnType<typeof patios>) {
         const { cx, cz, len, wid, angle } = b.obb, reach = Math.hypot(len, wid) / 2 + 40, near = site.near(cx, cz, reach), r = (s: string) => chance(b.id, `yard ${s}`), walls = wallsOf(new MeshBuilder(), b);
         const plots = gardens.filter((o) => o.plot.some((p) => Math.hypot(p[0] - cx, p[1] - cz) < Math.hypot(len, wid) / 2 + 60)).map((o) => o.plot);
         const pavements = sides.near([cx - reach, cz - reach, cx + reach, cz + reach]), ways = strips.filter((s) => distToLine([cx, cz], [s.a, s.b]) < reach);
@@ -88,12 +88,19 @@ export function flatYards(t: GenTile, skipped: (id: string) => boolean, site: Si
         }
         const put = [...out.props.filter((p) => p.kind === 'bench' || p.kind === 'waste_basket').map((p) => p.p), ...out.racks.flatMap(({ p, a }): XZ[] => [-1, 0, 1].map((u) => [p[0] + Math.cos(a) * u, p[1] - Math.sin(a) * u]))];
 
+        // a hedge on both sides of each patio
+        for (const q of low) for (const s of [-1, 1]) {
+            const at = (o: number): XZ => [q.x + s * (q.hw + 0.3) * q.nz + q.nx * o, q.z - s * (q.hw + 0.3) * q.nx + q.nz * o], ends: [XZ, XZ] = [at(0.45), at(q.out + 0.1)];
+            if (ends.every((p) => lawn(...p, 0.4) && !near.atBarrier(...p, 0.5) && !near.atPoint(...p, 0.6))) g.fences.push({ kind: 'hedge', h: 0.85, v: r('hedge'), pts: ends });
+        }
+        const onPatio = (p: XZ) => low.some((q) => { const dx = p[0] - q.x, dz = p[1] - q.z; return Math.abs(dx * q.nz - dz * q.nx) < q.hw + 0.7 && dx * q.nx + dz * q.nz < q.out + 0.5 && dx * q.nx + dz * q.nz > -0.5; });
+
         // under the windows: a low hedge, bushes in groups, or the lawn up to the wall
-        const others = out.gardens.flatMap((o) => (o === g ? [] : o.fences)), under = r('under'), hedge = under < 0.45, high = 0.55 + 0.35 * r('high');
+        const others = [...gardens, ...out.gardens].flatMap((o) => (o === g ? [] : o.fences)), under = r('under'), hedge = under < 0.45, high = 0.55 + 0.35 * r('high');
         for (const e of under < 0.8 ? walls : []) {
             if (e.L < 6) continue;
             const at = (a: number): XZ => { const [x, , z] = e.w.at(a, 0, OUT); return [x, z]; };
-            const shut = (p: XZ) => !lawn(...p, 0.75) || others.some((f) => distToLine(p, f.pts) < 1.4) || near.inHouse(...p) || near.onRoad(...p, 0.5) || near.atBarrier(...p, 0.6) || near.atPoint(...p, 0.7) || doors.some((d) => Math.hypot(d.x + d.nx * OUT - p[0], d.z + d.nz * OUT - p[1]) < DOOR) || put.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.35);
+            const shut = (p: XZ) => !lawn(...p, 0.75) || others.some((f) => distToLine(p, f.pts) < 1.4) || near.inHouse(...p) || near.onRoad(...p, 0.5) || near.atBarrier(...p, 0.6) || near.atPoint(...p, 0.7) || onPatio(p) || doors.some((d) => Math.hypot(d.x + d.nx * OUT - p[0], d.z + d.nz * OUT - p[1]) < DOOR) || put.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.35);
             if (hedge) g.fences.push(...openFences([{ kind: 'hedge', h: high, v: r('hedge'), pts: [at(0.8), at(e.L - 0.8)] }], shut, 8));
             else for (let a = 1.5 + r(`bush${e.i}`); a < e.L - 1.2;) {
                 const k = r(`bush${e.i} ${a.toFixed(1)}`), p = at(a);

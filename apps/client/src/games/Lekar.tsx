@@ -24,12 +24,15 @@ import { MiniTable } from '../minigolf/MinigolfHud.tsx';
 import { nameOf } from './names.ts';
 import { holeOf, meOn, myCard } from '../discgolf/store.ts';
 import { gameKey, closePanel, isOpen, openPanel } from '../hud/panels.ts';
+import { gameScreen } from './gameScreen.ts';
 import { leaveGame, toggleHub } from './Hub.tsx';
-import { pressLeave } from './Leave.tsx';
 import { openLobby } from './GameLobby.tsx';
 import { lobbyScreen } from './lobbyScreen.ts';
 import { jumpToLie } from '../discgolf/lie.ts';
 import './lekar.css';
+
+// out of these one comes back to their lobby, if that is what one has chosen after a game (Hub.tsx)
+for (const kind of ['kurragomma', 'discgolf'] as const) gameScreen({ kind, leave: leaveGame });
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -80,9 +83,6 @@ function BoardCard(props: { g: GameInfo }) {
             <div class={`lk-card${mc.over ? ' lk-result' : ''}`}>
                 <div class="lk-title">{mc.over ? (won ? '🏆 Du vann!' : '⛳ Rundan är slut') : `⛳ ${titleOf(g)}`}</div>
                 <MiniTable card={mc} />
-                <div class="lk-row" style={{ marginTop: '10px' }}>
-                    {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => pressLeave(leaveGame)}>Lämna</button>}
-                </div>
             </div>
         );
     }
@@ -97,14 +97,13 @@ function BoardCard(props: { g: GameInfo }) {
     }
     return (
         <div class="lk-card">
-            <div class="lk-title">🥏 {titleOf(g)}</div>
+            <div class="lk-title">{board ? boardIcon(board) : '🎲'} {titleOf(g)}</div>
             <p>{g.phase === 'lobby'
                 ? host ? `Starta när alla är med (högst ${max}). Den som går iväg från tavlan är inte med längre.` : `Du är med. Väntar på att ${g.hostName} startar.`
                 : g.phase === 'playing' ? 'Spelet pågår.' : 'Spelet är slut.'}</p>
             <ul class="lk-players">{g.players.map((id) => <li>{nameOf(id)}{id === g.host && g.phase === 'lobby' ? ' ⭐' : ''}</li>)}</ul>
             <div class="lk-row">
                 {host && g.phase === 'lobby' && <button class="lk-btn" onClick={() => sendGame('start')}>Starta</button>}
-                {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => pressLeave(leaveGame)}>Lämna</button>}
             </div>
         </div>
     );
@@ -134,7 +133,6 @@ function Panel() {
                 <div class="lk-title">🙈 Kurragömma</div>
                 <p>{g.phase === 'over' ? 'Leken är slut.' : g.seeker === play.myId ? 'Du letar.' : 'Du gömmer dig.'} Räknare: {nameOf(g.seeker)}</p>
                 <ul class="lk-players">{g.players.map((id) => <li class={g.found.includes(id) ? 'found' : ''}>{nameOf(id)}{id === g.seeker ? ' 👀' : g.found.includes(id) ? ' ✓' : ''}</li>)}</ul>
-                {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => pressLeave(leaveGame)}>Lämna leken</button>}
             </div>
         );
     }
@@ -159,9 +157,6 @@ function resumeAtLie() {
         jumpToLie(c, p, h);
     }
 }
-
-/** The way out of a game of kurragömma going on, at the end of its line. */
-const Out = () => <> · <button class="lk-link" onClick={() => pressLeave(leaveGame)}>Lämna</button></>;
 
 export const Lekar = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
@@ -243,13 +238,13 @@ export const Lekar = component((ctx) => {
                 )}
                 <GolfHud />
                 {g && isHide(g) && g.phase === 'counting' && (seeker
-                    ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div><button class="lk-btn lk-ghost lk-out" onClick={() => pressLeave(leaveGame)}>Lämna leken</button></div>
-                    : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}<Out /></div>)}
+                    ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div></div>
+                    : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}</div>)}
                 {g && g.phase === 'seeking' && (seeker
-                    ? <div class="lk-pill">👀 Leta! Hittade {g.found.length} av {g.players.length - 1} · {clock(s)}<Out /></div>
+                    ? <div class="lk-pill">👀 Leta! Hittade {g.found.length} av {g.players.length - 1} · {clock(s)}</div>
                     : g.found.includes(play.myId)
-                        ? <div class="lk-pill">Du blev hittad! {hidersLeft} gömmer sig fortfarande · {clock(s)}<Out /></div>
-                        : <div class="lk-pill">🤫 Göm dig! {nameOf(g.seeker)} letar · {clock(s)}<Out /></div>)}
+                        ? <div class="lk-pill">Du blev hittad! {hidersLeft} gömmer sig fortfarande · {clock(s)}</div>
+                        : <div class="lk-pill">🤫 Göm dig! {nameOf(g.seeker)} letar · {clock(s)}</div>)}
                 {g && isHide(g) && g.phase === 'over' && (
                     <div class="lk-big lk-result"><div class="lk-title">{g.winner === 'seeker' ? `${nameOf(g.seeker)} hittade alla!` : 'De gömda vann!'}</div><div>Kurragömman är slut.</div></div>
                 )}

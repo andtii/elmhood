@@ -1,8 +1,8 @@
 // The flying game's sound, all of it made here in Web Audio, no recordings: a slow, wide music that wakes as one
 // takes off, and the flight's own sounds: the wind, the engines, a spore caught, the jump, the parachute, the landing.
-import { load, save } from '../storage.ts';
+import { ambienceBus } from '../ambience/bus.ts';
 
-const KEY = 'elmhood:flyg-volume', BEAT = 60 / 96, STEP = BEAT / 4;
+const BEAT = 60 / 96, STEP = BEAT / 4;
 /** The harmony, a chord a bar: its bass, and the four notes above it (MIDI). */
 const CHORDS: [number, number[]][] = [[38, [57, 61, 64, 66]], [35, [57, 61, 62, 66]], [31, [57, 59, 62, 66]], [33, [57, 59, 64, 68]], [38, [57, 61, 66, 69]], [30, [57, 61, 64, 69]], [31, [59, 62, 66, 69]], [33, [59, 61, 64, 69]]];
 /** The tune, over the eight bars: [step, note, how many steps]. */
@@ -10,20 +10,19 @@ const TUNE: [number, number, number][] = [[0, 73, 6], [6, 76, 6], [12, 78, 12], 
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
 export class Sound {
-    readonly ctx = new AudioContext(); volume: number; /** 0 on the pad, 1 the ship, 2 the jets, 3 the parachute */ level = 0;
-    private out: GainNode; private music: GainNode; private tone: BiquadFilterNode; private echo: DelayNode; private noise: AudioBuffer; private wind; private roar; private hum: OscillatorNode; private humGain: GainNode; private timer = 0; private next = 0; private n = 0; private quick = 0; private quickAt = 0;
+    readonly ctx = ambienceBus().ac; /** 0 on the pad, 1 the ship, 2 the jets, 3 the parachute */ level = 0;
+    private out: GainNode; private comp: AudioNode; private loops: AudioScheduledSourceNode[] = []; private music: GainNode; private tone: BiquadFilterNode; private echo: DelayNode; private noise: AudioBuffer; private wind; private roar; private hum: OscillatorNode; private humGain: GainNode; private timer = 0; private next = 0; private n = 0; private quick = 0; private quickAt = 0;
     constructor() {
-        const c = this.ctx; this.volume = Number(load(KEY) ?? 0.8); if (!Number.isFinite(this.volume)) this.volume = 0.8;
-        this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(); comp.threshold.value = -15; comp.ratio.value = 4; this.out.connect(comp).connect(c.destination);
+        const c = this.ctx;
+        this.out = c.createGain(); this.out.gain.value = 0.8; const comp = this.comp = c.createDynamicsCompressor(); comp.threshold.value = -15; comp.ratio.value = 4; this.out.connect(comp).connect(ambienceBus().direct);
         this.tone = c.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 15000; this.tone.connect(this.out); this.music = c.createGain(); this.music.gain.value = 0.5; this.music.connect(this.tone);
         this.echo = c.createDelay(2); this.echo.delayTime.value = STEP * 3; const fb = c.createGain(), dull = c.createBiquadFilter(), eo = c.createGain(); fb.gain.value = 0.46; dull.type = 'lowpass'; dull.frequency.value = 2600; eo.gain.value = 0.5; this.echo.connect(dull).connect(fb).connect(this.echo); dull.connect(eo).connect(this.music);
         this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         this.wind = this.loop('bandpass', 500, 0.6); this.roar = this.loop('lowpass', 240, 0.8); this.hum = c.createOscillator(); this.hum.type = 'sawtooth'; this.hum.frequency.value = 55; const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 320; this.humGain = c.createGain(); this.humGain.gain.value = 0; this.hum.connect(hf).connect(this.humGain).connect(this.out); this.hum.start();
     }
-    private loop(type: BiquadFilterType, f: number, q: number) { const c = this.ctx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(); return { b, g }; }
+    private loop(type: BiquadFilterType, f: number, q: number) { const c = this.ctx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(); this.loops.push(s); return { b, g }; }
     /** Starts at once; called in the press itself, so the browser lets it. */
     start() { void this.ctx.resume(); if (this.timer) return; this.next = this.ctx.currentTime + 0.05; this.timer = window.setInterval(() => { if (this.next < this.ctx.currentTime - 0.3) this.next = this.ctx.currentTime + 0.05; while (this.next < this.ctx.currentTime + 0.16) { this.play(this.n++, this.next); this.next += STEP; } }, 40); }
-    setVolume(v: number) { this.volume = v; this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); save(KEY, String(v)); }
     muffle(on: boolean) { this.tone.frequency.setTargetAtTime(on ? 700 : 15000, this.ctx.currentTime, 0.15); if (on) this.air(0, 0, 0); }
     /** The air about one: `v` m/s, `ship` and `jet` 0..1 how hard they push. */
     air(v: number, ship: number, jet: number) { const t = this.ctx.currentTime, s = (p: AudioParam, x: number) => p.setTargetAtTime(x, t, 0.12); s(this.wind.g.gain, Math.min(0.16, v / 1500)); s(this.wind.b.frequency, 350 + Math.min(1700, v * 3.2)); s(this.roar.g.gain, ship * 0.26 + jet * 0.20); s(this.roar.b.frequency, 170 + ship * 260 + jet * 900); s(this.humGain.gain, ship * 0.045 + jet * 0.014); s(this.hum.frequency, 46 + ship * 40 + jet * 70); }
@@ -50,5 +49,5 @@ export class Sound {
     thump() { this.tn('sine', 70, this.ctx.currentTime, 0.004, 0.6, 0.5, this.out, 0, 32); this.hiss(this.ctx.currentTime, 'lowpass', 500, 0.7, 0.4, 0.9, this.out); }
     click() { this.tn('sine', 660, this.ctx.currentTime, 0.003, 0.12, 0.12, this.out); }
     fanfare() { const t = this.ctx.currentTime; for (const [i, m] of [69, 73, 76, 81, 85].entries()) { const g = this.tn('triangle', hz(m), t + i * 0.11, 0.01, 0.2, 0.9, this.out); g.connect(this.echo); } }
-    close() { clearInterval(this.timer); this.timer = 0; this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12); setTimeout(() => void this.ctx.close(), 500); }
+    close() { clearInterval(this.timer); this.timer = 0; this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12); setTimeout(() => { for (const s of [...this.loops, this.hum]) s.stop(); this.comp.disconnect(); }, 500); }
 }

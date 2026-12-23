@@ -14,8 +14,9 @@ import { isReady, readiness, seatCount, type LobbySpec } from './lobbyRules.ts';
 import './lobby.css';
 
 /** The lobby of a `spec` game: `game` the one waiting (mine or one I can join), or null when none is;
- *  `onJoin` joins it, or with none opens one. */
-export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoin: () => void; onInvite?: () => void }) {
+ *  `onJoin` joins it, or with none opens one. `onWait`: this is the lobby's own screen, where the bar has the
+ *  way out (GameBar.tsx) and one may go on waiting out in town. */
+export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoin: () => void; onInvite?: () => void; onWait?: () => void }) {
     const { spec, game: g } = props;
     const mine = !!g && g.players.includes(play.myId);
     const host = mine && g.host === play.myId;
@@ -48,6 +49,9 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
         );
     }
     const key = TOUCH ? '' : ' (J)';
+    const out = (word: string) => props.onWait
+        ? <button class="lk-btn lk-ghost" onClick={props.onWait}>Vänta i stan</button>
+        : <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>{word}</button>;
     let foot;
     if (counting && g) {
         foot = <div class="lb-count">Startar om {Math.max(1, secondsLeft(g))}…</div>;
@@ -63,7 +67,7 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
         foot = (
             <div class="lk-row">
                 <button class="lk-btn lb-go" disabled={few} onClick={() => sendGame('start')}>{few ? 'Väntar på spelare…' : ids.length === 1 ? 'Starta själv' : all ? 'Starta' : 'Starta ändå'}</button>
-                <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>{spec.hostEnds ? 'Avbryt' : 'Lämna'}</button>
+                {out(spec.hostEnds ? 'Avbryt' : 'Lämna')}
                 <span class="lb-help">{ids.length === 1 ? spec.alone : `${ready} av ${ids.length} redo`}</span>
             </div>
         );
@@ -71,7 +75,7 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
         foot = (
             <div class="lk-row">
                 <button class={`lk-btn${iAmReady ? ' lk-ghost' : ' lb-go'}`} onClick={() => sendGame('ready')}>{iAmReady ? 'Inte redo' : '✓ Redo'}</button>
-                <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>Lämna</button>
+                {out('Lämna')}
                 <span class="lb-help">{g!.hostName} startar</span>
             </div>
         );

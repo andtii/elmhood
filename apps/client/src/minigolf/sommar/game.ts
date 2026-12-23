@@ -1,6 +1,8 @@
 // The summer course, played: loaded when one goes through the door. The loading, the aim and the stroke, the
 // few words on the screen, and out through the door again. So far all nine holes, alone.
+import { signal } from 'sigx';
 import { TOUCH } from '../../device.ts';
+import { gameScreen } from '../../games/gameScreen.ts';
 import { padNav } from '../../games/pad.ts';
 import { typingIn } from '../../hud/typing.ts';
 import { serverNow } from '../../net/clock.ts';
@@ -16,6 +18,11 @@ import { loadModels, type Models } from './models.ts';
 import { GRADES, SummerView, type Grade } from './view/scene.ts';
 import '../minigolf.css';
 import './sommar.css';
+
+/** The course on the page now: the bar over it has the way out (games/GameBar.tsx). */
+const here = signal({ on: false });
+let out = () => {};
+gameScreen({ on: () => here.on, full: true, leave: () => out() });
 
 const metres = (m: number) => m.toFixed(1).replace('.', ',') + ' m';
 const TIPS = ['Vänta tills tåget har åkt förbi', 'Ta fart uppför backen, in genom porten', 'Vänta på dörrarna, sedan bär rullbanden bollen', 'Runt muren, förbi målvakten. Bäst väg är genom krysset', 'Slå när första blomman slår ut, så följer de andra efter', 'Slå när lampan lyser grönt, då ligger färjan inne', 'Slå när en randig skovel har gått förbi', 'Älgen lyfter snart huvudet, då är genvägen fri', 'Ta fart uppför, runt vulkanen och ner i kratern'];
@@ -34,7 +41,7 @@ export function prepare(): Coming {
 export function openSummer(onClose: () => void): Summer {
     let hole = 0, h = SOMMAR[0]!; const card: number[] = [], root = document.createElement('div'), ask = new URLSearchParams(location.search); root.className = 'so'; root.setAttribute('data-hud-free', '');
     root.innerHTML = `<canvas class="so-canvas"></canvas><div class="mg-game so-hud" hidden><div class="mg-drag"></div>
-        <div class="mg-bar"><b class="mg-hole"></b><strong></strong><span class="so-par"></span><span class="so-strokes">Slag 0</span><button class="so-look">Överblick</button><button class="so-leave">Lämna</button></div>
+        <div class="mg-bar"><b class="mg-hole"></b><strong></strong><span class="so-par"></span><span class="so-strokes">Slag 0</span><button class="so-look">Överblick</button></div>
         <div class="mg-tip"></div><div class="mg-meter"><div class="mg-how"></div><label>Styrka <b class="so-power"></b></label><input type="range" min="0" max="1" step="0.002" aria-label="Styrka"><button class="mg-hit">Slå</button><small></small></div></div>
         <div class="so-done" hidden></div><div class="so-load"><h1>Sommarbanan</h1><p>Dörren öppnas till ön.</p><div class="so-bar"><i></i></div></div><div class="so-ms" hidden></div>`;
     document.body.append(root); (document.activeElement as HTMLElement | null)?.blur?.();
@@ -57,7 +64,7 @@ export function openSummer(onClose: () => void): Summer {
         aimed();
     };
     const end = (word: string) => { over = true; card[hole] = strokes; const last = hole === SOMMAR.length - 1, sum = card.reduce((a, b) => a + b, 0), par = SOMMAR.reduce((a, b, i) => a + (card[i] ? b.par : 0), 0);
-        done.innerHTML = `<b>${word}</b><span>${h.name} på ${strokes} slag (par ${h.par})</span>${hole || last ? `<span>Totalt ${sum} slag (par ${par})</span>` : ''}<div><button class="mg-hit so-next">${last ? 'Spela från början' : 'Nästa hål'}</button><button class="so-again">Slå om hålet</button><button class="so-out">Lämna</button></div>`; done.hidden = false; next = () => { if (last) card.length = 0; to(last ? 0 : hole + 1); }; q('.so-next').addEventListener('click', () => next()); q('.so-again').addEventListener('click', again); q('.so-out').addEventListener('click', close); };
+        done.innerHTML = `<b>${word}</b><span>${h.name} på ${strokes} slag (par ${h.par})</span>${hole || last ? `<span>Totalt ${sum} slag (par ${par})</span>` : ''}<div><button class="mg-hit so-next">${last ? 'Spela från början' : 'Nästa hål'}</button><button class="so-again">Slå om hålet</button></div>`; done.hidden = false; next = () => { if (last) card.length = 0; to(last ? 0 : hole + 1); }; q('.so-next').addEventListener('click', () => next()); q('.so-again').addEventListener('click', again); };
 
     // ---------- the hands ----------
     const keys = new Map<string, number>(), pad = padNav('.so-done', '.so-next');
@@ -76,7 +83,7 @@ export function openSummer(onClose: () => void): Summer {
     let held: { x: number; aim: number; id: number } | null = null;
     drag.addEventListener('pointerdown', (e) => { if (ready) { drag.setPointerCapture(e.pointerId); held = { x: e.clientX, aim, id: e.pointerId }; } });
     drag.addEventListener('pointermove', (e) => { if (ready && held?.id === e.pointerId) aim = held.aim + (e.clientX - held.x) * 0.004; }); drag.addEventListener('lostpointercapture', () => { held = null; });
-    range.addEventListener('input', () => { power = Number(range.value); }); q('.mg-meter .mg-hit').addEventListener('click', hit); q('.so-look').addEventListener('click', survey); q('.so-leave').addEventListener('click', () => close());
+    range.addEventListener('input', () => { power = Number(range.value); }); q('.mg-meter .mg-hit').addEventListener('click', hit); q('.so-look').addEventListener('click', survey);
     const resize = () => view?.resize(root.clientWidth, root.clientHeight); addEventListener('resize', resize);
     const hands = (dt: number) => {
         const g = navigator.getGamepads?.()[0];
@@ -113,9 +120,10 @@ export function openSummer(onClose: () => void): Summer {
         if (!ms.hidden) text(ms, `${(1000 / view.frameMs).toFixed(0)} fps · grafik ${view.gpuMs.toFixed(1)} ms · ${view.gl.domElement.width}×${view.gl.domElement.height} · ${(view.gl.info.render.triangles / 1e6).toFixed(2)} M trianglar · ${view.gl.info.render.calls} anrop`);
     };
     function close() {
-        if (closed) return; closed = true; cancelAnimationFrame(raf); removeEventListener('keydown', down, true); removeEventListener('keyup', up); removeEventListener('blur', clear); removeEventListener('resize', resize);
+        if (closed) return; closed = true; here.on = false; cancelAnimationFrame(raf); removeEventListener('keydown', down, true); removeEventListener('keyup', up); removeEventListener('blur', clear); removeEventListener('resize', resize);
         view?.dispose(); view = null; root.remove(); onClose();
     }
+    out = close; here.on = true;
     const load = prepare(); load.say = (p) => { q('.so-bar i').style.transform = `scaleX(${p * 0.8})`; };
     void load.got.then(async ([models, land]) => {
         coming = null;

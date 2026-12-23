@@ -6,12 +6,14 @@ import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { MINI_PARS, miniToPar, type MiniCard } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
+import { sendGame } from '../net/net.ts';
 import { play } from '../games/state.ts';
 import { HOLES } from './holes.ts';
 import { ballColour, mini, miniCard, controls, miniPress, overPar, parText, played, totalPar } from './store.ts';
 import { rows } from './putting.ts';
 import { carry } from './sim.ts';
-import { playAgain, pressLeave } from '../games/Leave.tsx';
+import { gameScreen } from '../games/gameScreen.ts';
+import { playAgain } from '../games/Leave.tsx';
 import './minigolf.css';
 
 const TEXT = { down: new URLSearchParams(location.search).get('bangolf') === 'ny' ? 'Gå in genom dörren' : 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
@@ -19,7 +21,8 @@ const press = () => {
     miniPress.pressed = true;
 };
 const stop = (e: Event) => e.stopPropagation();
-const quit = () => (window as unknown as { __minigolfQuit?: () => void }).__minigolfQuit?.();
+// (the round's card comes up after it, so it isn't put away)
+gameScreen({ kind: 'minigolf', on: () => mini.playing, full: true, leave: () => sendGame('leave') });
 
 /** The round's card: a row per player, the hole being played marked; the totals against par. */
 export function MiniTable(props: { card: MiniCard }) {
@@ -163,7 +166,7 @@ export const MinigolfHud = component(() => {
             <>
                 {m.black > 0.001 && <div class="glide-dark" data-hud-free style={{ opacity: String(m.black) }} />}
                 {m.playing && h && (
-                    <div class="mg-game" data-hud-free onPointerDown={stop}>
+                    <div class="mg-game" data-game data-hud-free onPointerDown={stop}>
                         <div
                             class="mg-drag"
                             onPointerDown={(e: PointerEvent) => {
@@ -190,7 +193,6 @@ export const MinigolfHud = component(() => {
                             >
                                 {m.survey ? 'Följ' : 'Överblick'}
                             </button>
-                            <button onClick={() => pressLeave(quit)}>Lämna</button>
                         </div>
                         <div class="mg-tip">{m.note || (HOLES[m.hole]?.tip ?? tips[m.hole])}</div>
                         <div class="mg-score">

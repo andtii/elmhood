@@ -1,17 +1,20 @@
 /* The bar every game has (GameBar.tsx): one quiet strip in the top right corner. What a game has in the
    same row keeps `--bar-w` (its width, measured) and `--edge-r` clear of it; what stands under it begins
-   at `--under-bar`. */
-.hud { --bar-h: 44px; --under-bar: calc(var(--edge-t) + var(--bar-h) + 8px); }
-.game-bar { position: absolute; z-index: 7; right: var(--edge-r); top: var(--edge-t); display: flex; height: var(--bar-h); border-radius: 14px; background: #1d2742c9; color: #F6EFE4; text-shadow: none; pointer-events: auto; box-shadow: 0 2px 10px #0004; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+   at `--under-bar`. (On the body: some games' screens are outside the HUD.) */
+body { --bar-h: 44px; --under-bar: calc(10px + env(safe-area-inset-top) + var(--bar-h) + 8px); }
+/* a game's score, in the banner's place: under the bar, or beside it where there is room */
+.in-game .hud { --banner-top: var(--under-bar); }
+@media (min-width: 800px) { .in-game .hud { --banner-top: var(--edge-t); } }
+.game-bar { position: absolute; z-index: 30; right: var(--edge-r); top: var(--edge-t); display: flex; height: var(--bar-h); border-radius: 14px; background: #1d2742c9; color: #F6EFE4; text-shadow: none; pointer-events: auto; box-shadow: 0 2px 10px #0004; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .game-bar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; height: 100%; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: 600 14px Nunito, system-ui, sans-serif; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.game-bar button:hover { background: #F6EFE41f; }
+@media (hover: hover) { .game-bar button:hover { background: #F6EFE41f; } }
 .game-bar svg { flex: none; }
 .game-bar small { font: inherit; font-size: 13px; }
 .game-bar .gb-mic.on { background: #2e9b4f; color: #fff; }
 .game-bar .gb-mic.loud { box-shadow: 0 0 0 3px #7fe08aaa; }
 .game-bar .gb-sound.off, .game-bar .gb-mic:not(.on) svg { color: #ffb4a0; }
 .game-bar .gb-menu.open { background: #F6EFE4; color: #1d2742; }
-.game-bar .gb-leave:hover { background: #9c3932; }
+@media (hover: hover) { .game-bar .gb-leave:hover { background: #9c3932; } }
 .gb-why { position: absolute; right: 0; top: calc(100% + 6px); width: max-content; max-width: min(300px, calc(100vw - 20px)); padding: 8px 12px; border-radius: 12px; background: #1d2742f2; color: #ffd0b0; font: 600 13px/1.35 Nunito, system-ui, sans-serif; cursor: pointer; }
 /* a phone: icons, and with whom one talks under the mic */
 @media (max-width: 700px), (max-height: 500px) {
@@ -23,9 +26,10 @@
 
 /* A game is on: the town's corners, its prompts and its mic give way to the bar. */
 .in-game .hud > :is(.hud-tl, .hud-tr, .hud-hints, .chat-prompt, .radio-now, .mu-banner, .voice:not(:has(.voice-debug))), .in-game .touch .tb-mic { display: none; }
-.in-game .hud > .panel { z-index: 6; top: var(--under-bar); }
+.in-game .hud > .panel { z-index: 29; top: var(--under-bar); }
 @media (max-width: 600px) { .in-game .hud > :is(.hud-menu, .hud-help) { top: auto; } }
 /* (whom one talks with now is said there: voice/talk.ts) */
-.in-game .hud > .hud-say { z-index: 7; top: calc(var(--under-bar) + 56px); }
-/* and one that has the whole screen has it but for the bar, an open panel and the question */
+.in-game .hud > .hud-say { z-index: 30; top: calc(var(--under-bar) + 56px); }
+/* and one that has the whole screen has it but for the bar, an open panel and the question (over those outside the HUD too) */
+.game-full .hud { z-index: 1000; }
 .game-full .hud > :not([data-game], .game-bar, .panel, .lv-ask, .hud-say), .game-full .touch { display: none !important; }

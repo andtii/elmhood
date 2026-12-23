@@ -5,7 +5,6 @@
 // or ✕ close it. After a game zone E offers "Till lobbyn" (that game's) or "Stanna här".
 import { component } from 'sigx';
 import { gameKey, closePanel } from '../hud/panels.ts';
-import { sendGame } from '../net/net.ts';
 import { wantRoster } from '../map/store.ts';
 import { TOUCH } from '../device.ts';
 import { isHide, myGame, play } from './state.ts';
@@ -19,7 +18,7 @@ import { padNav } from './pad.ts';
 import { GAME_SPOTS } from './spots.ts';
 import { teleport } from '../state.ts';
 import { busy } from './state.ts';
-import { pressLeave } from './Leave.tsx';
+import { pressLeave, quitGame } from './Leave.tsx';
 import { TopLists } from './TopLists.tsx';
 import type { ListDef } from './topLists.ts';
 import type { GameKind } from '@elmhood/protocol';
@@ -63,7 +62,7 @@ export const toggleHub = () => (hub.open || lobbyScreen.open ? (closeHub(), clos
 /** Leave my game; back to its lobby if that is the player's choice. */
 export function leaveGame() {
     const g = myGame();
-    sendGame('leave');
+    quitGame();
     if (hub.after === 'hub' && g) openLobby(g.kind, g.board);
 }
 

@@ -1,5 +1,4 @@
 .arc-over[data-game-type="dart"] .arc-how { display:none }
-.arc-over[data-game-type="dart"] .arc-x { background:#10231fee; border:1px solid #deb67788; color:#ffeacd }
 .dart-room { position:absolute; inset:0; color:#fff1cd; font:600 clamp(14px,2vh,21px)/1.4 system-ui,sans-serif; background:#0f1714; }
 .dart-room canvas { width:100%; height:100%; display:block }
 .dart-room::after { content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse,#0000 40%,#070907b0) }

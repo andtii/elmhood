@@ -3,6 +3,7 @@
 // a leave, mic or sound button of its own. What is on, and how one leaves it: gameScreen.ts.
 // While it is up the body has `in-game`, and gamebar.css puts the town's own corners away.
 import { component, effect } from 'sigx';
+import { isMatch } from '@elmhood/protocol';
 import { ambience, setAmbience } from '../ambience/store.ts';
 import { TOUCH } from '../device.ts';
 import { Icon } from '../hud/icons.tsx';
@@ -10,7 +11,8 @@ import { closePanel, gameKey, isOpen, panels, togglePanel } from '../hud/panels.
 import { toggleMic, voiceHud } from '../voice/mic.ts';
 import { switchTalk, talk } from '../voice/talk.ts';
 import { VOICE } from '../config.ts';
-import { gameNow } from './gameScreen.ts';
+import { gameNow, isOn } from './gameScreen.ts';
+import { myGame } from './state.ts';
 import { pressLeave } from './Leave.tsx';
 import './gamebar.css';
 
@@ -47,6 +49,8 @@ export const GameBar = component((ctx) => {
         const g = gameNow();
         cls.toggle('in-game', !!g);
         cls.toggle('game-full', !!g?.full);
+        const m = myGame();
+        cls.toggle('court-play', isOn(m) && isMatch(m!.kind));   // its own touch buttons (court/court.css)
     });
     // why the mic doesn't work, for a while: it lies over the game
     const why = effect(() => {
@@ -54,7 +58,7 @@ export const GameBar = component((ctx) => {
         clearTimeout(whyTimer);
         if (voiceHud.message) whyTimer = window.setTimeout(() => { ui.why = ''; }, 9000);
     });
-    ctx.onUnmounted(() => { body.stop(); why.stop(); wide.disconnect(); clearTimeout(whyTimer); cls.remove('in-game', 'game-full'); });
+    ctx.onUnmounted(() => { body.stop(); why.stop(); wide.disconnect(); clearTimeout(whyTimer); cls.remove('in-game', 'game-full', 'court-play'); });
     const seen = (el: HTMLElement | null) => {
         if (bar) wide.unobserve(bar);
         bar = el;

@@ -1,8 +1,9 @@
 // Every game has the bar with its way out, and the sound switch is one with the menu's (#1267).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type GameInfo } from '@elmhood/protocol';
+import { render } from 'sigx';
+import { type GameInfo, type GameKind } from '@elmhood/protocol';
 import { ambience, ambienceGain, setAmbienceVolume } from '../ambience/store.ts';
-import { SOUND_KEY } from './GameBar.tsx';
+import { GameBar, SOUND_KEY } from './GameBar.tsx';
 import { gameNow, gameScreen, isOn } from './gameScreen.ts';
 import { play, putAway } from './state.ts';
 
@@ -27,6 +28,42 @@ describe('the bar', () => {
         expect(left).toBe(1);
         expect(gameNow()!.full).toBe(true);
         up = false;
+    });
+});
+
+/** Every game there is: a new kind doesn't compile until it is here, and then has to have the bar. */
+const KINDS: Record<GameKind, true> = { kurragomma: true, discgolf: true, minigolf: true, innebandy: true, fotboll: true, hockey: true, badminton: true, pool: true, shuffleboard: true, pingis: true, basket: true, bowling: true, boule: true };
+
+describe('every game', () => {
+    it('has the bar, with leave, mic, sound and menu', async () => {
+        const root = document.createElement('div');
+        document.body.append(root);
+        render(<GameBar />, root);
+        for (const kind of Object.keys(KINDS) as GameKind[]) {
+            play.games = [game({ kind })];
+            await new Promise((r) => setTimeout(r));
+            const has = ['.gb-leave', '.gb-mic', '.gb-sound', '.gb-menu'].filter((q) => root.querySelector(q));
+            expect([kind, ...has]).toEqual([kind, '.gb-leave', '.gb-mic', '.gb-sound', '.gb-menu']);
+            play.games = [];
+            await new Promise((r) => setTimeout(r));
+            expect(root.querySelector('.game-bar')).toBeNull();
+        }
+        render(null, root);
+        root.remove();
+    });
+
+    it('draws no way out, mic or sound switch of its own', () => {
+        const files = import.meta.glob('../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+        // who may: the bar, the question, a lobby and Alla spel (a game one is in, seen from outside it)
+        const may = ['./GameBar.tsx', './Leave.tsx', './GameLobby.tsx', './Hub.tsx'];
+        const own: string[] = [];
+        for (const [file, text] of Object.entries(files)) {
+            if (may.includes(file) || /\.test\.tsx?$/.test(file)) continue;
+            if (/\bpressLeave\(/.test(text)) own.push(`${file}: pressLeave`);
+            // the games' own folders: every one that says something of its screen, and Lekar
+            if (/\bgameScreen\(/.test(text) && /<button[^>]*>\s*(Lämna|Avsluta)|\btoggleMic\(|\bsetAmbienceOn\(/.test(text)) own.push(`${file}: a button of its own`);
+        }
+        expect(own).toEqual([]);
     });
 });
 

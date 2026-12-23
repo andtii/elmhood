@@ -1,7 +1,4 @@
-/* A pingis match's HUD (PingisHud.tsx): the town's HUD steps aside but the menu and the voice chip,
-   so talking goes on while one plays (section 12). */
-.pingis-play .hud-tl, .pingis-play .hud-tr > :not(.dock-menu), .pingis-play .hud-hints, .pingis-play .chat-prompt, .pingis-play .lk-pill { display: none; }
-.pingis-play .touch .tbtn:not(.tb-mic), .pingis-play .touch .tprompt, .pingis-play .touch .stick-hint { display: none; }
+/* A pingis match's HUD (PingisHud.tsx): the town's touch buttons step aside by court.css. */
 
 .pg-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 10px; border-radius: 14px; background: linear-gradient(180deg, #1c2f45f7, #14223af2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: 0 4px 14px #0006; }
 .pg-name { padding: 3px 10px; border-radius: 8px; background: #ffffff1f; font-weight: 700; }
@@ -11,7 +8,6 @@
 .pg-left { opacity: 0.85; }
 .pg-lives i { font-style: normal; color: #ffffff33; margin: 0 1px; font-size: 16px; }
 .pg-lives i.on { color: #ff5a6a; }
-.pg-quit { border: 0; border-radius: 8px; padding: 3px 9px; background: #F6EFE41a; color: inherit; font: 600 12px Nunito, system-ui, sans-serif; cursor: pointer; }
 @media (max-width: 560px) { .pg-bar { gap: 6px; font-size: 12px; } .pg-score { font-size: 19px; } }
 
 .pg-why { position: absolute; left: 50%; top: calc(var(--banner-top) + 50px); transform: translateX(-50%); padding: 2px 10px; border-radius: 8px; background: #0008; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
@@ -30,6 +26,7 @@
 .pg-help kbd { padding: 1px 6px; margin: 0 2px; border-radius: 5px; background: #F6EFE422; font: 600 12px ui-monospace, Menlo, monospace; }
 
 .pg-pad { position: absolute; right: calc(var(--edge-r, 0px) + 14px); bottom: calc(var(--edge-b, 0px) + 18px); width: 190px; height: 170px; pointer-events: none; }
+.touch-ui .pg-pad { bottom: calc(var(--edge-b, 0px) + 28px); }
 .pg-tb { position: absolute; border: 0; border-radius: 50%; color: #fff; font: 700 15px Fredoka, Nunito, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; box-shadow: 0 4px 12px #0006; }
 .pg-tb:active { transform: scale(1.06); }
 .pg-skruv { right: 0; bottom: 0; width: 88px; height: 88px; background: #d8342c; }
@@ -70,7 +67,7 @@
     .pg-help span:nth-child(n+3) { display: none; }
 }
 @media (pointer: coarse) {
-    .pg-doing, .pg-hint { left: 12px; transform: none; max-width: calc(100vw - 219px); font-size: 12px; }
+    .pg-doing, .pg-hint { left: 12px; transform: none; max-width: calc(100vw - 230px); font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .pg-banner { animation: none; }
@@ -78,6 +75,5 @@
 }
 @media (min-width: 760px) {
     .pg-bar, .pg-why, .pg-stroke { left: calc(20px + var(--edge-l, 0px)); transform: none; }
-    .pg-bar { top: 20px; }
-    .pg-why, .pg-stroke { top: 74px; }
+    .pg-why, .pg-stroke { top: calc(var(--banner-top) + 54px); }
 }

@@ -101,9 +101,11 @@ export function court(table: ReturnType<typeof buildTable>) {
         m.block('#f7d8aa', [s * 4.7, 1.12, 0], [.15, .06, 9.6]);
         m.block('#f7d8aa', [0, 1.12, s * 4.7], [9.6, .06, .15]);
         for (let i = -4; i <= 4; i++) {
-            const x = s * (4.1 + .21 * Math.sin(i)), z = i * 1.32;
-            m.oval(i % 2 ? '#428353' : '#307460', [x, .48, z], [.58, .6, .87]);
+            const hedge = s * (4.1 + .21 * Math.sin(i)), z = i * 1.32;
+            m.oval(i % 2 ? '#428353' : '#307460', [hedge, .48, z], [.58, .6, .87]);
             if (i % 2 === 0) continue;
+            // the birches in the middle stand behind the fence: on a phone held upright the camera is up where their crowns would be
+            const x = Math.abs(i) === 1 ? s * 7.4 : hedge;
             m.stick('#fff3cf', [x, 0, z], [x, 4, z + .16], .095);
             for (let j = 1; j < 11; j++) m.block('#384552', [x, j * .27, z + j * .011], [.195, .04, .08], [0, j, .1]);
             for (let j = 0; j < 7; j++) {
