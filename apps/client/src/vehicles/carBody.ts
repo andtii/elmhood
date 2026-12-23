@@ -55,6 +55,9 @@ const mid = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (
 /** the ring's corners: how far up the body each is, and in from its side (a share of the half width) */
 const UP = [0, 0.27, 0.63, 0.87, 0.97, 1.015, 1.03], IN = [0.035, 0, 0, 0.012, 0.075, 0.45, 1];
 
+/** How high the middle of the headlamps is, at the nose (m). */
+export const lampHeight = (s: CarSpec) => { const y0 = s.sill + 0.06; return y0 + (at(s.deck, 0) - y0) * (UP[2]! + (UP[3]! - UP[2]!) * 0.58); };
+
 export function carBody(b: VehicleBuilder, s: CarSpec) {
     const L = s.len, hw = s.width / 2, z = (d: number) => d - L / 2;
     const width = (d: number) => {
@@ -91,7 +94,11 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             sides((sx, m) => {
                 for (let c = 0; c + 1 < corners.length; c++) {
                     const k = corners[c]!, n = corners[c + 1]!, up = k > 3 ? 1 : 0;
-                    b.quad(m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!), paintAt(k, (d0 + d1) / 2, sx), [sx * (1 - up), up + 0.01, 0]);
+                    const s0 = paintAt(k, (d0 + d1) / 2, sx), out: V3 = [sx * (1 - up), up + 0.01, 0];
+                    const face: [V3, V3, V3, V3] = [m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!)];
+                    // (the lamps go on round the corners)
+                    if (b.into === 'near' && (s0 === HEADLAMP || s0 === TAILLAMP)) b.lens(face, s0 === HEADLAMP ? [1 + d0 * 1.6, 1 + d1 * 1.6] : [1 + (L - d0) * 1.6, 1 + (L - d1) * 1.6], s0, out);
+                    else b.quad(...face, s0, out);
                 }
             });
         }
@@ -104,7 +111,10 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                 const centre = k === 0 ? PLASTIC : tail ? BODY : k === 1 || k === 2 ? GRILLE : BODY;
                 const l1: V3 = [lo[0] * inner, lo[1], lo[2]], h1: V3 = [hi[0] * inner, hi[1], hi[2]];
                 b.quad([-l1[0], l1[1], l1[2]], l1, h1, [-h1[0], h1[1], h1[2]], centre, out);
-                sides((_, m) => b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? (tail ? TAILLAMP : HEADLAMP) : k === 0 ? PLASTIC : BODY, out));
+                sides((_, m) => {
+                    if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out);
+                    else b.quad(m(l1), m(lo), m(hi), m(h1), lamp ? (tail ? TAILLAMP : HEADLAMP) : k === 0 ? PLASTIC : BODY, out);
+                });
             }
         }
     };
