@@ -20,6 +20,7 @@ import { drawInView, inParts } from '../inView.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
+import { sleeperMaterial } from './sleeperMaterial.ts';
 import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge, type Line, type P3 } from './railData.ts';
 
 type Grid = GenTile['terrain'][0];
@@ -48,7 +49,7 @@ const COL = {
 // (drawn as much nearer as the ballast is, surfaceMaterial: else the ballast, 3 cm lower, covers
 // them from some 60 m off, all in a line across the yard)
 const { polygonOffset, polygonOffsetFactor, polygonOffsetUnits } = surfaceMaterial;
-const sleeperMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset, polygonOffsetFactor, polygonOffsetUnits });
+const sleeperMat = sleeperMaterial({ polygonOffset, polygonOffsetFactor, polygonOffsetUnits });
 const steelMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
 const wireMat = new LineBasicMaterial({ color: '#30302e' });
 
