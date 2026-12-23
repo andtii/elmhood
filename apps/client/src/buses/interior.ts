@@ -14,7 +14,7 @@ import { insideMaterial as material, PLAIN, MOQUETTE, LAMP, BUTTON, SCREEN } fro
 import { sittersGeometry, SITS, type Sitter } from '../vehicles/sitters.ts';
 import { DROPS, WIPED } from '../vehicles/wear.ts';
 import { SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../vehicles/coat.ts';
-import { seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, leavesOf, type BusSpec, type SeatPlan } from './seats.ts';
+import { REAR_PANE, seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, leavesOf, type BusSpec, type SeatPlan } from './seats.ts';
 
 type V3 = [number, number, number];
 
@@ -157,7 +157,14 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     // the back wall and the windscreen's frame
     m.quad([-w, fl, rear], [w, fl, rear], [w, s.winLo, rear], [-w, s.winLo, rear], LOWER, [0, 0, -1]);
     m.quad([-w, s.winHi, rear], [w, s.winHi, rear], [w, ceil, rear], [-w, ceil, rear], PANEL, [0, 0, -1]);
-    for (const sx of [-1, 1]) m.quad([sx * 0.45, s.winLo, rear], [sx * w, s.winLo, rear], [sx * w, s.winHi, rear], [sx * 0.45, s.winHi, rear], PANEL, [0, 0, -1]);
+    for (const sx of [-1, 1]) {
+        const x = REAR_PANE(s) - 0.02, k = sx * x;
+        m.quad([k, s.winLo, rear], [sx * w, s.winLo, rear], [sx * w, s.winHi, rear], [k, s.winHi, rear], PANEL, [0, 0, -1]);
+        // (the rear window's reveal, out to its pane)
+        m.quad([k, s.winLo, rear], [k, s.winLo, r], [k, s.winHi, r], [k, s.winHi, rear], DARK, [-sx, 0, 0]);
+        const y = sx < 0 ? s.winLo : s.winHi;
+        m.quad([-x, y, rear], [x, y, rear], [x, y, r], [-x, y, r], DARK, [0, -sx, 0]);
+    }
     // the destination sign's box over the windscreen
     m.box(-w, w, s.winHi - 0.05, ceil, f + 0.14, f + 0.42, CAB, PLAIN, 'tb');
     // the dashboard across the front
@@ -269,6 +276,8 @@ export function buildGlass(s: BusSpec): BufferGeometry {
     }
     m.quad([-hx, s.winLo, w0], [-hx, s.winLo, w1], [-hx, s.winHi, w1], [-hx, s.winHi, w0], '#ffffff', [-1, 0, 0]);
     m.quad([-hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.height - 0.35, f - 0.06], [-hx * 0.9, s.height - 0.35, f - 0.06], '#ffffff', [0, 0, -1], s.winLo + 0.05);   // (its kind: how high its wipers turn)
+    // the rear window, bowed as the back is (models.ts)
+    for (const sx of [-1, 1]) { const x = sx * REAR_PANE(s); m.quad([0, s.winLo, r + 0.032], [x, s.winLo, r + 0.02], [x, s.winHi, r + 0.02], [0, s.winHi, r + 0.032], '#ffffff', [0, 0, 1]); }
     return m.geometry();
 }
 

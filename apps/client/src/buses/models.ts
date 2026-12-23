@@ -6,7 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { beamGeometry } from '../sky/headlights.ts';
-import { WELL, WIPERS, WIPER_LONG, leavesOf } from './seats.ts';
+import { BEHIND, WELL, WIPERS, WIPER_LONG, leavesOf } from './seats.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
 export type BusModel = {
@@ -49,6 +49,7 @@ const WALL = surface('#5f656a', 0.8, 0, INSIDE), LINO = surface('#4a4d50', 0.8, 
 const RAIL = surface('#e2b21c', 0.5), EDGE = surface('#e2b21c', 0.8);
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE);
 const RUBBER = surface('#101112', 0.6), REFLECTOR = surface('#c9731a', 0.35);
+const REVERSING = surface('#b9bdbd', 0.2), RED_REFLECTOR = surface('#6d100d', 0.3);
 const WIPER = surface('#0a0a0b', 0.8);
 
 export const TOWN: Spec = {
@@ -120,19 +121,19 @@ function build(s: Spec): BusModel {
         // the front and the back: rows across, bowed
         for (const back of [false, true]) {
             const q = rings[back ? rings.length - 1 : 0]!, out: V3 = [0, 0, back ? 1 : -1], bow = back ? 0.03 : -0.09;
-            const ts = far ? [-1, 1] : [-1, -0.62, 0, 0.62, 1];
             for (let c = 0; c + 1 < rows.length; c++) {
                 const k = rows[c]!, n = rows[c + 1]!;
+                // (the lowest row is behind the bumpers)
+                const ts = far ? [-1, 1] : k === 0 ? [-1, 0, 1] : [-1, -BEHIND, 0, BEHIND, 1];
                 const at = (p: V3, t: number): V3 => [p[0] * t, p[1], p[2] + bow * (1 - t * t)];
                 for (let i = 0; i + 1 < ts.length; i++) {
                     const edge = Math.abs(ts[i]! + ts[i + 1]!) > 1;
                     const surf = k === 0 ? DARK
-                        : back ? (k === BELT && edge ? TAILLAMP : k === WINDOWS && !edge ? WINDSCREEN : k > 5 ? s.roof : s.dark)
+                        : back ? (k === WINDOWS && !edge ? WINDSCREEN : k > 5 ? s.roof : s.dark)
                         : k === SKIRT ? (edge ? s.paint : s.paint) : k === BELT ? s.paint : k === WINDOWS ? WINDSCREEN : k < 6 ? GLOSS : s.roof;
                     const draw = () => b.quad(at(q[k]!, ts[i]!), at(q[k]!, ts[i + 1]!), at(q[n]!, ts[i + 1]!), at(q[n]!, ts[i]!), surf, out);
-                    if (surf === WINDSCREEN && !back) cab(draw); else if (surf === WINDSCREEN) b.glazed(0, 0, 0, draw);
-                    // (near by the rear lamps have what is behind their glass: from the middle of the bus outwards)
-                    else if (surf === TAILLAMP && !far) { const i0 = ts[i]! < 0 ? i + 1 : i, i1 = ts[i]! < 0 ? i : i + 1; b.lens([at(q[k]!, ts[i0]!), at(q[k]!, ts[i1]!), at(q[n]!, ts[i1]!), at(q[n]!, ts[i0]!)], [0, 1], surf, out); }
+                    if (surf === WINDSCREEN && !back) cab(draw); // (nobody behind it; a bus with a real inside has a pane of its own there)
+                    else if (surf === WINDSCREEN) b.glazed(0, -1, 0, draw);
                     else draw();
                 }
             }
@@ -214,13 +215,20 @@ function build(s: Spec): BusModel {
         b.lens([m([x0, lampY, za]), m([x1, lampY, ze]), m([x1, y1, ze]), m([x0, y1, za])], [0, 1], HEADLAMP, [0, 0, -1]);
         ahead(sx * 0.74, sx * x1, lampY - 0.055, lampY - 0.015, amber(sx), 0.008);
     });
-    b.into = 'both';
+    // at the back, a side: in one dark housing up the corner the indicator, the red lamp and under it the reversing lamp, and a reflector lower down
     both((sx, m) => {
-        b.quad(m([0.9, belt + 0.02, r + 0.02]), m([1.12, belt + 0.02, r + 0.02]), m([1.12, belt + 0.1, r + 0.02]), m([0.9, belt + 0.1, r + 0.02]), amber(sx), [0, 0, 1]);
-const low: [V3, V3, V3, V3] = [m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.floor + 0.35, r + 0.02]), m([1.12, belt - 0.06, r + 0.02]), m([0.95, belt - 0.06, r + 0.02])];
-        b.into = 'near'; b.lens(low, [0.3, 1], TAILLAMP, [0, 0, 1]);
-        b.into = 'far'; b.quad(...low, TAILLAMP, [0, 0, 1]);
+        const x0 = 0.92, x1 = 1.13, y0 = s.floor + 0.4, y1 = Math.max(belt + 0.12, y0 + 0.62), z = r + 0.02, h = y1 - y0, gap = 0.014;
+        const plate = (a: number, e: number, lo: number, hi: number, out: number): [V3, V3, V3, V3] => [m([a, lo, z + out]), m([e, lo, z + out]), m([e, hi, z + out]), m([a, hi, z + out])];
         b.into = 'both';
+        b.quad(...plate(x0 - gap, x1 + gap, y0 - gap, y1 + gap, -0.004), GLOSS, [0, 0, 1]);
+        for (const [lo, hi, surf] of [[0, 0.2, REVERSING], [0.2, 0.7, TAILLAMP], [0.7, 1, amber(sx)]] as const) {
+            const q = plate(x0, x1, y0 + h * lo + gap / 2, y0 + h * hi - gap / 2, 0);
+            // (near by they have what is behind their glass)
+            b.into = 'near'; if (surf === REVERSING) b.quad(...q, surf, [0, 0, 1]); else b.lens(q, [0.3, 1], surf, [0, 0, 1]);
+            b.into = 'far'; b.quad(...q, surf, [0, 0, 1]);
+        }
+        b.into = 'near';
+        b.quad(...plate(x0 + 0.02, x1 - 0.02, y0 - 0.1, y0 - 0.04, 0), RED_REFLECTOR, [0, 0, 1]);
     });
     b.into = 'near';
     // the front: a dark bumper, an air intake between the lamps, the black band under the windscreen, the hatch over it all
@@ -259,7 +267,7 @@ const low: [V3, V3, V3, V3] = [m([0.95, s.floor + 0.35, r + 0.02]), m([1.12, s.f
     b.into = 'near';
     // the engine's grille and the plate at the back; plate in front, wipers
     const zr = r + 0.045;
-    for (let k = 0; k < 5; k++) b.quad([-0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.42 + k * 0.07, zr], [0.55, s.floor + 0.46 + k * 0.07, zr], [-0.55, s.floor + 0.46 + k * 0.07, zr], GLOSS, [0, 0, 1]);
+    for (let k = 0; k < 4; k++) b.quad([-0.55, s.floor + 0.42 + k * 0.09, zr], [0.55, s.floor + 0.42 + k * 0.09, zr], [0.55, s.floor + 0.47 + k * 0.09, zr], [-0.55, s.floor + 0.47 + k * 0.09, zr], GLOSS, [0, 0, 1]);
     b.quad([-1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.12, zr - 0.006], [1.2, s.floor + 0.34, zr - 0.006], [-1.2, s.floor + 0.34, zr - 0.006], RUBBER, [0, 0, 1]);
     b.seam([-0.72, s.winLo - 0.03, zr], [0.72, s.winLo - 0.03, zr], 0.012, [0, 0, 1]);
     for (const x of [-0.72, 0.72]) b.seam([x, s.floor + 0.34, zr - 0.01], [x, s.winLo - 0.03, zr - 0.01], 0.012, [0, 0, 1]);

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GLASS, HEAD, INSIDE, SLIDES, TAIL } from '../vehicles/builder.ts';
 import { buildGlass, buildShell } from './interior.ts';
 import { busModels } from './models.ts';
-import { WELL, leavesOf, seatPlan } from './seats.ts';
+import { REAR_PANE, WELL, leavesOf, seatPlan } from './seats.ts';
 
 const all = Object.entries(busModels());
 
@@ -44,6 +44,22 @@ describe('a bus from close by', () => {
                 for (let i = 0; i < pos.count; i++) if (surf.getX(i) === GLASS && part.getW(i) === SLIDES && mine(pos, i)) { panes++; expect(part.getX(i)).toBeCloseTo(far, 4); expect(part.getY(i)).toBe(-1); }
                 for (let i = 0; i < at.count; i++) if (Math.abs(kind.getX(i)) > 50 && mine(at, i)) { own++; expect(kind.getX(i) - 100 * Math.sign(far)).toBeCloseTo(far, 4); }
                 expect(panes, name).toBeGreaterThan(3); expect(own, name).toBeGreaterThan(3);
+            }
+        }
+    });
+    it('has a rear window one sees in through: no dark pane once it has a real inside, a pane of that there, and no wall behind it', () => {
+        for (const [name, { body, spec: s }] of all) {
+            const r = s.len / 2, surf = body.getAttribute('aSurf'), part = body.getAttribute('aPart'), pos = body.getAttribute('position'), glass = buildGlass(s).getAttribute('position'), shell = buildShell(s, seatPlan(s)).getAttribute('position');
+            const there = (p: typeof pos, i: number) => p.getZ(i) > r - 0.005 && Math.abs(p.getX(i)) < REAR_PANE(s) + 0.01 && p.getY(i) > s.winLo - 0.01 && p.getY(i) < s.winHi + 0.01;
+            let dark = 0, own = 0;
+            for (let i = 0; i < pos.count; i++) if (surf.getX(i) === GLASS && there(pos, i)) { dark++; expect(part.getY(i), name).toBe(-1); }
+            for (let i = 0; i < glass.count; i++) if (there(glass as typeof pos, i)) own++;
+            expect(dark, name).toBeGreaterThan(3); expect(own, name).toBeGreaterThan(3);
+            // a triangle of the back wall whose middle is in the window
+            const mid = (g: (k: number) => number, i: number) => (g(i) + g(i + 1) + g(i + 2)) / 3;
+            for (let i = 0; i < shell.count; i += 3) {
+                const x = mid((k) => shell.getX(k), i), y = mid((k) => shell.getY(k), i), z = [0, 1, 2].map((k) => shell.getZ(i + k));
+                expect(Math.abs(x) < REAR_PANE(s) - 0.05 && y > s.winLo + 0.02 && y < s.winHi - 0.02 && z.every((q) => q > r - 0.09), name).toBe(false);
             }
         }
     });
