@@ -206,7 +206,7 @@ ${DROPS('vSpot', '( vFoot > 0.0 && vSurf.w > 0.5 ? wipedAt( vSpot, length( dn.xz
 float lies = 0.0;
 #ifdef WORLD_SHADING
 lies = wxLies;
-if ( vSurf.w > 0.5 && vSurf.x == ${PAINT}.0 && uGround.x >= 0.3 ) {
+if ( vSurf.w > 0.5 && vSurf.x < ${PAINT}.5 && uGround.x >= 0.3 ) {
     float left = leftOnRoof( inverseTransformDirection( normal, viewMatrix ).y );
     lies = max( lies, left );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.89, 0.87 ), left );
