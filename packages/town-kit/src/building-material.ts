@@ -594,8 +594,9 @@ if (fGlass > 0.0) {
   fSky += uSunGlow * fSun * fSun;
   // what stands across the street, as a dark edge against the sky: treetops and roofs, made up, by the way one looks
   vec2 fOver = fR.xz / max(length(fR.xz), 0.001) * 5.0 + vFW.xz * 0.045;
-  float fTop = abs(fract((fOver.x + fOver.y) * 2.3) - 0.5); // (spruces, taller and lower)
-  float fEdge = 0.15 * fNoise(fOver) + 0.05 * fNoise(fOver * 9.7) - 0.06 * fTop - 0.01;
+  // (round crowns of two sizes, here and there a gap)
+  float fCrown = fract((fOver.x + fOver.y) * 1.1) * 2.0 - 1.0, fSmall = fract((fOver.x - fOver.y) * 1.7 + 0.3) * 2.0 - 1.0;
+  float fEdge = 0.17 * fNoise(fOver * 0.8) + 0.025 * fNoise(fOver * 9.7) + max(0.07 * (1.0 - fCrown * fCrown), 0.05 * (1.0 - fSmall * fSmall)) - 0.08;
   vec3 fFar = uSkyGround * mix(2.6, 1.0, smoothstep(-0.16, 0.03, fR.y)) + uSkyHorizon * 0.06; // (lawns and streets below them, in the light)
   fSky = mix(fFar, fSky, smoothstep(fEdge - 0.012, fEdge + 0.012, fR.y));
   totalEmissiveRadiance += fGlass * fSky * (0.4 + 0.6 * fFres) * uReflect * uGlassLight;
@@ -656,6 +657,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-20';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-21';
   return mat;
 }
