@@ -36,6 +36,9 @@ const SHELTER: XZ[] = [[24.8, 20.2], [17.2, 65.7], [23.9, 66.8], [27.8, 54.5], [
 /** A round piece of asphalt. */
 const circle = (x: number, z: number, r: number, n = 24): XZ[] => Array.from({ length: n }, (_, i): XZ => [r2(x + r * Math.cos((2 * Math.PI * i) / n)), r2(z + r * Math.sin((2 * Math.PI * i) / n))]);
 
+/** An oval piece of asphalt: half its length along `a` (radians from +x towards +z), half its width. */
+const oval = (x: number, z: number, long: number, wide: number, a: number, n = 24): XZ[] => circle(0, 0, 1, n).map(([u, v]): XZ => [r2(x + u * long * Math.cos(a) - v * wide * Math.sin(a)), r2(z + u * long * Math.sin(a) + v * wide * Math.cos(a))]);
+
 /** Streets that end in a turning circle, where OSM's line just stops. */
 const ENDS = 'without a kerb, a path going on from it (where its middle is, is a guess)';
 const TURNING = `asphalt some 18 to 20 m across at its south end, ${ENDS}`;
@@ -46,6 +49,9 @@ export const TURNING_CIRCLES: AreaFix[] = [
   { id: 'fix:rodhakestigen-turning-s', kind: 'parking', kerb: false, ring: circle(-1585.5, 1480, 9), seen: `Street View, Rödhakestigen (May 2026): much the same at its south end, ${ENDS}` },
   { id: 'fix:blamesstigen-turning-n', kind: 'parking', kerb: false, ring: circle(-1691, 1345, 9), seen: `Street View, Blåmesstigen (May 2026): a rounded bulb of asphalt some 20 m across at its north end, ${ENDS}` },
   { id: 'fix:blamesstigen-turning-s', kind: 'parking', kerb: false, ring: circle(-1709.2, 1479, 9), seen: `Street View, Blåmesstigen (May 2026): the same at its south end, less even in shape, ${ENDS}` },
+  { id: 'fix:falkstigen-turning', kind: 'parking', kerb: false, ring: circle(-1659, 1228, 8.5), seen: `Street View, Falkstigen (May 2026): a round of asphalt at its south end, ${ENDS} (its size is a guess: what the houses round it leave)` },
+  { id: 'fix:torvstrovagen-turning', kind: 'parking', kerb: false, ring: oval(1244.3, 532.8, 13.5, 9, 1.226), seen: 'Street View, Torvströvägen (May 2026): a lopsided drop of light asphalt some 18 m wide and 27 m long at its south end, 3 to 4 m east of the street\'s line, no kerb' },
+  { id: 'fix:vintervagen-turning', kind: 'parking', kerb: false, ring: oval(681.3, -1577, 9.7, 8.5, 0), seen: 'Street View, Vintervägen (May 2026): an uneven widening some 20 x 17 m at its west end, without a raised kerb; its middle some metres east of where it was judged, or it would lie in the garage straight ahead (w1157905950)' },
 ];
 
 export const AREA_FIXES: AreaFix[] = [
