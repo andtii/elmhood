@@ -16,6 +16,7 @@ export * from './doors.ts';
 export * from './lamplight.ts';
 export * from './open-block.ts';
 export * from './bike-places.ts';
+export * from './boards.ts';
 export * from './trampolines.ts';
 export * from './disc-baskets.ts';
 export * from './parts/index.ts';
