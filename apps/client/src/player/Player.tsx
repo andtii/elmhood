@@ -148,6 +148,8 @@ import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
 import { linbana, linbanaUi, towersOf } from '../paradis/state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
+import { flyg, flygPress } from '../flyg/state.ts';
+import { atPortal as atFlyg, inPortal as inFlyg } from '../flyg/portal.ts';
 import { atPortal, inPortal } from '../paradis/portal.ts';
 import { LIFTS, atBoarding, getOffAt, rideSeat, rideStep } from '../paradis/lift.ts';
 
@@ -731,6 +733,7 @@ export const Player = component((ctx) => {
             else if (bowl.prompt && free) bowlPress.pressed = true; // the ball at a lane, the rack (bowling/)
             else if (boule.away && boule.board && free) boulePress.pressed = true; // back to the boule court (boule/)
             else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !sledding.sled && !inRound && !travel.target); }
+            else if (flyg.prompt && !inRound) flygPress.pressed = true; // the portal to the flying game (flyg/)
             else if (fjall.prompt && !inRound) fjallPress.pressed = true; // the portal to Paradisfjället (paradis/)
             else if (linbana.prompt && !inRound) linbana.pressed = true; // the chairlift at Paradisbacken's foot (paradis/)
             else if (linbana.ride) { /* in the chair: what hangs on it stays there until the top */ }
@@ -768,20 +771,22 @@ export const Player = component((ctx) => {
             if (linbanaUi.prompt !== lp) linbanaUi.prompt = lp;
             if (linbanaUi.riding !== !!linbana.ride) linbanaUi.riding = !!linbana.ride;
             // the portal to Paradisfjället (paradis/portal.ts): on foot, X before it or a step into its ring
-            const fp = !ride && !sk.on && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && !linbana.ride && !fjall.open;
-            const fat = fp && atPortal(c.x, c.z);
+            const fp = !ride && !sk.on && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && !linbana.ride && !fjall.open && !flyg.open;
+            const fly = fp && atFlyg(c.x, c.z), fat = fp && atPortal(c.x, c.z);
+            if (flyg.prompt !== fly) flyg.prompt = fly;
+            if (fp && inFlyg(c.x, c.z)) flygPress.pressed = true;
             if (fjall.prompt !== fat) fjall.prompt = fat;
             if (fp && inPortal(c.x, c.z)) fjallPress.pressed = true;
             const bp = linbana.ride ? '' : boardPromptAt(b), alt = sk.carrying && !linbana.ride;
             if (boardUi.prompt !== bp) boardUi.prompt = bp;
             if (boardUi.alt !== alt) boardUi.alt = alt;
             // a trampoline beside us, when nothing else is offered here; on one, the way down (trampoline/)
-            const tp = tramp.on ? 'off' : !bp && !p && !lp && !fat && !g && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !vehicleUi.main && !rideUi.main && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
+            const tp = tramp.on ? 'off' : !bp && !p && !lp && !fat && !fly && !g && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !vehicleUi.main && !rideUi.main && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
             if (trampUi.prompt !== tp) trampUi.prompt = tp;
             const wp = skier.ski ? 'off' : skier.near(b.curr) && !inRound && !travel.target && !hands.held && !sk.has && afoot() && !vehicleUi.main ? 'on' : '';
             if (skiUi.prompt !== wp) skiUi.prompt = wp;
             // a moose that is used to people near, and nothing else offered (wildlife/tame.ts)
-            const mp = !tp && !bp && !p && !lp && !fat && !g && !offer.on && offer.nearD < ASK && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !sitting.seat;
+            const mp = !tp && !bp && !p && !lp && !fat && !fly && !g && !offer.on && offer.nearD < ASK && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !sitting.seat;
             if (tameUi.prompt !== mp) tameUi.prompt = mp;
             if (bp === 'take') { const l = sk.looseNear(b.curr.x, b.curr.y, b.curr.z), k = l ? boardKindOf(l.id) : boardUi.kind; if (boardUi.kind !== k) boardUi.kind = k; }
             if (bp !== 'pick' && isOpen('board')) closePanel('board');
@@ -802,7 +807,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
         if (selfie.on) {
             if (input.justPressed('jump')) shoot();

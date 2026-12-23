@@ -9,6 +9,12 @@ declare module 'virtual:walknets' {
     const towns: Record<string, () => Promise<{ default: Record<'walk' | 'ride', import('@elmhood/walk').NetJson> & { people: number } }>>;
     export default towns;
 }
+/** The address of the kommun for the flying game (vite.config.ts `flygLand`). */
+declare module 'virtual:flygland' {
+    const url: string;
+    export default url;
+}
+
 /** The gardens' ways that go on over their tile's edge, by tile (vite.config.ts, `edgeWays`). */
 declare module 'virtual:edge-ways' {
     const ways: Record<string, import('./world/gardens/overEdges.ts').Edges>;

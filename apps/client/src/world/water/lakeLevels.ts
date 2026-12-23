@@ -1,6 +1,6 @@
 // The lakes' levels without their file (levels.ts hands it in; the pipeline and node scripts read it themselves).
 import type { MidBlock } from '../mid/format.ts';
-import { isLake } from '../light/lightWork.ts';
+import { CLASS, isLake } from '../light/lightWork.ts';
 import { blockLakes } from './blockLakes.ts';
 
 /** Metres a pixel of the far blocks' land picture; their size; pixels per side. */
@@ -14,7 +14,7 @@ export function blockWaterOf(levels: Levels, b: MidBlock, classes: Uint8Array, b
     const x0 = bx * BLOCK, z0 = -(by + 1) * BLOCK, mask = new Uint8Array(PER * PER), out = new Float32Array(PER * PER).fill(NaN);
     const known = levels[`${bx}_${by}`];
     if (!known) return out;
-    for (let j = 0; j < PER; j++) for (let i = 0; i < PER; i++) mask[j * PER + i] = isLake(b, classes, x0 + (i + 0.5) * PIX, z0 + (j + 0.5) * PIX) ? 1 : 0;
+    for (let j = 0; j < PER; j++) for (let i = 0; i < PER; i++) mask[j * PER + i] = classes[j * PER + i] === CLASS.water && isLake(b, classes, x0 + (i + 0.5) * PIX, z0 + (j + 0.5) * PIX) ? 1 : 0;
     const { lake } = blockLakes(mask, PER, PIX);
     for (let k = 0; k < PER * PER; k++) { const l = lake[k]! >= 0 ? known[lake[k]!] : undefined; if (l !== undefined) out[k] = l; }
     return out;

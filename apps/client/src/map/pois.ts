@@ -44,9 +44,9 @@ export type Poi = {
 
 /** What a game is called on its mark's card. */
 /** Every kind of game a board can be (a new one doesn't typecheck without its word), the arcades and the lit tracks. */
-const GAME_WORD: Record<GameKind | 'arcade' | 'elljus' | 'paradis', string> = {
+const GAME_WORD: Record<GameKind | 'arcade' | 'elljus' | 'paradis' | 'flyg', string> = {
     discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', hockey: 'Ishockey', badminton: 'Badminton',
-    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', bowling: 'Bowling', boule: 'Boule', pingis: 'Pingis', basket: 'Basket', arcade: 'Arkad', elljus: 'Elljusspår', paradis: 'Paradisbacken',
+    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', bowling: 'Bowling', boule: 'Boule', pingis: 'Pingis', basket: 'Basket', arcade: 'Arkad', elljus: 'Elljusspår', paradis: 'Paradisbacken', flyg: 'Flygspel',
 };
 
 /** The games' places: one mark each, at its entrance. */
