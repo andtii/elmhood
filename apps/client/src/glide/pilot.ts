@@ -155,6 +155,8 @@ export class Pilot {
         if (this.ride) glideUi.floor = Math.round(this.view.p * 49);
         if (f) {
             glideUi.height = Math.max(0, Math.round(this.over(b.curr.x, b.curr.y, b.curr.z)));
+            const l = this.water(b.curr.x, b.curr.z), lake = l != null && l > (this.ground(b.curr.x, b.curr.z) ?? 1e9);
+            if (glideUi.lake !== lake) glideUi.lake = lake;
             glideUi.speed = Math.round(Math.hypot(b.vel.x, b.vel.y, b.vel.z) * 3.6);
         }
         windFor(f ? Math.hypot(b.vel.x, b.vel.y, b.vel.z) : 0);
