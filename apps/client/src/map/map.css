@@ -41,3 +41,13 @@
 .map-filter:hover { background: #fff; }
 .map-filter.on { background: #2E3A5Ce8; color: #F6EFE4; }
 @media (max-height: 420px) { .map-filters { top: calc(42px + env(safe-area-inset-top)); gap: 4px; } }
+/* a finger's size on a touch screen, as the town's own buttons */
+@media (pointer: coarse) {
+    .map-btn { min-width: 44px; height: 44px; font-size: 16px; }
+    .map-filters { top: calc(60px + env(safe-area-inset-top)); }
+    .map-filter { padding: 0 14px; font-size: 15px; }
+    .map-people { top: calc(58px + env(safe-area-inset-top)); max-height: calc(100% - 68px); }
+    .map-person { min-height: 44px; }
+    .map-banner { top: calc(112px + env(safe-area-inset-top)); }
+    .map-go { min-height: 44px; }
+}

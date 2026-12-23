@@ -7,6 +7,7 @@ import { TOUCH } from '../device.ts';
 import { buses, busNow, busPlan, busDelays, homePlan, startBuses, BUSES_OFF } from './store.ts';
 import { departures } from '@elmhood/buses';
 import { isOpen, togglePanel, closePanel, gameKey } from '../hud/panels.ts';
+import { BoardHead } from '../trains/BoardHead.tsx';
 import '../trains/trains.css';
 import './buses.css';
 
@@ -39,10 +40,7 @@ export const BusBoard = component((ctx) => {
         const live = buses.source === 'live';
         return (
             <div class="trains buses panel" onClick={() => { if (TOUCH) closePanel('buses'); }}>
-                <div class="trains-head">
-                    <b>Bussar från {name}</b>
-                    <span class={live ? 'tag live' : 'tag sample'} title={buses.note}>{live ? 'LIVE · Trafiklab' : 'TIDTABELL'}</span>
-                </div>
+                <BoardHead panel="buses" title={`Bussar från ${name}`} live={live} tag={live ? 'LIVE · Trafiklab' : 'TIDTABELL'} note={buses.note} />
                 <table>
                     <thead><tr><th>Tid</th><th>Linje</th><th>Mot</th><th>Läge</th><th /></tr></thead>
                     <tbody>
@@ -62,7 +60,7 @@ export const BusBoard = component((ctx) => {
                         {!list.length && <tr><td colSpan={5} class="muted">Inga bussar de närmaste timmarna</td></tr>}
                     </tbody>
                 </table>
-                <div class="trains-foot muted">{creditOf(p.tt.op)} · {p.tt.feed} · {TOUCH ? 'tryck för att stänga' : 'B stänger'}</div>
+                <div class="trains-foot muted">{creditOf(p.tt.op)} · {p.tt.feed}{TOUCH ? '' : ' · B stänger'}</div>
             </div>
         );
     };

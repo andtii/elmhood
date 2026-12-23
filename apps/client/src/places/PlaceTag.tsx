@@ -16,6 +16,7 @@ import { tileData } from '../world/tileIndex.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { inHall } from '../hall/geom.ts';
 import { atTable } from '../games/boards.ts';
+import { advPromptShown } from '../adventure/store.ts';
 import { myGame } from '../games/state.ts';
 
 const EVERY = 0.2, UP = 3.2;             // seconds between looks; metres above the ground at the door
@@ -49,7 +50,7 @@ export const PlaceTag = component((ctx) => {
             const f = Math.hypot(fwd.x, fwd.z) || 1;
             const { x: mx, y: my, z: mz } = me.position;
             const inside = loadedHalls().some((h) => inHall(h, mx, my + 0.5, mz));
-            const p = view.photo || searchUi.isOpen() || atTable(myGame()) ? null
+            const p = view.photo || advPromptShown() || searchUi.isOpen() || atTable(myGame()) ? null
                 : lookedAt(places.list, mx, mz, cam.position.x, cam.position.z, fwd.x / f, fwd.z / f, inside ? (q) => inHouse(q, mx, mz, tileData.get(q.tile)?.buildings) : undefined);
             const y = p?.door ? heightAt(p.door.x + p.door.nx, p.door.z + p.door.nz) : null;
             if (!p || y === null) hide();
