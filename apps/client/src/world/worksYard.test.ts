@@ -32,6 +32,18 @@ describe('works', () => {
         expect(bad).toEqual([]);
         expect(n).toBeGreaterThan(40);
     });
+    it("have trailers with wheels, doors and lamps, within the place kept for them and cheap enough for a whole row", () => {
+        const m = new MeshBuilder(), solid = new MeshBuilder();
+        drawYards([{ kind: 'trailer', x: 0, z: 0, angle: 0, k: 0.9 } as never], m, solid, () => 0);
+        const v = m.trimesh().vertices;
+        let far = 0, wide = 0, low = 0;
+        for (let i = 0; i < v.length; i += 3) { far = Math.max(far, Math.abs(v[i])); wide = Math.max(wide, Math.abs(v[i + 2])); low = Math.min(low, v[i + 1]); }
+        expect(far).toBeLessThan(6.9);
+        expect(wide).toBeLessThan(1.3);
+        expect(low).toBeGreaterThan(-0.06);
+        expect(m.triangles).toBeLessThan(1300);
+        expect(solid.triangles).toBe(12);
+    });
     it('are none on a tile without such land', () => {
         const t = tile('-4_+2');
         expect(worksYards(t, () => false, siteOf(t))).toEqual([]);
