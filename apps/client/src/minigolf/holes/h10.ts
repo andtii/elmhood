@@ -13,6 +13,11 @@ const hole: Hole = {
     n: 10, name: 'Vindsnurran', theme: 'windmill', par: 2,
     tip: 'Sikta mellan vingarna eller hoppa när det blåser!',
     tee: [0, 0.55], cup: [0.36, 6.08],
+    opening: [
+        { eye: [1, 4.7, 4.4], at: [0.76, 5.36, 0.1], s: 1.4 },
+        { eye: [1.32, 1.4, 3.18], at: [0.41, 3.83, 0.56], s: 1.45 },
+        { eye: [0.2, -0.78, 2.45], at: [0, 3.26, 0.77], s: 1.25 },
+    ],
     winds: true, line: [[0, 0.55], [-0.69, 3.2], [-1.04, 4.55], [-1.16, 5.2], [0.36, 6.08]],
     decks: [{
         id: 'meadow', h: 0.2,
