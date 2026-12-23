@@ -76,20 +76,21 @@ export const leafTexture = (() => {
     return finish(c);
 })();
 
-/** Tileable leafy texture for clipped hedges (repeat-wrapped, world-scaled uvs). */
+/** Tileable leafy texture for clipped hedges and bushes (repeat-wrapped, world-scaled uvs: LEAVES metres of it): the dark
+ *  inside, and leaves of two or three centimetres over each other, those farther in darker, each lit from above. */
 export const hedgeTexture = (() => {
-    const S = 128;
+    const S = 256, N = 2600;
     const [c, g] = canvas(S, S);
     const r = rng(23);
-    g.fillStyle = 'hsl(85, 30%, 26%)'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 900; i++) {
-        const x = r() * S, y = r() * S, L = 3 + r() * 4, rot = r() * Math.PI * 2;
-        g.fillStyle = `hsl(${78 + r() * 18}, ${28 + r() * 20}%, ${24 + r() * 34}%)`;
+    g.fillStyle = 'hsl(88, 28%, 15%)'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < N; i++) {
+        const out = i / N, x = r() * S, y = r() * S, L = 3 + r() * 2.6, rot = r() * Math.PI * 2, light = 23 + 37 * out * (0.7 + r() * 0.6), hue = 76 + r() * 22, sat = 26 + r() * 18;
         for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-            if (x + ox < -10 || x + ox > S + 10 || y + oy < -10 || y + oy > S + 10) continue;
-            g.save(); g.translate(x + ox, y + oy); g.rotate(rot);
-            g.beginPath(); g.ellipse(0, 0, L, L * 0.55, 0, 0, Math.PI * 2); g.fill();
-            g.restore();
+            if (x + ox < -8 || x + ox > S + 8 || y + oy < -8 || y + oy > S + 8) continue;
+            for (const [dy, l] of [[0.9, light * 0.55], [0, light]] as const) {
+                g.fillStyle = `hsl(${hue}, ${sat}%, ${l}%)`;
+                g.beginPath(); g.ellipse(x + ox, y + oy + dy, L, L * 0.52, rot, 0, Math.PI * 2); g.fill();
+            }
         }
     }
     const t = finish(c);
