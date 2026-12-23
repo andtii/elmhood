@@ -1,5 +1,6 @@
 // What stands between a house and its street, as seen: a line in looks.ts says it (`garden`), and the gardens' plan
 // (apps/client/src/world/gardens/seen.ts) lays it out. Plain data.
+import type { TileLook } from './tile-looks.ts';
 
 export type Paving = 'asphalt' | 'gravel' | 'slabs' | 'blocks';
 
@@ -42,6 +43,14 @@ export type Boundary = { hedge: number } | Fence | { wall: number; colour?: stri
  *  0.15), its colour (grey), and where its steps are (left out: in the middle of the side to the street, when it is over 0.3 m high). */
 export type Deck = { along: readonly [from: number, to: number]; out: readonly [from: number, to: number]; h?: number; colour?: string; steps?: readonly [along: number, out: number] };
 
+/** A garage, a carport or a shed of the house's own that stands there in life but is on no map: from where to where along the house and out from its front wall, as
+ *  a deck's (below 0: farther back). `h`: how high its walls are over the ground before it (m), or a carport's roof. `faces`: which way its door or its open end looks, as the house's sides are
+ *  named (the front); its own openings' walls are named by that. Its roof is flat unless `roofShape` says; `ridge`: which way that runs, out to the street or
+ *  along the front (left out: along its longer side). The rest is said as of a garage the map has. */
+export type SeenBuilding = Pick<TileLook, 'wall' | 'walls' | 'boards' | 'roof' | 'roofShape' | 'roofHeight' | 'trim' | 'gable' | 'gableBoards' | 'garage' | 'garageDoors' | 'openings' | 'carportWalls' | 'solar'> & {
+  is: 'garage' | 'carport' | 'shed'; along: readonly [from: number, to: number]; out: readonly [from: number, to: number]; h?: number; faces?: 'front' | 'left' | 'right' | 'back'; ridge?: 'out' | 'along';
+};
+
 export type SeenGarden = {
   /** along the street from the left, as seen from it. The lengths are fitted to the plot */
   street?: readonly Stretch[];
@@ -55,4 +64,6 @@ export type SeenGarden = {
   plants?: readonly Plant[];
   /** wooden decks by the house. A screen whose both ends lie on one stands on it, and is as high as is said over the deck */
   decks?: readonly Deck[];
+  /** the house's own garages, carports and sheds that are on no map */
+  buildings?: readonly SeenBuilding[];
 };

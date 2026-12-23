@@ -6,7 +6,8 @@ import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf, type Line } from '../../../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../../../packages/protocol/src/villaFronts.ts';
-import { applyLooks, floorsUp, isVilla, openingsFit, outBuildings, refineBuildings, roomsFit, splitRows, trolleySheds, type Again, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
+import { applyLooks, floorsUp, gardenBuildings, isBeside, isVilla, openingsFit, outBuildings, refineBuildings, roomsFit, splitRows, trolleySheds, type Again, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
+import { outsideDist } from '../../../../packages/protocol/src/segment.ts';
 import type { fromMiddle } from './stream/towns.ts';
 import { lotWays, type LotStreets } from './lotWays.ts';
 import { DRIVE } from './ground/carriageway.ts';
@@ -35,8 +36,11 @@ export type Known = {
     fronts?: (strip: string, i: number, p: XZ) => boolean | undefined;
 };
 
-const homesOf = (t: GenTile, k: Known) => splitRows(floorsUp(applyLooks(t.buildings, k.looks, t.terrain[0]), t.terrain[0]!, k.hand), (b) => k.hand(b) || k.taken.has(b));
-const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(outBuildings(trolleySheds(homes, t.areas), t.areas, (id) => k.hand(id) || !!k.looks?.[id], k.village), k.hand, k.middle, k.again);
+/** So near a garage a tree's trunk doesn't stand (m). */
+const TRUNK = 0.8;
+
+const homesOf = (t: GenTile, k: Known) => { const all = gardenBuildings(t.buildings, k.looks, t.terrain[0]!); return splitRows(floorsUp(applyLooks(all.list, all.looks, t.terrain[0]), t.terrain[0]!, k.hand), (b) => k.hand(b) || k.taken.has(b)); };
+const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(outBuildings(trolleySheds(homes, t.areas), t.areas, (id) => k.hand(id) || !!k.looks?.[id] || isBeside(id), k.village), k.hand, k.middle, k.again);
 
 /** Is it a home with a garden before it, not paving? */
 export const hasFront = (b: GenBuilding, k: Pick<Known, 'hand' | 'taken'>) => isVilla(b) && !k.hand(b.id) && !k.taken.has(b.id);
@@ -53,6 +57,8 @@ export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
     const tile = { ...seen, roads: pathsOn(seen, DRIVE) };
     // a way in to the car parks the map has shut in (lotWays.ts), before the gardens and all else that keeps off asphalt
     const done: GenTile = { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: roomsFit(openingsFit(refined(tile.buildings, tile, k), t.terrain[0]), t.terrain[0], tile.roads) };
-    const all = lotWays(done, DRIVE, k.streets);
+    // (no tree stands in a garage the map lacks)
+    const more = done.buildings.filter((b) => isBeside(b.id)), trees = more.length ? done.trees.filter(([x, z]) => !more.some((b) => Math.abs(b.obb.cx - x) < 20 && Math.abs(b.obb.cz - z) < 20 && outsideDist(b.footprint, x, z) < TRUNK)) : done.trees;
+    const all = lotWays({ ...done, trees }, DRIVE, k.streets);
     return { ...all, areas: all.areas.map((a) => (a.kind === 'grass' && isMown(a.id) ? { ...a, mown: true as const } : a)) };
 }

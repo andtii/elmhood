@@ -20,6 +20,9 @@ import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import { buildRideNet } from './ridenet.ts';
 import { isHouse } from '../../packages/town-kit/src/house-look.ts';
+import { gardenBuildings } from '../../packages/town-kit/src/garden-buildings.ts';
+import type { GenBuilding, GenTile } from '../../packages/town-kit/src/types.ts';
+import { seenOf } from './loadedTiles.ts';
 import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
@@ -533,6 +536,8 @@ export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile
         if (!existsSync(f)) continue;
         const streets = join(root, 'town/tiles', id, 'streets.gen.json');
         const t = { ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? (({ signs, things }) => ({ signs, things }))(JSON.parse(readFileSync(streets, 'utf8'))) : {}) } as NetTile;
+        // (with the garages the map lacks: nobody walks through one)
+        t.buildings = gardenBuildings(t.buildings as unknown as GenBuilding[], seenOf(root, t as unknown as GenTile).looks, (t as unknown as GenTile).terrain[0]!).list as unknown as NetTile['buildings'];
         // with the benches it puts up itself, as the client has them
         tiles.push(withBenches(pavementsOf(key, t, DRIVE), tileBenches(root, id)));
     }
