@@ -12,7 +12,7 @@ import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { propMaterial } from '../world/nature/materials.ts';
 import { goingOf, goings, toySeats } from './toyRide.ts';
-import { BEND, TOYS, toyOf, type Toy } from './toys.ts';
+import { BEND, played, TOYS, toyOf, type Toy } from './toys.ts';
 
 /** Drawn this near (m), and offered; looked for this often (s). */
 const FAR = 110, REACH = 8, LOOK = 0.4;
@@ -61,6 +61,7 @@ export const Toys = component((ctx) => {
         on.clear();
         sits(sitting.seat?.key);
         for (const o of remotes.values()) if (o.kind === 'player') sits(o.samples[o.samples.length - 1]?.e.seat);
+        for (const key of played) sits(key);
         const now = serverNow();
         for (const { t, y, i } of near) {
             if (t.kind === 'slide') continue;

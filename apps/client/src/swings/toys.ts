@@ -25,6 +25,9 @@ export const TOYS: readonly Toy[] = allPlay.flatMap(([k, x, z, angle]): Toy[] =>
 const byKey = new Map(TOYS.flatMap((t) => t.seats.map((s) => [s.key, { toy: t, seat: s }] as const)));
 export const toyOf = (key: string | undefined) => (key ? byKey.get(key) : undefined);
 
+/** The seats the children who play there are on now (playing/Children.tsx). */
+export const played = new Set<string>();
+
 /** How long a time to and fro takes (s), and how far it goes (radians): a seesaw's with one on it and with two, a horse's. */
 const TIMES = { seesaw: 3, horse: 1.1, slide: 1 } as const, FAR = { seesaw: [0, 0.1, 0.24], horse: [0, 0.17, 0.17], slide: [0, 0, 0] } as const;
 
