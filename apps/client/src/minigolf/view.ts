@@ -351,7 +351,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 camera.aspect = aspect;
                 camera.updateProjectionMatrix();
             }
-            const cut = dressed?.cut() ?? null, survey = mini.survey && !cut?.snap;
+            const cut = dressed?.cut(aspect < 0.6) ?? null, survey = mini.survey && !cut?.snap;
             fog.density = survey ? 0.009 : 0.039;
             const rate = fresh || reduced.matches ? 1 : 1 - Math.exp(-dt * 12);
             const near = 1 - smoothstep(Math.hypot(x - h.cup[0], y - h.cup[1], h.decks ? 2 * (z - lieHeight(h, h.cup[0], h.cup[1], made(h).cup.i)) : 0), 0.22, 2.4);
@@ -374,7 +374,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 eye.set(...moment.eye);
                 if (moment.at) pivot.set(...moment.at); else if (moment.along) pivot.set(x, z, -y); else pivot.set(followX, followZ, -followY);
                 // a narrow screen stands farther off
-                eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
+                if (!moment.tall) eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
                 ease = moment.snap ? 1 : 1 - Math.exp(-dt * (moment.along ? 16 : 7));
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
