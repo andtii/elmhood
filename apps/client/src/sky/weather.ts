@@ -178,6 +178,7 @@ export function weatherOverride(name: string | null): Partial<Weather> | null {
         // a clear, cold morning: frost on the grass and ice on the streets
         case 'frost': return { ...dry, cloudCover: 0.1, ice: 0.8, airTemperature: -6, wind: 1 };
         case 'clear': return { ...dry, cloudCover: 0.05, wind: 2 };
+        case 'fair': return { ...dry, cloudCover: 0.35, wind: 4 };
         case 'cloudy': return { ...dry, cloudCover: 1, wind: 5 };
         case 'rain': return { ...dry, cloudCover: 1, rain: 0.7, wetness: 1, wind: 7, fog: 0.15 };
         case 'snow': return { ...dry, cloudCover: 1, snowfall: 0.7, snowCover: 1, airTemperature: -3, wind: 3, fog: 0.2 };

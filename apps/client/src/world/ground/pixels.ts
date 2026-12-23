@@ -4,10 +4,11 @@
 //   R asphalt (aggregate + fine noise), G concrete slabs 0.4 m with joints,
 //   B gravel (pebbles), A grass (blades + clumps).
 // macro (256², tileable smooth noise): R fbm tone, G blobs (patching), B second fbm.
+// clouds (256², for the sky's dome, sky/dome.ts): R where a cloud is, in heaps, G smooth noise, B the curls at its edge.
 
 export const DETAIL_PERIOD = 4; // metres covered by one repeat of the detail texture
 export const SLAB = 0.4;        // concrete slab size in metres (10 per period)
-export const DETAIL_SIZE = 1024, MACRO_SIZE = 256;
+export const DETAIL_SIZE = 1024, MACRO_SIZE = 256, CLOUD_SIZE = 256;
 
 function rng(seed: number) {
     let s = seed >>> 0;
@@ -102,6 +103,38 @@ export function macroPixels(): Uint8Array<ArrayBuffer> {
         data[i + 1] = Math.round(fbm(u, v, 6, 3, 23) * 255);
         data[i + 2] = Math.round(fbm(u, v, 5, 4, 29) * 255);
         data[i + 3] = 255;
+    }
+    return data;
+}
+
+/** Heaps: how near the nearest of scattered points is, in `oct` sizes; round, with sharp folds between. Tileable, 0..1. */
+function heaps(S: number, cells: number, oct: number, seed: number): Float32Array {
+    const out = new Float32Array(S * S);
+    let amp = 0.5, tot = 0;
+    for (let o = 0; o < oct; o++, amp *= 0.5) {
+        const n = cells << o, r = rng(seed + n), px = Float32Array.from({ length: n * n * 2 }, r);
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+            const fx = x / S * n, fy = y / S * n, i = Math.floor(fx), j = Math.floor(fy);
+            let best = 1;
+            for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+                const c = (((j + b + n) % n) * n + ((i + a + n) % n)) * 2, dx = i + a + px[c]! - fx, dy = j + b + px[c + 1]! - fy;
+                best = Math.min(best, dx * dx + dy * dy);
+            }
+            out[y * S + x] = out[y * S + x]! + amp * (1 - Math.sqrt(best));
+        }
+        tot += amp;
+    }
+    return out.map((v) => v / tot);
+}
+export function cloudPixels(): Uint8Array<ArrayBuffer> {
+    const S = CLOUD_SIZE, data = new Uint8Array(S * S * 4), heap = heaps(S, 9, 3, 5), curls = heaps(S, 6, 4, 23);
+    const at = (v: number) => Math.round(255 * Math.max(0, Math.min(1, 0.5 + (v - 0.5) * 1.7)));
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const i = y * S + x, u = x / S, v = y / S;
+        data[i * 4] = at(fbm(u, v, 6, 4, 7) * 0.62 + (heap[i]! - 0.05) * 0.42);
+        data[i * 4 + 1] = at(fbm(u, v, 6, 4, 91));
+        data[i * 4 + 2] = at(curls[i]! - 0.08);
+        data[i * 4 + 3] = 255;
     }
     return data;
 }
