@@ -1,5 +1,6 @@
-// Procedural motion for a Kuller figure (no skeletal clips): a light bouncy walk with swinging
-// hands, a forward lean when running, idle breathing and blinking, waving, blowing into the
+// Procedural motion for a Kuller figure (no skeletal clips): a walk and a run on feet that stay where
+// they are put (stride.ts), the weight over the one that is down, leaning into a start, a stop and a
+// bend; standing still it breathes, blinks, shifts its weight and looks round; waving, blowing into the
 // hands when cold, sitting, flying, the emotes (dancing, farting, drinking a beer), jogging and
 // skiing on a lit track (elljus/), skating on a rink (skating/), sitting on a pulka (sledding/),
 // bouncing on a trampoline with its somersaults and spins (trampoline/), swimming (swim/), and
@@ -10,10 +11,12 @@ import { Turning, isBounce } from '../trampoline/tricks.ts';
 import { isSwim } from '../swim/rules.ts';
 import { isWaterski, SKI_WAIT } from '../waterski/anim.ts';
 import { FB, type FigureDims } from './figure.ts';
+import { downAt, legAt, standing, strideAt, type Leg } from './stride.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
-/** Animation states: the movement ones come from the speed; the rest are gestures. */
-export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled' | 'selfie';
+/** Animation states: the movement ones come from the speed; the rest are gestures. 'still': stands for
+ *  something else to pose it (a bicycle, a board, a guitar), so it neither shifts its weight nor looks round. */
+export type FigureAnim = 'idle' | 'still' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled' | 'selfie';
 
 /** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
 export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
@@ -57,6 +60,14 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let hW = 0;                                   // a selfie: the right hand holds the phone out in front, a bit to the side
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
+    const leg3: Leg = { turn: 0, up: 0, back: 0 };
+    let faced = NaN, bank = 0, push = 0;          // which way it stood last; leaning into a bend; into a start or a stop
+    let still = 0;                                // 0..1: stands with nothing else to do
+    let weight = 0, onto = 0, shiftIn = 2 + seed * 5;     // on which foot (−1 left .. 1 right), towards which, seconds until the next
+    let look = 0, gaze = 0, lookTo = 0, lookIn = 1 + seed * 6;   // how far the body and the eyes are turned (rad), where to, seconds until the next
+    let dice = Math.floor(seed * 9973) + 1;
+    /** 0..1, its own row of them */
+    const chance = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
     let expr: Expression = 'glad';
     const ex = { smile: 1, oh: 0, flat: 0, lids: 0, brow: 0, browTilt: 0, eyes: 1, bounce: 1, shiver: 0 };
     const v3 = new Vector3();
@@ -81,7 +92,12 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         }
         offset += wrapAngle(want - offset) * clamp01(dt * 8);
         turn.rotation.y = offset;
+        // (how far it is behind the speed it is getting to: off with a lean, and back against a stop)
+        push = approach(push, Math.max(-1.6, Math.min(2.4, (sign * rawSpeed - speed) * (rawSpeed < 9 ? 1 : 0))), 9, dt);
         speed = approach(speed, sign * rawSpeed, 8, dt);
+        const facing = turn.parent?.rotation.y ?? 0, bend = dt > 0 && !Number.isNaN(faced) ? wrapAngle(facing - faced) / dt : 0;
+        faced = facing;
+        bank = approach(bank, Math.abs(bend) < 12 ? Math.max(-0.16, Math.min(0.16, bend * speed * 0.022)) : 0, 6, dt);
 
         wW = approach(wW, anim === 'wave' ? 1 : 0, 7, dt);
         iW = approach(iW, anim === 'iron' || anim === 'give' ? 1 : 0, 6, dt);
@@ -132,52 +148,78 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         // jogging looks like running at any pace; skis take long gliding strides
         // (skates glide: no running lean however fast)
         const run = Math.max(smooth(3.4, 5.5, v) * (1 - tW), 0.7 * jW * smooth(0.5, 1.5, v));
-        const stride = lerp(lerp(0.8 + 0.12 * v, 2.6 + 0.15 * v, kW), 3.4 + 0.2 * v, tW);  // body units per two steps
+        const pace = strideAt(v), glide = Math.max(kW, tW);
+        const stride = lerp(lerp(pace, 2.6 + 0.15 * v, kW), 3.4 + 0.2 * v, tW);  // body units per two steps
         // out of breath: builds up while jogging or skiing and dies away slowly after
         puff = approach(puff, (jW + kW) > 0.5 ? Math.max(0.55, smooth(1, 4, v)) : 0.5 * tW * smooth(4, 8, v), (jW + kW) > 0.5 ? 0.4 : 0.15, dt);
         const pant = puff * (0.5 + 0.5 * Math.sin(t * TAU * (1.4 + 0.5 * puff)));
         if (v > 1e-3 && !flying) u = (u + (Math.sign(speed) * v * dt) / stride + 1) % 1;
         const s = Math.sin(TAU * u), c = Math.cos(TAU * u);
+        // each foot's own way through the stride: put down before the body, lifted behind it (the right one's at u = 0.25)
+        const down = downAt(pace), step = u - 0.25, feet = mov * (1 - glide), midst = TAU * (step - down / 2);
+
+        // --- standing with nothing to do: the weight goes from foot to foot, and now and then something is looked at, the eyes first
+        still = approach(still, anim === 'idle' && rawSpeed < 0.1 ? 1 : 0, still > 0 && anim !== 'idle' ? 9 : 4, dt);
+        if ((shiftIn -= dt) <= 0) { onto = onto ? (chance() < 0.7 ? -onto : 0) : chance() < 0.5 ? 1 : -1; shiftIn = 3.5 + 6 * chance(); }
+        if ((lookIn -= dt) <= 0) {
+            lookTo = lookTo && chance() < 0.55 ? 0 : (chance() - 0.5) * 1.3;
+            lookIn = lookTo ? 1.2 + 2.5 * chance() : 2.5 + 6 * chance();
+            if (chance() < 0.5) blinkIn = Math.min(blinkIn, 0.05);
+        }
+        weight = approach(weight, onto * still, 2.6, dt);
+        look = approach(look, lookTo * still, 3.2, dt);
+        gaze = approach(gaze, (lookTo - look) * still, 14, dt);
 
         // --- body: breathing when still, a bounce per step when moving, lean when running
         const breath = Math.sin(t * 1.9 + seed * 5);
-        const bounce = (0.028 + 0.03 * run) * k * Math.abs(s) * mov * ex.bounce * (1 - 0.8 * Math.max(kW, tW));
+        // walking the body is highest over the foot that is down, running lowest, and up between the steps
+        const bounce = ((0.028 + 0.03 * run) * Math.abs(s) * 0.2 * glide + (lerp(0.02, -0.042, run) * Math.cos(2 * midst) + 0.004 + 0.02 * run) * (1 - glide)) * k * mov * ex.bounce;
+        const over1 = Math.cos(midst) * feet * (1 - 0.6 * run);   // 1: over the right foot, -1: over the left
         const shiver = ex.shiver * 0.006 * k * Math.sin(t * 38) * (1 - mov);
         const body = bones[FB.body];
         const hop = dW * 0.045 * k * Math.abs(Math.sin(beat));
-        body.position.set(restBody.x + shiver + dW * 0.03 * k * Math.sin(beat / 2), restBody.y + bounce + hop + 0.004 * k * breath * (1 - mov) - squeeze * 0.03 * k, restBody.z);
+        body.position.set(restBody.x + shiver + dW * 0.03 * k * Math.sin(beat / 2) + (0.02 * over1 + 0.034 * weight) * k, restBody.y + bounce + hop + 0.004 * k * breath * (1 - mov) - squeeze * 0.03 * k - 0.006 * k * Math.abs(weight), restBody.z);
         // (on wings the whole figure lies flat: glide/gear.ts turns it, so the body stays straight)
-        const lean = -(0.05 + 0.24 * run * (1 - kW)) * mov - 0.3 * kW * (0.4 + 0.6 * mov) - 0.34 * tW * (0.3 + 0.7 * mov) - 0.5 * (fW - gW) - 0.32 * squeeze - 0.12 * fan + 0.14 * sip + 0.08 * cW + 0.2 * rW * (1 - tuck);
+        const lean = -(0.05 + 0.24 * run * (1 - kW)) * mov - 0.3 * kW * (0.4 + 0.6 * mov) - 0.34 * tW * (0.3 + 0.7 * mov) - 0.5 * (fW - gW) - 0.32 * squeeze - 0.12 * fan + 0.14 * sip + 0.08 * cW + 0.2 * rW * (1 - tuck)
+            - 0.085 * push * (1 - glide) * (1 - sW) * (1 - wet) * (1 - rW) * (1 - fW) * (1 - aW);
         body.rotation.set(
             lean - 0.04 * wW + 0.06 * bW,
-            0.05 * Math.sin(t * 0.31 + seed * 4) * (1 - mov) + 0.08 * c * mov * (1 - run) + dW * 0.3 * Math.sin(beat / 2),
-            0.04 * c * mov * (1 - run * 0.5) + dW * 0.14 * Math.sin(beat / 2 + 0.6),
+            look - 0.07 * Math.cos(TAU * step) * feet * (1 - 0.4 * run) + 0.08 * c * mov * glide + dW * 0.3 * Math.sin(beat / 2),
+            0.04 * c * mov * glide - 0.03 * over1 + 0.05 * weight + bank * mov + dW * 0.14 * Math.sin(beat / 2 + 0.6),
         );
-        const squash = 1 + 0.012 * breath * (1 - mov) + 0.014 * pant - 0.025 * Math.abs(c) * mov * ex.bounce;
+        const squash = 1 + 0.012 * breath * (1 - mov) + 0.014 * pant - 0.02 * Math.abs(c) * mov * ex.bounce * lerp(1, 0.4, run);
         body.scale.set(2 - squash, squash, 2 - squash);
 
-        // --- legs: short swings, the swinging foot lifts a little
+        // --- legs: a planted foot and one on its way (stride.ts); gliding, short swings
         for (let i = 0; i < 2; i++) {
             const sg = i === 0 ? 1 : -1, leg = bones[i === 0 ? FB.legR : FB.legL];
-            // on skis the feet slide to and fro without lifting, the legs only a little bent
+            // on skis the feet slide to and fro without lifting, under the body
             // on skates each leg pushes out to its side in turn, the knees bent
-            const swing = lerp(lerp((0.5 + 0.35 * run) * mov * sg * s, 0.18 * mov * sg * s - 0.08, kW), 0.12 * mov * sg * s - 0.12, tW);
-            const push = tW * mov * Math.max(0, sg * s);
-            const lift = (1 - Math.max(kW, tW)) * Math.max(0, sg * c) * (0.025 + 0.04 * run) * k * mov + dW * 0.05 * k * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
-            leg.position.set(restLeg[i].x, restLeg[i].y + lift + bounce * 0.5, restLeg[i].z - kW * 0.3 * k * mov * sg * s);
+            // (standing, the foot without the weight rests on its toes, a little back)
+            const free = still * Math.max(0, -sg * weight);
+            legAt(step + i * 0.5, pace, down, 0.045 + 0.05 * run, 0.75 * run, feet, leg3);
+            const skis = (0.42 * mov * sg * s - 0.05) * kW * (1 - tW);
+            const swing = leg3.turn - 0.16 * free + skis + (0.12 * mov * sg * s - 0.12) * tW;
+            const out = tW * mov * Math.max(0, sg * s);
+            const lift = (leg3.up + standing(skis)) * k + 0.004 * k * free + dW * 0.05 * k * Math.max(0, Math.sin(beat / 2 + i * Math.PI));
+            leg.position.set(restLeg[i].x + 0.012 * k * sg * free, restLeg[i].y + lift + bounce * 0.5 * glide, restLeg[i].z + leg3.back * k - kW * 0.12 * k * mov * sg * s);
             // sitting: legs point forwards; flying: trail behind and kick slowly
             leg.rotation.x = lerp(lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW), 0.35 + 0.12 * Math.sin(t * 1.4 + i * 2), cW)
                 + zW * 0.32 * Math.sin(t * 9 + i * Math.PI) + oW * 0.45 * Math.sin(t * 3.2 + i * Math.PI)
                 + gW * 0.35 + aW * (0.12 + 0.25 * (1 - rising)) * (1 - tuck) + 1.5 * tuck + (0.32 + 0.75 * qW) * rW * (1 - tuck)
                 + dW * 0.3 * Math.sin(beat / 2 + i * Math.PI);
-            leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI)) + sg * 0.32 * push;
+            leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI)) + sg * 0.32 * out;
         }
 
         // --- hands: float beside the body, swing opposite the legs, gestures on top
         for (let i = 0; i < 2; i++) {
             const sg = i === 0 ? 1 : -1, h = bones[i === 0 ? FB.handR : FB.handL], r = restHand[i];
-            const sw = (0.09 + 0.08 * run) * k * mov;
-            v3.set(r.x + 0.01 * k * Math.sin(t * 1.3 + i), r.y + 0.01 * k * breath * (1 - mov) + bounce * 0.7 + 0.08 * k * run * mov, r.z + sw * sg * s);
+            const sw = (lerp(0.12, 0.09, glide) + 0.07 * run) * k * mov;
+            // (a little after the legs, and up at both ends of the swing)
+            const far = sg * lerp(Math.cos(TAU * (step - 0.03)), s, glide);
+            v3.set(r.x + 0.01 * k * Math.sin(t * 1.3 + i) + (0.02 * over1 + 0.03 * weight) * k, r.y + 0.01 * k * breath * (1 - mov) + bounce * 0.7 + 0.08 * k * run * mov + 0.035 * k * far * far * feet * (far > 0 ? 0.6 : 1), r.z + sw * far);
+            // they go round with the body when it looks round
+            if (look) { const cl = Math.cos(look * 0.85), sl = Math.sin(look * 0.85), x = v3.x; v3.x = x * cl + v3.z * sl; v3.z = v3.z * cl - x * sl; }
             // run: hands pumped higher and closer
             v3.x -= sg * 0.03 * k * run * mov;
             // skiing: the hands reach forward to plant the poles and push back past the hip
@@ -237,6 +279,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         blink = Math.max(0, blink - dt);
         const closed = blink > 0 ? Math.sin((blink / 0.14) * Math.PI) : 0;
         bones[FB.eyes].scale.set(ex.eyes, ex.eyes * (1 - 0.9 * closed), ex.eyes);
+        bones[FB.eyes].rotation.y = Math.max(-0.085, Math.min(0.085, gaze * 0.3));
         // eyes shut tight while squeezing, and while the beer goes down
         bones[FB.lids].scale.setScalar(Math.max(ex.lids, squeeze, sip > 0.9 ? 1 : 0));
         // waving, dancing and beer look glad; just after the fart: oh!
