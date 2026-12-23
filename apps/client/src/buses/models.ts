@@ -6,7 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { beamGeometry } from '../sky/headlights.ts';
-import { WELL, WIPERS, WIPER_LONG } from './seats.ts';
+import { WELL, WIPERS, WIPER_LONG, leavesOf } from './seats.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
 export type BusModel = {
@@ -43,6 +43,8 @@ const HEADLAMP = surface('#e8ecec', 0.15, 0.2, HEAD);
 const TAILLAMP = surface('#7d1512', 0.2, 0, TAIL);
 const AMBER = [surface('#d07a26', 0.2, 0, LEFT_LAMP), surface('#d07a26', 0.2, 0, RIGHT_LAMP)] as const;
 const FRAME = surface('#1d2022', 0.5);
+/** The window on the entrance's far side, as it is drawn in a bus without a real inside. */
+const BEYOND = surface('#171f24', 0.3, 0, INSIDE);
 const WALL = surface('#5f656a', 0.8, 0, INSIDE), LINO = surface('#4a4d50', 0.8, 0, INSIDE);
 const RAIL = surface('#e2b21c', 0.5), EDGE = surface('#e2b21c', 0.8);
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE);
@@ -171,19 +173,22 @@ function build(s: Spec): BusModel {
         b.quad([x, sill, z0], [inner, sill, z0], [inner, lintel, z0], [x, lintel, z0], WALL, [0, 0, 1]);
         b.quad([x, sill, z1], [inner, sill, z1], [inner, lintel, z1], [x, lintel, z1], WALL, [0, 0, -1]);
         b.quad([inner, sill, z0], [inner, sill, z1], [inner, lintel, z1], [inner, lintel, z0], WALL, [1, 0, 0]);
-        b.quad([inner + 0.01, s.winLo, z0], [inner + 0.01, s.winLo, z1], [inner + 0.01, s.winHi - 0.1, z1], [inner + 0.01, s.winHi - 0.1, z0], WINDSCREEN, [1, 0, 0]);
+        b.quad([inner + 0.01, s.winLo, z0], [inner + 0.01, s.winLo, z1], [inner + 0.01, s.winHi - 0.1, z1], [inner + 0.01, s.winHi - 0.1, z0], BEYOND, [1, 0, 0]);
         // a pole to hold on to
         for (const [px, pz] of [[x - 0.25, z0 + 0.07], [x - 0.25, z1 - 0.07], [0.15, zm]] as const)
             for (const [dx, dz] of [[0.017, 0], [-0.017, 0], [0, 0.017], [0, -0.017]] as const)
                 b.quad([px + dx - dz, sill, pz + dz + dx], [px + dx + dz, sill, pz + dz - dx], [px + dx + dz, lintel, pz + dz - dx], [px + dx - dz, lintel, pz + dz + dx], RAIL, [dx, 0, dz]);
-        for (const [a, e, way] of [[z0, zm, -1], [zm, z1, 1]] as const) b.slides(way * (e - a) * 0.96, () => {
-            const o = hx + 0.004, y0 = s.floor + 0.05, y1 = lintel, p = a + 0.06, q = e - 0.06;
-            b.quad([o, y0, a + 0.008], [o, y0, e - 0.008], [o - 0.02, y1, e - 0.008], [o - 0.02, y1, a + 0.008], FRAME, [1, 0, 0]);
-            b.quad([o + 0.006, y0 + 0.16, p], [o + 0.006, y0 + 0.16, q], [o - 0.012, y1 - 0.08, q], [o - 0.012, y1 - 0.08, p], WINDSCREEN, [1, 0, 0]);
-            // (its back, seen when it is open)
-            b.quad([o - 0.02, y0, a + 0.008], [o - 0.02, y0, e - 0.008], [o - 0.04, y1, e - 0.008], [o - 0.04, y1, a + 0.008], FRAME, [-1, 0, 0]);
-            for (const g of [a + 0.008, e - 0.008]) b.quad([o, y0, g], [o - 0.02, y0, g], [o - 0.04, y1, g], [o - 0.02, y1, g], FRAME, [0, 0, g === e - 0.008 ? 1 : -1]);
-        });
+        for (const { far, a, e, y0, y1, pane: [p, q, lo, hi] } of leavesOf(s, z0, z1)) {
+            // (it leans in a little towards its top)
+            const at = (back: number, y: number, z: number): V3 => [hx + 0.004 - back - (0.02 * (y - y0)) / (y1 - y0), y, z];
+            const sheet = (back: number, l0: number, l1: number, h0: number, h1: number, c: Surface, out: number) => b.quad(at(back, h0, l0), at(back, h0, l1), at(back, h1, l1), at(back, h1, l0), c, [out, 0, 0]);
+            b.slides(far, () => {
+                // a frame round its glass, in front and at the back
+                for (const [back, out] of [[0, 1], [0.02, -1]] as const) for (const [l0, l1, h0, h1] of [[a, e, y0, lo], [a, e, hi, y1], [a, p, lo, hi], [q, e, lo, hi]] as const) sheet(back, l0, l1, h0, h1, FRAME, out);
+                for (const g of [a, e]) b.quad(at(0, y0, g), at(0.02, y0, g), at(0.02, y1, g), at(0, y1, g), FRAME, [0, 0, g === e ? 1 : -1]);
+            });
+            b.slides(far, () => sheet(0.004, p, q, lo, hi, WINDSCREEN, 1), true);
+        }
     }
 
     // lamps in front: a pair a side, round the corners; the indicators; at the back, on the sides of the window

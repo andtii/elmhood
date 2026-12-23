@@ -262,6 +262,7 @@ export const Buses = component((ctx) => {
             }
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
+            if (v.inside) v.inside.open = v.open;
             v.night(light.night > 0.05);
             if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside, v.dist, dt);
             fleet.under(v.group.matrix, busModels()[kind], v.dist);

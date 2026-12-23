@@ -1,0 +1,11 @@
+{
+  "title": "Se in genom bussens dörrar",
+  "text": "Bussarnas dörrar är av glas nu. Du ser vem som sitter där inne innan du kliver på, och inifrån ser du ut hela vägen till din hållplats.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 44,
+    "z": 22,
+    "yaw": 0
+  },
+  "kind": "vehicle"
+}
