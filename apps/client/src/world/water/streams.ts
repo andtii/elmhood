@@ -23,7 +23,6 @@ export function levelBrookNormals(geometry: BufferGeometry, brook: Streams) {
 type Road = { pts: XZ[]; w: number };
 export type Brook = { water: Streams; cuts: XZ[][]; banks: { bed: XZ[]; start: number; end: number }[];
     details: Geo; culverts: number };
-const gravel = hex('#45362b');
 const rim = hex('#a29a85'), pipe = hex('#746e60'), dark = hex('#1d1b14');
 
 /** Reach towards the road only where the last mapped stretch points into it. */
@@ -103,7 +102,7 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
     if (!lines.length) return;
     const banks: Brook['banks'] = [], cuts: XZ[][] = [], details = new Geo();
     const owns = (x: number, z: number) => x >= x0 && x < x0 + size && z >= z0 && z < z0 + size;
-    let culverts = 0, tufts = 0;
+    let culverts = 0, tufts = 0, stones = 0;
     // Signed curvature, measured from the incoming to the outgoing tangent.
     const turn = (p: XZ, q: XZ, r: XZ) => ((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0])) / (px * px);
     for (const [from, to] of lines) {
@@ -121,7 +120,7 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
         const first = prev ? turn(prev, from, to) : 0, last = next ? turn(from, to, next) : 0;
         // Ground triangles already subdivide each reach. Spend another section
         // only on a tight bend or an unusually long approach to a pipe.
-        const count = Math.max(Math.abs(first) + Math.abs(last) > 1 ? 2 : 1, Math.ceil(length / 7.6));
+        const count = Math.max(Math.abs(first) + Math.abs(last) > 1 ? 2 : 1, Math.ceil(length / 11.5));
         const rows = Array.from({ length: count + 1 }, (_, i) => {
             const u = i / count, x = a[0] + u * (b[0] - a[0]), z = a[1] + u * (b[1] - a[1]);
             const nx = left![0]!.x + u * (left![1]!.x - left![0]!.x) - x;
@@ -144,26 +143,23 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             if (!end && (mouth || i < count)) {
                 for (const side of [-1, 1]) {
                     const patch = detail(), spread = width(side);
-                    const n = mouth ? 4 : patch < .31 ? 0 : patch < .56 ? 1 : 3 + Math.floor(3 * detail());
+                    const n = mouth ? 3 : patch < .38 ? 0 : patch < .66 ? 1 : 2 + Math.floor(2 * detail());
                     for (let j = 0; j < n; j++) {
                         const off = mouth ? .48 + detail() * .28 : spread * (.24 + .42 * detail());
                         const [cx, cz] = at(side * (half + off));
                         const along = mouth ? (.22 + .7 * detail()) * (i ? -1 : 1) : 1.65 * (detail() - .5);
                         const gx = cx + along * nz, gz = cz - along * nx;
-                        if (owns(gx, gz) && tufts < 200) {
+                        if (owns(gx, gz) && tufts < 140) {
                             under.push({ kind: 'sedge',
                                 x: gx, z: gz, yaw: detail() * 6.28, s: .72 + .28 * detail() });
                             tufts++;
                         }
                     }
-                    if (!mouth && patch < .18) {
-                        const stones = 2 + Math.floor(detail() * 2);
-                        for (let j = 0; j < stones; j++) {
-                            const [cx, cz] = at(side * (half + .32 * detail() - .17));
-                            const along = .42 * (j - 1) + detail() * .18, sx = cx + along * nz, sz = cz - along * nx;
-                            if (!owns(sx, sz)) continue;
-                            const r = .1 + .21 * detail(), y = sampleGrid(g, sx, sz) - depth;
-                            details.blob([sx, y - .045, sz], [r, r * .8, r * .87], r > .29 ? 0 : -1, .35, detail, (ny) => ny > .45 ? pipe : gravel);
+                    if (!mouth && patch < .18 && stones < 60) {
+                        const [sx, sz] = at(side * (half + .32 * detail() - .17));
+                        if (owns(sx, sz)) {
+                            under.push({ kind: 'pebble', x: sx, z: sz, yaw: detail() * 6.28, s: .18 + .14 * detail() });
+                            stones++;
                         }
                     }
                 }
