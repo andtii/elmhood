@@ -9,7 +9,7 @@ import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { mergedTriangles } from './merge.ts';
 import { kindFields } from './kinds.ts';
-import { SurfaceBuilder, tint, type Tint } from './builder.ts';
+import { mixed, SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles, side, type Poly } from './cut.ts';
 import { wheelTracks } from './wheelTracks.ts';
@@ -18,6 +18,7 @@ import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
+import { layMends } from './mends.ts';
 import { lowAt, lowKerbs, nearLow } from './driveKerbs.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
@@ -54,7 +55,6 @@ const C = {
     paintWorn: tint('#d8d7cf'),
 };
 
-const mixed = (a: Tint, b: Tint, k: number): Tint => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
 
 /** What a pavement is of. */
 type Look = { c: Tint; type: number; rough: number };
@@ -246,8 +246,17 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     // --- markings
     markings(t, drive, fc, compat, marks, g, zebras);
     if (streets) paintStreets(t, streets, marks, fc);
-    layIron(t, drive.filter((d) => d.kerb && d.cls === 0 && d.r.kind !== 'service' && !d.r.bridge && !d.r.tunnel).map((d) => ({ pts: d.r.pts, width: d.r.width, edge: d.r.edge })), marks, fc,
-        (p) => !dips.some((d) => Math.hypot(p[0] - d.q[0], p[1] - d.q[1]) < d.w / 2 + 2.5));
+    const laid = drive.filter((d) => d.kerb && d.cls === 0 && d.r.kind !== 'service' && !d.r.bridge && !d.r.tunnel).map((d) => ({
+        pts: d.r.pts, width: d.r.width, edge: d.r.edge, asphalt: isMain(d.r.kind) ? C.main : C.asphalt, lined: isMain(d.r.kind) || d.r.kind === 'unclassified' || d.r.width >= 7,
+    }));
+    const offZebra = (p: XZ) => !dips.some((d) => Math.hypot(p[0] - d.q[0], p[1] - d.q[1]) < d.w / 2 + 2.5);
+    const iron = layIron(t, laid, marks, fc, offZebra);
+    // (nor where something is painted, where two streets meet, nor over the tile's edge)
+    const painted = (streets?.paint ?? []).flatMap((p) => (p.k === 'line' ? p.pts : [p.p]));
+    const reach = drive.map((d) => { const m = d.r.width / 2, xs = d.r.pts.map((p) => p[0]), zs = d.r.pts.map((p) => p[1]); return [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m]; });
+    layMends(g, laid, iron.filter((i) => i.k === 'cover'), marks, (x, z) => fc.at(x, z), (p) => fc.at(p[0], p[1]) < -0.08 && offZebra(p) && !painted.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)
+        && Math.min(p[0] - t.bounds.minX, t.bounds.maxX - p[0], p[1] - t.bounds.minZ, t.bounds.maxZ - p[1]) > 0.1
+        && drive.filter((d, i) => { const [x0, z0, x1, z1] = reach[i]!; return p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1 && lineDist(d.r.pts, p[0], p[1]) < d.r.width / 2; }).length < 2);
 
     // the paths under each other, under the streets and under a zebra's ends
     const paths = new Layers(), streetsTop = new Layers(), own = new SurfaceBuilder();

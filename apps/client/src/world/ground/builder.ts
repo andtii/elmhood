@@ -7,6 +7,7 @@ import type { Trimesh } from '../packed.ts';
 
 export type Tint = { r: number; g: number; b: number };
 export const tint = (hex: string): Tint => { const c = new Color(hex); return { r: c.r, g: c.g, b: c.b }; };
+export const mixed = (a: Tint, b: Tint, k: number): Tint => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
 
 export class SurfaceBuilder {
     pos: number[] = [];

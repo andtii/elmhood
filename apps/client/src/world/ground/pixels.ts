@@ -55,8 +55,8 @@ export function detailPixels(): Uint8Array<ArrayBuffer> {
     const slabPx = S / (DETAIL_PERIOD / SLAB);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
         const u = x / S, v = y / S, i = y * S + x;
-        // asphalt: fine aggregate noise over soft mottling
-        asphalt[i] = 0.5 + (r() - 0.5) * 0.16 + (fbm(u, v, 24, 3, 3) - 0.5) * 0.14;
+        // asphalt: fine aggregate noise over soft mottling (cracks: mends.ts, or the same one would lie every four metres)
+        asphalt[i] = 0.5 + (r() - 0.5) * 0.18 + (fbm(u, v, 24, 3, 3) - 0.5) * 0.07;
         // concrete slabs with dark joints, a slight per-slab tone and fine noise
         const sx = Math.floor(x / slabPx), sy = Math.floor(y / slabPx);
         const lx = x - sx * slabPx, ly = y - sy * slabPx;
@@ -72,18 +72,9 @@ export function detailPixels(): Uint8Array<ArrayBuffer> {
         grass[i] = 0.5 + blades * 0.22 + (r() - 0.5) * 0.12 + (fbm(u, v, 8, 4, 13) - 0.5) * 0.28;
     }
     // aggregate stones in asphalt (light and dark), pebbles in gravel, flowers/dry bits in grass
-    dots(asphalt, S, 9000, 1, 2.6, () => (r() < 0.6 ? 0.14 : -0.12), r);
+    dots(asphalt, S, 14000, 1, 2.4, () => (r() < 0.6 ? 0.16 : -0.14), r);
     dots(gravel, S, 7000, 2, 6, () => (r() - 0.45) * 0.45, r);
     dots(grass, S, 2500, 1.5, 4, () => (r() < 0.5 ? -0.18 : 0.14), r);
-    // a few thin cracks in the asphalt
-    for (let c = 0; c < 6; c++) {
-        let x = r() * S, y = r() * S, a = r() * 6.28;
-        for (let k = 0; k < 260; k++) {
-            a += (r() - 0.5) * 0.6; x += Math.cos(a); y += Math.sin(a);
-            const i = ((Math.floor(y) % S + S) % S) * S + ((Math.floor(x) % S + S) % S);
-            asphalt[i] -= 0.22;
-        }
-    }
     const data = new Uint8Array(S * S * 4);
     const b = (f: number) => Math.max(0, Math.min(255, Math.round(f * 255)));
     for (let i = 0; i < S * S; i++) {
