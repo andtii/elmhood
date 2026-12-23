@@ -9,6 +9,7 @@ import { type Yard, placeChance, spot } from '../yard.ts';
 import type { UV } from './lathe.ts';
 
 const STONE = ['#8d8a80', '#7d7b73', '#999488', '#86847b', '#74736d', '#a19b8d'].map((c) => new Color(c)), MOSS = ['#66723f', '#74794c', '#5b673b'].map((c) => new Color(c)), GRASS = ['#6f8440', '#849050', '#5f7639'].map((c) => new Color(c));
+const EARTH = new Color('#55524a');
 /** How many corners a boulder has round it. */
 const ROUND = 4;
 
@@ -37,6 +38,41 @@ function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w
     }
 }
 
+/** The tufts of grass at a stone's foot: `out` the way they look. */
+const tuft = (b: Yard, x: number, z: number, angle: number, out: UV) => {
+    const r = (n: number) => placeChance(x, z, 90 + n), y = b.y(x, z), c = Math.cos(angle) * 0.2, s = Math.sin(angle) * 0.2;
+    if (r(1) >= 0.75) return;
+    const from = b.m.triangles;
+    b.m.tri([x - c, y - 0.03, z - s], [x + c, y - 0.03, z + s], [x + c * (r(2) * 2 - 1), y + 0.12 + 0.16 * r(3), z + s * (r(2) * 2 - 1)], GRASS[Math.floor(r(4) * GRASS.length)]!, [out[0], 0.6, out[1]]);
+    b.m.round(from, [x, y - 9, z]);   // (lit as the ground is)
+};
+
+/** The same stones in a heap, as they lie out in a field: `r` m out from its middle and `h` high. */
+export function boulderHeap(b: Yard, x: number, z: number, r: number, h: number) {
+    // what is between them, dark: small stones and earth, or one would see the grass through the heap
+    const at = (i: number, out: number, up: number): [number, number, number] => { const a = (i / 8) * 2 * Math.PI, px = x + out * Math.cos(a), pz = z + out * Math.sin(a); return [px, b.y(px, pz) + up, pz]; };
+    for (let i = 0; i < 8; i++) {
+        const a = ((i + 0.5) / 8) * 2 * Math.PI, n: [number, number, number] = [Math.cos(a), 0.8, Math.sin(a)];
+        b.m.quad(at(i, r * 0.88, -0.05), at(i + 1, r * 0.88, -0.05), at(i + 1, r * 0.5, h * 0.66), at(i, r * 0.5, h * 0.66), EARTH, n);
+        b.m.tri(at(i, r * 0.5, h * 0.66), at(i + 1, r * 0.5, h * 0.66), [x, b.y(x, z) + h * 0.8, z], EARTH, [0, 1, 0]);
+    }
+    // rings of them, each a little in on the one under it, and one on top
+    const rings = Math.max(2, Math.round(r / 0.62));
+    for (let n = 0; n < rings; n++) {
+        const t = n / rings, out = r * (1 - t) - 0.3, size = 0.95 - 0.2 * t, many = Math.max(1, Math.round((2 * Math.PI * out) / (size * 0.86)));
+        for (let i = 0; i < many; i++) {
+            const q = (k: number) => placeChance(x + n * 7.7, z + i * 3.1, k), a = ((i + 0.5 * (n % 2) + 0.35 * (q(1) - 0.5)) / many) * 2 * Math.PI, o = many === 1 ? 0 : out * (0.92 + 0.18 * q(2)), l = size * (0.72 + 0.7 * q(3) * q(3) + 0.15 * q(4));
+            const px = x + o * Math.cos(a), pz = z + o * Math.sin(a), high = l * (0.6 + 0.2 * q(5));
+            heapStone(b.m, px, b.y(px, pz) + (h - 0.35) * Math.sin((t * Math.PI) / 2) + high * 0.2, pz, l * 1.12, l * (0.85 + 0.3 * q(6)), high, a + Math.PI / 2 + (q(7) - 0.5), n + 3, n < rings - 1 ? [-Math.cos(a), -Math.sin(a)] : undefined);
+        }
+    }
+    for (let i = 0, many = Math.round(r * 7); i < many; i++) { const a = (i / many) * 2 * Math.PI, o = r * (1.02 + 0.12 * placeChance(x + i, z, 1)); tuft(b, x + o * Math.cos(a), z + o * Math.sin(a), a + Math.PI / 2, [Math.cos(a), Math.sin(a)]); }
+    const f = spot(b, x, z, 0), low = h * 0.55, s = r * 0.62;
+    frameBox(b.solid, f, -r * 0.88, r * 0.88, -s, s, -0.6, low, STONE[0]!);
+    frameBox(b.solid, f, -s, s, -r * 0.88, r * 0.88, -0.6, low, STONE[0]!);
+    frameBox(b.solid, f, -r * 0.5, r * 0.5, -r * 0.5, r * 0.5, low, h * 0.95, STONE[0]!);
+}
+
 /** The wall along world points, some `h` high and `w` broad. Leave its openings out: a wall for each stretch between them. It runs out at its
  *  ends, but not at one that goes on (`from`: its first point, `to`: its last). */
 export function boulderWall(b: Yard, pts: readonly UV[], { from = false, to = false, h = 0.8, w = 1 } = {}) {
@@ -63,11 +99,8 @@ export function boulderWall(b: Yard, pts: readonly UV[], { from = false, to = fa
     };
     row(-w * 0.25, 0, w * 0.62, 1); row(w * 0.25, 0, w * 0.62, 2); row(0, h * 0.5, w * 0.56, 3);
     for (const v of [-1, 1]) for (let d = 0.3; d < whole; d += 0.8) {
-        const o = place(d, v * w * (0.5 + 0.12 * placeChance(d, v, 1))), r = (n: number) => placeChance(o.x, o.z, 90 + n), y = b.y(o.x, o.z), c = Math.cos(o.angle) * 0.2, s = Math.sin(o.angle) * 0.2, out: [number, number, number] = [-Math.sin(o.angle) * v, 0.6, Math.cos(o.angle) * v];
-        if (r(1) >= 0.75) continue;
-        const from = b.m.triangles;
-        b.m.tri([o.x - c, y - 0.03, o.z - s], [o.x + c, y - 0.03, o.z + s], [o.x + c * (r(2) * 2 - 1), y + 0.12 + 0.16 * r(3), o.z + s * (r(2) * 2 - 1)], GRASS[Math.floor(r(4) * GRASS.length)]!, out);
-        b.m.round(from, [o.x, y - 9, o.z]);   // (lit as the ground is)
+        const o = place(d, v * w * (0.5 + 0.12 * placeChance(d, v, 1)));
+        tuft(b, o.x, o.z, o.angle, [-Math.sin(o.angle) * v, Math.cos(o.angle) * v]);
     }
     // what is solid: a box every few metres, as high as one stumbles on
     const n = Math.max(1, Math.round(whole / 4)), l = whole / n;

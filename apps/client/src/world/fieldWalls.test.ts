@@ -12,7 +12,7 @@ import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { drawFieldWalls, fieldWalls, packWalls, unpackWalls, type FieldWall } from './fieldWalls.ts';
 import { withHomes } from './gardens/overEdges.ts';
 import type { FarHouse } from './light/houses.ts';
-import { wallsOf } from './light/lightJob.ts';
+import { onFields } from './light/lightJob.ts';
 import { LIGHT, cellCorner, keepOf, pngIndices, railsNear } from './light/lightWork.ts';
 import { pointsOf, type FarRoad } from './light/roads.ts';
 import { SITES } from './light/siteData.ts';
@@ -96,7 +96,7 @@ describe('stone walls and fences along the fields', () => {
             for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) {
                 const tx = bx * 20 + i, ty = by * 20 + j, c = cellCorner(tx, ty);
                 if (tiles.has(tileId(tx, ty))) continue;
-                const keep = keepOf(b, px, tx, ty, railsNear(line.edges, tx, ty), undefined, roads, sitesNear(SITES.values(), tx, ty)), l = wallsOf(b, px, tx, ty, keep, roads, houses), mown = mownBeyond({ minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
+                const keep = keepOf(b, px, tx, ty, railsNear(line.edges, tx, ty), undefined, roads, sitesNear(SITES.values(), tx, ty)), l = onFields(b, px, tx, ty, keep, roads, houses).walls, mown = mownBeyond({ minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
                 const onAsphalt = (x: number, z: number) => lines.some((r) => lineDist(r.pts, x, z) < r.w / 2 + 0.6);
                 cells++;
                 const m = l.reduce((s, w) => s + long(w), 0);
