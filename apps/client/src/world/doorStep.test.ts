@@ -1,7 +1,7 @@
 // What is at the homes' front doors (town-kit's door-step.ts): a mat on the landing, and the number the map has for the house, few triangles.
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
-import { MeshBuilder, buildingFacade, doorStep, isHouse, numberIn, outOfDoor } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, buildingFacade, doorStep, isHouse, numberIn, outOfDoor, placeOpenings, plainStyle, stairDoors } from '@elmhood/town-kit';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { edgeDist } from '../../../../packages/protocol/src/segment.ts';
 import { siteOf } from './site.ts';
@@ -24,7 +24,7 @@ describe('at the front doors', () => {
                 doorStep(m, b, s, s);
                 doorStep(bare, { ...b, address: undefined }, s, s);
                 doorStep(bare, b, s, s, () => true);   // (a shop's own front: nothing)
-                if (!isHouse(b)) { if (m.triangles) bad.push(`${b.id} is no home`); continue; }
+                if (!isHouse(b)) { if (m.triangles && plainStyle(f!.style) !== FacadeStyle.Apartments) bad.push(`${b.id} is no home`); continue; }
                 homes++;
                 if (bare.triangles) mats++;
                 if (m.triangles > bare.triangles) { numbers++; if (!numberIn(b.address)) bad.push(`${b.id} has a number`); }
@@ -37,5 +37,34 @@ describe('at the front doors', () => {
         expect(bad).toEqual([]);
         expect(mats).toBeGreaterThan(homes * 0.5);
         expect(numbers).toBeGreaterThan(10);
+    });
+    it('flats have an entry phone by each stairwell door, clear of the openings that were seen, and a number only where there is no doubt whose it is', () => {
+        const bad: string[] = [];
+        let doors = 0, phones = 0;
+        for (const id of ['+0_+2', '+0_-3', '+1_+1', '+1_-1', '+3_+1']) {
+            const { t, hand } = loadedTile(ROOT, id)!, site = siteOf(t);
+            for (const b of t.buildings) {
+                const s = site.door(b), f = hand.has(b.id) ? null : buildingFacade(b, s);
+                if (!f || plainStyle(f.style) !== FacadeStyle.Apartments) continue;
+                const at = stairDoors(b, f, s), m = new MeshBuilder(), plain = new MeshBuilder();
+                doorStep(m, b, s, s);
+                doorStep(plain, { ...b, address: undefined }, s, s);
+                doors += at.length;
+                expect(m.triangles).toBeLessThan(at.length * 60 + 60);
+                if (m.triangles > plain.triangles && (at.length !== 1 || !numberIn(b.address))) bad.push(`${b.id}: a number`);
+                const { position: p } = m.geometry().attributes, placed = placeOpenings(new MeshBuilder(), b), near = new Set<number>();
+                for (let i = 0; i < (p?.count ?? 0); i++) {
+                    const x = p!.getX(i), y = p!.getY(i) - b.base, z = p!.getZ(i), d = at.findIndex((q) => Math.hypot(q.x - x, q.z - z) < 1.9);
+                    if (d < 0) { bad.push(`${b.id}: by no door`); break; }
+                    if (y < at[d]!.y + 0.5) continue;
+                    near.add(d);
+                    if (placed.some((q) => { const [ox, , oz] = q.wall.w.at(q.a, 0); return Math.hypot(ox - x, oz - z) < q.o.w / 2 && y > q.y && y < q.y + q.o.h; })) { bad.push(`${b.id}: before an opening`); break; }
+                }
+                phones += near.size;
+            }
+        }
+        expect(bad).toEqual([]);
+        expect(doors).toBeGreaterThan(10);
+        expect(phones).toBeGreaterThan(doors * 0.8);
     });
 });
