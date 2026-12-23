@@ -122,8 +122,10 @@ function lookOf(era: Era, area: string, own: string, size: number, seen?: string
   };
 }
 
+/** By home: which of its looks it takes (villaAreas). */
+export type Again = Readonly<Record<string, number>>;
 /** So many looks are tried for a house, the one with the fewest near copies round it kept. */
-const TRIES = 20;
+export const TRIES = 20;
 /** Two houses nearer than this are neighbours (m). */
 export const NEIGHBOURS = 45;
 /** Walls closer in colour than this are the same to the eye. */
@@ -147,8 +149,11 @@ function edgeKind(x: number, z: number): number | null {
 /**
  * Gives every ordinary house in `list` (a tile's, its rows found) what nobody has said of its look. `out`: how far a
  * place is from its town's middle (m). The homes of a row are alike; the others try again when a neighbour got nearly the same.
+ * `again`: the homes that would be copies of one over the tile's edge, which this tile can't see, each with the look it takes instead: the so-manieth it would
+ *  have tried (tools/scripts/lookAgain.ts). They alone change: the rest have chosen by what they would have been.
  */
-export function villaAreas(list: GenBuilding[], skip: (id: string) => boolean, out: (x: number, z: number) => number) {
+export function villaAreas(list: GenBuilding[], skip: (id: string) => boolean, out: (x: number, z: number) => number, again: Again = {}) {
+  const others: [GenBuilding, Partial<GenBuilding>, Partial<GenBuilding>][] = [];
   const done: GenBuilding[] = [], leaders = new Map(list.map((b) => [b.id, b]));
   for (const b of [...list].sort((p, q) => (p.id < q.id ? -1 : 1))) {
     if (skip(b.id) || !isHouse(b)) continue;
@@ -158,18 +163,26 @@ export function villaAreas(list: GenBuilding[], skip: (id: string) => boolean, o
     const eras = Object.keys(PACKS) as Era[], era = chance(id, 'vlater') < 0.15 ? eras[hashString(`${id} era`) % eras.length]! : a.era;
     const near = done.filter((o) => !(b.row && o.row === b.row) && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS);
     const kind = b.row ? null : edgeKind(b.obb.cx, b.obb.cz);
-    let best = Infinity, kept: Partial<GenBuilding> = {};
-    for (let k = 0; k < (b.row ? 1 : TRIES) && best > 0; k++) {
+    const lookNo = (k: number) => {
       const own = k ? `${id} ${k}` : id, { type, drawn, ...look } = lookOf(k < 12 ? era : eras[k % eras.length]!, b.row ? id : a.id, own, b.row ? 0 : b.area, b.colour);
       // (a glazed veranda on a house of many corners, or with a tall flight of steps, is more triangles than a house may cost)
       if (look.porch === 'glazed' && (b.footprint.length > 4 || b.base - (b.ground ?? b.base) > 0.5)) look.porch = 'gabled';
       // what is known of it stays
       const known = Object.fromEntries(Object.keys(look).map((key) => [key, b[key as keyof GenBuilding]]).filter(([, v]) => v !== undefined));
-      const now = { ...look, ...known, ...(b.heightSource === 'default' && !b.houseType ? { houseType: type } : {}) }, copies = near.filter((o) => nearCopy({ ...b, ...now }, o)).length + (kind !== null && kindOf(drawn, look.roofColour) !== kind ? 0.5 : 0);
+      return { drawn, roof: look.roofColour, now: { ...look, ...known, ...(b.heightSource === 'default' && !b.houseType ? { houseType: type } : {}) } as Partial<GenBuilding> };
+    };
+    let best = Infinity, kept: Partial<GenBuilding> = {};
+    for (let k = 0; k < (b.row ? 1 : TRIES) && best > 0; k++) {
+      const { drawn, roof, now } = lookNo(k), copies = near.filter((o) => nearCopy({ ...b, ...now }, o)).length + (kind !== null && kindOf(drawn, roof) !== kind ? 0.5 : 0);
       if (copies < best) { best = copies; kept = now; }
     }
+    if (again[b.id] !== undefined && !b.row) others.push([b, kept, lookNo(again[b.id]!).now]);
     Object.assign(b, kept);
     b.yard = yardOf(era, b.row ? id : a.id, id);
     done.push(b);
+  }
+  for (const [b, was, now] of others) {
+    for (const key of Object.keys(was)) delete b[key as keyof GenBuilding];
+    Object.assign(b, now);
   }
 }

@@ -6,7 +6,7 @@ import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf, type Line } from '../../../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../../../packages/protocol/src/villaFronts.ts';
-import { applyLooks, floorsUp, isVilla, openingsFit, outBuildings, refineBuildings, roomsFit, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
+import { applyLooks, floorsUp, isVilla, openingsFit, outBuildings, refineBuildings, roomsFit, splitRows, trolleySheds, type Again, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
 import type { fromMiddle } from './stream/towns.ts';
 import { lotWays, type LotStreets } from './lotWays.ts';
 import { DRIVE } from './ground/carriageway.ts';
@@ -27,6 +27,8 @@ export type Known = {
     village: boolean;
     /** what of its streets the ways in to its car parks go by (streets.gen.json) */
     streets?: LotStreets;
+    /** its homes that would look the same as one over its edge, and which look each takes instead (gardens/overEdges.ts `Edges`) */
+    again?: Again;
     /** what its own pieces of its streets would get wrong of their pavements (gardens/overEdges.ts `Edges`) */
     whole?: WholeStreets;
     /** what a paving strip has before it where its house stands over the tile's edge (gardens/overEdges.ts `frontsOf`) */
@@ -34,7 +36,7 @@ export type Known = {
 };
 
 const homesOf = (t: GenTile, k: Known) => splitRows(floorsUp(applyLooks(t.buildings, k.looks, t.terrain[0]), t.terrain[0]!, k.hand), (b) => k.hand(b) || k.taken.has(b));
-const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(outBuildings(trolleySheds(homes, t.areas), t.areas, (id) => k.hand(id) || !!k.looks?.[id], k.village), k.hand, k.middle);
+const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(outBuildings(trolleySheds(homes, t.areas), t.areas, (id) => k.hand(id) || !!k.looks?.[id], k.village), k.hand, k.middle, k.again);
 
 /** Is it a home with a garden before it, not paving? */
 export const hasFront = (b: GenBuilding, k: Pick<Known, 'hand' | 'taken'>) => isVilla(b) && !k.hand(b.id) && !k.taken.has(b.id);
