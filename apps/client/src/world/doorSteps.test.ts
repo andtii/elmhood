@@ -2,7 +2,7 @@
 // steps where it still stands over the ground, whatever its roof and whatever it is (town-kit's facade.ts, house-details.ts, block-details.ts).
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { MeshBuilder, addBuilding, buildingFacade, doorEdge, frontDoor, sideSteps, type BuildingOptions, type GenBuilding, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, buildingFacade, doorEdge, frontDoor, sideSteps, stepsFoot, type BuildingOptions, type GenBuilding, type XZ } from '@elmhood/town-kit';
 
 const block = (o: Partial<GenBuilding> = {}): GenBuilding => ({
     id: 'w1', kind: 'house', footprint: [[0, 0], [14, 0], [14, 10], [0, 10]], base: 10, ground: 7, height: 3.6, levels: 1,
@@ -76,6 +76,15 @@ describe('a front door', () => {
         for (const id of ['w1', 'w2', 'w3', 'w4']) expect(before(block({ id }), level(8.8), undefined, near).up, id).toBeLessThan(0.05);
         const flats = block({ kind: 'apartments', footprint: [[0, 0], [40, 0], [40, 10], [0, 10]], obb: { cx: 20, cz: 5, angle: 0, len: 40, wid: 10 }, area: 400, roof: { shape: 'flat', height: 0 }, height: 6 });
         expect(before(flats, level(8.8), undefined, near).up).toBeLessThan(0.05);
+    });
+    it('has them along the wall too where only the foot of the flight would stand in the street', () => {
+        // (1.75 m to the street: room for the landing, not for the steps under it)
+        const near = (_: number, z: number, built?: boolean) => !built && z > 11.75, b = (id: string) => block({ id });
+        for (const id of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6']) {
+            const site = { street: [6, 30] as [number, number], taken: near, groundAt: level(9) }, foot = stepsFoot(b(id), buildingFacade(b(id), site)!, site);
+            expect(foot, id).not.toBeNull();
+            expect(before(b(id), level(9), undefined, near).up, id).toBeLessThan(0.05);
+        }
     });
     it('a gate too high up for a ramp has steps', () => {
         expect(before(block({ kind: 'industrial', footprint: [[0, 0], [40, 0], [40, 10], [0, 10]], obb: { cx: 20, cz: 5, angle: 0, len: 40, wid: 10 }, area: 400, roof: { shape: 'flat', height: 0 }, height: 6 }), level(8.3)).up).toBeLessThan(0.05);
