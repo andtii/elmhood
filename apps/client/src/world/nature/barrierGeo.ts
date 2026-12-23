@@ -124,12 +124,12 @@ function pane(net: boolean, g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: nu
 export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], hedge: Geo, rest: Geo, col: { v: number[]; i: number[] }, step = 0.8) {
     let level: number | undefined;
     const H = (p: XZ) => level ?? sampleGrid(g, p[0], p[1]);
-    /** A wall `h` high in pieces, each a little lighter or darker (`shade`), with its coping. */
-    const wall = (pts: XZ[], h: number, hw: number, base: Color, shade: () => number, coping: boolean) => {
+    /** A wall `h` high, with its coping: of one colour all along (pieces lighter and darker than each other looked like boxes in a row). */
+    const wall = (pts: XZ[], h: number, hw: number, base: Color, coping: boolean) => {
         for (const [a, c, first, last] of pieces(pts, 1.6)) {
-            const ya = H(a), yc = H(c), k = shade(); // stone-to-stone variation
+            const ya = H(a), yc = H(c);
             const ends = [...(first ? [4] : []), ...(last ? [5] : [])]; // (between its pieces, under the coping and in the ground nobody sees it)
-            obox(rest, null, a, c, ya - 0.3, yc - 0.3, ya + h, yc + h, hw, base.clone().multiplyScalar(k), NO_UV, base.clone().multiplyScalar(k * 1.08), [...(coping ? [] : [0]), 2, 3, ...ends]);
+            obox(rest, null, a, c, ya - 0.3, yc - 0.3, ya + h, yc + h, hw, base, NO_UV, base.clone().multiplyScalar(1.08), [...(coping ? [] : [0]), 2, 3, ...ends]);
             if (coping) obox(rest, null, a, c, ya + h, yc + h, ya + h + 0.06, yc + h + 0.06, hw + 0.03, base.clone().multiplyScalar(1.12), NO_UV, undefined, [0, 1, 2, 3, ...ends]);
         }
     };
@@ -155,7 +155,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             if (b.gate) { const p = b.pts[0], y = H(p); obox(rest, null, [p[0] - 0.045, p[1]], [p[0] + 0.045, p[1]], y - 0.2, y - 0.2, y + h + 0.1, y + h + 0.1, 0.045, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
             // (what it stands on: its own height is what is left over it)
             const foot = b.on ? b.on.wall + 0.03 : 0, net = b.type === 'net', iron = net || b.type === 'iron', stone = b.pillars && hex(b.pillars);
-            if (b.on) wall(b.pts, b.on.wall, 0.11, hex(b.on.colour ?? '#a3a19a'), () => 1, false);
+            if (b.on) wall(b.pts, b.on.wall, 0.11, hex(b.on.colour ?? '#a3a19a'), false);
             if (stone) for (const p of posts(b.pts, 3)) {
                 const y = H(p);
                 obox(rest, null, [p[0] - 0.15, p[1]], [p[0] + 0.15, p[1]], y - 0.3, y - 0.3, y + h + 0.08, y + h + 0.08, 0.15, stone, NO_UV, stone.clone().multiplyScalar(1.1), [0, 2, 3, 4, 5]);
@@ -191,7 +191,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             const brick = b.material === 'brick', wooden = b.material === 'wood';
             const base = b.colour ? hex(b.colour) : brick ? paint(picked(0.03, 0.42, 0.42)) : wooden ? paint(picked(0.07, 0.3, 0.38)) : b.kind === 'retaining_wall' ? hsl(0.1, 0.04, 0.6) : hsl(0.08, 0.06, 0.55 + r() * 0.12);
             const hw = wooden ? 0.05 : b.kind === 'retaining_wall' ? 0.2 : 0.18;
-            wall(b.pts, h, hw, base, () => 0.9 + r() * 0.2, !wooden);
+            wall(b.pts, h, hw, base, !wooden);
             for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, hw);
         }
     }

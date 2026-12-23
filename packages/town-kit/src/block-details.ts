@@ -12,6 +12,8 @@ import { chance, weighted } from './house-look.ts';
 import { sideSteps } from './parts/side-steps.ts';
 import { plainStyle } from './seen-facade.ts';
 import { steps } from './parts/steps.ts';
+import { downpipe } from './parts/downpipe.ts';
+import type { RoofPart } from './wings.ts';
 import { worksDetails, worksGates, type Gate } from './works-details.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
@@ -131,6 +133,44 @@ export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x:
   return at.filter((a) => free(door, a, 1.4) && (a === main || (a >= 1.6 && a <= door.L - 1.6))).map((a) => { const [x, , z] = door.w.at(a, 0, 0); return { x, z, nx: door.w.n[0], nz: door.w.n[2] }; });
 }
 
+type Around = ReturnType<typeof aroundOf>;
+type Stack = { e: Edge; i: number; a: number; /** half its width */ hw: number };
+/** Where a block of flats has its balconies, one over the other: on the long walls but the entrances', or between the doors (`at`) of that. */
+function stacksOf(b: GenBuilding, f: WallFacade, walls: readonly Edge[], at: readonly number[], free: Around['free']): Stack[] {
+  const door = walls.find((e) => e.i === f.doorEdge);
+  if (Math.round(b.height / f.levelHeight) < 2 || chance(b.id, 'balc') >= 0.85) return [];
+  return walls.flatMap((e) => {
+    if (e.L < 11 || e === door && walls.some((o) => o !== door && o.L > 11 && o.L >= e.L * 0.8)) return [];
+    const n = Math.max(1, Math.round(e.L / 9));
+    return Array.from({ length: n }, (_, i): Stack => ({ e, i, a: bayAt(e.L, (e.L * (i + 0.5)) / n, 2.7), hw: 1.55 }))
+      .filter(({ a }) => a >= 2 && a <= e.L - 2 && free(e, a, 1.5) && free(e, a - 1.5, 1.2) && free(e, a + 1.5, 1.2) && !(e === door && at.some((q) => Math.abs(q - a) < 3.2)));
+  });
+}
+/** So far out a patio under them goes (m). */
+const PATIO = 1.8;
+/** The stacks with a patio under them, where one walks out on the ground: all of a block's, or none. */
+const patiosAt = (b: GenBuilding, stacks: readonly Stack[], rise: Around['rise']) => (chance(b.id, 'patio') < 0.7 ? stacks.filter(({ e, a }) => Math.abs(rise(e, a)) < 0.3) : []);
+
+/** The patios of a made-up block of flats: the middle of each at the wall, the way out, half how wide it is and how far out it goes. */
+export function patios(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number; hw: number; out: number }[] {
+  const walls = wallsOf(new MeshBuilder(), b), door = walls.find((e) => e.i === f.doorEdge), { free, rise } = aroundOf(b, site);
+  return patiosAt(b, stacksOf(b, f, walls, door ? stairsAt(door, f).at : [], free), rise).map(({ e, a, hw }) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], hw, out: PATIO }; });
+}
+
+const BRICK = new Color('#7d4334');
+/** What stands along the ridge of a block's pitched roof, `parts` its roofs: a chimney or an outlet for each stairwell or so, and vents between them. */
+export function addBlockRoof(m: MeshBuilder, b: GenBuilding, parts: readonly RoofPart[]) {
+  const main = parts[0];
+  if (!main || main.u1 - main.u0 < 9) return;
+  const fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), y = b.height + main.h, L = main.u1 - main.u0, n = Math.max(1, Math.round(L / 18)), brick = chance(b.id, 'stack') < 0.5;
+  for (let i = 0; i < n; i++) {
+    const u = main.u0 + (L * (i + 0.35 + 0.3 * chance(b.id, 'stackat'))) / n, hu = brick ? 0.55 : 0.4, side = chance(b.id, 'stackside') < 0.5 ? 0.45 : -0.45;
+    frameBox(m, fr, u - hu, u + hu, side - 0.32, side + 0.32, y - 0.6, y + 0.65, brick ? BRICK : STEEL);
+    frameBox(m, fr, u - hu - 0.05, u + hu + 0.05, side - 0.37, side + 0.37, y + 0.65, y + 0.72, DARK);
+    if (u + L / n / 2 < main.u1 - 1) frameBox(m, fr, u + L / n / 2 - 0.12, u + L / n / 2 + 0.12, -side - 0.12, -side + 0.12, y - 0.4, y + 0.4, STEEL);
+  }
+}
+
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
   const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
   if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, roofMetal(id)); roofThings(m, b, style, wall); }
@@ -184,12 +224,8 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     }
     // balconies, in stacks, on the other long sides (or over the entrances' wall, between the doors)
     const rail = new Color(weighted([['#e9e7e0', 3], ['#8f9ba0', 2], ['#a65a44', 1], ['#6f8a6a', 1], ['#c9a25a', 1], ['#4b5156', 2]], chance(id, 'rail')));
-    if (levels >= 2 && chance(id, 'balc') < 0.85) for (const e of walls) {
-      if (e.L < 11 || e === door && walls.some((o) => o !== door && o.L > 11 && o.L >= e.L * 0.8)) continue;
-      const n = Math.max(1, Math.round(e.L / 9));
-      for (let i = 0; i < n; i++) {
-        const a = bayAt(e.L, (e.L * (i + 0.5)) / n, 2.7), hw = 1.55;
-        if (a < 2 || a > e.L - 2 || !free(e, a, 1.5) || !free(e, a - 1.5, 1.2) || !free(e, a + 1.5, 1.2) || e === door && at.some((q) => Math.abs(q - a) < 3.2)) continue;
+    const stacks = stacksOf(b, f, walls, at, free), low = patiosAt(b, stacks, rise);
+    for (const { e, i, a, hw } of stacks) {
         for (let k = 1; k < levels; k++) {
           const y = k * lh + 0.08;
           e.w.block(a - hw, a + hw, y - 0.16, y, 0, 1.35, LIGHT);
@@ -200,7 +236,21 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
         }
         // the top one has a little roof
         if (chance(id, 'broof') < 0.5) e.w.block(a - hw - 0.05, a + hw + 0.05, top - 0.25, top - 0.17, 0, 1.4, STEEL);
-      }
+    }
+    // on the ground floor a door out to a patio of slabs
+    for (const { e, i, a, hw } of low) {
+      const g = rise(e, a);
+      for (const s of new Set([m, solid])) e.w.block(a - hw, a + hw, g - 0.5, g + 0.06, 0, PATIO, CONCRETE, s);
+      e.w.rect(a + 0.72, a + 1.5, 0, 2.15, 0.02, LIGHT);
+      e.w.pane(a + 0.8, a + 1.42, 0.1, 2.07, 0.03, chance(id, `bd${e.i}:${i}:0`));
+    }
+    // downpipes: one at each corner, and between the windows of a long wall
+    const pipe = chance(id, 'pipe') < 0.5 ? LIGHT : STEEL;
+    for (const e of walls) {
+      if (e.L < 5) continue;
+      const bays = Math.max(1, Math.floor(e.L / 2.7 + 0.5)), bay = e.L / bays;
+      for (const a of [0.22, ...Array.from({ length: Math.ceil(bays / 7) - 1 }, (_, k) => bay * Math.round((bays * (k + 1)) / Math.ceil(bays / 7)))])
+        if (free(e, a, 0.3) && !stacks.some((q) => q.e === e && Math.abs(q.a - a) < q.hw + 0.15) && !(e === door && at.some((q) => Math.abs(q - a) < 1.5))) downpipe(e.w, a, Math.min(0, rise(e, a)) - 0.1, top - 0.05, pipe);
     }
   } else if (style === FacadeStyle.Industrial) {
     worksDetails(m, b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise }, up);
