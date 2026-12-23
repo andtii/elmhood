@@ -17,9 +17,8 @@ const turns = [
 const cuts: Cut[] = turns.flatMap(({ on, gulp, bend, out }): Cut[] => [
     { on, eye: [0.09, 1.01, 3.78], at: [0.46, 2.79, 0.88], for: gulp * 0.58 },
     { on, after: gulp * 0.58, eye: [1.23, 1.92, 3.97], at: [0.48, 2.89, 0.83], for: gulp * 0.42 },
-    { on, after: gulp, eye: [1.68, 1.41, 0.283], snap: true, at: [0.98, 2.56, 0.224], for: (bend - gulp) * 0.68 },
-    { on, after: gulp + (bend - gulp) * 0.68, eye: [2.05, 3.38, 1.24], snap: true, at: [1.65, 3.04, 0.12], for: (bend - gulp) * 0.32 + 0.08 },
-    { on, after: bend + 0.08, eye: [0.65, 0.44, 1.62], follow: true, for: out - bend + 1 },
+    { on, after: gulp, eye: [1.68, 1.41, 0.283], snap: true, at: [0.98, 2.56, 0.224], for: (bend - gulp) * 0.62 },
+    { on, after: gulp + (bend - gulp) * 0.62, eye: [2.96, 3.39, 4.3], snap: true, at: [0.87, 4.15, 0.16], for: out - bend + 2.5 },
 ]);
 
 export default look({
@@ -34,7 +33,9 @@ export default look({
         sink: { as: 'pipe', from: -1.26, to: -0.29, colour: brass, colour2: blue },
     },
     cuts,
-    slow: [{ on: 'three', after: 2.83, for: 0.98, rate: 0.59 }, { on: 'two', after: 2.33, for: 0.88, rate: 0.72 }],
+    slow: turns.slice(0, 2).map(({ on, gulp, bend }) => ({
+        on, after: gulp - 0.12, for: (bend - gulp) * 0.62 + 0.24, rate: on === 'three' ? 0.34 : 0.42,
+    })),
     build(k) {
         paving(k);
         fountain(k);
@@ -107,7 +108,7 @@ function fountain(k: Kit) {
             const a = (i + j * 0.29) * tau / 16;
             if (Math.sin(a) < -0.25 || (Math.cos(a) < -0.7 && Math.sin(a) < 0.15)) continue;
             const r = 1.072 + j * 0.029, dx = r * Math.cos(a), dy = r * Math.sin(a);
-            k.still.add(new T.CylinderGeometry(0.032, 0.043, 0.106, 8), brass, at(x + dx, y + dy, 0.906));
+            k.still.add(new T.CylinderGeometry(0.032, 0.043, 0.106, 6), brass, at(x + dx, y + dy, 0.906));
             const h = (0.46 + j * 0.176) * (dy < -0.15 ? 0.43 : 1) * (1 + 0.12 * Math.cos(i * 3.14));
             g.add(new T.CylinderGeometry(0.017, 0.034, h, 5, 1, true), c, [dx, h / 2, -dy]);
             g.oval(c, [dx, h + 0.037, -dy], [0.018, 0.032, 0.018]);
@@ -153,14 +154,14 @@ function arcade(k: Kit) {
         const a = i * tau / 24, dx = Math.cos(a), dy = Math.sin(a);
         if ((dy < 0 && dx > -0.61) || (dx > 0.73 && dy < 0.56)) continue;
         const pos = (r: number, h: number) => at(x + r * dx, y + r * dy, h);
-        for (let j = 0; j < 5; j++) m.block(j % 2 ? '#74959c' : '#94afae', pos(1.013, j * 0.19), [0.147, 0.186, 0.265], [0, a, 0]);
+        for (let j = 0; j < 5; j++) m.block(j % 2 ? '#a8d7ce' : '#c6e7d8', pos(1.013, j * 0.19), [0.147, 0.186, 0.265], [0, a, 0]);
         for (const z of [0.03, 0.805, 0.895]) m.block(z > 0.86 ? stone : slate, pos(1.05, z), [0.182, 0.087, 0.287], [0, a, 0]);
     }
     // A shadowed well and a shallow spillway directly under the clear elbow.
     m.add(new T.CylinderGeometry(0.17, 0.21, 0.24, 24), ink, at(x, y, 0.016));
     m.add(new T.CylinderGeometry(0.13, 0.13, 0.02, 24), blue, at(x, y, 0.14));
     m.block(slate, at(0.807, 2.674, -0.047), [2.192, 0.104, 0.949]);
-    for (let j = 0; j < 11; j++) m.block(j % 2 ? '#1686ab' : '#157fa4', at(0.805, 2.24 + j * 0.085, 0.009), [2.186, 0.014, 0.081]);
+    for (let j = 0; j < 11; j++) m.block(j % 2 ? '#48cde0' : '#49b8db', at(0.805, 2.24 + j * 0.085, 0.009), [2.186, 0.014, 0.081]);
     // The outlet fan is open where the branches divide.
     for (let i = 0; i < 17; i++) {
         const py = 3.14 + i * 0.069, l = Math.max(-0.19, 1.28 - i * 0.113), r = 1.897;
@@ -190,7 +191,7 @@ function arcade(k: Kit) {
     for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) {
         const px = -0.09 + i * 0.224;
         const top = k.floor(px, 2.902) - 0.09;
-        m.block((j + i) % 2 ? '#297388' : '#2c657e', at(px, 2.902, (j + 0.5) * top / 5), [0.219, top / 5 - 0.005, 0.087]);
+        m.block((j + i) % 2 ? '#73c2be' : '#64a9bc', at(px, 2.902, (j + 0.5) * top / 5), [0.219, top / 5 - 0.005, 0.087]);
     }
     for (let i = 0; i < 8; i++) k.glow.block('#72f1ed', at(0.39 + 0.135 * i, 2.848, 0.124), [0.042, 0.036, 0.016], [0, 0, 0.63]);
     // Foundation follows the outline of the two approaches. Recessed arch stones in the front wall.
@@ -332,7 +333,10 @@ function birds(k: Kit) {
         }
         b.oval('#e4649f', [0, 0.421, 0.124], [0.168, 0.112, 0.169], undefined, 1);
         b.add(new T.TorusGeometry(0.149, 0.018, 5, 14), cream, [0, 0.393, 0.136], undefined, [1.57, 0, 0]);
-        b.oval('#e4649f', [0, 0.553, 0.107], [0.051, 0.056, 0.051]);
+        for (const s of [-1, 1]) {
+            b.stick(cream, [s * 0.14, 0.396, 0.155], [s * 0.117, 0.269, 0.175], 0.013);
+            b.stick(cream, [s * 0.117, 0.269, 0.175], [0, 0.225, 0.216], 0.013);
+        }
     }, at(1.957, 7.215, 0.167));
     duck.rotation.y = -0.68;
     k.still.add(new T.CylinderGeometry(0.297, 0.325, 0.24, 16), blue, at(1.957, 7.215, 0.024));
