@@ -67,7 +67,7 @@ export type TileLook = {
   door?: string;
   /** the boards stand (lockpanel) or lie (fasspont) */
   boards?: 'standing' | 'lying';
-  /** how many chimneys: none, one or two (beats `chimney`); or a list of them, each where and as it was seen: `[{ at: 5, colour: '#26282b', w: 0.9 }]` */
+  /** how many chimneys: none, one or two (beats `chimney`); or a list of them, each where and as it was seen: `[{ at: 5, colour: 'metal', w: 0.9 }]` */
   chimneys?: 0 | 1 | 2 | readonly SeenChimney[];
   /** a garage in the wing that faces as the front does: its door's colour, '#rrggbb'; false: none.
    *  The front door is then on the wall behind it */

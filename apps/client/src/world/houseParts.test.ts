@@ -157,6 +157,9 @@ describe('what a line in looks.ts puts on a house', () => {
         const colour = '#00ff00', n = (l: TileLook['chimneys']) => green(l).length / one.length;
         expect([n([{ colour }]), n([{ at: 3, colour }, { at: 7, colour }, { at: 12, colour }]), n([])]).toEqual([1, 3, 0]);
         expect(green([{ at: 3 }])).toHaveLength(0);
+        // 'metal' has one black, the same as its number
+        const all = (c: string) => draw(seen({ chimneys: [{ at: 3, colour: c }] })).m;
+        expect(all('metal')).toEqual(all('#26282b'));
     });
     it('a carport at the end it was seen at, solid but open, and none where something stands', () => {
         const at = (side: 'left' | 'right', h = how()) => carportAt(seen({ carport: side }), { nx: 0, nz: 1 }, h.site);

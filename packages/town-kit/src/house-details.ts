@@ -13,6 +13,8 @@ import { sideSteps } from './parts/side-steps.ts';
 import { bar } from './yard.ts';
 
 const BRICK = new Color('#8f5f50'), PLASTER = new Color('#c9c4b8'), METAL = new Color('#303235');
+/** What a seen chimney's `colour: 'metal'` is: black sheet metal. */
+const CLAD = new Color('#26282b');
 const STONE = new Color('#8f8c86'), CONCRETE = new Color('#a3a19b'), TIMBER = new Color('#8a7256');
 
 /** Box without the bottom. */
@@ -171,7 +173,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     if (b.chimneysSeen && seen) b.chimneysSeen.forEach((c, k) => {
       const to = frontSeen(b, seen), hw = Math.min(1.5, c.w ?? 0.7) / 2, room = len / 2 - hw - 0.3;
       const u = c.at === undefined ? madeAt(k) : ridgeAt(b, main, to, c.at);
-      stack(Math.max(midU - room, Math.min(midU + room, u)), c.side ? slopeSide(fr, to, c.side === 'front' ? undefined : c.side) * main.W * 0.175 : v, hw, c.colour ? new Color(c.colour) : BRICK);
+      stack(Math.max(midU - room, Math.min(midU + room, u)), c.side ? slopeSide(fr, to, c.side === 'front' ? undefined : c.side) * main.W * 0.175 : v, hw, !c.colour ? BRICK : c.colour === 'metal' ? CLAD : new Color(c.colour));
     });
     else for (let k = 0; k < chimneys; k++) stack(madeAt(k), v, chance(id, 'cw') < 0.3 ? 0.48 : 0.32, look.style === FacadeStyle.BrickHouse || chance(id, 'cc') < 0.5 ? BRICK : chance(id, 'cc') < 0.75 ? PLASTER : METAL);
     // downpipes, at two corners across from each other

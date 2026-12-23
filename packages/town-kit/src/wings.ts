@@ -31,8 +31,29 @@ function lines(vals: number[]): number[] {
   return out.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
 }
 
+/** The longest wall (m) across a corner that is taken for the corner itself: a slanted porch, a bay's side. */
+const SLANT = 3;
+
+/** An outline with its slanted corners made square, for the roof's rectangles alone: the walls beside a short slanting one meet. The house's
+ *  own walls stay, and the flat ceiling covers what is left between them. */
+function squared(ring: XZ[]): XZ[] {
+  const n = ring.length, way = (i: number): 'u' | 'v' | null => {
+    const a = ring[(i + n) % n], b = ring[(i + 1) % n], du = Math.abs(b[0] - a[0]), dv = Math.abs(b[1] - a[1]);
+    return Math.min(du, dv) > Math.max(SNAP, 0.05 * Math.max(du, dv)) ? null : du > dv ? 'u' : 'v';
+  };
+  const out = ring.slice();
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], j = (i + 1) % n, b = ring[j];
+    if (way(i) || Math.hypot(b[0] - a[0], b[1] - a[1]) > SLANT) continue;
+    const before = way(i - 1), after = way(j);
+    if (before && after && before !== after) out[i] = out[j] = before === 'u' ? [b[0], a[1]] : [a[0], b[1]];
+  }
+  return out.filter((p, i) => p !== out[(i + 1) % n]);
+}
+
 /** A right-angled outline as a grid: its lines, and which fields between them are inside; null if it isn't right-angled. */
-function gridOf(ring: XZ[]): { us: number[]; vs: number[]; free: boolean[][] } | null {
+function gridOf(outline: XZ[]): { us: number[]; vs: number[]; free: boolean[][] } | null {
+  const ring = squared(outline);
   const us = lines(ring.map((p) => p[0])), vs = lines(ring.map((p) => p[1]));
   if (us.length < 2 || vs.length < 2 || us.length > 9 || vs.length > 9) return null;
   for (let i = 0; i < ring.length; i++) {

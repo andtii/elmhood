@@ -98,7 +98,7 @@ export type SeenRoom = { wall: WallName; at?: number; w?: number; deep?: number;
   stands?: { edge: number; a0: number; a1: number; deep: number; ring: XZ[]; foot: number; zero: number; low: number } };
 
 /** A chimney as it was seen (looks.ts `chimneys`): metres from the front's left corner along the ridge, or from the gable to the street, to its middle (left out:
- *  somewhere there); its colour ('#rrggbb'; left out: of brick); how wide it is along the ridge; and the slope it stands in, just under the ridge. */
+ *  somewhere there); its colour ('#rrggbb', or 'metal': clad in black sheet metal, as most are; left out: of brick); how wide it is along the ridge; and the slope it stands in, just under the ridge. */
 export type SeenChimney = { at?: number; colour?: string; w?: number; side?: 'front' | 'left' | 'right' | 'back' };
 
 /** Solar panels in one slope of the main roof as they were seen (looks.ts): `cols` beside each other (each 1.05 m wide) and `rows` of them up the
