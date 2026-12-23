@@ -532,6 +532,9 @@ test('passkeys: added to an account, then the way in on a device that has it', a
     type Choice = { options: { authenticatorSelection: { authenticatorAttachment?: string } } };
     const kept = async (here?: unknown) => ((await (await a.post('/passkey/new', { here })).json()) as Choice).options.authenticatorSelection.authenticatorAttachment;
     assert.deepEqual([await kept(), await kept('yes'), await kept(true)], [undefined, undefined, 'platform']);
+    // for another device: the browser is told to go straight to the QR code
+    const phone = ((await (await a.post('/passkey/new', { phone: true })).json()) as Choice & { options: { hints?: string[] } }).options;
+    assert.deepEqual([phone.hints, phone.authenticatorSelection.authenticatorAttachment], [['hybrid'], 'cross-platform']);
     const r = await a.post('/passkey/add', { flow: make.flow, response: await dev.create(make.options.challenge) });
     assert.equal(r.status, 200, await r.clone().text());
     assert.deepEqual((await a.info()).methods.map((m) => [m.type, m.label]), [['email', 'asa@example.se'], ['passkey', 'iPhone b']]);

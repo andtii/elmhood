@@ -12,14 +12,19 @@ export type StoredPasskey = { id: string; publicKey: string; counter: number; tr
 /** Where the page is: `rpId` its host name, `origin` its origin. */
 export type Site = { rpId: string; origin: string };
 
-/** Options for navigator.credentials.create: a passkey the browser can find by itself at sign-in.
- *  `here`: kept by this very device (Face ID, Windows Hello), not by a phone or a security key. */
-export const newPasskeyOptions = (site: Site, playerId: string, name: string, have: StoredPasskey[], here = false) => generateRegistrationOptions({
+/** Where a new passkey is to be kept. '': whatever the player picks; `here`: by this very device (Face ID, Windows Hello), not by a phone or a
+ *  security key; `phone`: by another device, so the browser goes straight to its QR code. That is the hint `hybrid`, and `cross-platform` for the
+ *  browsers that know no hints (WebAuthn level 3, 5.8.8): the library sets both. */
+export type PasskeyPlace = '' | 'here' | 'phone';
+
+/** Options for navigator.credentials.create: a passkey the browser can find by itself at sign-in. */
+export const newPasskeyOptions = (site: Site, playerId: string, name: string, have: StoredPasskey[], place: PasskeyPlace = '') => generateRegistrationOptions({
     rpName: 'Elmhood', rpID: site.rpId,
     userName: name, userDisplayName: name, userID: new TextEncoder().encode(playerId),
     attestationType: 'none',
     excludeCredentials: have.map((k) => ({ id: k.id, transports: k.transports })),
-    authenticatorSelection: { residentKey: 'required', userVerification: 'required', ...(here ? { authenticatorAttachment: 'platform' as const } : {}) },
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required', ...(place === 'here' ? { authenticatorAttachment: 'platform' as const } : {}) },
+    ...(place === 'phone' ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),
 });
 
 /** The new passkey, or null if the answer doesn't hold. */
