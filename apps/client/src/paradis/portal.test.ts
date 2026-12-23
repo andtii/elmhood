@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LANDFORMS } from '@elmhood/protocol';
 import { MTB_TRAILS } from '../mtb/trails.ts';
-import { BACK, PORTAL, atPortal, inPortal, portalLocal } from './portal.ts';
+import { BACK, FRONT, PORTAL, atPortal, inPortal, portalLocal } from './portal.ts';
 import { LIFTS, onLine } from './lift.ts';
 
 describe('the portal to Paradisfjället', () => {
@@ -22,7 +22,10 @@ describe('the portal to Paradisfjället', () => {
         expect(inPortal(PORTAL.x, PORTAL.z + 0.5)).toBe(true);
         expect(inPortal(PORTAL.x + 2, PORTAL.z)).toBe(false);
         expect(inPortal(BACK.x, BACK.z)).toBe(false);
-        expect(atPortal(BACK.x, BACK.z)).toBe(true);
+        expect(atPortal(BACK.x, BACK.z)).toBe(false);
+        expect(atPortal(FRONT.x, FRONT.z)).toBe(true);
+        // the camera follows some 6 m behind one: before the portal's light, not in it
+        expect(portalLocal(BACK.x + 6 * Math.sin(BACK.yaw), BACK.z + 6 * Math.cos(BACK.yaw)).ahead).toBeGreaterThan(1.5);
         // walking on from there takes one away from it, not in again
         expect(portalLocal(BACK.x - Math.sin(BACK.yaw), BACK.z - Math.cos(BACK.yaw)).ahead).toBeGreaterThan(portalLocal(BACK.x, BACK.z).ahead + 0.9);
     });
