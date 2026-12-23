@@ -186,7 +186,7 @@ export const Minigolf = component((ctx) => {
     /** Plays a putt back, slowly through its big moment unless one wants less motion or looks from above. */
     const roll = (k: number, s: Putt, start: number) => {
         const p0 = s.shot.path[0]!;
-        putted = playing(s, start, mini.survey || matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : looks.get(k)?.slow);
+        putted = playing(s, start, mini.survey || matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : looks.get(k)?.slow, looks.get(k)?.stay);
         view?.event('hit', p0.x, p0.y, p0.z);
     };
     const board = () => BOARDS.find((b) => b.kind === 'minigolf') ?? null;
@@ -227,17 +227,18 @@ export const Minigolf = component((ctx) => {
     };
     if (import.meta.env.DEV) (window as unknown as { __minigolf: unknown }).__minigolf = { mini, miniCard, get built() { return built; }, solo: () => pressGame('minigolf', 'solo', board()), quit, move: (x: number, y: number, z: number, yaw: number) => { miniMove.to = { x, y, z, yaw }; }, hit: (p: number) => hit(p), auto: () => autoHole() };
 
+    /** Whose putt it is that rolls on hole `k`, for a line about it, and how many strokes they have there. */
+    const putter = (c: MiniCard | null, k: number) => ({ n: c?.players.find((p) => p.id === shotBy)?.strokes[k] ?? 0, who: shotBy === play.myId ? '' : `${c ? nameIn(c, shotBy) : ''}: ` });
+    /** The ball is in the cup: said and heard at once, though the hole may stay a while. */
+    const holed = (c: MiniCard | null, k: number) => { const { n, who } = putter(c, k); note(who + scoreWord(n, HOLES[k]!.par), 2.6); sounds.fanfare(n === 1); inCup = true; };
     /** The putt rolling has come to its end: who putted reports it; everyone hears and sees it. */
     const finish = (s: Shot, c: MiniCard | null) => {
         const k = shotHole, h = HOLES[k]!;
         mini.rolling = false;
         if (shotMine) sendMini({ type: 'minigolf', action: 'rest', x: s.x, y: s.y, aim: 0, v: 0, t: 0, holed: s.holed, water: s.water, s: s.s });
-        const n = c?.players.find((p) => p.id === shotBy)?.strokes[k] ?? 0, who = shotBy === play.myId ? '' : `${c ? nameIn(c, shotBy) : ''}: `;
-        if (s.holed) {
-            note(who + scoreWord(n, h.par), 2.6);
-            sounds.fanfare(n === 1);
-            inCup = true;
-        } else if (s.water) { const wet = s.events.at(-1)?.k === 'splash' ? 'Plask!' : 'Över kanten!'; note(shotBy === play.myId ? `${wet} +1 slag, tillbaka dit du slog` : `${who}${wet} +1 slag`, 2.2); }
+        const { n, who } = putter(c, k);
+        if (s.holed) { /* `holed` has said it */ }
+        else if (s.water) { const wet = s.events.at(-1)?.k === 'splash' ? 'Plask!' : 'Över kanten!'; note(shotBy === play.myId ? `${wet} +1 slag, tillbaka dit du slog` : `${who}${wet} +1 slag`, 2.2); }
         else if (Math.hypot(s.x-h.cup[0],s.y-h.cup[1])<.24 && n < MOST) {
             note(who+'Så nära!',1.4);
             sounds.near();
@@ -386,7 +387,7 @@ export const Minigolf = component((ctx) => {
         let at: Sample | null = null, s = 0, since = 0, who = active?.id ?? -1, ht = t;
         const rolling = putted;
         if (rolling) {
-            const p = rolling.step(now, (e) => { view?.event(e); soundOf(h, e); if (e.k === 'lip') note('På hålkanten!', 1); });
+            const p = rolling.step(now, (e) => { view?.event(e); soundOf(h, e); if (e.k === 'lip') note('På hålkanten!', 1); else if (e.k === 'cup') holed(c, k); });
             at = p.ball; since = p.since; who = shotBy;
             // what moves goes by the ball's own time while it rolls
             ht = rolling.shot.t0 + since;

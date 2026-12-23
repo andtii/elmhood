@@ -252,6 +252,12 @@ describe('a putt played back', () => {
         const end = p.step(1e6, () => { throw new Error('again'); });
         expect(end.done).toBe(true); expect(end.ball).toEqual(pathAt(shot, shot.time));
     });
+    it('stays a while with the ball in the cup where the hole asks for it, and only then', () => {
+        const h = hole({ tee: [0, 0.5], cup: [0, 2], cupDeck: 'a', decks: [{ id: 'a', ring: rect(-0.5, 0, 0.5, 3) }] });
+        const over = (aim: number) => { const p = playing(putting(h, 0, 0.5, aim, 1.4, 0), 0, [], 3), at = (s: number) => p.step(s * 1000, () => {}).done; at(20); return { holed: p.shot.holed, then: at(p.shot.time + 2.9), later: at(p.shot.time + 3.1) }; };
+        expect(over(0)).toEqual({ holed: true, then: false, later: true });
+        expect(over(1)).toEqual({ holed: false, then: true, later: true });
+    });
     it('is the same worked out while it rolls as whole, on every hole', () => {
         for (const h of [...HOLES, example]) for (const w of h.ways ? [h.ways.safe[0]!, h.ways.daring[0]!] : [{ aim: 0.1, v: 3 }]) {
             const whole = shoot(h, h.tee[0], h.tee[1], w.aim, w.v, 12.3), p = putting(h, h.tee[0], h.tee[1], w.aim, w.v, 12.3);
