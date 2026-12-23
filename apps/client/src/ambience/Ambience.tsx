@@ -21,7 +21,7 @@ import { music } from '../music/store.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { rng } from '../world/nature/rand.ts';
 import { serverNow } from '../trains/timetable.ts';
-import { birdPose, type BirdPose } from '../wildlife/birds.ts';
+import { birdPose, newPose } from '../wildlife/birds.ts';
 import { liveFlocks, scaredFlocks } from '../wildlife/liveFlocks.ts';
 import { environment } from '../sky/environment.ts';
 import { airOf, newAir } from './air.ts';
@@ -58,7 +58,7 @@ export const Ambience = component((ctx) => {
     const near: Sounding[] = [], birds: Singing[] = [];
     const fwd = new Vector3();
     const town = new TownSounds(engine, place, air);
-    const pose: BirdPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flying: false, k: 0 };
+    const pose = newPose();
     let acc = 0, slow = 1e9, lookX = 1e9, lookZ = 1e9, lookTiles = -1, slot = -1, chat = -1;
 
     const onVisibility = () => { if (document.hidden) engine.setMaster(0, 0.05); };
