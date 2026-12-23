@@ -46,6 +46,7 @@ const hole: Hole = {
     n: 13, name: 'Kaninkaos', theme: 'rabbits', par: 3,
     tip: 'Följ gräset eller slå när öronen står upp!',
     tee, cup, rides, winds: true,
+    posts: [{ at: [-0.522, 2.56], r: 0.138, tall: 0.108 }],
     decks: [{
         id: 'meadow', ring,
         walls: [[[-1.85, 5.68], [-1.22, 5.5], [-0.44, 5.58], [0.4, 5.77]], [[1.55, 5.77], [2, 5.64]]],
@@ -55,9 +56,9 @@ const hole: Hole = {
             { k: 'hill', c: [-1.38, 4.84, 0.72], h: 0.19 },
             // Spoil at the back of each burrow, shallow enough to putt across.
             { k: 'hill', c: [-0.28, 2.56, 0.235], h: 0.035 },
-            { k: 'hill', c: [0.86, 3.7, 0.226], h: 0.032 },
+            { k: 'hill', c: [0.816, 3.7, 0.196], h: 0.032 },
             { k: 'hill', c: [-0.62, 5, 0.234], h: 0.034 },
-            { k: 'hill', c: [0.22, 6.37, 0.198], h: 0.024 },
+            { k: 'hill', c: [0.03, 6.26, 0.176], h: 0.024 },
             { k: 'hill', c: [-1.26, 2.12, 0.223], h: 0.034 },
             { k: 'funnel', c: [...cup, 0.69], h: 0.046 },
         ],
