@@ -74,6 +74,9 @@ export function basketSwing(b: Yard, x: number, z: number, angle: number) {
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) bar(m, f.P(u * r * 0.7, v * r * 0.7, y), f.P(u * 0.4, 0, 2.4), 0.012, STEEL);
 }
 
+/** How a tower's slide goes, from its deck to its foot, as (u, height); its ladder is on the other side, `ladder` out from the middle (m). */
+export const SLIDE = { way: [[-0.45, 1.3], [-0.2, 1.25], [1.75, 0.32], [2.3, 0.24]] as readonly UV[], deck: 1.3, middle: -1.1, ladder: -2.45 };
+
 /** A tower under a roof: a ladder up on -u, a net on -v, a slide down to +u. */
 export function climbingTower(b: Yard, x: number, z: number, angle: number) {
     const f = spot(b, x, z, angle), m = b.m, k = Math.floor(placeChance(x, z) * 4), main = PLAY[k]!, second = PLAY[(k + 1) % 4]!, c = -1.1, w = 0.65, deck = 1.3, eave = 2.55, top = 3.15;
@@ -95,7 +98,7 @@ export function climbingTower(b: Yard, x: number, z: number, angle: number) {
     for (let i = 0; i < 4; i++) { const t = -w + 0.1 + (i * (2 * w - 0.2)) / 3; bar(m, f.P(c + t, -w - 0.5, -0.05), f.P(c + t, -w, deck), 0.014, ROPE); }
     for (let i = 1; i < 4; i++) bar(m, f.P(c - w, -w - 0.5 * (1 - i / 4), deck * i / 4), f.P(c + w, -w - 0.5 * (1 - i / 4), deck * i / 4), 0.014, ROPE);
     // the slide: down, then level at its foot
-    const s = 0.24, way = [[c + w, deck], [c + w + 0.25, deck - 0.05], [1.75, 0.32], [2.3, 0.24]] as const;
+    const s = 0.24, { way } = SLIDE;
     for (let i = 0; i + 1 < way.length; i++) {
         const [u0, y0] = way[i]!, [u1, y1] = way[i + 1]!, n = [y0 - y1, 0, u1 - u0] as const;
         m.quad(f.P(u0, -s, y0), f.P(u1, -s, y1), f.P(u1, s, y1), f.P(u0, s, y0), STEEL, f.N(...n));
@@ -116,22 +119,41 @@ const HORSE: readonly (readonly UV[])[] = [
     [[0.38, 0.95], [0.46, 0.95], [0.4, 1.05]],
     [[-0.38, 0.64], [-0.42, 0.52], [-0.58, 0.38], [-0.56, 0.54]],
 ];
-/** An animal on a coil spring, its nose to +u. */
-export function springer(b: Yard, x: number, z: number, angle: number) {
-    const f = spot(b, x, z, angle), m = b.m, col = PLAY[Math.floor(placeChance(x, z) * 4)]!, dark = col.clone().multiplyScalar(0.72);
+/** The colour of what stands at a place. */
+export const playColour = (x: number, z: number): Color => PLAY[Math.floor(placeChance(x, z) * 4)]!;
+
+/** An animal on a coil spring, its nose to +u. `still`: drawn; not where somebody else draws it, as it rocks (apps/client/src/swings/). */
+export function springer(b: Yard, x: number, z: number, angle: number, still = true) {
+    const f = spot(b, x, z, angle);
+    if (still) springHorse(b.m, f, playColour(x, z));
+    frameBox(b.solid, f, -0.45, 0.5, -0.18, 0.18, -0.3, 0.7, BLACK);
+}
+/** How high its seat is (m). */
+export const HORSE_SEAT = 0.65;
+export function springHorse(m: MeshBuilder, f: LocalFrame, col: Color) {
+    const dark = col.clone().multiplyScalar(0.72);
     lathe(m, f, 0, 0, [[0.11, -0.1], [0.12, 0.06], [0.09, 0.14], [0.12, 0.22], [0.09, 0.3], [0.12, 0.38]], BLACK, 7);
     // two boards sawn out as a horse, the seat between them
     for (const v of [-0.13, 0.13]) for (const shape of HORSE) cutOut(m, f, v, 0.02, shape, col);
     frameBox(m, f, -0.34, 0.12, -0.17, 0.17, 0.6, 0.65, dark);
     bar(m, f.P(0.34, -0.3, 0.84), f.P(0.34, 0.3, 0.84), 0.02, BLACK, 4);
     bar(m, f.P(0.12, -0.32, 0.4), f.P(0.12, 0.32, 0.4), 0.02, BLACK, 4);
-    frameBox(b.solid, f, -0.45, 0.5, -0.18, 0.18, -0.3, 0.7, BLACK);
 }
 
-/** A seesaw for two, resting on its one end. */
-export function seesaw(b: Yard, x: number, z: number, angle: number) {
-    const k = placeChance(x, z), f = spot(b, x, z, angle), m = b.m, col = PLAY[Math.floor(k * 4)]!, tilt = k * 9 % 1 < 0.5 ? 0.17 : -0.17, y = (u: number) => 0.55 + u * tilt;
-    for (const v of [-0.16, 0.16]) bar(m, f.P(0, v, -0.2), f.P(0, v, 0.62), 0.045, STEEL, 5);
+/** A seesaw: how high its middle is, how far out one sits and how high over the board's middle line, and how it rests when nobody does (its rise a metre along u). */
+export const SEESAW = { middle: 0.55, out: 1.5, seat: 0.1 } as const;
+export const seesawRest = (x: number, z: number): number => (placeChance(x, z) * 9 % 1 < 0.5 ? 0.17 : -0.17);
+
+/** A seesaw for two, resting on its one end. `still`: its board too; not where somebody else draws it, as it goes (apps/client/src/swings/). */
+export function seesaw(b: Yard, x: number, z: number, angle: number, still = true) {
+    const f = spot(b, x, z, angle);
+    for (const v of [-0.16, 0.16]) bar(b.m, f.P(0, v, -0.2), f.P(0, v, 0.62), 0.045, STEEL, 5);
+    if (still) seesawBoard(b.m, f, playColour(x, z), seesawRest(x, z), SEESAW.middle);
+    frameBox(b.solid, f, -1.7, 1.7, -0.15, 0.15, -0.2, 0.6, STEEL);
+}
+/** Its board, its seats and handles, its middle `up` over the frame's ground. */
+export function seesawBoard(m: MeshBuilder, f: LocalFrame, col: Color, tilt: number, up: number) {
+    const y = (u: number) => up + u * tilt;
     log(m, f, -1.7, 0, 1.7, 0, y(-1.7), 0.07, col, col, y(1.7));
     for (const u of [-1.5, 1.5]) {
         const i = u - Math.sign(u) * 0.38;
@@ -139,7 +161,6 @@ export function seesaw(b: Yard, x: number, z: number, angle: number) {
         bar(m, f.P(i, 0, y(i)), f.P(i, 0, y(i) + 0.32), 0.02, STEEL, 4);
         bar(m, f.P(i, -0.17, y(i) + 0.32), f.P(i, 0.17, y(i) + 0.32), 0.02, STEEL, 4);
     }
-    frameBox(b.solid, f, -1.7, 1.7, -0.15, 0.15, -0.2, 0.6, STEEL);
 }
 
 /** A square sandpit in round logs, with a board to sit and bake on in two corners. */
@@ -164,8 +185,9 @@ export function balanceBeam(b: Yard, x: number, z: number, angle: number) {
 }
 
 const HOUSE = ['#8f2f21', '#d9b75b', '#4d7f9d', '#6c8f5a'].map((c) => new Color(c));
-const MAKE: Record<PlayKind, (b: Yard, x: number, z: number, angle: number) => void> = {
-    swings: swingFrame, basket: basketSwing, tower: climbingTower, springer, seesaw, sandpit, beam: balanceBeam,
+const MAKE: Record<PlayKind, (b: Yard, x: number, z: number, angle: number, still?: boolean) => void> = {
+    swings: swingFrame, basket: basketSwing, tower: climbingTower, springer, seesaw, beam: balanceBeam, sandpit: (b, x, z, a) => sandpit(b, x, z, a),
     playhouse: (b, x, z, a) => playhouse(b, x, z, a, HOUSE[Math.floor(placeChance(x, z) * 4)]!),
 };
-export const playThing = (b: Yard, kind: PlayKind, x: number, z: number, angle: number) => MAKE[kind](b, x, z, angle);
+/** `still`: with what of it moves when somebody is on it, which the game draws itself. */
+export const playThing = (b: Yard, kind: PlayKind, x: number, z: number, angle: number, still = true) => MAKE[kind](b, x, z, angle, still);

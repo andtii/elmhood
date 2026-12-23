@@ -14,6 +14,7 @@ import { FEET, Swing, along, leapTo, type Hung, type P3 } from './swing.ts';
 const LEAP = 0.55, NEARER = 0.4;
 
 export class SwingRide implements SeatRide {
+    readonly sway = 0.75;
     readonly at: Hung; readonly swing = new Swing();
     private leaving = false;
     private hop: { a: P3; b: P3; t: number } | null = null;

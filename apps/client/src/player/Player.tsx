@@ -96,7 +96,7 @@ import { seeTick } from '../world/seeThrough.ts';
 import { view as hudView } from '../hud/view.ts';
 import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
-import { onSwing } from '../swings/figure.ts';
+import { onToy } from '../swings/figure.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
 import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
@@ -168,7 +168,6 @@ const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
 const SKI_DIST = 6.2;   // m: the camera behind somebody on water skis
-const SWAY = 0.75;   // how much of a swing's to and fro the camera leaves out
 const TRAMP_DIST = 5.8, TRAMP_CALM = 0.6;   // m: the camera behind somebody on a trampoline, and how much of the bouncing it leaves out
 const BIKE_DIST = 5.6;     // m: the camera behind somebody cycling
 const CAR_DIST = 8.2, CAR_OVER = 0.9;   // m: the camera behind a taxi, and how much higher
@@ -928,6 +927,7 @@ export const Player = component((ctx) => {
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.pose : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
+        if (sitting.ride?.anim) me.anim = sitting.ride.anim;   // (climbing up to a slide)
         // on a pulka: sitting in it (others draw it by the anim); the snow on the hills five times a second
         sledTick(dt);
         if (sledding.sled) me.anim = 'sled';
@@ -982,7 +982,7 @@ export const Player = component((ctx) => {
         const yaw = ride || sk.on ? prevYaw + wrapAngle(me.yaw - prevYaw) * alpha() : me.yaw;
         avatar.group.rotation.y = yaw;
         if (!ride && !sk.on) pilot.pose(rig, avatar.group, yaw);   // (a bicycle turns the figure itself)
-        if (sitting.ride) onSwing(avatar.group, sitting.seat?.key, sitting.seat!.yaw);
+        if (sitting.ride) onToy(avatar.group, sitting.seat?.key, sitting.seat!.yaw, sitting.ride.anim ?? 'sit');
         avatar.group.visible = rideView.on ? !onTrain() || within : third && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (car) {
@@ -1079,9 +1079,9 @@ export const Player = component((ctx) => {
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             // on a swing the camera stays nearly where it hangs, and lets it go to and fro (swings/)
-            const hangs = sitting.ride && sitting.seat;
+            const leaves = sitting.ride?.sway ?? 0, hangs = leaves > 0 && sitting.seat;
             if (hangs) Object.assign(sway, { x: hangs.x, y: hangs.y, z: hangs.z });
-            sway.k += ((hangs ? SWAY : 0) - sway.k) * Math.min(1, dt * 4);
+            sway.k += (leaves - sway.k) * Math.min(1, dt * 4);
             const still0 = sway.k > 0.001 ? sway.k : 0, cx = nx + (sway.x - nx) * still0, cz = nz + (sway.z - nz) * still0, cy = (sway.y - ny) * still0;
             // Look just past the trailing shoulder so the feet and the rail stay in sight.
             let shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;

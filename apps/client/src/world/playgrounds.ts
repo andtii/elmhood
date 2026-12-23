@@ -1,7 +1,7 @@
 // The playgrounds' swings, slides and spring animals in the tile where each stands (town/play.gen.json, made by
-// tools/pipeline/src/build-play.ts): drawn in the buildings' mesh and solid, their benches among the tile's own (tileBenches.ts); the
-// swings' larger seats hang in swings/. Pure.
-import { playThing, swingFrame, type MeshBuilder, type PlayKind } from '@elmhood/town-kit';
+// tools/pipeline/src/build-play.ts): drawn in the buildings' mesh and solid, their benches among the tile's own (tileBenches.ts); what
+// of them moves is drawn by swings/. Pure.
+import { playThing, type MeshBuilder, type PlayKind } from '@elmhood/town-kit';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
 import type { Clearing } from './nature/clearings.ts';
 import type { TileBench } from './props/tileBenches.ts';
@@ -24,5 +24,5 @@ export const playBenches = (id: string): TileBench[] => playOf(id).flatMap(([k, 
 /** Draws a tile's, and what is solid of it. */
 export function drawPlay(id: string, m: MeshBuilder, solid: MeshBuilder, y: (x: number, z: number) => number) {
     const b = { m, solid, y, month: 6 };
-    for (const [k, x, z, a] of playOf(id)) if (k === 'swings') swingFrame(b, x, z, a, false); else if (k !== 'bench') playThing(b, k, x, z, a);
+    for (const [k, x, z, a] of playOf(id)) if (k !== 'bench') playThing(b, k, x, z, a, false);
 }
