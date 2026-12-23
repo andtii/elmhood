@@ -8,7 +8,8 @@
 import { wrapAngle } from '@elmhood/protocol';
 import { Vector3, type Bone, type Object3D } from 'three';
 import { Turning, isBounce } from '../trampoline/tricks.ts';
-import { isSwim } from '../swim/rules.ts';
+import { serverNow } from '../net/clock.ts';
+import { crawl, isSwim, strokePhase } from '../swim/rules.ts';
 import { isWaterski, SKI_WAIT } from '../waterski/anim.ts';
 import { FB, type FigureDims } from './figure.ts';
 import { downAt, legAt, standing, strideAt, type Leg } from './stride.ts';
@@ -80,7 +81,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     function talk(on: boolean) { talks = on; }
 
     /** `rise`: how fast the figure goes up (m/s), for the arms on a trampoline. */
-    function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0) {
+    function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0, playerId = 0) {
         dt = Math.min(Math.max(dt, 0), 0.1);
         t += dt;
         if (!Number.isFinite(rawSpeed) || rawSpeed < 0) rawSpeed = 0;
@@ -118,10 +119,12 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         aW = approach(aW, isBounce(anim) ? 1 : 0, 9, dt);
         const over = turning.update(dt, anim), rising = smooth(-3, 4, rise);
         const swimming = isSwim(anim), curled = anim === 'swim-bomb', afloat = anim === 'swim-float';
-        zW = approach(zW, swimming && !curled && !afloat ? 1 : 0, 6, dt);
-        oW = approach(oW, afloat ? 1 : 0, 6, dt);
+        // Stay stretched out through the glide, then tread water as drag slows us.
+        const coast = afloat ? smooth(0.25, 1.15, Math.abs(speed)) : 0;
+        zW = approach(zW, swimming && !curled && !afloat ? 1 : coast, 6, dt);
+        oW = approach(oW, afloat ? 1 - coast : 0, 6, dt);
         nW = approach(nW, curled ? 1 : 0, 10, dt);
-        lay = approach(lay, !swimming || curled || afloat ? 0 : anim === 'swim-dive' ? 2.3 : anim === 'swim-under' ? 1.75 : 1.2, 5, dt);
+        lay = approach(lay, !swimming || curled ? 0 : afloat ? 1.2 * coast : anim === 'swim-dive' ? 2.3 : anim === 'swim-under' ? 1.75 : 1.2, 5, dt);
         const wet = Math.max(zW, oW), tuck = Math.max(over.tuck, nW);
         fW = approach(fW, flying ? 1 : 0, 5, dt);
         dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
@@ -194,6 +197,16 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             look - 0.07 * Math.cos(TAU * step) * feet * (1 - 0.4 * run) + 0.08 * c * mov * glide + dW * 0.3 * Math.sin(beat / 2),
             0.04 * c * mov * glide - 0.03 * over1 + 0.05 * weight + bank * mov + dW * 0.14 * Math.sin(beat / 2 + 0.6),
         );
+        // The face belongs to the body on a Kuller. Roll it to breathe on the right recovery.
+        const stroking = anim === 'swim' || anim === 'swim-under';
+        const phase = stroking ? strokePhase(serverNow() / 1000, playerId) : 0;
+        const fast = stroking ? crawl(Math.abs(speed)) : 0;
+        const reach = stroking ? Math.min(1, 0.18 + Math.abs(speed)) : 0;
+        const draw = reach * (0.5 - 0.5 * Math.cos(phase));
+        if (anim === 'swim') {
+            body.rotation.y += zW * fast * 0.78 * Math.max(0, -Math.sin(phase));
+            body.rotation.x += zW * (1 - fast) * draw * 0.32;
+        }
         const squash = 1 + 0.012 * breath * (1 - mov) + 0.014 * pant - 0.02 * Math.abs(c) * mov * ex.bounce * lerp(1, 0.4, run);
         body.scale.set(2 - squash, squash, 2 - squash);
 
@@ -212,10 +225,10 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             leg.position.set(restLeg[i].x + 0.012 * k * sg * free, restLeg[i].y + lift + bounce * 0.5 * glide, restLeg[i].z + leg3.back * k - kW * 0.12 * k * mov * sg * s);
             // sitting: legs point forwards; flying: trail behind and kick slowly
             leg.rotation.x = lerp(lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW), 0.35 + 0.12 * Math.sin(t * 1.4 + i * 2), cW)
-                + zW * 0.32 * Math.sin(t * 9 + i * Math.PI) + oW * 0.45 * Math.sin(t * 3.2 + i * Math.PI)
+                + zW * lerp(0.55 * draw, sg * 0.36 * Math.sin(3 * phase), fast) + oW * 0.45 * Math.sin(t * 3.2 + i * Math.PI)
                 + gW * 0.35 + aW * (0.12 + 0.25 * (1 - rising)) * (1 - tuck) + 1.5 * tuck + (0.32 + 0.75 * qW) * rW * (1 - tuck)
                 + dW * 0.3 * Math.sin(beat / 2 + i * Math.PI);
-            leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI)) + sg * 0.32 * out;
+            leg.rotation.z = sg * zW * (1 - fast) * 0.46 * draw + dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI)) + sg * 0.32 * out;
         }
 
         // --- hands: float beside the body, swing opposite the legs, gestures on top
@@ -272,12 +285,12 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             if (aW > 0.001) v3.lerp(goal.set(sg * (dims.R + (0.2 - 0.1 * rising) * k), lerp(r.y + 0.12 * k, dims.top - 0.02 * k, rising), -0.05 * k).lerp(goal2.set(sg * dims.R * 0.7, dims.leg + 0.2 * k, front - 0.06 * k), tuck), aW);
             // on water skis: both hands on the bar in front
             if (rW > 0.001) v3.lerp(goal.set(sg * 0.1 * k, r.y + 0.12 * k, front - 0.2 * k).lerp(goal2.set(sg * dims.R * 0.7, dims.leg + 0.2 * k, front - 0.06 * k), tuck), rW);
-            // swimming: a crawl, one arm after the other over the head and back along the side; floating they scull to the sides
+            // Sweep out together, tuck in and reach forward. At speed the hands alternate.
             if (zW > 0.001) {
-                const ph = t * 4.6 + i * Math.PI;
-                v3.lerp(goal.set(sg * (dims.R + 0.1 * k), dims.top * 0.7 + 0.48 * k * Math.cos(ph), 0.4 * k * Math.sin(ph)), zW);
-                // under water and head first both arms are out in front
-                if (anim !== 'swim') v3.lerp(goal2.set(sg * 0.1 * k, dims.top + 0.12 * k, -0.04 * k), zW);
+                const wide = reach * Math.max(0, Math.sin(phase));
+                goal.set(sg * (0.1 + 0.55 * wide) * k, dims.top + (0.12 - 0.78 * draw) * k, (-0.04 - 0.2 * wide) * k);
+                if (fast > 0) goal.lerp(goal2.set(sg * (dims.R + 0.1 * k), dims.top * 0.7 + sg * 0.48 * k * Math.cos(phase), -sg * 0.4 * k * Math.sin(phase)), fast);
+                v3.lerp(goal, zW);
             }
             if (oW > 0.001) v3.lerp(goal.set(sg * (dims.R + (0.2 + 0.06 * Math.sin(t * 2.6)) * k), dims.top * 0.62, -0.08 * k * Math.cos(t * 2.6)), oW);
             // curled up: round the knees
@@ -322,7 +335,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         const root = bones[FB.root], mid = dims.top * 0.5;
         const tip = over.x - lay;
         root.rotation.set(tip, over.y, roll);
-        root.position.y += mid * (1 - Math.cos(tip)) + 0.2 * k * (anim === 'swim' ? zW : 0);
+        root.position.y += mid * (1 - Math.cos(tip)) + 0.2 * k * (anim === 'swim' || afloat ? zW : 0);
         root.position.z = -mid * Math.sin(tip);
     }
 
