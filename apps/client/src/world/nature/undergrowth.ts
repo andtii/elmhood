@@ -95,7 +95,7 @@ export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x:
     const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { berries: leaves < 0.35 ? models.stalks : models.berries, young: models.young, stump: models.stump, log: models.log, rough: leaves < 0.35 ? models.bare : autumn > 0.7 ? models.brown : autumn > 0.15 ? models.yellow : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
     const kinds = (['berries', 'rough', 'sedge', 'young', 'stump', 'log'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
-        return own.length ? [{ own, y: own.map((g) => sampleGrid(t.terrain[0], g.x, g.z) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind], false, kind === 'stump' || kind === 'log' ? bark : undefined) }] : [];
+        return own.length ? [{ own, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind], false, kind === 'stump' || kind === 'log' ? bark : undefined) }] : [];
     });
     /** Has those in view drawn. */
     const fill = () => {
