@@ -12,6 +12,15 @@ const STEEL = hsl(0.6, 0.05, 0.22), WOOD = hsl(0.07, 0.42, 0.42), WHITE = hsl(0.
 export interface ShelterLook { steel?: Color; /** under the roof */ lining?: Color; seat?: Color }
 
 const PAPER = hsl(0.12, 0.1, 0.86), INK = hsl(0.6, 0.05, 0.45), BAND = hsl(0.6, 0.55, 0.3);
+/** A timetable in its case, about its middle, `w` wide, `h` high and `deep` (m): the paper, a coloured head and its lines, no words, each so far out from the case
+ *  (`out`) that they don't flicker into each other from afar. A shelter's and a stop's pole's (the client's props/signs.ts). */
+export const TIMETABLE: { w: number; h: number; deep: number; sheets: readonly { from: readonly [number, number]; to: readonly [number, number]; out: number; col: Color }[] } = {
+    w: 0.54, h: 0.75, deep: 0.03,
+    sheets: [
+        { from: [-0.235, -0.34], to: [0.235, 0.255], out: 0.008, col: PAPER }, { from: [-0.235, 0.255], to: [0.235, 0.34], out: 0.008, col: BAND },
+        ...Array.from({ length: 6 }, (_, i) => ([[-0.2, -0.13], [-0.09, i % 2 ? 0.12 : 0.19]] as const).map(([a, b]) => ({ from: [a, -0.295 + i * 0.085] as const, to: [b, -0.27 + i * 0.085] as const, out: 0.015, col: INK }))).flat(),
+    ],
+};
 /** How high its panes reach, from and to, and the lamp under its roof (m over its floor). */
 export const SHELTER_PANE: readonly [number, number] = [0.3, 1.95], SHELTER_LAMP: readonly [number, number] = [2.235, 2.272];
 /** Its roof is over this (m over its floor): what is lower has no snow on it. */
@@ -37,14 +46,10 @@ export function busShelter(b: Yard, glass: MeshBuilder, x: number, z: number, an
     for (const y of [0.25, 1.95]) frameBox(m, f, -L + 0.08, L - 0.08, -W + 0.04, -W + 0.08, y, y + 0.05, steel);
     for (let i = 0; i < 3; i++) frameBox(m, f, -bench, bench, -W + 0.2 + i * 0.13, -W + 0.31 + i * 0.13, 0.43, 0.47, seat);
     for (const u of [-bench + 0.2, bench - 0.2]) frameBox(m, f, u - 0.03, u + 0.03, -W + 0.22, -W + 0.5, -0.2, 0.43, steel);
-    // the timetable, in a case on the inside of one end: a coloured head and its lines
-    const e = -L + 0.1, c = -0.12;
-    frameBox(m, f, e, e + 0.03, c - 0.27, c + 0.27, 0.95, 1.7, steel);
-    const sheet = (v0: number, v1: number, y0: number, y1: number, out: number, col: Color) => m.quad(f.P(e + out, c + v0, y0), f.P(e + out, c + v1, y0), f.P(e + out, c + v1, y1), f.P(e + out, c + v0, y1), col, f.N(1, 0, 0));
-    // (each so far off what is behind it that they don't flicker into each other from afar)
-    sheet(-0.235, 0.235, 0.985, 1.58, 0.038, PAPER);
-    sheet(-0.235, 0.235, 1.58, 1.665, 0.038, BAND);
-    for (let i = 0; i < 6; i++) for (const [v0, v1] of [[-0.2, -0.13], [-0.09, i % 2 ? 0.12 : 0.19]] as const) sheet(v0, v1, 1.03 + i * 0.085, 1.055 + i * 0.085, 0.045, INK);
+    // the timetable, in its case on the inside of one end
+    const e = -L + 0.1, c = -0.12, T = TIMETABLE, mid = 1.325;
+    frameBox(m, f, e, e + T.deep, c - T.w / 2, c + T.w / 2, mid - T.h / 2, mid + T.h / 2, steel);
+    for (const { from: [v0, y0], to: [v1, y1], out, col } of T.sheets) m.quad(f.P(e + T.deep + out, c + v0, mid + y0), f.P(e + T.deep + out, c + v1, mid + y0), f.P(e + T.deep + out, c + v1, mid + y1), f.P(e + T.deep + out, c + v0, mid + y1), col, f.N(1, 0, 0));
     frameBox(m, f, -Math.min(0.6, L - 0.5), Math.min(0.6, L - 0.5), -0.05, 0.05, ...SHELTER_LAMP, PAPER);
     // the panes: the back and both ends, a sheet each. A corner's colour is where it is on its pane: how far along and how far up (m), and how long that is
     const pane = (u0: number, v0: number, u1: number, v1: number, n: V3) => {

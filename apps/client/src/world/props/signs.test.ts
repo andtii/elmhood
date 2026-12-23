@@ -34,7 +34,7 @@ it('every sign is a plate cut to its shape, with an edge and a back of metal, on
                 a.fromBufferAttribute(p, i.getX(t)); b.fromBufferAttribute(p, i.getX(t + 1)); c.fromBufferAttribute(p, i.getX(t + 2)); q.fromBufferAttribute(n, i.getX(t));
                 const area = b.sub(a).cross(c.sub(a)).multiplyScalar(0.5);
                 if (area.dot(q) < -1e-9) wrong++;
-                if (m === plates) front += area.z; else if (q.z < -0.99 && a.y > 100.7 && Math.abs(a.z - 30.044) < 0.002) back -= area.z;
+                if (m === plates) front += area.z; else if (q.z < -0.99 && a.y > box.min.y - 1e-6 && Math.abs(a.z - 30.044) < 0.002) back -= area.z;
             }
         }
         const real = o.reduce((s, [x, y], i) => s + (x * o[(i + 1) % o.length]![1] - y * o[(i + 1) % o.length]![0]) / 2, 0) / 1e4;
@@ -56,4 +56,11 @@ it('the bus stop\'s own pole is the map\'s, however often it is asked for', () =
     expect(busStopPole()[0][0].index!.count).toBe(was);
     expect(busStopPole()[0][0].index!.count).toBe(was);
     expect(count()).toBe(was);
+});
+it('a bus stop\'s pole has its timetable where one reads it, clear of the plate with its name', () => {
+    const [poles] = buildSigns(tile, [{ p: [0, 0], a: 0, s: ['bus_stop'] }])!.objects as unknown as Mesh[], [bare] = buildSigns(tile, [{ p: [0, 0], a: 0, s: ['yield'] }])!.objects as unknown as Mesh[];
+    const paper = (m: Mesh) => { const p = m.geometry.getAttribute('position'), n = m.geometry.getAttribute('normal'); return Array.from({ length: p.count }, (_, i) => i).filter((i) => n.getZ(i) > 0.99 && p.getZ(i) > 0.075 && p.getY(i) < 101.7).map((i) => p.getY(i) - 100); };
+    const at = paper(poles!);
+    expect(at.length).toBeGreaterThan(20); expect(Math.min(...at)).toBeGreaterThan(1); expect(Math.max(...at)).toBeLessThan(1.64);
+    expect(paper(bare!)).toEqual([]);
 });

@@ -5,10 +5,11 @@
 // Built lazily for stops near the player (their tile's terrain must be loaded for the height).
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { BufferAttribute, BufferGeometry, type CanvasTexture, Group, Mesh, MeshBasicMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, type CanvasTexture, Group, Mesh, MeshStandardMaterial } from 'three';
 import { canvasPicture } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
+import { reflective } from '../sky/reflex.ts';
 import { signSpot } from '../world/props/signSpot.ts';
 import { busStopPole } from '../world/props/signs.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
@@ -92,7 +93,9 @@ export const BusStops = component((ctx) => {
     root.name = 'bus-stops';
     let signs: Sign[] | null = null;
     let tex: CanvasTexture | null = null, rows = 1;
-    const plateMat = new MeshBasicMaterial({ toneMapped: false });
+    // (lit by the street lamps as the sign over it is, and shining back at one's own: it was as white at midnight as at noon)
+    const plateMat = reflective(new MeshStandardMaterial({ roughness: 0.5 }));
+    plateMat.defines = { ...plateMat.defines, NO_WEATHER: '' };
     let pole: ReturnType<typeof busStopPole> | null = null;
     const built = new Map<string, { g: Group; plate: BufferGeometry; sure: boolean; s: Sign }>();
     let tick = 0, drawnPlan: unknown = null;
