@@ -7,6 +7,7 @@ import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
 import { me } from '../state.ts';
+import { walkerY } from '../world/terrain.ts';
 import { remotes, poseAt, INTERP_DELAY } from './net.ts';
 import { onToy } from '../swings/figure.ts';
 import { type Avatar } from '../player/avatar.ts';
@@ -111,6 +112,7 @@ export const RemotePlayers = component((ctx) => {
             if (!sameWorld(advOf(r))) e.a.group.visible = false;
             if (blocked && selfie.on) e.a.group.visible = false;   // nobody blocked in a selfie
             if (!e.a.group.visible) { e.fresh = true; continue; }
+            if (!inBus && !aboard) pose.y = walkerY(pose.x, pose.y, pose.z, pose.anim);
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
             // velocity from the interpolated motion, lightly smoothed (the animator smooths more);
