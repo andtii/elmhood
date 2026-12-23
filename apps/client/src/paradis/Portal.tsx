@@ -1,6 +1,6 @@
 // The portal to Paradisfjället (portal.ts): a ring of frosted stone on two pillars, a swirl of icy
 // light inside it, a glow round it at night, and a sign before it. Drawn within 450 m; what is behind
-// it (the big hill) is never here: it is fjallet/, opened by walking in.
+// it (the big hill) is never here: it is berget/, opened by walking in.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import {
@@ -17,10 +17,13 @@ import { fjall, fjallPress } from '../fjallet/state.ts';
 import { startMusic } from '../berget/music.ts';
 import { takeMusic } from '../radio/ownMusic.ts';
 import { flyg } from '../flyg/state.ts';
+import { watched } from '../version/watch.ts';
 import { BACK, PORTAL } from './portal.ts';
 
-/** `?fjallet=ny`: the portal leads to the new mountain (berget/), until it takes the old one's place. */
-const NEW = new URLSearchParams(location.search).get('fjallet') === 'ny';
+/** The portal leads to the open mountain (berget/); `?fjallet=gammal`: to the first one (fjallet/). */
+const FIRST = new URLSearchParams(location.search).get('fjallet') === 'gammal';
+// (a file that doesn't come is asked for again, and a page older than the site is told to load the new version)
+const loadMountain = watched(() => import('../berget/game.ts')), loadFirst = watched(() => import('../fjallet/game.ts'));
 
 function swirl(): ShaderMaterial {
     return new ShaderMaterial({
@@ -105,17 +108,17 @@ export const Portal = component((ctx) => {
         if (fjall.open || loading) return;
         fjall.open = true; fjall.prompt = false; loading = true;
         const back = () => { game = null; fjall.open = false; teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); };
-        if (NEW) {
+        if (!FIRST) {
             // the music at once, on the press itself; the mountain when it is here
             const give = takeMusic(), music = startMusic(), wake = townRests(three);
-            void import('../berget/game.ts').then((m) => {
+            void loadMountain().then((m) => {
                 loading = false;
                 if (!fjall.open) { music.stop(); give(); wake(); return; }
                 game = m.openBerget(music, () => { give(); wake(); back(); });
             }, () => { loading = false; fjall.open = false; music.stop(); give(); wake(); });
             return;
         }
-        void import('../fjallet/game.ts').then((m) => {
+        void loadFirst().then((m) => {
             loading = false;
             if (!fjall.open) return;
             game = m.openFjallet(back);

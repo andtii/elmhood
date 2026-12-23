@@ -42,7 +42,7 @@ A portal at the top of Paradisbacken, 25 m west of the middle and clear of the t
 - **Keys**: A/D steer, and spin in the air; W tucks, and in the air flips forward; S brakes, and in the air flips back; hold Space and let go to jump; Shift or E boosts; J K L I (or 1–4) grab; R restarts; Esc pauses; sound and the way out are the bar's (section 36). A gamepad and the touch stick and buttons do the same. Tricks fill the boost meter, a full one gives turbo (free boost, double points), and the rings give boost.
 - `?probe=1` adds `__elmhood.fjall()`, which gives open, prompt and the run (mode, place, speed, score, draw time, calls and triangles); `__elmhood.fjall('board')` starts a run while it is open. Try `?pos=-1711,-985`.
 
-### The new Paradisfjället: an open mountain, behind `?fjallet=ny` until it takes the old one's place
+### The new Paradisfjället: an open mountain, what the portal leads to (the one above: `?fjallet=gammal`)
 
 The same portal, another game: one large mountain, 790 m of it, ridden freely from the top on skis or a snowboard, down through the piste, the forest, the ravine or the avalanche's slope to OakValley Ski resort. Everything is in `apps/client/src/berget/`; `/fjallet.html` opens it alone in dev, and `?matt` shows what a picture costs.
 
