@@ -26,6 +26,7 @@ import { lineGraph, loadLine } from './lineGraph.ts';
 import { doorSide } from './doorSide.ts';
 import { seatPress, seatUi, type SeatAct } from '../seats/state.ts';
 import { LIFT } from './inside/plan.ts';
+import { passengerOn } from './inside/people.ts';
 import { enter, insideOf, keep, refusal, seatNear, sit, stand, walk, type Open, type Spot } from './inside/walk.ts';
 import type { Door } from './cars/shapes.ts';
 import type { CarType } from './models.ts';
@@ -214,12 +215,20 @@ let noSeat = 0;
 
 /** Does somebody else sit there, as far as we know? */
 function taken(train: string, car: number, seat: number): boolean {
+    return passengerOn(train, car, seat) || playerOn(train, car, seat);
+}
+/** ...another player? */
+function playerOn(train: string, car: number, seat: number): boolean {
     for (const r of remotes.values()) {
         const a = r.samples[r.samples.length - 1]?.e.aboard;
         if (a && a.t === train && a.c === car && a.s === seat) return true;
     }
     return false;
 }
+
+/** Has a player that seat, oneself or another? */
+export const seatOf = (train: string, car: number, seat: number): boolean =>
+    (trainRide.id === train && trainRide.spot?.car === car && trainRide.spot.seat === seat) || playerOn(train, car, seat);
 
 /** One tick in the car's own frame, then put where the car is now. The door walked out of, or null. */
 function inside(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run: boolean }, open: Open): { door: number; side: 1 | -1 } | null {
