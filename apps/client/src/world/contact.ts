@@ -138,7 +138,7 @@ export function standsAt(x: number, y: number, z: number, yaw: number, wide: num
 export function stillStands(x: number, z: number) {
     for (const p of stillPatches.near(x, z, SMALL_FAR)) standsAt(p.x, p.y, p.z, p.yaw, p.wide, p.long, p.dark * contactAt(Math.hypot(p.x - x, p.z - z), SMALL_FAR), p.fade);
 }
-/** A car or a bus with its wheels on the ground at `m`, so far (m) from the player. */
-export function underCar(m: Matrix4, size: { width: number; len: number }, d: number) {
-    contacts.push(m, size.width / 2 - 0.12, size.len / 2 - 0.12, UNDER_CAR * contactAt(d, CONTACT_FAR));
+/** A car or a bus with its wheels on the ground at `m`, so far (m) from the player; `whose`: what it is drawn in (vehicles/fleet.ts `under`, which all vehicles go by). */
+export function underCar(m: Matrix4, size: { width: number; len: number }, d: number, whose: Object3D) {
+    contacts.push(m, size.width / 2 - 0.12, size.len / 2 - 0.12, UNDER_CAR * contactAt(d, CONTACT_FAR), whose);
 }

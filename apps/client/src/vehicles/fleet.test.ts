@@ -1,8 +1,10 @@
 // Of the vehicles handed to a fleet those in view are drawn, and those whose shadow is seen; the parked ones and the moving ones both.
 import { describe, expect, it } from 'vitest';
-import { BoxGeometry, Color, Frustum, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3, type Camera, type InstancedMesh } from 'three';
+import { BoxGeometry, Color, Frustum, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Quaternion, Scene, Vector3, type Camera, type InstancedMesh } from 'three';
 import { lookFrom, shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
+import { contacts } from '../world/contact.ts';
+import { setCanvas } from '../world/shadersAhead.ts';
 import { FAR, Fleet, IN_FULL } from './fleet.ts';
 
 let s = 5;
@@ -68,5 +70,22 @@ describe('a fleet', () => {
         fleet.flush();
         expect(far.count).toBe(0);
         expect(near.count).toBe(0);
+    });
+    it('has no dark patch under a vehicle before the vehicles are drawn: made, and in the scene', async () => {
+        let made!: () => void;
+        setCanvas({ all: () => new Promise<void>((r) => { made = r; }) } as never);
+        const f = new Fleet('cars', [model], new MeshBasicMaterial(), { near: 1, far: 1 }), scene = new Scene().add(contacts.mesh);
+        setCanvas(null);
+        lookFrom(eye);
+        const at = new Matrix4().setPosition(eye.position.clone().add(new Vector3(0, 0, -5).applyQuaternion(eye.quaternion)));
+        const patches = () => { f.under(at, { width: 1.8, len: 4.4 }, 5); contacts.flush(); return contacts.mesh.count; };
+        scene.add(f.root);
+        expect(patches()).toBe(0);
+        made();
+        await new Promise((r) => { setTimeout(r); });
+        expect(patches()).toBe(1);
+        f.root.removeFromParent();
+        expect(patches()).toBe(0);
+        contacts.mesh.removeFromParent(); f.dispose();
     });
 });

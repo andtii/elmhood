@@ -13,7 +13,6 @@ import { me } from '../state.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, NIGHT, TO_LEFT, TO_RIGHT, vehicleMaterial } from '../vehicles/material.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
-import { underCar } from '../world/contact.ts';
 import { refuseModel, type RefuseModel } from './model.ts';
 import { backs, followTruck, truckAt } from './state.ts';
 
@@ -47,7 +46,7 @@ export const RefuseTruck = component((ctx) => {
             at.rotation.set(fr.slope, fr.yaw, 0, 'YXZ');
             at.updateMatrix();
             ride(r, springs, t, fr.x, fr.z, fr.yaw, v, fr.y, fr.slope);
-            underCar(at.matrix, model!, d);
+            fleet.under(at.matrix, model!, d);
             beam!.visible = light.night > 0.05;
             const brakes = fr.v < 0.05 || fr.v < was - 0.004;
             was = fr.v;
