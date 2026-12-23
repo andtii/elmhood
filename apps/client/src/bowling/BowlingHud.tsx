@@ -11,6 +11,7 @@ import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
+import { Levels } from '../games/Levels.tsx';
 import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
@@ -129,13 +130,7 @@ function Level(props: { c: BowlCard }) {
         </div>
     );
     if (humans !== 1) return null;
-    return (
-        <div class="pl-level" onPointerDown={stop}>
-            <button class={c.level === 0 ? 'on' : ''} onClick={() => msg('level', 0)}>Ensam</button>
-            <span>Mot datorn:</span>
-            {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={c.level === i + 1 ? 'on' : ''} onClick={() => msg('level', i + 1)}>{w}</button>)}
-        </div>
-    );
+    return <Levels level={c.level} alone="Ensam" set={(n) => msg('level', n)} />;
 }
 
 /** The rack: the balls by weight, each its colour; and the bumpers. */

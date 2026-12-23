@@ -8,6 +8,7 @@ import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { isPutAway, iPlayIn, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
+import { Levels } from '../games/Levels.tsx';
 import { playAgain, quitGame } from '../games/Leave.tsx';
 import { pullPower } from '../pool/frame.ts';
 import { myTurn } from '../hud/xTurn.ts';
@@ -47,10 +48,7 @@ function Board(props: { c: BouleCard }) {
                 {c.over && <div class="bl-end"><button class="on" onClick={() => playAgain(c.board, c.game)}>Nytt parti</button><button onClick={quitGame}>Klar</button></div>}
                 {near[0] && !c.over && <div class="bl-line bl-margin">{difference(near) || 'Närmast ' + distWord(near[0].best)}{near[0].best <= .1 ? ' · Inom 10 cm!' : ''}</div>}
                 {mayChooseLevel(c, me) && (
-                    <div class="bl-level">
-                        <span>Datorn:</span>
-                        {['Träna', 'Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={c.level === i ? 'on' : ''} onClick={() => setLevel(i)}>{w}</button>)}
-                    </div>
+                    <Levels level={c.level} alone="Träna" set={setLevel} />
                 )}
             </div>
             {near.length > 0 && !c.over && (

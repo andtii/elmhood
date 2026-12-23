@@ -20,6 +20,8 @@
 .pl-level { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: 100%; padding: 2px 0; font: 600 13px Nunito, system-ui, sans-serif; }
 .pl-level button { border: 0; border-radius: 9px; padding: 6px 11px; background: #F6EFE41f; color: inherit; font: inherit; cursor: pointer; }
 .pl-level button.on { background: #F2C14E; color: #15291f; }
+/* large enough for a thumb, whatever a small screen takes off its padding */
+.touch-ui .pl-level button { min-height: 38px; min-width: 40px; }
 .pl-note { position: absolute; left: 50%; top: calc(var(--banner-top) + 110px); transform: translateX(-50%); padding: 6px 16px; border-radius: 14px; background: #15291fd9; color: #F2C14E; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: none; }
 /* the cue in hand: the whole screen is the aim */
 .pl-aim { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
@@ -50,7 +52,7 @@
 .pl-aim .pl-score { pointer-events: none; }
 .pl-tools button { background: #092727ed; color: #ffe0ad; border: 1px solid #d5ab7077; }
 .pl-aim .pl-level,.pl-trim { position: absolute; bottom: max(12px,env(safe-area-inset-bottom)); width: max-content; padding: 4px; }
-.pl-aim .pl-level { left: 50%; transform: translateX(-50%); }
+.pl-aim .pl-level { left: 50%; transform: translateX(-50%); max-width: 96vw; box-sizing: border-box; }
 .pl-trim { display: flex; right: 12px; align-items: center; gap: 6px; font: bold 14px system-ui; }
 .pl-trim button { width: 40px; height: 38px; border: none; border-radius: 8px; font-size: 24px; color: var(--gold); background: #ffffff14; cursor: pointer; }
 .pl-trim b { text-align: center; min-width: 65px; }
@@ -85,11 +87,10 @@
     /* beside the table, clear of its corner pocket, and gone once one has made a shot */
     .pl-hint { width: 112px; }
     .pl-hint.pl-known { display: none; }
-    .pl-aim .pl-level span,.pl-seat .pl-open { display: none; }
+    .pl-seat .pl-open { display: none; }
 }
 .pl-watch .pl-score.pl-result { top: 50%; max-width: min(94vw,480px); padding: 22px; gap: 12px; }
 @media(orientation: portrait) and (max-height: 740px) {
     .pl-hint { display: none; }
     .pl-aim .pl-level { bottom: 60px; }
-    .pl-aim .pl-level span { display: none; }
 }

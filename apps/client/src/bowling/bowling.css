@@ -74,6 +74,7 @@
     .bw-aim .bw-spin { left:6px; bottom:6px; gap:3px; }
     .bw-spin button { min-width:35px; padding:5px; font-size:12px; }
     .bw-spin small { display:none; }
+    .bw-aim .pl-bar span { font-size:11px; letter-spacing:-.02em; }
     .bw-aim .pl-bar { width:46px; right:6px; height:38vh; }
     .bw-aim .pl-hint { bottom:53px; max-width:80vw; padding:5px; }
     .bw-score .bw-sheet td { min-width:16px; padding:1px; }

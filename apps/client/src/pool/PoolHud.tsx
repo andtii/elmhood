@@ -9,6 +9,7 @@ import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
+import { Levels } from '../games/Levels.tsx';
 import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
@@ -104,19 +105,7 @@ function Score(props: { c: PoolCard; level?: boolean }) {
                     : `${c.turn === play.myId ? 'Din tur' : `Vid bordet · ${c.seats.find((s) => s.id === c.turn)?.name ?? ''}`}${c.inHand ? ' · fri vit' : ''}${secs >= 0 && secs <= 20 ? ` · ${secs} s` : ''}`}
                 {c.foul && !pool.rolling && !c.over ? <em> · Foul: {c.foul}</em> : ''}
             </div>
-            {props.level && <Level c={c} />}
-        </div>
-    );
-}
-
-/** Alone before the break: practice, or the computer at a strength. */
-function Level(props: { c: PoolCard }) {
-    const c = props.c;
-    return (
-        <div class="pl-level" onPointerDown={stop}>
-            <button class={c.level === 0 ? 'on' : ''} onClick={() => setLevel(0)}>Träna</button>
-            <span>Mot datorn:</span>
-            {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={c.level === i + 1 ? 'on' : ''} onClick={() => setLevel(i + 1)}>{w}</button>)}
+            {props.level && <Levels level={c.level} alone="Träna" set={setLevel} />}
         </div>
     );
 }
@@ -184,7 +173,7 @@ const Aim = component<{ strength: boolean }>((ctx) => {
                     <Rise />
                 </div>
                 {c && <Score c={c} />}
-                {c && ctx.props.strength && <Level c={c} />}
+                {c && ctx.props.strength && <Levels level={c.level} alone="Träna" set={setLevel} />}
                 <div class="pl-trim" onPointerDown={stop}>
                     <button aria-label="Sikta lite åt vänster" onClick={() => poolAct.rotate(.003)}>‹</button>
                     <b class={pool.contact.startsWith('Fel') ? 'warning' : ''}>{pool.contact}</b>

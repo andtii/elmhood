@@ -14,7 +14,6 @@
 .sh-play .pl-bar { overflow: hidden; }
 .sh-band { position: absolute; width: 100%; background: #ffb13e99; border-block: 2px solid #ffdc72; box-sizing: border-box; }
 .sh-play .pl-hint { display: block; color: #fff1da; }
-.sh-play .pl-level { max-width: 97vw; box-sizing: border-box; }
 .hud > .sh-note.pl-note { z-index: 7; top: 16%; pointer-events: none; }
 @media (orientation:portrait) {
     .sh-play .pl-hint { top: auto; bottom: max(8px,env(safe-area-inset-bottom)); }

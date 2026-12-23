@@ -54,7 +54,6 @@
     .bk-aim .pl-hint { width: 46vw; text-align: left; }
     .bk-score .pl-level { gap: 4px; font-size: 12px; }
     .bk-score .pl-level button { padding: 7px 5px; }
-    .bk-score .pl-level span { display: none; }
 }
 @media (max-height: 530px) {
     .bk-mini .bk-score { top: max(4px, env(safe-area-inset-top)); max-width: calc(100vw - 2 * var(--bar-w, 200px) - 30px); gap: 1px; }

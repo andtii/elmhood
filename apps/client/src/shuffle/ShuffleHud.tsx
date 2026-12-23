@@ -9,6 +9,7 @@ import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
+import { Levels } from '../games/Levels.tsx';
 import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
@@ -94,17 +95,7 @@ function Score(props: { c: ShufCard; level?: boolean }) {
                     : `${c.turn === play.myId ? 'Din tur' : `${c.seats.find((s) => s.id === c.turn)?.name ?? ''}s tur`} · till ${SHUF_TO}${c.round > 1 ? ` · förra omgången ${c.last[0]}–${c.last[1]}` : ''}${secs >= 0 && secs <= 15 ? ` · ${secs} s` : ''}`}
                 {!c.over && !shuf.rolling && leader >= 0 && <b> · {names(leader)} +{points[leader]} just nu</b>}
             </div>
-            {props.level && <Level c={c} />}
-        </div>
-    );
-}
-
-function Level(props: { c: ShufCard }) {
-    return (
-        <div class="pl-level" onPointerDown={stop}>
-            <button class={props.c.level === 0 ? 'on' : ''} onClick={() => setLevel(0)}>Träna</button>
-            <span>Mot datorn</span>
-            {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={props.c.level === i + 1 ? 'on' : ''} onClick={() => setLevel(i + 1)}>{w}</button>)}
+            {props.level && <Levels level={c.level} alone="Träna" set={setLevel} />}
         </div>
     );
 }
@@ -159,7 +150,7 @@ const Aim = component<{ card: ShufCard; level: boolean }>((ctx) => {
         <div class="pl-aim sh-play" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             <Score c={ctx.props.card} />
             <Lip card={ctx.props.card} />
-            {ctx.props.level && <Level c={ctx.props.card} />}
+            {ctx.props.level && <Levels level={ctx.props.card.level} alone="Träna" set={setLevel} />}
             <div class="pl-tools" onPointerDown={stop}>
                 <Aside />
             </div>

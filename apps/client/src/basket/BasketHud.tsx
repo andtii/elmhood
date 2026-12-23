@@ -15,6 +15,7 @@ import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
+import { Levels } from '../games/Levels.tsx';
 import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
@@ -158,11 +159,7 @@ function Setup(props: { c: BkCard }) {
                 <div class="pl-level"><button onClick={() => sendSetup('side')}>Byt lag</button></div>
             )}
             {humans === 1 && (
-                <div class="pl-level">
-                    <button class={c.level === 0 ? 'on' : ''} onClick={() => sendSetup('level', 0, 0)}>Ensam</button>
-                    <span>Mot datorn:</span>
-                    {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={c.level === i + 1 ? 'on' : ''} onClick={() => sendSetup('level', 0, i + 1)}>{w}</button>)}
-                </div>
+                <Levels level={c.level} alone="Ensam" set={(n) => sendSetup('level', 0, n)} />
             )}
         </div>
     );
