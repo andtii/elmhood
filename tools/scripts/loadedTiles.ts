@@ -7,9 +7,11 @@ import type { GenTile, HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { postOf, type Past } from '../../packages/protocol/src/pastEdge.ts';
 import { gapsInBays } from '../../apps/client/src/world/lotWays.ts';
+import { withYardBays } from '../../apps/client/src/world/worksLand.ts';
 import { asLoaded, type Known, type WholeStreets } from '../../apps/client/src/world/asLoaded.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { lookAgain } from './lookAgain.ts';
+import { worksLands } from './worksLands.ts';
 import { wholeStreets } from './wholeStreets.ts';
 import { fromMiddle, townOfTile } from '../../apps/client/src/world/stream/towns.ts';
 
@@ -26,7 +28,7 @@ function housesWithPlaces(root: string, key: string): Set<string> {
 }
 
 /** What is known of tile `t` beside its data. */
-export const knownOf = (root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } => ({ ...seenOf(root, t), again: lookAgain(root)[t.id] });
+export const knownOf = (root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } => ({ ...seenOf(root, t), again: lookAgain(root)[t.id], land: worksLands(root)[t.id] });
 /** The same, but for what the tiles round it have to do with it. */
 export function seenOf(root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } {
     const towns = townsOf(root), dir = join(root, 'town/tiles', t.id), looks = join(dir, 'looks.ts'), town = townOfTile(towns, t.tx, t.ty);
@@ -68,5 +70,5 @@ export function loadedTile(root: string, id: string, fronts?: Known['fronts'], p
     const known = knownOf(root, gen), hand = new Set(gen.buildings.filter((b) => known.hand(b.id)).map((b) => b.id));
     const streets = json<StreetData>(join(dir, 'streets.gen.json'));
     const whole = wholeStreets(root, gen, known.town), t = asLoaded(withGround(root, gen, posts), known.town, { ...known, fronts, streets, whole });
-    return { t, streets: streets && gapsInBays(streets, t), hand, whole, taken: known.taken, looks: known.looks };
+    return { t, streets: streets && withYardBays(gapsInBays(streets, t), t), hand, whole, taken: known.taken, looks: known.looks };
 }

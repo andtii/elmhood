@@ -9,6 +9,7 @@ import type { WholeStreets } from '../asLoaded.ts';
 import { unpackPast, type Runs } from '../../../../../packages/protocol/src/pastEdge.ts';
 import type { Garden, Strip } from './plan.ts';
 import type { Beyond } from './ways.ts';
+import type { Land } from '../worksLand.ts';
 
 /** A tile's: where its own ways leave it and go on (dm), and the rest of its neighbours', each from the edge to its street. */
 export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where something of the tile stands on it (pastEdge.ts) */ past?: Runs;
@@ -17,6 +18,7 @@ export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where
     /** the neighbours' houses that stand so near its edge that its ground is their lawn (town-kit's open-ground.ts), from its north-west corner */ homes?: number[];
     /** what its own pieces of the streets that go on past the edge would get wrong of their pavements (tools/scripts/wholeStreets.ts) */ whole?: WholeStreets;
     /** its homes that would look the same as one over the edge, and which look each takes instead (tools/scripts/lookAgain.ts) */ again?: Again;
+    /** what lies in it of the works' yards (tools/scripts/worksLands.ts) */ land?: Land;
     /** the stone walls and fences along its fields (fieldWalls.ts) */ walls?: PackedWall[] };
 
 /** What the next tile says of the strips (villaFronts.ts `over`). */

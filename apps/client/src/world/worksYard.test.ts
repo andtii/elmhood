@@ -9,7 +9,7 @@ import { siteOf } from './site.ts';
 const ROOT = resolve(process.cwd(), '../../town/tiles');
 const tile = (id: string) => { const t = JSON.parse(readFileSync(`${ROOT}/${id}/tile.gen.json`, 'utf8')) as GenTile; return { ...t, buildings: refineBuildings(t.buildings) }; };
 const hand = (id: string) => (b: string) => existsSync(`${ROOT}/${id}/buildings/${b}`);
-const IDS = ['-2_-3', '-2_-4', '+0_-8', '-1_+2', '-1_-5'], HALF = { container: [3, 1.2], pallets: [0.6, 0.4], goods: [0.6, 0.4], skip: [2.3, 1.05] } as const;
+const IDS = ['-2_-3', '-2_-4', '+0_-8', '-1_+2', '-1_-5'], HALF = { container: [3, 1.2], pallets: [0.6, 0.4], goods: [0.6, 0.4], skip: [2.3, 1.05], trailer: [6.8, 1.25] } as const;
 
 describe('works', () => {
     it('have things in their yards, off the houses, the roads, the parking and the gates', () => {
@@ -26,7 +26,7 @@ describe('works', () => {
                     const [x, , z] = f.P(u * hl, v * hw, 0);
                     if (site.inHouse(x, z) || site.onRoad(x, z, 0.3) || site.onArea(x, z, /^(parking|grass|forest|water)$/)) bad.push(`${id} ${it.kind} at ${x.toFixed(1)},${z.toFixed(1)}`);
                 }
-                for (const g of gates) { const dx = it.x - g.x, dz = it.z - g.z, out = dx * g.nx + dz * g.nz; if (out > 0 && out < 10 && Math.abs(dx * g.nz - dz * g.nx) < 2.2) bad.push(`${id} ${it.kind} before a gate`); }
+                for (const g of gates) { const dx = it.x - g.x, dz = it.z - g.z, out = dx * g.nx + dz * g.nz; if (out > 0 && out < g.deep * 0.7 && Math.abs(dx * g.nz - dz * g.nx) < g.wide * 0.73) bad.push(`${id} ${it.kind} before a gate`); }
             }
         }
         expect(bad).toEqual([]);

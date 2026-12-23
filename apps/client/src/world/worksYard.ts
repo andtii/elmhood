@@ -1,21 +1,18 @@
 // What stands in the yards of the works nobody has made by hand: containers, stacks of pallets, wrapped goods, a skip, by the walls and off
 // the gates, the roads, the parking and everything on the map. A guess of what is there, from the building's id. Pure.
 import { Color } from 'three';
-import { FacadeStyle, buildingFacade, chance, facadeStyle, freightContainer, gatesOf, goodsPack, palletStack, skip, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, buildingFacade, chance, facadeStyle, freightContainer, gatesOf, goodsPack, palletStack, skip, trailer, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
 import { hasRoom } from './yardSpot.ts';
 import type { Site } from './site.ts';
 
-export type YardThing = { kind: 'container' | 'pallets' | 'goods' | 'skip'; x: number; z: number; /** the way its long side runs */ angle: number; k: number };
+export type YardThing = { kind: 'container' | 'pallets' | 'goods' | 'skip' | 'trailer'; x: number; z: number; /** the way its long side runs */ angle: number; k: number };
 
 /** Half the length and half the width of each, with a little air (m). */
-const SIZE: Record<YardThing['kind'], XZ> = { container: [3.2, 1.4], pallets: [0.8, 0.6], goods: [0.8, 0.6], skip: [2.5, 1.2] };
-const COLOURS = ['#7c3a2d', '#2f5577', '#3f6148', '#8c8f8e', '#b0a897', '#a9562b'].map((c) => new Color(c));
+const SIZE: Record<YardThing['kind'], XZ> = { container: [3.2, 1.4], pallets: [0.8, 0.6], goods: [0.8, 0.6], skip: [2.5, 1.2], trailer: [7, 1.5] };
+const WHITE = new Color('#dcdcd6'), COLOURS = ['#7c3a2d', '#2f5577', '#3f6148', '#8c8f8e', '#b0a897', '#a9562b'].map((c) => new Color(c));
 
 /** Land where a works keeps such things, and what on it is something else. */
 const YARD = /^industrial$/, KEPT = /^(grass|forest|wood|parking|paved|bus_station|water|scrub|verge|meadow|pitch)$/;
-/** So far before a gate a lorry stands, and so wide (m). */
-const LORRY = 14, WIDE = 3;
-
 export function worksYards(t: GenTile, skipped: (id: string) => boolean, site: Site): YardThing[] {
     const out: (YardThing & { r: number })[] = [];
     if (!t.areas.some((a) => YARD.test(a.kind))) return out;
@@ -23,8 +20,15 @@ export function worksYards(t: GenTile, skipped: (id: string) => boolean, site: S
         if (skipped(b.id) || b.area < 250 || facadeStyle(b) !== FacadeStyle.Industrial) continue;
         const { cx, cz, len, wid } = b.obb, near = site.near(cx, cz, Math.hypot(len, wid) / 2 + 20), how = site.door(b), f = buildingFacade(b, how);
         const gates = f ? gatesOf(b, f, how) : [], r = (s: string) => chance(b.id, `yard ${s}`), most = Math.min(14, 3 + Math.floor(b.area / 500));
-        const before = (x: number, z: number, rad: number) => gates.some((q) => { const dx = x - q.x, dz = z - q.z, o = dx * q.nx + dz * q.nz; return o > -1 && o < LORRY + rad && Math.abs(dx * q.nz - dz * q.nx) < WIDE + rad; });
+        const before = (x: number, z: number, rad: number) => gates.some((q) => { const dx = x - q.x, dz = z - q.z, o = dx * q.nx + dz * q.nz; return o > -1 && o < q.deep + rad && Math.abs(dx * q.nz - dz * q.nx) < q.wide + rad; });
         const ring = b.footprint, area = ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0), side = area > 0 ? 1 : -1;
+        // a trailer or two of a large works', along a wall, while there is room
+        if (b.area > 1200) for (let i = 0, put = 0; i < 24 && put < (b.area > 5000 ? 3 : 1); i++) {
+            const e = Math.floor(r(`twall${i}`) * ring.length), p = ring[e]!, q = ring[(e + 1) % ring.length]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+            if (L < 16) continue;
+            const ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L, a = 7.5 + (L - 15) * r(`talong${i}`), o = 2.2 + 7 * r(`tout${i}`), x = p[0] + ux * a + uz * side * o, z = p[1] + uz * a - ux * side * o, it = { kind: 'trailer' as const, x, z, angle: Math.atan2(uz, ux), k: r(`tk${i}`) };
+            if (free(it)) { out.push({ ...it, r: 7.2 }); put++; }
+        }
         for (let i = 0, put = 0; i < most * 5 && put < most; i++) {
             const e = Math.floor(r(`wall${i}`) * ring.length), p = ring[e]!, q = ring[(e + 1) % ring.length]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]);
             if (L < 7) continue;
@@ -57,6 +61,7 @@ export function drawYards(things: readonly YardThing[], m: MeshBuilder, solid: M
         if (kind === 'container') freightContainer(b, x, z, angle, 6, colour);
         else if (kind === 'pallets') palletStack(b, x, z, angle, 3 + Math.floor(k * 9), (k * 7.3) % 1);
         else if (kind === 'goods') goodsPack(b, x, z, angle, 0.8 + 0.9 * k, (k * 5.7) % 1);
+        else if (kind === 'trailer') trailer(b, x, z, angle, k < 0.4 ? WHITE : colour);
         else skip(b, x, z, angle, colour);
     }
 }

@@ -31,7 +31,7 @@ const boxOf = (pts: readonly XZ[]): Box => pts.reduce<Box>(([a, b, c, d], [x, z]
 const near = (p: Box, q: Box, r: number) => p[0] - r < q[2] && q[0] - r < p[2] && p[1] - r < q[3] && q[1] - r < p[3];
 
 /** How far a ring is from another, or from a line (`open`); 0 where one lies in the other. */
-function apart(a: readonly XZ[], b: readonly XZ[], open = false): number {
+export function apart(a: readonly XZ[], b: readonly XZ[], open = false): number {
     if (inRing(a, ...b[0]!) || !open && inRing(b, ...a[0]!)) return 0;
     let d = Infinity;
     for (let i = 0; i < a.length; i++) for (let j = open ? 1 : 0; j < b.length; j++) d = Math.min(d, segSegDist(a[i]!, a[(i + 1) % a.length]!, b[(j || b.length) - 1]!, b[j]!));
@@ -69,8 +69,8 @@ export function gapsInBays<S extends { bays: { at: [number, number, number][]; n
     }).filter((b) => b.at.length) };
 }
 
-/** The best way in to one of `lots`. */
-function wayTo(t: GenTile, lots: GenTile['areas'], drives: ReadonlySet<string>, streets: LotStreets): GenTile['areas'][0] | null {
+/** The best way in to one of `lots` (car parks, or a works' yard: worksLand.ts). */
+export function wayTo(t: GenTile, lots: GenTile['areas'], drives: ReadonlySet<string>, streets: LotStreets): GenTile['areas'][0] | null {
     const all = boxOf(lots.flatMap((a) => a.ring)), by = <T>(l: readonly T[], pts: (it: T) => readonly XZ[]) => l.filter((it) => near(all, boxOf(pts(it)), MOST + 8)), at = <T extends { p: XZ }>(l: readonly T[] = []) => l.map((o) => o.p);
     const roads = by(t.roads.filter((r) => r.pts.length > 1), (r) => r.pts), from = roads.filter((r) => drives.has(r.kind) && FROM[r.kind] && !r.tunnel && !r.bridge && !(r as { h?: number[] }).h);
     const houses = by(t.buildings, (b) => b.footprint), shut = by(t.areas.filter((a) => SHUT.test(a.kind)), (a) => a.ring), rails = by(t.rails, (r) => r.pts), fences = by(t.barriers ?? [], (b) => b.pts), rough = roads.filter((r) => r.kind === 'steps' || (r as { h?: number[] }).h);

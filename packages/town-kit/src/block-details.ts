@@ -15,7 +15,7 @@ import { steps } from './parts/steps.ts';
 import { downpipe } from './parts/downpipe.ts';
 import type { RoofPart } from './wings.ts';
 import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings } from './seen-walls.ts';
-import { officesOf, worksDetails, worksGates, type Gate } from './works-details.ts';
+import { officesOf, worksDetails, worksDoors, worksGates, type Gate } from './works-details.ts';
 import { plate, raisedOf } from './hall-roof.ts';
 import { backDoors } from './back-doors.ts';
 import { barnGate, barnGates } from './barn-details.ts';
@@ -123,11 +123,16 @@ const aroundOf = (b: GenBuilding, site: HouseSite) => ({
   rise: (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; },
 });
 
-/** What nothing may stand before by a made-up works: its gates, the one the shader draws first, and its offices, every few metres; where each is and the way out of it. */
-export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number }[] {
-  const walls = wallsOf(new MeshBuilder(), b), door = walls.find((e) => e.i === f.doorEdge), own = door && { e: door, a: bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(plainStyle(f.style))) };
+/** A place by a made-up works nothing may stand before: where it is, the way out of it, how far out that goes and how wide to each side (m). */
+export type WayOut = { x: number; z: number; nx: number; nz: number; deep: number; wide: number; /** lorries back up to it */ dock?: boolean };
+/** So far before a gate a lorry stands (m). */
+const LORRY = 14;
+/** All of those: its gates, the one the shader draws first, its offices, every few metres, and its steel doors. */
+export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): WayOut[] {
+  const walls = wallsOf(new MeshBuilder(), b), door = walls.find((e) => e.i === f.doorEdge), own = door && { e: door, a: bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(plainStyle(f.style))) }, around = aroundOf(b, site);
   const offices = own && officesOf(b, own.e, own.a), before = offices ? Array.from({ length: Math.ceil((offices[1] - offices[0]) / 3) }, (_, i) => ({ e: own.e, a: Math.min(offices[1], offices[0] + 1.5 + 3 * i) })) : [];
-  return [...(own ? [own] : []), ...worksGates(b, walls, door, aroundOf(b, site)), ...before].map(({ e, a }: Pick<Gate, 'e' | 'a'>) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2] }; });
+  const out = (deep: number, wide: number) => ({ e, a, dock }: Pick<Gate, 'e' | 'a'> & { dock?: boolean }): WayOut => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], deep, wide, ...(dock && { dock }) }; };
+  return [...[...(own ? [own] : []), ...worksGates(b, walls, door, around)].map(out(LORRY, 3)), ...before.map(out(6, 2)), ...worksDoors(b, walls, door, own?.a ?? 0, around).map(out(2.6, 1.2))];
 }
 
 /** Where the stairwell doors of a block of flats stand along wall `door`, the shader's own (`main`) among them. */

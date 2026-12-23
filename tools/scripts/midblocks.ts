@@ -9,7 +9,7 @@
 //
 //   node tools/scripts/midblocks.ts [--out <dir>]     writes the files (to look at them)
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
@@ -18,6 +18,8 @@ import { buildingsAsLoaded } from '../../apps/client/src/world/asLoaded.ts';
 import { fairwaysNear, isMown } from '../../apps/client/src/world/mown.ts';
 import { knownOf, withGround } from './loadedTiles.ts';
 import { midShapes } from './midShapes.ts';
+import { townTileIds } from './tileIds.ts';
+export { townTileIds };
 import { GROUND, homesIn, meanOpen, openColour, openShare, type GenTile, type OpenKind } from '../../packages/town-kit/src/index.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
@@ -178,8 +180,6 @@ export function readMidTiles(root: string, bx: number, by: number): MidTile[] {
     return out;
 }
 
-/** Every tile id under `root`. */
-export const townTileIds = (root: string) => readdirSync(join(root, 'town/tiles')).filter((d) => existsSync(join(root, 'town/tiles', d, 'tile.gen.json'))).sort();
 
 /** The index the client reads: the blocks there are, and a hash of all of them (for caching). */
 export type MidIndex = { blocks: string[]; hash: string };

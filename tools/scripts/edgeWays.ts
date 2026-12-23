@@ -17,6 +17,8 @@ import { hasFront } from '../../apps/client/src/world/asLoaded.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
 import { lookAgain } from './lookAgain.ts';
+import { piecesOf } from './cutTiles.ts';
+import { worksLands } from './worksLands.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
 import { fieldWalls, hasWalls, packWalls } from '../../apps/client/src/world/fieldWalls.ts';
 import { knownOf, loadedTile, type Loaded } from './loadedTiles.ts';
@@ -35,13 +37,6 @@ const within = ({ bounds: b }: GenTile, [x, z]: XZ) => x >= b.minX && x <= b.max
 
 type Left = { s: Strip; from: string; to: string };
 type Tile = Loaded & { site: ReturnType<typeof siteOf>; plots: XZ[][]; posts: Map<number, number>; laid: Garden[] };
-
-/** Where a line crosses the tiles' edges, as its pieces with the tile each lies in. */
-function piecesOf(a: XZ, b: XZ): { a: XZ; b: XZ; tile: string }[] {
-    const at = ([0, 1] as const).flatMap((k) => { const [p, q] = [a[k], b[k]].sort((m, n) => m - n) as XZ; return Array.from({ length: Math.max(0, Math.floor(q / 250) - Math.ceil(p / 250) + 1) }, (_, i) => ((Math.ceil(p / 250) + i) * 250 - a[k]) / (b[k] - a[k] || 1)); }).filter((u) => u > 1e-4 && u < 1 - 1e-4).sort((m, n) => m - n);
-    const on = (u: number): XZ => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-    return [0, ...at].map((u, i) => { const e = at[i] ?? 1, [x, z] = on((u + e) / 2); return { a: u ? on(u) : a, b: e < 1 ? on(e) : b, tile: tileId(Math.floor(x / 250), Math.floor(-z / 250)) }; });
-}
 
 /** The two sides of a drive down to a cellar. */
 const edgesOf = (d: NonNullable<Garden['down']>): [XZ, XZ][] => [-1, 1].map((k) => [onSunk(d, 0, (k * d.w) / 2), onSunk(d, Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]), (k * d.w) / 2)]);
@@ -116,6 +111,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
     for (const [id, l] of changed) loaded.set(id, l);
     for (const [id, l] of loaded) if (Object.keys(l.whole).length) of(id).whole = l.whole;
     for (const [id, again] of Object.entries(lookAgain(root))) if (loaded.has(id)) of(id).again = again;
+    for (const [id, land] of Object.entries(worksLands(root))) if (loaded.has(id)) of(id).land = land;
     for (const [id, l] of loaded) tiles.set(id, { ...l, site: siteOf(l.t, l.streets ? standingIn(l.streets) : []), plots: [], posts: posts.get(id)!, laid: [] });
     // the seen gardens that reach over an edge, each tile its part
     for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (of(to).seen ??= []).push(part);
