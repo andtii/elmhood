@@ -73,10 +73,8 @@ export default component<BuildingDetailProps>((ctx) => {
     for (const w of walls) { w.plain(0, w.len, y(0), top, C.brick); w.plain(0, w.len, low, y(0), C.plinth); band(w, 0, w.len, y(-0.12), 0.14, 0.06); band(w, 0, w.len, top - 0.3, 0.3, 0.12); }
     // the gable ends in the mansard profile
     for (const w of [north, south]) {
-        const L = w.len, P = (a: number, yy: number) => w.at(a, yy);
-        body.tri(P(0, top), P(L, top), P(INSET, knee), C.brick, w.n);
-        body.tri(P(INSET, knee), P(L, top), P(L - INSET, knee), C.brick, w.n);
-        body.tri(P(INSET, knee), P(L - INSET, knee), P(L / 2, ridge - T), C.brick, w.n);
+        const L = w.len;
+        w.plainGable(top, [[0, top], [INSET, knee], [L / 2, ridge - T], [L - INSET, knee], [L, top]], C.brick);
         framed(w, 2.2, y(1.4), 1.15, 1.8); framed(w, L - 2.2, y(1.4), 1.15, 1.8);
         for (const d of [-1.3, 1.3]) framed(w, L / 2 + d, y(EAVE + 0.35), 0.85, 1.35, { ...win, transom: null });
     }
@@ -93,7 +91,7 @@ export default component<BuildingDetailProps>((ctx) => {
     for (const w0 of [street, back]) {
         const gw = wall(w0 === street ? UF : UB, w0 === street ? VS - GA0 : VS - GA1, w0 === street ? 1 : -1, 0, GA1 - GA0);
         gw.plain(0, gw.len, top, knee, C.brick);
-        body.tri(gw.at(0, knee), gw.at(gw.len, knee), gw.at(GW, gRidge - T), C.brick, gw.n);
+        gw.plainGable(knee, [[0, knee], [GW, gRidge - T], [gw.len, knee]], C.brick);
         for (const d of [-1.55, 1.55]) framed(gw, GW + d, y(EAVE + 0.35), 0.9, 1.45, { ...win, transom: null });
         // pale coping along the rakes and the shoulder blocks
         for (const s of [-1, 1]) {

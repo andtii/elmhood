@@ -65,7 +65,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const north = wall(UB, VN, 0, -1, UB - UW);     // a = 0 at the back corner
     const south = wall(UW, VS, 0, 1, UB - UW);      // a = 0 at the street corner
     for (const w of walls) { w.plain(0, w.len, y(0), top, C.render); w.plain(0, w.len, low, y(0), C.plinth); }
-    for (const w of [north, south]) body.tri(w.at(0, top), w.at(w.len, top), w.at(w.len / 2, ridge - T), C.render, w.n);
+    for (const w of [north, south]) w.plainGable(top, [[0, top], [w.len / 2, ridge - T], [w.len, top]], C.render);
 
     // the street front: three windows to the north, the big one to the south, a basement window
     for (const a of [1.4, 3.6, 6.1]) framed(street, a, y(0.75), 0.9, 1.15);
@@ -86,7 +86,7 @@ export default component<BuildingDetailProps>((ctx) => {
         const dTop = y(5.75), dRidge = dTop + dw * 0.75;
         const dorm = wall(UW, VN + a0, -1, 0, a1 - a0);             // in the street wall's plane
         dorm.plain(0, dorm.len, top, dTop - T, C.render);
-        body.tri(dorm.at(0, dTop - T), dorm.at(dorm.len, dTop - T), dorm.at(dw, dRidge - T), C.render, dorm.n);
+        dorm.plainGable(dTop - T, [[0, dTop - T], [dw, dRidge - T], [dorm.len, dTop - T]], C.render);
         for (const d of [-0.9, 0.9]) framed(dorm, dw + d, top + 0.45, 0.85, 1.05);
         // the dormer wall runs down through the eave: cover the main roof's overhang in front of it
         dorm.block(0, dorm.len, eave - 0.45 * PITCH - T - 0.16, eave + 0.06, 0, 0.5, C.render);
