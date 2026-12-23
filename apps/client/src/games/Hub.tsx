@@ -20,6 +20,7 @@ import { sledding } from '../sledding/state.ts';
 import { teleport } from '../state.ts';
 import { busy } from './state.ts';
 import { pressLeave, quitGame } from './Leave.tsx';
+import { overText } from './leaveRules.ts';
 import { TopLists } from './TopLists.tsx';
 import type { ListDef } from './topLists.ts';
 import type { GameKind } from '@elmhood/protocol';
@@ -191,7 +192,7 @@ export const AfterGame = component((ctx) => {
         const pick = (a: 'hub' | 'town') => { setAfter(a); dismissed.add(g.id); autoAt = 0; if (a === 'hub') openLobby(g.kind, g.board); };
         return (
             <div class="lk-join hub-after">
-                <span>{g.kind === 'kurragomma' ? 'Leken är slut' : 'Rundan är slut'}</span>
+                <span>{overText(g.kind)}</span>
                 <button class={`lk-btn${hub.after === 'hub' ? '' : ' lk-ghost'}`} onClick={() => pick('hub')}>Till lobbyn</button>
                 <button class={`lk-btn${hub.after === 'town' ? ' ' : ' lk-ghost'}`} onClick={() => pick('town')}>Stanna här</button>
             </div>

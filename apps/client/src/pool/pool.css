@@ -22,6 +22,7 @@
 .pl-level button.on { background: #F2C14E; color: #15291f; }
 /* large enough for a thumb, whatever a small screen takes off its padding */
 .touch-ui .pl-level button { min-height: 38px; min-width: 40px; }
+.touch-ui .pl-end button { min-height: 44px; }
 .pl-note { position: absolute; left: 50%; top: calc(var(--banner-top) + 110px); transform: translateX(-50%); padding: 6px 16px; border-radius: 14px; background: #15291fd9; color: #F2C14E; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: none; }
 /* the cue in hand: the whole screen is the aim */
 .pl-aim { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }

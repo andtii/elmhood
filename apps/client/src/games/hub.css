@@ -35,6 +35,9 @@
 .hub-after { gap: 8px; }
 /* A phone held sideways: the tiles' names and buttons in sight. */
 @media (max-height: 500px) { .hub-h1 { font-size: 30px; } .hub-sub { margin-bottom: 8px; } .hub-tile-art { height: 96px; } }
+/* the result's card lies over that line there: it comes when the card is closed */
+@media (max-height: 500px) { .hud:has(:is(.ct-end, .pg-end)) .hub-after { display: none; } }
+.touch-ui .hub-after .lk-btn { min-height: 40px; }
 .hub-note { color: #F2C14E; opacity: 1; font-weight: 700; }
 
 /* places without a lobby of their own (the arcade, the lit track): a row each, "Ta mig dit" jumps there */
