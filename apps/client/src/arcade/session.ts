@@ -111,7 +111,8 @@ export class Session {
         const k = KEYS[e.code];
         if (k) { this.keys[k] = true; this.taps[k] = true; e.preventDefault(); }
     };
-    private up = (e: KeyboardEvent) => { e.stopPropagation(); const k = KEYS[e.code]; if (k) this.keys[k] = false; };
+    // (the town hears it too: a key held as one sat down is let go of there)
+    private up = (e: KeyboardEvent) => { const k = KEYS[e.code]; if (k) this.keys[k] = false; };
     private blur = () => {
         if (this.phase === 'play' && this.view?.paused !== undefined) this.view.paused = true;
         this.keys = { ...NO_PAD };

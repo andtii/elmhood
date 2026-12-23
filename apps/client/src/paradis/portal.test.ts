@@ -23,5 +23,7 @@ describe('the portal to Paradisfjället', () => {
         expect(inPortal(PORTAL.x + 2, PORTAL.z)).toBe(false);
         expect(inPortal(BACK.x, BACK.z)).toBe(false);
         expect(atPortal(BACK.x, BACK.z)).toBe(true);
+        // walking on from there takes one away from it, not in again
+        expect(portalLocal(BACK.x - Math.sin(BACK.yaw), BACK.z - Math.cos(BACK.yaw)).ahead).toBeGreaterThan(portalLocal(BACK.x, BACK.z).ahead + 0.9);
     });
 });

@@ -83,7 +83,8 @@ export function openFjallet(onClose: () => void): { close(): void } {
         const k = KEYS[e.code];
         if (k) { held[k] = true; e.preventDefault(); }
     };
-    const up = (e: KeyboardEvent) => { e.stopPropagation(); const k = KEYS[e.code]; if (k) held[k] = false; };
+    // (the town hears it too: one walks in with W down)
+    const up = (e: KeyboardEvent) => { const k = KEYS[e.code]; if (k) held[k] = false; };
     const blur = () => { for (const k of Object.keys(held)) held[k] = false; if (mode === 'ride') pause(); };
     addEventListener('keydown', down, true);
     addEventListener('keyup', up, true);
