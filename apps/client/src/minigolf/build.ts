@@ -57,10 +57,33 @@ function split(a: P2, b: P2, cc: P2, most: number, out: P2[][], cup?: P2) {
     else { const d = mid(cc, a); split(a, b, d, most, out, cup); split(d, b, cc, most, out, cup); }
 }
 
+type Colours = Pick<Theme, 'felt' | 'felt2' | 'sand'>;
+
+/** The edge of a zone that is another floor than the felt, or undefined. */
+function edgeOf(z: Zone): P2[] | undefined {
+    if (z.k !== 'boost' && z.k !== 'sand' && z.k !== 'snow' && z.k !== 'ice' && z.k !== 'water') return undefined;
+    if (z.box) { const [x0, y0, x1, y1] = z.box; return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
+    if (z.k === 'boost' || !z.c) return undefined;
+    const [x, y, r] = z.c;
+    return Array.from({ length: 24 }, (_, i): P2 => [x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)]);
+}
+const cut = (p: Poly, a: P2, b: P2): [Poly, Poly] => [part(p, a, b, 1), part(p, a, b, -1)];
+/** What of `p` lies inside a zone's edge, and the rest of it, in pieces; whole where the two don't meet. */
+function parted(p: Poly, edge: readonly P2[]): { inside: Poly; rest: Poly[] } {
+    const rest: Poly[] = []; let inside = p;
+    for (let i = 0; i < edge.length; i++) {
+        const [on, off] = cut(inside, edge[i]!, edge[(i + 1) % edge.length]!);
+        if (off.length > 2) rest.push(off);
+        if (on.length < 3) return { inside: [], rest: [p] };
+        inside = on;
+    }
+    return { inside, rest };
+}
+
 /** The felt's colour at (x, y). */
-function feltAt(zones: readonly Zone[], x: number, y: number, felt: Color, felt2: Color): Color {
+function feltAt(zones: readonly Zone[], x: number, y: number, { felt, felt2, sand }: Colours): Color {
     const s = floorOf(zones, x, y);
-    if (s === 'sand') return SAND;
+    if (s === 'sand') return sand ?? SAND;
     if (s === 'snow') return SNOW;
     if (s === 'ice') return ICE;
     if (s === 'water') return WATER;
@@ -69,23 +92,18 @@ function feltAt(zones: readonly Zone[], x: number, y: number, felt: Color, felt2
     return (Math.floor(x / 0.5) + Math.floor(y / 0.5)) % 2 === 0 ? felt : felt2;
 }
 
-/** A piece of a floor cut at its conveyors' edges and at the arrows on them, which point the way they push. */
+/** A piece of a floor cut at the edges of its sand, snow, ice, water and conveyors, and at the arrows on those, which point the way they push. */
 function belts(zones: readonly Zone[], tri: P2[], put: (piece: P2[], col: Color | null) => void) {
     let rest: Poly[] = [tri.map(([x, y]) => [x, 0, y])];
-    const cut = (p: Poly, a: P2, b: P2): [Poly, Poly] => [part(p, a, b, 1), part(p, a, b, -1)];
     const flat = (p: Poly) => p.map((q): P2 => [q[0]!, q[2]!]);
     for (const z of zones) {
-        if (z.k !== 'boost') continue;
+        const edge = edgeOf(z), out: Poly[] = [];
+        if (!edge) continue;
+        const pieces = rest.map((p) => parted(p, edge));
+        for (const q of pieces) out.push(...q.rest);
+        if (z.k !== 'boost') { rest = [...out, ...pieces.map((q) => q.inside).filter((p) => p.length > 2)]; continue; }
         const [x0, y0, x1, y1] = z.box, l = Math.hypot(z.ax, z.ay) || 1, ux = z.ax / l, uy = z.ay / l, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-        const edges: [P2, P2][] = [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]];
-        const out: Poly[] = [];
-        for (let p of rest) {
-            for (const [a, b] of edges) {
-                const [inside, outside] = cut(p, a, b);
-                if (outside.length > 2) out.push(outside);
-                p = inside;
-                if (p.length < 3) break;
-            }
+        for (const { inside: p } of pieces) {
             if (p.length < 3) continue;
             // each half of the belt, in stripes that lean back from the middle
             for (const half of cut(p, [mx, my], [mx + ux, my + uy])) {
@@ -107,7 +125,7 @@ function belts(zones: readonly Zone[], tri: P2[], put: (piece: P2[], col: Color 
 }
 
 /** The felt of a floor, cut fine enough to follow its ramps, hills and banks. */
-function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, col: Color, col2: Color, cup?: P2) {
+function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, colours: Colours, cup?: P2) {
     const shaped = fl.zones.some((z) => z.k === 'climb' || z.k === 'rise' || z.k === 'ridge' || z.k === 'trough' || z.k === 'funnel');
     for (const ring of fl.rings) {
         const pts = ring.map(([x, y]) => new Vector2(x, y));
@@ -117,7 +135,7 @@ function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, col: Color, col2: Color, 
         for (const [a, b, d] of small) {
             belts(fl.zones, [a, b, d], (piece, belt) => {
                 const cx = piece.reduce((n, p) => n + p[0], 0) / piece.length, cy = piece.reduce((n, p) => n + p[1], 0) / piece.length;
-                const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0, own = belt ?? feltAt(fl.zones, cx, cy, col, col2);
+                const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0, own = belt ?? feltAt(fl.zones, cx, cy, colours);
                 const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) + water);
                 for (let i = 1; i + 1 < piece.length; i++) m.tri(P(piece[0]!), P(piece[i + 1]!), P(piece[i]!), own, [0, 1, 0]);
             });
@@ -167,9 +185,9 @@ function skirt(m: MeshBuilder, fl: Floor, f: HoleFrame, side: Color) {
 }
 
 /** One floor with its walls. */
-function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, theme: Pick<Theme, 'felt' | 'felt2' | 'top' | 'wall' | 'decks'>, own?: Color, cup?: P2) {
+function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, theme: Pick<Theme, 'felt' | 'felt2' | 'sand' | 'top' | 'wall' | 'decks'>, own?: Color, cup?: P2) {
     const t = theme.decks?.[fl.id] ?? theme, edge = own ?? t.wall;
-    felt(m, fl, f, t.felt, t.felt2, cup);
+    felt(m, fl, f, t, cup);
     skirt(m, fl, f, edge);
     const round = fl.rings.reduce((n, r) => n + r.length, 0);
     fl.walls.forEach((s, k) => { if (s[4] !== 1) wall(m, fl, f, [s[0]!, s[1]!], [s[2]!, s[3]!], t.top, t.wall, k < round && !fl.deck.legs ? -LANE_UP - 0.01 : undefined, k < round ? SLAB : 0.01); });

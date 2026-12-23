@@ -1,7 +1,7 @@
 // Each hole's colours: its felt, walls, posts, flag and sign. `ownPosts`: deco.ts draws the posts.
 import { Color } from 'three';
 
-export type Theme = { felt: Color; felt2: Color; wall: Color; top: Color; post: Color; flag: Color; sign: string; accent: string; ownPosts?: boolean; decks?: Record<string, Pick<Theme, 'felt' | 'felt2' | 'wall' | 'top'>> };
+export type Theme = { felt: Color; felt2: Color; /** of its sand, when it isn't sand to look at (a mat) */ sand?: Color; wall: Color; top: Color; post: Color; flag: Color; sign: string; accent: string; ownPosts?: boolean; decks?: Record<string, Pick<Theme, 'felt' | 'felt2' | 'sand' | 'wall' | 'top'>> };
 
 const T = (felt: string, wall: string, top: string, post: string, flag: string, sign: string, accent: string, ownPosts = false): Theme => {
     const f = new Color(felt);
