@@ -26,6 +26,7 @@ import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } fr
 import { LIGHT, LAKE_N } from './size.ts';
 import { gridHeight, onSplit } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { bedGround, inOpening, underBridges } from '../../../../../packages/protocol/src/railBridges.ts';
+import { LAWN_ENDS, lawnPatches } from '../nature/lawnPlan.ts';
 import { MEADOW_OFF, meadowMask, type MeadowMask } from '../nature/meadowPlan.ts';
 import { undergrowthOf, type Growth } from '../nature/undergrowthPlan.ts';
 
@@ -61,6 +62,8 @@ export type LightCell = {
     under: Growth[];
     /** where tall grass stands on its fields (nature/meadowPlan.ts) */
     meadow: MeadowMask | null;
+    /** what grows in the lawns by its houses (nature/lawnPlan.ts), and where those are (town-kit's homeOf) */
+    lawn: Float32Array; homes: number[];
     /** a unit normal at each vertex (as `heights`), from the ground round it, across the cell's edge too, so
      *  neighbouring cells are lit alike where they meet; made here so the main thread needn't */
     normals: Float32Array;
@@ -442,6 +445,9 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         return open && openShare(x, z, homes) > 0.9 && !mown.some((r) => inRing(r, x, z)) && !nearestRail(rails, x, z, 3 + MEADOW_OFF) && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(places.length && onPlace(places, x, z, MEADOW_OFF)) ? open : null;
     };
     const meadow = meadowMask(c.x, c.z, field, near.lines.map((r) => ({ pts: r.pts, off: r.w / 2 + MEADOW_OFF })), [...houses.map(({ o: [x, z, , len, wid] }) => [x / 10, z / 10, Math.hypot(len, wid) / 20 + MEADOW_OFF] as const), ...stones.map((s) => [s.x, s.z, s.r + 1] as const)]);
+    // what grows in the lawns by its houses, by the same rule as a town's (nature/lawnPlan.ts), as far from what is built and laid as a tree
+    const onLawn = (x: number, z: number) => x > c.x && x < c.x + LIGHT && z > c.z && z < c.z + LIGHT && openShare(x, z, homes) <= LAWN_ENDS && open(x, z) && clearOf(x, z) && !lakes.at(x, z);
+    const lawn = homes.length ? lawnPatches(c.x, c.z, LIGHT, onLawn) : new Float32Array(0);
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
     const at = (i: number, j: number) => {
         if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
@@ -456,7 +462,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), under, meadow, normals, lake: lakes.mask, water: lakes.water, shore,
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), under, meadow, lawn, homes, normals, lake: lakes.mask, water: lakes.water, shore,
         roads: near.parts.length || overpasses.length || banks.length || places.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
             // a deck is drawn by the cell its middle is in, with what holds it up standing on the ground there
             overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),
