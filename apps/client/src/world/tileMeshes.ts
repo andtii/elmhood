@@ -50,7 +50,7 @@ export type TileObjects = {
 
 // procedural windows / doors / cladding from per-vertex facade data (one draw call per tile; the light ground's
 // houses use it too, light/houseBatch.ts)
-export const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', skyHorizon: '#c6dbea' });
+export const buildingMaterial = createBuildingMaterial();
 
 /** What the worker is to make of a tile (tileWork.ts). */
 export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = [], edges?: Edges): TileJob {
