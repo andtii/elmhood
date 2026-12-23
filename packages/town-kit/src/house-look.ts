@@ -7,7 +7,7 @@ import type { GenBuilding, XZ } from './types.ts';
 import { FacadeStyle, facadeStyle, buildingSeed } from './facade.ts';
 import { hashString } from '../../protocol/src/hash.ts';
 import { parseColour, roofColour, wallColour } from './palette.ts';
-import { villaAreas } from './villa-areas.ts';
+import { villaAreas, type Again } from './villa-areas.ts';
 
 /** A number 0..1 from a building's id. */
 export const chance = (id: string, salt: string) => (hashString(`${id}/${salt}`) % 9973) / 9973;
@@ -108,9 +108,9 @@ function sharedWall(a: XZ[], b: XZ[], min: number): XZ | null {
  * id), makes the small buildings sheds and garages, and finds the terraces: houses of one size
  * sharing walls get one look and one ridge along the row, and every house nobody has seen what is usual where it
  * stands (villa-areas.ts). A house whose roof was measured keeps its height, roof and ridge.
- * `skip`: hand-made ones, left as they are. `middle`: how far a place is from its town's middle (m).
+ * `skip`: hand-made ones, left as they are. `middle`: how far a place is from its town's middle (m). `again`: as villaAreas'.
  */
-export function refineBuildings(list: readonly GenBuilding[], skip: (id: string) => boolean = () => false, middle = (x: number, z: number) => Math.hypot(x, z)): GenBuilding[] {
+export function refineBuildings(list: readonly GenBuilding[], skip: (id: string) => boolean = () => false, middle = (x: number, z: number) => Math.hypot(x, z), again?: Again): GenBuilding[] {
   const out = list.map((b) => ({ ...b }));
   const houses = out.filter((b) => !skip(b.id) && (b.heightSource === 'default' || b.heightSource === 'laser') && facadeStyle(b) === FacadeStyle.House && b.area < 330);
 
@@ -138,7 +138,7 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
   }
   // (a home cut out of one outline has its row: split-rows.ts)
   for (const [b, all] of row) b.row ??= all.reduce((s, m) => (m.id < s ? m.id : s), b.id);
-  villaAreas(out, skip, middle);
+  villaAreas(out, skip, middle, again);
   // a row's sheds were built with it: all alike, its colours where nobody has said theirs (beside brick, one of the wooden ones)
   const leaders = new Map(out.map((b) => [b.id, b]));
   for (const b of out) {

@@ -9,6 +9,7 @@ import { postOf, type Past } from '../../packages/protocol/src/pastEdge.ts';
 import { gapsInBays } from '../../apps/client/src/world/lotWays.ts';
 import { asLoaded, type Known, type WholeStreets } from '../../apps/client/src/world/asLoaded.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
+import { lookAgain } from './lookAgain.ts';
 import { wholeStreets } from './wholeStreets.ts';
 import { fromMiddle, townOfTile } from '../../apps/client/src/world/stream/towns.ts';
 
@@ -25,7 +26,9 @@ function housesWithPlaces(root: string, key: string): Set<string> {
 }
 
 /** What is known of tile `t` beside its data. */
-export function knownOf(root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } {
+export const knownOf = (root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } => ({ ...seenOf(root, t), again: lookAgain(root)[t.id] });
+/** The same, but for what the tiles round it have to do with it. */
+export function seenOf(root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } {
     const towns = townsOf(root), dir = join(root, 'town/tiles', t.id), looks = join(dir, 'looks.ts'), town = townOfTile(towns, t.tx, t.ty);
     // (its folder is read once: asking the disk about every house of the town is slow, on Windows most of all)
     const made = join(dir, 'buildings'), hand = new Set(existsSync(made) ? readdirSync(made).filter((id) => existsSync(join(made, id, 'building.tsx'))) : []);

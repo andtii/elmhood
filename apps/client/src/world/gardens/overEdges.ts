@@ -2,7 +2,7 @@
 // worked out once for the whole town as the client is built (tools/scripts/edgeWays.ts): the tile a way comes from is told that it goes
 // on, and the next one lays the rest of it. A garden that was seen (looks.ts) and reaches over an edge is laid out whole there, by the
 // houses and streets on both sides of it, and each tile has the part that lies in it. Pure.
-import { homesIn, type GenTile, type XZ } from '@elmhood/town-kit';
+import { homesIn, type Again, type GenTile, type XZ } from '@elmhood/town-kit';
 import { fairwaysNear } from '../mown.ts';
 import type { WholeStreets } from '../asLoaded.ts';
 import { unpackPast, type Runs } from '../../../../../packages/protocol/src/pastEdge.ts';
@@ -14,7 +14,8 @@ export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where
     /** what lies in it of the seen gardens that reach over an edge: its own houses' by their id, its neighbours' with none */ seen?: Garden[];
     /** of its paving strips whose house stands over the edge, by their id: point by point along the wall, 1 a garden, 0 paving, - not known */ fronts?: Record<string, string>;
     /** the neighbours' houses that stand so near its edge that its ground is their lawn (town-kit's open-ground.ts), from its north-west corner */ homes?: number[];
-    /** what its own pieces of the streets that go on past the edge would get wrong of their pavements (tools/scripts/wholeStreets.ts) */ whole?: WholeStreets };
+    /** what its own pieces of the streets that go on past the edge would get wrong of their pavements (tools/scripts/wholeStreets.ts) */ whole?: WholeStreets;
+    /** its homes that would look the same as one over the edge, and which look each takes instead (tools/scripts/lookAgain.ts) */ again?: Again };
 
 /** What the next tile says of the strips (villaFronts.ts `over`). */
 export const frontsOf = (e: Edges | undefined) => e?.fronts && ((strip: string, i: number): boolean | undefined => ({ 1: true, 0: false } as Record<string, boolean>)[e.fronts![strip]?.[i] ?? '']);
