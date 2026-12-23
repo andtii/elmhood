@@ -10,9 +10,10 @@ import { drawTile, takeMade, unmake } from './madeTiles.ts';
 import { letGo } from './letGo.ts';
 import { onePass } from './onePass.ts';
 import { onRedraw } from './redraw.ts';
-import { inSlots } from './slots.ts';
+import { inSlots, nearestFirst } from './slots.ts';
 import { standStillUnlessMoved } from './standStill.ts';
 import { handBuilt } from './steps.ts';
+import { fromView } from './fromView.ts';
 import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { removeSlots, tileSlotsCame } from '../bikes/store.ts';
 import { tileBins } from '../places/routine.ts';
@@ -38,7 +39,7 @@ export const Tile = component<Props>((ctx) => {
     const t = tileData.get(ctx.props.id)! as GenTile;
     const me = {};
     owner.set(t.id, me);
-    const rapier = useRapier();
+    const rapier = useRapier(), three = useThree();
     const heightAt = (x: number, z: number) => sampleGrid(t.terrain[0], x, z), topAt = topAtOf(heightAt);
 
     // Buildings with a hand-made building.tsx replace their generated massing.
@@ -93,21 +94,21 @@ export const Tile = component<Props>((ctx) => {
         const gen = t.buildings.find((b) => b.id === bid);
         if (!gen) { console.warn(`detail for ${bid} but tile ${t.id} has no such building`); left--; continue; }
         load().then((m) => {
-            if (!gone) inSlots([() => mount(bid, gen, m)]);
+            if (!gone) void nearestFirst(() => mount(bid, gen, m), () => fromView(three.camera!, gen.footprint[0]!));
         });
     }
-    const layer = tileLayerLoaders.get(t.id);
+    const layer = tileLayerLoaders.get(t.id), middle: [number, number] = [(t.bounds.minX + t.bounds.maxX) / 2, (t.bounds.minZ + t.bounds.maxZ) / 2];
     // it is built on its ground as the physics has it (topAt): riding, that may still wait (physics/later.ts)
-    layer?.().then(async (m) => { await solidLater.ground(solidKey); return m; }).then((m) => inSlots([() => {
+    layer?.().then(async (m) => { await solidLater.ground(solidKey); return m; }).then((m) => nearestFirst(() => {
         if (gone) return;
         const made: Made = { C: m.default, props: { tile: t, heightAt, topAt } };
         timed('handgjort', () => { loaded.list.push({ key: '__tile', what: '__tile', of: () => made }); }, `${t.id} tile`);
         left--;
         fresh = 3;
-    }]));
+    }, () => fromView(three.camera!, middle)));
 
     // hand-made content: no more of it than shows from where the camera is
-    const hand = objectRef<Group>(), three = useThree();
+    const hand = objectRef<Group>();
     let since = Math.random() * 0.3;
     let look: (() => void) | null = null;
     let built = handBuilt.n;

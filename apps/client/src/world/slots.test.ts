@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGAIN, inSlots, runSlots, stepThrough } from './slots.ts';
+import { AGAIN, HALF_MADE, inSlots, nearestFirst, runSlots, stepThrough } from './slots.ts';
 
 describe('slots', () => {
     const clock = () => { let t = 0; return { now: () => t, take: (ms: number) => () => { t += ms; } }; };
@@ -73,5 +73,25 @@ describe('slots', () => {
         const built = stepThrough(bad(), () => false).catch((e: Error) => e.message);
         runSlots(100);
         expect(await built).toBe('no wall');
+    });
+    it('takes the nearest of those that wait when a turn comes, wherever each stood in the line', async () => {
+        const ran: string[] = [], far = { a: 90, b: 40, c: 60 };
+        const all = (['a', 'b', 'c'] as const).map((k) => nearestFirst(() => { ran.push(k); far.a = 5; }, () => far[k]));   // (one walks on: a is near then)
+        const bad = nearestFirst(() => { throw new Error('no'); }, () => 1000).catch((e: Error) => e.message);
+        runSlots(100);
+        await Promise.all(all);
+        expect(ran).toEqual(['b', 'a', 'c']);
+        expect(await bad).toBe('no');
+    });
+    it('lets only a few that hold much stand half made: the first begun is finished before more are begun', async () => {
+        let held = 0, most = 0;
+        const ran: number[] = [], built: Promise<boolean>[] = [];
+        function* house(k: number) { yield; yield; held--; ran.push(k); if (k === 3) throw new Error('no roof'); }
+        const mounts = inSlots(Array.from({ length: 12 }, (_, k) => () => { most = Math.max(most, ++held); built.push(stepThrough(house(k), () => k === 5, undefined, true).catch(() => false)); if (k === 5) held--; }));
+        runSlots(1000);
+        await mounts;
+        expect(await Promise.all(built)).toEqual(Array.from({ length: 12 }, (_, k) => k !== 3 && k !== 5));
+        expect(most).toBe(HALF_MADE + 1);
+        expect(ran).toEqual([0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
     });
 });

@@ -23,28 +23,57 @@ export function inSlots(steps: Step[]): Promise<void> {
     });
 }
 
+const waiting: { step: () => void; far: () => number; done: () => void; failed: (e: unknown) => void }[] = [];
+
+/** Runs `step` in the frames to come; of those that wait when a turn comes, the one whose `far` is least then goes first
+ *  (hand-made houses, in the order one sees them: Tile.tsx). */
+export function nearestFirst(step: () => void, far: () => number): Promise<void> {
+    return new Promise((done, failed) => {
+        waiting.push({ step, far, done, failed });
+        queue.push({
+            step: () => {
+                const all = waiting.map((w) => w.far()), next = waiting.splice(all.indexOf(Math.min(...all)), 1)[0]!;
+                try { next.step(); next.done(); } catch (e) { next.failed(e); }
+            },
+            failed: () => {},
+        });
+    });
+}
+
 /** Something built in parts (a hand-made building or tile, world/steps.ts): a generator that yields
  *  between them. */
 export type Parts = Iterator<unknown, unknown, undefined>;
+
+/** So many buildings may stand half made at a time: each holds all of its triangles in full until it is done, and with a
+ *  town coming thirty of them did (docs/agents/29-perf.md). The one begun first is then finished before anything else. */
+export const HALF_MADE = 4;
+const half: Job[] = [];
+function finishFirst() {
+    const at = half.length > HALF_MADE ? queue.indexOf(half[0]!) : -1;
+    if (at > 0) queue.unshift(...queue.splice(at, 1));
+}
 
 /** Builds `parts` over the frames to come: a part (up to its next `yield`) a step, the next right
  *  after it in the same frame while there is time, so one building's parts don't wait behind every
  *  other tile's. Stops, and finishes the generator (`return()`, so its `finally` runs), once `gone()`
  *  says so. Resolves true when all is built, false when it was stopped; rejects when a part throws.
- *  `run` wraps each part (to time it). */
-export function stepThrough(parts: Parts, gone: () => boolean, run: (part: () => void) => void = (f) => f()): Promise<boolean> {
+ *  `run` wraps each part (to time it); `holds`: it holds much until it is done (HALF_MADE). */
+export function stepThrough(parts: Parts, gone: () => boolean, run: (part: () => void) => void = (f) => f(), holds = false): Promise<boolean> {
     return new Promise((done, reject) => {
+        const over = () => { const i = half.indexOf(job); if (i >= 0) { half.splice(i, 1); finishFirst(); } };
         const job: Job = {
             step: () => {
-                if (gone()) { parts.return?.(undefined); done(false); return; }
+                if (gone()) { over(); parts.return?.(undefined); done(false); return; }
                 let end = false;
                 run(() => { end = !!parts.next().done; });
                 if (!end) return AGAIN;
+                over();
                 done(true);
             },
-            failed: (e) => { try { parts.return?.(undefined); } finally { reject(e); } },
+            failed: (e) => { over(); try { parts.return?.(undefined); } finally { reject(e); } },
         };
         queue.push(job);
+        if (holds) { half.push(job); finishFirst(); }
     });
 }
 
