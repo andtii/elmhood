@@ -6,3 +6,4 @@ export * from './road.ts';
 export * from './boards.ts';
 export * from './project.ts';
 export * from './terminal.ts';
+export * from './ordinary.ts';

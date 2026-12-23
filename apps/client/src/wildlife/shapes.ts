@@ -17,9 +17,9 @@ export function taper(r0: number, r1: number, len: number, radial: number, open 
 /** An animal's part from its pieces, each smooth. */
 export const body = (pieces: readonly BufferGeometry[]) => joined(pieces);
 
-/** Shoulders and thighs for `melted`: a ball of radii rx, ry, rz over each of a rig's four hips, `up` over it, from which the leg comes out. */
-export const thighs = (legs: readonly [number, number, number][], [rx, ry, rz]: [number, number, number], up: number, c: Color, hind = 1.15) =>
-    legs.map(([x, y, z], i): Parameters<typeof ell> => { const k = i > 1 ? hind : 1; return [rx, ry * k, rz * k, x, y + up, z, c, 8, 6]; });
+/** Shoulders and thighs for `melted`: a ball of radii rx, ry, rz (the hind ones `hind` larger) over each of a rig's four hips, `up` over it, from which the leg comes out. */
+export const thighs = (legs: readonly [number, number, number][], [rx, ry, rz]: [number, number, number], up: number, c: Color, hind = 1.15, w = 8, h = 6) =>
+    legs.map(([x, y, z], i): Parameters<typeof ell> => { const k = i > 1 ? hind : 1; return [rx, ry * k, rz * k, x, y + up, z, c, w, h]; });
 
 /**
  * Balls (what `ell` takes) under one skin: where one comes out of another its light and its colour go over into the other's within some `reach` metres,

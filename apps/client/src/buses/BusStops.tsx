@@ -13,6 +13,7 @@ import { reflective } from '../sky/reflex.ts';
 import { signSpot } from '../world/props/signSpot.ts';
 import { busStopPole } from '../world/props/signs.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { ownPole } from './ownPole.ts';
 import { footOf } from './stopFoot.ts';
 import { busPlan, startBuses, BUSES_OFF } from './store.ts';
 import { BAYS, project, pointAt, STATION, type Prepared } from '@elmhood/buses';
@@ -26,21 +27,23 @@ type Sign = { key: string; x: number; z: number; a: number; own: boolean; label:
 /** One sign per pole (several GTFS stops may share one, e.g. the station's platforms). */
 function signsOf(p: Prepared): Sign[] {
     const by = new Map<string, { x: number; z: number; a: number; own: boolean; name: string; codes: string[] }>();
-    for (const s of p.tt.stops) {
+    for (const [i, s] of p.tt.stops.entries()) {
         let x = s.x, z = s.z, a = 0, own = true;
         // (the feed has the terminal's bays all at one place)
         const bay = s.name === STATION ? BAYS[s.code as keyof typeof BAYS] : undefined;
         if (bay) { [x, z, a] = bay.sign; own = false; }
         else if (s.pole.length === 3) { [x, z, a] = s.pole; own = false; }
         else {
-            // our own sign: the plate faces along the nearest bus shape (traffic sees it coming)
+            // our own sign, facing whoever comes along: beside where its buses stop, but for those between the towns, which have their place
             let best = Infinity;
             const o = { x: 0, z: 0, dx: 0, dz: -1 };
             for (const l of p.lines) {
                 const pr = project(l, s.x, s.z, best);
                 if (pr.off < best) { best = pr.off; pointAt(l, pr.s, o); }
             }
-            a = Math.atan2(o.dx, o.dz);
+            a = Math.atan2(-o.dx, -o.dz);
+            const at = p.between.has(i) ? null : ownPole(p, i);
+            if (at) ({ x, z, a } = at);
         }
         const key = `${x.toFixed(1)},${z.toFixed(1)}`;
         const e = by.get(key);
