@@ -35,16 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    lake(m, f, _h, L) {
-        // a jetty over the water, reeds along its shores, lily pads and a rowing boat tied up
-        for (let y = 2.6; y < 4.6; y += 0.16) box(m, f, -0.25, 0.25, y, y + 0.13, -0.01, 0.012, WOOD);
-        for (const s of [-1, 1]) for (let y = 2.7; y < 4.6; y += 0.6) bar(m, f.P(s * 0.25, y, -0.1), f.P(s * 0.25, y, 0.14), 0.02, DARKWOOD, 4);
-        for (const [x, y] of [[-1.15, 2.7], [-1.2, 3.3], [1.15, 4.4], [1.2, 3.0], [-1.18, 6.0], [-0.5, 7.2]]) for (let k = 0; k < 5; k++) bar(m, f.P(x + k * 0.03, y + (k % 2) * 0.04, -0.03), f.P(x + k * 0.04, y, 0.3 + (k % 3) * 0.06), 0.008, c('#6b8a3a'), 3);
-        for (const [x, y] of [[-0.8, 3.2], [0.7, 4.1], [-0.9, 6.6]]) lathe(m, f.kit(x, y), 0, 0, [[0.09, -0.018], [0.09, -0.012], [0, -0.012]], c('#4f9a3a'), 8);
-        box(m, f, 0.55, 1.05, 2.9, 3.1, -0.02, 0.08, c('#d9d2c2'));
-        box(m, f, 0.6, 1.0, 2.94, 3.06, 0.03, 0.04, WOOD);
-        sign(f, L, 1.85, 1.0, 0.1, 0.8, 0.2, '#2c6a8c', '#fff', 'Möckeln');
-    },
     football(m, f, h, L) {
         // white lines on the pitch, the goal with its net in front of the boards, two defenders
         // (the posts), stands with a crowd on both sides; the keeper slides across (a mover)
@@ -249,11 +239,6 @@ type Model = (m: MeshBuilder, mv: Mover) => void;
 const mball = (m: MeshBuilder, x: number, y: number, z: number, r: number, col: Color) => bar(m, [x, y - r, z], [x, y + r, z], r, col, 6);
 
 const MODELS: Record<string, Model> = {
-    duck: (m) => {
-        mball(m, 0, 0.08, 0, 0.09, YELLOW);
-        mball(m, 0, 0.19, -0.06, 0.055, YELLOW);
-        openBox(m, -0.02, 0.02, 0.17, 0.19, -0.13, -0.1, ORANGE);
-    },
     leg: (m, mv) => {
         bar(m, [0, -0.01, 0], [0, 0.78, 0], mv.r, c('#4a3420'), 6);
         openBox(m, -mv.r, mv.r, -0.01, 0.05, -mv.r * 1.3, mv.r, BLACK);
