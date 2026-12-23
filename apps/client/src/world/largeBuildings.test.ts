@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { barnGates } from './barn-details.ts';
-import { wallsOf } from './block-details.ts';
-import { FacadeStyle, facadeStyle } from './facade.ts';
-import { heightOf, largeBuildings, lowerOf, purposeOf } from './large-buildings.ts';
-import { MeshBuilder } from './mesh-builder.ts';
-import type { GenBuilding, GenTile, XZ } from './types.ts';
+import { barnGates } from '../../../../packages/town-kit/src/barn-details.ts';
+import { wallsOf } from '../../../../packages/town-kit/src/block-details.ts';
+import { FacadeStyle, facadeStyle } from '../../../../packages/town-kit/src/facade.ts';
+import { heightOf, largeBuildings, lowerOf, purposeOf } from '../../../../packages/town-kit/src/large-buildings.ts';
+import { MeshBuilder } from '../../../../packages/town-kit/src/mesh-builder.ts';
+import type { GenBuilding, GenTile, XZ } from '../../../../packages/town-kit/src/types.ts';
 
 const box = (id: string, cx: number, cz: number, len: number, wid: number, more: Partial<GenBuilding> = {}): GenBuilding => ({
   id, kind: 'yes', footprint: [[cx - len / 2, cz - wid / 2], [cx + len / 2, cz - wid / 2], [cx + len / 2, cz + wid / 2], [cx - len / 2, cz + wid / 2]] as XZ[], base: 100, height: 7, levels: 2, area: len * wid, rect: 1,
