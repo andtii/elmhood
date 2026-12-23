@@ -193,6 +193,7 @@ if ( vSurf.x == ${PLATE}.0 ) {
 
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
+float coat = vSurf.x == ${GLASS}.0 ? 0.12 : 0.0;
 if ( vSurf.x == ${SALOON}.0 ) {
     vec3 in3 = saloon( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight );
     diffuseColor.rgb = vec3( 0.02 );
@@ -215,7 +216,9 @@ if ( SKY_IN ) {   // the sky in the windows, as in the buildings' (town-kit buil
         // the coat over the paint: a sharp picture of the sky, stronger the flatter one looks at it, and the paint darker under it
         gf = 0.07 + 0.75 * pow( 1.0 - saturate( dot( normal, gv ) ), 3.0 );
         diffuseColor.rgb *= 1.0 - 0.75 * gf;
-        totalEmissiveRadiance += gs * gf * 0.85 * uGlassLight;
+        coat = gf;
+        // (never quite none: in the dark the sky still shows along its edges)
+        totalEmissiveRadiance += gs * gf * 0.85 * max( uGlassLight, 0.34 );
     } else totalEmissiveRadiance += gs * ( 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight;
 }
 `;
@@ -255,6 +258,8 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         .replace('#include <color_fragment>', COLOUR_OF)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.y;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
-        .replace('#include <emissivemap_fragment>', GLOW);
+        .replace('#include <emissivemap_fragment>', GLOW)
+        // the street lamps in the paint and the panes: the light round the car, as the coat shows it
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-6';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-7';

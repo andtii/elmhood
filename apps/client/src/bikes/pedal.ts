@@ -1,5 +1,6 @@
 // The feet of somebody who cycles, on their pedals: a player's (model.ts) and the townsfolk's (townsfolk/company.ts).
-import { Vector3, type Bone } from 'three';
+import { Vector3, type Bone, type BufferGeometry } from 'three';
+import { pedals } from '../world/cycle.ts';
 import { FB } from '../kuller/figure.ts';
 import { legTo, type Limbs } from '../kuller/limbs.ts';
 
@@ -11,6 +12,10 @@ export const SADDLE = 0.4, BACK = 0.16;
 const SIDE = 0.115, TREAD = 0.012;
 const SIDES = [[1, FB.legR], [-1, FB.legL]] as const;
 const foot = new Vector3();
+
+let cranks: BufferGeometry | null = null;
+/** The cranks with their pedals, one shape for all: turned by −turn round their middle. Never dispose it. */
+export const crankGeo = () => cranks ??= pedals(CRANK);
 
 /** The cranks turned so far (radians); `rest` 1: standing still, the left foot on the ground beside. `limbs` draws the thighs; `size`: the bicycle's (a child's is smaller). */
 export function onPedals(bones: Bone[], limbs: Limbs, turn: number, rest: number, size = 1) {

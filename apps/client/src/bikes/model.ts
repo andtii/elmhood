@@ -2,14 +2,14 @@
 // hands on the bars and feet going round. The ones standing are townsfolk/company.ts's `bicycle`.
 import { wrapAngle } from '@elmhood/protocol';
 import { Bone, BoxGeometry, Group, Mesh, Object3D, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
-import { pedals, spokedWheel } from '../world/cycle.ts';
+import { spokedWheel } from '../world/cycle.ts';
 import { FB } from '../kuller/figure.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { figureOf } from '../townsfolk/company.ts';
-import { BACK, CRANK, CRANK_Y, CRANK_Z, onPedals, SADDLE } from './pedal.ts';
+import { BACK, crankGeo, CRANK_Y, CRANK_Z, onPedals, SADDLE } from './pedal.ts';
 import { FRONT, REAR, stance, type Stance } from './pose.ts';
 import { leanOf } from './ride.ts';
 import { paintOf } from './store.ts';
@@ -20,11 +20,10 @@ const R = 0.325, DARK = '#26304A';
 const HEAD = -0.4;
 const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
-let wheel: BufferGeometry | null = null, cranks: BufferGeometry | null = null;
+let wheel: BufferGeometry | null = null;
 const frames = new Map<string, { frame: BufferGeometry; front: BufferGeometry }>();
 
 function wheelGeo() { return wheel ??= spokedWheel(R, .025); }
-function crankGeo() { return cranks ??= pedals(CRANK); }
 function frameGeo(paint: string) {
     let g = frames.get(paint);
     if (!g) {
