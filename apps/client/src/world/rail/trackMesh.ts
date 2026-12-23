@@ -464,8 +464,8 @@ export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?
     const row = [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
     if (!street) return row;
     return row.map(({ o, y }) => {
-        const near = [-FINE, 0, FINE].flatMap((s) => [-FINE, 0, FINE].map((c): XZ => [S.x - S.tz * (o + c) + S.tx * s, S.z + S.tx * (o + c) + S.tz * s]));
-        return near.some((p) => street(...p)) ? { o, y: Math.min(y, ...near.map((p) => sampleGrid(g, ...p) + UNDER)) } : { o, y };
+        const under = [-FINE, 0, FINE].some((s) => [-FINE, 0, FINE].some((c) => street(S.x - S.tz * (o + c) + S.tx * s, S.z + S.tx * (o + c) + S.tz * s)));
+        return { o, y: under ? Math.min(y, sampleGrid(g, S.x - S.tz * o, S.z + S.tx * o) + UNDER) : y };
     });
 }
 
