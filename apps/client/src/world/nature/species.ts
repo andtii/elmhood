@@ -186,10 +186,10 @@ function spruce(seed: number): Model {
             g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         }
     };
-    /** The dark inside of the crown: what is behind isn't seen through it. In shade, and turned to no light. */
+    /** The dark inside of the crown: what is behind isn't seen through it. In shade, with little of the snow. */
     const inside = (g: Geo, n: number, k: number) => {
-        const top = g.vert([0, H * 0.97, 0], [0, 0, 1], ...CORE_SPRUCE, grey(1)), first = g.count;
-        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.vert([Math.cos(a) * R0 * k, base + 0.5, Math.sin(a) * R0 * k], [Math.cos(a), 0, Math.sin(a)], ...CORE_SPRUCE, grey(0.8)); }
+        const top = g.vert([0, H * 0.97, 0], [0, 0.44, 0.9], ...CORE_SPRUCE, grey(0.9)), first = g.count;
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.vert([Math.cos(a) * R0 * k, base + 0.5, Math.sin(a) * R0 * k], [Math.cos(a) * 0.9, 0.44, Math.sin(a) * 0.9], ...CORE_SPRUCE, grey(0.75)); }
         for (let i = 0; i < n; i++) g.idx.push(top, first + ((i + 1) % n), first + i);
     };
     /** The leader: `n` leaves standing up through each other. */
