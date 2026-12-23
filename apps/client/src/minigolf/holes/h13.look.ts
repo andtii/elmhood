@@ -144,13 +144,13 @@ function rabbit(k: Kit, i: number) {
     const size = [1.12, 0.97, 1, 1.53, 0.94][i]!;
     const giant = id === 'tip', header = id === 'head', thief = id === 'steal', kick = id === 'kick';
     const body = k.part(m => {
-        m.oval(kick ? '#157779' : fur, [0, -0.224, 0], [0.153, 0.212, 0.136]);
-        m.oval(cream, [0, -0.218, 0.053], [0.109, 0.179, 0.099]);
+        m.add(new T.SphereGeometry(1, 6, 4), kick ? '#157779' : fur, [0, -0.224, 0], [0.153, 0.212, 0.136]);
+        m.add(new T.SphereGeometry(1, 6, 4), cream, [0, -0.218, 0.053], [0.109, 0.179, 0.099]);
         if (kick) for (const s of sides) {
-            m.oval('#087f85', [0.072 * s, -0.202, 0.088], [0.068, 0.126, 0.068], [0, 0, s * 0.19]);
-            m.oval(sun, [0.048 * s, -0.215, 0.148], [0.016, 0.016, 0.014]);
+            m.add(new T.SphereGeometry(1, 6, 4), '#087f85', [0.072 * s, -0.202, 0.088], [0.068, 0.126, 0.068], [0, 0, s * 0.19]);
+            m.add(new T.SphereGeometry(1, 6, 4), sun, [0.048 * s, -0.215, 0.148], [0.016, 0.016, 0.014]);
         }
-        if (!thief) for (const s of sides) m.oval(fur, [s * 0.139, -0.172, 0.098], [0.057, 0.094, 0.057], [0, 0, s * 0.33]);
+        if (!thief) for (const s of sides) m.add(new T.SphereGeometry(1, 6, 4), fur, [s * 0.139, -0.172, 0.098], [0.057, 0.094, 0.057], [0, 0, s * 0.33]);
     });
     const face = k.part(m => {
         m.oval(fur, [0, 0, 0], [0.183, 0.158, 0.154], undefined, 1);
@@ -177,11 +177,11 @@ function rabbit(k: Kit, i: number) {
     const feet = kick || thief ? k.part(m => {
         for (const s of sides) {
             const w = kick ? 0.062 : 0.047;
-            m.oval(fur, [s * w, -0.061, -0.03], [w, 0.061, kick ? 0.128 : 0.075]);
-            if (kick) m.oval(nose, [s * w, -0.057, 0.072], [0.04, 0.041, 0.037]);
+            m.add(new T.SphereGeometry(1, 6, 4), fur, [s * w, -0.061, -0.03], [w, 0.061, kick ? 0.128 : 0.075]);
+            if (kick) m.add(new T.SphereGeometry(1, 6, 4), nose, [s * w, -0.057, 0.072], [0.04, 0.041, 0.037]);
         }
     }) : null;
-    const legs = feet ? sides.map(() => k.part(m => m.oval(fur, [0, 0, 0], [kick ? 0.049 : 0.031, 0.52, kick ? 0.049 : 0.031]))) : [];
+    const legs = feet ? sides.map(() => k.part(m => m.add(new T.SphereGeometry(1, 6, 4), fur, [0, 0, 0], [kick ? 0.049 : 0.031, 0.52, kick ? 0.049 : 0.031]))) : [];
     const upAxis = new T.Vector3(0, 1, 0), reachTo = new T.Vector3();
     const [ex, ey, eh] = ride.ways[0]!.at(-1)!;
     k.each(n => {
@@ -199,7 +199,7 @@ function rabbit(k: Kit, i: number) {
         for (const leg of legs) leg.visible = show;
         if (!show) return;
         const stay = end < 0 ? 1 : 1 - ease(end, 0.08, 0.39);
-        const lift = active || end >= 0 ? stay : awake ? up ? 1 - ease(phase, clock!.on - 0.18, clock!.on) : 0.42 * warn : 0;
+        const lift = active || end >= 0 ? stay : awake ? up ? 1 - ease(phase, clock!.on - 0.18, clock!.on) : (kick ? 0.53 : 0.42) * warn : 0;
         const duck = kick || active || end >= 0 ? 1 : ease(near, 0.09, 0.47);
         let bx = x + (kick ? -0.268 : thief ? -0.216 : 0), by = y + (kick ? 0.125 : thief ? 0.284 : 0.194);
         if (!active && (end < 0 || stay === 0)) { bx = x + (kick ? -0.262 : 0); by = y + (kick ? 0.16 : 0.117); }
@@ -214,6 +214,7 @@ function rabbit(k: Kit, i: number) {
         body.scale.setScalar(size);
         face.rotation.y = thief && active ? 0.72 * Math.sin(t * 7.7) : giant || header && active ? 0 : Math.atan2(ball.x - bx, Math.max(0.24, by - ball.y)) * 0.46;
         face.rotation.z = giant ? 0.22 * ease(t, 0.55, 0.78) : kick ? -0.25 * pulse(t, 0.65) : 0;
+        if (kick) pair.scale.y = 1 + 0.17 * (active ? 1 - ease(t, 0, 0.18) : awake && up ? 1 : warn);
         pair.rotation.y = 0.31 * Math.sin(face.rotation.y * 3);
         pair.rotation.z = n.calm ? 0 : 0.077 * Math.sin(n.t * 6 + i);
         if (mouth) mouth.scale.y = active ? 1.26 : 0.24 + 0.7 * Math.max(0, Math.sin(phase * 5));
