@@ -7,7 +7,7 @@ import {
     spiralStair, steps, wallMaker, windowWithSill, type TileWall,
     barePole, bigDoor, chimney, endFace, gambrel, glassFront, makeSite, plainWindow, stoop, windowRow, type GenBuilding,
     armchairs, bed, beds, bench, bikeHoops, bollard, bowl, cafeTable, carpetRack, compost, dryer, greenhouse, grill, hedge, lampPost, lathe, litterBin,
-    balustrade, ballAndCross, chancelEnd, churchDoor, churchLook, churchRoof, churchWalls, churchWindows, churchyardGate, clockFace, cornice, headstones, hoodCurve, manySided, roundWindow, sideWalls, stoneWall,
+    balustrade, ballAndCross, chancelEnd, churchDoor, clockDormer, gabledPorch, churchLook, churchRoof, churchWalls, churchWindows, churchyardGate, clockFace, cornice, headstones, hoodCurve, manySided, roundWindow, sideWalls, stoneWall,
     patio, picnicTable, pickets, placeChance, blooming, playhouse, refuseHouse, sandbox, shrubs, sortingBin, summer, swings, trampoline, treePit, woodpile, type Yard,
 } from '@elmhood/town-kit';
 
@@ -52,10 +52,11 @@ describe('town-kit parts', () => {
         downpipe: (_, w) => downpipe(w, 0.2, 0, 6, c),
         hipRoof: (m) => hipRoof(m, f, { u0: -5, u1: 5, W: 3, eave: 4, ridge: 6, colour: c, under: c }),
         'hipRoof with a gable': (m) => hipRoof(m, f, { u0: -5, u1: 5, W: 3, eave: 4, ridge: 6, colour: c, under: c, hips: [0, 2] }),
-        churchWalls: (m) => churchWalls(m, f, nave, -1, 0.5, 6, look, { s: (w) => churchWindows(w, 3, 1.5, 1, 2.4, look), e: (w) => roundWindow(w, 3, 4, 0.8, look), w: (w) => churchDoor(w, 3, -0.4, 0.2, 1.6, 2.4, look, { main: false }) }, 'n'),
+        churchWalls: (m) => churchWalls(m, f, nave, -1, 0.5, 6, look, { s: (w) => churchWindows(w, 3, 1.5, 1, 2.4, look), e: (w) => roundWindow(w, 3, 4, 0.8, look), n: (w) => { churchWindows(w, 2, 1.5, 1, 2.4, look, { rise: 0.3 }); }, w: (w) => churchDoor(w, 3, -0.4, 0.2, 1.6, 2.4, look, { main: false }) }),
+        gabledPorch: (m, w) => gabledPorch(m, new CladWall(m, w.f, w.ou, w.ov, w.tu, w.tv, w.nu, w.nv, w.len), 5, 4, -1, 0.5, 5, 6.5, 0.4, 3, look, (q) => churchDoor(q, 2, 0, 0.2, 1.5, 2.2, look)),
         churchRoof: (m) => churchRoof(m, f, nave, 6, 9, [0, 2.5], look),
         chancelEnd: (m) => chancelEnd(m, f, 5, 0, 3, 1, 5, -1, 0.5, 4, 6, look),
-        'a tower top': (m) => { manySided(m, f, 0, 0, 6, [...hoodCurve([3, 6], [1, 9]), [1, 11], [0, 12]], c); for (const w of sideWalls(m, f, 0, 0, 6, 1)) { clockFace(w, w.len / 2, 10, 0.4, look); w.done(); } ballAndCross(m, f, 0, 0, 12, 14, look); },
+        'a tower top': (m) => { manySided(m, f, 0, 0, 6, [...hoodCurve([3, 6], [1, 9]), [1, 11], [0, 12]], c); for (const w of sideWalls(m, f, 0, 0, 6, 1)) { clockFace(w, w.len / 2, 10, 0.4, look); clockDormer(w, w.len / 2, 8, 0.5, 1, c, look, { arched: w.nu > 0 }); w.done(); } ballAndCross(m, f, 0, 0, 12, 14, look); },
         balustrade: (m) => { cornice(m, f, nave, 5.7, 6, 0.3, look); balustrade(m, f, nave, 6, 0.9, look); },
         flatRoof: (m) => flatRoof(m, f, ring, 4, 0.4, 0.3, c, c, c),
         mansardFace: (m) => mansardFace(m, f, [-5, 3], [5, 3], [-5, 2], [5, 2], 4, 7, c, c),

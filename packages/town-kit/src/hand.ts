@@ -224,7 +224,7 @@ export class Wall {
   }
 
   /** Reveal (the wall thickness around an opening), in `col`; its floor falls `fall` outwards. */
-  private reveal(a0: number, a1: number, y0: number, y1: number, depth: number, col: Color, fall = 0) {
+  reveal(a0: number, a1: number, y0: number, y1: number, depth: number, col: Color, fall = 0) {
     const { at, m, f } = this;
     m.quad(at(a0, y0, 0), at(a0, y1, 0), at(a0, y1, -depth), at(a0, y0, -depth), col, f.N(this.tu, this.tv, 0));
     m.quad(at(a1, y0, 0), at(a1, y1, 0), at(a1, y1, -depth), at(a1, y0, -depth), col, f.N(-this.tu, -this.tv, 0));
