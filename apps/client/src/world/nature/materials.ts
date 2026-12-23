@@ -14,7 +14,7 @@ import { BARS_GAP, BARS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U } from './bar
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
     /** its panes of iron bars and wire netting (barrierGeo.ts) are cut away between them */ bars?: boolean;
-    /** a crown that follows the season: 'cards' (the leaf atlas; its conifers don't) or 'low' (the distant model) */ season?: 'cards' | 'low' };
+    /** a crown of the leaf atlas that follows the season (its conifers don't) */ season?: boolean };
 
 const AMBIENT_SKY = new Color('#b9cfe6');
 
@@ -31,7 +31,7 @@ export function vegetationMaterial(o: Opts = {}) {
         s.uniforms.uAmbient = { value: AMBIENT_SKY.clone().multiplyScalar(ambient) };
         s.uniforms.uPlantLight = plantLight;
         s.uniforms.uTrans = { value: trans };
-        if (o.season) seasonal(s, o.season);
+        if (o.season) seasonal(s);
         if (o.see) seeThrough(s, o.see);
         if (o.bars) barsOnly(s);
         if (o.sway) {
@@ -66,37 +66,31 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
+    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${!!o.season}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
     return m;
 }
 
 /** A broad-leaved crown through the year: each tree turns and sheds in its own time, its leaves
  *  turning into bare twigs on the same cards. */
-function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') {
+function seasonal(s: WebGLProgramParametersWithUniforms) {
     s.uniforms.uSeason = seasonLook;
-    if (kind === 'cards') s.uniforms.uTwigs = { value: twigTexture };
-    const cards = kind === 'cards' ? '1' : '0';
+    s.uniforms.uTwigs = { value: twigTexture };
     s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nflat varying vec3 vTree;   // bare (0, 1), how much autumn, which colour')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
-            float broad = 1.0;
-            #if ${cards}
-                broad = step(uv.x, 0.5);
-            #endif
+            float broad = step(uv.x, 0.5);
             vec2 at = vec2(0.0);
             #ifdef USE_INSTANCING
                 at = instanceMatrix[3].xz;
             #endif
             float h1 = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.37), h3 = fract(h1 * 337.1);
             vTree = broad * vec3(step(uSeason.x, h1 * 0.98 + 0.01), smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), h3);
-            #if ${cards}
-                // the solid core that fills a leafy crown would be a ball in a bare one
-                if (vTree.x > 0.5 && uv.y > 0.1 && uv.y < 0.9) transformed = vec3(0.0, transformed.y, 0.0);
-            #endif
+            // the solid core that fills a leafy crown would be a ball in a bare one
+            if (vTree.x > 0.5 && uv.y > 0.1 && uv.y < 0.9) transformed = vec3(0.0, transformed.y, 0.0);
         }`);
     s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nflat varying vec3 vTree;' + (kind === 'cards' ? '\nuniform sampler2D uTwigs;' : ''))
+        .replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nflat varying vec3 vTree;\nuniform sampler2D uTwigs;')
         .replace('#include <color_fragment>', `#include <color_fragment>
         {
             float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -104,14 +98,8 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
             diffuseColor.rgb = mix(diffuseColor.rgb, l * turned * 1.25, vTree.y * 0.9);
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * step(0.001, vTree.z) * (1.0 - vTree.y));
             if (vTree.x > 0.5) {
-                #if ${cards}
-                    vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 4.0, vMapUv.y));
-                    diffuseColor = vec4(tw.rgb, smoothstep(0.05, 0.4, tw.a));
-                #else
-                    // seen from far off, a bare crown is a brown haze
-                    if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) < 0.45) discard;
-                    diffuseColor.rgb = vec3(0.2, 0.17, 0.15);
-                #endif
+                vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 4.0, vMapUv.y));
+                diffuseColor = vec4(tw.rgb, smoothstep(0.05, 0.4, tw.a));
             }
         }`);
 }
