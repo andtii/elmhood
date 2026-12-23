@@ -52,8 +52,8 @@ export function layPath(net: Pick<Net, 'x' | 'z' | 'lift' | 'y'>, router: Pick<R
     return p;
 }
 
-/** The path with a way out to (x, z) and back from its point `k`, on the terrain: to stand off the network a while. */
-export function detour(p: Path, k: number, x: number, z: number): Path {
+/** The path with a way out to (x, z) and back from its point `k`, `lift` m over the terrain there: to stand off the network a while. */
+export function detour(p: Path, k: number, x: number, z: number, lift = 0): Path {
     const n = p.x.length, d = Math.hypot(x - p.x[k], z - p.z[k]);
     const put = <A extends Float64Array | Float32Array>(a: A, at: number, back: number): A => {
         const out = new (a.constructor as new (n: number) => A)(n + 2);
@@ -63,7 +63,20 @@ export function detour(p: Path, k: number, x: number, z: number): Path {
     const cum = put(p.cum, p.cum[k] + d, p.cum[k] + 2 * d);
     for (let i = k + 3; i < n + 2; i++) cum[i] += 2 * d;
     const cross = p.cross.map((c) => (c.from >= p.cum[k] ? { ...c, from: c.from + 2 * d, to: c.to + 2 * d } : c));
-    return { len: p.len + 2 * d, x: put(p.x, x, p.x[k]), z: put(p.z, z, p.z[k]), cum, lift: put(p.lift, 0, p.lift[k]), y: put(p.y, NaN, p.y[k]), cross, i: 0 };
+    return { len: p.len + 2 * d, x: put(p.x, x, p.x[k]), z: put(p.z, z, p.z[k]), cum, lift: put(p.lift, lift, p.lift[k]), y: put(p.y, NaN, p.y[k]), cross, i: 0 };
+}
+
+/** The path begun at (x, z) off the network, `lift` m over the terrain there (a bus's door). */
+export function comeFrom(p: Path, x: number, z: number, lift: number): Path {
+    const d = Math.hypot(p.x[0] - x, p.z[0] - z);
+    const put = <A extends Float64Array | Float32Array>(a: A, v: number, by = 0): A => {
+        const out = new (a.constructor as new (n: number) => A)(a.length + 1);
+        out[0] = v;
+        for (let i = 0; i < a.length; i++) out[i + 1] = a[i] + by;
+        return out;
+    };
+    const cross = p.cross.map((c) => ({ ...c, from: c.from + d, to: c.to + d }));
+    return { len: p.len + d, x: put(p.x, x), z: put(p.z, z), cum: put(p.cum, 0, d), lift: put(p.lift, lift), y: put(p.y, NaN), cross, i: 0 };
 }
 
 /** Where the path is after `s` metres, and which way it goes there (`y`: NaN on the terrain). */

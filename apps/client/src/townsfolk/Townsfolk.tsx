@@ -28,6 +28,7 @@ import { crowdDoes } from '../konsert/state.ts';
 import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
+import { atStop, busFolk, waits } from './busFolk.ts';
 import { CATCH_UP, type Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from '@elmhood/walk';
 import { RIDE_ANIM } from '../trains/ride.ts';
@@ -69,7 +70,9 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     /** how far into their stride, drawn from afar (0..1) */
     phase: number;
     /** which of the rare ones (rare.ts), or -1 */
-    rare: number };
+    rare: number;
+    /** getting on a bus: how far still to go (m; else 1) */
+    in: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
 type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
 
@@ -227,7 +230,7 @@ export const Townsfolk = component((ctx) => {
         const now = serverNow(), t = townMoment(now), px = me.position.x, pz = me.position.z;
         frame++;
         since += dt;
-        if (since > 0.5) { since = 0; gatherForEvents(t); town.refresh(t, px, pz, BUDGET.view); }
+        if (since > 0.5) { since = 0; gatherForEvents(t); if (state.fixed === null) busFolk(town, t, now, px, pz, BUDGET.view); town.refresh(t, px, pz, BUDGET.view); }
         town.step(t);
         carsNow(now);
         const ms = performance.now();
@@ -266,6 +269,9 @@ export const Townsfolk = component((ctx) => {
             }
             k.s = s;
             const pausing = !!k.pause && s >= k.pause.s && s < k.pause.s + 0.01;
+            // waits for a bus, and gets on it: then they are gone
+            const stop = pausing && k.w.bus ? k.w.bus : null;
+            if (stop && !waits(town, k, stop, t, now, Math.min(rawDt, 1))) continue;
             const gone = s < 0 || s >= k.path.len || k.lag - k.shut > PATIENCE;
             if (!gone) pathAt(k.path, s, spot);
             const d = gone ? Infinity : Math.hypot(spot.x - px, spot.z - pz);
@@ -277,11 +283,11 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along) });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
-            const want = track ? track.side : k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held || (pausing && k.w.sit) ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
+            const want = track ? track.side : k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held || (pausing && k.w.sit) || stop ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
             e.x = spot.x - fz * k.side; e.z = spot.z + fx * k.side;
             let y = ground + (Number.isNaN(spot.y) ? spot.lift : 0);
@@ -301,7 +307,11 @@ export const Townsfolk = component((ctx) => {
                     y += (foot + SIT_LIFT - y) * down;
                 }
             } else e.give = NaN;
-            const yaw = pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
+            if (stop && atStop.on) { e.x = atStop.x; y = atStop.y; e.z = atStop.z; e.speed = atStop.speed; }
+            // out of a bus: down from its floor
+            e.in = stop && atStop.on ? atStop.left : 1;
+            if (k.w.bus?.off && s < 1.1) y += 0.32 * (1 - s / 1.1);
+            const yaw = stop && atStop.on ? atStop.yaw : pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
             k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrapAngle(yaw - k.yaw) * Math.min(1, dt * 6);
             if (k.w.bike) { // both wheels on the ground, up and down kerbs in a moment
                 stance(underOnPath, e.x, y, e.z, k.yaw, stands);
@@ -310,7 +320,8 @@ export const Townsfolk = component((ctx) => {
             } else e.y = y;
             // a wave is turned to all the way, a player passing with a glance
             let to = 0;
-            if (d < WAVE + 10 && !k.w.bike && e.sat < 0.5) {
+            if (stop && !busy && !Number.isNaN(atStop.see)) to = Math.max(-1.2, Math.min(1.2, wrapAngle(atStop.see - k.yaw)));
+            else if (d < WAVE + 10 && !k.w.bike && e.sat < 0.5) {
                 if (busy) to = wrapAngle(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
                 else if (d < GLANCE && me.anim !== RIDE_ANIM) {
                     const a = wrapAngle(Math.atan2(e.x - px, e.z - pz) - k.yaw);
@@ -338,13 +349,13 @@ export const Townsfolk = component((ctx) => {
             if (snow || i >= BUDGET.figures + 3 || e.d > BUDGET.near + 8) dropFigure(e);
             else if (!e.figure && !made && i < BUDGET.figures && e.d < BUDGET.near) made = takeFigure(e);
             // in and out of doors
-            const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR));
+            const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR, e.in / DOOR));
             const brolly = (environment.rain > 0.12 || environment.snowfall > 0.3) && umbrella(e.k.w.p.id, e.k.w, environment.rain, environment.snowfall);
             if (snow) {
                 // a throw turns them to the player and holds them still, as a wave does
                 if (snowmanPush(e.k.w.id, e.k.w.p.id, e.x, e.y, e.z, e.k.yaw + e.turn, e.speed, e.d, size, e.k.w.p.role === 'child', e.wave, ms)) { e.wave = ms; e.wx = px; e.wz = pz; }
             } else if (e.figure) {
-                const g = e.figure.a.group, rare = RARE_FOLK[e.rare], hello = e.wave > 0 && ms > e.wave && ms < e.wave + (rare ? SHOW : WAVING), anim = e.sat > 0.5 ? 'sit' : hello ? rare?.does ?? 'wave' : e.k.w.bike ? 'still' : rare?.goes && e.speed > 0 ? rare.goes : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : e.k.w.stand ? crowdDoes(e.k.w.p.id, now) : 'idle';
+                const g = e.figure.a.group, rare = RARE_FOLK[e.rare], hello = e.wave > 0 && ms > e.wave && ms < e.wave + (rare ? SHOW : WAVING), anim = e.sat > 0.5 ? 'sit' : hello ? rare?.does ?? 'wave' : e.k.w.bike ? 'still' : rare?.goes && e.speed > 0 ? rare.goes : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : e.k.w.stand && !e.k.w.bus ? crowdDoes(e.k.w.p.id, now) : 'idle';
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.set(e.pitch, e.k.yaw + e.turn, 0, 'YXZ');
                 g.scale.setScalar(size);

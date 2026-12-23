@@ -986,6 +986,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | What they do and wear in the weather; who stops at the billboard or gathers outside an event (pure, tested); umbrellas | `apps/client/src/townsfolk/mood.ts`, `gather.ts`; `umbrella.ts` |
 | What somebody has along: a dog, a pram, a small child, a bicycle | `apps/client/src/townsfolk/company.ts` |
 | One walk along its route, waiting for cars (pure, tested) | `packages/walk/src/walk.ts` |
+| Who takes the bus: waiting at the stops, getting on and off the real buses (the rules pure, tested) | `apps/client/src/townsfolk/riders.ts`; `busFolk.ts` |
 | Who is near the player now; drawing them | `apps/client/src/townsfolk/town.ts`, `Townsfolk.tsx`, `pawns.ts`, `looks.ts` |
 
 - Like the commuters, townsfolk are not network entities: 6 000 residents, their homes, errands and looks come from seeds, and their places from the server clock. Keep it that way: no `Math.random` in anything that decides where somebody is.
