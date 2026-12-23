@@ -4,7 +4,7 @@
 import { BOATS, boatAt, newBoatFrame } from '../boat/route.ts';
 import { BATHS } from '../swim/places.ts';
 import { onJetty } from '../swim/jetty.ts';
-import { rounded, sampled, type P } from '../vehicles/loop.ts';
+import { bendAt, rounded, sampled, type P } from '../vehicles/loop.ts';
 
 /** The rope, and from the boat's middle back to where it is tied (m). */
 export const ROPE = 12, TIED = 2.2;
@@ -42,6 +42,11 @@ export function track(): Track {
 export function wrapped(i: number): number { const t = track(), last = t.n - 1; return i < last ? i : t.lead + ((i - t.lead) % (last - t.lead)); }
 export type Tow = { /** the boat's middle, where the rope is tied, and its yaw */ x: number; z: number; tx: number; tz: number; yaw: number };
 export const newTow = (): Tow => ({ x: 0, z: 0, tx: 0, tz: 0, yaw: 0 });
+/** The bend under the tow boat, for its lean. */
+export function towBend(i: number) {
+    const t = track(), k = wrapped(Math.max(0, i)), a = Math.min(t.n - 2, Math.floor(k));
+    return bendAt(t.yaw, STEP, a, k - a, t.lead);
+}
 export function towAt(i: number, out: Tow): Tow {
     const t = track(), k = wrapped(Math.max(0, i)), a = Math.min(t.n - 2, Math.floor(k)), u = k - a, d = t.yaw[a + 1]! - t.yaw[a]!;
     out.x = t.x[a]! + (t.x[a + 1]! - t.x[a]!) * u; out.z = t.z[a]! + (t.z[a + 1]! - t.z[a]!) * u;

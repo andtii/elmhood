@@ -4,8 +4,9 @@
 import { onJetty, type Jetty } from '../swim/jetty.ts';
 import { BATHS } from '../swim/places.ts';
 import type { CabinFrame } from '../vehicles/cabin.ts';
-import { paced, placeOn, rounded, sampled, spotAt, type Loop, type P, type Spot } from '../vehicles/loop.ts';
-import { GAP, GATE_Z, HALF_W } from './plan.ts';
+import { afloat, type Surface } from '../vehicles/float.ts';
+import { bendAt, paced, placeOn, rounded, sampled, spotAt, type Loop, type P, type Spot } from '../vehicles/loop.ts';
+import { GAP, GATE_Z, HALF_L, HALF_W } from './plan.ts';
 
 export type Stop = { id: string; name: string; /** the deck it lies at */ deck: Jetty; /** the boat's middle there, and the way it points (unit) */ at: P; h: P };
 
@@ -77,8 +78,8 @@ export function way(): Way {
 }
 
 /** Where a boat is: its frame, its speed, the call it lies at (-1: none), and the next one (its place in `calls`). */
-export type BoatFrame = CabinFrame & { v: number; standing: boolean; call: number; next: number; /** m from the nearest jetty along the way, at most 1000 */ from: number };
-export const newBoatFrame = (): BoatFrame => ({ x: 1e9, y: 0, z: 1e9, yaw: 0, slope: 0, v: 0, standing: false, call: -1, next: 0, from: 0 });
+export type BoatFrame = CabinFrame & { roll: number; v: number; standing: boolean; call: number; next: number; /** m from the nearest jetty along the way, at most 1000 */ from: number };
+export const newBoatFrame = (): BoatFrame => ({ x: 1e9, y: 0, z: 1e9, yaw: 0, slope: 0, roll: 0, v: 0, standing: false, call: -1, next: 0, from: 0 });
 
 /** `?boat=<s>`: the boats are so many seconds further on in their round (riding.ts), to try a jetty without waiting. */
 export const ahead = { s: 0 };
@@ -86,7 +87,7 @@ const phase = (boat: number, ms: number) => { const s = (ms / 1000 + ahead.s + (
 
 const spot: Spot = { i: 0, u: 0, v: 0 };
 /** Boat `boat` at the server's time `ms`, on water at `level`. */
-export function boatAt(boat: number, ms: number, level: number, out: BoatFrame): BoatFrame {
+export function boatAt(boat: number, ms: number, level: number, out: BoatFrame, surface?: Surface): BoatFrame {
     const w = way(), s = phase(boat, ms), c = w.calls;
     let k = 0;
     while (k + 1 < c.length && c[k + 1]!.arr <= s) k++;
@@ -100,10 +101,10 @@ export function boatAt(boat: number, ms: number, level: number, out: BoatFrame):
     out.v = spot.v;
     out.from = lies ? 0 : Math.min(1000, (spot.i - call.i) * STEP, (end - spot.i) * STEP);
     placeOn(w, spot, out);
-    // the lake moves it a little, and its bow lifts as it goes
-    const go = out.v / FAST, T = ms / 1000;
-    out.y = level + 0.02 * Math.sin(T * 1.1 + boat) * (0.4 + go);
-    out.slope = 0.028 * go * go + 0.004 * Math.sin(T * 0.83 + boat * 2) * (0.5 + go);
+    out.y = level; out.slope = out.roll = 0;
+    // The map and the ski lane only need the horizontal position.
+    if (surface) afloat(out, surface, ms / 1000, level, out.x, out.z, out.yaw,
+        HALF_L, HALF_W, out.v, bendAt(w.yaw, w.step, spot.i, spot.u));
     return out;
 }
 
