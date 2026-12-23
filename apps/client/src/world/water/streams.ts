@@ -37,7 +37,7 @@ export function nearWater(position: Float32Array, index: Uint32Array, start: num
 }
 
 type Road = { pts: XZ[]; w: number };
-export type Brook = { water: Streams; cuts: XZ[][]; banks: { bed: XZ[]; start: number; end: number }[];
+export type Brook = { plainBanks: boolean; water: Streams; cuts: XZ[][]; banks: { bed: XZ[]; start: number; end: number }[];
     details: Geo; culverts: number };
 const rim = hex('#a29a85'), pipe = hex('#746e60'), dark = hex('#1d1b14');
 
@@ -76,7 +76,7 @@ function culvert(out: Geo, p: XZ, toward: XZ, y: number) {
 }
 
 export function streams(g: Samples, px: number, wet: (x: number, z: number) => boolean, height: (x: number, z: number) => number,
-    roads: Road[] = [], under: Growth[] = [], wooded?: (x: number, z: number) => boolean): Brook | undefined {
+    roads: Road[] = [], under: Growth[] = [], wooded?: (x: number, z: number) => boolean, litest = false): Brook | undefined {
     const [x0, z0] = g.origin, size = (g.n - 1) * g.step;
     const pos: number[] = [], idx: number[] = [], phase: number[] = [], across: number[] = [], shade: number[] = [];
     // Overlap past the bend: both cells clip the same segment at their common edge.
@@ -142,7 +142,10 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
         const tangent = (nx: number, nz: number) => ((a[0] - b[0]) * nx + (a[1] - b[1]) * nz) / Math.hypot(nx, nz);
         const start = tangent(nx0, nz0), finish = tangent(nx1, nz1);
         const curve = Math.max(Math.abs(start), Math.abs(finish)) > 1.5;
-        const count = Math.max(2, Math.ceil(length / (curve ? 3.8 : 7.5)));
+        // Long, straight reaches need no extra row on a phone. Keep a
+        // midpoint at forks where both ends can taper to ground level.
+        const count = litest ? (curve || !prev || !next || length > 12 ? 2 : 1)
+            : Math.max(2, Math.ceil(length / (curve ? 3.8 : 7.5)));
         const sway = .62 * (rand() - .5);
         const rows = Array.from({ length: count + 1 }, (_, i) => {
             const u = i / count, x = a[0] + u * (b[0] - a[0]), z = a[1] + u * (b[1] - a[1]);
@@ -240,12 +243,13 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
     if (!idx.length) return;
     // Keep clumps together across the whole cell when a long reach hits
     // the budget. Taking them in map order would leave the south bank bare.
-    let room = 200;
+    let room = litest ? 96 : 200;
     for (const { group } of patches.sort((a, b) => a.order - b.order)) {
+        if (litest && group.length > 2) group.length = 2;
         if (group.length > room) continue;
         under.push(...group);
         room -= group.length;
     }
-    return { water: { position: Float32Array.from(pos), index: Uint32Array.from(idx),
+    return { plainBanks: litest, water: { position: Float32Array.from(pos), index: Uint32Array.from(idx),
         phase: Float32Array.from(phase), across: Float32Array.from(across), shade: Float32Array.from(shade) }, cuts, banks, details, culverts };
 }
