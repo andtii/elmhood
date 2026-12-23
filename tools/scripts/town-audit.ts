@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path';
 import { MeshBuilder, NEIGHBOURS, addBuilding, buildingFacade, cutWindows, frontDoor, houseLook, isHouse, isVilla, nearCopy, placeOpenings, type GenBuilding, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
-import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
+import { BUILT_UP_LAND, onBuiltUp, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { StreetSides, barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { pavementsOn } from '../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../packages/protocol/src/villaFronts.ts';
@@ -44,7 +44,7 @@ import { openWorkshop, type HandMade, type Workshop } from '../pipeline/src/hand
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { json, loadedTile, type Loaded } from './loadedTiles.ts';
-import { KINDS, Plan, Raster, SURFACE, called, doorFaults, endFaults, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, stuffOf, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
+import { KINDS, Plan, Raster, SURFACE, called, cutPavements, doorFaults, endFaults, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, stuffOf, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 /** How far below its lowest ground a generated building's walls go (town-kit's massing.ts). */
@@ -291,7 +291,9 @@ function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Faul
         ...t.areas.filter((a) => /^(parking|bus_station|paved|platform|pitch|water|sand|cemetery|railway)$/.test(a.kind)).map((a) => outsideDist(a.ring, x, z)),
     ]));
     const wild = ([x, z]: XZ) => !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(forest|farmland)$/.test(a.kind) && (inRing(a.ring, x, z) || edgeDist(a.ring, x, z) < 10));
-    const paved = (e: Edge) => { const t = tileOf(idAt(e.pts[0]!))?.t; return e.drivable && !!t && !!streetEdges(e, t.areas.some((a) => BUILT_UP_LAND.has(a.kind) && inRing(a.ring, ...e.pts[0]!))).pave; };
+    const land = (p: XZ, id = idAt(p)) => !!tileOf(id)?.t.areas.some((a) => BUILT_UP_LAND.has(a.kind) && inRing(a.ring, ...p) && !a.holes?.some((h) => inRing(h, ...p)));
+    const paved = (e: Edge) => e.drivable && !!streetEdges(e, onBuiltUp(e.pts, land)).pave;
+    faults.push(...cutPavements(ids.flatMap((tile) => (tileOf(tile)!.t.roads as Road[]).filter((r) => DRIVE.has(r.kind) && r.pts.length > 1).map((r) => ({ tile, r, land: onBuiltUp(r.pts, (p) => land(p, tile)) }))), idAt));
     /** An end the tile's drawing leads on, lets wear out into the grass, or leaves out (protocol pathsOn.ts). */
     const led = (e: Edge, [x, z]: XZ) => e.kind === 'steps' && !tileOf(idAt([x, z]))?.t.roads.some((r) => r.edge === e.id) || ((tileOf(idAt([x, z]))?.t.roads as Road[] | undefined)?.some((r) => r.edge === e.id && ([0, 1] as const).some((k) => r.worn?.[k] && Math.hypot(r.pts.at(-k)![0] - x, r.pts.at(-k)![1] - z) < 0.05) || r.edge === e.id && r.pts.some((p, i) => i > 0 && i < r.pts.length - 1 && Math.hypot(p[0] - x, p[1] - z) < 0.05)) ?? false);
     /** A works' or a shop's land, or where the map of the town is cut off: the road goes on out of it. */

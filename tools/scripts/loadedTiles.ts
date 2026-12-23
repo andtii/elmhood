@@ -7,8 +7,9 @@ import type { GenTile, HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { postOf, type Past } from '../../packages/protocol/src/pastEdge.ts';
 import { gapsInBays } from '../../apps/client/src/world/lotWays.ts';
-import { asLoaded, type Known } from '../../apps/client/src/world/asLoaded.ts';
+import { asLoaded, type Known, type WholeStreets } from '../../apps/client/src/world/asLoaded.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
+import { wholeStreets } from './wholeStreets.ts';
 import { fromMiddle, townOfTile } from '../../apps/client/src/world/stream/towns.ts';
 
 export const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
@@ -56,13 +57,13 @@ export function withGround<T extends Pick<GenTile, 'terrain'>>(root: string, t: 
     return { ...t, terrain: [{ ...g, past }, ...t.terrain.slice(1)] };
 }
 
-export type Loaded = { t: GenTile; streets?: StreetData; hand: Set<string>; taken: ReadonlySet<string>; looks?: HouseLooks };
+export type Loaded = { t: GenTile; streets?: StreetData; hand: Set<string>; whole: WholeStreets; taken: ReadonlySet<string>; looks?: HouseLooks };
 /** Tile `id` as the game has it, but for its lakes, clearings and benches; null where there is none. `fronts`: what the next one says of its strips (edgeWays.ts); `posts`: as withGround's. */
 export function loadedTile(root: string, id: string, fronts?: Known['fronts'], posts?: Map<number, number>): Loaded | null {
     const dir = join(root, 'town/tiles', id), gen = genOf(root, id);
     if (!gen) return null;
     const known = knownOf(root, gen), hand = new Set(gen.buildings.filter((b) => known.hand(b.id)).map((b) => b.id));
     const streets = json<StreetData>(join(dir, 'streets.gen.json'));
-    const t = asLoaded(withGround(root, gen, posts), known.town, { ...known, fronts, streets });
-    return { t, streets: streets && gapsInBays(streets, t), hand, taken: known.taken, looks: known.looks };
+    const whole = wholeStreets(root, gen, known.town), t = asLoaded(withGround(root, gen, posts), known.town, { ...known, fronts, streets, whole });
+    return { t, streets: streets && gapsInBays(streets, t), hand, whole, taken: known.taken, looks: known.looks };
 }

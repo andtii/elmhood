@@ -10,14 +10,18 @@ export const KERBED_ROADS = new Set([...MAJOR_ROADS, 'residential', 'unclassifie
 export const GRAVEL_SURFACES = new Set(['gravel', 'fine_gravel', 'dirt', 'compacted', 'unpaved', 'ground', 'grass', 'earth', 'sand']);
 export const BUILT_UP_LAND = new Set(['residential', 'commercial', 'industrial', 'retail']);
 
+/** Is a street on built-up land, by the middle and the first point of its line? For the whole street: a piece of it cut at a tile's edge may say other
+ *  than the rest (`built` below). */
+export const onBuiltUp = (pts: readonly (readonly [number, number])[], land: (p: [number, number]) => boolean): boolean => [pts[pts.length >> 1]!, pts[0]!].some(([x, z]) => land([x, z]));
+
 export type PaveSides = 'both' | 'left' | 'right' | null;
 
 /** What is left of a guessed pavement on both sides, by the sides a house stands in it on. */
 const LEFT: Record<string, PaveSides> = { '': 'both', left: 'right', right: 'left', both: null };
 
 /** A drivable road piece: kerbed or not, and which sides have a raised pavement. */
-export function streetEdges(r: { kind: string; surface?: string; sidewalk?: string; /** the asphalt just ends (pavements.ts) */ kerb?: false; /** where a house stands in the pavement we would guess (guessed-pavements.ts) */ noPave?: string }, builtUp: boolean): { kerb: boolean; pave: PaveSides } {
-    const sw = r.sidewalk;
+export function streetEdges(r: { kind: string; surface?: string; sidewalk?: string; /** the asphalt just ends (pavements.ts) */ kerb?: false; /** where a house stands in the pavement we would guess (guessed-pavements.ts) */ noPave?: string; /** on built-up land or not, by the whole street, where its piece in a tile says other (tools/scripts/wholeStreets.ts) */ built?: boolean }, land: boolean): { kerb: boolean; pave: PaveSides } {
+    const sw = r.sidewalk, builtUp = r.built ?? land;
     const tagged = sw === 'both' || sw === 'left' || sw === 'right';
     const kerb = r.kerb !== false && KERBED_ROADS.has(r.kind) && !GRAVEL_SURFACES.has(r.surface ?? '') && (tagged || builtUp);
     let pave: PaveSides = null;

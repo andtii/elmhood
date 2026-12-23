@@ -1,7 +1,7 @@
 // The town's everyday routine: wheelie bins put out by the road for collection, pavement boards
 // out while a café or shop is open. Ordinary weeks only. Pure, tested; drawn by Routine.tsx.
 import { onDeck } from '../world/gardens/deck.ts';
-import { BUILT_UP_LAND, STREET, isOpen, nearestOnSeg, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
+import { BUILT_UP_LAND, STREET, onBuiltUp, isOpen, nearestOnSeg, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
 import { isHouse as houseShaped, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import type { Garden } from '../world/gardens/plan.ts';
 import { distToLine } from '../world/nature/clearings.ts';
@@ -66,7 +66,7 @@ export const tileBins = new Map<string, Bins[]>();
 export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gardens: readonly Garden[] = []): Bins[] {
     const out: Bins[] = [], built = tile.areas.filter((a) => BUILT_UP_LAND.has(a.kind));
     const roads = tile.roads.filter((r) => ROADS.has(r.kind) && !r.bridge && !r.tunnel).map((r) => {
-        const mid = r.pts[r.pts.length >> 1], pave = streetEdges(r, built.some((a) => inRing(a.ring, mid[0], mid[1]))).pave;
+        const pave = streetEdges(r, onBuiltUp(r.pts, ([x, z]) => built.some((a) => inRing(a.ring, x, z)))).pave;
         // off the carriageway and the pavement, where nobody walks into them
         return { pts: r.pts, edge: r.width / 2 + (pave ? STREET.kerb + STREET.pavement : 0) + 0.5 };
     });

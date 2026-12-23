@@ -13,7 +13,9 @@ export type Paving = 'asphalt' | 'slabs' | 'setts';
  *  is within r m of (x, z); such a line goes before the street's own. `seen`: when. */
 export type SeenPavement = { town: string; street?: string; way?: string; sides?: Compass[]; of?: Paving; kerb?: false; near?: [x: number, z: number, r: number]; seen: string };
 
-type Road = { kind: string; width: number; pts: XZ[]; edge?: string; id?: string; name?: string; sidewalk?: string; h?: number[] };
+type Road = { kind: string; width: number; pts: XZ[]; edge?: string; id?: string; name?: string; sidewalk?: string; h?: number[]; line?: Line };
+/** A whole street's first point, its last and its middle, on a piece of it that would say other of its pavement by itself (tools/scripts/wholeStreets.ts). */
+export type Line = readonly [XZ, XZ, XZ];
 export type Paved = { kerb?: false; paving?: Paving };
 
 const DIR: Record<Compass, XZ> = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0], NE: [1, -1], NW: [-1, -1], SE: [1, 1], SW: [-1, 1] };
@@ -25,7 +27,7 @@ export function sidewalkOf(pts: readonly XZ[], sides: readonly Compass[]): 'both
   return !on.length ? 'no' : on.includes(true) ? (on.includes(false) ? 'both' : 'right') : 'left';
 }
 
-function midOf(pts: readonly XZ[]): XZ {
+export function midOf(pts: readonly XZ[]): XZ {
   let left = pts.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - pts[i - 1]![0], p[1] - pts[i - 1]![1]) : 0), 0) / 2;
   for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1]!, pts[i]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -43,9 +45,9 @@ export function pavementsOn<R extends Road>(town: string, roads: readonly R[], d
     if (!drives.has(r.kind) || r.pts.length < 2) return r;
     const way = (r.edge ?? r.id ?? '').split(':')[0], lines = mine.filter((s) => (s.way ? s.way === way : s.street === r.name));
     if (!lines.length) return r;
-    const mid = midOf(r.pts), s = lines.find((l) => l.near && Math.hypot(l.near[0] - mid[0], l.near[1] - mid[1]) <= l.near[2]) ?? lines.find((l) => !l.near);
+    const [from, to, mid] = r.line ?? [r.pts[0]!, r.pts[r.pts.length - 1]!, midOf(r.pts)], s = lines.find((l) => l.near && Math.hypot(l.near[0] - mid[0], l.near[1] - mid[1]) <= l.near[2]) ?? lines.find((l) => !l.near);
     if (!s) return r;
-    return { ...r, ...(s.sides ? { sidewalk: sidewalkOf(r.pts, s.sides) } : {}), ...(s.kerb === false ? { kerb: false as const } : {}), ...(s.of ? { paving: s.of } : {}) };
+    return { ...r, ...(s.sides ? { sidewalk: sidewalkOf([from, to], s.sides) } : {}), ...(s.kerb === false ? { kerb: false as const } : {}), ...(s.of ? { paving: s.of } : {}) };
   });
 }
 
