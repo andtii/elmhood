@@ -4,8 +4,8 @@
 
 - OpenStreetMap: the church's ring: the nave (37.4 × 19.1 m), the tower at its west end, the sacristy at its east end.
 - Laserdata skog © Lantmäteriet, processed, CC BY 4.0 (flown 2022 and 2026, looked at 2026-12-23): every height of the
-  church, the roofs' shapes, the tower's place and width, the large trees' places, heights and crowns. The points
-  themselves are not here.
+  church, the roofs' shapes, the tower's place and width, the large trees' places, heights and crowns, and all round the
+  churchyard the walls' lines, heights and openings. The points themselves are not here.
 - Photos on Wikimedia Commons, looked at only: "Virestads kyrka ext1.jpg" (from the south-east, outside the wall), "ext2.jpg"
   (from under the southern trees) and "ext3.jpg" (the tower from the west), all summer pictures.
 - Google Street View from the roads west and north of the churchyard (May 2026), looked at 2026-12-23 and written down in
@@ -20,7 +20,12 @@
 - Tower: 8.3 m square; its eaves 171.6, the hood from ±5.25 m bending in to a platform ±2 m at 175.25, the balustrade to
   176.1, the lantern's roof 177.6 to 179.1, the top of the cross 180.7.
 - The laser's church lies 1 to 3 m beside OSM's; OSM's place is kept, and the tower stands where the plan's does.
-- The trees: 17 in rows on the west, south and north-east sides, and ten small ones, 4.3 m high, along the northern wall.
+- The trees: 17 in rows on the west, south and north-east sides, and eleven small ones, 4.3 m high, along the northern wall. Six more, 3 m high,
+  stand outside the southern one, which the large trees there stand just inside.
+- The wall goes all round, some 76 x 155 m. Openings: 4 m opposite the tower (the gate); 2.5 m in the south-west; 1.5 m near the
+  north-western corner; 2 and 4 m in the south; 3 m in the east by the sacristy, where the path comes. Two sheds stand in its
+  eastern line. It is lower over the road than it looks in the pictures: 0.7 to 0.9 m in the west and north, 1 to 1.1 m in the
+  east; the laser's is used.
 
 ## Seen in the photos
 
@@ -42,11 +47,13 @@
 ## Guessed
 
 - The north side: as the south one, without the door. How many rows and hedges there are north of the church, and where.
-- Where exactly the rows, paths, hedges and the east wall lie: worked out from the photos' places and angles, some two metres off
+- Where exactly the rows, paths and hedges lie: worked out from the photos' places and angles, some two metres off
   at most by the church, more at the far ends. Which stones stand in a row, their shapes and plants: made up, and no
   name or word is on any of them.
 - The kinds of the trees (linden in the west and north-east, maple in the south: leaves in the photos).
-- Where the western and northern walls run: just outside the trees along them, clear of the streets. How they end in the south
-  and the east was not seen: left out there until it is known, as are other gates.
+- What hangs in the smaller openings, and which paths lead to those in the south, was not seen: they are left open and bare. The
+  small trees' kind.
+- By the sacristy the wall goes some 1.3 m further out than the laser has it: OSM's church, whose place is kept, reaches that
+  much nearer to it.
 - Not made: the black lanterns by the tower, the pots on the gate's posts, a sign and an upright slab by the gate.
 - The shed south-east of the church (lm126131_-81180): white with a dark roof, as the corner of it in a photo.
