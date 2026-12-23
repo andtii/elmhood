@@ -88,12 +88,12 @@ export class VehicleBuilder {
         this.part = STILL;
     }
 
-    /** A joint between two panels: a dark line from a to b, `w` wide, on a face that looks towards `out` (put it a few millimetres off that). */
-    seam(a: V3, b: V3, w: number, out: V3) {
+    /** A joint between two panels: a dark line from a to b, `w` wide, on a face that looks towards `out` (put it a few millimetres off that); or a crease, in a surface of its own. */
+    seam(a: V3, b: V3, w: number, out: V3, s = SEAM) {
         const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         const c: V3 = [out[1] * d[2] - out[2] * d[1], out[2] * d[0] - out[0] * d[2], out[0] * d[1] - out[1] * d[0]], k = w / 2 / (Math.hypot(...c) || 1);
         const off = (p: V3, q: number): V3 => [p[0] + c[0] * q, p[1] + c[1] * q, p[2] + c[2] * q];
-        this.quad(off(a, -k), off(b, -k), off(b, k), off(a, k), SEAM, out);
+        this.quad(off(a, -k), off(b, -k), off(b, k), off(a, k), s, out);
     }
 
     /** One stretch of a wheel arch's dark lip, on the side at x: the arch's edge from p to q ([z, y]), round the wheel's middle (z, y), `wide` of its radius wide. */
