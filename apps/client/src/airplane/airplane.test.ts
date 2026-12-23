@@ -27,6 +27,8 @@ function run(secs: number, go: [number, number] = [0, 0]) {
         p.step(DT, { x: go[0] * c + go[1] * s, z: -go[0] * s + go[1] * c, jump: false });
     }
 }
+/** Stood at (x, z) on its floor, as it is now. */
+const put = (x: number, z: number) => { toWorld(plane.f, x, ROOM.floor + 0.02, z, at); p.place(at.x, at.y, at.z); p.step(DT, { x: 0, z: 0, jump: false }); };
 const local = () => ({ ...toLocal(plane.f, p.curr.x, p.curr.y, p.curr.z, { x: 0, y: 0, z: 0 }) });
 beforeEach(() => {
     clock.snapped = false; clock.t = T0 - 30_000;
@@ -55,7 +57,7 @@ it('takes one on by its door, carries one up, standing and on a seat, through it
     expect(plane.f.high).toBeGreaterThan(200);
     // sits down on the seat nearest, and is held on it
     const s = SEATS[7]!;
-    toWorld(plane.f, 0, ROOM.floor, s.z + 0.2, at); p.place(at.x, at.y, at.z);
+    put(0, s.z + 0.2);
     run(0.1); seatPress.pressed = true; run(20);
     expect(aboard.at?.s).toBeGreaterThanOrEqual(0);
     expect(local().y).toBeCloseTo(ROOM.floor, 1);
@@ -67,6 +69,18 @@ it('takes one on by its door, carries one up, standing and on a seat, through it
     expect([inPlane(), aboard.at]).toEqual([false, undefined]);
     expect(p.curr.y).toBeCloseTo(HOME.y, 0);
     expect(Math.hypot(p.curr.x - HOME.x, p.curr.z - HOME.z)).toBeLessThan(4);
+}, 60_000);
+
+it('carries whoever leans on its walls and its shut door all through its bends', () => {
+    run(0.2); vehiclePress.main = true; run(0.5);
+    let lost = 0, where = '';
+    for (const t of [100, 125, 165, 235]) for (const go of [[-3, 0], [3, 0], [0, 3], [0, -3], [-2, 2]] as const) {
+        clock.t = T0 + t * 1000; clock.snapped = true; run(DT); clock.snapped = false; put(-0.1, 1.5);
+        for (let k = 0; k < 24; k++) { run(0.25, [go[0], go[1]]); if (!p.riding) { lost++; where += `${t} s ${go}: ${JSON.stringify(local())}\n`; } }
+        expect(inPlane()).toBe(true);
+        run(0.5); expect(p.riding, `${t} s, ${go}`).not.toBeNull();
+    }
+    expect(lost, where).toBeLessThan(5);
 }, 60_000);
 
 it('keeps whoever is in it when the page stands still for a while up there', () => {

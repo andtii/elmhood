@@ -25,6 +25,8 @@ const TAXI = 7, FAST = 38, FINAL = 31, PUSH = 2.1, SIDE = 3.6, TURN = 4.6;
 const LINED = 112, LIFT = 330, TOUCH = 520;
 /** The door is open over so much of the run along the strip (m), and shuts in good time before it turns. */
 const OPEN = -620, SHUT = 760;
+/** It banks this much of what the bend asks for: whoever stands in it stands upright, and with all of it their head would be in the wall. */
+const BANK = 0.5;
 /** Every so many metres; half of what a climb's ends are rounded over, and a bank's. */
 const STEP = 3, SOFT = 170, LEAN = 60;
 
@@ -60,7 +62,7 @@ export function way(): Way {
     for (let i = 0; i <= n; i++) raw[i] = i < a || i > d ? 0 : i < up ? (HIGH * (i - a)) / (up - a) : i <= over ? HIGH : (HIGH * (d - i)) / (d - over);
     const high = soft(raw, r), lean = new Float64Array(n + 1), climb = new Float64Array(n + 1);
     for (let i = 0; i <= n; i++) {
-        lean[i] = Math.atan((l.v[i]! ** 2 * curvature(l.yaw, STEP, i)) / 9.81) * Math.min(1, high[i]! / 25);
+        lean[i] = BANK * Math.atan((l.v[i]! ** 2 * curvature(l.yaw, STEP, i)) / 9.81) * Math.min(1, high[i]! / 25);
         climb[i] = i > 0 && i < n ? Math.atan((high[i + 1]! - high[i - 1]!) / (2 * STEP)) : 0;
     }
     const t = (i: number) => l.t[i]!;
