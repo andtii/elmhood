@@ -37,19 +37,21 @@ export function deerBody(): BufferGeometry {
 
 /** Neck and head, with the neck base at the origin; the neck rises forward. */
 export function deerHead(): BufferGeometry {
-    const neck = painted(taper(0.075, 0.05, 0.36, 7), COAT);
+    const neck = painted(taper(0.092, 0.05, 0.36, 8, true), COAT);
     neck.rotateX(-0.55 - Math.PI); // hanging -y -> pointing up and forward (-z)
     // neck tip: rotate (0, -0.36, 0) by -0.55 - pi about x
     const a = -0.55 - Math.PI, tipY = -0.36 * Math.cos(a), tipZ = -0.36 * Math.sin(a);
     const hy = tipY + 0.03, hz = tipZ - 0.06;
     const skull: Parameters<typeof ell> = [0.062, 0.07, 0.12, 0, hy, hz - 0.03, COAT];
+    // what the neck comes out of: a ball inside the chest, never drawn, where its throat has the breast's light with the head up and its nape the shoulders' with the head down, grazing
+    const root: Parameters<typeof ell> = [0.11, 0.11, 0.11, 0, -0.048, 0.03, COAT];
     const ear = (s: number) => {
         const e = ell(0.025, 0.07, 0.014, 0, 0, 0, DARK, 6, 4);
         e.rotateZ(s * 0.5).rotateX(0.2).translate(s * 0.05, hy + 0.09, hz + 0.04);
         return e;
     };
     return body([
-        growing(neck, [[0.155, 0.2, 0.2, 0, -0.03, 0.09, COAT], skull], 0.04),   // (out of the chest, as deerBody has it)
+        growing(neck, [root, skull], 0.04),
         ...melted([
             skull,
             [0.04, 0.045, 0.08, 0, hy - 0.025, hz - 0.13, DARK],  // muzzle
