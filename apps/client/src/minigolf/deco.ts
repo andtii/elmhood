@@ -35,44 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    football(m, f, h, L) {
-        // white lines on the pitch, the goal with its net in front of the boards, two defenders
-        // (the posts), stands with a crowd on both sides; the keeper slides across (a mover)
-        const line = (x0: number, y0: number, x1: number, y1: number) => box(m, f, Math.min(x0, x1) - 0.012, Math.max(x0, x1) + 0.012, Math.min(y0, y1) - 0.012, Math.max(y0, y1) + 0.012, 0.0, 0.003, WHITE);
-        line(-0.7, 1.55, 0.7, 1.55);
-        for (let k = 0; k < 24; k++) { const a0 = (k / 24) * Math.PI * 2, a1 = ((k + 1) / 24) * Math.PI * 2; m.quad(f.P(Math.cos(a0) * 0.36, 1.55 + Math.sin(a0) * 0.36, 0.003), f.P(Math.cos(a1) * 0.36, 1.55 + Math.sin(a1) * 0.36, 0.003), f.P(Math.cos(a1) * 0.33, 1.55 + Math.sin(a1) * 0.33, 0.003), f.P(Math.cos(a0) * 0.33, 1.55 + Math.sin(a0) * 0.33, 0.003), WHITE, [0, 1, 0]); }
-        line(-0.55, 2.75, 0.55, 2.75); line(-0.55, 2.75, -0.55, 3.6); line(0.55, 2.75, 0.55, 3.6);
-        line(-0.7, 4.0, 0.7, 4.0);
-        ball(m, f, 0, 2.95, 0.015, 0.003, WHITE, 6);
-        // the goal: posts and the bar, the net back to the boards
-        for (const s of [-1, 1]) bar(m, f.P(s * 0.3, 3.32, 0), f.P(s * 0.3, 3.32, 0.3), 0.012, WHITE, 6);
-        bar(m, f.P(-0.3, 3.32, 0.3), f.P(0.3, 3.32, 0.3), 0.012, WHITE, 6);
-        const NET = c('#d8dde2');
-        for (let x = -0.3; x <= 0.301; x += 0.06) bar(m, f.P(x, 3.32, 0.3), f.P(x, 3.6, 0.02), 0.003, NET, 3);
-        for (let k = 0; k <= 4; k++) { const t = k / 4; bar(m, f.P(-0.3, 3.32 + 0.28 * t, 0.3 - 0.28 * t), f.P(0.3, 3.32 + 0.28 * t, 0.3 - 0.28 * t), 0.003, NET, 3); }
-        // the boards along the wall: one long advert
-        box(m, f, -0.72, 0.72, 3.62, 3.68, 0.0, 0.2, BLUE);
-        sign(f, L, 0, 3.615, 0.02, 1.3, 0.17, '#1d4f9e', '#f2c230', 'HEJA ÄLMHULT!');
-        // the defenders: the two posts as players in blue and yellow
-        for (const [x, y, r] of circlesOf(h)) {
-            for (const s of [-1, 1]) bar(m, f.P(x + s * r * 0.35, y, 0), f.P(x + s * r * 0.35, y, 0.13), r * 0.28, BLUE, 5);
-            lathe(m, f.kit(x, y), 0, 0, [[r * 0.75, 0.12], [r, 0.2], [r * 0.85, 0.3], [0, 0.31]], YELLOW, 10);
-            ball(m, f, x, y, r * 0.42, 0.37, c('#e8b98f'), 8);
-            ball(m, f, x, y + r * 0.08, r * 0.44, 0.4, c('#4a3020'), 8);
-        }
-        // the stands, with a crowd of many colours
-        const crowd = [RED, YELLOW, BLUE, WHITE, c('#36d6b8'), PINK, ORANGE];
-        for (const s of [-1, 1]) for (let row = 0; row < 3; row++) {
-            const x0 = s * (1.0 + row * 0.35), x1 = s * (1.3 + row * 0.35);
-            box(m, f, Math.min(x0, x1), Math.max(x0, x1), 1.2, 6.2, -0.1, 0.12 + row * 0.16, GREY);
-            for (let y = 1.4, k = 0; y < 6.1; y += 0.32, k++) {
-                const px = (x0 + x1) / 2, top = 0.12 + row * 0.16, col = crowd[(k * 3 + row * 2 + (s > 0 ? 1 : 0)) % crowd.length]!;
-                bar(m, f.P(px, y, top), f.P(px, y, top + 0.1), 0.045, col, 5);
-                ball(m, f, px, y, 0.035, top + 0.14, c('#e8b98f'), 6);
-            }
-        }
-        sign(f, L, -1.6, 0.6, 0.15, 0.8, 0.2, '#1d4f9e', '#fff', 'Haganäs IP');
-    },
     garden(m, f, h, L) {
         // flower pots for posts, with Linnaeus' flowers in them, and hedges round the garden
         const blooms = [PINK, YELLOW, c('#8a5bb8'), WHITE, c('#e8463a'), c('#f08a3c'), PINK];
@@ -256,14 +218,6 @@ const MODELS: Record<string, Model> = {
         openBox(m, L, L + 0.005, 0.24, 0.38, -W * 0.8, W * 0.8, c('#1d2a33'));
         openBox(m, -L, L, 0.42, 0.44, -W, W, c('#f2c14e'));
         for (const x of [-L * 0.65, L * 0.65]) for (const z of [-W, W]) bar(m, [x, 0.06, z * 0.98], [x, 0.06, z * 1.06], 0.06, BLACK, 6);
-    },
-    keeper: (m, mv) => {
-        // the keeper in green, arms out across the goal
-        for (const z of [-0.03, 0.03]) openBox(m, -0.02, 0.02, -0.01, 0.12, z - 0.015, z + 0.015, BLACK);
-        openBox(m, -0.05, 0.05, 0.12, 0.27, -0.04, 0.04, c('#2e8a4e'));
-        openBox(m, -mv.r - 0.08, mv.r + 0.08, 0.22, 0.25, -0.015, 0.015, c('#2e8a4e'));
-        for (const s of [-1, 1]) openBox(m, s * (mv.r + 0.08) - 0.02, s * (mv.r + 0.08) + 0.02, 0.22, 0.26, -0.02, 0.02, ORANGE);
-        mball(m, 0, 0.31, 0, 0.04, c('#e8b98f'));
     },
     sail: () => { /* the windmill's sails: drawn by the layer from the gate's clock */ },
 };
