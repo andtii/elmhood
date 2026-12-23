@@ -6,7 +6,7 @@ import type { Boundary, Edging, Gate, GenBuilding, Paving, Plant, PlantKind, Str
 import { halfThick, type StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { isBeside } from '../../../../../packages/town-kit/src/garden-buildings.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
-import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { segDist, segsCross } from '../../../../../packages/protocol/src/segment.ts';
 import type { Site } from '../site.ts';
 import { openFences } from './wayIn.ts';
 import type { GardenFence, GardenGate, Strip, Thing, ThingKind } from './plan.ts';
@@ -220,6 +220,8 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
     }
     const screens = (seen.screens ?? []).map((s) => ({ line: barrier('fence' in s && !s.rails && !s.iron && !s.mesh ? { ...s, boards: true } : s), pts: [f.at(...s.from), f.at(...s.to)] as [XZ, XZ] }));
     for (const d of seen.decks ?? []) { const deck = layDeck(d, f, near, screens.map((s) => s.pts)); if (deck) out.decks.push(deck); }
+    // (round a bend of the street it would cut across it, and where a house stands out to the street go through that)
+    out.fences = openFences(out.fences, (p) => near.inHouse(...p) || near.onRoad(...p, 0, false), 2);
     for (const { line, pts } of screens) if (line && Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) > 0.3) {
         const on = out.decks.find((d) => pts.every((p) => onDeck(d, p, 0.1)));
         out.fences.push({ ...line, laid: true, v: r('fv'), pts, ...(on && { y: on.y }) });
@@ -269,7 +271,21 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
             if (near.inHouse(q[0] - f.nx * wide * 0.6, q[1] - f.nz * wide * 0.6) || inWay(q, room)) break;
             p = q;
         }
-        if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(plant(kind, p, yaw, r(`plant${i}`), high));
+        // (where there is no room for it there, by a house near the street, it is a smaller one, never one out on the pavement; and none where not even that has room)
+        let tall = high;
+        const beyond = (q: XZ) => out.fences.some((o) => o.kind !== 'hedge' && segsCross([b.obb.cx, b.obb.cz], q, o.pts[0], o.pts[1]));
+        if (wide && beyond(p)) {
+            const from = p, fits = [0.75, 0.55, 0.4].flatMap((k) => Array.from({ length: 30 }, (_, j) => ({ k, q: [from[0] - f.nx * 0.1 * j, from[1] - f.nz * 0.1 * j] as XZ })))
+                .find(({ k, q }) => !beyond(q) && !out.fences.some((o) => segDist(...q, o.pts[0], o.pts[1]) < wide * k) && !near.inHouse(q[0] - f.nx * wide * k * 0.6, q[1] - f.nz * wide * k * 0.6) && !inWay(q, 0.2));
+            if (!fits) continue;
+            p = fits.q; tall = (high ?? HIGH.bush!) * fits.k;
+        }
+        // (a tree seen in the garden just out through its fence: its trunk stands inside, as far as there is room before the house)
+        else if (kind in TREES && beyond(p)) {
+            const from = p, inside = Array.from({ length: 30 }, (_, j): XZ => [from[0] - f.nx * 0.1 * j, from[1] - f.nz * 0.1 * j]).find((q) => !beyond(q) && !out.fences.some((o) => segDist(...q, o.pts[0], o.pts[1]) < 0.4) && !near.inHouse(q[0] - f.nx * 0.8, q[1] - f.nz * 0.8) && !inWay(q, 0.3));
+            if (inside) p = inside;
+        }
+        if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(plant(kind, p, yaw, r(`plant${i}`), tall));
     }
     return out;
 }

@@ -1,0 +1,31 @@
+// The day's calls to the sources outside that give us so many a day (packages/protocol/src/callQuota.ts), one
+// count for the whole program: the buses' and the planes' loops spend of it, and the Worker keeps it for the
+// next server.
+import { CallQuota, callsTo, mergeQuota, newQuota, spendCall } from "../../packages/protocol/src/callQuota";
+
+const quota = shared(new Mutex<CallQuota>(newQuota(Date.now())));
+
+/** The counts now: they go out with the /buses and /planes replies. */
+export function quotaNow(): CallQuota {
+  return quota.with((q) => q.clone());
+}
+
+/** One call to `feed`, made or tried. */
+export function spend(feed: string, now: number) {
+  quota.with((q) => {
+    spendCall(q, feed, now);
+  });
+}
+
+/** Counts a server before this one made today, as the Worker kept them. */
+export function takeQuota(saved: CallQuota) {
+  quota.with((q) => {
+    mergeQuota(q, saved, Date.now());
+  });
+  const now = quotaNow();
+  const told: string[] = [];
+  for (const c of now.calls) {
+    told.push(`${c.feed} ${c.n}`);
+  }
+  console.log(`today's calls to the feeds so far: ${told.join(", ")}`);
+}

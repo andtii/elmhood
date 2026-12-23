@@ -1,0 +1,11 @@
+{
+  "title": "Månsken på snön",
+  "text": "En klar natt nära fullmåne kastar hus och träd skuggor i månskenet, och snön glittrar. Bäst syns det en bit från gatlyktorna.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 12640,
+    "z": -7880,
+    "yaw": -0.6
+  },
+  "kind": "sky"
+}

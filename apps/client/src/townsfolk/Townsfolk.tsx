@@ -28,7 +28,7 @@ import { crowdDoes } from '../konsert/state.ts';
 import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
-import { Dogs } from '../wildlife/dogs.ts';
+import { Dogs, meets, MEETS } from '../wildlife/dogs.ts';
 import { sniffing } from './sniffs.ts';
 import { atStop, busFolk, waits } from './busFolk.ts';
 import { CATCH_UP, type Walker } from './town.ts';
@@ -375,6 +375,12 @@ export const Townsfolk = component((ctx) => {
                     contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
                 }
                 const dog = e.figure.with?.dog;
+                // (two out with their dogs pass each other: the dogs greet)
+                if (dog && e.d < 40) for (const q of list) {
+                    if (q === e || !q.figure?.with?.dog || Math.hypot(q.x - e.x, q.z - e.z) > MEETS) continue;
+                    meets(dog, wrapAngle(Math.atan2(e.x - q.x, e.z - q.z) - g.rotation.y));
+                    break;
+                }
                 if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
                 const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));

@@ -10,12 +10,13 @@ import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, houseLook, type HouseLook } from './house-look.ts';
 import { addVents, addRoofWindows, addSolar, dormersAt, frontSeen, ridgeAt, slopeSide, type Busy } from './house-extras.ts';
 import { sideSteps } from './parts/side-steps.ts';
+import { boardTop } from './boards.ts';
 import { bar } from './yard.ts';
 
 const BRICK = new Color('#8f5f50'), PLASTER = new Color('#c9c4b8'), METAL = new Color('#303235');
 /** What a seen chimney's `colour: 'metal'` is: black sheet metal. */
 const CLAD = new Color('#26282b');
-const STONE = new Color('#8f8c86'), CONCRETE = new Color('#a3a19b'), TIMBER = new Color('#8a7256');
+const STONE = new Color('#8f8c86'), CONCRETE = new Color('#a3a19b'), TIMBER = new Color('#8a7256'), TIMBER_SIDE = new Color('#75604a');
 
 /** Box without the bottom. */
 const box = frameBox;
@@ -233,8 +234,15 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   if (!way) return;
   const { d, ground, clear, kind, veranda, hw, deep, rise, SILL } = way;
   const stone = look.style === FacadeStyle.BrickHouse || b.openings ? CONCRETE : chance(id, 'stone') < 0.6 ? STONE : TIMBER;
+  // (of wood: boards along the wall, each step begins with another shade)
+  let turn = 0;
+  const step = (s: MeshBuilder, a0: number, a1: number, o0: number, o1: number, y0: number, y1: number) => {
+    const boards = stone === TIMBER && s === m && s !== solid;
+    box(s, d, a0, a1, o0, o1, y0, y1, boards ? TIMBER_SIDE : stone, { top: !boards });
+    if (boards) boardTop(s, d, a0, a1, o0, o1, y1, stone, turn++ * 2);
+  };
   if (way.beside) {
-    for (const s of [m, solid]) { for (const [a0, a1, y0, y1, o0, o1] of way.side?.blocks ?? []) box(s, d, a0, a1, o0, o1, y0, y1, stone); if (m === solid) break; }
+    for (const s of [m, solid]) { for (const [a0, a1, y0, y1, o0, o1] of way.side?.blocks ?? []) step(s, a0, a1, o0, o1, y0, y1); if (m === solid) break; }
     if (b.stepRail && way.side) {
       const { hw, deep, way: to, blocks } = way.side, o = deep - 0.05, last = blocks[blocks.length - 1]!, foot = last[3], end = to > 0 ? last[1] : last[0], rail = new Color(b.stepRail);
       // (along the wall: round the landing's front and its far end, and down the flight's outer side)
@@ -245,11 +253,11 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   }
   const low = Math.min(ground(0, 0.3), ground(0, deep + 1.2)) - 0.4;
   for (const s of [m, solid]) {
-    box(s, d, -hw, hw, 0, deep, low, SILL, stone);
+    step(s, -hw, hw, 0, deep, low, SILL);
     // (a tall flight has fewer, higher steps: triangles)
     const n = Math.ceil(rise / (rise > 1.8 ? 0.25 : 0.19)) - 1;
     const sw = Math.min(hw, 0.75);
-    for (let i = 1; i <= n; i++) box(s, d, -sw, sw, deep + (i - 1) * 0.3, deep + i * 0.3, low, SILL - (rise * i) / (n + 1), stone);
+    for (let i = 1; i <= n; i++) step(s, -sw, sw, deep + (i - 1) * 0.3, deep + i * 0.3, low, SILL - (rise * i) / (n + 1));
     if (m === solid) break;
   }
   if (b.stepRail && rise > 0.35) {

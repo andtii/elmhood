@@ -1,6 +1,7 @@
 // What the water is like now and what the player's swimming says on the screen (SwimHud.tsx). The swimming itself is
 // swimmer.ts'.
 import { signal } from 'sigx';
+import { surfaceAt } from '../world/water/surface.ts';
 import { environment } from '../sky/environment.ts';
 import { heightAt } from '../world/terrain.ts';
 import { shoreNear, waterAt } from '../world/light/state.ts';
@@ -12,6 +13,9 @@ import { RIM_PUSH, SPRING, bottomAt, inPool, onSpring, outOf, poolLevel, type Po
 import { loadedHalls } from '../hall/found.ts';
 import { decksAfloat } from '../boat/riding.ts';
 import type { Lake, Swimmer } from './swimmer.ts';
+
+/** The last local impact, for the spray. Remote impacts use their last two positions. */
+export const entry = { speed: 0 };
 
 /** The line under the banner: '' none. */
 export const swimUi = signal({ line: '', small: '', swimming: false, down: false, air: AIR, offer: false, suit: false });
@@ -33,6 +37,7 @@ export function poolAt(x: number, y: number, z: number): Pool | null {
 /** The world as a swimmer asks for it: a pool where there is one, else the lakes. */
 export const lake: Lake = {
     level: (x, z, y) => { const p = poolAt(x, y, z); return p ? poolLevel(p) : waterAt(x, z); },
+    wave: (x, z, seconds, depth, level) => poolAt(x, level, z) ? 0 : surfaceAt(x, z, seconds, depth, level),
     ground: (x, z, y) => { const p = poolAt(x, y, z); return p ? bottomAt(p, x, z) : heightAt(x, z); },
     shore: (x, z, y) => (poolAt(x, y, z) ? null : shoreNear(x, z, heightAt, REACH + 30)),
     deck(x, z, dx, dz, y) {

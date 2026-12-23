@@ -7,7 +7,7 @@
 //   score:<game>     the arcade's top lists (scores.ts)
 //   games            the disc golf rounds being played, signed (gameSave.ts)
 //   trains           the trains as they ran, signed (trainKeep.ts)
-//   busQuota         the day's calls to Trafiklab (busQuotaKeep.ts)
+//   busQuota         the day's calls to the feeds (callQuotaKeep.ts)
 //   events:state     the events board as last read from almhult.se (eventsFeed.ts)
 //   events:robots    almhult.se's robots.txt as last read
 //   events:pic:<id>  the events' pictures (each at most 120 kB)

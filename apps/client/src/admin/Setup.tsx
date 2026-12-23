@@ -2,15 +2,15 @@
 // code just now, the account gets one. The rule itself is the server's: only a passkey opens the page.
 import { component } from 'sigx';
 import { CODE_DIGITS, type AccountInfo } from '@elmhood/protocol';
-import { makePasskey, passkeyHelp } from '../account/passkey.ts';
+import { makePasskey, ON_OTHER, OTHER_DEVICE, OTHER_HOW, passkeyHelp, type Made } from '../account/passkey.ts';
 import { accountGet, accountPost, signAsk } from './api.ts';
 
 export const Setup = component<{ done: () => void }>((ctx) => {
     const ui = ctx.signal({
         info: null as AccountInfo | null,
-        step: 'wait' as 'wait' | 'mail' | 'code' | 'make',
+        step: 'wait' as 'wait' | 'mail' | 'code' | 'make' | 'other',
         email: '', age: false, flow: '', to: '', code: '',
-        busy: false, error: '', refused: false,
+        busy: false, error: '', refused: '' as '' | NonNullable<Made['refused']>,
     });
     const isAccount = () => ui.info?.kind === 'account';
     const load = async () => {
@@ -18,11 +18,13 @@ export const Setup = component<{ done: () => void }>((ctx) => {
         ui.info = r.data;
         if (r.error) ui.error = r.error;
     };
-    void load().then(() => { if (ui.info) ui.step = isAccount() ? 'make' : 'mail'; });
+    /** staff make one only from a session their passkey opened: with one on another device there is nothing to make here, whatever is mailed */
+    const next = () => (!isAccount() ? 'mail' : ui.info!.role && ui.info!.methods.some((m) => m.type === 'passkey') ? 'other' : 'make');
+    void load().then(() => { if (ui.info) ui.step = next(); });
 
     const work = async (fn: () => Promise<void>) => {
         if (ui.busy) return;
-        ui.busy = true; ui.error = ''; ui.refused = false;
+        ui.busy = true; ui.error = ''; ui.refused = '';
         await fn();
         ui.busy = false;
     };
@@ -38,21 +40,22 @@ export const Setup = component<{ done: () => void }>((ctx) => {
         const r = await accountPost<object>('/code', { flow: ui.flow, code: ui.code });
         if (!r.data) { ui.error = r.error; return; }
         await load();
-        ui.step = 'make';
+        ui.step = next();
     });
     const make = (elsewhere: boolean) => void work(async () => {
         const r = await makePasskey(signAsk, elsewhere);
         if (!r.error) { ctx.props.done(); return; }
         // staff confirm with the passkey they have, nobody else has to wait for anything but a code
-        if (r.code === 'reauth' && !ui.info?.role) { ui.step = 'mail'; return; }
-        ui.error = r.code === 'reauth' ? 'Du har redan en passkey. Logga in med den först, sedan kan du skapa fler i spelets meny, under Konto.' : r.error;
-        ui.refused = !!r.refused;
+        if (r.code === 'reauth') { ui.step = ui.info?.role ? 'other' : 'mail'; return; }
+        ui.error = r.error;
+        ui.refused = r.refused ?? '';
     });
 
     return () => (
         <section class="ad-setup" aria-label="Skapa en passkey">
-            <b>Skapa en passkey</b>
+            <b>{ui.step === 'other' ? 'Ny enhet' : 'Skapa en passkey'}</b>
             {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+            {ui.step === 'other' && <p>{ON_OTHER}</p>}
             {ui.step === 'mail' && <form class="ad-form" onSubmit={send}>
                 <p>{isAccount() ? 'Bekräfta först att det är du, med en kod till din e-post.' : 'Först en kod till e-postadressen du har i Elmhood.'}</p>
                 {!isAccount() && <>
@@ -73,9 +76,10 @@ export const Setup = component<{ done: () => void }>((ctx) => {
                 <p>Den sparas på den här enheten, {ui.info?.name}, och du loggar in med Face ID, fingeravtryck eller skärmlåset.</p>
                 <div class="ad-row">
                     <button class="ad-btn main" disabled={ui.busy} onClick={() => make(false)}>Skapa passkey</button>
-                    {ui.refused && <button class="ad-btn" disabled={ui.busy} onClick={() => make(true)}>Spara på en annan enhet</button>}
+                    {ui.refused && <button class="ad-btn" disabled={ui.busy} onClick={() => make(true)}>{ui.refused === 'had' ? OTHER_DEVICE : 'Spara på en annan enhet'}</button>}
                 </div>
-                {ui.refused && passkeyHelp() && <p>{passkeyHelp()}</p>}
+                {ui.refused && <p>{OTHER_HOW}</p>}
+                {ui.refused === 'none' && passkeyHelp() && <p>{passkeyHelp()}</p>}
             </>}
         </section>
     );

@@ -86,8 +86,8 @@ export function wayPast(net: Net, homes: readonly Home[], from: string, depth: D
         if (deg(n) >= 3) for (const x of all) {
             const into = chain(x);
             if (D[x]!.rev < 0 || into.some((j) => D[j]!.rev < 0) || not.has(`back ${D[x]!.id}`)) continue;
-            // the straightest way on, long enough to stand in
-            const h = heading(D[k]!.line.pts, true), past = all.filter((j) => j !== x).map(chain).filter((c) => len(c) > PAST + TRUCK / 2).sort((a, b) => dot(h, heading(D[b[0]!]!.line.pts)) - dot(h, heading(D[a[0]!]!.line.pts)))[0];
+            // the straightest way on, long enough to stand in, and not nearly the way it is to back: it would turn on the spot
+            const h = heading(D[k]!.line.pts, true), past = all.filter((j) => j !== x).map(chain).filter((c) => len(c) > PAST + TRUCK / 2 && dot(heading(D[c[0]!]!.line.pts), heading(D[x]!.line.pts)) < 0.72).sort((a, b) => dot(h, heading(D[b[0]!]!.line.pts)) - dot(h, heading(D[a[0]!]!.line.pts)))[0];
             if (!past) continue;
             const d = deep.get(x);
             if (d !== undefined) l.push({ to: D[x]!.rev, cost: 2 * d + FOLD, does: `back ${x}`, into, past, deep: d });
@@ -193,7 +193,7 @@ const heading = (p: readonly XZ[], end = false): XZ => { const [a, b] = end ? [p
 const dot = (a: XZ, b: XZ) => a[0] * b[0] + a[1] * b[1];
 
 /** When it comes in to Älmhult and to the other towns (s; a village is done in half an hour, so not before most are up), how fast it drives between its stops and backs (m/s), and stands for each home (s). */
-export const BEGINS = 7 * 3600, LATER = 11 * 3600, PACE = 8.5, BACKS = 1.4, EACH = 8;
+export const BEGINS = 7 * 3600, LATER = 11 * 3600, PACE = 8.5, BACKS = 1.4, EACH = 6;
 /** Homes no farther apart along the way than this are emptied from one place (m), at most so many; its tail is so far behind its middle (m). */
 const TOGETHER = 20, MOST = 4, TAIL = TRUCK / 2 + 1;
 

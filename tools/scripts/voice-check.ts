@@ -4,13 +4,15 @@
 // Web Audio level of A's voice, the distance gain, and the resulting output level.
 //
 //   pnpm run server & pnpm dev          (this checkout's ports, .worktree.json)
-//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--relay | --game] [--webkit [--touch]]
+//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--relay | --game | --mouth] [--webkit [--touch]]
 //
 // Needs Chrome (or Edge, or Chrome for Testing); talks to it over the DevTools protocol.
 // --relay: both browsers may use only the TURN relay (?voice=relay); checks that A is heard by B
 // through it, and nothing else. `pnpm dev` needs TURN_KEY_ID and TURN_KEY_API_TOKEN in server/.env.
 // --game: A and B play a round of disc golf 200 m apart, and C stands beside A without being in it: A and B
 // hear each other, C hears nobody and nobody calls C; when B has left the round, B hears A no more.
+// --mouth: A says made-up vowels (apps/client/src/voice/vowels.ts; nobody's voice); prints the mouth B sees on A beside what B hears, how
+// far apart they are in time, and the mouth of each vowel.
 // --webkit: B (the listener, and the sender with the mic switch later) is Playwright's WebKit instead
 // of a second Chrome, the closest thing to Safari on an iPad without one (install it once with
 // `pnpm exec playwright-core install webkit`). --touch gives that page a touch screen. WebKit's
@@ -137,7 +139,7 @@ const probe = (ms: number) => `(async () => {
     const out = { peers: v.peers.size };
     if (!p) return out;
     const bytes = async () => { let b = 0; (await p.pc.getStats()).forEach((r) => { if (r.type === 'inbound-rtp' && r.kind === 'audio') b = r.bytesReceived; }); return b; };
-    const b0 = await bytes(), an = p.analyser, buf = new Float32Array(an ? an.fftSize : 1);
+    const b0 = await bytes(), an = p.ear?.node, buf = new Float32Array(an ? an.fftSize : 1);
     let peak = 0, spoke = false;
     const t0 = performance.now();
     while (performance.now() - t0 < ${ms}) {
@@ -243,6 +245,55 @@ async function gameCheck(A: Browser, B: Browser, C: Browser) {
     console.log(results.every(Boolean) ? 'game: OK' : 'game: FAILED');
     if (!results.every(Boolean)) process.exitCode = 1;
 }
+/** What A says, over and over, each sound so long (s): one after a pause, and two run together. */
+const SAID = '  aa  oo  ee  ii  uu  mama soso ', EACH = 0.15;
+/** Made-up vowels in A's mic, and A's mouth as B sees it. */
+async function mouthCheck(A: Browser, B: Browser) {
+    for (const b of [A, B]) await b.call('window.__elmhood.draw(false), true');
+    await A.call(`import('/src/voice/vowels.ts').then((v) => {
+        const ac = window.__voice.listener.context, x = v.speech(${JSON.stringify(SAID)}, { rate: ac.sampleRate, each: ${EACH} }), b = ac.createBuffer(1, x.length, ac.sampleRate), s = ac.createBufferSource(), out = ac.createMediaStreamDestination();
+        b.copyToChannel(x, 0); s.buffer = b; s.loop = true; s.connect(out); s.start();
+        navigator.mediaDevices.getUserMedia = async () => out.stream.clone();
+        window.__voice.setMic(true); return true; })`);
+    for (let i = 0; i < 80 && !(await B.call('window.__voice.mouths.of.size > 0')); i++) await sleep(250);
+    await sleep(4000);
+    type Row = { t: number; rms: number; open: number; wide: number; says: boolean };
+    const got = (await B.call(`(async () => {
+        const v = window.__voice, p = [...v.peers.values()][0], an = p.ear.node, buf = new Float32Array(an.fftSize), rows = [], t0 = performance.now();
+        while (performance.now() - t0 < ${2 * SAID.length * EACH * 1000 + 500}) {
+            an.getFloatTimeDomainData(buf); let s = 0; for (let i = buf.length - 512; i < buf.length; i++) s += buf[i] * buf[i];
+            const m = v.mouths.of.get(p.id); rows.push({ t: performance.now() - t0, rms: Math.sqrt(s / 512), open: m?.open ?? 0, wide: m?.wide ?? 0, says: !!m?.says });
+            await new Promise((r) => setTimeout(r, 4));
+        }
+        const ac = v.listener.context; let frames = 0; const f0 = performance.now(); while (performance.now() - f0 < 1000) { await new Promise(requestAnimationFrame); frames++; }
+        return { rows, out: ac.outputLatency, base: ac.baseLatency, frames, mine: v.mouths.mine };
+    })()`)) as { rows: Row[]; out: number; base: number; frames: number };
+    const { rows } = got, at = (t: number) => rows.reduce((p, q) => (Math.abs(q.t - t) < Math.abs(p.t - t) ? q : p));
+    if (!rows.some((r) => r.open > 0.3)) throw new Error('mouth: it never opened');
+    const like = (x: number[], y: number[]) => { const mx = x.reduce((p, q) => p + q) / x.length, my = y.reduce((p, q) => p + q) / y.length; let a = 0, b = 0, c = 0; x.forEach((v, i) => { a += (v - mx) * (y[i]! - my); b += (v - mx) ** 2; c += (y[i]! - my) ** 2; }); return a / Math.sqrt(b * c || 1); };
+    const times = Array.from({ length: 700 }, (_, i) => 200 + i * 10), fits = Array.from({ length: 40 }, (_, k) => like(times.map((t) => at(t).rms), times.map((t) => at(t + (k - 10) * 10).open)));
+    const lag = (fits.indexOf(Math.max(...fits)) - 10) * 10;
+    console.log(`the mouth moves ${lag} ms after the sound is in the page (fit ${Math.max(...fits).toFixed(2)}); the loudspeaker has it ${Math.round((got.out || 0) * 1000)} ms after; ${got.frames} frames a second`);
+    // where in what is said B is: by how loud
+    const loud = [...SAID].map((c) => ({ a: 1, o: 0.85, u: 0.7, e: 0.85, i: 0.7, m: 0.3, s: 0.2 })[c] ?? 0), cycle = SAID.length * EACH * 1000;
+    const from = Array.from({ length: Math.floor(cycle / 10) }, (_, i) => i * 10).map((o) => ({ o, fit: like(times.map((t) => at(t).rms), times.map((t) => loud[Math.floor(((t + o) % cycle) / (EACH * 1000))]!)) })).reduce((p, q) => (q.fit > p.fit ? q : p)).o;
+    const seen = new Map<string, { open: number[]; wide: number[] }>();
+    for (const r of rows) {
+        const u = ((r.t - lag + from) % cycle) / (EACH * 1000), i = Math.floor(u), c = SAID[i]!;
+        // (the middle of a sound that has settled: the second of two)
+        if (c === ' ' ? SAID[i + 1] !== ' ' || u - i < 0.5 : 'aoeiu'.includes(c) ? SAID[i - 1] !== c || u - i > 0.7 : u - i < 0.5) continue;
+        const s = seen.get(c) ?? seen.set(c, { open: [], wide: [] }).get(c)!; s.open.push(r.open); s.wide.push(r.wide);
+    }
+    const mean = (x: number[]) => x.reduce((p, q) => p + q, 0) / x.length;
+    console.log('| sound | open (0..1) | wide (1) or round (-1) |\n|---|---|---|');
+    for (const [c, s] of seen) console.log(`| ${c === ' ' ? 'pause' : c} | ${mean(s.open).toFixed(2)} | ${mean(s.wide).toFixed(2)} |`);
+    console.log('\n   s  said  loudness              mouth');
+    for (let t = 200; t < 200 + Math.min(4500, cycle); t += 75) { const r = at(t), m = at(t + lag), bar = (x: number) => '#'.repeat(Math.round(x * 20)).padEnd(20); console.log(`${((t - 200) / 1000).toFixed(2)}  ${SAID[Math.floor(((t + from) % cycle) / (EACH * 1000))]}     ${bar(Math.min(1, r.rms * 6))}  ${bar(m.open)} ${m.open < 0.06 ? '' : m.wide > 0.3 ? 'wide' : m.wide < -0.3 ? 'round' : 'open'}`); }
+    const o = (c: string) => mean(seen.get(c)!.open), w = (c: string) => mean(seen.get(c)!.wide);
+    const ok = o('a') > 0.6 && o(' ') < 0.1 && o('a') > o('m') + 0.4 && w('e') > 0.3 && w('i') > 0.3 && w('o') < -0.3 && w('u') < -0.3 && Math.abs(lag) <= 80;
+    console.log(ok ? 'mouth: OK' : 'mouth: FAILED');
+    if (!ok) process.exitCode = 1;
+}
 /** Where they play: Älmhult's nine holes. */
 const GAME = (() => {
     const { boards } = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+2_-3/games.json'), 'utf8')) as { boards: { id: string; x: number; z: number }[] };
@@ -269,6 +320,7 @@ check: try {
     await joinGame(B, 'bo', 76, -60);
     // without a graphics card drawing holds the page up for seconds at a time; the relay needs no picture
     if (argv.includes('--relay')) for (const b of [A, B]) await b.call('window.__elmhood.draw(false), true');
+    if (argv.includes('--mouth')) { await mouthCheck(A, B); break check; }
     if (argv.includes('--relay')) await A.call(PAGE_MIC);
     await A.call(`window.__voice.setMic(true), true`);
     console.log(`client ${CLIENT}; A (ann) mic on with the fake device; B (bo, ${argv.includes('--webkit') ? 'WebKit' : 'Chrome'}) listens at x=76`);
@@ -332,7 +384,7 @@ check: try {
 
     // A records (machine clock, shared by both browsers) when its probe started and when it first
     // heard B; B records when it pressed. A press only counts if A was already listening.
-    const HEARD = `(async () => { const p = [...window.__voice.peers.values()][0], an = p.analyser, buf = new Float32Array(an.fftSize);
+    const HEARD = `(async () => { const p = [...window.__voice.peers.values()][0], an = p.ear?.node, buf = new Float32Array(an.fftSize);
         window.__listening = Date.now(); const t0 = performance.now();
         while (performance.now() - t0 < 5000) { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x;
             if (Math.sqrt(s / buf.length) > 0.02) return { start: window.__listening, heard: Date.now() }; await new Promise((r) => setTimeout(r, 5)); }

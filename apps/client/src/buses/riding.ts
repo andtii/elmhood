@@ -28,7 +28,7 @@ import { pastBorder } from '../world/border.ts';
 /** The local player's ride: the bus (its run's key), the seat (-1: standing), stop pressed. */
 export const ride = Object.assign(new Rider(), { asked: false });
 rides({
-    kind: 'bus', rider: ride, frame: (key) => liveBuses.get(key)?.frame,
+    kind: 'bus', rider: ride, frame: (key) => liveBuses.get(key)?.frame, shell: (key) => liveBuses.get(key)?.model.spec,
     next: (key) => { const next = liveBuses.get(key)?.next ?? ''; return next && ride.asked ? `${next} · stannar` : next; },
 });
 

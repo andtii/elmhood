@@ -36,7 +36,8 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 - **…492** stands in three steps in life; the map has one box. Its deck lies 2.7 m out before the left and middle parts (in life level with the right part's front), its screen of
   boards in two heights at the deck's right end.
 - Solar panels: …430, 431 and 496 counted field by field (May 2026), …492's by eye. Not drawn: the ten by two on …430's garage, two on …431's garage and the gaps in its upper row, the eight on …496's dormer.
-- No words for: flagpoles (…430, 489), …429's black corner boards beside white window frames.
+- Flagpoles (May 2026, places by eye): …489's 9 m high on the lawn before the house's left corner, within 1.5 m; …430's some 12 m high in the yard behind the house, within 3 m, its foot hidden by the roof.
+- …429 has black corner boards and white window casings.
 - The hedge by …431's drive and those west of …430 aren't drawn.
 - The small garages at (-1446,996), (-1436,967) and (-1492,937) weren't told of: made up.
 

@@ -54,6 +54,8 @@ export const trainRide = {
     from: '',
     /** the picture is faded out, and our place isn't sent until it comes back (riding: net.ts) */
     hold: false,
+    /** in a train with an inside: the middle of the car's width beside us, at the rail's height, half its width inside and its ceiling over that */
+    room: { x: 0, y: 0, z: 0, half: 0, ceil: 0 },
     /** the train's heading (yaw: forward is (-sin, -cos)), for the camera */
     yaw: 0,
 };
@@ -252,6 +254,8 @@ function inside(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run: bo
         s = r.spot;
     } else if (s.seat < 0) s = { ...s, yaw };
     trainRide.spot = s;
+    const r = trainRide.room, mid = carPoint(p, s.car, s.x, 0, 0), plan = insideOf(p.cars, s.car);
+    if (mid && plan) { r.x = mid.x; r.y = mid.y; r.z = mid.z; r.half = plan.half; r.ceil = plan.ceil; }
     const q = carPoint(p, s.car, s.x, s.y + (s.seat >= 0 ? LIFT : 0), s.z);
     if (q) { b.reset(); b.moveTo(q.x, q.y + FOOT + 0.02, q.z, dt); }
     const cm = (k: number) => Math.round(k * 100) / 100, turned = p.cars[s.car] ? Math.atan2(dx * e[8]! + dz * e[10]!, dx * e[0]! + dz * e[2]!) : yaw;

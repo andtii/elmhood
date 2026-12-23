@@ -7,6 +7,8 @@ import type { XZ } from '@elmhood/town-kit';
 
 export const FAR = 8;          // field value meaning "well outside"
 const SPECK = 1.1, SPECK_SIZE = 4;   // how far from the surfaces about it, and how many samples, at most
+/** How far outside both a sample on the seam between two shapes may lie (m). */
+const SEAM = 0.3;
 export const FIELD_RES = 1;    // metres per sample
 
 /** As an owner: the shape is taken out of what is stamped so far. */
@@ -195,6 +197,24 @@ export class Field {
                 if (a < 0 || b < 0) continue;
                 d[k] = -0.25; owner[k] = a;
                 break;
+            }
+        }
+    }
+
+    /**
+     * Closes the seams between shapes that only just touch (a street's pavement and the paving before its houses): a
+     * sample on the seam says that it lies at the edge of both, or a hair outside, and there would be a hole there, and a
+     * notch where something is cut out near by. One with the inside on both sides of it, along a row or a column, is as
+     * deep in as they are. Inside one shape that changes nothing: there it is as deep already.
+     */
+    closeSeams() {
+        const { n, d } = this, was = d.slice();
+        for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+            const k = j * n + i;
+            if (was[k]! > SEAM) continue;
+            for (const o of [1, n]) {
+                const a = was[k - o]!, b = was[k + o]!;
+                if (a < 0 && b < 0) d[k] = Math.min(d[k]!, (a + b) / 2);
             }
         }
     }

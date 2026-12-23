@@ -80,6 +80,23 @@ await run(async () => {
     await page.reload();
     await page.locator('.ad-side').waitFor();
 
+    // an admin with a new phone: signed in there by a mailed code, it says where the passkey is; and from here another device can have one
+    const phone = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await phone.page.goto(`${URL_}/admin/`);
+    await phone.page.locator('.ad-gate button', { hasText: 'Skapa en' }).click();
+    await phone.page.locator('.ad-gate input[type=email]').fill(EMAIL);
+    await phone.page.locator('.ad-gate input[name=age]').check();
+    await phone.page.locator('.ad-gate button', { hasText: 'Skicka en kod' }).click();
+    await phone.page.locator('.ad-gate input[name=code]').fill(await mailedCode(EMAIL));
+    await phone.page.getByText('Din passkey finns på en annan enhet').waitFor();
+    await picture(phone.page, '1c-new-phone');
+    check(!(await phone.page.locator('.ad-gate button', { hasText: 'Skapa passkey' }).count()), 'an admin on a new phone reads where the passkey is, and is offered none by mail');
+    await phone.page.context().browser()!.close();
+    await page.locator('.ad-side button', { hasText: 'Lägg till en annan enhet' }).click();
+    await page.locator('[role=dialog]', { hasText: 'Bluetooth' }).waitFor();
+    await picture(page, '1d-other-device');
+    await page.locator('[role=dialog] button', { hasText: 'Avbryt' }).click();
+
     await page.locator('.ad-side .ad-it', { hasText: 'Spelare' }).click();
     await page.locator('.ad-sub a', { hasText: 'I stan nu' }).click();
     const item = page.locator('.ad-table tbody tr', { hasText: OTHER }), panel = page.locator('.ad-panel');

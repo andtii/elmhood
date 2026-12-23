@@ -19,6 +19,8 @@ export function asDrawn(roads: readonly FarRoad[]): FarRoad[] {
     return roads.map((r) => (r.w === GUESSED && SMALL.has(r.k) ? { ...r, w: r.g ? SMALL_GRAVEL : SMALL_PAVED, full: r.w } : r));
 }
 
+/** The grass along it that is kept mown (m out from its edge), and how far out from it the first trees stand, in a wood: the larger the road the farther. */
+export const vergeOf = (r: FarRoad): { grass: number; trees: number } => (r.k.startsWith('primary') ? { grass: 6.5, trees: 9 } : r.k.startsWith('secondary') ? { grass: 5, trees: 7 } : r.k.startsWith('tertiary') ? { grass: 3.8, trees: 5.2 } : SMALL.has(r.k) ? { grass: 2, trees: 3.4 } : { grass: 0.8, trees: 2.8 });
 /** The gravel along the asphalt (m); none along a road of gravel, or a drive. */
 export const shoulderOf = (r: FarRoad) => (r.g || r.k === 'service' || r.k === 'track' ? 0 : r.k === 'primary' || r.k === 'secondary' ? 0.5 : SMALL.has(r.k) ? 0.3 : 0.4);
 /** The lines along the edges: so far in (m, to its middle), so wide, painted so long and so far apart. */

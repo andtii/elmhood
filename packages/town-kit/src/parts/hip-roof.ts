@@ -1,6 +1,7 @@
 import type { Color } from 'three';
 import { type LocalFrame, frameBox } from '../hand.ts';
-import type { FacadeVertex, MeshBuilder, V3 } from '../mesh-builder.ts';
+import type { MeshBuilder, V3 } from '../mesh-builder.ts';
+import { covering, roofCover } from './roof-cover.ts';
 
 export type HipRoofOptions = {
     /** ridge along the frame's u from u0 to u1 (wall lines); walls at v = -W, +W */
@@ -11,7 +12,7 @@ export type HipRoofOptions = {
     colour: Color; under: Color; fascia?: Color;
     /** how far in from the wall the ridge ends at u0 and at u1 (as steep as the sides when left out; 0: a gable, whose wall is the caller's) */
     hips?: readonly [number | undefined, number | undefined];
-    /** what the building material draws on it: FacadeStyle.Sheet or .Tiles (plain when left out) */
+    /** what the building material draws on it: FacadeStyle.Sheet or .Tiles 0 for plain; by its colour and slope when left out (roofCover) */
     cover?: number;
 };
 
@@ -30,9 +31,9 @@ export function hipRoof(m: MeshBuilder, f: LocalFrame, o: HipRoofOptions) {
         const A = p(ua, -ve, ye + dy), B = p(ub, -ve, ye + dy), Cc = p(ub, ve, ye + dy), D = p(ua, ve, ye + dy);
         const R0 = p(r0, 0, o.ridge + dy), R1 = p(r1, 0, o.ridge + dy);
         // along each eave, and up each slope
-        const cover = o.cover, run = Math.hypot(ve, o.ridge - ye), fv = (a: number, up: number): FacadeVertex => [a, up, run, 0, cover!, 0, 0, 0.5];
-        const q = (a: V3, b: V3, c: V3, d: V3, n: V3) => (top ? cover ? m.quad(a, b, c, d, col, n, fv(ua, 0), fv(ub, 0), fv(r1, run), fv(r0, run)) : m.quad(a, b, c, d, col, n) : m.quad(d, c, b, a, col, [-n[0], -n[1], -n[2]] as V3));
-        const tr = (a: V3, b: V3, c: V3, n: V3) => (top ? cover ? m.tri(a, b, c, col, n, fv(-ve, 0), fv(ve, 0), fv(0, run)) : m.tri(a, b, c, col, n) : m.tri(c, b, a, col, [-n[0], -n[1], -n[2]] as V3));
+        const run = Math.hypot(ve, o.ridge - ye), fv = covering(o.cover ?? roofCover(o.colour, k), run);
+        const q = (a: V3, b: V3, c: V3, d: V3, n: V3) => (top ? m.quad(a, b, c, d, col, n, fv(ua, 0), fv(ub, 0), fv(r1, run), fv(r0, run)) : m.quad(d, c, b, a, col, [-n[0], -n[1], -n[2]] as V3));
+        const tr = (a: V3, b: V3, c: V3, n: V3) => (top ? m.tri(a, b, c, col, n, fv(-ve, 0), fv(ve, 0), fv(0, run)) : m.tri(c, b, a, col, [-n[0], -n[1], -n[2]] as V3));
         q(A, B, R1, R0, f.N(0, -k, 1));
         q(D, Cc, R1, R0, f.N(0, k, 1));
         if (h0 !== 0) tr(D, A, R0, f.N(-k0, 0, 1));

@@ -61,15 +61,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     const dressed = look && dress(h, look, m, labels, place);
     if (dressed) scene.add(dressed.object);
     else if (h.decks) buildHole(m, h, place, labels);
-    const pieces: Pick<ReturnType<typeof lane>, 'views'> = h.decks ? { views: [] } : lane(
-        m,
-        h,
-        place,
-        labels,
-        mat,
-        new T.MeshBasicMaterial({ color: '#78ff98' }),
-        new T.MeshBasicMaterial({ color: '#36474b' }),
-    );
+    const pieces: Pick<ReturnType<typeof lane>, 'views'> = h.decks ? { views: [] } : lane(m, h, place, labels, mat);
     // A repeat of fibres in local metres. Keep the existing surface and obstacle colours.
     const cloth = print(256, 256, (g) => {
         g.fillStyle = '#eeeae8';
@@ -220,7 +212,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         followY = 0,
         followZ = 0,
         fresh = true;
-    const target = new T.Quaternion();
+    const target = new T.Quaternion(), lean = new T.Quaternion(), AHEAD = new T.Vector3(0, 0, 1);
     const pivot = new T.Vector3(),
         eye = new T.Vector3(),
         from = new T.Vector3(),
@@ -417,7 +409,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             quake = dressed && !survey ? dressed.shake() : 0;
             shaken.set(Math.sin(t * 71), Math.sin(t * 83 + 1), 0).multiplyScalar(0.022 * quake);
             camera.position.add(shaken);
-            camera.quaternion.slerp(target.setFromRotationMatrix(matrix.lookAt(eye, pivot, camera.up)), ease);
+            target.setFromRotationMatrix(matrix.lookAt(eye, pivot, camera.up));
+            if (moment?.tilt) target.multiply(lean.setFromAxisAngle(AHEAD, (moment.tilt * Math.PI) / 180));
+            camera.quaternion.slerp(target, ease);
             fresh = false;
         },
         dispose() {

@@ -26,7 +26,7 @@ describe('the light ground\'s colours meet the tiles\'', () => {
         const n = new Uint8Array(COLOUR_N * 3).fill(200);
         blendColours(colour, { n });
         expect(colour[0]).toBe(200);                              // the edge row: the tile's
-        expect(colour[COLOUR_N * 4]).toBe(150);                   // 10 m in: half
+        expect(colour[2 * COLOUR_N * 4]).toBe(150);                   // 10 m in: half
         expect(colour[BLEND * COLOUR_N * 4]).toBe(100);           // 20 m in: its own
         expect(colour[(COLOUR_N - 1) * COLOUR_N * 4]).toBe(100);  // the far side untouched
     });

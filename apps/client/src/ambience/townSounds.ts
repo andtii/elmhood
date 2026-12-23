@@ -27,11 +27,13 @@ import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts'
 import { RARE, rareOf } from '../traffic/rare.ts';
 import { boats } from '../boat/riding.ts';
 import { balloon } from '../balloon/riding.ts';
+import { gardenersHere } from '../townsfolk/tileYards.ts';
+import { strokesBy } from '../townsfolk/tools.ts';
 import { taxis } from '../taxi/taxis.ts';
 import { backs, truckAt } from '../refuse/state.ts';
 import { newFrame } from '../buses/frame.ts';
 import { skiBoats } from '../waterski/state.ts';
-import { BOAT_EAR, BURNER_EAR, RARE_EAR, boatSound, burnerSound, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { BOAT_EAR, BURNER_EAR, RARE_EAR, boatSound, burnerSound, braking, carSound, churchAt, hum, MOWER_EAR, mowerSound, rareSound, step, stride, strokes, surfaceAt, TOOL_EAR, toolStroke, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -61,6 +63,8 @@ export class TownSounds {
     private said = new Map<string, Set<string>>();
     private speaking = false;
     private stopped = new Set<string>();
+    /** strokes made with each tool in the gardens so far */
+    private toolAt = new Map<string, number>();
     private myLeft = 0;
     private falling = 0;
     private tickNo = 0;
@@ -85,6 +89,7 @@ export class TownSounds {
         this.trains(t);
         this.boats();
         this.refuse(t);
+        this.gardens();
         this.station(now);
         this.myStep(dt);
         this.others(dt);
@@ -252,11 +257,25 @@ export class TownSounds {
     private others(dt: number) {
         let budget = WALKERS;
         for (const [id, g] of avatarGroups) if (g.parent && !riders.has(id) && this.walker(`p${id}`, g.position.x, g.position.y, g.position.z, dt, budget)) budget--;
-        for (const name of ['commuters', 'townsfolk']) {
+        for (const name of ['commuters', 'townsfolk', 'gardeners', 'children']) {
             const f = feeds.get(name);
             if (f) for (let i = 0; i < f.n; i++) { const it = f.items[i]!; if (this.walker(it.key, it.x, it.y, it.z, dt, budget)) budget--; }
         }
         for (const [k, w] of this.walkers) if (w.seen !== this.tickNo) this.walkers.delete(k);
+    }
+
+    /** Those who work in their gardens (townsfolk/Gardeners.tsx): the mower, the water, each stroke of the rest. */
+    private gardens() {
+        for (const [key, g] of gardenersHere) {
+            const d = Math.hypot(g.x - me.position.x, g.z - me.position.z), { work } = g.o;
+            if (work === 'mower') { if (d < MOWER_EAR) { const s = mowerSound(d, g.works); this.engine.move(`klipp${key}`, 'mower', s.gain, this.pan(g.x, g.z), s.bright); } continue; }
+            const n = Math.floor(strokesBy(work, g.t)), was = this.toolAt.get(key);
+            this.toolAt.set(key, n);
+            if (!g.works || d >= TOOL_EAR) continue;
+            if (work === 'can') this.engine.move(`vatten${key}`, 'wash', 0.05 * carry(d, TOOL_EAR), this.pan(g.x, g.z), 3200);
+            else if (was !== undefined && n !== was) this.engine.puff(toolStroke(work, Math.random), 0.6 * carry(d, TOOL_EAR), this.pan(g.x, g.z));
+        }
+        for (const k of this.toolAt.keys()) if (!gardenersHere.has(k)) this.toolAt.delete(k);
     }
 
     /** The bell at a level crossing, from its red light until the barriers are down. */

@@ -35,3 +35,6 @@ declare module 'virtual:tiles-towns' {
 
 /** Where Paradisfjället's mountain is fetched (tools/scripts/mountainFile.ts). */
 declare module 'virtual:mountain' { const url: string; export default url; }
+
+/** Styles once more, last in the cascade (Rest.tsx). */
+declare module '*.css?last' {}

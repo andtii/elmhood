@@ -14,6 +14,13 @@ export const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n
 export const coil = (cx: number, cy: number, r: number, a0: number, a1: number, z0: number, z1: number, n: number): P3[] =>
     arc(cx, cy, r, a0, a1, n).map(([x, y], i) => [x, y, z0 + ((z1 - z0) * i) / n]);
 
+/** A loop that stands up: its foot at (cx, cy) at the height `foot`, `r` its radius, entered and left along `yaw` (radians from +y towards +x).
+ *  It goes `apart` metres to the right on its way round (below 0: to the left), so that its two legs stand beside each other at the foot. */
+export const upright = (cx: number, cy: number, foot: number, r: number, yaw: number, apart = 0.32, n = 24): P3[] => {
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    return coil(0, foot + r, r, -Math.PI / 2, 1.5 * Math.PI, -apart / 2, apart / 2, n).map(([a, h, b]): P3 => [cx + a * s + b * c, cy + a * c - b * s, h]);
+};
+
 /** A lane `w` wide to either side of a line: its edge all round (the left side there, the right side back), mitred at the bends. */
 export function lane(line: P2[], w: number): P2[] {
     const side = (s: 1 | -1) => line.map((p, i): P2 => {

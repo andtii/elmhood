@@ -15,9 +15,10 @@ import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicM
 import { me } from '../state.ts';
 import { environment } from '../sky/environment.ts';
 import { planeSky, serverNow, watchPlanes } from './sky.ts';
-import { curveDrop, hasContrail, lengthOf, loudness, placeAt, routeFits, type Place } from './geo.ts';
+import { curveDrop, hasContrail, lengthOf, loudness, routeFits, type Place } from './geo.ts';
 import type { Plane } from '@elmhood/protocol';
 import { planeGeometry, trailFade, trailGeometry } from './model.ts';
+import { Glides } from './glide.ts';
 import { closeRumble, setRumble } from './sound.ts';
 
 const MAX = 96;
@@ -48,7 +49,8 @@ export const Planes = component((ctx) => {
     if (import.meta.env.DEV) (window as unknown as { __planes: unknown }).__planes = { planes, trails, three };
     const place: Place = { x: 0, y: 0, z: 0, yaw: 0 };
     const v = new Vector3(), pos = new Vector3(), scl = new Vector3(), q = new Quaternion(), e = new Euler(), mtx = new Matrix4();
-    let soundIn = 0;
+    const glides = new Glides();
+    let soundIn = 0, version = -1;
 
     // the tag: flight number, from and to, following the plane you look at
     const tag = document.createElement('div');
@@ -72,10 +74,11 @@ export const Planes = component((ctx) => {
         if (!cam) return;
         trailMat.opacity = 0.08 + 0.72 * environment.daylight;   // lit by the sun
         const t = serverNow();
+        if (version !== planeSky.version) { version = planeSky.version; glides.keep(planeSky.planes); }
         let n = 0, nt = 0, loud = 0;
         for (const p of planeSky.planes) {
             if (n >= MAX) break;
-            placeAt(p, t, place);
+            glides.place(p, t, place);
             const dx = place.x - cam.position.x, dz = place.z - cam.position.z, ground = Math.hypot(dx, dz);
             const y = place.y - curveDrop(ground);
             v.set(dx, y - cam.position.y, dz);

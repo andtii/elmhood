@@ -38,6 +38,33 @@ function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
         g.fan([p, q, [q[0] * k, y + 0.02, q[2] * k], [p[0] * k, y + 0.02, p[2] * k]], [0, 1, 0], c);
     }
 }
+/** A letterbox of folded sheet on (x, y, 0), `hw` its half width: a lid that slopes to the front and hangs over the slot, and a door with its lock. */
+function letterbox(g: Geo, x: number, y: number, hw: number, c: Color) {
+    const D = 0.13, FRONT = 0.27, BACK = 0.32, lid = dim(c, 0.88), door = dim(c, 1.12);
+    // the box: its sides are cut to the lid's slope
+    g.fan([[x - hw, y, D], [x + hw, y, D], [x + hw, y + FRONT, D], [x - hw, y + FRONT, D]], [0, 0, 1], c);
+    g.fan([[x + hw, y, -D], [x - hw, y, -D], [x - hw, y + BACK, -D], [x + hw, y + BACK, -D]], [0, 0, -1], c);
+    g.fan([[x + hw, y, D], [x + hw, y, -D], [x + hw, y + BACK, -D], [x + hw, y + FRONT, D]], [1, 0, 0], c);
+    g.fan([[x - hw, y, -D], [x - hw, y, D], [x - hw, y + FRONT, D], [x - hw, y + BACK, -D]], [-1, 0, 0], c);
+    g.fan([[x - hw, y, -D], [x + hw, y, -D], [x + hw, y, D], [x - hw, y, D]], [0, -1, 0], dim(c, 0.6));
+    // the lid, a little wider, with a lip down over the slot
+    const w = hw + 0.014, z0 = -D - 0.006, z1 = D + 0.028, up = (z: number) => y + FRONT + ((BACK - FRONT) * (D - z)) / (2 * D), T = 0.012, LIP = 0.034;
+    g.fan([[x - w, up(z1) + T, z1], [x + w, up(z1) + T, z1], [x + w, up(z0) + T, z0], [x - w, up(z0) + T, z0]], [0, 2 * D, BACK - FRONT], lid);
+    g.fan([[x - w, up(z1) - LIP, z1], [x + w, up(z1) - LIP, z1], [x + w, up(z1) + T, z1], [x - w, up(z1) + T, z1]], [0, 0, 1], lid);
+    g.fan([[x + w, up(z0) - T, z0], [x - w, up(z0) - T, z0], [x - w, up(z0) + T, z0], [x + w, up(z0) + T, z0]], [0, 0, -1], lid);
+    for (const s of [1, -1]) {
+        const p: V3[] = [[x + s * w, up(z1) - LIP, z1], [x + s * w, up(z0) - T, z0], [x + s * w, up(z0) + T, z0], [x + s * w, up(z1) + T, z1]];
+        g.fan(s > 0 ? p : p.reverse(), [s, 0, 0], lid);
+    }
+    g.fan([[x - w, up(z1) - LIP, z1 - 0.001], [x - w, up(z0) - T, z0], [x + w, up(z0) - T, z0], [x + w, up(z1) - LIP, z1 - 0.001]], [0, -1, 0], dim(c, 0.5));
+    // the slot in the lip's shade, the door and its lock
+    const flat = (x0: number, y0: number, x1: number, y1: number, z: number, k: Color) => g.fan([[x + x0, y + y0, z], [x + x1, y + y0, z], [x + x1, y + y1, z], [x + x0, y + y1, z]], [0, 0, 1], k);
+    flat(-hw * 0.82, 0.215, hw * 0.82, 0.25, D + 0.002, DARK);
+    g.box([x - hw * 0.86, y + 0.018, D], [x + hw * 0.86, y + 0.188, D + 0.006], door);
+    flat(-hw * 0.86, 0.188, hw * 0.86, 0.194, D + 0.002, dim(c, 0.55));
+    g.tube([x, y + 0.155, D + 0.006], [x, y + 0.155, D + 0.013], 0.012, 0.012, 8, STEEL);
+    g.fan(Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i * Math.PI) / 4) * 0.012, y + 0.155 + Math.sin((i * Math.PI) / 4) * 0.012, D + 0.013]), [0, 0, 1], STEEL);
+}
 type Leaves = { leaves: Geo; far: Geo };
 /** How much larger a ball of 20 and one of 80 faces is made to hold as much as the next finer one. */
 const FULLER = [1.13, 1.035];
@@ -240,14 +267,22 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
     mailboxes(g) {
         g.box([-1.2, 0.85, -0.05], [1.2, 0.95, 0.05], WOOD);
         for (const x of [-1, 1]) g.box([x - 0.05, -0.3, -0.05], [x + 0.05, 0.9, 0.05], WOOD);
-        for (let i = 0; i < 6; i++) { const x = -1 + i * 0.4; g.box([x - 0.17, 0.95, -0.15], [x + 0.17, 1.27, 0.15], WHITE); g.box([x - 0.12, 1.16, 0.15], [x + 0.12, 1.19, 0.16], DARK); }
+        for (let i = 0; i < 6; i++) letterbox(g, -1 + i * 0.4, 0.95, 0.17, WHITE);
     },
     mailbox(g, v) {
-        const c = at([hex('#26282a'), hex('#2f5a38'), WHITE, hex('#a83b32')], v);
-        g.tube([0, -0.2, 0], [0, 0.95, 0], 0.035, 0.035, 5, dim(STEEL, 0.6));
-        g.box([-0.2, 0.95, -0.14], [0.2, 1.27, 0.14], c);
-        g.box([-0.22, 1.27, -0.16], [0.22, 1.3, 0.18], dim(c, 0.75));
-        g.box([-0.14, 1.15, 0.14], [0.14, 1.18, 0.15], DARK);
+        const c = at([hex('#26282a'), hex('#2f5a38'), WHITE, hex('#a83b32')], v), post = dim(STEEL, 0.6);
+        // a post in a sleeve, with a plate and two brackets under the box
+        g.tube([0, -0.2, -0.02], [0, 0.94, -0.02], 0.025, 0.025, 8, post);
+        g.tube([0, -0.1, -0.02], [0, 0.07, -0.02], 0.045, 0.034, 8, post);
+        g.box([-0.09, 0.938, -0.09], [0.09, 0.95, 0.07], post);
+        const low = v * 7 % 1 < 0.4;
+        letterbox(g, 0, low ? 1.05 : 0.95, 0.2, c);
+        // under some of them an open one for the newspaper
+        if (!low) return;
+        for (const x of [-0.2, 0.192]) g.box([x, 0.95, -0.12], [x + 0.008, 1.05, 0.13], c);
+        g.box([-0.192, 0.95, -0.12], [0.192, 0.958, 0.13], dim(c, 0.8));
+        g.fan([[-0.192, 0.958, -0.1], [0.192, 0.958, -0.1], [0.192, 1.05, -0.1], [-0.192, 1.05, -0.1]], [0, 0, 1], dim(c, 0.35));
+        g.fan([[0.2, 0.95, -0.12], [-0.2, 0.95, -0.12], [-0.2, 1.05, -0.12], [0.2, 1.05, -0.12]], [0, 0, -1], c);
     },
 };
 

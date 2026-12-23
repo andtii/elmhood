@@ -101,7 +101,7 @@ export class LocalTown {
 
     startServer(name: string): ChildProcess {
         // the rush hour all day, so there are cars whatever the time
-        return (this.server = this.start(name, this.bin, ['serve', '--port', String(this.ports.server), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY: this.joinKey, NAME_BLOCKLIST: BAD_WORD }));
+        return (this.server = this.start(name, this.bin, ['serve', '--port', String(this.ports.server), '--traffic-busy', '100', '--events', 'sample', '--planes', 'off'], join(ROOT, 'server'), { JOIN_KEY: this.joinKey, NAME_BLOCKLIST: BAD_WORD }));
     }
 
     async serve() {

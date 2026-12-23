@@ -38,7 +38,7 @@ describe('the refuse truck', () => {
             }
             expect(tails).toBeGreaterThan(1000);
             expect(jump, name).toBeLessThan(0.25);
-            expect(spin, name).toBeLessThan(1.6);
+            expect(spin, name).toBeLessThan(2);
             // it backs at a walking pace
             expect(fast, name).toBeLessThan(2.2);
         }

@@ -100,7 +100,13 @@ How the houses look is in `looks.ts`, one line a house.
 ## Different from life
 
 - The railings at the steps to a door are of straight iron tubes on both sides of the flight, in the colour seen where one was noted, else black.
-- `w1408923444`, `w1409184791` and `w1106018893` have a garage in the cellar, down from the street or the lane: not drawn.
+- The cellar garages of `w1408923444` (June 2011) and `w1409184791` (May 2026) are drawn, with the walls they are in as looked at on 2026-12-23. How deep the
+  drives go is by eye: shrubs hide the foot at `…791`, and at `…444` two looks said 0.8 and 1.25 m under the lawn. At `…444` the measured ground goes down that far by itself
+  and the door stands on it. At `…791` it lies only 0.4 m under the lawn, not 1.25: the 4 m to the pavement are too short for a drive no steeper than 16°.
+- `w1106018893`'s two walls (June 2011) are as seen, but its cellar garage is left out: two brown leaves some 2.3 m wide in the wall to the lane, 8.9 m from the street corner,
+  its top 1 m over the lawn, its foot hidden by the garden wall. Its drive goes to the lane beside the house, which the garden's words can't say yet. The white boarded annex behind is left out too.
+- Side walls were seen at a slant, so places along them are shares of the wall's length. Not seen: the lower 5 m of `w1408923444`'s gable, behind a bush. Left out there: the terrace
+  beside the gable with a pale blue railing and a second brown garage door under it.
 - `lm3797_4129` is `w1409178696`'s open white carport, on the map since Lantmäteriet's buildings came; the other garages that came then (`lm…`) have not been looked at and keep the generator's colours.
 - `w1409178300`'s recess has brick pillars and red brick round its openings: here all is yellow.
 - `w1106018896`'s black screen by the drive and `w1409178300`'s bare iron posts are left out.

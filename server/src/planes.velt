@@ -1,34 +1,38 @@
 // Aircraft over Älmhult, published to clients as JSON on GET /planes (see
 // packages/protocol/src/planes.ts).
 //
-// Source: adsb.lol (https://api.adsb.lol), a free community ADS-B feed with no key. The server
-// asks for everything within RADIUS_NM of the station once per REFRESH_MS, for all players
-// together, and only while someone has asked for /planes in the last IDLE_MS: with nobody
-// playing it makes no requests at all. On failures it backs off (REFRESH_MS doubling up to
-// MAX_BACKOFF_MS) and keeps serving the last list for a while.
+// Source: a free community ADS-B feed, no key (packages/protocol/src/planeFeeds.ts lists those there are, what each
+// allows and which are on). The server asks for everything within RADIUS_NM of the station for all players together, and
+// only while someone has asked for /planes in the last IDLE_MS: with nobody playing it makes no requests at all. How
+// long it waits between two is planeWait's: a day's share lasts the day. A feed that refuses us is left alone for as
+// long as it says; one that fails is asked again after a while (backoff); then the next one that is on is asked. The
+// last list is kept for STALE_MS, in which the pages move the planes on by themselves.
 //
 // Routes (where a flight comes from and goes to) come from adsbdb (https://www.adsbdb.com, free,
 // no key), one lookup per callsign, cached for ROUTE_TTL_MS (unknown ones too), at most
 // ROUTES_PER_REFRESH new lookups per refresh.
 import { askFeed, feedSaid } from "./feeds";
+import { quotaNow, spend } from "./quota";
 import { delay } from "velt/time";
 import { Plane, PlaneSky, PlaneRoute } from "./protocol";
+import { PLANE_FEEDS, PlaneFeed, planeCallsLeft, planeWait, refusedFor } from "../../packages/protocol/src/planeFeeds";
 
 const LAT = 56.5509;
 const LON = 14.1369;
 const RADIUS_NM = 40;                       // ~74 km: planes low on the horizon included
-const URL_POINT = `https://api.adsb.lol/v2/point/${LAT}/${LON}/${RADIUS_NM}`;
-const REFRESH_MS: number = 15000;
+const PAGE_ASKS_MS: number = 10000;         // a page asks us this often (apps/client/src/planes/sky.ts)
+const RETRY_MS: number = 60000;
 const IDLE_MS: number = 60000;
 const MAX_BACKOFF_MS: number = 600000;
-const STALE_MS: number = 120000;            // drop a list this old (clients would only guess)
+const REFUSED_MS: number = 3600000;         // a refusal that doesn't say how long
+const STALE_MS: number = 300000;            // drop a list this old (clients would only guess)
 const ROUTE_URL = "https://api.adsbdb.com/v0/callsign/";
 const ROUTE_TTL_MS: number = 12 * 3600000;
-const ROUTES_PER_REFRESH = 2;
+const ROUTES_PER_REFRESH = 6;
 const FT = 0.3048;
 const KT = 0.514444;
 
-// ---- adsb.lol response (readsb's aircraft.json fields; only the ones we use) ----
+// ---- a feed's response (readsb's aircraft.json fields; only the ones we use) ----
 export type AdsbAc = {
   hex?: string;               // (every field may be missing: one odd aircraft must not cost the others)
   flight?: string;
@@ -118,13 +122,20 @@ async function addRoutes(planes: Plane[], now: number) {
   }
 }
 
-let sky: PlaneSky = { source: "none", now: 0, updated: 0, note: "starting", planes: [] };
+let sky: PlaneSky = { source: "none", now: 0, updated: 0, since: 0, note: "starting", planes: [] };
 let lastAsked: number = 0;
+/** how often the pages have asked since the last report, for how many they are */
+let asks: number = 0;
+let asksFrom: number = 0;
 
-/** The sky as sent to a client, stamped with the server clock. Counts as a player asking. */
-export function currentSky(): PlaneSky {
+/** The sky as sent to a client, stamped with the server clock. Counts as a player asking, but with `only` (the
+ *  release's check, every quarter of an hour: it would spend a fifth of the day's share). */
+export function currentSky(only: bool): PlaneSky {
   const now = Date.now();
-  lastAsked = now;
+  if (!only) {
+    lastAsked = now;
+    asks = asks + 1;
+  }
   const s = sky.clone();
   s.now = now;
   if (now - s.updated > STALE_MS) {
@@ -133,7 +144,7 @@ export function currentSky(): PlaneSky {
   return s;
 }
 
-/** adsb.lol aircraft -> our planes: only airborne ones with a position, height and speed. */
+/** A feed's aircraft -> our planes: only airborne ones with a position, height and speed. */
 export function toPlanes(list: AdsbAc[], now: number): Plane[] {
   const out: Plane[] = [];
   for (const a of list) {
@@ -165,23 +176,15 @@ export function toPlanes(list: AdsbAc[], now: number): Plane[] {
   return out;
 }
 
-async function refresh() {
-  const res = await askFeed(URL_POINT, { headers: { "accept": "application/json", "user-agent": "elmhood-game-server" } });
-  const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`adsb.lol ${res.status}: ${text.slice(0, 120)}`);
-  }
-  const reply = JSON.parse<AdsbReply>(text);
-  const now = Date.now();
-  const planes = toPlanes(reply.ac ?? [], now);
-  await addRoutes(planes, now);
-  sky = { source: "live", now, updated: now, note: "adsb.lol + adsbdb", planes };
+/** What to ask a feed. */
+export function urlOf(f: PlaneFeed): string {
+  return f.url.replace("{lat}", `${LAT}`).replace("{lon}", `${LON}`).replace("{nm}", `${RADIUS_NM}`);
 }
 
-/** Wait after `fails` failures in a row: REFRESH_MS, doubling, at most MAX_BACKOFF_MS. */
+/** Wait after `fails` failures in a row: a minute, doubling, at most MAX_BACKOFF_MS. */
 export function backoff(fails: number): number {
-  let w = REFRESH_MS;
-  for (let i = 0; i < fails; i++) {
+  let w = RETRY_MS;
+  for (let i = 1; i < fails; i++) {
     w = w * 2;
     if (w >= MAX_BACKOFF_MS) {
       return MAX_BACKOFF_MS;
@@ -190,24 +193,140 @@ export function backoff(fails: number): number {
   return w;
 }
 
-/** Fetches the planes every REFRESH_MS while players are asking for them, forever. */
+/** A feed that is left alone until then, and how often in a row it has failed. */
+export type Held = { until: number; fails: number };
+const held: Map<string, Held> = new Map<string, Held>();
+
+/** The feed to ask now: the first with calls left today that hasn't told us to wait. */
+export function feedToAsk(now: number): PlaneFeed | null {
+  const spent = quotaNow();
+  for (const f of PLANE_FEEDS) {
+    const h = held.get(f.name);
+    if (planeCallsLeft(spent, f, now) > 0 && (h == null || h.until <= now)) {
+      return f;
+    }
+  }
+  return null;
+}
+
+/** No planes from a feed now, and why; `since` stays from when it began. */
+function without(source: string, note: string, now: number) {
+  if (sky.source == "live" || sky.since == 0) {
+    sky.since = now;
+  }
+  sky.source = source.clone();
+  sky.note = note.clone();
+}
+
+/** What a feed answered (status 0: nothing). Its planes when it did, else null and it is left alone for a while. */
+export function heard(f: PlaneFeed, status: number, text: string, retryAfter: string, reset: string, now: number): Plane[] | null {
+  if (status == 200) {
+    try {
+      const reply = JSON.parse<AdsbReply>(text);
+      const list = reply.ac;
+      if (list != null) {
+        held.delete(f.name);
+        return toPlanes(list, now);
+      }
+    } catch (e) {
+      void e;                                // (not what we know how to read: as a failure)
+    }
+  }
+  const before = held.get(f.name);
+  const fails = (before == null ? 0 : before.fails) + 1;
+  if (status == 429) {
+    const wait = refusedFor(retryAfter, reset, REFUSED_MS);
+    held.set(f.name.clone(), { until: now + wait, fails });
+    without("refused", `${f.name} says we have asked enough: again in ${Math.ceil(wait / 60000)} min`, now);
+  } else {
+    held.set(f.name.clone(), { until: now + backoff(fails), fails });
+    without("failed", `${f.name} failed (${status}), ${fails} in a row`, now);
+  }
+  console.log(`planes: ${sky.note}`);
+  return null;
+}
+
+/** Asks `f`, and takes what it says. */
+async function ask(f: PlaneFeed) {
+  spend(f.name, Date.now());
+  let status: number = 0;
+  let text = "";
+  let retryAfter = "";
+  let reset = "";
+  try {
+    const res = await askFeed(urlOf(f), { headers: { "accept": "application/json", "user-agent": "elmhood-game-server" } });
+    text = await res.text();
+    retryAfter = res.headers.get("retry-after") ?? "";
+    reset = res.headers.get("x-ratelimit-reset") ?? "";
+    status = res.status;
+  } catch (e) {
+    console.log(`planes: ${f.name}: ${e.message}`);
+  }
+  const now = Date.now();
+  const planes = heard(f, status, text, retryAfter, reset, now);
+  feedSaid("Flygplanen", planes != null, now);
+  if (planes != null) {
+    await addRoutes(planes, now);
+    sky = { source: "live", now, updated: now, since: 0, note: `${f.name} + adsbdb`, planes };
+  }
+}
+
+/** How many calls are left today, all feeds together; `open`: only of those that haven't told us to wait. */
+export function callsLeft(now: number, open: bool): number {
+  const spent = quotaNow();
+  let left: number = 0;
+  for (const f of PLANE_FEEDS) {
+    const h = held.get(f.name);
+    if (!open || h == null || h.until <= now) {
+      left = left + planeCallsLeft(spent, f, now);
+    }
+  }
+  return left;
+}
+
+/** How long to wait now, with as many looking as asked since the last report. (A feed that has refused us for the rest of the day
+ *  is no share to go by: the others' would be gone hours too soon.) */
+function nextWait(now: number): number {
+  const left = callsLeft(now, true);
+  if (left <= 0) {
+    return RETRY_MS;                       // the last one: the loop then says so
+  }
+  const players = asksFrom == 0 ? 1 : Math.round(asks * PAGE_ASKS_MS / Math.max(PAGE_ASKS_MS, now - asksFrom));
+  return planeWait(left, sky.planes.length as number, players, now);
+}
+
+let off = false;
+/** No feed is asked from now on: `/planes` says so. */
+export function planesOff() {
+  off = true;
+  sky.note = "off (--planes off)";
+}
+
+/** Fetches the planes while players are asking for them, forever. */
 export async function planeLoop() {
-  let fails = 0;
-  while (true) {
-    if (Date.now() - lastAsked > IDLE_MS) {
+  while (!off) {
+    const now = Date.now();
+    if (now - lastAsked > IDLE_MS) {
       await delay(2000);                    // nobody playing: no requests
       continue;
     }
-    try {
-      await refresh();
-      fails = 0;
-      feedSaid("Flygplanen", true, Date.now());
-    } catch (e) {
-      fails = fails + 1;
-      feedSaid("Flygplanen", false, Date.now());
-      console.log(`planes: adsb.lol failed (${fails} in a row): ${e.message}`);
-      sky.note = `adsb.lol failed: ${e.message}`;
+    const f = feedToAsk(now);
+    if (f == null) {
+      if (callsLeft(now, false) == 0 && sky.source != "spent") {
+        without("spent", "today's calls to the planes' feeds are used up", now);
+        console.log(`planes: ${sky.note}`);
+      }
+      await delay(5000);                    // every feed is spent, or has told us to wait
+      continue;
     }
-    await delay(backoff(fails));
+    await ask(f);
+    if (sky.source == "live") {
+      const wait = nextWait(Date.now());
+      asks = 0;
+      asksFrom = Date.now();
+      await delay(wait);
+    } else {
+      await delay(2000);                    // (another feed, or in a while)
+    }
   }
 }

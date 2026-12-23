@@ -240,7 +240,7 @@ describe('looks', () => {
             if (Math.abs(y - 4) < 1e-9) expect(v).toBeCloseTo(run); else if (y < 0) expect(v).toBe(0);
         }
         // one gable wall, of five corners: the house's width at the walls' tops, the knees, the ridge
-        const area = (p: number[]) => Math.abs((p[5]! - p[2]!) * (p[7]! - p[1]!) - (p[8]! - p[2]!) * (p[4]! - p[1]!)) / 2;
+        const area = (p: ArrayLike<number>) => Math.abs((p[5]! - p[2]!) * (p[7]! - p[1]!) - (p[8]! - p[2]!) * (p[4]! - p[1]!)) / 2;
         const kv = 4 * KNEE_V, kh = 4 * KNEE_H;
         expect(of(wall).every((t) => t.p[0] === -5)).toBe(true);
         expect(of(wall).reduce((a, t) => a + area(t.p), 0)).toBeCloseTo((4 + kv) * kh + kv * (4 - kh));

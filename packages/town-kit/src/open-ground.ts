@@ -33,7 +33,7 @@ const at = (i: number, j: number, salt: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 /** Smooth noise, 0..1, `size` metres from one hill of it to the next. */
-const noise = (x: number, z: number, size: number, salt: number) => {
+export const noise = (x: number, z: number, size: number, salt: number) => {
   const u = x / size, v = z / size, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b);
   const p = at(i, j, salt), q = at(i + 1, j, salt), r = at(i, j + 1, salt), w = at(i + 1, j + 1, salt);
   return p + (q - p) * s + (r - p) * t + (p - q - r + w) * s * t;

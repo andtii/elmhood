@@ -1,6 +1,6 @@
 // Where a wood's undergrowth stands (undergrowth.ts draws it): round the forest's trees, blueberry where the ground is
 // painted with it (town-kit's open-ground.ts), and here and there a young spruce, a stump or a fallen trunk. By the place alone. Pure, no three.js.
-import { berriesAt } from '../../../../../packages/town-kit/src/open-ground.ts';
+import { berriesAt, noise } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { hashXZ, rng } from './rand.ts';
 
 /** Metres from a trunk's middle: beyond where mushrooms stand. */
@@ -21,11 +21,12 @@ export function undergrowthOf(trees: Iterable<readonly [x: number, z: number]>, 
             const kind = pick < 0.12 + 0.88 * berriesAt(x, z) ? 'berries' : pick > 0.8 ? 'rough' : null;
             if (kind && inside(x, z)) out.push({ kind, x, z, yaw, s });
         }
-        // and in every third or fourth gap something that takes its room: clear of all trunks, and so of the mushrooms round them
-        const q = rng(hashXZ(tx, tz, 78)), pick = q(), kind = pick < YOUNG ? 'young' : pick < STUMP ? 'stump' : pick < LOG ? 'log' : null;
-        if (!kind) continue;
-        for (let k = 0; k < 4; k++) {
-            const a = q() * 6.28, d = FROM + 0.3 + q() * 2.6, x = tx + Math.cos(a) * d, z = tz + Math.sin(a) * d, yaw = q() * 6.28, s = kind === 'young' ? 0.055 + 0.085 * q() ** 1.4 : kind === 'stump' ? 1 + q() * 0.6 : 0.85 + q() * 0.45;
+        // and here and there something that takes its room: clear of all trunks, and so of the mushrooms round them. Young spruces stand several together, in
+        // thickets where the wood lets light down, and hardly any elsewhere
+        const q = rng(hashXZ(tx, tz, 78)), pick = q(), thick = noise(tx, tz, 21, 31) > THICKET, side = q() * 6.28, young = thick ? 1 + Math.floor(q() * 2.4) : q() < 0.05 ? 1 : 0;
+        const some = [...Array.from({ length: young }, () => 'young' as const), ...(pick < STUMP ? ['stump' as const] : pick < LOG ? ['log' as const] : [])];
+        for (const kind of some) for (let k = 0; k < 4; k++) {
+            const a = kind === 'young' ? side + (q() - 0.5) * 2.4 : q() * 6.28, d = FROM + 0.3 + q() * 2.6, x = tx + Math.cos(a) * d, z = tz + Math.sin(a) * d, yaw = q() * 6.28, s = kind === 'young' ? 0.055 + 0.085 * q() ** 1.4 : kind === 'stump' ? 1 + q() * 0.6 : 0.85 + q() * 0.45;
             const free = kind === 'log' ? logAlong({ x, z, yaw, s }).every(([lx, lz]) => inside(lx, lz) && near(lx, lz) > 1) : inside(x, z) && near(x, z) > FROM;
             if (free) { out.push({ kind, x, z, yaw, s }); break; }
         }
@@ -33,8 +34,8 @@ export function undergrowthOf(trees: Iterable<readonly [x: number, z: number]>, 
     return out;
 }
 
-/** Of every tree, the share with a young spruce by it, and (each from the one before on) a stump and a fallen trunk. */
-const YOUNG = 0.42, STUMP = 0.52, LOG = 0.56;
+/** Where the noise is over this there is a thicket: about a tenth of a wood. Of every tree, the share with a stump by it, and (from there on) a fallen trunk. */
+const THICKET = 0.75, STUMP = 0.1, LOG = 0.14;
 /** A fallen trunk is so long, and so thick at its middle (m, times its `s`). */
 export const LOG_LONG = 4.6, LOG_R = 0.175;
 /** Five places along a fallen trunk, end to end. */

@@ -1,6 +1,7 @@
 // Hälsningstavlan (packages/protocol/src/greeting.ts): where the billboard, the rockets and the
 // planes are and when (pure, tested in plan.test.ts); the drawing is Halsning.tsx. Everything
 // follows the shared clock, so everyone sees the same planes and rockets at the same moment.
+import { DAYS, dayMonth } from '../dates/months.ts';
 
 /** The billboard: where it stands (world, the middle between its legs; the east end of Stortorget),
  *  which way its face looks (three.js rotation.y: -π/2 faces -x, west over the square), its size and
@@ -56,11 +57,8 @@ export function cover(w: number, h: number, fw: number, fh: number): { sx: numbe
     return { sx: (w - sw) / 2, sy: Math.max(0, (h - sh) * 0.35), sw, sh };
 }
 
-const WEEKDAYS = ['måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
-const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
-/** "onsdag 23 december 2026" for 2026-12-23 (day 0, 1970-01-01, was a Thursday). */
 export function nice(day: string): string {
     const [y, m, d] = day.split('-').map(Number) as [number, number, number];
     const n = Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
-    return `${WEEKDAYS[(n + 3) % 7]} ${d} ${MONTHS[m - 1]} ${y}`;
+    return `${DAYS[(n + 4) % 7]} ${dayMonth(m, d)} ${y}`;
 }

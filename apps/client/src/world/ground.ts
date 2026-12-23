@@ -5,6 +5,7 @@
 import { type CanvasTexture, LinearMipmapLinearFilter } from 'three';
 import { canvasPicture, GROUND, OPEN_STEP, type GenTile, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
+import { paintYard, yardLook, yardWay } from './ground/yardPaint.ts';
 import { DRIVE, WEAR } from './ground/roads.ts';
 import { footShade, type Stands } from './ground/standsOn.ts';
 import type { OpenPictures } from './tileWork.ts';
@@ -97,8 +98,15 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPic
     const over: typeof areas = [];
     for (const it of areas) if (BARE.has(it.a.kind) || over.some((o) => meet(o.box, it.box))) over.push(it); else fill(it);
     for (const v of verges) v.draw();
+    const way = yardWay(t.buildings), docks = (t.yardBays ?? []).filter((b) => b.id.startsWith('dock:')).flatMap((b) => b.at);
     for (const it of over) {
         fill(it);
+        if (it.a.kind === 'industrial' || it.a.kind === 'commercial') {
+            g.save();
+            g.clip('evenodd');
+            paintYard(g, yardLook(it.a, way), px, k, docks);
+            g.restore();
+        }
         const by = BARE.has(it.a.kind) ? [] : verges.filter((v) => meet(v.box, it.box));
         if (!by.length) continue;
         g.save();

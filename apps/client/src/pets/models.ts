@@ -72,7 +72,7 @@ export function petTint(kind: Pet, hair: string): Color {
 }
 
 /** What an animal does now (follow.ts has all of it). */
-export type Doing = { v: number; gait: number; sit: number; glad: number; no: boolean; look: number; /** how far its nose is down to the ground (0..1; none: up) */ low?: number; /** its left fore paw lifted to its mouth (0..1) */ paw?: number };
+export type Doing = { v: number; gait: number; sit: number; glad: number; no: boolean; look: number; /** how far its nose is down to the ground (0..1; none: up) */ low?: number; /** its left fore paw lifted to its mouth (0..1) */ paw?: number; /** its tail going for joy, more than it does (0..1) */ wags?: number };
 export type Parts = { body: Matrix4; head: Matrix4; tail: Matrix4; legs: [Matrix4, Matrix4, Matrix4, Matrix4] };
 export const newParts = (): Parts => ({ body: new Matrix4(), head: new Matrix4(), tail: new Matrix4(), legs: [new Matrix4(), new Matrix4(), new Matrix4(), new Matrix4()] });
 
@@ -101,7 +101,7 @@ export function posePet(m: PetModel, d: Doing, base: Matrix4, t: number, out: Pa
     part.compose(at.set(m.neck[0], m.neck[1] - 0.07 * low, m.neck[2] - 0.03 * low), q.setFromEuler(e), one);
     out.head.multiplyMatrices(out.body, part);
     if (m.tail) {
-        e.set(0, 0, Math.sin(t * m.wag) * m.wide * (d.glad >= 0 && !d.no ? 1.5 : 1));
+        e.set(0, 0, Math.sin(t * m.wag) * m.wide * (d.glad >= 0 && !d.no ? 1.5 : 1 + 0.8 * (d.wags ?? 0)));
         part.compose(at.set(...(m.root as [number, number, number])), q.setFromEuler(e), one);
         out.tail.multiplyMatrices(out.body, part);
     }
