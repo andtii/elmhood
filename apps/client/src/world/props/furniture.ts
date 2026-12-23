@@ -2,7 +2,7 @@
 // traffic lights, and the road signs (signs.ts). One InstancedMesh per model; models face +z (the prop's `a` yaw).
 import type { Tops } from '../ground/tops.ts';
 import { Color, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
-import type { GenTile } from '@elmhood/town-kit';
+import { SHELTER_LAMP, type GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { onlySeen } from '../few.ts';
 import { stillPatches, under, type Patch } from '../stillPatches.ts';
@@ -11,7 +11,9 @@ import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
 import { CLOCK } from '../platformThings.ts';
 import { buildSigns, type Sign } from './signs.ts';
-import { THING_SOLID, glass, thingModels, type Thing } from './streetThings.ts';
+import { shelterMaterial } from './shelterFrame.ts';
+import { shelterGlass } from './shelterGlass.ts';
+import { THING_SOLID, thingModels, type Thing } from './streetThings.ts';
 import type { Stand } from '../../bikes/stands.ts';
 import { lampModel, postOf } from './lampArm.ts';
 import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lamps.ts';
@@ -114,7 +116,8 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     type I = { x: number; y: number; z: number; a: number };
     const per = new Map<string, I[]>();
     const add = (k: string, i: I) => { if (!per.has(k)) per.set(k, []); per.get(k)!.push(i); };
-    const lamps: Lamp[] = [], feet: Patch[] = [];
+    /** `within`: those under a shelter's roof, which have no glow round them */
+    const lamps: Lamp[] = [], within: Lamp[] = [], feet: Patch[] = [];
     const foot = (k: string, x: number, y: number, z: number, a: number) => { const p = under(k, x, y, z, a); if (p) feet.push(p); };
     const cv: number[] = [], ci: number[] = [];
     const box = (x: number, y: number, z: number, a: number, hx: number, hz: number, h: number) => {
@@ -156,7 +159,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         const on = tops?.things[i], y = own ?? (on === undefined || Number.isNaN(on) ? sampleGrid(g, x, z) : on);
         add(k, { x, y, z, a });
         foot(k, x, y, z, a);
-        if (k === 'shelter') add('shelterPanes', { x, y, z, a });
+        if (k === 'shelter') { add('shelterPanes', { x, y, z, a }); within.push({ x, y: y + SHELTER_LAMP[0], z, r: 3.2, k: 0.7 }); }
         const cs = Math.cos(a), sn = Math.sin(a);
         for (const [bx, bz, hx, hz, h] of THING_SOLID[k]) box(x + bx * cs + bz * sn, y, z - bx * sn + bz * cs, a, hx, hz, h);
     }
@@ -169,7 +172,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     const meshes: InstancedMesh[] = [], stops: (() => void)[] = [];
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pv = new Vector3(), ONE = new Vector3(1, 1, 1);
     for (const [k, list] of per) {
-        const im = new InstancedMesh(M[k], k.startsWith(GLASS) ? glassMat : k === 'shelterPanes' ? glass : mat, list.length);
+        const im = new InstancedMesh(M[k], k.startsWith(GLASS) ? glassMat : k === 'shelterPanes' ? shelterGlass : k === 'shelter' ? shelterMaterial : mat, list.length);
         list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), ONE)));
         im.castShadow = im.receiveShadow = !k.startsWith(GLASS) && k !== 'shelterPanes';
         im.computeBoundingSphere();
@@ -186,8 +189,8 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     lod.addLevel(near, 0);
     lod.addLevel(new Group(), PROPS_LOD_DISTANCE);
     let halos: Points | null = null;
+    if (lamps.length || within.length) addLamps(`tile ${t.id}`, [...lamps, ...within]);
     if (lamps.length) {
-        addLamps(`tile ${t.id}`, lamps);
         // not in a level of the LOD: a lamp's glow is seen from far off
         halos = lampHalos(lamps);
         halos.position.set(-cx, 0, -cz);
