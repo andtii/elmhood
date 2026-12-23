@@ -4,7 +4,7 @@
 // else (sky, sounds, people, shops) just reads its fields.
 //
 // Dev, in any build: ?time=16.5 (Swedish local hour, stands still), ?date=2026-06-21,
-// ?weather=snow|rain|shower|fog|clear|fair|cloudy|winter|frost. `now` stays the real shared clock, so trains and
+// ?weather=snow|rain|shower|fog|clear|fair|cloudy|winter|frost|haze. `now` stays the real shared clock, so trains and
 // everything else that moves goes on as usual.
 import { WEATHER_PATH, fromSwedish, toSwedish, type WeatherReply } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';

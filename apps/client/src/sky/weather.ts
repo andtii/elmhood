@@ -199,6 +199,7 @@ export function weatherOverride(name: string | null): (Partial<Weather> & { show
         case 'snow': return { ...dry, cloudCover: 1, snowfall: 0.7, snowCover: 1, airTemperature: -3, wind: 3, fog: 0.2 };
         // after the snow: a white town under a clear sky
         case 'winter': return { ...dry, cloudCover: 0.1, snowCover: 1, airTemperature: -6, wind: 2 };
+        case 'haze': return { ...dry, cloudCover: 1, fog: 0.35, wind: 1 };
         case 'fog': return { ...dry, cloudCover: 1, fog: 0.85, wind: 1, wetness: 0.3 };
         default: return null;
     }

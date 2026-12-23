@@ -1,0 +1,11 @@
+{
+  "title": "Lyktorna lyser upp dimman",
+  "text": "I dimma om kvällen får varje gatlykta ett stort, mjukt sken omkring sig, och längre bort syns raden av lyktor som bleka ljus.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 520,
+    "z": -330,
+    "yaw": 0.6
+  },
+  "kind": "sky"
+}
