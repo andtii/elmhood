@@ -42,6 +42,18 @@ describe('an iron fence', () => {
 });
 
 describe('a wooden fence', () => {
+    it('has posts cut to a point, closed all round, no wider for it', () => {
+        const { at, g } = made({ type: 'rails' }), top = at.filter((p) => p.y > 3.01);
+        expect(new Set(top.map((p) => Math.round(p.x * 100) / 100))).toEqual(new Set([0, 2, 4, 6, 8, 10, 12]));
+        for (const p of top) expect([p.y, p.z]).toEqual([expect.closeTo(3.035), 0]);
+        const eye = new Vector3(3, 5, 1);
+        for (const x of [-0.04, 0.04]) for (const z of [-0.04, 0.04]) {
+            const ray = new Ray(eye, new Vector3(2 + x, 3, z).sub(eye).normalize()), hit = new Vector3();
+            let y = -1;
+            for (let i = 0; i < g.idx.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(g.pos, g.idx[i + k]! * 3)) as [Vector3, Vector3, Vector3]; if (ray.intersectTriangle(a, b, c, true, hit)) y = Math.max(y, hit.y); }
+            expect(y).toBeGreaterThan(2.99);
+        }
+    });
     it('is panes for the material to cut into pickets, one before the rails on each side', () => {
         const { bars, at, g } = made({});
         expect(bars).toHaveLength(4 * 8);
