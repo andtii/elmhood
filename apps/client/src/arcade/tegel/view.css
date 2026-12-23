@@ -27,5 +27,7 @@
     .tk-status:not([hidden]) { left: 2%; transform: none; gap: .55em; padding: .6em; }
     .tk-stage { letter-spacing: 0; }
     .tk-hint:not(:empty) { top: 11%; }
+    .arc-over .tk-status { top: var(--under-bar); }
+    .arc-over .tk-hint { top: calc(var(--under-bar) + 48px); }
     .tk-best { font-size: 12px; }
 }

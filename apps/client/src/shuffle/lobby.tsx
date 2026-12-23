@@ -13,7 +13,7 @@ function Art(props: { looks: CharacterLook[] }) {
                 <rect width="400" height="150" fill="#11152b" />
                 <circle cx="200" cy="68" r="52" fill="#ff9560" />
                 {[-1, 1].map(s => <g>{Array.from({ length: 10 }, (_, i) => <rect x={200 + s * (68 + i * 14)} y={24 + (i * 43 % 39)} rx="5" width="9" height="74" fill={i % 3 ? "#1b8caa" : "#ff9e59"} />)}</g>)}
-                <text x="200" y="58" text-anchor="middle" fill="#302043" font-size="15" font-weight="900">TWO GUYS</text>
+                <text class="gl-sign" x="200" y="58" text-anchor="middle" fill="#302043" font-size="15" font-weight="900">TWO GUYS</text>
                 <polygon points="20,140 380,140 300,70 100,70" fill="#353057" />
                 <polygon points="40,134 360,134 292,76 108,76" fill="#0d0d0f" />
                 <polygon points="60,130 340,130 284,80 116,80" fill="#ffc573" />
@@ -23,7 +23,7 @@ function Art(props: { looks: CharacterLook[] }) {
                 <ellipse cx="200" cy="124" rx="16" ry="5" fill="#22ece4" stroke="#ccc" stroke-width="1.5" />
                 <path d="M200 118 L 204 96" stroke="#fff" stroke-width="1" stroke-dasharray="3 4" opacity="0.8" />
             </svg>
-            <div class="gl-folk" style={{ left: '6%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+            <div class="gl-folk gl-folk-l" style={{ left: '6%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
     );
 }

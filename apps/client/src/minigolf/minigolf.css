@@ -14,16 +14,15 @@
 .mg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; box-shadow: 0 0 0 1.5px #fff; }
 .mg-table td.now { outline: 2px solid #ffd184; outline-offset: -2px; }
 .mg-table th { white-space: nowrap; text-align: left; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-.hud:has(.mg-game) > :is(.hud-tl,.hud-tr,.hall-name,.credit,.prompt,.keys) { display:none; }
 .mg-game { position:fixed; inset:0; z-index:12; color:#fff6dd; font:600 14px Nunito,system-ui,sans-serif; text-shadow:none; pointer-events:auto; touch-action:none; user-select:none; background:radial-gradient(ellipse at center,transparent 52%,#041f2c99); }
 .mg-drag { position:absolute; inset:0; cursor:ew-resize; }
 .mg-bar,.mg-tip,.mg-meter,.mg-score,.mg-note { position:absolute; left:50%; transform:translateX(-50%); background:linear-gradient(#1b484e,#0c3036); box-shadow:0 4px 14px #02171f55,inset 0 0 0 1px #fde2a338; padding:6px 12px; border-radius:14px; white-space:nowrap; }
 .mg-bar,.mg-meter,.mg-rows { display:flex; align-items:center; gap:12px; }
-.mg-bar { top:max(10px,env(safe-area-inset-top)); max-width:96vw; box-sizing:border-box; }
+.mg-bar { top:var(--under-bar); max-width:96vw; box-sizing:border-box; }
 .mg-bar strong { overflow:hidden; text-overflow:ellipsis; font:600 18px Fredoka,sans-serif; }
 .mg-hole,.mg-score,.mg-rows b,.mg-meter b { color:#ffd184; }
 .mg-bar button,.mg-hit { font:inherit; border:0; cursor:pointer; padding:8px; border-radius:10px; background:#fff1; color:inherit; }
-.mg-tip,.mg-note { top:max(64px,calc(env(safe-area-inset-top) + 52px)); pointer-events:none; }
+.mg-tip,.mg-note { top:calc(var(--under-bar) + 50px); pointer-events:none; }
 .mg-score { left:12px; transform:none; bottom:max(14px,env(safe-area-inset-bottom)); font-size:12px; }
 .mg-meter { bottom:max(12px,env(safe-area-inset-bottom)); width:min(430px,93vw); box-sizing:border-box; flex-wrap:wrap; gap:0 10px; padding:9px 14px; font-size:13px; }
 .mg-how,.mg-meter small { width:100%; text-align:center; }
@@ -32,24 +31,21 @@
 .mg-card { max-height:94dvh; overflow:auto; border:1px solid #ffc66a; }
 .mg-card .mg-hit { display:block; margin:14px auto 5px; }
 .mg-rows { justify-content:center; padding:8px; }
-@media(max-width:980px) { .mg-score { bottom:auto; top:65px; left:6px; } }
+@media(max-width:980px) { .mg-score { bottom:auto; top:calc(var(--under-bar) + 50px); left:6px; } }
 @media(max-width:670px) {
 .mg-bar { width:98vw; gap:6px; font-size:12px; padding:5px; justify-content:space-between; }
 .mg-bar strong { display:none; }
-.mg-score { top:max(98px,calc(env(safe-area-inset-top) + 86px)); left:50%; transform:translateX(-50%); }
+.mg-score { top:calc(var(--under-bar) + 84px); left:50%; transform:translateX(-50%); }
 .mg-tip,.mg-how { font-size:12px; }
 .mg-meter { padding:6px 9px; }
 .mg-hit { padding:7px 16px; }
 }
-body:has(.mg-game) .touch,.hud:has(.mg-game) > :is(.hud-hints,.hud-perf,.crosshair,.chat-prompt,.radio-now,.mu-banner,.voice.chip:not(.talking)) { display:none; }
 @media(min-width:671px) {
-    .mg-bar { top:14px; left:14px; transform:none; padding:11px 15px; display:grid; grid-template-columns:auto auto; gap:4px 12px; }
+    .mg-bar { top:max(10px,env(safe-area-inset-top)); left:14px; transform:none; padding:11px 15px; display:grid; grid-template-columns:auto auto; gap:4px 12px; }
     .mg-bar strong { grid-row:1; grid-column:1/3; font-size:clamp(14px,1.5vw,20px); }
     .mg-hole { grid-column:1/3; }
-    .mg-bar button,.mg-tip { position:fixed; right:14px; top:14px; left:auto; transform:none; background:#103a40; }
-    .mg-bar button:first-of-type { right:88px; }
-    .mg-tip { top:58px; max-width:24vw; white-space:normal; text-align:right; }
-    .mg-score { left:14px; top:119px; bottom:auto; max-width:23vw; white-space:normal; }
+    .mg-tip { right:14px; top:var(--under-bar); left:auto; transform:none; background:#103a40; max-width:24vw; white-space:normal; text-align:right; }
+    .mg-score { left:14px; top:158px; bottom:auto; max-width:23vw; white-space:normal; }
 }
 @media(max-height:500px) {
     .mg-meter { bottom:4px; padding:4px 10px; }

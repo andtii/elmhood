@@ -1,6 +1,5 @@
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
-import { pressLeave } from '../games/Leave.tsx';
 import { KITS } from '../court/Court.tsx';
 import { bad, badTouch, closeBadResult } from './session.ts';
 import { badminton as B } from '@elmhood/sports';
@@ -17,11 +16,8 @@ const hold = (k: keyof typeof badTouch) => ({
 const who = (s: number, seat: number, two: boolean) => (s === seat ? 'Du' : two ? 'Motståndaren' : 'Datorn');
 
 export const BadHud = component(() => {
-    let was = false;
     return () => {
         const c = bad;
-        const on = c.on && !c.result;
-        if (on !== was) { was = on; document.body.classList.toggle('court-play', on); }
         if (!c.on && !c.result) return <></>;
         const r = c.result;
         if (r) {
@@ -49,7 +45,6 @@ export const BadHud = component(() => {
                     <span class="ct-clock">{c.stroke ? c.stroke + ' · ' + c.rally : 'till ' + B.POINTS}</span>
                     <b class="ct-score">{c.score[1]}</b>
                     <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{who(1, c.seat, c.two)}</span>
-                    <button class="ct-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
                 {(c.banner || mine || c.error) && <div class="ct-banner bd-call" style={{ color: '#F6EFE4' }}>{c.error || c.banner || 'Din serve'}</div>}
                 {!TOUCH && (

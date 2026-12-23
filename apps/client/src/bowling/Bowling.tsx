@@ -381,7 +381,6 @@ export const Bowling = component((ctx) => {
         const waiting = bowl.sentV === mine?.v && now - bowl.sentAt < 5000;
         if (bowl.session && !bowl.aiming && mine && !mine.over && mine.turn === play.myId && !bowl.rolling && !waiting && !held) takeBall();
         room(bowl.session ? live.built : null)?.update(now, reduced.matches);
-        document.body.classList.toggle('bw-aiming', bowl.session);
         bowl.board = mine ? BOWL_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (bowl.note && now > bowl.noteUntil) bowl.note = '';
         if (bowl.big && now > bowl.bigUntil) bowl.big = '';

@@ -8,7 +8,8 @@ import { SHUF_BOT, SHUF_HW, SHUF_R, SHUF_START, shufLines, SHUF_PUCKS, shufScore
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
-import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
+import { gameScreen } from '../games/gameScreen.ts';
+import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -37,14 +38,10 @@ function shownCard(): ShufCard | null {
 
 /** Out of the game for good (games/Leave.tsx asks first when I play a person). */
 const leaveTable = () => { shufAct.leave(); quitGame(); };
+gameScreen({ kind: 'shuffleboard', on: () => shuf.session, full: true, leave: leaveTable });
 
-/** While I am at the table: step away from it and play on later, or leave the game. */
-const Out = () => (
-    <>
-        <button onClick={() => shufAct.leave()}>Gå åt sidan</button>
-        <button class="pl-quit" onClick={() => pressLeave(leaveTable)}>Lämna</button>
-    </>
-);
+/** Step aside and play on later: the way out of the game is the bar's (games/GameBar.tsx). */
+const Aside = () => <button onClick={() => shufAct.leave()}>Gå åt sidan</button>;
 
 
 /** "Nytt parti": at the same table, against the computer as strong as last time. */
@@ -81,10 +78,10 @@ function Score(props: { c: ShufCard; level?: boolean }) {
                     {!shuf.rolling && !result && <small>{'●'.repeat(Math.max(0, left(side)))}</small>}
                 </div>
             ))}
-            {c.seats.some((s) => s.id === play.myId) && (result || !shuf.session) && (
+            {c.seats.some((s) => s.id === play.myId) && c.over && (result || !shuf.session) && (
                 <div class="pl-end">
-                    {c.over && <button class="pl-again" onClick={() => again(c)}>Nytt parti</button>}
-                    <button onClick={() => (c.over ? leaveTable() : pressLeave(leaveTable))}>Lämna</button>
+                    <button class="pl-again" onClick={() => again(c)}>Nytt parti</button>
+                    <button onClick={leaveTable}>Klar</button>
                 </div>
             )}
             <div class="pl-line">
@@ -158,12 +155,12 @@ const Aim = component<{ card: ShufCard; level: boolean }>((ctx) => {
     };
     const barUp = (e: PointerEvent) => { if (bar && e.pointerId === bar.id) { e.stopPropagation(); bar = null; shufAct.shoot(); } };
     return () => (
-        <div class="pl-aim sh-play" data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+        <div class="pl-aim sh-play" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             <Score c={ctx.props.card} />
             <Lip card={ctx.props.card} />
             {ctx.props.level && <Level c={ctx.props.card} />}
             <div class="pl-tools" onPointerDown={stop}>
-                <Out />
+                <Aside />
             </div>
             <div class="pl-hint">
                 {shuf.pulling ? 'Släpp för att skjuta · dra tillbaka upp eller ut åt sidan för att ångra'
@@ -193,15 +190,15 @@ export const ShuffleHud = component((ctx) => {
             <>
                 {c && !shuf.session && <Score c={c} level={strength} />}
                 {shuf.session && !shuf.aiming && (
-                    <div class="pl-watch sh-play" onPointerDown={stop}>
+                    <div class="pl-watch sh-play" data-game onPointerDown={stop}>
                         {c && <Score c={c} />}
-                        {!c?.over && <div class="pl-tools"><Out /></div>}
+                        {!c?.over && <div class="pl-tools"><Aside /></div>}
 
                     </div>
                 )}
                 {shuf.prompt === 'aim' && !shuf.session && <PromptButton cls="pl-prompt" text="Till bordet" k="X" press={() => { shufPress.pressed = true; }} />}
                 {shuf.aiming && c && <Aim card={c} level={strength} />}
-                {shuf.session && shuf.note && !c?.over && <div class="pl-note sh-note">{shuf.note}</div>}
+                {shuf.session && shuf.note && !c?.over && <div class="pl-note sh-note" data-game>{shuf.note}</div>}
                 {shuf.note && !shuf.session && <div class="pl-note">{shuf.note}</div>}
             </>
         );

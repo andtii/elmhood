@@ -10,7 +10,8 @@ import { BOWL_HW, BOWL_X_MOST, bowlSpeed, bowlTotal, bowlAt, pinX, BOWL_BOT, BOW
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
-import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
+import { gameScreen } from '../games/gameScreen.ts';
+import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -36,13 +37,10 @@ function shownCard(): BowlCard | null {
 }
 
 const leaveLane = () => { bowlAct.leave(); quitGame(); };
+gameScreen({ kind: 'bowling', on: () => bowl.session, full: true, leave: leaveLane });
 
-const Out = () => (
-    <>
-        <button onClick={() => bowlAct.leave()}>Lägg ner</button>
-        <button class="pl-quit" onClick={() => pressLeave(leaveLane)}>Lämna</button>
-    </>
-);
+/** Step aside and play on later: the way out of the game is the bar's (games/GameBar.tsx). */
+const Aside = () => <button onClick={() => bowlAct.leave()}>Lägg ner</button>;
 
 const msg = (action: 'level' | 'teams', level: number) => sendBowl({ type: 'bowling', action, x: 0, dx: 0, dy: 1, power: 0, spin: 0, weight: 12, bumpers: 0, level });
 
@@ -102,10 +100,10 @@ function Score(props: { c: BowlCard; level?: boolean }) {
             {c.over && !bowl.hiding && <strong>OAKVALLEY · Serien är klar</strong>}
             {c.over && !bowl.hiding && c.seats.map(s => <div>{nameOf(s)} · {cleanFrames(s.rolls)} av 10 rutor med strike eller spärr</div>)}
             <Sheet c={c} />
-            {mineIn && !bowl.session && (
+            {mineIn && c.over && !bowl.session && (
                 <div class="pl-end">
-                    {c.over && <button class="pl-again" onClick={() => again(c)}>Ny serie</button>}
-                    <button onClick={() => (c.over ? quitGame() : pressLeave(leaveLane))}>Lämna</button>
+                    <button class="pl-again" onClick={() => again(c)}>Ny serie</button>
+                    <button onClick={quitGame}>Klar</button>
                 </div>
             )}
             <div class="pl-line">
@@ -142,7 +140,7 @@ function Level(props: { c: BowlCard }) {
 /** The rack: the balls by weight, each its colour; and the bumpers. */
 function Picker() {
     return (
-        <div class="bw-pick" onPointerDown={stop}>
+        <div class="bw-pick" data-game onPointerDown={stop}>
             <h3>Välj ett klot</h3>
             <p>Lätta klot är lätta att rulla. Tunga klot fäller käglorna bättre.</p>
             <div class="bw-balls">
@@ -218,11 +216,11 @@ const Aim = component(() => {
     };
     const barUp = (e: PointerEvent) => { if (bar && e.pointerId === bar.id) { e.stopPropagation(); bar = null; bowlAct.roll(); } };
     return () => (
-        <div class="pl-aim bw-aim" data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+        <div class="pl-aim bw-aim" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             {myBowlCard() && <Guide c={myBowlCard()!} />}
             <div class="pl-tools" onPointerDown={stop}>
                 <button onClick={() => { bowl.picking = true; }}>{bowl.weight} lb · Byt</button>
-                <Out />
+                <Aside />
             </div>
             <div class="pl-hint">
                 {bowl.pulling ? 'Släpp för att rulla · dra ut åt sidan för att ångra'
@@ -255,18 +253,18 @@ export const BowlingHud = component((ctx) => {
             <>
                 {c && !bowl.session && <Score c={c} level={first} />}
                 {bowl.session && !bowl.aiming && (
-                    <div class="pl-watch bw-watch" onPointerDown={stop}>
+                    <div class="pl-watch bw-watch" data-game onPointerDown={stop}>
                         {c && <Score c={c} />}
-                        <div class="pl-tools"><Out /></div>
+                        <div class="pl-tools"><Aside /></div>
                         {bowl.note && <div class="pl-note bw-note">{bowl.note}</div>}
                     </div>
                 )}
                 {bowl.prompt === 'roll' && !bowl.session && <PromptButton cls="pl-prompt" text="🎳 Ta klotet" k="X" press={() => { bowlPress.pressed = true; }} />}
                 {bowl.prompt === 'rack' && !bowl.picking && <PromptButton cls="pl-prompt" text={bowl.weight ? `🎳 Byt klot (${bowl.weight} lb)` : '🎳 Välj klot'} k="X" press={() => { bowlPress.pressed = true; }} />}
                 {bowl.aiming && <Aim />}
-                {bowl.aiming && first && c && <div class="bw-mode"><Level c={c} /></div>}
+                {bowl.aiming && first && c && <div class="bw-mode" data-game><Level c={c} /></div>}
                 {bowl.picking && <Picker />}
-                {bowl.big && <div class="bw-big" key={bowl.bigUntil}><span>{bowl.big}</span></div>}
+                {bowl.big && <div class="bw-big" data-game key={bowl.bigUntil}><span>{bowl.big}</span></div>}
                 {bowl.note && !bowl.session && <div class="pl-note">{bowl.note}</div>}
             </>
         );

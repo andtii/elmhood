@@ -22,6 +22,7 @@
 .arc-over[data-game-type=rullboll] .arc-how { background:#091b2ada; padding:4px 14px; border-radius:20px; font-size:clamp(11px,1.5vh,16px); max-width:none }
 @media (max-aspect-ratio:1/1) {
     .rb-balls { top:4%; left:50%; transform:translateX(-50%); grid-template-columns:repeat(3,1.55em); font-size:.82em }
+    .arc-over .rb-balls { top:var(--under-bar) }
     .rb-panel { bottom:7% }
 }
 @media (max-height:520px) {

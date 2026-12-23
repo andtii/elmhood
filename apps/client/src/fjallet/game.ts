@@ -2,7 +2,9 @@
 // layer of its own over the town. The menu (snowboard or skis, the colours, the keys), the countdown,
 // the run with its HUD, pause, and the result with this device's records. Keys go to the game while
 // it is open (as the arcade's do); the town stands still behind it and isn't drawn.
+import { signal } from 'sigx';
 import { TOUCH } from '../device.ts';
+import { gameScreen } from '../games/gameScreen.ts';
 import { takeMusic } from '../radio/ownMusic.ts';
 import { typingIn } from '../hud/typing.ts';
 import { loadJson, saveJson } from '../storage.ts';
@@ -12,6 +14,11 @@ import { NO_INPUT, newRider, restart, speedOf, step, type Event, type Gear, type
 import { FjallScene, LOOKS } from './scene.ts';
 import { fjallProbe } from './state.ts';
 import './fjallet.css';
+
+/** The hill on the page now: the bar over it has the way out and the sound (games/GameBar.tsx). */
+const here = signal({ on: false });
+let out = () => {};
+gameScreen({ on: () => here.on, full: true, leave: () => out() });
 
 type Mode = 'menu' | 'count' | 'ride' | 'pause' | 'done';
 type Best = { time: number; score: number };
@@ -72,7 +79,6 @@ export function openFjallet(onClose: () => void): { close(): void } {
         if (typingIn(e.target)) return;
         if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) escape(); return; }
         if (e.code === 'KeyR' && !e.repeat && (mode === 'ride' || mode === 'pause' || mode === 'done')) { go(); return; }
-        if (e.code === 'KeyM' && !e.repeat) { sound.setVolume(sound.volume > 0 ? 0 : 0.8); return; }
         if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && (mode === 'menu' || mode === 'done')) { e.preventDefault(); go(); return; }
         const k = KEYS[e.code];
         if (k) { held[k] = true; e.preventDefault(); }
@@ -148,13 +154,11 @@ export function openFjallet(onClose: () => void): { close(): void } {
             <button class="fj-go">ÅK! <kbd>${TOUCH ? '' : 'Enter'}</kbd></button>
             <div class="fj-keys">${TOUCH
                 ? 'Spaken: styr, i luften spinn och flippa · HOPPA: håll och släpp · BOOST: fart · GRAB: håll i luften'
-                : 'A/D styr och spinner · W tuckar, i luften frontflip · S bromsar, i luften backflip · Space håll och släpp: hopp · Shift boost · J K L I grabs · R börja om · Esc paus · M ljud'}</div>
-            <div class="fj-tips">Landa med brädan rakt fram eller baklänges. Trick fyller boostmätaren, och full mätare ger TURBO. Flyg genom ringarna för extra fart.</div>
-            <button class="fj-leave">Tillbaka till Paradisbacken</button>`;
+                : 'A/D styr och spinner · W tuckar, i luften frontflip · S bromsar, i luften backflip · Space håll och släpp: hopp · Shift boost · J K L I grabs · R börja om · Esc paus'}</div>
+            <div class="fj-tips">Landa med brädan rakt fram eller baklänges. Trick fyller boostmätaren, och full mätare ger TURBO. Flyg genom ringarna för extra fart.</div>`;
         overlay.querySelectorAll<HTMLElement>('[data-gear]').forEach((c) => c.addEventListener('click', () => { gear = c.dataset.gear as Gear; savePick(); scene.setRider(gear, LOOKS[look]!); r = newRider(gear); scene.snap(r); menu(); }));
         overlay.querySelectorAll<HTMLElement>('[data-look]').forEach((c) => c.addEventListener('click', () => { look = Number(c.dataset.look); savePick(); scene.setRider(gear, LOOKS[look]!); menu(); }));
         q('.fj-go').addEventListener('click', go);
-        q('.fj-leave').addEventListener('click', close);
         sound.start();
     };
     const savePick = () => saveJson(PICK_KEY, { gear, look });
@@ -174,12 +178,11 @@ export function openFjallet(onClose: () => void): { close(): void } {
         mode = 'pause'; sound.muffle(true); sound.hush();
         overlay.className = 'fj-over fj-pause';
         overlay.innerHTML = `<h2>Paus</h2><button class="fj-resume">Fortsätt</button><button class="fj-again">Börja om</button>
-            <label class="fj-vol">Ljud <input type="range" min="0" max="1" step="0.05" value="${sound.volume}"></label>
-            <button class="fj-menu-btn">Byt utrustning</button><button class="fj-leave">Lämna fjället</button>`;
+            <label class="fj-vol">Hur högt <input type="range" min="0.1" max="1" step="0.05" value="${sound.volume}"></label>
+            <button class="fj-menu-btn">Byt utrustning</button>`;
         q('.fj-resume').addEventListener('click', resume);
         q('.fj-again').addEventListener('click', go);
         q('.fj-menu-btn').addEventListener('click', menu);
-        q('.fj-leave').addEventListener('click', close);
         (q('.fj-vol input') as HTMLInputElement).addEventListener('input', (e) => sound.setVolume(Number((e.target as HTMLInputElement).value)));
     };
     const resume = () => { mode = r.started ? 'ride' : 'count'; if (!r.started) count = Math.max(count, 1.2); overlay.className = 'fj-over'; overlay.innerHTML = ''; sound.muffle(false); };
@@ -195,10 +198,9 @@ export function openFjallet(onClose: () => void): { close(): void } {
             <div class="fj-res"><div><span>Tid</span><b>${fmtTime(time)}</b>${recT ? '<em>Nytt rekord!</em>' : `<small>Rekord ${fmtTime(old!.time)}</small>`}</div>
             <div><span>Poäng</span><b>${fmtPts(score)}</b>${recS ? '<em>Nytt rekord!</em>' : `<small>Rekord ${fmtPts(old!.score)}</small>`}</div>
             <div><span>Bästa trick</span><b class="fj-best">${r.bestName || '–'}</b><small>${r.best ? fmtPts(r.best) + ' p' : ''}</small></div></div>
-            <button class="fj-go">Åk igen <kbd>${TOUCH ? '' : 'Enter'}</kbd></button><button class="fj-menu-btn">Byt utrustning</button><button class="fj-leave">Tillbaka till Paradisbacken</button>`;
+            <button class="fj-go">Åk igen <kbd>${TOUCH ? '' : 'Enter'}</kbd></button><button class="fj-menu-btn">Byt utrustning</button>`;
         q('.fj-go').addEventListener('click', go);
         q('.fj-menu-btn').addEventListener('click', menu);
-        q('.fj-leave').addEventListener('click', close);
     };
 
     // ---------- what happens on the run ----------
@@ -284,6 +286,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
     function close() {
         if (closed) return;
         closed = true;
+        here.on = false;
         cancelAnimationFrame(raf);
         removeEventListener('keydown', down, true);
         removeEventListener('keyup', up, true);
@@ -296,5 +299,6 @@ export function openFjallet(onClose: () => void): { close(): void } {
         fjallProbe.state = () => null; fjallProbe.start = null; fjallProbe.scene = null;
         onClose();
     }
+    out = close; here.on = true;
     return { close };
 }

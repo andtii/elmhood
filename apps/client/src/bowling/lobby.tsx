@@ -19,8 +19,10 @@ function Art(props: { looks: CharacterLook[] }) {
                     const x=i*7;
                     return <path fill={i%2 ? '#0e4654' : '#072530'} d={`M${x-12} 70 L${x} ${30+13*Math.sin(i*17)+22*Math.sin(x*.008)} L${x+12} 70Z`} />;
                 })}
-                <rect x="150" y="14" width="100" height="22" rx="3" fill="#092c38" stroke="#ffb56b" stroke-width="1.5" />
-                <text x="200" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="#ffb56b">OAKVALLEY</text>
+                <g class="gl-sign">
+                    <rect x="150" y="14" width="100" height="22" rx="3" fill="#092c38" stroke="#ffb56b" stroke-width="1.5" />
+                    <text x="200" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="#ffb56b">OAKVALLEY</text>
+                </g>
                 <polygon points="60,150 340,150 232,56 168,56" fill="#dc9658" />
                 <polygon points="40,150 60,150 168,56 162,56" fill="#141416" />
                 <polygon points="340,150 360,150 238,56 232,56" fill="#141416" />
@@ -30,7 +32,7 @@ function Art(props: { looks: CharacterLook[] }) {
                 <circle cx="210" cy="117" r="3.5" fill="#ffffff55" />
                 <path d="M215 108 Q 222 88 204 72" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" fill="none" opacity="0.85" />
             </svg>
-            <div class="gl-folk" style={{ left: '6%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
+            <div class="gl-folk gl-folk-l" style={{ left: '6%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
     );
 }

@@ -383,7 +383,6 @@ export const Boule = component((ctx) => {
             view?.draw(now, card.jackNext);
         }
         if (boulePress.pressed) { boulePress.pressed = false; if (mine && boule.away) bouleAct.away(false); }
-        document.body.classList.toggle('bl-play', boule.on || !!view);
         boule.board = mine ? BOULE_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (boule.note && now > boule.noteUntil) boule.note = '';
     });
@@ -396,7 +395,6 @@ export const Boule = component((ctx) => {
         for (const [id, x] of built) drop(id, x);
         mat.dispose();
         live.built = null;
-        document.body.classList.remove('bl-play');
     });
 
     return () => (

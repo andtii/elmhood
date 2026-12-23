@@ -1,0 +1,12 @@
+{
+  "title": "Samma knappar i alla spel",
+  "text": "Lämna, mikrofon, ljud och meny sitter alltid uppe till höger, i vartenda spel och i arkaden. Tangent 0 stänger av och sätter på allt ljud utom röster.",
+  "date": "2026-12-23",
+  "wish": 1267,
+  "at": {
+    "x": 537,
+    "z": 690,
+    "yaw": 0
+  },
+  "kind": "play"
+}

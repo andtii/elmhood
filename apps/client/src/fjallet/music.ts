@@ -1,6 +1,7 @@
 // Paradisfjället's sound: the music (score.ts) played by synthesizers and drums made in Web Audio, and
 // the run's sounds: the wind by speed, the edge's hiss, landings, the rail's scrape, rings, tricks, a
 // fall, the turbo, the countdown and the crowd at the finish. All of it made here, no recordings.
+import { ambienceBus } from '../ambience/bus.ts';
 import { load, save } from '../storage.ts';
 import { STEP, hz, notesAt, type Note } from './score.ts';
 
@@ -27,6 +28,8 @@ export class Sound {
     private sfx: GainNode;
     private noise: AudioBuffer;
     private verb: ConvolverNode;
+    private readonly out: AudioNode;
+    private readonly loops: AudioBufferSourceNode[] = [];
     private timer = 0;
     private next = 0;
     private bar = 0;
@@ -39,14 +42,15 @@ export class Sound {
     volume: number;
 
     constructor() {
-        this.ctx = new AudioContext();
+        this.ctx = ambienceBus().ac;
         const c = this.ctx;
         this.volume = Number(load(VOL_KEY) ?? 0.8);
         if (!Number.isFinite(this.volume)) this.volume = 0.8;
+        this.volume = Math.max(0.1, this.volume);   // silent is the bar's sound switch, not this
         this.master = c.createGain(); this.master.gain.value = this.volume;
-        const comp = c.createDynamicsCompressor();
+        const comp = this.out = c.createDynamicsCompressor();
         comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
-        this.master.connect(comp).connect(c.destination);
+        this.master.connect(comp).connect(ambienceBus().direct);
         this.music = c.createGain(); this.music.gain.value = 0.62;
         this.musicTone = c.createBiquadFilter(); this.musicTone.type = 'lowpass'; this.musicTone.frequency.value = 18000;
         this.music.connect(this.musicTone).connect(this.master);
@@ -85,7 +89,7 @@ export class Sound {
         const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
         const g = c.createGain(); g.gain.value = 0;
         src.connect(fl).connect(g).connect(this.sfx);
-        src.start();
+        src.start(); this.loops.push(src);
         return { g, f: fl };
     }
 
@@ -267,6 +271,7 @@ export class Sound {
 
     close() {
         clearInterval(this.timer); this.timer = 0;
-        void this.ctx.close();
+        for (const s of this.loops) s.stop();
+        this.out.disconnect();
     }
 }

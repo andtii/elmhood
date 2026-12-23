@@ -1,4 +1,4 @@
-/* The flying game's own look: thin light lines, wide letters, warm white and violet over the picture. */
+/* The flying game's own look: thin light lines, wide letters, warm white and violet over the picture. The top right corner is the bar's (games/gamebar.css). */
 .fk { position: fixed; inset: 0; z-index: 900; background: #0a1626; color: #fff8ec; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; --violet: #b98cff; --gold: #ffb43c; }
 .fk canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .fk button { font: inherit; color: inherit; cursor: pointer; }
@@ -11,7 +11,7 @@
 .fk-clock.low circle + circle { stroke: #ff6a4d; }
 .fk-clock b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 36px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .fk-clock span { position: absolute; left: 50%; top: 108px; transform: translateX(-50%); white-space: nowrap; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; }
-.fk-spores { position: absolute; right: 28px; top: max(24px, env(safe-area-inset-top)); text-align: right; font-size: 38px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.fk-spores { position: absolute; right: 28px; top: calc(var(--under-bar) + 6px); text-align: right; font-size: 38px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .fk-spores::before { content: ''; display: inline-block; width: 16px; height: 16px; margin-right: 12px; border-radius: 50%; background: radial-gradient(#fff, var(--violet) 55%, transparent 72%); box-shadow: 0 0 20px 5px var(--violet); vertical-align: 5px; }
 .fk-spores small { display: block; font-size: 14px; letter-spacing: 1px; }
 .fk-nums { position: absolute; left: 28px; top: max(24px, env(safe-area-inset-top)); font-size: 38px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.15; }
@@ -37,3 +37,4 @@
 .fk-stick { position: absolute; left: max(34px, env(safe-area-inset-left)); bottom: max(46px, env(safe-area-inset-bottom)); width: 150px; height: 150px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.5); background: rgba(10,22,44,0.3); pointer-events: auto; touch-action: none; display: grid; place-items: center; } .fk-stick i { width: 66px; height: 66px; border-radius: 50%; background: rgba(255,255,255,0.55); }
 .fk-btns { position: absolute; right: max(96px, env(safe-area-inset-right)); bottom: max(46px, env(safe-area-inset-bottom)); display: flex; gap: 16px; align-items: flex-end; } .fk-btns button { width: 88px; height: 88px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.6); background: rgba(10,22,44,0.42); pointer-events: auto; touch-action: none; } .fk-btns .big { width: 112px; height: 112px; background: rgba(255,180,60,0.75); color: #2a1600; font-weight: 700; }
 @media (max-width: 760px) { .fk-keys { display: none; } .fk-nums, .fk-spores { font-size: 28px; } .fk-clock { width: 78px; height: 78px; } .fk-clock b { font-size: 26px; } .fk-clock span { top: 82px; font-size: 12px; } .fk-btns { right: 14px; bottom: 84px; gap: 8px; } .fk-btns button { width: 66px; height: 66px; font-size: 13px; } .fk-btns .big { width: 84px; height: 84px; } .fk-stick { left: 14px; width: 126px; height: 126px; } }
+@media (max-width: 600px) { .fk-clock { top: calc(var(--under-bar) + 6px); } }

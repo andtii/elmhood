@@ -1,5 +1,6 @@
 // flyg.html: the flying game by itself, without the town round it, to try it in dev. With ?fran=x,y,z,yaw,pitch only
 // the land is drawn, from there (&fart: metres a second ahead).
+import '../games/gamebar.css';
 import landUrl from 'virtual:flygland';
 import { readLand } from './landFile.ts';
 import { World, type Grade } from './view/world.ts';

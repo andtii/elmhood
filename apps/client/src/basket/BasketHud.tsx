@@ -14,7 +14,8 @@ import { releaseHint } from './release.ts';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
-import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
+import { gameScreen } from '../games/gameScreen.ts';
+import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -46,13 +47,10 @@ function shownCard(): BkCard | null {
 }
 
 const leaveGame = () => { bkAct.leave(); quitGame(); };
+gameScreen({ kind: 'basket', on: () => bk.session, full: true, leave: leaveGame });
 
-const Out = () => (
-    <>
-        <button onClick={() => bkAct.leave()}>Lägg ner bollen</button>
-        <button class="pl-quit" onClick={() => pressLeave(leaveGame)}>Lämna</button>
-    </>
-);
+/** Step aside and play on later: the way out of the game is the bar's (games/GameBar.tsx). */
+const Aside = () => <button onClick={() => bkAct.leave()}>Lägg ner bollen</button>;
 
 /** "Nytt spel": the same game at the same hoop, the computer as strong as last time. */
 function again(last: BkCard) {
@@ -129,10 +127,10 @@ function Score(props: { c: BkCard; setup?: boolean }) {
                     {result && <small>{p.made} av {p.shots} · {Math.round(100 * p.made / Math.max(1,p.shots))} %</small>}
                 </div>
             ))}
-            {inIt && (!bk.session || result) && (
+            {inIt && c.over && (!bk.session || result) && (
                 <div class="pl-end">
-                    {c.over && <button class="pl-again" onClick={() => again(c)}>Nytt spel</button>}
-                    <button onClick={() => (c.over ? leaveGame() : pressLeave(leaveGame))}>Lämna</button>
+                    <button class="pl-again" onClick={() => again(c)}>Nytt spel</button>
+                    <button onClick={leaveGame}>Klar</button>
                 </div>
             )}
             <div class="pl-line">
@@ -232,8 +230,8 @@ const Aim = component(() => {
         const spot = bkSpotFor(c, bk.spot), ideal = bkIdealPower(spot), z = bkZone(spot);
         const hint = releaseHint({ spot, aim: bk.aim, power: bk.power });
         return (
-            <div class="pl-aim bk-aim" data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
-                <div class="pl-tools" onPointerDown={stop}><Out /></div>
+            <div class="pl-aim bk-aim" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+                <div class="pl-tools" onPointerDown={stop}><Aside /></div>
                 <div class="pl-hint">
                     {bk.pulling ? hint : TOUCH ? 'Dra nedåt · släpp på grönt' : 'Dra nedåt eller håll Space / A. Släpp på grönt. A/D eller spak siktar. W/S eller LB/RB byter plats.'}
                     {bk.note ? <b> · {bk.note}</b> : ''}
@@ -263,13 +261,13 @@ export const BasketHud = component((ctx) => {
             <>
                 {c && !bk.session && <Score c={c} setup={setup} />}
                 {bk.session && !bk.aiming && (
-                    <div class="pl-watch bk-watch" onPointerDown={stop}>
+                    <div class="pl-watch bk-watch" data-game onPointerDown={stop}>
                         {c && <Score c={c} setup={setup} />}
-                        {!c?.over && <div class="pl-tools"><Out /></div>}
+                        {!c?.over && <div class="pl-tools"><Aside /></div>}
                     </div>
                 )}
-                {bk.session && bk.aiming && c && <div class="bk-mini" onPointerDown={stop}><Score c={c} setup={setup && !bk.pulling} /></div>}
-                {bk.word && <div class={`bk-word${bk.wordGood ? ' good' : ''}`} data-hud-free>{bk.word}</div>}
+                {bk.session && bk.aiming && c && <div class="bk-mini" data-game onPointerDown={stop}><Score c={c} setup={setup && !bk.pulling} /></div>}
+                {bk.word && <div class={`bk-word${bk.wordGood ? ' good' : ''}`} data-game data-hud-free>{bk.word}</div>}
                 {bk.prompt === 'shoot' && !bk.session && <PromptButton cls="pl-prompt" text="🏀 Ta bollen" k="X" press={() => { bkPress.pressed = true; }} />}
                 {bk.aiming && <Aim />}
                 {bk.note && !bk.session && <div class="pl-note">{bk.note}</div>}

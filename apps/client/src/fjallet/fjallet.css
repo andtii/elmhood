@@ -17,7 +17,7 @@
 .fj-time { font: italic 800 22px/1 system-ui, sans-serif; letter-spacing: 1px; opacity: 0.9; font-variant-numeric: tabular-nums; }
 .fj-speed b { font: italic 900 58px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .fj-speed span { font: italic 700 16px system-ui, sans-serif; margin-left: 4px; opacity: 0.8; }
-.fj-tr { position: absolute; right: 70px; top: 18px; text-align: right; }
+.fj-tr { position: absolute; right: 70px; top: var(--under-bar); text-align: right; }
 .fj-score { font: italic 900 44px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0,0,0,0.35), 0 0 18px rgba(255,60,138,0.7); }
 .fj-combo { font: italic 800 22px/1.4 system-ui, sans-serif; color: var(--gold); text-shadow: 0 0 12px rgba(255,179,0,0.8); min-height: 30px; }
 .fj-section { position: absolute; left: 50%; top: 16%; transform: translate(-50%, -10px) skewX(-10deg); opacity: 0; transition: all 0.35s;
@@ -46,14 +46,14 @@
 .fj-meter.turbo span::after { content: ' · TURBO'; }
 .fj-progress { position: absolute; left: 22px; right: 22px; bottom: 8px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; }
 .fj-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--pink)); border-radius: 2px; }
-.fj-pausebtn { position: absolute; right: 14px; top: 16px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.7);
+.fj-pausebtn { position: absolute; right: 14px; top: var(--under-bar); width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.7);
     background: rgba(8,14,40,0.55); color: #fff; font: 800 14px system-ui; cursor: pointer; }
 
 /* the screens over the run */
 .fj-over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: none; padding: 20px; }
 .fj-over:empty { display: none; }
 .fj-over > * { pointer-events: auto; }
-.fj-menu, .fj-pause, .fj-done { background: linear-gradient(180deg, rgba(10,16,52,0.25), rgba(10,16,52,0.75)); overflow-y: auto; justify-content: flex-start; padding-top: max(4vh, 20px); }
+.fj-menu, .fj-pause, .fj-done { background: linear-gradient(180deg, rgba(10,16,52,0.25), rgba(10,16,52,0.75)); overflow-y: auto; justify-content: flex-start; padding-top: var(--under-bar); }
 .fj-logo { display: flex; flex-direction: column; align-items: center; transform: skewX(-10deg); margin-bottom: 6px; }
 .fj-logo span { font: italic 900 clamp(22px, 4vw, 40px)/1 system-ui, sans-serif; letter-spacing: 12px; color: var(--cyan); text-shadow: 0 0 22px rgba(25,195,255,0.9); }
 .fj-logo b { font: italic 900 clamp(48px, 10vw, 112px)/0.95 system-ui, sans-serif; letter-spacing: 2px;
@@ -78,7 +78,7 @@
 .fj-go kbd { font: 700 12px system-ui; opacity: 0.75; margin-left: 6px; vertical-align: middle; }
 .fj-keys, .fj-tips { max-width: 760px; text-align: center; font: 600 14px/1.5 system-ui; opacity: 0.9; text-shadow: 0 1px 2px #000; }
 .fj-tips { color: #bfe9ff; font-weight: 500; }
-.fj-leave, .fj-menu-btn, .fj-resume, .fj-again { font: 800 16px system-ui; padding: 10px 26px; border-radius: 999px; cursor: pointer; color: #fff;
+.fj-menu-btn, .fj-resume, .fj-again { font: 800 16px system-ui; padding: 10px 26px; border-radius: 999px; cursor: pointer; color: #fff;
     border: 2px solid rgba(255,255,255,0.6); background: rgba(10,18,60,0.6); }
 .fj-resume { background: linear-gradient(90deg, var(--cyan), var(--violet)); border: 0; font-size: 20px; padding: 12px 40px; }
 .fj-pause h2, .fj-done h2 { font: italic 900 clamp(40px, 8vw, 86px)/1 system-ui, sans-serif; margin: 0; transform: skewX(-10deg);
