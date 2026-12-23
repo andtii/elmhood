@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lampModel, postOf } from './lampArm.ts';
+import { PATH_H, lampModel, postOf } from './lampArm.ts';
 
 const box = (g: ReturnType<typeof lampModel>['post']) => { g.computeBoundingBox(); return g.boundingBox!; };
 
@@ -18,6 +18,13 @@ describe('the street lamps', () => {
             const z = t * p.out, near = Array.from({ length: at.count }, (_, i) => i).filter((i) => Math.abs(at.getZ(i) - z) < 0.35 && at.getY(i) > h - 0.1).map((i) => at.getY(i));
             expect(Math.abs(Math.max(...near) - (h + p.at(t) + p.r))).toBeLessThan(0.12);
         }
+    });
+    it('by a path: low, its glass round the post\'s top where its light is', () => {
+        const { post, glass } = lampModel(PATH_H, true), p = postOf(PATH_H), g = box(glass);
+        expect([p.light.out, p.out]).toEqual([0, 0]);
+        expect(g.min.y).toBeLessThan(PATH_H + p.light.up);
+        expect(g.max.y).toBeGreaterThan(PATH_H + p.light.up);
+        expect(box(post).max.y).toBeLessThan(PATH_H + 0.6);
     });
     it('are slimmer on the villa streets, and have no foot on a bridge\'s edge', () => {
         expect(postOf(6).out).toBeLessThan(postOf(8).out);
