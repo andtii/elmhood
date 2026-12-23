@@ -18,7 +18,7 @@ import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
 import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
-import { ground, shelter, shelterY } from './worldShading.ts';
+import { ground, rainfall, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
 import { doorHalos, updateLamps } from './lamps.ts';
@@ -134,6 +134,7 @@ export const Sky = component((ctx) => {
         sway = (sway + dt * (0.8 + e.wind * 0.07)) % 1000;
         windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
         ground.set(e.snowCover, Math.max(e.wetness, e.rain * 0.9), e.ice);
+        rainfall.set((e.now / 1000) % 1000, e.rain);
         shelterHere();
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);

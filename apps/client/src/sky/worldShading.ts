@@ -8,7 +8,7 @@
 // light after lights_fragment_end (kuller/material.ts). A material can say how the weather takes to
 // it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
 // `defines: { NO_WEATHER: '' }` keeps both off (animals).
-import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector3, Vector4 } from 'three';
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
 
 /** The lamp map (lamps.ts): texels on a side, and the metres it covers. */
 export const LAMP_TEXELS = 256, LAMP_SPAN = 320;
@@ -29,6 +29,8 @@ export const LAMP_Y0 = 100;
 // every material gets a copy of its shader's uniforms: these copies are the one shared object
 /** x: snow on the ground, y: how wet it is, z: frost and ice (0..1). */
 export const ground = new Vector3();
+/** What falls just now (sky/Sky.tsx): x: seconds (wrapped), y: how hard it rains (0..1). */
+export const rainfall = new Vector2();
 /** A room, dry inside: its middle (x, z) and the direction of its first wall; its floor and ceiling, and
  *  half its sides along that wall and across it. */
 export const shelter = new Vector4(), shelterY = new Vector4();
@@ -38,13 +40,14 @@ export const mist = new Vector4();
 mist.clone = () => mist;
 ground.clone = () => ground;
 shelterY.clone = () => shelterY;
+rainfall.clone = () => rainfall;
 shelter.clone = () => shelter;
 lampTexture.clone = () => lampTexture;
 lampMap.clone = () => lampMap;
 torch.clone = () => torch;
 torchWay.clone = () => torchWay;
 
-const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap }, uGround: { value: ground }, uShelter: { value: shelter }, uShelterY: { value: shelterY }, uTorch: { value: torch }, uTorchWay: { value: torchWay } };
+const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap }, uGround: { value: ground }, uShelter: { value: shelter }, uShelterY: { value: shelterY }, uRain: { value: rainfall }, uTorch: { value: torch }, uTorchWay: { value: torchWay } };
 for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong'] as const) Object.assign(ShaderLib[lib].uniforms, uniforms);
 for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong', 'basic', 'points'] as const) ShaderLib[lib].uniforms.uMist = { value: mist };
 
@@ -74,6 +77,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform vec4 uLampMap, uShelter, uTorch;
     uniform vec3 uGround, uTorchWay;
     uniform vec4 uShelterY;
+    uniform vec2 uRain;
     float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
     float wxShine = 0.0;   // how much of a mirror the wet makes of this pixel: 0 dry or steep .. 1 a puddle
@@ -178,10 +182,20 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.97, 0.9, 0.68 ), frost );
         #ifdef STANDARD
             float lie = smoothstep( 0.6, 0.95, up );
-            float pool = wxPuddle * smoothstep( 0.985, 0.998, up ) * smoothstep( 0.62, 0.74, 0.7 * n + 0.3 * f ) * smoothstep( 0.35, 0.8, wet );
+            float pool = wxPuddle * smoothstep( 0.985, 0.998, up ) * smoothstep( 0.7, 0.745, 0.7 * n + 0.3 * f ) * smoothstep( 0.35, 0.8, wet );
             // (grass drinks it: shining as a street does, a lawn went grey)
             roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.42 ), wet * lie * ( 0.2 + 0.8 * wxPuddle ) );
             roughnessFactor = mix( roughnessFactor, 0.06, pool );
+            float close = smoothstep( 16.0, 6.0, length( vViewPosition ) ) * pool * uRain.y;
+            if ( close > 0.01 ) {
+                // drops in it: in each square of 0.4 m one ring at a time, widening until it is gone
+                vec2 c = q * 2.5, cell = floor( c );
+                float beat = uRain.x * 1.3 + fract( sin( dot( cell, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), age = fract( beat );
+                vec2 at = fract( sin( ( cell + floor( beat ) * 0.37 ) * vec2( 41.3, 289.1 ) ) * 4375.85 ) * 0.4 - 0.2, out2 = fract( c ) - 0.5 - at;
+                float far = length( out2 ), ring = sin( ( far - age * 0.3 ) * 60.0 ) * smoothstep( 0.07, 0.0, abs( far - age * 0.3 ) ) * ( 1.0 - age );
+                vec2 tilt = out2 / max( far, 0.01 ) * ring * 0.7 * close;
+                normal = normalize( normal + ( viewMatrix * vec4( tilt.x, 0.0, tilt.y, 0.0 ) ).xyz );
+            }
             float icy = wxPuddle * uGround.z * lie * smoothstep( 0.45, 0.65, 0.6 * n + 0.4 * f );
             roughnessFactor = mix( roughnessFactor, 0.18, icy );
             roughnessFactor = mix( roughnessFactor, 0.85, snow );

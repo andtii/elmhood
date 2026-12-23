@@ -1,0 +1,11 @@
+{
+  "title": "Ringar i pölarna",
+  "text": "När det regnar ligger pölarna tydligt på gatorna, och varje droppe gör en ring i vattnet. Ringarna slutar när regnet gör det.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 150.4,
+    "z": -75.3,
+    "yaw": 0.9
+  },
+  "kind": "sky"
+}
