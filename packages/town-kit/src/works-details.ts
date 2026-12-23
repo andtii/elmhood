@@ -6,7 +6,8 @@ import type { MeshBuilder } from './mesh-builder.ts';
 import type { GenBuilding } from './types.ts';
 import type { Wall } from './hand.ts';
 import { FacadeStyle, bayWidth } from './facade.ts';
-import { chance, weighted } from './house-look.ts';
+import { chance } from './house-look.ts';
+import { firmColour, ladder, plate } from './hall-roof.ts';
 import type { LowerWall } from './large-buildings.ts';
 
 const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), FRAME = new Color('#e4e4df'), LAMP = new Color('#d9d6c8');
@@ -60,7 +61,7 @@ export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly Wor
   if (b.lower) lowerWalls(b, b.lower, walls, door, mid);
   if (b.area < 120 || top < 3) return;
   // a stripe under the roof's edge, in the firm's colour or a plain one
-  const stripe = chance(id, 'stripe') < 0.6 && top > 4 ? new Color(weighted([['#2c2f31', 3], ['#23456b', 3], ['#8c2f27', 2], ['#2f5a3f', 1], ['#d9d9d4', 2]], chance(id, 'stripec'))) : null;
+  const stripe = chance(id, 'stripe') < 0.6 && top > 4 ? firmColour(id) : null;
   if (stripe) for (const { w, L } of walls) if (L > 0.5) w.rect(-0.03, L + 0.03, top - 0.75, top - 0.2, 0.03, stripe);
   const offices = door ? officesOf(b, door, mid) : null, doors: { e: WorksWall; a: number }[] = [];
   for (const e of walls) {
@@ -83,6 +84,14 @@ export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly Wor
       if (!met(a, 0.3) && !doors.some((d) => d.e === e && Math.abs(d.a - a) < 0.9)) w.block(a - 0.06, a + 0.06, Math.min(0, rise(e, a)) - 0.1, top - 0.2, 0, 0.12, STEEL);
     }
   }
+  // a ladder up to the roof, at an end of a wall where nothing else is
+  if (b.area > 300) for (const e of walls) {
+    if (e === door || e.L < 9 || top < 3.6) continue;
+    const a = [0.9, e.L - 0.9].find((q) => !gates.some((g) => g.e === e && Math.abs(g.a - q) < g.hw + 0.6) && !doors.some((d) => d.e === e && Math.abs(d.a - q) < 1.1) && free(e, q, 1));
+    if (a === undefined) continue;
+    ladder(e.w, a, Math.min(0, rise(e, a)), top);
+    break;
+  }
   if (!door || !offices) return;
   const { w } = door, [a0, a1] = offices, n = Math.max(2, Math.round((a1 - a0) / 2.3)), bay = (a1 - a0) / n, two = top > 7.4, wall = chance(id, 'officew') < 0.5 ? new Color('#d8d6cf') : new Color('#8a4a3a');
   const high = Math.min(two ? 6.2 : 3.1, top - 2.05);
@@ -96,6 +105,7 @@ export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly Wor
     for (const [x0, x1] of [[-1.03, -0.03], [0.03, 1.03]] as const) { w.pane(way + x0, way + x1, 0.05, 2.15, 0.1, 0.35); w.pane(way + x0, way + x1, 2.22, over - 0.07, 0.1, 0.35); }
     w.block(way - 1.7, way + 1.7, over + 0.02, over + 0.2, 0, 1.6, chance(id, 'canopy') < 0.5 ? DARK : FRAME);
     if (g < -0.15) up(door, way, 1.3);
+    if (over + 0.9 < (two && high > 5.8 ? 4 : top)) plate(w, id, way, 1.4, over + 0.2, 1.58);
   }
   for (const y of two && high > 5.8 ? [0.95, 4.1] : [0.95]) for (let i = 0; i < n; i++) {
     if (entry && i === at && y < 2) continue;

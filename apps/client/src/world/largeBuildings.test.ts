@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { barnGates } from '../../../../packages/town-kit/src/barn-details.ts';
 import { wallsOf } from '../../../../packages/town-kit/src/block-details.ts';
 import { FacadeStyle, facadeStyle } from '../../../../packages/town-kit/src/facade.ts';
-import { heightOf, largeBuildings, lowerOf, purposeOf } from '../../../../packages/town-kit/src/large-buildings.ts';
+import { heightOf, largeBuildings, lowerOf, purposeOf, roofOf } from '../../../../packages/town-kit/src/large-buildings.ts';
 import { officesOf, worksGates } from '../../../../packages/town-kit/src/works-details.ts';
+import { raisedOf } from '../../../../packages/town-kit/src/hall-roof.ts';
 import { MeshBuilder } from '../../../../packages/town-kit/src/mesh-builder.ts';
 import type { GenBuilding, GenTile, XZ } from '../../../../packages/town-kit/src/types.ts';
 
@@ -69,5 +70,20 @@ describe('large buildings', () => {
       expect(worksGates({ ...b, height: 2.6 }, walls, walls[0], open).every((g) => !g.dock)).toBe(true);
     }
     expect(rows).toBeGreaterThan(15);
+  });
+  it('a large hall may have a higher part, well inside its walls, never one that is measured or pitched', () => {
+    const all = Array.from({ length: 60 }, (_, i) => box(`w${i}`, 30, 10, 90, 40, { kind: 'warehouse', height: 7 })), got = all.map(raisedOf);
+    expect(got.filter(Boolean).length).toBeGreaterThan(20); expect(got.filter((r) => !r).length).toBeGreaterThan(10);
+    for (const r of got) for (const [x, z] of r?.ring ?? []) { expect(Math.abs(x - 30)).toBeLessThan(44.6); expect(Math.abs(z - 10)).toBeLessThan(19.6); }
+    for (const b of all) { expect(raisedOf({ ...b, heightSource: 'laser' })).toBeNull(); expect(raisedOf({ ...b, ...gabled })).toBeNull(); }
+    // an L: the higher part stays out of its cut corner
+    for (const b of all) for (const [x, z] of raisedOf({ ...b, footprint: [[-15, -10], [75, -10], [75, 10], [20, 10], [20, 30], [-15, 30]] })?.ring ?? []) expect(x > 20 && z > 10).toBe(false);
+  });
+  it('a hall that is a plain box has a pitched roof as often as a flat one, only where nobody measured it', () => {
+    const list = Array.from({ length: 60 }, (_, i) => box(`w${i}`, (i % 6) * 150 - 400, Math.floor(i / 6) * 90 - 450, 40, 20)), out = largeBuildings(list, land('industrial'), none), pitched = out.filter((b) => b.roof.height > 0);
+    expect(pitched.length).toBeGreaterThan(20); expect(pitched.length).toBeLessThan(45);
+    for (const b of pitched) expect(b.roof.height / b.obb.wid).toBeLessThan(0.17);
+    expect(largeBuildings(list.map((b) => ({ ...b, heightSource: 'laser' as const })), land('industrial'), none).every((b) => b.roof.height === 0)).toBe(true);
+    expect(roofOf(box('a', 0, 0, 40, 14, { kind: 'school' }), FacadeStyle.Office).height).toBe(0);
   });
 });

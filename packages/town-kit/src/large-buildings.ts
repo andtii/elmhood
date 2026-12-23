@@ -41,6 +41,14 @@ export function heightOf(b: Pick<GenBuilding, 'id' | 'kind' | 'area'>, style: nu
   return null;
 }
 
+/** The roof of a hall or a shop that is a plain box nobody has measured: as often a low pitch of sheet metal as a flat one. (The map says flat of all it doesn't know.) */
+export function roofOf(b: GenBuilding, style: number): GenBuilding['roof'] {
+  const pitch = 0.09 + 0.07 * chance(b.id, 'pitch');
+  return (style === FacadeStyle.Industrial || style === FacadeStyle.Shop) && b.roof.shape === 'flat' && b.rect > 0.92 && b.obb.wid < 32 && b.obb.wid > 7 && !b.holes?.length && chance(b.id, 'pitched') < 0.55
+    ? { shape: 'gabled', height: r2(b.obb.wid * pitch), ridge: b.obb.angle } : b.roof;
+}
+const SHEETS = [['#2f3133', 3], ['#4a4c4e', 3], ['#8a8f91', 2], ['#6e2a20', 2]] as const;
+
 /** What the lower part of a hall's walls is of, under the sheet metal and its high windows: brick or concrete elements, in a colour, so high (m); none for a third of them. */
 export type LowerWall = { of: 'brick' | 'panels'; colour: string; h: number };
 export function lowerOf(b: Pick<GenBuilding, 'id' | 'area' | 'height'>): LowerWall | undefined {
@@ -65,7 +73,8 @@ export function largeBuildings(list: readonly GenBuilding[], areas: GenTile['are
       o.colour ??= `#${wall.getHexString()}`;
       o.roofColour ??= `#${roof.getHexString()}`;
     }
-    if (b.heightSource === 'default') Object.assign(o, heightOf(o, style));
+    if (b.heightSource === 'default') Object.assign(o, heightOf(o, style), { roof: roofOf(o, style) });
+    if (o.roof.height > 0 && style === FacadeStyle.Industrial) o.roofColour ??= weighted(SHEETS, chance(o.id, 'sheet'));
     if (style === FacadeStyle.Industrial) o.lower ??= lowerOf(o);
     // no two alike side by side: another draw while a large one near it has that colour
     if (!o.colour && (style === FacadeStyle.Industrial || style === FacadeStyle.Office || style === FacadeStyle.Shop)) {
