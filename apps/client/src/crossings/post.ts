@@ -1,6 +1,7 @@
 // The post at a level crossing: the cross, and where there is one the signal under it and the bell on top.
 // One model for every crossing: those with lights (model.ts), those out in the country with the cross alone,
 // which the light ground's worker stands up (world/light/roads.ts), and those on foot in town (world/props/signs.ts). In its own frame, +z its front.
+import { hood } from '../world/lens.ts';
 import { Geo, hex, type V3 } from '../world/nature/geo.ts';
 
 export const GREY = hex('#9aa0a3'), DARK = hex('#4c5154'), WHITE = hex('#eeeee6'), YELLOW = hex('#f5c518'), RED = hex('#c8232c');
@@ -39,7 +40,7 @@ export function post(lights: boolean, tracks: number): Geo {
     g.fan(tri(1, 0.07), [0, 0, 1], WHITE);
     g.fan(tri(0.9, 0.08), [0, 0, 1], BLACK);
     g.fan(tri(1, 0.06).reverse(), [0, 0, -1], GREY);
-    for (const [x, y] of Object.values(LAMPS)) g.tube([x, y, 0.08], [x, y, LAMP_Z + 0.06], LAMP_R + 0.02, LAMP_R + 0.02, 10, BLACK);
+    for (const [x, y] of Object.values(LAMPS)) { g.tube([x, y, 0.08], [x, y, LAMP_Z + 0.02], LAMP_R + 0.02, LAMP_R + 0.02, 12, BLACK); hood(g, x, y, LAMP_Z + 0.02, 0.36, LAMP_R + 0.02, BLACK); }
     // the bell on top
     const t = POST_TOP;
     g.tube([0, t, 0], [0, t + 0.1, 0], 0.15, 0.13, 12, DARK);

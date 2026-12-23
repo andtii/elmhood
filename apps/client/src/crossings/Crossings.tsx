@@ -7,6 +7,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
 import { haloTexture } from '../sky/lamps.ts';
+import { lensMaterial } from '../world/lensMaterial.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -68,7 +69,7 @@ export const Crossings = component((ctx) => {
         const n = lens.map(() => 0);
         for (const a of layout.arms) { const k = lens.indexOf(a.len); of.push([k, n[k]!++]); }
         const lamp = (kind: 'red1' | 'red2' | 'white') => {
-            const { geo, at } = lampGeo(layout, kind, y), mat = new MeshBasicMaterial({ toneMapped: false }), mesh = new Mesh(geo, mat);
+            const { geo, at } = lampGeo(layout, kind, y), mat = lensMaterial(), mesh = new Mesh(geo, mat);
             trash.push(geo, mat); g.add(mesh);
             return { mesh, at };
         };

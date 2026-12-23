@@ -4,11 +4,12 @@
 import { BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 import { Geo, hex, type V3 } from '../world/nature/geo.ts';
 import type { Crossing } from '@elmhood/protocol';
+import { lens } from '../world/lens.ts';
 import { at, project, type Line } from '../world/rail/railData.ts';
 import { RAIL_C } from '../world/rail/rails.ts';
 import { JOINT, PANEL_HALF, SLAB_GREY } from '../world/light/crossings.ts';
 import { ARM_UP, ARM_Y, type Arm, type Gantry, type Layout } from './layout.ts';
-import { board, DARK, GREY, LAMPS, LAMP_R, LAMP_Z, post, RED, WHITE, YELLOW } from './post.ts';
+import { board, DARK, GREY, LAMPS, LAMP_R, LAMP_Z, post, RED, YELLOW } from './post.ts';
 
 const CONCRETE = hex('#8d8b85'), PANEL = hex('#a9afb1');
 function machine(): Geo {
@@ -61,14 +62,13 @@ export function standing(l: Layout, tracks: number, y: Heights): BufferGeometry 
     return g.geometry();
 }
 
-/** Both posts' lamps of one kind, as discs in world coordinates. */
+/** Both posts' lamps of one kind, as lenses in world coordinates. */
 export function lampGeo(l: Layout, kind: keyof typeof LAMPS, y: Heights): { geo: BufferGeometry; at: V3[] } {
     const g = new Geo(), at: V3[] = [], [lx, ly] = LAMPS[kind];
     for (const p of l.posts) {
         if (!p.lights) continue;
-        const disc = new Geo(), pts: V3[] = [];
-        for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * Math.PI; pts.push([lx + Math.cos(a) * LAMP_R, ly + Math.sin(a) * LAMP_R, LAMP_Z]); }
-        disc.fan(pts, [0, 0, 1], WHITE);
+        const disc = new Geo();
+        lens(disc, lx, ly, LAMP_Z, LAMP_R);
         const yaw = Math.atan2(p.nx, p.nz), o: V3 = [p.x, y(p.x, p.z), p.z];
         g.append(disc, o, yaw);
         at.push([o[0] + lx * Math.cos(yaw) + 0.3 * Math.sin(yaw), o[1] + ly, o[2] - lx * Math.sin(yaw) + 0.3 * Math.cos(yaw)]);
