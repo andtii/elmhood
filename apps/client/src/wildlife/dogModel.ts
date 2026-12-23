@@ -22,7 +22,7 @@ export function dogParts(fur: Color, dark: Color, light: Color): Record<'body' |
         head: [
             ...melted([
                 [0.12, 0.115, 0.12, 0, 0.51, -0.27, fur, 8, 6],
-                [0.082, 0.12, 0.088, 0, 0.415, -0.185, fur, 6, 4],    // neck: it turns with the head, or it stays up when the nose goes down
+                [0.084, 0.1, 0.09, 0, 0.44, -0.19, fur, 6, 4],    // neck: it turns with the head, or it stays up when the nose goes down
                 [0.062, 0.05, 0.085, 0, 0.475, -0.385, light, 6, 4],  // muzzle
             ], 0.02),
             painted(new CylinderGeometry(0.093, 0.1, 0.032, 8, 1, true).rotateX(0.5).translate(0, 0.437, -0.205), COLLAR),
