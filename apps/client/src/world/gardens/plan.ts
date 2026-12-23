@@ -416,8 +416,12 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
     return { out, houses, sides, guests };
 }
 
+/** The mailboxes of a tile's gardens, just where `planGardens` has them; what it does after them is left out. For the post's rounds (tools/scripts/postRounds.ts). */
+export const planMail = (...[t, skip = () => false, site = siteOf(t), garages = [], edges]: Parameters<typeof planGardens>): Thing[] => planned(t, skip, site, garages, edges, true).flatMap((g) => g.things).filter((x) => x.kind === 'mailbox' || x.kind === 'mailboxes');
+
 /** `garages`: those by themselves that a drive goes to (garageDrives.ts); `edges`: the ways that go on over the tile's edges (overEdges.ts). */
-export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t), garages: readonly string[] = [], edges?: Edges): Garden[] {
+export const planGardens = (t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t), garages: readonly string[] = [], edges?: Edges): Garden[] => planned(t, skip, site, garages, edges);
+function planned(t: GenTile, skip: (id: string) => boolean, site: Site, garages: readonly string[], edges: Edges | undefined, mail = false): Garden[] {
     const beyond = goesOn(edges), { out, houses, sides, guests } = layOut(t, skip, site, beyond, undefined, { parts: edges?.seen }), all = [...out, ...guests];
     const lone = [...garageDrives(garages, t, skip, site, all, beyond), ...guests, ...comingIn(edges)];
     const ways = [...out, ...lone].flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
@@ -430,6 +434,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         if (box) g.things.push({ ...box, v: chance(b.id, 'mailcol') });
     }
     for (const g of lone) for (const s of g.strips) if (s.mail !== undefined) { const box = mailbox({ ...g, strips: [s] }, site, sides, inWay); if (box) g.things.push({ ...box, v: s.mail }); }
+    if (mail) return [...out, ...lone];
     // a way through the hedges, the neighbours' too, wherever there is a path or a drive
     for (const g of all) g.fences = g.fences.flatMap((f) => {
         if (f.laid) return [f];

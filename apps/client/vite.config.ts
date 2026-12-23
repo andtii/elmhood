@@ -577,29 +577,39 @@ function walkNet(): Plugin {
  * `virtual:edge-ways`: the gardens' ways that go on over their tile's edge (src/world/gardens/overEdges.ts), a chunk fetched with the
  * first tile. Every garden is laid out for it (tools/scripts/edgeWays.ts), so it is made from the start, beside
  * the rest (tools/scripts/beside.ts). Nothing is committed; in dev it is made again when asked for after a .gen.json or a looks.ts has changed.
+ * `/post.json`: the post's rounds by those gardens' mailboxes (src/townsfolk/post.ts), fetched on a weekday morning.
  */
 function edgeWays(): Plugin {
     const id = 'virtual:edge-ways', LATER = '"__EDGE_WAYS__"';
-    let made: Promise<string> | null = null, build = false;
+    let build = false, made: Record<'ways' | 'post', Promise<string>> | null = null;
+    /** Both, from one thread: the ways come first. */
     const make = () => {
-        const p = beside('edgeWays', root);
-        p.catch(() => { if (made === p) made = null; });   // (whoever loads it hears of it)
-        return p;
+        const { promise: ways, resolve, reject } = Promise.withResolvers<string>(), post = beside('edgeWays', root, resolve), now = { ways, post };
+        post.catch((e) => { reject(e); if (made === now) made = null; });   // (whoever loads it hears of it)
+        ways.catch(() => {});
+        return now;
     };
+    const ask = (what: 'ways' | 'post') => (made ??= make())[what];
     return {
         name: 'elmhood:edge-ways',
         configResolved(c) { build = c.command === 'build'; },
         buildStart() { if (build) made ??= make(); },
         resolveId: (s) => (s === id ? '\0' + s : undefined),
         // (a build doesn't wait for it to read the rest: it is put in last, before the file gets its name)
-        async load(s) { if (s === '\0' + id) return `export default JSON.parse(${build ? LATER : JSON.stringify(await (made ??= make()))});`; },
+        async load(s) { if (s === '\0' + id) return `export default JSON.parse(${build ? LATER : JSON.stringify(await ask('ways'))});`; },
         renderChunk: { filter: { code: /__EDGE_WAYS__/ }, async handler(code) {
-            const json = JSON.stringify(await (made ??= make()));
+            const json = JSON.stringify(await ask('ways'));
             return { code: code.replace(/(["'`])__EDGE_WAYS__\1/, () => json), map: null };
         } },
+        // (after all the rest is bundled and named: nothing waits for the post)
+        async generateBundle() { this.emitFile({ type: 'asset', fileName: 'post.json', source: await ask('post') }); },
         configureServer(server) {
             if (!process.env.VITEST) made ??= make();
             server.watcher.on('change', (f) => { if (/\.gen\.json$|[\\/]looks\.ts$/.test(f)) made = null; });
+            server.middlewares.use('/post.json', (_req, res, next) => {
+                res.setHeader('content-type', 'application/json');
+                ask('post').then((json) => res.end(json), next);
+            });
         },
     };
 }

@@ -34,7 +34,7 @@ export function hurry(w: Pick<Walk, 'bike'>, a: Weather): number {
 
 /** Does this person put an umbrella up? */
 export function umbrella(id: number, w: Pick<Walk, 'bike' | 'along' | 'p' | 'speed'>, rain: number, snowfall: number): boolean {
-    if (w.bike || w.along === 'pram' || w.along === 'child' || w.p.role === 'child' || w.speed > 2.2) return false;
+    if (w.bike || w.along === 'pram' || w.along === 'post' || w.along === 'child' || w.p.role === 'child' || w.speed > 2.2) return false;
     return chance(`umbrella:${id}`) < (rain > 0.12 ? 0.65 : snowfall > 0.3 ? 0.12 : 0);
 }
 
