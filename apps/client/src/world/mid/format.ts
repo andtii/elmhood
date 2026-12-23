@@ -13,7 +13,9 @@
 //   u8[(n−1)²] forest                           share of each grid cell under forest, 0..255
 //   u32 count, f32[count·8] buildings, u8[count·4] looks
 //      building: cx, cz, angle, len, wid, base, height, roof height
-//      look: roof shape (0 flat, 1 gabled, 2 hipped) + 4 · the roof's colour (0: any; else ROOF_TINTS[k - 1]) + 64 (one more box of the building before it), wall r, g, b
+//      look: roof shape (0 flat, 1 gabled, 2 hipped) + 4 · the roof's colour (0: any; else ROOF_TINTS[k - 1]), wall r, g, b
+//      len and wid both below 0: one more box of the building before it. (Half a turn: a page from before that, open over a release, draws the
+//      same box. The blocks' names have no hash, so what is changed here must be read by the page before too.)
 //   u32 bytes, PNG                              the ground's colours, north up, west left
 
 export const MID = 1000;          // a block's side (m): 4 x 4 tiles
@@ -72,8 +74,8 @@ export function encodeMid(b: MidBlock): Uint8Array {
     for (let i = 0; i < n * n; i++, o += 2) v.setUint16(o, Math.round((b.heights[i]! - lo) / step), true);
     out.set(b.forest, o); o += (n - 1) * (n - 1);
     v.setUint32(o, nb, true); o += 4;
-    for (const k of b.buildings) for (const f of [k.cx, k.cz, k.angle, k.len, k.wid, k.base, k.height, k.roofH]) { v.setFloat32(o, f, true); o += 4; }
-    for (const k of b.buildings) { out[o++] = k.roof + 4 * (k.tint ?? 0) + (k.more ? 64 : 0); out[o++] = k.rgb[0]; out[o++] = k.rgb[1]; out[o++] = k.rgb[2]; }
+    for (const k of b.buildings) for (const f of [k.cx, k.cz, k.angle, k.more ? -k.len : k.len, k.more ? -k.wid : k.wid, k.base, k.height, k.roofH]) { v.setFloat32(o, f, true); o += 4; }
+    for (const k of b.buildings) { out[o++] = k.roof + 4 * (k.tint ?? 0); out[o++] = k.rgb[0]; out[o++] = k.rgb[1]; out[o++] = k.rgb[2]; }
     v.setUint32(o, b.png.length, true); o += 4;
     out.set(b.png, o);
     return out;
@@ -95,7 +97,8 @@ export function decodeMid(bytes: Uint8Array): MidBlock {
     const f0 = o, l0 = o + nb * 32;
     for (let k = 0; k < nb; k++) {
         const f = (j: number) => v.getFloat32(f0 + k * 32 + j * 4, true), l = l0 + k * 4;
-        buildings.push({ cx: f(0), cz: f(1), angle: f(2), len: f(3), wid: f(4), base: f(5), height: f(6), roofH: f(7), roof: bytes[l]! & 3, ...(bytes[l]! & 60 ? { tint: (bytes[l]! & 60) >> 2 } : {}), ...(bytes[l]! & 64 ? { more: true } : {}), rgb: [bytes[l + 1]!, bytes[l + 2]!, bytes[l + 3]!] });
+        const tint = bytes[l]! >> 2;
+        buildings.push({ cx: f(0), cz: f(1), angle: f(2), len: Math.abs(f(3)), wid: Math.abs(f(4)), base: f(5), height: f(6), roofH: f(7), roof: bytes[l]! & 3, /* (one this page doesn't know: none) */ ...(ROOF_TINTS[tint - 1] ? { tint } : {}), ...(f(3) < 0 ? { more: true } : {}), rgb: [bytes[l + 1]!, bytes[l + 2]!, bytes[l + 3]!] });
     }
     o = l0 + nb * 4;
     const len = v.getUint32(o, true); o += 4;
