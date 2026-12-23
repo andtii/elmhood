@@ -18,8 +18,9 @@ export type Kind<V> = {
 } & ({
     /** its riders' states say it is this one, and where in it they are (protocol aboard.ts, `placeAboard`) */
     key(v: V): string; near?: undefined; was?: undefined;
+    /** pages may have it at different heights (a lift): only a rider whose own is within this of ours (m) is drawn in ours */ apart?: number;
 } | {
-    key?: undefined;
+    key?: undefined; apart?: undefined;
     /** only one with its middle this near the sample (m) is looked into: half its length and some to spare */
     near: number;
     /** where it was `ago` ms ago, into `out` (which has its yaw and slope now); false: nowhere */
@@ -53,6 +54,7 @@ export function alongVehicle(r: { samples: Sample[] }, now: number, pose: Pose, 
         const p = k.cabin(v);
         if (!p || (k.key && said?.t !== k.key(v))) continue;
         const f = k.frame(v);
+        if (k.apart && said && Math.abs(b.e.y - said.y - f.y) > k.apart) continue;
         let ya: number, yb: number;
         if (k.key && said) {
             const was = a.e.aboard?.t === said.t ? a.e.aboard : said;
