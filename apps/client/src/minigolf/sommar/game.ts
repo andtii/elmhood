@@ -18,6 +18,7 @@ import { loadModels, type Models } from './models.ts';
 import { GRADES, SummerView, type Grade } from './view/scene.ts';
 import '../minigolf.css';
 import './sommar.css';
+import { gamepad } from '../../input/pad.ts';
 
 /** The course on the page now: the bar over it has the way out (games/GameBar.tsx). */
 const here = signal({ on: false });
@@ -86,7 +87,7 @@ export function openSummer(onClose: () => void): Summer {
     range.addEventListener('input', () => { power = Number(range.value); }); q('.mg-meter .mg-hit').addEventListener('click', hit); q('.so-look').addEventListener('click', survey);
     const resize = () => view?.resize(root.clientWidth, root.clientHeight); addEventListener('resize', resize);
     const hands = (dt: number) => {
-        const g = navigator.getGamepads?.()[0];
+        const g = gamepad();
         if (over) { if (g) pad.step(g, () => close()); return; }
         if (g && pad.pressed(g, 3)) survey(); if (g && pad.pressed(g, 0)) hit(); if (!ready) return;
         const now = performance.now(), on = (c: string) => Number(keys.has(c) && now - keys.get(c)! > 150), axis = (i: number, lo: string, hi: string) => { const v = g?.axes[i] ?? 0; return on(hi) - on(lo) + (Math.abs(v) > 0.15 ? v ** 3 : 0); }, st = Math.min(0.05, dt);

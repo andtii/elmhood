@@ -17,6 +17,7 @@ import { say } from '../hud/say.ts';
 import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
+import { gamepad } from '../input/pad.ts';
 
 export type Practice = { partner?: { held: Pad; hits: Pad } };
 
@@ -134,7 +135,7 @@ export class Session {
         const p = { ...NO_PAD };
         for (const k of Object.keys(p) as (keyof Pad)[]) p[k] = this.keys[k] || this.taps[k] || this.touch[k];
         this.taps = { ...NO_PAD };
-        const gp = navigator.getGamepads?.()[0];
+        const gp = gamepad();
         if (gp) {
             const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0, b = (i: number) => !!gp.buttons[i]?.pressed;
             p.left ||= ax < -0.4 || b(14); p.right ||= ax > 0.4 || b(15);

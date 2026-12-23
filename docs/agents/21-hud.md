@@ -2,6 +2,7 @@
 
 | What | Where |
 |---|---|
+| A hand controller: which one is played with (`gamepad()`; nothing else asks the browser), presses, sticks; what its buttons are called and do in town; keys and buttons as one for the town; what one plays with now (`playing.by`: keys, pad or touch; what the device is stays in `device.ts`) | `apps/client/src/input/`: `pad.ts`; `buttons.ts`; `actions.ts`; `playing.ts` |
 | The design: zones, rules, desktop and phone mockups | the "Elmhood HUD redesign" canvas (ask the owner for the link) |
 | The layout by zones: A you (top left), B one banner (top centre), C the toolbar (top right), D one open panel (under the toolbar; a bottom sheet for the menu on a phone), E one prompt (bottom centre), F the voice chip (bottom left) | `apps/client/src/App.tsx` (`Hud`), `apps/client/src/hud/hud.css` |
 | You, where you are (📍 a game's place, the street and a place by it, the lit track; pure, tested: `hud/where.ts`; a new place shows the corner for 4 s even in calm mode) and the debug readout (F3, `?debug=1`, always in `pnpm dev`; the performance overlay takes its place) | `apps/client/src/hud/Corner.tsx` |

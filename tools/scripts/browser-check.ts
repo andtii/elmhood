@@ -193,6 +193,7 @@ type Probe = {
     redrawn(): { times: number; busy: number };
     state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
     player(): Player | null;
+    playing(): 'keys' | 'pad' | 'touch';
     peers(): [number, number, number, number][];
     serverNow(): number;
     cars(t?: number): [number, number, number, number, number][];
@@ -720,6 +721,35 @@ async function checkContext(a: P) {
     const moved = Math.hypot(is!.x - was!.x, is!.y - was!.y, is!.z - was!.z);
     report('context', moved < 0.2, `the player moved ${moved.toFixed(2)} m meanwhile (under 0.2)`);
     await a.page.setViewportSize(size);
+}
+
+/** A made-up hand controller in the second slot: its stick walks the player, Back opens and closes the map, Start opens all games
+ *  and B closes them, and the page knows what one plays with. */
+async function checkPad(p: P, run: Run) {
+    await place(p, run.from, run.yaw);
+    const hold = (buttons: number[], stick = 0) => p.page.evaluate(([down, y]) => {
+        const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), touched: false, value: down.includes(i) ? 1 : 0 }));
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [null, { index: 1, id: 'made up', connected: true, mapping: 'standard', axes: [0, y, 0, 0], buttons, timestamp: 0 }] });
+        dispatchEvent(new Event('gamepadconnected'));
+    }, [buttons, stick] as const);
+    const press = async (b: number) => { await hold([b]); await sleep(400 * SLOW); await hold([]); await sleep(200 * SLOW); };
+    const start = (await probe(p, (e) => e.player()))!;
+    await hold([], -1);
+    let moved = 0;
+    await until('the controller\'s stick to walk the player', 30000, async () => { const q = await probe(p, (e) => e.player()); moved = q ? Math.hypot(q.x - start.x, q.z - start.z) : 0; return moved > 1; });
+    await hold([]);
+    const by = await probe(p, (e) => e.playing());
+    report('pad', by === 'pad', `a controller's stick walked the player ${moved.toFixed(2)} m; one plays with: ${by}`);
+    await press(8);
+    await until('the map to open by the controller', 20000, () => probe(p, (e) => e.map().open));
+    await press(8);
+    await until('the map to close by the controller', 20000, () => probe(p, (e) => !e.map().open));
+    await press(9);
+    await p.page.waitForSelector('.hub', { timeout: 20000 });
+    await press(1);
+    await p.page.waitForSelector('.hub', { state: 'detached', timeout: 20000 });
+    report('pad', true, 'Back opened and closed the map, Start opened all games and B closed them');
+    await p.page.evaluate(() => { delete (navigator as { getGamepads?: unknown }).getGamepads; });
 }
 
 /** Walk straight at a tree, lamp or wall: the player must reach it and stay outside it. */
@@ -2149,6 +2179,7 @@ try {
     if (PROFILE) await profile(a, true);
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, true);
     if (PROFILE) await profile(a, false);
+    if (want('pad')) { if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw); await checkPad(a, runs.tree!); }
     if (want('solid')) { await checkSolid(a, runs.lamp!, false); await checkSolid(a, runs.wall!, false); }
     if (want('hud')) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);

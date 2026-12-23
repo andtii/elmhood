@@ -32,6 +32,8 @@ import { golfSounds } from './sounds.ts';
 import { Baskets } from './Baskets.tsx';
 import type { Plate } from './chains.ts';
 import { typingIn } from '../hud/typing.ts';
+import { BUTTON, type Button } from '../input/buttons.ts';
+import { gamepad, presses } from '../input/pad.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
 const FIXED = 2 | 4 | 8;
@@ -42,9 +44,6 @@ const SWING = 1.0, SWING_PUTT = 1.5;
 const TILT_RATE = 0.9;
 /** The preview line is worked out this often (ms), at this power before the meter runs. */
 const PREVIEW_EVERY = 100, PREVIEW_POWER = 0.92;
-/** The gamepad's buttons: the d-pad (angle, disc) and RB (backhand / forehand). */
-const PAD_UP = 12, PAD_DOWN = 13, PAD_LEFT = 14, PAD_RIGHT = 15, PAD_RB = 5;
-
 /** This near (m) the tee I am there while somebody else throws. */
 const TEE_NEAR = 8;
 
@@ -175,7 +174,7 @@ export const DiscGolf = component((ctx) => {
     /** How each player's disc lies in the basket, until the next throw moves it. */
     const lies = new Map<number, { x: number; z: number; plate: Plate }>();
     let swing = 0, padHeld = false, lastOver = false, lieKey = '', windKey = '', windDeg = NaN, wayDeg = NaN, pulled = 0;
-    const padWas: boolean[] = [];
+    const padPress = presses();
     useTimedFrame('discgolf', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);
         const c = myCard();
@@ -240,20 +239,20 @@ export const DiscGolf = component((ctx) => {
         }
         // the gamepad: the right trigger is the meter, the left stick's sideways part the angle while it
         // runs; the d-pad steps the angle (left, right) and the disc (up, down), RB backhand / forehand
-        const pad = navigator.getGamepads?.()[0];
+        const pad = gamepad();
         const rt = pad?.buttons[7]?.value ?? 0;
         if (rt > 0.25 && !padHeld && golf.ready && !golf.charging) { padHeld = true; charge(); }
         else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging && !golf.dragging) throwNow(); }
         if (pad) {
-            const pressed = (b: number) => { const now = !!pad.buttons[b]?.pressed, was = !!padWas[b]; padWas[b] = now; return now && !was; };
-            if (pressed(PAD_LEFT)) stepTilt(1);
-            if (pressed(PAD_RIGHT)) stepTilt(-1);
-            const up = pressed(PAD_UP), downB = pressed(PAD_DOWN);
+            const pressed = (b: Button) => padPress(pad, BUTTON[b]);
+            if (pressed('Left')) stepTilt(1);
+            if (pressed('Right')) stepTilt(-1);
+            const up = pressed('Up'), downB = pressed('Down');
             if ((up || downB) && !golf.charging) {
                 const i = DISC_KINDS.indexOf(golf.disc), j = Math.max(0, Math.min(DISC_KINDS.length - 1, i + (up ? 1 : -1)));
                 golf.disc = DISC_KINDS[j]!;
             }
-            if (pressed(PAD_RB) && !golf.charging) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh';
+            if (pressed('RB') && !golf.charging) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh';
         }
         // the meter and the tilt
         if (golf.charging && !golf.dragging) {

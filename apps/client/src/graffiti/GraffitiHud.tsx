@@ -19,6 +19,7 @@ import { BLOCKED_PAINT, gridAt, OUTLINES, paintTag, placed } from './stencils.ts
 import { TagPicture } from './TagPicture.tsx';
 import { atWall, slotFor, tagsAt } from './wall.ts';
 import './graffiti.css';
+import { gamepad } from '../input/pad.ts';
 
 const stop = (e: Event) => e.stopPropagation();
 
@@ -97,7 +98,7 @@ export const GraffitiPanel = component((ctx) => {
     const pads = () => {
         frame = requestAnimationFrame(pads);
         if (!isOpen('graffiti')) return;
-        const pad = navigator.getGamepads?.().find((p) => p);
+        const pad = gamepad();
         if (pad) nav.step(pad, () => closePanel('graffiti'));
     };
     pads();

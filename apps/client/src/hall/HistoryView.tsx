@@ -13,6 +13,7 @@ import { browse, dayLabel, KINDS, KIND_ORDER, kindOf, shortDay } from './history
 import { closeHistory, goToNews, historyUi, openHistory } from './historyUi.ts';
 import { wishes } from './wishes.ts';
 import './history.css';
+import { gamepad } from '../input/pad.ts';
 
 const Clock = () => (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -75,7 +76,7 @@ export const HistoryView = component((ctx) => {
     let was = false;
     const timer = window.setInterval(() => {
         if (historyUi.open !== was) { was = historyUi.open; pad.reset(); }
-        const p = navigator.getGamepads?.()[0];
+        const p = gamepad();
         if (p && historyUi.open) pad.step(p, () => { if (ui.narrow && historyUi.sel) historyUi.sel = ''; else closeHistory(); });
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize); clearInterval(timer); });

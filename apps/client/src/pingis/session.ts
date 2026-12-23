@@ -20,7 +20,8 @@ import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { nameFor } from '../games/flow.ts';
 import { EndScreen, MOVE_KEYS, takesKey } from '../court/sides.ts';
-import { gamepad, moving } from '../court/moving.ts';
+import { moving } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 import { pingisView, readPingis, type PingisFrame } from './frame.ts';
 
 import { sendPad } from '../games/sendPad.ts';

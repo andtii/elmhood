@@ -1,6 +1,7 @@
 // The keys, a gamepad and touch, made into what the rider does (sim.ts: Input). A key is all or nothing,
 // so the steering comes on over a moment: a tap is a small turn, held it goes all the way over.
-import { listen, steerStick } from '../portalgame/controls.ts';
+import { gamepad, steerStick } from '../input/pad.ts';
+import { listen } from '../portalgame/controls.ts';
 import type { Input } from './sim.ts';
 
 type Act = 'left' | 'right' | 'up' | 'down' | 'jump' | 'g1' | 'g2' | 'g3' | 'g4' | 'look';
@@ -28,7 +29,7 @@ export function makeControls(on: (p: Press) => void) {
             return { steer: Math.max(-1, Math.min(1, steer)), lean: Math.max(-1, Math.min(1, y)), jump, grab };
         },
         /** Looking behind one: held down (on a gamepad the right stick, pressed or pulled back). */
-        back() { const p = navigator.getGamepads?.().find((g) => g?.connected); return held.has('look') || !!p && (!!p.buttons[11]?.pressed || (p.axes[3] ?? 0) > 0.6); },
+        back() { const p = gamepad(); return held.has('look') || !!p && (!!p.buttons[11]?.pressed || (p.axes[3] ?? 0) > 0.6); },
         shake: c.shake,
         touchPad(into: HTMLElement) {
             const pad = c.touchPad(into, 'bg', [{ label: 'Titta bakåt', hold: 'look' }, { label: 'Grepp', hold: 'g1' }, { label: 'Hopp', hold: 'jump', big: true }]);

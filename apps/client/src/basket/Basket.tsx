@@ -15,7 +15,7 @@ import { serverNow } from '../net/clock.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play, myGame } from '../games/state.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
-import { gamepad } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 import { padNav } from '../games/pad.ts';
 import { meter, shotWord } from './release.ts';
 import { toTable } from '../pool/frame.ts';

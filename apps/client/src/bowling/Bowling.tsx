@@ -6,7 +6,7 @@
 // on the lane says where it should meet the pins (the curve shows its way, the spin bends it), and
 // the power bar (or Space) held and let go rolls it, the camera after it. As shuffleboard's.
 import { useTableRoom } from '../games/table/lazy.ts';
-import { gamepad } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 import { padNav } from '../games/pad.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
