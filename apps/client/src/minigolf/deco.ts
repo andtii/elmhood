@@ -9,7 +9,7 @@ import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
+const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
 
 // ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
 
@@ -29,22 +29,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    radio(m, f, h, L) {
-        // loudspeakers whose sound pushes the ball, bumpers that light up, the radio mast
-        const cols = [PINK, YELLOW, c('#36d6b8'), ORANGE, c('#8a5bb8')];
-        circlesOf(h).forEach(([x, y, r], i) => {
-            lathe(m, f.kit(x, y), 0, 0, [[r, -0.01], [r, 0.12], [r * 0.8, 0.15], [0, 0.15]], cols[i % cols.length]!, 14);
-            cyl(m, f, x, y, r * 0.45, 0.15, 0.17, WHITE, 10);
-        });
-        for (const z of h.zones ?? []) if (z.k === 'boost') {
-            const left = z.ax > 0, x = left ? z.box[0] - 0.3 : z.box[2] + 0.3, y = (z.box[1] + z.box[3]) / 2;
-            box(m, f, x - 0.18, x + 0.18, y - 0.3, y + 0.3, -0.1, 0.6, BLACK);
-            for (const hh of [0.18, 0.42]) lathe(m, f.kit(left ? x + 0.185 : x - 0.185, y), 0, 0, [[0.1, hh - 0.1], [0.1, hh + 0.1]], GREY, 10);
-        }
-        for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; bar(m, f.P(1.8 + Math.cos(a) * 0.12, 6.6 + Math.sin(a) * 0.12, -0.1), f.P(1.8, 6.6, 1.9), 0.012, k % 2 ? RED : WHITE, 3); }
-        ball(m, f, 1.8, 6.6, 0.04, 1.92, RED, 6);
-        sign(f, L, -1.75, 6.2, 0.15, 0.8, 0.3, '#2E3A5C', '#36d6b8', 'Möckeln FM', ['♪ 103,1 ♪']);
-    },
     square(m, f, h, L) {
         // the fountain (a post), benches, lamp posts and the event screen
         const [x, y, r] = circlesOf(h)[0]!;
