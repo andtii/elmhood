@@ -17,5 +17,7 @@ test('the games we have something for, by the map\'s words; no other, and none t
   assert.deepEqual(of('tennis'), ['t']);
   assert.deepEqual(of('beachvolleyball'), []);
   assert.deepEqual(of(undefined), []);
+  const on = (sport: string, surface?: string) => pitchesOf([{ id: 'w1', tags: { leisure: 'pitch', sport, ...(surface ? { surface } : {}) }, outer: turned(20, 10, 0) }])[0]!.on;
+  assert.deepEqual([on('soccer'), on('soccer', 'asphalt'), on('tennis'), on('tennis', 'concrete'), on('basketball'), on('basketball', 'grass'), on('soccer;basketball', 'acrylic')], [undefined, 'asphalt', 'clay', 'asphalt', 'asphalt', undefined, 'court']);
   assert.deepEqual(of('soccer', [[0, 0], [100, 0], [0, 80]]), []);
 });
