@@ -4,7 +4,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, MeshStandardMaterial } from 'three';
 import { WAVE_PERIOD } from '../world/water/waves.ts';
 import { WATER_ORDER } from '../world/water/material.ts';
-import { windSurfaceAt } from '../world/water/surface.ts';
 import { LIFETIME, registerTrail, section, spread, sprayHeight, wakeAt, type Section, type Source } from '../world/water/wash.ts';
 import { half, type HullSize } from './hull.ts';
 
@@ -28,8 +27,6 @@ export class Wake {
     private colour = dynamic(4);
     private normal = dynamic(3);
     private bow = section();
-    private eyeX = 0;
-    private eyeZ = 0;
     readonly rows = Array.from({ length: ROWS }, section);
     active = false;
     private release: () => void;
@@ -68,7 +65,7 @@ export class Wake {
 
     hide() { this.active = this.mesh.visible = false; }
 
-    update(now: number, boat: Source, past: Passage, eye: { x: number; z: number }, skis?: Source) {
+    update(now: number, boat: Source, past: Passage, skis?: Source) {
         const h = this.hull;
         let energy = 0;
         for (let i = 0; i < ROWS; i++) {
@@ -79,7 +76,6 @@ export class Wake {
         }
         if (energy < 0.006) { this.hide(); return; }
         this.mesh.visible = this.active = true;
-        this.eyeX = eye.x; this.eyeZ = eye.z;
         const t = now % WAVE_PERIOD;
         for (let i = 0; i < BOW; i++) {
             const u = i / BOW, z = (2 * u - 1) * h.l, row = this.bow;
@@ -87,29 +83,24 @@ export class Wake {
             row.width *= 0.55 + 0.45 * u;
             row.foam *= Math.min(1, u * 8);
             row.height *= Math.min(1, u * 8);
-            this.drawRow(i, row, now, t);
+            this.drawRow(i, row, t);
         }
-        for (let i = 0; i < ROWS; i++) this.drawRow(i + BOW, this.rows[i]!, now, t);
+        for (let i = 0; i < ROWS; i++) this.drawRow(i + BOW, this.rows[i]!, t);
         this.drops(boat, t, skis);
         this.pos.needsUpdate = this.colour.needsUpdate = this.normal.needsUpdate = true;
     }
 
-    // Sample the wind once per strip at a station. A crest has a darker
+    // The lake mesh is flat. Only the wake has height. A crest has a darker
     // flank and a broken white lip. The prop wash mixes into a broader,
     // progressively thinner trail.
-    private drawRow(i: number, row: Section, now: number, t: number) {
+    private drawRow(i: number, row: Section, t: number) {
         const { x, z, s, c, ridge, width, height, foam } = row;
         for (let k = 0; k < (i < BOW ? 2 : 3); k++) {
             const side = k === 0 ? 1 : -1, centre = k === 2;
             const mid = centre ? 0 : side * ridge;
             const span = centre ? this.hull.w + (i - BOW) * 0.044 : 2 * width;
             const px = x + mid * c, pz = z - mid * s;
-            const d2 = (px - this.eyeX) ** 2 + (pz - this.eyeZ) ** 2;
-            let base = this.level + 0.024;
-            if (d2 < 15 ** 2) {
-                const f = Math.min(1, (15 - Math.sqrt(d2)) / 8);
-                base += windSurfaceAt(px, pz, now, Infinity, this.level) * f * f * (3 - 2 * f);
-            }
+            const base = this.level + 0.015;
             for (let j = 0; j < WIDTH; j++) {
                 const index = k * STRIP + i * WIDTH + j;
                 const u = 2 * j / (WIDTH - 1) - 1, d = u * span;
