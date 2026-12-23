@@ -10,6 +10,7 @@ import { over } from '../swim/jetty.ts';
 import { okAboard } from '@elmhood/protocol';
 import { aboard as place } from '../state.ts';
 import { toLocal, toWorld } from '../vehicles/cabin.ts';
+import { letGo } from '../vehicles/rider.ts';
 import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { DECK, ON } from './plan.ts';
 import { boatNear, boats, boatStep, boatTick, decksAfloat, dropBoats, gateOpen, LEVEL, onBoat, ride } from './riding.ts';
@@ -134,4 +135,32 @@ it('stays aboard through wind chop at a stop and the first moments of departure'
         expect(high - low).toBeGreaterThan(0.04);
         expect(drift).toBeLessThan(0.02);
     } finally { environment.wind = saved; }
+});
+
+it('lets go of whoever jumps by the map: not taken back over a shut gate, and their state says nothing of it, also where there is no boat', () => {
+    for (const [s, x, z] of [[400, 74, -60], [5, 74, -60], [400, 0, 30]] as const) {
+        aboard(s, { x: 0.3, y: DECK.floor, z: 2.5 });
+        run(0.5);
+        seatPress.pressed = true;
+        run(0.5);
+        const { seat } = ride, f = boats[0]!.f;
+        expect(place.at).toMatchObject({ t: 'boat0', s: seat });
+        // (as Player.tsx does it when one jumps; the last one lands so near that the boat is still there)
+        letGo();
+        expect([ride.key, place.at, boats[0]!.taken.has(seat)]).toEqual(['', undefined, false]);
+        const to = x === 0 ? { x: f.x + z, z: f.z } : { x, z };
+        p.place(to.x, 141.64, to.z);
+        for (let i = 0; i < 30; i++) { clock.t += DT * 1000; boatTick(RAPIER, world, DT, p.curr.x, p.curr.z); if (boatNear(p)) boatStep(p, true, DT, 0, turn); }
+        expect(Math.hypot(p.curr.x - to.x, p.curr.z - to.z)).toBeLessThan(0.1);
+        expect([onBoat(), place.at]).toEqual([false, undefined]);
+    }
+});
+
+it('says so too when the boat is gone from under one some other way', () => {
+    aboard(400);
+    run(0.5);
+    expect(place.at?.t).toBe('boat0');
+    p.place(74, 141.64, -60);
+    run(0.2);
+    expect([onBoat(), place.at]).toEqual([false, undefined]);
 });

@@ -7,6 +7,7 @@ import { remotes } from '../net/net.ts';
 import { seatPress } from '../seats/state.ts';
 import { aboard } from '../state.ts';
 import { toLocal, toWorld } from '../vehicles/cabin.ts';
+import { letGo } from '../vehicles/rider.ts';
 import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { flights, way } from './flight.ts';
 import { airplane } from './model.ts';
@@ -86,6 +87,21 @@ it('carries whoever leans on its walls and its shut door all through its bends',
 it('keeps whoever is in it when the page stands still for a while up there', () => {
     run(0.2); vehiclePress.main = true; run(90);
     for (const secs of [3, 40, 200]) { clock.t += secs * 1000; run(0.2); expect(inPlane(), `${secs} s`).toBe(true); expect(Math.abs(local().y - ROOM.floor)).toBeLessThan(0.3); }
+}, 60_000);
+
+it('lets go of whoever jumps by the map in the air, standing or on a seat: the shut door takes nobody back', () => {
+    for (const seated of [false, true]) {
+        clock.t = T0 - 30_000; planeTick(RAPIER, world, DT, HOME.x, HOME.y, HOME.z);
+        toWorld(plane.f, OFF.x - 0.8, 0, DOOR.z, at); p.place(at.x, at.y, at.z);
+        run(0.2); vehiclePress.main = true; run(90);
+        if (seated) { put(0, SEATS[7]!.z + 0.2); run(0.1); seatPress.pressed = true; run(1); }
+        expect([inPlane(), aboard.at?.t, aboard.at?.s !== undefined]).toEqual([true, KEY, seated]);
+        letGo();
+        expect([inPlane(), aboard.at, plane.taken.size]).toEqual([false, undefined, 0]);
+        p.place(HOME.x + 20, HOME.y, HOME.z); run(1);
+        expect(Math.hypot(p.curr.x - HOME.x - 20, p.curr.z - HOME.z)).toBeLessThan(0.1);
+        expect([inPlane(), aboard.at]).toEqual([false, undefined]);
+    }
 }, 60_000);
 
 it('says when it flies next, and is made of few enough triangles', () => {

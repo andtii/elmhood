@@ -16,3 +16,4 @@ A small passenger boat, made up, between Bökhult, Möckelns badplats and Diö (
 - A swimmer beside it climbs up on it as on a jetty (`decksAfloat`). A place on the boat isn't saved: a reload lands where one last stood on land.
 - After a change to the way: `route.test.ts` says where it is too near a shore, a jetty or the other boat, and whether it still keeps the timetable.
 - Dev, in any build: `?boat=600` has the boats 600 s further on in their round. `?probe=1` adds `__elmhood.boat()`.
+- **A jump lets go of what one rides** (`letGo` in `vehicles/rider.ts`, called by `player/Player.tsx` before any jump): every kind that joins with `rides` says there how its rider is let out of it. Without it a shut gate takes one back, or one's state goes on saying one is aboard, and the server then lets one start no game.

@@ -84,9 +84,12 @@ export class Rider {
 
 /** A kind of vehicle the player may ride: its rider, where the one ridden is drawn, and what its displays say comes next. */
 export type Vehicle = { kind: 'bus' | 'boat' | 'balloon' | 'plane'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string;
+    /** the player isn't in it any more, wherever they are: its seat is free, and their state says so */ letGo(): void;
     /** its size outside, when it has a roof and walls (the weather stays out: sky/dryRide.ts) */ shell?(key: string): { len: number; width: number; height: number } | undefined };
 const kinds: Vehicle[] = [];
 export function rides(v: Vehicle) { kinds.push(v); }
+/** Before any jump (player/Player.tsx): out of whatever one rides, or a shut gate or a seat takes one back to it from where one lands. */
+export function letGo() { for (const v of kinds) if (v.rider.key !== '') v.letGo(); }
 /** What the local player rides now, standing or seated; and only when seated. */
 export const ridden = (): Vehicle | null => kinds.find((v) => v.rider.key !== '') ?? null;
 export const seated = (): Vehicle | null => kinds.find((v) => v.rider.key !== '' && v.rider.seat >= 0) ?? null;

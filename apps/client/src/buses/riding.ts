@@ -30,6 +30,7 @@ export const ride = Object.assign(new Rider(), { asked: false });
 rides({
     kind: 'bus', rider: ride, frame: (key) => liveBuses.get(key)?.frame, shell: (key) => liveBuses.get(key)?.model.spec,
     next: (key) => { const next = liveBuses.get(key)?.next ?? ''; return next && ride.asked ? `${next} · stannar` : next; },
+    letGo() { solid.get(ride.key)?.taken.delete(ride.seat); const v = liveBuses.get(ride.key); if (v) v.asked = false; ride.forget(); ride.asked = false; },
 });
 
 type Solid = { v: BusView; bodies: BusBodies; f: BusFrame; taken: Set<number>;

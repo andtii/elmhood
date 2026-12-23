@@ -79,10 +79,12 @@ const l: P3 = { x: 0, y: 0, z: 0 };
 export class DeckRide<D extends Deck> {
     readonly rider = new Rider();
     private stood = false;
+    /** the one our state says we are aboard ('': none), also when it is too far off to be there any more */
+    private said = '';
     /** where the player last stood in the one they ride (its frame) */
     private readonly last: P3 = { x: 0, y: 0, z: 0 };
     constructor(private readonly k: DeckKind<D>) {
-        rides({ kind: k.kind, rider: this.rider, frame: (key) => { const d = this.of(key); return d && k.drawn(d); }, next: (key) => { const d = this.of(key); return d ? k.next(d) : ''; }, ...(k.shell ? { shell: () => k.shell } : {}) });
+        rides({ kind: k.kind, rider: this.rider, frame: (key) => { const d = this.of(key); return d && k.drawn(d); }, next: (key) => { const d = this.of(key); return d ? k.next(d) : ''; }, letGo: () => this.letGo(), ...(k.shell ? { shell: () => k.shell } : {}) });
         ridesAlong<D>({ all: () => k.all(), key: (d) => d.key, cabin: () => k.room, frame: (d) => k.drawn(d) });
     }
     get on() { return this.rider.key !== ''; }
@@ -114,10 +116,12 @@ export class DeckRide<D extends Deck> {
         return false;
     }
     /** Our place in it, for our state: as a train's (trains/riding.ts). */
-    private tell(b: PlayerBody, d: D | null, at = d && toLocal(d.f, b.curr.x, b.curr.y, b.curr.z, l)) {
-        if (d && at) { aboard.at = placeAboard(d.key, at, me.yaw - d.f.yaw, this.rider.seat); }
-        else if (this.of(aboard.at?.t ?? '')) { aboard.at = undefined; aboard.refused = false; }
+    private tell(b: PlayerBody | null, d: D | null, at = b && d && toLocal(d.f, b.curr.x, b.curr.y, b.curr.z, l)) {
+        if (d && at) { aboard.at = placeAboard(d.key, at, me.yaw - d.f.yaw, this.rider.seat); this.said = d.key; }
+        else if (this.said) { if (aboard.at?.t === this.said) { aboard.at = undefined; aboard.refused = false; } this.said = ''; }
     }
+    /** Out of it, wherever it is: its seat is free, and our state says nothing of it. */
+    private letGo() { const { rider } = this; if (rider.seat >= 0) this.of(rider.key)?.taken.delete(rider.seat); rider.forget(); this.tell(null, null); }
 
     /**
      * One tick of the ride, after the world has stepped (player/Player.tsx). `can`: no jump on the map under way. `full`: what
@@ -133,7 +137,7 @@ export class DeckRide<D extends Deck> {
         const mine = can && rider.seat < 0 ? this.of(rider.key) : undefined, jumped = !!mine?.bodies && clock.snapped;
         if (mine?.bodies && (jumped || (!d && !k.gateOpen(mine)))) { d = mine; if (!jumped || !mine.bodies.carries(b)) rider.enter(b, mine.key, mine.f, this.clear(this.last)); }
         sayTick(dt);
-        if (rider.key && d?.key !== rider.key) { const old = this.of(rider.key); if (old && rider.seat >= 0) old.taken.delete(rider.seat); rider.forget(); }
+        if (rider.key && d?.key !== rider.key) this.letGo();
         if (!d) this.tell(b, null);
         let main: Action = '';
         if (d) {
