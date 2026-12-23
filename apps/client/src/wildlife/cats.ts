@@ -68,9 +68,11 @@ export class Cat implements Doing {
     private still = 0; private calm = 0;
     /** on a way of its own, from one of its places to another; else it is where everybody has it */
     private own: { a: XZ; b: XZ } | null = null;
+    private readonly h: Herd;
     private readonly tame: boolean;
 
-    constructor(private readonly h: Herd, t: number, door: boolean) {
+    constructor(h: Herd, t: number, door: boolean) {
+        this.h = h;
         this.tame = isTame(h.seed);
         const k = Math.floor((t + h.shift) / h.period), a = spotAt(h, k - 1), b = spotAt(h, k);
         deerPose(h, 0, t, pose);

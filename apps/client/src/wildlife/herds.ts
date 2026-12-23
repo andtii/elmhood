@@ -9,7 +9,7 @@
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
 import { hashString, inRing, segSegDist, tileOfWorld } from '@elmhood/protocol';
-import region from '../../../../town/region.json';
+import region from '../../../../town/region.json' with { type: 'json' };
 import { placedRings } from './placed.ts';
 
 export type XZ = [number, number];
