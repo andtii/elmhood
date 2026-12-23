@@ -1,18 +1,20 @@
-// Drawing notes: each note is a square in one canvas per board (10 x 10 cells), so a whole board
-// of notes is one texture and one draw call. The text is drawn small; the HUD shows it in full.
+// Drawing notes: each note is a square in one canvas per board (ten in a row, as many rows as there are
+// notes for, ten at most), so a whole board of notes is one texture and one draw call. The text is drawn small; the HUD shows it in full.
 import { mentionRuns, type Note } from '@elmhood/protocol';
 import { newSheet } from './sheet.ts';
 
 export const CELLS = 10;
 const SIZE = 2048, CELL = Math.floor(SIZE / CELLS);
 
-export const newAtlas = () => newSheet(SIZE, SIZE, 4);
+/** How many rows `notes` of them take: a sheet for a hundred is 17 MB to send to the graphics card. */
+export const rowsFor = (notes: number) => Math.min(CELLS, Math.max(1, Math.ceil(notes / CELLS)));
+export const newAtlas = (rows: number) => newSheet(SIZE, rows * CELL, 4);
 
-/** Cell `i`'s uv rectangle: [u0, v0, u1, v1] (v up, as three.js textures). */
-export function cellUv(i: number): [number, number, number, number] {
-    const cx = i % CELLS, cy = Math.floor(i / CELLS), pad = 2 / SIZE;
+/** Cell `i`'s uv rectangle in a sheet of `rows`: [u0, v0, u1, v1] (v up, as three.js textures). */
+export function cellUv(i: number, rows: number): [number, number, number, number] {
+    const cx = i % CELLS, cy = Math.floor(i / CELLS), pad = 2 / SIZE, high = rows * CELL, padV = 2 / high;
     const u0 = (cx * CELL) / SIZE + pad, u1 = ((cx + 1) * CELL) / SIZE - pad;
-    const v1 = 1 - (cy * CELL) / SIZE - pad, v0 = 1 - ((cy + 1) * CELL) / SIZE + pad;
+    const v1 = 1 - (cy * CELL) / high - padV, v0 = 1 - ((cy + 1) * CELL) / high + padV;
     return [u0, v0, u1, v1];
 }
 
