@@ -17,6 +17,8 @@ export type Company = {
     group: Object3D;
     /** where it stands beside or before the walker, and half its width and length: dark under it (world/contact.ts) */
     under?: { x: number; z: number; wide: number; long: number };
+    /** where it stands when nothing is dark under it (a child): the ground there may be higher or lower than the walker's */
+    by?: { x: number; z: number };
     /** a dog, standing at `under` */
     dog?: Dog;
     /** the post's trolley: they are at a mailbox since so many ms, or -1: on their way (set before `update`) */
@@ -66,7 +68,7 @@ function makeChild(seed: number): Company {
     a.group.scale.setScalar(0.8);
     const group = new Group();
     group.add(a.group);
-    return { group, update: (dt, speed) => a.update(dt, speed, speed > 0 ? 'walk' : 'idle', 0), dispose: () => a.dispose() };
+    return { group, by: { x: -0.55, z: 0.05 }, update: (dt, speed) => a.update(dt, speed, speed > 0 ? 'walk' : 'idle', 0), dispose: () => a.dispose() };
 }
 
 const PAINT = ['#31564a', '#2E3A5C', '#7a2f2a', '#3a3a3f', '#8fa7b5', '#b98a3a'];
