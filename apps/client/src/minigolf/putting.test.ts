@@ -14,6 +14,10 @@ test('opening lies face the lane with room to add weight', () => {
     assert.deepEqual(setup(leans, x, y + 0.5), setup(h, x, y + 0.5));
     const [ax, ay] = h.line[1]!;
     assert.equal(setup({ ...leans, winds: true }, x, y).aim, Math.atan2(ax - x, ay - y));
+    // a leg that says its own strength, for a ball that lies by it; the others as reckoned
+    const line: [number, number][] = [h.tee, [x, y + 2], [x + 2, y + 2]], legs = { ...h, line, legV: [0, 3.9] };
+    assert.ok(Math.abs(speedOf(setup(legs, x + 1, y + 2.1).power) - 3.9) < 0.1);
+    assert.deepEqual(setup(legs, x + 0.1, y + 0.7), setup({ ...h, line }, x + 0.1, y + 0.7));
     // past the cup: straight back at it
     const first = HOLES[0]!;
     assert.equal(setup(first, first.cup[0], first.cup[1] + 0.3).aim, Math.PI);
