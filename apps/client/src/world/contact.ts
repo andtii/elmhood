@@ -5,9 +5,10 @@
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, ShaderMaterial, UniformsLib, UniformsUtils, type Object3D } from 'three';
 import { TOUCH } from '../device.ts';
 import { mayBeInView } from './asSeen.ts';
+import { MOST_STILL, stillPatches } from './stillPatches.ts';
 
 /** How many there is room for; the first that come have them (whoever pushes goes by its own reach). */
-const MOST = 160;
+const MOST = 160 + MOST_STILL;
 /** How dark in the middle: under somebody's feet, and under a car, where hardly any daylight comes in. */
 export const UNDER_FEET = 0.5, UNDER_CAR = 0.75;
 /** How far (m) past the thing the patch has faded out. */
@@ -125,6 +126,10 @@ const upright = new Matrix4();
 /** Something standing upright at (x, y, z), turned `yaw`. */
 export function standsAt(x: number, y: number, z: number, yaw: number, wide: number, long: number, dark: number, fade = FADE) {
     if (dark > 0.01) contacts.push(upright.makeRotationY(yaw).setPosition(x, y, z), wide, long, dark, null, fade);
+}
+/** What stands still near the player at (x, z) (stillPatches.ts): when all that moves has pushed its own. */
+export function stillStands(x: number, z: number) {
+    for (const p of stillPatches.near(x, z, SMALL_FAR)) standsAt(p.x, p.y, p.z, p.yaw, p.wide, p.long, p.dark * contactAt(Math.hypot(p.x - x, p.z - z), SMALL_FAR), p.fade);
 }
 /** A car or a bus with its wheels on the ground at `m`, so far (m) from the player. */
 export function underCar(m: Matrix4, size: { width: number; len: number }, d: number) {

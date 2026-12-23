@@ -2,9 +2,10 @@
 // in the countryside's look (town-kit country-look.ts), its floor at the highest point of its footprint and
 // its walls down to the lowest (a plinth on the downhill side, as the towns' tiles have it); all of a cell's
 // in one mesh, with what is solid of them.
-import { MeshBuilder, addBuilding, countryLook, roundBale, SMALL_HEIGHT, woodpile, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, countryLook, roundBale, boulderHeap, SMALL_HEIGHT, woodpile, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { sampleGrid } from '../../../../../packages/protocol/src/pastEdge.ts';
+import type { Cairn } from './woodEdge.ts';
 import type { Place } from './farms.ts';
 import { blocked, ringOf, samples, type FarHouse, type Keep } from './houses.ts';
 import { drawFieldWalls, type FieldWall } from '../fieldWalls.ts';
@@ -31,14 +32,14 @@ export function standing(h: FarHouse, keep: Keep, barn = false): GenBuilding | n
     return b;
 }
 
-/** What is round a cell's houses: where each looks, all that reach into the cell, and the places (farms.ts). */
-export type Round = { faces: ReadonlyMap<string, XZ>; near: readonly FarHouse[]; places: readonly Place[] };
+/** What is round a cell's houses: where each looks, all that reach into the cell, and the places (farms.ts), the heaps of stones in the fields (woodEdge.ts). */
+export type Round = { faces: ReadonlyMap<string, XZ>; near: readonly FarHouse[]; places: readonly Place[]; stones?: readonly Cairn[] };
 const NOTHING: Round = { faces: new Map(), near: [], places: [] };
 
 /** A cell's houses, and the walls along its fields on its ground `grid`, in one mesh (the building material's attributes: windows in the shader, lit at night) and
  *  what you bump into; null when it has none. */
 export function houseMesh(houses: GenBuilding[], walls: readonly FieldWall[] = [], grid?: GenTile['terrain'][0], round: Round = NOTHING): { mesh: Packed; solid: Trimesh } | null {
-    if (!houses.length && !walls.length && !round.places.length) return null;
+    if (!houses.length && !walls.length && !round.places.length && !round.stones?.length) return null;
     const m = new MeshBuilder(), solid = new MeshBuilder(), rings = round.near.map((h) => ({ id: h.i, ring: ringOf(h) }));
     for (const b of houses) {
         const look = countryLook(b);
@@ -49,6 +50,7 @@ export function houseMesh(houses: GenBuilding[], walls: readonly FieldWall[] = [
     }
     if (grid) {
         const n = (grid.n - 1) * grid.step, [x0, z0] = grid.origin, here = (x: number, z: number) => x >= x0 && x < x0 + n && z >= z0 && z < z0 + n, yard = { m, solid, y: (x: number, z: number) => sampleGrid(grid, x, z), month: 6 };
+        for (const s of round.stones ?? []) boulderHeap(yard, s.x, s.z, s.r, s.h);
         for (const { bales, wood } of round.places) {
             for (const { x, z, angle } of bales) if (here(x, z)) roundBale(yard, x, z, angle);
             if (wood && here(wood.x, wood.z)) woodpile(yard, wood.x, wood.z, wood.angle);

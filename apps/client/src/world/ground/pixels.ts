@@ -2,14 +2,14 @@
 //
 // detail (1024², period DETAIL_PERIOD metres): one luminance pattern per channel, mean ~0.5,
 //   R asphalt (aggregate + fine noise), G concrete slabs 0.4 m with joints,
-//   B gravel (pebbles), A grass (blades + clumps).
+//   B gravel (small stones side by side in sand), A grass (blades + clumps).
 // ballast (512², period BALLAST_PERIOD metres): a railway's crushed stone, lit, in colour.
 // macro (256², tileable smooth noise): R fbm tone, G blobs (patching), B second fbm.
 // clouds (256², for the sky's dome, sky/dome.ts): R where a cloud is, in heaps, G smooth noise, B the curls at its edge.
 
 export const DETAIL_PERIOD = 4; // metres covered by one repeat of the detail texture
 export const SLAB = 0.4;        // concrete slab size in metres (10 per period)
-export const DETAIL_SIZE = 1024, MACRO_SIZE = 256, CLOUD_SIZE = 256, BALLAST_SIZE = 512;
+export const DETAIL_SIZE = 1024, MACRO_SIZE = 256, CLOUD_SIZE = 256, BALLAST_SIZE = 512, SNOW_SIZE = 256;
 /** Stones across the ballast's picture, and how wide one is (m). */
 const STONES = 32, STONE = 0.058;
 export const BALLAST_PERIOD = STONES * STONE;
@@ -52,6 +52,20 @@ function dots(buf: Float32Array, S: number, count: number, rMin: number, rMax: n
     }
 }
 
+/** Gravel: small stones side by side, a few larger ones pressed down among them, each of its own tone, lit from one side and dark at its foot on the other (wrapping). */
+function pebbles(buf: Float32Array, S: number, r: () => number) {
+    const wrap = (n: number) => ((n % S) + S) % S;
+    for (const [count, rMin, rMax] of [[46000, 1.3, 2.6], [5200, 2.6, 4.2], [420, 4.2, 6.5]] as const) for (let k = 0; k < count; k++) {
+        const cx = r() * S, cy = r() * S, rad = rMin + r() * (rMax - rMin), long = 0.65 + r() * 0.35, turn = r() * 3.1416, c = Math.cos(turn), s = Math.sin(turn), R = Math.ceil(rad) + 1;
+        const tone = 0.55 + (r() - 0.5) * 0.26 + (r() < 0.05 ? 0.12 : 0);
+        for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+            const a = (x * c + y * s) / rad, b = (y * c - x * s) / (rad * long), d = Math.hypot(a, b), i = wrap(Math.floor(cy) + y) * S + wrap(Math.floor(cx) + x);
+            if (d < 1) buf[i] = tone + 0.13 * (0.8 * y - 0.6 * x) / rad * d;
+            else if (0.8 * y - 0.6 * x < 0 && d < 1 + 1.2 / rad) buf[i] = buf[i]! * 0.8;
+        }
+    }
+}
+
 /** Blades of grass, 3..7 cm long and a few mm wide, in tufts that lean each their own way: dark at the root, light at the tip (wrapping). */
 function blades(buf: Float32Array, S: number, count: number, r: () => number) {
     for (let k = 0; k < count;) {
@@ -86,14 +100,14 @@ export function detailPixels(): Uint8Array<ArrayBuffer> {
         let p = 0.53 + tone + (r() - 0.5) * 0.08 + (fbm(u, v, 32, 2, 5) - 0.5) * 0.1;
         if (edge < 2) p = 0.22 + edge * 0.05; else if (edge < 4) p -= 0.05;
         paving[i] = p;
-        // gravel: grainy base
-        gravel[i] = 0.47 + (r() - 0.5) * 0.22 + (fbm(u, v, 40, 2, 7) - 0.5) * 0.12;
+        // gravel: the sand its stones lie in (they are put on it below)
+        gravel[i] = 0.445 + (r() - 0.5) * 0.14;
         // grass: the dark between the blades, over clumps (the blades: below)
         grass[i] = 0.42 + (r() - 0.5) * 0.08 + (fbm(u, v, 8, 4, 13) - 0.5) * 0.3;
     }
-    // aggregate stones in asphalt (light and dark), pebbles in gravel, flowers/dry bits in grass
+    // aggregate stones in asphalt (light and dark), stones on the gravel, flowers/dry bits in grass
     dots(asphalt, S, 14000, 1, 2.4, () => (r() < 0.6 ? 0.16 : -0.14), r);
-    dots(gravel, S, 7000, 2, 6, () => (r() - 0.45) * 0.45, r);
+    pebbles(gravel, S, rng(77));
     blades(grass, S, 130000, r);
     const data = new Uint8Array(S * S * 4);
     const b = (f: number) => Math.max(0, Math.min(255, Math.round(f * 255)));
@@ -169,6 +183,26 @@ export function cloudPixels(): Uint8Array<ArrayBuffer> {
         data[i * 4 + 1] = at(fbm(u, v, 6, 4, 91));
         data[i * 4 + 2] = at(curls[i]! - 0.08);
         data[i * 4 + 3] = 255;
+    }
+    return data;
+}
+
+/** Metres of drifts in the snow's picture; near by it is read once more, SNOW_FINE times as small: ripples and crystals. */
+export const SNOW_PERIOD = 64, SNOW_FINE = 13.7;
+/** What the tilts are kept as: 0.5 + tilt * this. */
+export const SNOW_TILT = 1.5;
+/** 256², RGBA: snow as the wind has laid it. How far the drifts lean east and south (r, g), how deep in a hollow it is (b), and in one of some
+ *  thirty pixels a crystal (a). Farther off its mean is level snow without glitter. (Worked out for each pixel of the ground: ten sines, half a millisecond.) */
+export function snowPixels(): Uint8Array<ArrayBuffer> {
+    const S = SNOW_SIZE, T = 2 * Math.PI, data = new Uint8Array(S * S * 4), at = rng(2027), b = (f: number) => Math.max(0, Math.min(255, Math.round(f * 255)));
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = T * (x + 0.5) / S, v = T * (y + 0.5) / S, i = (y * S + x) * 4;
+        // two trains of waves, neither straight; whole turns, so that the picture meets itself
+        const one = 5 * u + 3 * v + 1.8 * Math.sin(2 * v + 0.6 * Math.sin(2 * u)), two = 8 * v - 4 * u + 1.5 * Math.sin(3 * u);
+        data[i] = b(0.5 + SNOW_TILT * (0.17 * 0.86 * Math.cos(one) - 0.13 * 0.4 * Math.cos(two)));
+        data[i + 1] = b(0.5 + SNOW_TILT * (0.17 * 0.51 * Math.cos(one) + 0.13 * 0.92 * Math.cos(two)));
+        data[i + 2] = b(0.5 - 0.3 * Math.sin(one) - 0.2 * Math.sin(two));
+        data[i + 3] = at() < 1 / 30 ? 255 : 0;
     }
     return data;
 }

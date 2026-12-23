@@ -10,7 +10,7 @@ import { PEBBLES } from './stone.ts';
 import { PLOUGH_GLSL } from './plough.ts';
 import { MeshStandardMaterial, Vector3, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
-import { ballastTexture, detailTexture, macroTexture, BALLAST_PERIOD, DETAIL_PERIOD } from './textures.ts';
+import { ballastTexture, detailTexture, macroTexture, snowTexture, BALLAST_PERIOD, DETAIL_PERIOD } from './textures.ts';
 
 import type { Cut } from './surf.ts';
 export { SURF, type Cut } from './surf.ts';
@@ -112,9 +112,11 @@ const FRAG_COLOUR = /* glsl */`
 `;
 
 function patchSurface(m: MeshStandardMaterial) {
+    m.defines = { ...m.defines, SNOW_DRIFTS: '' };   // (as the lawns beside it have, or one sees the edge)
     m.onBeforeCompile = (s) => {
         s.uniforms.uDetail = { value: detailTexture() };
         s.uniforms.uMacro = { value: macroTexture() };
+        s.uniforms.tDrifts = { value: snowTexture() };
         s.uniforms.uBallast = { value: ballastTexture() };
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
@@ -124,7 +126,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-10';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-11';
     return m;
 }
 
@@ -207,6 +209,7 @@ for (int i = 0; i < ${MAX_CUTS}; i++) {
  *  iPad's graphics card what is hidden behind it too. */
 export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): MeshStandardMaterial {
     const m = new MeshStandardMaterial({ map, roughness: 1 }), cut = cuts.length > 0;
+    m.defines = { ...m.defines, SNOW_DRIFTS: '' };
     const segs = Array.from({ length: MAX_CUTS }, (_, i) => {
         const c = cuts[i];
         return c ? new Vector4(c.a[0], c.a[1], c.b[0], c.b[1]) : new Vector4();
@@ -216,6 +219,7 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
     m.onBeforeCompile = (s) => {
         s.uniforms.uDetail = { value: detailTexture() };
         s.uniforms.uMacro = { value: macroTexture() };
+        s.uniforms.tDrifts = { value: snowTexture() };
         s.uniforms.uSeason = seasonLook;
         if (cut) {
             s.uniforms.uCut = { value: segs };
@@ -235,6 +239,6 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
         if (shore) s.uniforms.uLakeWeather = lakeWeather;
         if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + LAP + PEBBLES);
     };
-    m.customProgramCacheKey = () => `elmhood-ground-terrain-5${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-6${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
 }

@@ -26,6 +26,7 @@ import { seenOf } from './loadedTiles.ts';
 import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { playBenches } from '../../apps/client/src/world/playgrounds.ts';
+import { withPathLamps } from '../../apps/client/src/world/props/pathLamps.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
 import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.ts';
 import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
@@ -540,7 +541,7 @@ export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile
         // (with the garages the map lacks: nobody walks through one)
         t.buildings = gardenBuildings(t.buildings as unknown as GenBuilding[], seenOf(root, t as unknown as GenTile).looks, (t as unknown as GenTile).terrain[0]!).list as unknown as NetTile['buildings'];
         // with the benches it puts up itself, as the client has them
-        tiles.push(withBenches(pavementsOf(key, t, DRIVE), [...tileBenches(root, id) ?? [], ...playBenches(id)]));
+        tiles.push(withBenches(withPathLamps(pavementsOf(key, t, DRIVE)), [...tileBenches(root, id) ?? [], ...playBenches(id)]));
     }
     const places = (JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/places.gen.json` : 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] }).places;
     return { roads: { ...roads, edges: pavementsOn(key, roads.edges, DRIVE) }, tiles, places, opts: key ? { anyHouse: true } : {} };

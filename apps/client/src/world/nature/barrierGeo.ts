@@ -21,11 +21,20 @@ const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
  *  along it, from a number of its own on (`TIMBERS` of them, so far apart), so that no two next to each other are the same. */
 export const WOOD_U = 1, TIMBERS = 64, TIMBER = 8;
 
+/** What a wall says it is laid of: u from here on plus the metres along it, v its height over the ground (materials.ts `MASONRY`). */
+export const STONE_U = 1000, BRICK_U = 2000, BLOCK_U = 3000, RENDER_U = 4000, COPING_U = 5000;
+/** What a wall is laid of, by what the map says, else its colour: red is brick, grey is blocks, anything else has a coat on. A guess, but for the map's. */
+export function laidOf(material: string | undefined, c: Color): number {
+    if (material === 'stone' || material === 'brick') return material === 'stone' ? STONE_U : BRICK_U;
+    const most = Math.max(c.r, c.g, c.b), grey = most - Math.min(c.r, c.g, c.b) < 0.16 * most;
+    return c.r > 1.6 * c.g ? BRICK_U : grey && most < 0.55 ? BLOCK_U : RENDER_U;
+}
+
 /**
  * Oriented box along a -> b with half width hw; bottom at ya0/yb0, top at ya1/yb1 (so it
  * follows the slope). Appends render faces to `g` (if given) and collision triangles to `col`.
  */
-export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' | { /** timber: which piece it is, and whether it stands (a post) or lies along a -> b */ wood: number; up?: boolean } = NO_UV, cTop?: Color, /** of the faces below, those drawn (all) */ shown?: readonly number[]) {
+export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' | { /** timber: which piece it is, and whether it stands (a post) or lies along a -> b */ wood: number; up?: boolean } | { /** masonry: what it is laid of, how far along the wall this piece begins and how high over the ground its foot is */ laid: number; along: number; foot: number } = NO_UV, cTop?: Color, /** of the faces below, those drawn (all) */ shown?: readonly number[]) {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
     const nx = (-dz / L) * hw, nz = (dx / L) * hw;
     // corners: 0..3 bottom (a-, a+, b+, b-), 4..7 top
@@ -36,7 +45,7 @@ export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a:
     // faces as corner quads, wound counter-clockwise from outside: top, bottom, the two sides, the ends at a and at b
     const F: [number, number, number, number][] = [[4, 5, 6, 7], [0, 3, 2, 1], [0, 4, 7, 3], [1, 2, 6, 5], [0, 1, 5, 4], [3, 7, 6, 2]];
     if (g) {
-        const [u0, v0, u1, v1] = Array.isArray(uv) ? uv : NO_UV, wood = typeof uv === 'object' && 'wood' in uv ? uv : null;
+        const [u0, v0, u1, v1] = Array.isArray(uv) ? uv : NO_UV, wood = typeof uv === 'object' && 'wood' in uv ? uv : null, wall = typeof uv === 'object' && 'laid' in uv ? uv : null;
         const uvs: [number, number][] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
         const e1 = new Vector3(), e2 = new Vector3(), n = new Vector3();
         for (const f of shown ? shown.map((i) => F[i]) : F) {
@@ -51,6 +60,11 @@ export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a:
                 if (uv === 'world') { // world-scaled, so the repeat-wrapped texture runs on across pieces
                     if (Math.abs(n.y) > 0.5) { u = q[0] / LEAVES; v = q[2] / LEAVES; }
                     else { u = (q[0] * -n.z + q[2] * n.x) / LEAVES; v = q[1] / LEAVES; }
+                }
+                if (wall) {
+                    // an end goes on round the corner, a top lies flat at its height
+                    const far = ci % 4 > 1 ? L : 0, side = ci % 4 === 1 || ci % 4 === 2 ? hw * 2 : 0, end = Math.abs(n.x * dx + n.z * dz) > 0.5 * L;
+                    u = wall.laid + wall.along + far + (end ? side : 0); v = wall.foot + (ci > 3 ? ya1 - ya0 : 0);
                 }
                 if (wood) {
                     // across it: over its width on what lies flat, else over its height, or a post's side; along it: its length
@@ -165,12 +179,14 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
     let level: number | undefined;
     const H = (p: XZ) => level ?? sampleGrid(g, p[0], p[1]);
     /** A wall `h` high, with its coping: of one colour all along (pieces lighter and darker than each other looked like boxes in a row). */
-    const wall = (pts: XZ[], h: number, hw: number, base: Color, coping: boolean) => {
+    const wall = (pts: XZ[], h: number, hw: number, base: Color, coping: boolean, laid: number) => {
+        let along = 0;
         for (const [a, c, first, last] of pieces(pts, 1.6)) {
             const ya = H(a), yc = H(c);
             const ends = [...(first ? [4] : []), ...(last ? [5] : [])]; // (between its pieces, under the coping and in the ground nobody sees it)
-            obox(rest, null, a, c, ya - 0.3, yc - 0.3, ya + h, yc + h, hw, base, NO_UV, base.clone().multiplyScalar(1.08), [...(coping ? [] : [0]), 2, 3, ...ends]);
-            if (coping) obox(rest, null, a, c, ya + h, yc + h, ya + h + 0.06, yc + h + 0.06, hw + 0.03, base.clone().multiplyScalar(1.12), NO_UV, undefined, [0, 1, 2, 3, ...ends]);
+            obox(rest, null, a, c, ya - 0.3, yc - 0.3, ya + h, yc + h, hw, base, laid ? { laid, along, foot: -0.3 } : NO_UV, base.clone().multiplyScalar(1.08), [...(coping ? [] : [0]), 2, 3, ...ends]);
+            if (coping) obox(rest, null, a, c, ya + h, yc + h, ya + h + 0.06, yc + h + 0.06, hw + 0.03, base.clone().multiplyScalar(1.12), laid ? { laid: COPING_U, along, foot: h } : NO_UV, undefined, [0, 1, 2, 3, ...ends]);
+            along += Math.hypot(c[0] - a[0], c[1] - a[1]);
         }
     };
     for (const b of list) {
@@ -195,7 +211,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             if (b.gate) { const p = b.pts[0], y = H(p); obox(rest, null, [p[0] - 0.045, p[1]], [p[0] + 0.045, p[1]], y - 0.2, y - 0.2, y + h + 0.1, y + h + 0.1, 0.045, wood, metal ? NO_UV : { wood: firstOf(p, TIMBERS), up: true }, undefined, [0, 2, 3, 4, 5]); }
             // (what it stands on: its own height is what is left over it)
             const foot = b.on ? b.on.wall + 0.03 : 0, net = b.type === 'net', iron = net || b.type === 'iron', stone = b.pillars && hex(b.pillars);
-            if (b.on) wall(b.pts, b.on.wall, 0.11, hex(b.on.colour ?? '#a3a19a'), false);
+            if (b.on) { const c = hex(b.on.colour ?? '#a3a19a'); wall(b.pts, b.on.wall, 0.11, c, false, laidOf(undefined, c)); }
             if (stone) for (const p of posts(b.pts, 3)) {
                 const y = H(p);
                 obox(rest, null, [p[0] - 0.15, p[1]], [p[0] + 0.15, p[1]], y - 0.3, y - 0.3, y + h + 0.08, y + h + 0.08, 0.15, stone, NO_UV, stone.clone().multiplyScalar(1.1), [0, 2, 3, 4, 5]);
@@ -233,7 +249,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             const brick = b.material === 'brick', wooden = b.material === 'wood';
             const base = b.colour ? hex(b.colour) : brick ? paint(picked(0.03, 0.42, 0.42)) : wooden ? paint(picked(0.07, 0.3, 0.38)) : b.kind === 'retaining_wall' ? hsl(0.1, 0.04, 0.6) : hsl(0.08, 0.06, 0.55 + r() * 0.12);
             const hw = wooden ? 0.05 : b.kind === 'retaining_wall' ? 0.2 : 0.18;
-            wall(b.pts, h, hw, base, !wooden);
+            wall(b.pts, h, hw, base, !wooden, wooden ? 0 : laidOf(b.material, base));
             for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, hw);
         }
     }

@@ -160,7 +160,7 @@ test('parseLane: a site between the towns', () => {
 });
 
 const done = (o: Partial<DoneWorktree>): DoneWorktree =>
-  ({ path: '/dev/core-a', branch: 'core/a', pr: 7, agent: 'ann', kb: 1048576, uncommitted: 0, inPr: true, busy: false, raw: false, ...o });
+  ({ path: '/dev/core-a', branch: 'core/a', pr: 7, agent: 'ann', kb: 1048576, files: [], commits: [], busy: false, raw: false, ...o });
 
 test('doneLines: merged worktrees, the largest first, each with its command', () => {
   assert.deepEqual(doneLines([]), []);
@@ -172,7 +172,7 @@ test('doneLines: merged worktrees, the largest first, each with its command', ()
 
 test('doneLines: one that holds something gets the reason, never a command', () => {
   for (const [o, why] of [
-    [{ uncommitted: 2 }, '2 uncommitted'], [{ inPr: false }, 'commits that are not in #7'],
+    [{ files: ['a.ts', 'b.ts'] }, '2 uncommitted (a.ts, b.ts)'], [{ commits: ['1 a', '2 b', '3 c', '4 d'] }, '4 commit(s) not in #7 (1 a, 2 b, 3 c, 1 more)'],
     [{ busy: true }, 'a program runs in it'], [{ raw: true }, 'data/raw lies in it'],
   ] as [Partial<DoneWorktree>, string][]) {
     assert.equal(holdsBack(done(o)), why);

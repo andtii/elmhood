@@ -2,6 +2,8 @@
 // (who is drawn and how they move), read by FolkSounds.tsx ten times a second. Plain data in a pool
 // that only grows, like the physics feeds.
 
+import { wrapAngle } from '@elmhood/protocol';
+
 export type Along = 'dog' | 'pram' | 'child' | null;
 export type Near = {
     /** the walk's id: stays while they are under way */
@@ -26,6 +28,17 @@ export type Near = {
 export const saying = new Map<string, { from: number; until: number }>();
 /** Is the one with this key heard speaking now? */
 export const says = (key: string, now: number) => { const s = saying.get(key); return !!s && now >= s.from && now < s.until; };
+
+/** Who stands and talks with whom: where the other one is. Written by FolkSounds.tsx, read by those who draw them, who turn to each other. */
+export const talkingTo = new Map<string, { x: number; z: number }>();
+/** How far one turns at most from the way one stands to talk (radians): to somebody behind one too, but not right round. */
+const TURN = 2.4;
+/** How far somebody at (x, z) facing `yaw` turns to the one they talk with; 0: with nobody. */
+export function turnToTalk(key: string, x: number, z: number, yaw: number): number {
+    const o = talkingTo.get(key);
+    if (!o || Math.hypot(o.x - x, o.z - z) < 0.1) return 0;
+    return Math.max(-TURN, Math.min(TURN, wrapAngle(Math.atan2(x - o.x, z - o.z) - yaw)));
+}
 
 export const folkNear = { n: 0, items: [] as Near[] };
 

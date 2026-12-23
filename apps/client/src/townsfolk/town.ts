@@ -4,7 +4,7 @@ import { dayOf } from './clock.ts';
 import { Router, type Net } from '@elmhood/walk';
 import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
 import { mountAt, ridePath, type Mount } from '@elmhood/walk';
-import { detour, layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
+import { comeFrom, detour, layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
 import { facing, look, type Pause } from './gather.ts';
 import { hurry, sitsOut, staysIn } from './mood.ts';
 import type { Weather } from '../sky/weather.ts';
@@ -21,6 +21,8 @@ export type Walker = {
     tracks: Track[]; slow: number; shut: number;
     /** how far along they were last drawn (m) */
     s: number;
+    /** getting on a bus: how far from where they waited, and how far still to go (m; busFolk.ts) */
+    aboard: number; left: number;
 };
 
 /** Held up, they make up the time by walking this much faster. */
@@ -50,6 +52,8 @@ export function wayAt(k: Pick<Walker, 'w' | 'pause'>, t: number, lag = 0): numbe
 
 /** The longest anybody can be under way (ms). */
 const LONGEST = 45 * 60_000;
+/** The longest way anybody walks to a bus stop (m). */
+const FARTHEST = 650;
 /** People planned in a frame, and network vertices looked at for routes. */
 const PLAN = 150, LOOK = 500;
 
@@ -70,13 +74,17 @@ export class Town {
     closings: ((t: number) => readonly Closing[]) | null = null;
     /** guests of what is on in town, by event */
     private guests = new Map<string, Walk[]>();
+    /** those who take a bus or have got off one, by its call (busFolk.ts) */
+    readonly riders = new Map<string, Walk[]>();
+    /** how high the terrain is: for those who stand off the network on something (`stand.y`) */
+    ground: ((x: number, z: number) => number | null) | null = null;
     /** where on the route looked up now they stop (a point of it; -1: nowhere) */
     private turn = -1;
     private day = NaN;
     private walks: Walk[] = [];
     /** the day's walks being planned, person by person (null: planned) */
     private plan: { day: number; walks: Walk[]; next: number; of: (p: Person) => Walk[] } | null = null;
-    private readonly person: (id: number) => Person | null;
+    readonly person: (id: number) => Person | null;
     private looking: Walk | null = null;
     /** the vertices that walk goes by, and the route so far */
     private stops: number[] = [];
@@ -106,7 +114,8 @@ export class Town {
         const at: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
         for (const [id, k] of this.walkers) {
             const s = this.along(k, t);
-            if (s < 0 || s >= k.path.len) { this.walkers.delete(id); continue; }
+            // (whose bus it is has their route before they set off)
+            if ((s < 0 && !k.w.bus) || s >= k.path.len) { this.walkers.delete(id); continue; }
             pathAt(k.path, s, at);
             // may come nearer again before long
             if (Math.hypot(at.x - x, at.z - z) > view + 250) this.walkers.delete(id);
@@ -129,9 +138,9 @@ export class Town {
             if (!w.via && w.near > view + d * 0.4 + 60) continue;
             this.todo.push(w);
         }
-        for (const l of this.guests.values()) for (const w of l) {
-            if (t < w.start || w === this.looking || this.walkers.has(w.id) || this.over.has(w.id)) continue;
-            const v = w.via![0];
+        for (const from of [this.guests, this.riders]) for (const l of from.values()) for (const w of l) {
+            if ((t < w.start && !w.bus) || w === this.looking || this.walkers.has(w.id) || this.over.has(w.id)) continue;
+            const v = w.via?.[0] ?? w.from;
             w.near = Math.hypot(net.x[v] - x, net.z[v] - z);
             if (w.near < view + 100) this.todo.push(w);
         }
@@ -183,22 +192,39 @@ export class Town {
         if (!leg || route.length < 2) { this.over.add(w.id); return true; }
         const laid = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, w.p.lane);
         // off to a place of their own by the way (the concert's lawn), and back
-        const path = laid && w.stand && this.turn > 0 ? detour(laid, this.turn, w.stand.x, w.stand.z) : laid;
+        const lift = w.stand?.y === undefined ? 0 : w.stand.y - (this.ground?.(w.stand.x, w.stand.z) ?? w.stand.y);
+        const path = laid && w.stand && this.turn > 0 ? detour(laid, this.turn, w.stand.x, w.stand.z, lift) : laid && w.bus?.off ? comeFrom(laid, w.stand!.x, w.stand!.z, lift) : laid;
         if (!path) { this.over.add(w.id); return true; }
-        let pause = w.bike || w.along === 'child' ? null : look(w.id, path);
+        let pause = w.bike || w.bus || w.along === 'child' ? null : look(w.id, path);
         if (w.until && this.turn > 0) {
             const s = w.stand ? path.cum[this.turn + 1] : Math.max(1, path.cum[this.turn] - (w.back ?? 0)), o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
             pathAt(path, s, o);
+            // to a bus: there in time however the way goes round, or not on foot at all
+            if (w.bus) {
+                if (s > FARTHEST) { this.over.add(w.id); return true; }
+                w.start = w.bus.there - (s / (w.speed * w.hurry)) * 1000;
+            }
             const v = w.via![0];
             // on a bench: facing the way it faces (seats/benches.ts); else the place they came for
             const yaw = w.stand ? w.stand.yaw : w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
             pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
-        const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN, tracks: tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), slow: slowness(w.id), shut: 0, s: NaN };
+        const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN, tracks: tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), slow: slowness(w.id), shut: 0, s: NaN, aboard: 0, left: 0 };
         if (k.tracks.length && this.closings) k.lag = k.shut = heldBy(k, t, this.closings(t));
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
         else this.walkers.set(w.id, k);
         return true;
+    }
+
+    /** Somebody is on their bus: gone, and not looked up again. */
+    boarded(k: Walker) {
+        this.over.add(k.w.id);
+        this.walkers.delete(k.w.id);
+    }
+
+    /** Whoever still waits at moment t for a bus that has gone walks home. */
+    missed(k: Walker, t: number) {
+        if (k.pause) k.pause.ms = Math.min(k.pause.ms, Math.max(0, t - k.w.start - k.lag - (k.pause.s / (k.w.speed * k.w.hurry)) * 1000));
     }
 
     private planSome(plan: NonNullable<Town['plan']>) {

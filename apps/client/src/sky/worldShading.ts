@@ -9,6 +9,11 @@
 // it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
 // `defines: { NO_WEATHER: '' }` keeps both off (animals).
 import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
+import { TOUCH } from '../device.ts';
+import { SNOW_FINE, SNOW_PERIOD, SNOW_TILT } from '../world/ground/pixels.ts';
+
+/** How far off the snow's drifts are seen (m): nearer on a small screen. */
+export const DRIFTS_END = TOUCH ? 60 : 112;
 
 /** The lamp map (lamps.ts): texels on a side, and the metres it covers. */
 export const LAMP_TEXELS = 256, LAMP_SPAN = 320;
@@ -80,6 +85,10 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform vec2 uRain;
     float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
+    #ifdef SNOW_DRIFTS
+        uniform sampler2D tDrifts;
+    #endif
+    float wxGlitter = 0.0; // the snow's glitter, where the sun reaches it
     float wxShine = 0.0;   // how much of a mirror the wet makes of this pixel: 0 dry or steep .. 1 a puddle
 #endif
 `;
@@ -109,6 +118,7 @@ export const cheaper = {
 
 ShaderChunk.lights_fragment_end += /* glsl */`
 #ifdef WORLD_SHADING
+if ( wxGlitter > 0.0 ) reflectedLight.directDiffuse *= 1.0 + 2.5 * wxGlitter;
 if ( uLampMap.w > 0.001 ) {
     vec3 wp = cameraPosition - vViewPosition * mat3( viewMatrix );
     vec2 luv = ( wp.xz - uLampMap.xy ) * uLampMap.z;
@@ -168,6 +178,8 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         // (on trial, meter/pairs.ts: a street's only where a puddle can stand, level and wet enough for pool)
         patches = up > 0.24 && ( uGround.x * wxSnow > 0.0 || uGround.z > 0.0 ) || wxPuddle > 0.0 && up > 0.985 && uGround.y > 0.35;
         #endif
+        // (all is white: no patch can show, whatever the sines say)
+        if ( uGround.x * wxSnow > 0.97 && up > 0.9 && uGround.z <= 0.0 && wxPuddle <= 0.0 ) patches = false;
         if ( patches ) {
             n = 0.5 + 0.25 * sin( q.x * 0.43 + 1.7 * sin( q.y * 0.31 ) ) + 0.25 * sin( q.y * 0.53 + 1.9 * sin( q.x * 0.37 ) );
             f = 0.5 + 0.5 * sin( q.x * 2.3 + 2.0 * sin( q.y * 1.9 ) ) * sin( q.y * 2.1 + 2.0 * sin( q.x * 1.7 ) );
@@ -204,6 +216,25 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         #endif
         diffuseColor.rgb *= 1.0 - wet * ( 0.12 + 0.2 * clamp( up, 0.0, 1.0 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.94, 0.92, 0.89 ) * ( 0.94 + 0.06 * f ), snow );
+        #ifdef SNOW_DRIFTS
+        float off = length( vViewPosition ), drift = snow * smoothstep( 0.8, 0.97, up ) * smoothstep( ${DRIFTS_END}.0, ${DRIFTS_END / 4}.0, off );
+        if ( drift > 0.02 ) {
+            // what lies on the ground is no sheet: the wind has laid it in low drifts (ground/pixels.ts), bluer in their hollows
+            vec4 laid = texture2D( tDrifts, q * ${(1 / SNOW_PERIOD).toFixed(6)} );
+            vec2 tilt = laid.rg - 0.5;
+            diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.84, 0.9, 0.97 ), drift * laid.b );
+            if ( off < 22.0 ) {
+                // near by small ripples across them, and a crystal here and there that throws the sun at whoever stands just there
+                float near = smoothstep( 22.0, 5.0, off );
+                vec4 fine = texture2D( tDrifts, q.yx * ${(SNOW_FINE / SNOW_PERIOD).toFixed(6)} );
+                tilt += ( fine.gr - 0.5 ) * 0.22 * near;
+                wxGlitter = drift * near * smoothstep( 0.45, 0.75, fine.a ) * step( 0.6, fract( fine.r * 41.0 + ( vViewPosition.x + vViewPosition.y ) * 3.0 / off ) );
+            }
+            tilt *= drift * ${(1 / SNOW_TILT).toFixed(4)};
+            // (on level ground east and south are the view's own first and third column; as long as it was, near enough)
+            normal = ( normal + tilt.x * viewMatrix[ 0 ].xyz + tilt.y * viewMatrix[ 2 ].xyz ) * ( 1.0 - 0.5 * dot( tilt, tilt ) );
+        }
+        #endif
     }
 }
 #endif

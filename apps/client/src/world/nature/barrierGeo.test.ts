@@ -1,7 +1,7 @@
 // Fences along gardens as they were seen (barrierGeo.ts): iron bars, what they stand on and between.
 import { describe, expect, it } from 'vitest';
 import { Ray, Vector3 } from 'three';
-import { BARS_GAP, BOARD, BOARDS_U, BARS_U, NET_GAP, NET_U, PICKETS_GAP, PICKETS_U, WOOD_U, addBarriers, type Barrier } from './barrierGeo.ts';
+import { BARS_GAP, BOARD, BOARDS_U, BARS_U, BLOCK_U, BRICK_U, COPING_U, NET_GAP, NET_U, PICKETS_GAP, PICKETS_U, RENDER_U, STONE_U, WOOD_U, addBarriers, type Barrier } from './barrierGeo.ts';
 import { Geo } from './geo.ts';
 
 const flat = { step: 5, n: 11, origin: [-10, -10] as [number, number], heights: Array.from({ length: 121 }, () => 2) };
@@ -9,7 +9,7 @@ const made = (o: Partial<Barrier>) => {
     const g = new Geo(), col = { v: [] as number[], i: [] as number[] };
     addBarriers(flat, [{ id: 'f', kind: 'fence', h: 1, pts: [[0, 0], [12, 0]], ...o }], new Geo(), g, col);
     const at = Array.from({ length: g.count }, (_, i) => ({ x: g.pos[3 * i]!, y: g.pos[3 * i + 1]!, z: g.pos[3 * i + 2]!, u: g.uv[2 * i]! }));
-    return { g, col, at, bars: at.filter((p) => p.u >= BARS_U), rest: at.filter((p) => p.u < BARS_U) };
+    return { g, col, at, bars: at.filter((p) => p.u >= BARS_U && p.u < STONE_U), rest: at.filter((p) => p.u < BARS_U), wall: at.filter((p) => p.u >= STONE_U) };
 };
 
 describe('an iron fence', () => {
@@ -71,7 +71,9 @@ describe('a fence of wire netting', () => {
         expect(net).toHaveLength(4 * 8);
         expect([Math.min(...net.map((p) => p.y)), Math.max(...net.map((p) => p.y))].map((v) => Math.round(v * 100) / 100)).toEqual([2.43, 3]);
         for (const p of net) expect(Math.abs((NET_U - p.u) / NET_GAP - Math.round((NET_U - p.u) / NET_GAP))).toBeLessThan(1e-6);
-        expect(at.filter((p) => p.u >= BARS_U)).toHaveLength(0);
+        // (all else is the wall it stands on)
+        expect(at.filter((p) => p.u >= BARS_U && p.u < STONE_U)).toHaveLength(0);
+        expect(at.filter((p) => p.u >= STONE_U).length).toBeGreaterThan(0);
     });
 });
 
@@ -97,4 +99,26 @@ describe('fences and walls', () => {
                 }
         }
     }, 60_000);
+});
+
+describe('a wall', () => {
+    const wall = (o: Partial<Barrier>) => made({ kind: 'wall', h: 1.1, pts: [[0, 0], [5, 0], [5, 7]], ...o });
+    it('says how far along it and how high each corner is, on from piece to piece and round its bends', () => {
+        const { at, g } = wall({ material: 'stone' }), v = at.map((_, i) => g.uv[2 * i + 1]!);
+        at.forEach((p, i) => {
+            expect(v[i]).toBeCloseTo(p.y - 2 > 1.1 ? 1.16 : p.y - 2, 5);
+            if (p.u >= COPING_U || Math.abs(p.z) > 0.2 || p.x < 0.2 || p.x > 4.7) return;
+            expect(p.u - STONE_U).toBeCloseTo(p.x, 5);
+        });
+        expect(Math.max(...at.map((p) => p.u - (p.u >= COPING_U ? COPING_U : STONE_U)))).toBeLessThan(12.5);
+    });
+    it('is laid of what the map says, else of what its colour is that of; one of wood is no masonry', () => {
+        const laid = (o: Partial<Barrier>) => Math.floor(Math.min(...wall(o).wall.map((p) => p.u)) / 1000) * 1000;
+        expect(laid({ material: 'stone' })).toBe(STONE_U);
+        expect(laid({ material: 'brick' })).toBe(BRICK_U);
+        expect(laid({ colour: '#8e4434' })).toBe(BRICK_U);
+        expect(laid({ colour: '#8f9092' })).toBe(BLOCK_U);
+        expect(laid({ colour: '#eceae2' })).toBe(RENDER_U);
+        expect(wall({ material: 'wood' }).wall).toHaveLength(0);
+    });
 });

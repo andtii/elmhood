@@ -28,7 +28,10 @@ try {
     await page.waitForFunction(() => !!window.bench, null, { timeout: 60_000 });
     const tiles: string[] = [];
     for (const m of moments) {
-        const r = await page.evaluate((s) => window.bench.still(s), m);
+        // (what is drawn for the first time isn't there until the browser has made its shaders: again until two pictures running have as much in them)
+        let r = await page.evaluate((s) => window.bench.still(s), m);
+        for (let i = 0, was = -1; i < 40 && (!r.calls || r.calls !== was); i++) { was = r.calls; await page.waitForTimeout(100); r = await page.evaluate((s) => window.bench.still(s), m); }
+        if (!r.calls) { console.error(`shots: ${m.name} is empty`); process.exitCode = 1; }
         const jpg = await page.screenshot({ type: 'jpeg', quality: 85, path: join(o.out, `${m.name}.jpg`) });
         tiles.push(`<figure><img src="data:image/jpeg;base64,${jpg.toString('base64')}"><figcaption>${m.name}</figcaption></figure>`);
         console.log(`${m.name}: ${r.calls} calls, ${r.triangles} triangles${r.holed === undefined ? '' : r.holed ? `, holed in ${r.time!.toFixed(1)} s` : `, stops after ${r.time!.toFixed(1)} s`}`);

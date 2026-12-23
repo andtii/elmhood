@@ -5,6 +5,7 @@ import { hashString, isOpen } from '@elmhood/protocol';
 import { rng } from '../world/nature/rand.ts';
 import { at, weekend } from './clock.ts';
 import type { Net, Place } from '@elmhood/walk';
+import type { BusTie } from './riders.ts';
 
 /** How many people live in Älmhult (a town of the region: as many to its homes, vite.config.ts). */
 export const POPULATION = 6000;
@@ -56,8 +57,10 @@ export type Walk = {
     bike?: boolean;
     /** sits on this bench (by way of its vertex, until `until`), on its place `seat` (0..2; seatBenches) */
     sit?: Place; seat?: number;
-    /** stands there, off the network by its vertex, facing yaw (the concert's lawn) */
-    stand?: { x: number; z: number; yaw: number };
+    /** stands there, off the network by its vertex, facing yaw (the concert's lawn), on what is `y` high there (none: the terrain) */
+    stand?: { x: number; z: number; yaw: number; y?: number };
+    /** takes this bus, waiting for it at `stand`; or has got off it, by a door at `stand` (riders.ts) */
+    bus?: BusTie;
     /** m as the crow flies, by way of `via` */
     span: number;
     /** about how far from the player now (m): whose route to look up first */
@@ -69,7 +72,7 @@ export type Walk = {
  *  again and each number read is a new object. So make walks here only, and add no field to one afterwards. */
 export const walk = (w: Walk): Walk => ({
     id: w.id, p: w.p, from: w.from, to: w.to, start: w.start, day: w.day, must: w.must, speed: w.speed, hurry: w.hurry, until: w.until, back: w.back,
-    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, stand: w.stand, span: w.span, near: w.near,
+    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, stand: w.stand, bus: w.bus, span: w.span, near: w.near,
 });
 
 const away = (net: Net, a: number, b: number) => Math.sqrt((net.x[a] - net.x[b]) ** 2 + (net.z[a] - net.z[b]) ** 2);

@@ -1,6 +1,6 @@
 import { MathUtils } from 'three';
 import type { Hole } from './course.ts';
-import { carry, climb, cupHeight, FELT, floorAt, heightOn, inBox, lieHeight, onLane } from './sim.ts';
+import { carry, climb, cupHeight, FELT, floorAt, heightOn, inBox, lieHeight, rollsTo } from './sim.ts';
 
 export const strength = (p: number) => MathUtils.clamp(p, 0, 1);
 
@@ -14,10 +14,8 @@ function ahead(h: Hole, x: number, y: number, state: number): readonly [number, 
         if (d < best) { best = d; near = i; }
     }
     for (let i = h.line.length - 1; i > near; i--) {
-        const [tx, ty] = h.line[i]!, l = Math.hypot(tx - x, ty - y); if (l < 0.3) continue;
-        const u = ((ty - y) / l) * 0.06, v = ((tx - x) / l) * 0.06; let clear = true;
-        for (let s = 0.12; clear && s < l; s += 0.08) { const px = x + ((tx - x) * s) / l, py = y + ((ty - y) * s) / l; clear = onLane(h, px + u, py - v, state) && onLane(h, px - u, py + v, state); }
-        if (clear) return [tx, ty];
+        const [tx, ty] = h.line[i]!;
+        if (Math.hypot(tx - x, ty - y) >= 0.3 && rollsTo(h, x, y, tx, ty, state)) return [tx, ty];
     }
     return h.cup;
 }

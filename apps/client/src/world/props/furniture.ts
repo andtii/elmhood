@@ -5,6 +5,7 @@ import { Color, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternio
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { onlySeen } from '../few.ts';
+import { stillPatches, under, type Patch } from '../stillPatches.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
@@ -113,7 +114,8 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     type I = { x: number; y: number; z: number; a: number };
     const per = new Map<string, I[]>();
     const add = (k: string, i: I) => { if (!per.has(k)) per.set(k, []); per.get(k)!.push(i); };
-    const lamps: Lamp[] = [];
+    const lamps: Lamp[] = [], feet: Patch[] = [];
+    const foot = (k: string, x: number, y: number, z: number, a: number) => { const p = under(k, x, y, z, a); if (p) feet.push(p); };
     const cv: number[] = [], ci: number[] = [];
     const box = (x: number, y: number, z: number, a: number, hx: number, hz: number, h: number) => {
         const cs = Math.cos(a), sn = Math.sin(a), k = cv.length / 3;
@@ -132,6 +134,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         const [x, z] = p.p, a = p.a ?? 0, y = p.y ?? p.top ?? sampleGrid(g, x, z);
         if (p.kind === 'lamp') {
             const h = p.h ?? 7;
+            foot('lamp', x, y, z, a);
             // (one on a bridge's edge has no foot in the ground)
             const k = `lamp ${h}${p.y === undefined ? '' : ' short'}`, { light } = postOf(h);
             if (!M[k]) { const m = lampModel(h, p.y === undefined); M[k] = m.post; M[`${GLASS}${k}`] = m.glass; }
@@ -142,6 +145,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
             box(x, y, z, a, 0.1, 0.1, h);
         } else if (M[p.kind] && p.kind !== 'bicycle_parking') {
             add(p.kind, { x, y, z, a });
+            foot(p.kind, x, y, z, a);
             const c = COLLIDE[p.kind];
             if (c) box(x, y, z, a, c[0], c[1], c[2]);
         }
@@ -151,12 +155,13 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         // on the street surface where that is over the terrain (an island on the carriageway, a shelter on the pavement)
         const on = tops?.things[i], y = own ?? (on === undefined || Number.isNaN(on) ? sampleGrid(g, x, z) : on);
         add(k, { x, y, z, a });
+        foot(k, x, y, z, a);
         if (k === 'shelter') add('shelterPanes', { x, y, z, a });
         const cs = Math.cos(a), sn = Math.sin(a);
         for (const [bx, bz, hx, hz, h] of THING_SOLID[k]) box(x + bx * cs + bz * sn, y, z - bx * sn + bz * cs, a, hx, hz, h);
     }
     const signage = buildSigns(t, signs, tops?.signs);
-    for (const p of signage?.posts ?? []) box(p.x, p.y, p.z, 0, 0.06, 0.06, p.h);
+    for (const p of signage?.posts ?? []) { box(p.x, p.y, p.z, 0, 0.06, 0.06, p.h); foot('post', p.x, p.y, p.z, 0); }
     if (!per.size && !signage) return null;
     const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;
     const near = new Group();
@@ -173,6 +178,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         meshes.push(im);
         stops.push(onlySeen(im));
     }
+    stillPatches.put(`props ${t.id}`, feet);
     if (signage) near.add(...signage.objects);
     const lod = new LOD();
     lod.name = 'props';
@@ -188,5 +194,5 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         lod.add(halos);
     }
     const collider = ci.length ? { vertices: new Float32Array(cv), indices: new Uint32Array(ci) } : null;
-    return { object: lod, collider, dispose: () => { stops.forEach((stop) => stop()); meshes.forEach((im) => im.dispose()); signage?.dispose(); halos?.geometry.dispose(); removeLamps(`tile ${t.id}`); } };
+    return { object: lod, collider, dispose: () => { stops.forEach((stop) => stop()); meshes.forEach((im) => im.dispose()); signage?.dispose(); halos?.geometry.dispose(); removeLamps(`tile ${t.id}`); stillPatches.drop(`props ${t.id}`); } };
 }

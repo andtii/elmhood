@@ -22,6 +22,7 @@
     "build-far-roads": "pnpm --filter pipeline build-far-roads",
     "build-far-houses": "pnpm --filter pipeline build-far-houses",
     "build-far-names": "pnpm --filter pipeline build-far-names",
+    "build-path-lamps": "pnpm --filter pipeline build-path-lamps",
     "build-play": "pnpm --filter pipeline build-play",
     "build-links": "pnpm --filter pipeline build-links",
     "build-lakes": "pnpm --filter pipeline build-lakes",

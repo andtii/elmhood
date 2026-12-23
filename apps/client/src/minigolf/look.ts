@@ -38,8 +38,8 @@ export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'none';
 
 export type Look = {
     colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
-    /** a deck by its id that has colours of its own */
-    decks?: Record<string, { felt?: string; wall?: string; top?: string }>;
+    /** a deck by its id that has colours of its own; `sand`: of its `sand` zones, where they are something else that is slow (a crash mat, flour) */
+    decks?: Record<string, { felt?: string; sand?: string; wall?: string; top?: string }>;
     /** by the ride's id; a gutter in the accent's colour when left out */
     rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
     slow?: Slow[];
@@ -119,7 +119,7 @@ export type Dressed = {
 };
 
 const theme = (l: Look): Theme => {
-    const c = l.colours, lane = (o: { felt?: string; wall?: string; top?: string }) => { const felt = new T.Color(o.felt ?? c.felt); return { felt, felt2: felt.clone().multiplyScalar(0.93), wall: new T.Color(o.wall ?? c.wall), top: new T.Color(o.top ?? c.top) }; };
+    const c = l.colours, lane = (o: { felt?: string; sand?: string; wall?: string; top?: string }) => { const felt = new T.Color(o.felt ?? c.felt); return { felt, felt2: felt.clone().multiplyScalar(0.93), ...(o.sand && { sand: new T.Color(o.sand) }), wall: new T.Color(o.wall ?? c.wall), top: new T.Color(o.top ?? c.top) }; };
     return { ...lane({}), decks: Object.fromEntries(Object.entries(l.decks ?? {}).map(([id, o]) => [id, lane(o)])), post: new T.Color(c.post ?? c.accent), flag: new T.Color(c.flag), sign: c.sign, accent: c.accent };
 };
 

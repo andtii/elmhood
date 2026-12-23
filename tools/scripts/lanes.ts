@@ -157,20 +157,24 @@ export type DoneWorktree = {
   path: string; branch: string; pr: number; agent: string | null;
   /** Its size, or null where it couldn't be measured. */
   kb: number | null;
-  uncommitted: number;
-  /** Its last commit is in that pull request: a branch may have gone on after the merge. */
-  inPr: boolean;
+  /** Files changed or new, not committed. */
+  files: string[];
+  /** Its commits that no merged pull request had in it: a branch may have gone on after the merge. */
+  commits: string[];
   /** Does a program stand in it? null: this machine can't say. */
   busy: boolean | null;
   /** The pipeline's raw data lies in it (other worktrees may link to it). */
   raw: boolean;
 };
 
+/** The first few of them by name, and how many more. */
+export const named = (list: string[], most = 3): string => [...list.slice(0, most), ...(list.length > most ? [`${list.length - most} more`] : [])].join(', ');
+
 /** Why such a worktree isn't to be removed just like that; '' when it may go. */
 export function holdsBack(w: DoneWorktree): string {
   return [
-    w.uncommitted ? `${w.uncommitted} uncommitted` : '',
-    w.inPr ? '' : `commits that are not in #${w.pr}`,
+    w.files.length ? `${w.files.length} uncommitted (${named(w.files)})` : '',
+    w.commits.length ? `${w.commits.length} commit(s) not in #${w.pr} (${named(w.commits)})` : '',
     w.busy ? 'a program runs in it' : '',
     w.raw ? 'data/raw lies in it' : '',
   ].filter(Boolean).join(', ');

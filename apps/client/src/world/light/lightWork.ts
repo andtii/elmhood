@@ -4,7 +4,8 @@
 // 10 m grid and graded to the rail as the pipeline grades the tiles' terrain (tools/pipeline/src/
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
-import { grassAt, homeOf, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
+import { byCairn, woodEdge, type Cairn } from './woodEdge.ts';
+import { grassAt, homeOf, openShare, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { GROUND, ROAD } from '../../../../../packages/town-kit/src/palette.ts';
 import { fairwaysNear, mownBeyond } from '../mown.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -241,6 +242,8 @@ function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z
 
 /** Forest trees: a point every 7 m, jittered, where the land is forest, clear of water, roads and the rail (9 m). */
 const TREE_GRID = 7, TREE_CLEAR = 9;
+/** A tree whose scale is below nothing isn't one of the wood: down to this a young one at its edge (woodEdge.ts), below it a yard's. */
+export const YOUNG = 0.7;
 const OPEN_FOR_TREES = new Set<number>([CLASS.forest]);
 
 // ---------------------------------------------------------------- the cell
@@ -348,7 +351,7 @@ export function brookMap(b: MidBlock, classes: Uint8Array, blocks?: BrookBlocks)
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). `listed`: the level crossings
  *  whose crosses and signals are drawn elsewhere (town/crossings.json). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], blocks?: BrookBlocks): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks): LightCell {
     const c = cellCorner(tx, ty);
     // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
     const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
@@ -403,7 +406,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z));
     const map = brookMap(b, classes, blocks);
     const trees: number[] = [], rings = new Map<FarHouse, [number, number][]>();
-    const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z)
+    const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && clearOf(x, z);
+    const clearOf = (x: number, z: number) => !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z)
         && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5));
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
@@ -413,7 +417,11 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     const under = undergrowthOf(Array.from({ length: trees.length / 3 }, (_, k) => [trees[k * 3]!, trees[k * 3 + 1]!] as const), { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }).filter((g) => inWood(g.x, g.z)
         // Blueberry clumps and off-centre fern fronds reach 1.5 m from their root.
         && !map.wet(g.x - 2, g.z) && !map.wet(g.x + 2, g.z) && !map.wet(g.x, g.z - 2) && !map.wet(g.x, g.z + 2));
-    // (a yard tree, a broad-leaved one: a scale below nothing)
+    // young trees and bushes where the wood meets a field, and by the heaps of stones out in it
+    const open = (x: number, z: number) => { const k = classAt(b, classes, x, z); return k === CLASS.open || k === CLASS.grass || k === CLASS.farmland; };
+    const edge = woodEdge(c.x, c.z, LIGHT, (x, z) => classAt(b, classes, x, z) === CLASS.forest, (x, z) => open(x, z) && clearOf(x, z) && !lakes.at(x, z) && !mown.some((r) => inRing(r, x, z)) && openShare(x, z, homes) > 0.9 && !stones.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 2));
+    for (const [x, z, s] of [...edge, ...stones.flatMap(byCairn)]) trees.push(x, z, -s);
+    // (a yard tree, a broad-leaved one: a scale below -YOUNG)
     for (const { tree } of places) if (tree && tree[0] >= c.x && tree[0] < c.x + LIGHT && tree[1] >= c.z && tree[1] < c.z + LIGHT) trees.push(tree[0], tree[1], -tree[2]);
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
     const at = (i: number, j: number) => {
