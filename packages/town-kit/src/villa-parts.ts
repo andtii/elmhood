@@ -9,6 +9,8 @@ import type { HouseSite } from './house-details.ts';
 import { bayWidth, isGarageWall } from './facade.ts';
 import { bayAt, wallsOf } from './block-details.ts';
 import type { Wall } from './hand.ts';
+import { garageLeaf, leafKind } from './garage-leaf.ts';
+import { chance } from './house-look.ts';
 
 /** A garage door's width and height, and how far it reaches down past the floor (m). */
 const GATE = { w: 2.5, h: 2.1, sill: 0.35 };
@@ -76,7 +78,7 @@ export function addVillaParts(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding
   const free = freeAt(site), doorA = bayAt(door.L, door.L * (f.doorAt ?? 0.5), sp);
   const garage = garageAt(m, b, f, site);
   if (garage) {
-    const { wall: { w, L }, a, doors, drop } = garage, col = new Color(b.garageDoor), line = col.clone().multiplyScalar(0.7), wide = across(doors);
+    const { wall: { w, L }, a, doors, drop } = garage, col = new Color(b.garageDoor), wide = across(doors);
     // the garage's floor is at its drive: where the house's lies higher, the door stands lower in the wall
     const down = Math.max(0, drop + 0.1 - GATE.sill), y = GATE.h - down;
     // the windows the facade has there go: the wall's own boards or bricks over them, as in a gable, which has none
@@ -90,8 +92,7 @@ export function addVillaParts(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding
     for (const wd of doors) {
       const hw = wd / 2, c = at + hw;
       w.block(c - hw - 0.1, c + hw + 0.1, -GATE.sill - down, y + 0.1, 0, 0.05, look.trim);
-      w.block(c - hw, c + hw, -GATE.sill - down, y, 0, 0.08, col);
-      for (const k of [0.5, 1.03, 1.56]) w.rect(c - hw, c + hw, k - down, k - down + 0.03, 0.085, line);
+      garageLeaf(w, c - hw, c + hw, -GATE.sill - down, y, 0.068, col, leafKind(chance(b.id, 'leaf')), chance(b.id, 'leafs'));
       at += wd + PIER;
     }
   }
