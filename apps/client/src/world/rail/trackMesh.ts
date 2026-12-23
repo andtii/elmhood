@@ -182,13 +182,16 @@ export function lighterSleepers(root: Object3D): () => void {
     };
 }
 
-/** H-beam mast, unit height (scaled per instance), with a foundation block. */
+/** H-beam mast, unit height (scaled per instance: some 8 m), on its foundation, with the plate that has its number. */
 const mastGeo = (() => {
     const P: number[] = [], N: number[] = [], C: number[] = [];
     const g = [0.4, 0.41, 0.4];
     box(P, N, C, -0.12, 0, -0.012, 0.12, 1, 0.012, g);            // web
     box(P, N, C, -0.12, 0, -0.13, -0.1, 1, 0.13, g);              // flanges
     box(P, N, C, 0.1, 0, -0.13, 0.12, 1, 0.13, g);
+    box(P, N, C, -0.3, 0, -0.3, 0.3, 0.065, 0.3, [0.3, 0.29, 0.27]);  // concrete, some 0.2 m over the ground
+    box(P, N, C, -0.19, 0.065, -0.19, 0.19, 0.07, 0.19, [0.2, 0.2, 0.2]);   // the steel plate it is bolted down with
+    box(P, N, C, 0.121, 0.26, -0.1, 0.13, 0.285, 0.1, [0.75, 0.75, 0.7]);   // its number's
     return geo(P, N, C);
 })();
 
@@ -217,8 +220,10 @@ const cantileverGeo = (() => {
     tube(0, CONTACT_H + 0.1, 1.0, MESSENGER_H + 0.05, 0.035, g);            // diagonal
     tube(0.995, MESSENGER_H + 0.05, 1.0, MESSENGER_H + 0.25, 0.02, g);      // connection
     tube(0.86, CONTACT_H + 0.35, 1.0, CONTACT_H + 0.02, 0.015, g);          // registration arm
-    tube(0.02, MESSENGER_H + 0.25, 0.1, MESSENGER_H + 0.25, 0.06, ins);     // insulators
-    tube(0.02, CONTACT_H + 0.11, 0.1, CONTACT_H + 0.2, 0.06, ins);
+    // insulators, each with its two skirts
+    tube(0.03, MESSENGER_H + 0.25, 0.15, MESSENGER_H + 0.25, 0.05, ins);
+    tube(0.03, CONTACT_H + 0.126, 0.15, CONTACT_H + 0.27, 0.05, ins);
+    for (const x of [0.06, 0.1]) { tube(x, MESSENGER_H + 0.25, x + 0.012, MESSENGER_H + 0.25, 0.09, ins); tube(x, CONTACT_H + 0.1 + x * 1.2, x + 0.012, CONTACT_H + 0.1 + (x + 0.012) * 1.2, 0.09, ins); }
     return geo(P, N, C);
 })();
 

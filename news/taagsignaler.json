@@ -1,0 +1,11 @@
+{
+  "title": "Signaler längs spåren",
+  "text": "Järnvägen har fått signaler. När det slår om till grönt är ett tåg på väg, och när det har kört förbi blir det rött igen.",
+  "date": "2026-12-23",
+  "at": {
+    "x": -30,
+    "z": 196,
+    "yaw": 2.9
+  },
+  "kind": "vehicle"
+}
