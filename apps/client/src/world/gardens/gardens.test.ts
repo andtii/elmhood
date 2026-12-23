@@ -8,6 +8,8 @@ import { STREET, buildingFacade, onFrontSteps, houseLook, isHouse, refineBuildin
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { cornersOf, thingModel } from './models.ts';
 import { Geo } from '../nature/geo.ts';
+import { dayOfYear } from '../../sky/season.ts';
+import { workNow } from '../../townsfolk/yardwork.ts';
 import { bedLook } from '../nature/lawnPlan.ts';
 import { sampleGrid } from '../terrain.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
@@ -262,6 +264,14 @@ describe('gardens', () => {
         expect(high('beds', 130)).toBeGreaterThan(0.35);
         expect(tris('greenhouse', 20)).toBeLessThan(tris('greenhouse', 196));
         for (const kind of ['shed', 'playhouse', 'greenhouse', 'woodpile', 'beds', 'grill'] as const) for (const v of [0.1, 0.4, 0.7, 0.95]) expect(thingModel(kind, v).rest.idx.length / 3, kind).toBeLessThan(kind === 'greenhouse' ? 560 : 430);
+    });
+    it('a parasol is furled in the months nobody sits out in the gardens', () => {
+        const wide = (day: number) => { const { pos } = thingModel('table', 0.6, 1, day).rest; return Math.max(...pos.filter((_, i) => i % 3 === 0 && pos[i + 1]! > 1.3)); };
+        for (let month = 1; month <= 12; month++) {
+            const sits = workNow(month, { rain: 0, snowfall: 0, snowCover: 0, airTemperature: 22, wind: 1 }).some(([w]) => w === 'sit');
+            expect(wide(dayOfYear(`2026-${String(month).padStart(2, '0')}-01`)) > 1, `${month}`).toBe(sits);
+            expect(wide(dayOfYear(`2026-${String(month).padStart(2, '0')}-28`)) > 1, `${month}`).toBe(sits);
+        }
     });
     it('the models are small', () => {
         for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox'] as const) for (const v of [0.1, 0.5, 0.9]) {
