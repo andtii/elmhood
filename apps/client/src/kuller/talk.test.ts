@@ -70,4 +70,9 @@ describe('somebody who speaks', () => {
         expect(lookTo(0, 0, 0, [{ x: 0, z: 3 }])).toBeNaN();   // behind them
         expect(lookTo(0, 0, 0, [{ x: 0, z: -9 }])).toBeNaN();
     });
+    it('a swimmer talks at the surface, and not under it', () => {
+        const { bones, dims, mesh } = buildFigure(lookOf(3)), a = makeFigureAnimator(bones, dims, mesh, 0.3), says: Mouth = { ...newMouth(), says: true, open: 1 };
+        const mouth = (anim: string, own: Mouth | null) => { a.talk(true, own); let most = 0; for (let i = 0; i < 180; i++) { a.update(1 / 60, 1, anim); if (i > 40) most = Math.max(most, bones[FB.oh]!.scale.y); } return most; };
+        for (const own of [says, null]) { expect(mouth('swim', own)).toBeGreaterThan(0.8); expect(mouth('swim-under', own)).toBeLessThan(0.1); expect(mouth('swim-dive', own)).toBeLessThan(0.1); expect(mouth('swim-float', own)).toBeGreaterThan(0.8); }
+    });
 });

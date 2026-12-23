@@ -74,14 +74,14 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     /** 0..1, its own row of them */
     const chance = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
     let talks = false, vW = 0;                    // speaking, and how much
-    let voice: Mouth | null = null, toward = NaN, stressed = false;   // the mouth of their real voice; whom they talk with; in a word said hard
+    let theirs: Mouth | null = null, toward = NaN, stressed = false;   // the mouth of their real voice; whom they talk with; in a word said hard
     let expr: Expression = 'glad';
     const ex = { smile: 1, oh: 0, flat: 0, lids: 0, brow: 0, browTilt: 0, eyes: 1, bounce: 1, shiver: 0 };
     const v3 = new Vector3();
 
     function setExpression(e: Expression) { expr = e; }
     /** `own`: the mouth their voice makes; `to`: which way whom they talk with is (Avatar.talk). */
-    function talk(on: boolean, own?: Mouth | null, to = NaN) { talks = on; voice = own ?? null; toward = to; }
+    function talk(on: boolean, own?: Mouth | null, to = NaN) { talks = on; theirs = own ?? null; toward = to; }
 
     /** `rise`: how fast the figure goes up (m/s), for the arms on a trampoline. */
     function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0, playerId = 0) {
@@ -112,9 +112,11 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         iW = approach(iW, anim === 'iron' || anim === 'give' ? 1 : 0, 6, dt);
         hW = approach(hW, anim === 'selfie' ? 1 : 0, 6, dt);
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
-        vW = approach(vW, talks ? 1 : 0, talks ? 9 : 14, dt);
+        // (under water nobody opens their mouth, whatever they say in the mic)
+        const under = anim === 'swim-under' || anim === 'swim-dive', says = talks && !under, voice = under ? null : theirs;
+        vW = approach(vW, says ? 1 : 0, says ? 9 : 14, dt);
         // (a voice that is heard has its own mouth: further down)
-        const said = vW > 0.4 && !voice ? mouthOpen(t + seed * 9) : -1;
+        const said = vW > 0.4 && !theirs ? mouthOpen(t + seed * 9) : -1;
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
         lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
         rW = approach(rW, isWaterski(anim) ? 1 : 0, 7, dt);
