@@ -4,7 +4,7 @@ import type { Deck, Hole } from './course.ts';
 import { HOLES } from './holes.ts';
 import example from './holes/example.ts';
 import { lane, rect } from './holes/shapes.ts';
-import { moverAt, carriedFar, floorAt, lieHeight, pathAt, putting, ready, shoot, speedOf, V_MAX, wayAt, type Shot, type Way } from './sim.ts';
+import { moverAt, carriedFar, floorAt, lieHeight, pathAt, putting, ready, shoot, smooth, speedOf, stretch, V_MAX, wayAt, type Shot, type Way } from './sim.ts';
 import { setup } from './putting.ts';
 import { playing, tempo } from './tempo.ts';
 
@@ -177,6 +177,13 @@ describe('what happens', () => {
         expect(kinds(fast).slice(0, 4)).toEqual(['ride', 'on loop', 'off', 'on loop:end']); expect(Math.max(...fast.path.map((p) => p.y))).toBeGreaterThan(5);
         expect(fast.path.every((p) => !p.hidden)).toBe(true);
         expect(kinds(slow)).toContain('back'); expect(kinds(slow)).not.toContain('on loop:end'); expect(slow.y).toBeLessThan(2.9);
+    });
+    it('a stretch of a way is that part of it, from either end', () => {
+        const w = smooth([[0, 0, 0], [0, 1, 0.4], [0.6, 1.5, 1]]), part = stretch(w, 0.3, -0.25);
+        expect(stretch(w)).toBe(w);
+        expect(part.len).toBeCloseTo(w.len - 0.55, 9); expect(part.at).toHaveLength(part.p.length);
+        for (const s of [0, 0.2, 0.5, part.len]) expect(at(part, s)).toBeCloseTo(at(w, 0.3 + s), 9);
+        expect(stretch(w, -0.4).len).toBeCloseTo(0.4, 9);
     });
     it('is carried by a lift that leaves by the clock, and let out by whose turn it is', () => {
         const lift = hole({ rides: [{ id: 'lift', mouth: [0, 2.5, 0.2], ways: [[[0, 2.5, 0], [0, 2.5, 0.6], [0, 3.3, 0.6]], [[0, 2.5, 0], [0, 2.5, 0.6], [0.3, 3.3, 0.6]]], every: 10, carry: 1, leaves: { period: 4, on: 1 }, out: 0.5 }] }, [beyond(3.2, 7.5, 0.6)]);
