@@ -3,6 +3,7 @@
 import '@fontsource/schibsted-grotesk/latin-400.css';
 import '@fontsource/schibsted-grotesk/latin-700.css';
 import '@fontsource/schibsted-grotesk/latin-800.css';
+import '../games/gamebar.css';
 import { startMusic } from './music.ts';
 
 const go = document.querySelector('button')!;

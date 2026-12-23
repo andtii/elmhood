@@ -82,11 +82,13 @@ export class RiderView {
     readonly foot = [V(0, 0, 0), V(0, 0, 0)];
     readonly head = V(0, 1.7, 0);
 
-    constructor(clothes: Group, gears: Group, private world: World) {
+    /** `shade`: of another's clothes, in one see-through matter. */
+    constructor(clothes: Group, gears: Group, private world: World, private shade?: { of: RiderView; mat: ShaderMaterial }) {
         this.gears = gears; this.root.add(this.body);
         for (const b of this.bones) { b.matrixAutoUpdate = false; this.body.add(b); }
         const sk = new Skeleton(this.bones, this.bind.map((m) => m.clone().invert()));
         const wear1 = (g: BufferGeometry, mat: ShaderMaterial) => { const s = new SkinnedMesh(g, mat); s.frustumCulled = false; s.bind(sk, new Matrix4()); this.body.add(s); this.made.push(s); };
+        if (shade) { for (const m of shade.of.worn) wear1(m.geometry, shade.mat); return; }
         clothes.traverse((o) => {
             const m = o as Mesh; if (!m.isMesh) return;
             const part = m.name || m.parent!.name, wear = WEAR[part] ?? WEAR[m.parent!.name]; if (!wear) return;
@@ -98,6 +100,7 @@ export class RiderView {
         });
     }
 
+    private get worn() { return this.made.filter((m) => (m as SkinnedMesh).isSkinnedMesh); }
 
     setGear(gear: Gear) {
         if (gear === this.gear) return;
@@ -105,7 +108,7 @@ export class RiderView {
         for (const b of Object.values(this.bits)) b?.removeFromParent();
         const take = (...names: string[]) => {
             const g = new Group();
-            for (const n of names) { const o = this.gears.getObjectByName(n); if (o) { const c = o.clone(true); c.traverse((k) => { const m = k as Mesh; if (m.isMesh) { m.material = asMade(m.material as MeshStandardMaterial); m.frustumCulled = false; this.made.push(m); } }); g.add(c); } }
+            for (const n of names) { const o = this.gears.getObjectByName(n); if (o) { const c = o.clone(true); c.traverse((k) => { const m = k as Mesh; if (m.isMesh) { m.material = this.shade?.mat ?? asMade(m.material as MeshStandardMaterial); m.frustumCulled = false; this.made.push(m); } }); g.add(c); } }
             this.body.add(g); return g;
         };
         this.bits = gear === 'ski'
