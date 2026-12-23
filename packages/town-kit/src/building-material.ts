@@ -199,7 +199,7 @@ float fRough = -1.0;
   // a seen house's code (seen-facade.ts): glazing bars, trim and door colours, lying boards, brick
   float fCode = vFB.x >= fStyle || !fCoded(fStyle) ? 0.0 : floor((fStyle - vFB.x) * SEEN_SCALE + 0.5);
   float fKind = floor(fCode / 192.0);
-  bool masonry = fStyle == 13.0 || fKind >= 2.0, laid = fKind == 3.0; // brick or render, without boards and casings; brick for sure
+  bool masonry = fStyle == 13.0 || fKind >= 2.0, laid = fKind == 3.0 || fKind == 5.0, asBoards = fKind >= 4.0; // brick or render, without boards and casings; brick for sure; with the windows of the boards over it
   bool brickHouse = masonry && fStyle != 7.0 && fStyle != 8.0; // (a garage or a shed of it keeps its own door and windows)
   if (brickHouse) fStyle = 1.0;
   if (fStyle == 10.0) {
@@ -381,8 +381,8 @@ float fRough = -1.0;
       dw = 0.9; dh = min(1.95, top - 0.2); dy = 0.05;
     }
 
-    if (masonry) { corner = 0.0; casing = 0.0; }
-    if (brickHouse) {
+    if (masonry) { corner = 0.0; if (!asBoards) casing = 0.0; }
+    if (brickHouse && !asBoards) {
       ww += 0.35; frame = 0.08; mull = fract(seed * 3.1) > 0.5 ? 1.0 : 0.0;
       trim = vec3(0.80, 0.78, 0.72); casingCol = trim;
       frameCol = fract(seed * 6.3) < 0.5 ? vec3(0.8, 0.78, 0.72) : vec3(0.07, 0.035, 0.018);
@@ -390,7 +390,7 @@ float fRough = -1.0;
     if (fCode > 0.5) {
       float cm = mod(fCode, 4.0), ct = mod(floor(fCode / 4.0), 8.0), cd = mod(floor(fCode / 32.0), 6.0);
       if (cm > 0.5) mull = cm - 1.0;
-      if (ct > 0.5) { trim = fTrimSeen(ct); casingCol = trim; frameCol = brickHouse ? trim : mix(trim, vec3(0.8, 0.78, 0.72), 0.15); }
+      if (ct > 0.5) { trim = fTrimSeen(ct); casingCol = trim; frameCol = brickHouse && !asBoards ? trim : mix(trim, vec3(0.8, 0.78, 0.72), 0.15); }
       if (cd > 0.5) dCol = fDoorSeen(cd);
     }
     // in brick and render a good way in, between boards and casings less, in sheet metal hardly
