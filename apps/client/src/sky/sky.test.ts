@@ -182,12 +182,23 @@ describe('the light', () => {
             const l = light({ sun: h, moon: 30, moonLit: 1 });
             for (const k of ['keyIntensity', 'night', 'stars', 'envIntensity', 'fillIntensity', 'glowK'] as const) {
                 expect(l[k]).toBeGreaterThanOrEqual(0);
-                expect(Math.abs(l[k] - was[k]), `${k} at ${h}`).toBeLessThan(0.16);
+                // (the sun itself may rise faster: a quarter of a degree takes it some two minutes)
+                expect(Math.abs(l[k] - was[k]), `${k} at ${h}`).toBeLessThan(k === 'keyIntensity' ? 0.26 : 0.16);
             }
             // the sun hands over to the moon in the dark
             if (l.moonlight !== was.moonlight) expect(l.keyIntensity + was.keyIntensity).toBeLessThan(0.05);
             was = l;
         }
+    });
+    it('a low sun gives gold where it reaches: a wall in it has several times the shade\'s light, and shadows are clear', () => {
+        for (const sun of [4, 6]) {
+            const l = light({ sun });
+            expect(l.keyIntensity / Math.PI, `at ${sun}`).toBeGreaterThan(2 * 0.52);   // (SHADE there: 0.51..0.52)
+            expect(l.shadow, `at ${sun}`).toBeGreaterThan(0.8);
+            expect(l.key.r).toBeGreaterThan(1.8 * l.key.b);
+        }
+        expect(light({ sun: 1 }).shadow).toBeLessThan(0.1);
+        expect(light({ sun: 45 }).keyIntensity).toBeCloseTo(3.4);
     });
     it('a full moon lights the night, clouds take it away', () => {
         expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);

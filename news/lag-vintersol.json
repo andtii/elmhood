@@ -1,0 +1,11 @@
+{
+  "title": "Låg sol med guld och långa skuggor",
+  "text": "När solen står lågt lyser den varmt på väggar och tak, med långa skuggor bredvid. Bäst en klar vinterdag, eller vid soluppgång och solnedgång.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 300,
+    "z": -300,
+    "yaw": -0.6
+  },
+  "kind": "sky"
+}
