@@ -2,7 +2,7 @@
 // them takes longer than a frame by far, so a worker does it: until they come the ground is drawn
 // with an even grey, the mean of what they hold. Without a worker they are made on the spot.
 import { DataTexture, RepeatWrapping, LinearMipmapLinearFilter, LinearFilter, RGBAFormat, UnsignedByteType } from 'three';
-import { BALLAST_SIZE, CLOUD_SIZE, DETAIL_SIZE, MACRO_SIZE, ballastPixels, cloudPixels, detailPixels, macroPixels } from './pixels.ts';
+import { BALLAST_SIZE, CLOUD_SIZE, DETAIL_SIZE, MACRO_SIZE, SNOW_SIZE, ballastPixels, cloudPixels, detailPixels, macroPixels, snowPixels } from './pixels.ts';
 
 export { BALLAST_PERIOD, DETAIL_PERIOD } from './pixels.ts';
 
@@ -35,11 +35,13 @@ class Shared {
 }
 
 let asked: Worker | null = null;
-const detail = new Shared(detailPixels, DETAIL_SIZE), macro = new Shared(macroPixels, MACRO_SIZE), clouds = new Shared(cloudPixels, CLOUD_SIZE, 1), ballast = new Shared(ballastPixels, BALLAST_SIZE);
+const detail = new Shared(detailPixels, DETAIL_SIZE), macro = new Shared(macroPixels, MACRO_SIZE), clouds = new Shared(cloudPixels, CLOUD_SIZE, 1), ballast = new Shared(ballastPixels, BALLAST_SIZE), snow = new Shared(snowPixels, SNOW_SIZE, 2);
 
 export const detailTexture = () => detail.get();
 export const macroTexture = () => macro.get();
 export const ballastTexture = () => ballast.get();
+/** The drifts in snow (sky/worldShading.ts, where SNOW_DRIFTS is defined). */
+export const snowTexture = () => snow.get();
 /** The clouds' (sky/dome.ts): until it comes a clear sky has none. */
 export const cloudTexture = () => clouds.get();
 
@@ -51,12 +53,12 @@ export function makeTextures() {
         worker = new Worker(new URL('./textures.worker.ts', import.meta.url), { type: 'module', name: 'textures' });
     } catch { return; }
     asked = worker;
-    worker.onmessage = ({ data }: MessageEvent<{ detail: Pixels; macro: Pixels; clouds: Pixels; ballast: Pixels }>) => {
-        detail.fill(data.detail); macro.fill(data.macro); clouds.fill(data.clouds); ballast.fill(data.ballast);
+    worker.onmessage = ({ data }: MessageEvent<{ detail: Pixels; macro: Pixels; clouds: Pixels; ballast: Pixels; snow: Pixels }>) => {
+        detail.fill(data.detail); macro.fill(data.macro); clouds.fill(data.clouds); ballast.fill(data.ballast); snow.fill(data.snow);
         worker.terminate();
     };
     worker.onerror = (e) => {   // it didn't start
         console.warn(`no texture worker: ${e.message}`);
-        detail.fill(); macro.fill(); clouds.fill(); ballast.fill();
+        detail.fill(); macro.fill(); clouds.fill(); ballast.fill(); snow.fill();
     };
 }

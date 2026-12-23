@@ -23,7 +23,7 @@ describe('the ground textures', () => {
         const detail = t.detailTexture(), let_go = vi.fn();
         detail.addEventListener('dispose', let_go);
         expect(detail.image).toMatchObject({ width: 1, height: 1 });
-        const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4), clouds: new Uint8Array(256 * 256 * 4), ballast: new Uint8Array(512 * 512 * 4) };
+        const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4), clouds: new Uint8Array(256 * 256 * 4), ballast: new Uint8Array(512 * 512 * 4), snow: new Uint8Array(256 * 256 * 4) };
         const v = detail.version;
         FakeWorker.last.onmessage!({ data: made });
         expect(t.detailTexture()).toBe(detail);
@@ -60,5 +60,13 @@ describe('the ground textures', () => {
         // from one column to the next it changes most between two rows of stones (each 16 wide): over its edge no more than there
         const change = (c: number) => { let k = 0; for (let y = 0; y < S; y++) k += Math.abs(d[(y * S + c) * 4]! - d[(y * S + ((c + 1) % S)) * 4]!); return k; };
         expect(change(S - 1)).toBeLessThanOrEqual(Math.max(...Array.from({ length: 31 }, (_, k) => change(k * 16 + 15))));
+    });
+    it('has snow in drifts that go on over the edge, level in the mean, with a crystal here and there', async () => {
+        const { snowPixels, SNOW_SIZE: S } = await import('./pixels.ts'), d = snowPixels(), n = S * S, mean = [0, 0, 0, 0];
+        for (let i = 0; i < d.length; i++) mean[i & 3]! += d[i]! / n;
+        for (const k of [0, 1, 2]) expect(Math.abs(mean[k]! - 127.5)).toBeLessThan(6);
+        expect(mean[3]! / 255).toBeGreaterThan(0.025); expect(mean[3]! / 255).toBeLessThan(0.042);
+        const step = (c: number, k: number) => { let most = 0; for (let y = 0; y < S; y++) most = Math.max(most, Math.abs(d[(y * S + c) * 4 + k]! - d[(y * S + ((c + 1) % S)) * 4 + k]!)); return most; };
+        for (const k of [0, 1, 2]) expect(step(S - 1, k)).toBeLessThanOrEqual(1 + Math.max(...Array.from({ length: S - 1 }, (_, c) => step(c, k))));
     });
 });
