@@ -886,6 +886,27 @@ function devTurn(): Plugin {
     return { name: 'elmhood:dev-turn', configureServer: mw, configurePreviewServer: mw };
 }
 
+/** A dev middleware for one of the Worker's APIs: the request (its body up to `max` bytes) as a fetch
+ *  Request at its full path (connect strips the path it is mounted at), the Response written back.
+ *  The host is the dev server's own, so the API's same-origin check sees what the Worker would. */
+function asRequest(path: string, max: number, handle: (r: Request) => Promise<Response>) {
+    return (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
+        const parts: Buffer[] = [];
+        let size = 0;
+        req.on('data', (c: Buffer) => { size += c.length; if (size <= max + 1) parts.push(c); });
+        req.on('end', async () => {
+            const headers = new Headers();
+            for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+            const bare = req.method === 'GET' || req.method === 'HEAD';
+            const rest = req.url === '/' ? '' : req.url ?? '';
+            const r = await handle(new Request(`http://${req.headers.host ?? 'dev'}${path}${rest}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }));
+            res.statusCode = r.status;
+            r.headers.forEach((v, k) => res.setHeader(k, v));
+            res.end(Buffer.from(await r.arrayBuffer()));
+        });
+    };
+}
+
 /**
  * /api/photos in dev and preview (photo jobs, the page at /foto/): the API the Worker answers on
  * elmhood.com, with the jobs and their pictures in a git-ignored folder. Any key is good here.
@@ -907,21 +928,7 @@ function devPhotos(): Plugin {
             remove: (id) => rmSync(file(id), { force: true }),
             saved: (rows) => writeFileSync(list, JSON.stringify(rows)),
         });
-        server.middlewares.use(PHOTOS_PATH, (req, res) => {
-            const parts: Buffer[] = [];
-            let size = 0;
-            req.on('data', (c: Buffer) => { size += c.length; if (size <= PHOTO.maxBytes + 1) parts.push(c); });
-            req.on('end', async () => {
-                const headers = new Headers();
-                for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-                const bare = req.method === 'GET' || req.method === 'HEAD';
-                // connect strips the path it is mounted at
-                const r = await handlePhotos(new Request(`http://dev${PHOTOS_PATH}${req.url ?? ''}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }), store, Date.now(), admin);
-                res.statusCode = r.status;
-                r.headers.forEach((v, k) => res.setHeader(k, v));
-                res.end(Buffer.from(await r.arrayBuffer()));
-            });
-        });
+        server.middlewares.use(PHOTOS_PATH, asRequest(PHOTOS_PATH, PHOTO.maxBytes, (r) => handlePhotos(r, store, Date.now(), admin)));
     };
     return { name: 'elmhood:dev-photos', configureServer: mw, configurePreviewServer: mw };
 }
@@ -947,21 +954,7 @@ function devGreeting(): Plugin {
             remove: (day) => rmSync(file(day), { force: true }),
             saved: (rows) => writeFileSync(list, JSON.stringify(rows)),
         });
-        server.middlewares.use(GREETING_PATH, (req, res) => {
-            const parts: Buffer[] = [];
-            let size = 0;
-            req.on('data', (c: Buffer) => { size += c.length; if (size <= GREETING.maxBytes + 1) parts.push(c); });
-            req.on('end', async () => {
-                const headers = new Headers();
-                for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-                const bare = req.method === 'GET' || req.method === 'HEAD';
-                // connect strips the path it is mounted at
-                const r = await handleGreeting(new Request(`http://${req.headers.host ?? "dev"}${GREETING_PATH}${req.url === '/' ? '' : req.url ?? ''}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }), store, Date.now(), admin);
-                res.statusCode = r.status;
-                r.headers.forEach((v, k) => res.setHeader(k, v));
-                res.end(Buffer.from(await r.arrayBuffer()));
-            });
-        });
+        server.middlewares.use(GREETING_PATH, asRequest(GREETING_PATH, GREETING.maxBytes, (r) => handleGreeting(r, store, Date.now(), admin)));
     };
     return { name: 'elmhood:dev-greeting', configureServer: mw, configurePreviewServer: mw };
 }

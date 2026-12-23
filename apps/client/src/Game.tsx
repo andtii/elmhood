@@ -387,6 +387,7 @@ const LATER = [
     () => <Birds key="Birds" />,
     () => <Ambience key="Ambience" />,
     () => <FolkSounds key="FolkSounds" />,
+    () => <Halsning key="Halsning" />,
 ];
 const Later = component((ctx) => {
     const s = ctx.signal({ n: 0 });
@@ -485,7 +486,6 @@ export const Game = component((ctx) => {
                     <Bikes />
                     <Commuters />
                     <Heroes />
-                    <Halsning />
                     <Brollopsdag />
                     <AdventureWorld />
                     <Snags />

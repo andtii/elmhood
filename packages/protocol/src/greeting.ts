@@ -18,39 +18,10 @@
 //   DELETE /api/greeting/<day>/photo   admin: the photo only
 //   DELETE /api/greeting/<day>         admin: the greeting and its photo
 import { jsonReply, sameOrigin } from './api.ts';
+import { swedishDay } from './civil.ts';
+import { GREETING, GREETING_PATH, type Greeting, type GreetingText, type ShownGreeting } from './greetingTypes.ts';
 
-export const GREETING_PATH = '/api/greeting';
-
-export const GREETING = {
-    /** a JPEG this large at most; the page scales a photo down to `longSide` first */
-    maxBytes: 3 * 1024 * 1024,
-    longSide: 1600,
-    maxTitle: 40, maxBig: 12, maxNames: 40, maxBanner: 60,
-    /** this many days ahead at most */
-    aheadDays: 400,
-} as const;
-
-/** What an admin writes. */
-export type GreetingText = {
-    /** "Grattis på bröllopsdagen" */
-    title: string;
-    /** the big middle line, "37 år" */
-    big: string;
-    /** "Ronnie & Itte" */
-    names: string;
-    /** what the planes' banners say; empty: no planes */
-    banner: string;
-    fireworks: boolean;
-};
-export type Greeting = GreetingText & {
-    /** its day, YYYY-MM-DD, Swedish time */
-    day: string;
-    /** whether it has a photo, and a number that changes with it (for the address, so a new photo isn't cached) */
-    photo: boolean; v: number;
-    by: string;
-    /** ms since epoch, last changed */
-    at: number;
-};
+export * from './greetingTypes.ts';
 
 export interface GreetingStore {
     all(): Promise<Greeting[]>;
@@ -66,9 +37,11 @@ export interface GreetingStore {
  *  the game, which only reads today's greeting, doesn't load the accounts' code). */
 export type GreetingAdmin = (req: Request, now: number) => Promise<string | Response>;
 
-const sv = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
-/** The date (YYYY-MM-DD) in Sweden at `ms`. */
-export const swedishDay = (ms: number) => sv.format(ms);
+/** The Swedish date at `ms` as a greeting's day: YYYY-MM-DD (civil.ts `swedishDay`, with dashes). */
+export function greetingDay(ms: number): string {
+    const d = swedishDay(ms);
+    return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+}
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** Whether `s` is a real date, YYYY-MM-DD. */
@@ -98,9 +71,15 @@ const isJpeg = (b: ArrayBuffer) => { const a = new Uint8Array(b, 0, Math.min(3, 
 export const refuse = (error: string, status: number, code?: 'sign-in') => jsonReply({ error, ...(code ? { code } : {}) }, status);
 const jpegReply = (b: ArrayBuffer | ReadableStream, cache: string) => new Response(b, { headers: { 'content-type': 'image/jpeg', 'cache-control': cache } });
 
+/** A greeting as everybody gets it. */
+export function shown(g: Greeting): ShownGreeting {
+    const { by: _by, at: _at, ...rest } = g;
+    return rest;
+}
+
 /** Removes every greeting before today, with its photo. */
 export async function cleanUp(store: GreetingStore, now: number): Promise<void> {
-    const today = swedishDay(now);
+    const today = greetingDay(now);
     for (const g of await store.all()) if (g.day < today) { await store.removePhoto(g.day); await store.remove(g.day); }
 }
 
@@ -108,12 +87,13 @@ export async function cleanUp(store: GreetingStore, now: number): Promise<void> 
 export async function handleGreeting(req: Request, store: GreetingStore | null, now = Date.now(), admin?: GreetingAdmin): Promise<Response> {
     const url = new URL(req.url);
     const parts = url.pathname.slice(GREETING_PATH.length).split('/').filter(Boolean);
-    const m = req.method, today = swedishDay(now);
+    const m = req.method, today = greetingDay(now);
     // what everybody sees: today's greeting and its photo
     if (m === 'GET' && parts.length === 0) {
         if (!store) return jsonReply({ greeting: null });
         await cleanUp(store, now);
-        return jsonReply({ greeting: await store.get(today) }, 200, { 'cache-control': 'public, max-age=60' });
+        const g = await store.get(today);
+        return jsonReply({ greeting: g && shown(g) }, 200, { 'cache-control': 'public, max-age=60' });
     }
     if (m === 'GET' && parts.length === 1 && parts[0] === 'photo') {
         const g = store ? await store.get(today) : null;

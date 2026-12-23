@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BOARD, cover, hash, LOOP, planeAt, PLANES, rocket, rocketsAt, ROCKET_EVERY } from './plan.ts';
+import { BOARD, cover, nice, hash, LOOP, planeAt, PLANES, rocket, rocketsAt, ROCKET_EVERY } from './plan.ts';
 
 test('the planes keep to their loop, a third of it apart, nose along the way they go', () => {
     for (const s of [0, 7.3, 100]) {
@@ -33,4 +33,10 @@ test('a photo fills its frame, cropped, never stretched', () => {
     const tall = cover(1000, 3000, 800, 1000);
     expect(tall.sw).toBe(1000);
     expect(tall.sy + tall.sh).toBeLessThanOrEqual(3000);
+});
+
+test('a day in words, without a time zone database', () => {
+    expect(nice('2026-12-23')).toBe('onsdag 23 december 2026');
+    expect(nice('2027-01-03')).toBe('söndag 3 januari 2027');
+    expect(nice('2028-02-29')).toBe('tisdag 29 februari 2028');
 });

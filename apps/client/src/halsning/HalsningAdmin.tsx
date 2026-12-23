@@ -4,8 +4,10 @@
 // smaller here before it is sent, is never in git, shows for everybody playing on its day, and is
 // deleted the day after by itself, or at once with Radera.
 import { component, signal } from 'sigx';
-import { GREETING, GREETING_PATH, swedishDay, type Greeting, type GreetingText } from '../../../../packages/protocol/src/greeting.ts';
+import { GREETING, GREETING_PATH, type Greeting, type GreetingText } from '../../../../packages/protocol/src/greetingTypes.ts';
+import { greetingDay } from '../../../../packages/protocol/src/greeting.ts';
 import { head } from '../admin/Head.tsx';
+import { nice } from './plan.ts';
 import { icon } from '../admin/icons.tsx';
 
 type Edit = GreetingText & { day: string };
@@ -34,10 +36,9 @@ async function shrink(file: File): Promise<Blob> {
     }
 }
 
-const nice = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 export const HalsningAdmin = component(() => {
-    const today = swedishDay(Date.now());
+    const today = greetingDay(Date.now());
     const ui = signal({ list: null as Greeting[] | null, error: '', said: '', busy: false, edit: blank(today), hasFile: false, preview: '' });
     // the chosen photo, kept out of the signal (a signal wraps what it holds, and a File must stay a File)
     let file: File | null = null;
@@ -99,7 +100,7 @@ export const HalsningAdmin = component(() => {
                     <label>Dag<input type="date" min={today} value={e.day} required onInput={(x) => toDay((x.target as HTMLInputElement).value)} /></label>
                     {field('Rubrik', 'title', GREETING.maxTitle, 'Till exempel "Grattis på bröllopsdagen"')}
                     {field('Stor rad', 'big', GREETING.maxBig, 'Till exempel "37 år"')}
-                    {field('Namn', 'names', GREETING.maxNames, 'Till exempel "Ronnie & Itte"')}
+                    {field('Namn', 'names', GREETING.maxNames, 'Till exempel "Anna & Erik"')}
                     {field('Banderoll på flygplanen', 'banner', GREETING.maxBanner, 'Tom: inga flygplan')}
                     <label class="ad-tick"><input type="checkbox" checked={e.fireworks} onChange={(x) => { ui.edit = { ...ui.edit, fireworks: (x.target as HTMLInputElement).checked }; }} />Fyrverkerier runt tavlan</label>
                     <label>Foto{had?.photo && !ui.hasFile && <small style="color: var(--mut); font-weight: 400">Har redan ett foto. Välj ett nytt för att byta.</small>}

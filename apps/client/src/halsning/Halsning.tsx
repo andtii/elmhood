@@ -12,7 +12,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { serverNow } from '../net/clock.ts';
-import type { Greeting } from '../../../../packages/protocol/src/greeting.ts';
+import type { ShownGreeting } from '../../../../packages/protocol/src/greetingTypes.ts';
 import { BOARD, LOOP, PLANES, cover, planeAt, rocketsAt } from './plan.ts';
 import { greeting, photoUrl, watchGreeting } from './store.ts';
 
@@ -37,7 +37,7 @@ function fit(g: CanvasRenderingContext2D, text: string, font: (px: number) => st
 }
 
 /** The billboard's face: the greeting's three lines, with its photo on the left in a gold frame if it has one. */
-function drawBoard(c: HTMLCanvasElement, gr: Greeting, photo: HTMLImageElement | null): void {
+function drawBoard(c: HTMLCanvasElement, gr: ShownGreeting, photo: HTMLImageElement | null): void {
     const g = c.getContext('2d')!;
     const bg = g.createLinearGradient(0, 0, 0, c.height); bg.addColorStop(0, '#b0102c'); bg.addColorStop(1, '#5e0418');
     g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
@@ -97,71 +97,79 @@ function makePlane(mats: { body: Material; wing: Material; dark: Material }): Gr
 
 export const Halsning = component((ctx) => {
     watchGreeting();
-    const root = new Group(); root.name = 'halsning'; root.visible = false;
-    const disposables: { dispose(): void }[] = [];
-    const keep = <T extends { dispose(): void }>(d: T) => { disposables.push(d); return d; };
+    const root = new Group(); root.name = 'halsning';
+    type Scene = ReturnType<typeof build>;
+    /** Everything there is to draw: made only while there is a greeting and the player is near, and
+     *  let go of after (the two pictures alone are 10 MB of a phone's graphics memory). */
+    function build() {
+        const disposables: { dispose(): void }[] = [];
+        const keep = <T extends { dispose(): void }>(d: T) => { disposables.push(d); return d; };
+        const group = new Group();
+        // --- the billboard: two legs, a steel frame, a lit face
+        const board = new Group(); board.rotation.y = BOARD.yaw; group.add(board);
+        const steel = keep(new MeshStandardMaterial({ color: '#4a4f57', roughness: 0.6, metalness: 0.4 }));
+        const faceTex = canvasTexture(2048, 1024, 8); keep(faceTex.t);
+        const face = keep(new MeshBasicMaterial({ map: faceTex.t, toneMapped: false }));
+        const back = keep(new MeshStandardMaterial({ color: '#2b2f36', roughness: 0.8 }));
+        const top = BOARD.bottom + BOARD.h;
+        for (const lx of [-BOARD.w * 0.28, BOARD.w * 0.28]) {
+            const leg = new Mesh(keep(new BoxGeometry(1.4, top, 1.4)), steel); leg.position.set(lx, top / 2, -1.2); board.add(leg);
+        }
+        const frame = new Mesh(keep(new BoxGeometry(BOARD.w + 1.2, BOARD.h + 1.2, 1.2)), back);
+        frame.position.set(0, BOARD.bottom + BOARD.h / 2, -0.7); board.add(frame);
+        const screen = new Mesh(keep(new PlaneGeometry(BOARD.w, BOARD.h)), face);
+        screen.position.set(0, BOARD.bottom + BOARD.h / 2, 0.02); board.add(screen);
+        const walk = new Mesh(keep(new BoxGeometry(BOARD.w + 1.2, 0.25, 1.6)), steel);
+        walk.position.set(0, BOARD.bottom - 0.6, 0.3); board.add(walk);
 
-    // --- the billboard: two legs, a steel frame, a lit face
-    const board = new Group(); board.rotation.y = BOARD.yaw; root.add(board);
-    const steel = keep(new MeshStandardMaterial({ color: '#4a4f57', roughness: 0.6, metalness: 0.4 }));
-    const faceTex = canvasTexture(2048, 1024, 8); keep(faceTex.t);
-    const face = keep(new MeshBasicMaterial({ map: faceTex.t, toneMapped: false }));
-    const back = keep(new MeshStandardMaterial({ color: '#2b2f36', roughness: 0.8 }));
-    const top = BOARD.bottom + BOARD.h;
-    for (const lx of [-BOARD.w * 0.28, BOARD.w * 0.28]) {
-        const leg = new Mesh(keep(new BoxGeometry(1.4, top, 1.4)), steel); leg.position.set(lx, top / 2, -1.2); board.add(leg);
+        // --- three planes with banners on a towline
+        const planeMats = {
+            body: keep(new MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.5 })),
+            wing: keep(new MeshStandardMaterial({ color: '#c8102e', roughness: 0.5 })),
+            dark: keep(new MeshStandardMaterial({ color: '#22252b', roughness: 0.6 })),
+        };
+        const bannerTex = canvasTexture(2048, 256, 4); keep(bannerTex.t);
+        const bannerMat = keep(new MeshBasicMaterial({ map: bannerTex.t, side: DoubleSide, toneMapped: false }));
+        const ropeMat = keep(new MeshBasicMaterial({ color: '#333333' }));
+        const bannerGeo = keep(new PlaneGeometry(44, 5.5)), ropeGeo = keep(new BoxGeometry(0.08, 0.08, 14));
+        const planes: { g: Group; prop: Mesh; flag: Mesh }[] = [];
+        const fleet = new Group(); group.add(fleet);
+        for (let i = 0; i < PLANES; i++) {
+            const g = new Group(), body = makePlane(planeMats);
+            body.traverse((o) => { if (o instanceof Mesh) disposables.push(o.geometry); });
+            body.scale.setScalar(1.6); g.add(body);
+            const rope = new Mesh(ropeGeo, ropeMat); rope.position.set(0, -0.8, -5.6 - 7); g.add(rope);
+            // the banner hangs behind on the line, along the way it flies; its text faces the plane's left,
+            // which is the middle of the loop (they fly anticlockwise), so it reads from the square
+            const flag = new Mesh(bannerGeo, bannerMat); flag.rotation.y = Math.PI / 2; flag.position.set(0, -2.8, -19.6 - 22); g.add(flag);
+            fleet.add(g); planes.push({ g, prop: body.getObjectByName('prop') as Mesh, flag });
+        }
+
+        // --- fireworks: a few live rockets, their sparks moved on the CPU (cheap: about 600 points)
+        const n = LIVE * SPARKS, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+        const dirs = new Float32Array(SPARKS * 3);
+        for (let i = 0; i < SPARKS; i++) {
+            const y = 1 - (2 * (i + 0.5)) / SPARKS, r = Math.sqrt(1 - y * y), a = i * 2.39996, v = 0.75 + 0.25 * ((i * 7919) % 97) / 97;
+            dirs.set([Math.cos(a) * r * v, y * v, Math.sin(a) * r * v], i * 3);
+        }
+        const sparkGeo = keep(new BufferGeometry());
+        sparkGeo.setAttribute('position', new BufferAttribute(pos, 3)); sparkGeo.setAttribute('color', new BufferAttribute(col, 3));
+        const sparkMat = keep(new PointsMaterial({ size: 1.6, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false }));
+        const sparks = new Points(sparkGeo, sparkMat); sparks.frustumCulled = false; group.add(sparks);
+        return { group, board, faceTex, bannerTex, fleet, planes, sparks, sparkGeo, pos, col, dirs, n, dispose: () => { for (const d of disposables) d.dispose(); } };
     }
-    const frame = new Mesh(keep(new BoxGeometry(BOARD.w + 1.2, BOARD.h + 1.2, 1.2)), back);
-    frame.position.set(0, BOARD.bottom + BOARD.h / 2, -0.7); board.add(frame);
-    const screen = new Mesh(keep(new PlaneGeometry(BOARD.w, BOARD.h)), face);
-    screen.position.set(0, BOARD.bottom + BOARD.h / 2, 0.02); board.add(screen);
-    const walk = new Mesh(keep(new BoxGeometry(BOARD.w + 1.2, 0.25, 1.6)), steel);
-    walk.position.set(0, BOARD.bottom - 0.6, 0.3); board.add(walk);
+    let scene: Scene | null = null;
+    const drop = () => { if (!scene) return; root.remove(scene.group); scene.dispose(); scene = null; drawn = ''; };
 
-    // --- three planes with banners on a towline
-    const planeMats = {
-        body: keep(new MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.5 })),
-        wing: keep(new MeshStandardMaterial({ color: '#c8102e', roughness: 0.5 })),
-        dark: keep(new MeshStandardMaterial({ color: '#22252b', roughness: 0.6 })),
-    };
-    const bannerTex = canvasTexture(2048, 256, 4); keep(bannerTex.t);
-    const bannerMat = keep(new MeshBasicMaterial({ map: bannerTex.t, side: DoubleSide, toneMapped: false }));
-    const ropeMat = keep(new MeshBasicMaterial({ color: '#333333' }));
-    const bannerGeo = keep(new PlaneGeometry(44, 5.5)), ropeGeo = keep(new BoxGeometry(0.08, 0.08, 14));
-    const planes: { g: Group; prop: Mesh; flag: Mesh }[] = [];
-    const fleet = new Group(); root.add(fleet);
-    for (let i = 0; i < PLANES; i++) {
-        const g = new Group(), body = makePlane(planeMats);
-        body.traverse((o) => { if (o instanceof Mesh) disposables.push(o.geometry); });
-        body.scale.setScalar(1.6); g.add(body);
-        const rope = new Mesh(ropeGeo, ropeMat); rope.position.set(0, -0.8, -5.6 - 7); g.add(rope);
-        // the banner hangs behind on the line, along the way it flies; its text faces the plane's left,
-        // which is the middle of the loop (they fly anticlockwise), so it reads from the square
-        const flag = new Mesh(bannerGeo, bannerMat); flag.rotation.y = Math.PI / 2; flag.position.set(0, -2.8, -19.6 - 22); g.add(flag);
-        fleet.add(g); planes.push({ g, prop: body.getObjectByName('prop') as Mesh, flag });
-    }
-
-    // --- fireworks: a few live rockets, their sparks moved on the CPU (cheap: about 600 points)
-    const n = LIVE * SPARKS, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-    const dirs = new Float32Array(SPARKS * 3);
-    for (let i = 0; i < SPARKS; i++) {
-        const y = 1 - (2 * (i + 0.5)) / SPARKS, r = Math.sqrt(1 - y * y), a = i * 2.39996, v = 0.75 + 0.25 * ((i * 7919) % 97) / 97;
-        dirs.set([Math.cos(a) * r * v, y * v, Math.sin(a) * r * v], i * 3);
-    }
-    const sparkGeo = keep(new BufferGeometry());
-    sparkGeo.setAttribute('position', new BufferAttribute(pos, 3)); sparkGeo.setAttribute('color', new BufferAttribute(col, 3));
-    const sparkMat = keep(new PointsMaterial({ size: 1.6, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false }));
-    const sparks = new Points(sparkGeo, sparkMat); sparks.frustumCulled = false; root.add(sparks);
-
-    let shown = false, since = 9, ground = 0, drawn = '', gr: Greeting | null = null;
+    let since = 9, ground = 0, drawn = '', gr: ShownGreeting | null = null;
     const tmp = new Color();
     /** Draws the face and the banner again when the greeting changes (its photo once it has come). */
-    const redraw = (g: Greeting) => {
-        drawBanner(bannerTex.c, g.banner); bannerTex.t.needsUpdate = true;
-        drawBoard(faceTex.c, g, null); faceTex.t.needsUpdate = true;
+    const redraw = (sc: Scene, g: ShownGreeting) => {
+        drawBanner(sc.bannerTex.c, g.banner); sc.bannerTex.t.needsUpdate = true;
+        drawBoard(sc.faceTex.c, g, null); sc.faceTex.t.needsUpdate = true;
         if (!g.photo) return;
         const img = new Image();
-        img.onload = () => { if (gr === g) { drawBoard(faceTex.c, g, img); faceTex.t.needsUpdate = true; } };
+        img.addEventListener('load', () => { if (gr === g && scene === sc) { drawBoard(sc.faceTex.c, g, img); sc.faceTex.t.needsUpdate = true; } }, { once: true });
         img.src = photoUrl(g);
     };
     useTimedFrame('hälsning', (_, dt) => {
@@ -169,20 +177,20 @@ export const Halsning = component((ctx) => {
         if (since > 2) {
             since = 0;
             gr = greeting.g;
-            const near = Math.hypot(me.position.x - LOOP.x, me.position.z - LOOP.z) < NEAR;
-            shown = !!gr && near;
-            root.visible = shown;
-            if (gr) {
+            // made within NEAR, let go of a little further out, so walking the edge doesn't make it again and again
+            const far = Math.hypot(me.position.x - LOOP.x, me.position.z - LOOP.z);
+            if (!gr || far > NEAR + 200) drop();
+            else if (!scene && far < NEAR) { scene = build(); root.add(scene.group); }
+            if (scene && gr) {
                 const key = JSON.stringify(gr);
-                if (key !== drawn) { drawn = key; redraw(gr); }
-                fleet.visible = !!gr.banner; sparks.visible = gr.fireworks;
-            }
-            if (shown) {
+                if (key !== drawn) { drawn = key; redraw(scene, gr); }
+                scene.fleet.visible = !!gr.banner; scene.sparks.visible = gr.fireworks;
                 ground = heightAt(BOARD.x, BOARD.z) ?? ground;
-                board.position.set(BOARD.x, ground, BOARD.z);
+                scene.board.position.set(BOARD.x, ground, BOARD.z);
             }
         }
-        if (!shown) return;
+        if (!scene) return;
+        const { fleet, planes, sparks, sparkGeo, pos, col, dirs, n } = scene;
         const s = serverNow() / 1000;
         // the planes, round the square
         const loopGround = heightAt(LOOP.x, LOOP.z) ?? ground;
@@ -217,6 +225,6 @@ export const Halsning = component((ctx) => {
         sparkGeo.attributes.position!.needsUpdate = true; sparkGeo.attributes.color!.needsUpdate = true;
     });
 
-    ctx.onUnmounted(() => { for (const d of disposables) d.dispose(); });
+    ctx.onUnmounted(drop);
     return () => <primitive object={root} />;
 });

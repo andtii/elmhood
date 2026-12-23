@@ -55,3 +55,12 @@ export function cover(w: number, h: number, fw: number, fh: number): { sx: numbe
     const k = Math.max(fw / w, fh / h), sw = fw / k, sh = fh / k;
     return { sx: (w - sw) / 2, sy: Math.max(0, (h - sh) * 0.35), sw, sh };
 }
+
+const WEEKDAYS = ['måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
+const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+/** "onsdag 23 december 2026" for 2026-12-23 (day 0, 1970-01-01, was a Thursday). */
+export function nice(day: string): string {
+    const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+    const n = Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+    return `${WEEKDAYS[(n + 3) % 7]} ${d} ${MONTHS[m - 1]} ${y}`;
+}
