@@ -4,7 +4,7 @@
 import { CanvasTexture, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from './coat.ts';
 import { DIRT, DROPS, LEFT_ON_ROOF, SWING, WIPED } from './wear.ts';
-import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
+import { GLASS, HEAD, LEFT_LAMP, INSIDE, MIRRORS, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
 /** Lamps that are on (the sum). */
 export const NIGHT = 1, BRAKING = 2, TO_LEFT = 4, TO_RIGHT = 8, DRIVING = 16;
@@ -86,7 +86,9 @@ bool lump( vec3 p, vec3 d, vec3 c, vec3 r, inout float near ) {
 // it, so far to each side of c. How light it is there: its top most, its sides least.
 float cushion( vec3 p, vec3 d, vec3 c, vec3 r, float apart, float corner, inout float near ) {
     vec3 o = p - c, w = ( r + vec3( apart, 0.0, 0.0 ) ) * sign( d ), a = ( -w - o ) / d, b = ( w - o ) / d;
-    float t = max( max( a.x, a.y ), a.z );
+    float t = max( max( a.x, a.y ), a.z ), gap = apart - r.x;
+    // (in between the two: on to the inner side of the one it is on its way to)
+    if ( abs( o.x + d.x * t ) < gap ) a.x = t = ( sign( d.x ) * gap - o.x ) / d.x;
     if ( t < 0.0 || t > near || t > min( min( b.x, b.y ), b.z ) ) return 0.0;
     vec2 q = abs( o.xy + d.xy * t );
     q = max( vec2( abs( q.x - apart ), q.y ) - r.xy + corner, 0.0 );
@@ -269,7 +271,7 @@ if ( SKY_IN && lies < 0.99 ) {   // the sky in the windows, as in the buildings'
 #endif
     {
         gf = 0.04 + 0.96 * pow( gf, 5.0 );
-        totalEmissiveRadiance += skyIn( gv ) * ( 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight * ( 1.0 - lies );
+        totalEmissiveRadiance += skyIn( gv ) * ( vSurf.x == ${GLASS}.0 && vSurf.y < ${MIRRORS + 0.005} ? 0.8 : 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight * ( 1.0 - lies );
     }
 }
 `;
