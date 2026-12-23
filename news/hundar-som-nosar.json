@@ -1,0 +1,11 @@
+{
+  "title": "Hundarna stannar och nosar",
+  "text": "Den som är ute med hunden får vänta ibland: den nosar i marken, ser sig om och sätter sig om det dröjer.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 450,
+    "z": -990,
+    "yaw": 0.8
+  },
+  "kind": "life"
+}

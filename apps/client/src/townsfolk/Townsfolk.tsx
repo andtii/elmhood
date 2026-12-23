@@ -28,6 +28,8 @@ import { crowdDoes } from '../konsert/state.ts';
 import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
+import { Dogs } from '../wildlife/dogs.ts';
+import { sniffing } from './sniffs.ts';
 import { atStop, busFolk, waits } from './busFolk.ts';
 import { CATCH_UP, type Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from '@elmhood/walk';
@@ -113,6 +115,7 @@ export const Townsfolk = component((ctx) => {
     const root = new Group();
     root.name = 'townsfolk';
     const pawns = new Pawns(root, 200);
+    const dogs = new Dogs(root, 6);
     const seen = new Map<string, Seen>();
     const list: Seen[] = [];
     const spare: Figure[] = [];
@@ -222,7 +225,7 @@ export const Townsfolk = component((ctx) => {
         if (++looked % 60 === 0) followPlayer(me.position.x, me.position.z);
         const town = state.off ? null : state.town;
         if (!town) { // after the first rush of loading
-            if (list.length) { for (const e of list) dropFigure(e); list.length = 0; seen.clear(); pawns.flush(); }
+            if (list.length) { for (const e of list) dropFigure(e); list.length = 0; seen.clear(); pawns.flush(); dogs.flush(); }
             waited += dt;
             if (waited > 4) loadTown(me.position.x, me.position.z);
             return;
@@ -285,7 +288,7 @@ export const Townsfolk = component((ctx) => {
             const fresh = !e;
             if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
-            e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
+            e.speed = pausing || (k.sniffs && sniffing(k.sniffs, s)) ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
             const want = track ? track.side : k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held || (pausing && k.w.sit) || stop ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
@@ -371,6 +374,8 @@ export const Townsfolk = component((ctx) => {
                     g.updateWorldMatrix(true, false);
                     contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
                 }
+                const dog = e.figure.with?.dog;
+                if (dog && under) { g.updateWorldMatrix(true, false); dogs.push(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
                 const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
                 if (f.umbrella) f.umbrella.visible = up;
@@ -389,6 +394,7 @@ export const Townsfolk = component((ctx) => {
                 !!e.k.w.bike, !!e.k.pause && e.speed === 0 && Math.abs(e.s - e.k.pause.s) < 0.05, e.wave, e.s, p.len);
         }
         pawns.flush();
+        dogs.flush();
     });
 
     state.drawn = () => list.map((e) => [e.k.w.id, e.x, e.z]);
@@ -399,6 +405,7 @@ export const Townsfolk = component((ctx) => {
         for (const s of spare) discard(s);
         seen.clear();
         pawns.dispose();
+        dogs.dispose();
     });
     return () => <primitive object={root} />;
 });

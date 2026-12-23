@@ -991,7 +991,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | Who lives here and which walks they take on a day (pure, tested) | `apps/client/src/townsfolk/plan.ts`, `clock.ts` |
 | The cycling network: the middle of streets and cycle paths and how far to the right one keeps (in the same chunk); the way from door to door on a bicycle (pure, tested) | `tools/scripts/ridenet.ts`; `packages/walk/src/ride.ts` |
 | What they do and wear in the weather; who stops at the billboard or gathers outside an event (pure, tested); umbrellas | `apps/client/src/townsfolk/mood.ts`, `gather.ts`; `umbrella.ts` |
-| What somebody has along: a dog, a pram, a small child, a bicycle | `apps/client/src/townsfolk/company.ts` |
+| What somebody has along: a dog, a pram, a small child, a bicycle | `apps/client/src/townsfolk/company.ts`; the dogs, what they do and drawing them (tested): `wildlife/dogs.ts`, where they stop to sniff: `sniffs.ts` |
 | One walk along its route, waiting for cars (pure, tested) | `packages/walk/src/walk.ts` |
 | Who takes the bus: waiting at the stops, getting on and off the real buses (the rules pure, tested) | `apps/client/src/townsfolk/riders.ts`; `busFolk.ts` |
 | Who is near the player now; drawing them | `apps/client/src/townsfolk/town.ts`, `Townsfolk.tsx`, `pawns.ts`, `looks.ts` |
