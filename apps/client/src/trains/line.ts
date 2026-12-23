@@ -82,6 +82,21 @@ export function wayOut(data: RailData, x: number, z: number, dx: number, dz: num
     return line(pts);
 }
 
+/** Kept of a graph: its ways out of Älmhult (`on`), each the other way round too (`to`, in travel order towards Älmhult). There are a few, the
+ *  same for every train at every update of the timetable; working them out again took 30 ms each time. */
+type Way = { on: Line; to: Line };
+const ways = new WeakMap<RailData, Map<string, Way | null>>(), WAYS = 40;
+function wayFrom(data: RailData, o: { x: number; z: number }, dx: number, dz: number): Way | null {
+    let had = ways.get(data);
+    if (!had) ways.set(data, (had = new Map()));
+    const key = `${o.x},${o.z},${dx},${dz}`, was = had.get(key);
+    if (was !== undefined) return was;
+    if (had.size >= WAYS) had.clear();
+    const on = wayOut(data, o.x, o.z, dx, dz), way = on && { on, to: line(on.pts.slice().reverse()) };
+    had.set(key, way);
+    return way;
+}
+
 /** One of a run's legs (trainRun.ts) along `way`, as a phase of a plan. */
 const phase = (way: Line, l: Leg): Phase => ({ line: way, from: l.from, to: l.to, head: (t) => legHead(l, t), v: (t) => legSpeed(l, t), ...(l.at ? { stand: true, at: l.at } : {}) });
 
@@ -105,12 +120,18 @@ export function stopOnWay(way: Line, stops: LineStop[], station: string, len: nu
     return best && headAt(best.p0, best.p1, len, (best.p0 + best.p1) / 2);
 }
 
-/** How far from its start along `way` nothing is drawn (`drawn`: tiles there), and from its end. */
-function undrawn(way: Line, drawn: (x: number, z: number) => boolean): { head: number; tail: number } {
+type Drawn = (x: number, z: number) => boolean;
+const everywhere: Drawn = () => true, bare = new WeakMap<Line, { drawn: Drawn; head: number; tail: number }>();
+/** How far from its start along `way` nothing is drawn (`drawn`: tiles there), and from its end; kept, as the ways are. */
+function undrawn(way: Line, drawn: Drawn): { head: number; tail: number } {
+    const had = bare.get(way);
+    if (had?.drawn === drawn) return had;
     let i = 0, j = way.pts.length - 1;
     while (i < way.pts.length && !drawn(way.pts[i]![0], way.pts[i]![2])) i++;
     while (j >= 0 && !drawn(way.pts[j]![0], way.pts[j]![2])) j--;
-    return { head: i < way.pts.length ? way.cum[i]! : way.len, tail: j >= 0 ? way.len - way.cum[j]! : way.len };
+    const now = { drawn, head: i < way.pts.length ? way.cum[i]! : way.len, tail: j >= 0 ? way.len - way.cum[j]! : way.len };
+    bare.set(way, now);
+    return now;
 }
 
 /** How much of the line is joined to each end of Älmhult's own tracks (m): longer than any train. A train's plan there
@@ -150,7 +171,7 @@ function joined(phases: Phase[], before: Line | null, after: Line | null): Phase
  * change; the difference is taken up where nothing is drawn (`drawn`: there are tiles), between
  * Älmhult's tracks and the first town.
  */
-export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: Map<string, TrainCall>, drawn: (x: number, z: number) => boolean = () => true): Plan {
+export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: Map<string, TrainCall>, drawn: Drawn = everywhere): Plan {
     // (one of the branch's keeps to the branch's speed)
     const kind = profileOf(p.call.kind), pr = p.call.track === BRANCH ? { ...kind, V: BRANCH_SPEED } : kind;
     const first = p.phases[0], last = p.phases[p.phases.length - 1];
@@ -170,11 +191,11 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
     // before: the way from where the first phase's line starts, backwards, reversed into travel order
     const h0 = first.head(p.t0);
     at(first.line, Math.max(0, h0), o);
-    const back = wayOut(data, o.x, o.z, -o.tx, -o.tz);
+    const back = wayFrom(data, o, -o.tx, -o.tz);
     let t0 = p.t0;
     // (one that starts in Älmhult wasn't on the line before)
-    if (back && back.len > 50 && !first.stand) {
-        const way = line(back.pts.slice().reverse()), end = way.len + Math.min(0, h0);
+    if (back && back.on.len > 50 && !first.stand) {
+        const way = back.to, end = way.len + Math.min(0, h0);
         const stops = stopsOn(way).filter((s) => s.s < way.len - 50), v = Math.max(first.v(p.t0), 1);
         // as planned from the settled time (and a passing train's settled speed): where it comes
         // into Älmhult's tracks then
@@ -189,7 +210,7 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
     // after: the way from where the last phase's line ends, onwards
     const h1 = last.head(p.t1);
     at(last.line, Math.min(last.line.len, h1), o);
-    const ahead = wayOut(data, o.x, o.z, o.tx, o.tz);
+    const ahead = wayFrom(data, o, o.tx, o.tz)?.on;
     let t1 = p.t1;
     if (ahead && ahead.len > 50 && !last.stand) {
         const s0 = Math.max(0, h1 - last.line.len), stops = stopsOn(ahead).filter((s) => s.s > 50), v = last.v(p.t1);
@@ -199,7 +220,7 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
         const ph = runOut(ahead.len + 200, s0, p.t1, v, Ev, V, stops, pr, undrawn(ahead, drawn).head).map((l) => phase(ahead, l));
         if (ph.length) { out.push(...ph); t1 = ph[ph.length - 1]!.to; }
     }
-    const on = joined(p.phases, first.stand ? null : back && line(back.pts.slice().reverse()), last.stand ? null : ahead);
+    const on = joined(p.phases, first.stand ? null : back && back.to, last.stand ? null : ahead ?? null);
     out.splice(own, on.length, ...on);
     return { ...p, phases: out, t0, t1 };
 }

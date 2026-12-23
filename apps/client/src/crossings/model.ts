@@ -97,10 +97,16 @@ const SLAB_LIFT = 0.012, SEAM = 0.035, PIECE = JOINT / 6;
  *  of the street's surface, null beside it (there the rails are the track's own); the path has none of its own, so `ground` + its asphalt. */
 export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: number) => number | null, ground: Heights, stops: Layout['stops'] = []): BufferGeometry {
     const g = new Geo(), [dx, dz] = c.dir as [number, number], here = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
+    // (each point asked for once: neighbouring pieces share theirs, and `paved` is a ray into the ground)
+    const had = new Map<string, V3 | null>();
     const inStreet = (x: number, z: number): V3 | null => {
+        const key = `${x.toFixed(3)},${z.toFixed(3)}`, was = had.get(key);
+        if (was !== undefined) return was;
         const side = -dz * (x - c.x) + dx * (z - c.z);
         const y = c.path && Math.abs(side - c.path.side) <= c.path.half ? ground(x, z) + PATH : paved(x, z);
-        return y === null ? null : [x, y + LIFT, z];
+        const p: V3 | null = y === null ? null : [x, y + LIFT, z];
+        had.set(key, p);
+        return p;
     };
     for (const l of tracks) {
         const near = project(l, c.x, c.z);

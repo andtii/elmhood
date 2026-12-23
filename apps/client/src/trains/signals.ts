@@ -24,7 +24,7 @@ export function signalsOf(data: RailData, keep: readonly Post[] = []): Signal[] 
     const put = (x: number, y: number, z: number, dx: number, dz: number) => {
         for (const side of [1, -1]) for (const off of BESIDE) {
             const px = x + dz * side * off, pz = z - dx * side * off;
-            if (nearestTrack(px, pz, Math.min(CLEAR, off - 0.05), undefined, data) || keep.some((k) => Math.hypot(k.x - px, k.z - pz) < 1.2) || out.some((s) => Math.hypot(s.x - px, s.z - pz) < 1)) continue;
+            if (nearestTrack(px, pz, Math.min(CLEAR, off - 0.05), undefined, data) || keep.some((k) => Math.abs(k.x - px) < 1.2 && Math.hypot(k.x - px, k.z - pz) < 1.2) || out.some((s) => Math.hypot(s.x - px, s.z - pz) < 1)) continue;
             out.push({ x: px, z: pz, y, tx: x, tz: z, dx, dz });
             return;
         }
