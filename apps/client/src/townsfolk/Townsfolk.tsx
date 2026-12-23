@@ -298,7 +298,7 @@ export const Townsfolk = component((ctx) => {
             if (known && ms < known.until) { held = true; slow = 0; }
             // one at a time through a door that opens (one still inside waits there)
             const near = Number.isNaN(k.s) ? s : Math.max(0, k.s), mine = k.w.bike || near > DOORWAY && k.path.len - near > WAITS ? null : near < k.path.len / 2 ? doorOf(k.path.x[0]!, k.path.z[0]!) : doorOf(k.path.x.at(-1)!, k.path.z.at(-1)!);
-            if (mine && s >= 0 && waitsAt(near < k.path.len / 2 ? near : Infinity, near < k.path.len / 2 ? Infinity : k.path.len - near, () => turns.may(mine, id, frame))) { held = true; slow = 0; }
+            if (mine && s >= 0 && s < k.path.len && waitsAt(near < k.path.len / 2 ? near : Infinity, near < k.path.len / 2 ? Infinity : k.path.len - near, () => turns.may(mine, id, frame))) { held = true; slow = 0; }
             if (held) k.lag += passed * (1 - slow);
             else if (k.lag > 0) {
                 k.lag = Math.max(0, k.lag - dt * 1000 * CATCH_UP);
