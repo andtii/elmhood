@@ -169,6 +169,8 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
   puts the ridge, so walls and roof go by eye.
 - The gates in the fences of `w1409184794`, `w1409184797`, `w1409228010` and `w1409347764` were seen; that they are as high as the fences is taken for likely.
 - `w1409228012`'s eaves go by eye; its ridge is the laser's.
+- How high the flat roof over `w1409340104`'s glazed veranda lies (3.4 m over the ground in front) is the laser's (Laserdata skog © Lantmäteriet, processed,
+  CC BY 4.0), as is that it is flat. The step up to the house shows some 1 m farther south there than the veranda's windows, which are what was seen.
 - The laser took `w1409347764`'s walls 1.5 m higher than they are seen (its dormer, likely): they go by eye.
 - The map has `w1409178995`'s porch as a building of its own on the next tile, so its door stands beside that.
 - `w1409178995`'s outline is shorter to the street than the house looks (7 m, not 10). Its balcony over the porch is left out.

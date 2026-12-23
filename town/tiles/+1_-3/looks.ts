@@ -121,7 +121,7 @@ export const looks: HouseLooks = {
       right: [{ at: 3.5, w: 3, h: 1.3, y: 1.9, panes: 4 }, { at: 3.5, w: 1.2, h: 1.2, y: 4.8 }],
     },
     garden: { street: [{ open: true, m: 1.5 }, { drive: 'gravel', m: 4.5 }, { fence: 0.9, colour: '#8f9290', rails: true, m: 16.5 }, { open: true, m: 3 }], right: { hedge: 1.3 }, walk: 'slabs', plants: [[-6.4, -4, 'leafy', 7.5], [-6, 1, 'fruit', 3.3]] } },
-  w1409340104: { ...HOUSE, walls: 'render', wall: '#e4e6e6', trim: '#4a3a30', roof: '#a5432f', ridge: ALONG, front: D_WEST, chimneys: 0, porch: 'gabled', plinth: 0.85, flat: { side: 'right', w: 4.4 },
+  w1409340104: { ...HOUSE, walls: 'render', wall: '#e4e6e6', trim: '#4a3a30', roof: '#a5432f', ridge: ALONG, front: D_WEST, chimneys: 0, porch: 'gabled', plinth: 0.85, flat: { side: 'right', w: 4.4, h: 3.4 },
     openings: {
       front: [{ at: 1.8, w: 1.15, h: 1.3, y: 1.85, panes: 2 }, { at: 4.7, w: 0.9, h: 2, y: 0.4, kind: 'door', colour: '#3a2a22', panes: 3, main: true }, { at: 4.7, w: 0.75, h: 0.4, y: 2.95 }, { at: 7.6, w: 1.15, h: 1.3, y: 1.85, panes: 2 }, { at: 7.6, w: 0.8, h: 0.35, y: 0.3 }, { at: 10.6, w: 1.6, h: 1.4, y: 1.4, panes: 2 }, { at: 12.5, w: 1.6, h: 1.4, y: 1.4, panes: 2 }],
       left: [{ at: 2.2, w: 1.3, h: 1.4, y: 1.85, panes: 2 }, { at: 3.8, w: 1.3, h: 1.4, y: 4.7, panes: 2 }],
