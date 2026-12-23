@@ -56,7 +56,7 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
 - **Not seen**: the backs, and most side walls that no line names. Walls named `[]` were seen blank or are hidden; the others have made-up windows.
 - **Front doors in an open flat end** (…515, 517, 518, 519, 538): the door sits in the house's side wall under that roof; here it is at the carport's back. How deep each carport goes is a guess.
 - **…516**: the front door is in the left wall, how far back is by eye. **…517**: the striped awnings and the flagpole aren't drawn. **…518**: the ground floor behind the shrubs is a guess.
-- **…521**: the low part behind its right end isn't drawn. **…522**: its timber planters and the lift by the steps aren't drawn. **…523**'s solar panels, in the left slope: some eight and six in two rows (a flat angle), drawn as two of seven.
+- **…521**: the low part behind its right end isn't drawn. **…522**: its timber planters and the lift by the steps aren't drawn. **…523**'s solar panels, in the left slope: some eight and six in two rows (a flat angle), aren't drawn: the roof here is one hip with its ridge along the street, whose left slope has no room for them.
 - **…530**: blue louvred shutters beside every window: no word for them. The small striped awnings are in one colour. Its carport is on the map as a shed.
 - **…532**: a small tiled porch roof out from the right slope isn't drawn. **…531** is its garage, with its door in the east end, onto the drive.
 - **…533** is most likely …534's garage, whose drive runs straight to it; a tree hides it, so its walls are …534's and its door is a guess. **…534**'s front door wasn't seen (put in the
