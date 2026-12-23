@@ -241,8 +241,11 @@ export default look({
             pan.position.set(x + back * (px - x), h + back * (0.02 - h) + (flip < 0 ? up : back * up) * 0.53 - 0.042 + (1 - s + back) * (flip < 0 ? 0.031 : 0.004), z - back * (py + z));
             pan.rotation.x = flip < 0 ? 0.11 * Math.sin(Math.PI * warn) - 0.14 * Math.sin(Math.PI * up) : 0;
             pan.rotation.z = -0.14 * (1 - s + back) - 0.3 * Math.sin(s * Math.PI);
-            sleeve.scale.z = Math.hypot(pan.position.x - 0.13 - sleeve.position.x, pan.position.y + 0.15 - sleeve.position.y, pan.position.z - 0.79 - sleeve.position.z);
-            sleeve.lookAt(pan.position.x - 0.13, pan.position.y + 0.15, pan.position.z - 0.79);
+            // Turn the handle outwards as the pan rises past the cook's face.
+            pan.rotation.y = -1.1 * T.MathUtils.smoothstep(s - back, 0.38, 0.94);
+            grip.set(-0.13, 0.15, -0.65).applyQuaternion(pan.quaternion).add(pan.position).sub(sleeve.position);
+            sleeve.scale.z = grip.length();
+            sleeve.quaternion.setFromUnitVectors(axis, grip.normalize());
             cake.scale.setScalar(1 + 0.86 * T.MathUtils.smoothstep(free, 0.13, 1.41));
             if (free < 0) {
                 cake.position.copy(pan.position);
