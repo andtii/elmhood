@@ -6,6 +6,7 @@ import { ROW, uvOf } from '../cars/atlas.ts';
 import { END, LEAF_WINDOW, MID, SECTION } from '../cars/oresund.ts';
 import { ATLAS, DOTS, LAMP, RINGS, SIGN, WOOD } from './textures.ts';
 import { across, boxAt, cushion, gangway, room, seatFrame, shell, spans, type Shell } from './draw.ts';
+import { shadeInside } from './shade.ts';
 import { endInside, midInside } from './oresund.ts';
 import type { Inside, Seat } from './plan.ts';
 
@@ -141,7 +142,7 @@ function build(plan: Inside, len: number) {
         if (open) gangway(b, k, x, dir * len / 2, 3.14, pale, folds);
         else castle(b, k, x);
     }
-    return b.geometry();
+    return shadeInside(b.geometry(), plan);
 }
 
 export const oresundRoom = { end: () => build(endInside, END), mid: () => build(midInside, MID) };

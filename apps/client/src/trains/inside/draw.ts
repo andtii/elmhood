@@ -4,6 +4,7 @@
 import { CarBuilder, ROOM, surface, type Surface, type V3 } from '../cars/build.ts';
 import { PLAIN } from './textures.ts';
 import { widthAt } from '../cars/shapes.ts';
+import { shadeCuts } from './shade.ts';
 import { floorAt, type Box, type Inside, type Seat } from './plan.ts';
 
 export const room = (c: string, texture = PLAIN): Surface => surface(c, ROOM, texture);
@@ -77,12 +78,16 @@ export function shell(b: CarBuilder, k: Shell) {
     }
     // the floor, its steps, what the seats at a joint stand on
     let was: number | null = null;
+    const across = sorted([-half, half, ...shadeCuts(p)]);
     for (const f of p.floors.filter((g) => g.z0 === undefined).sort((a, c) => a.x0 - c.x0)) {
         // (darker at the doors)
         const cut = sorted([f.x0, f.x1, ...p.doors.flatMap((d) => [d.x - d.w / 2, d.x + d.w / 2])].filter((x) => x >= f.x0 && x <= f.x1));
         for (let i = 0; i + 1 < cut.length; i++) {
             const m = (cut[i]! + cut[i + 1]!) / 2, s = p.doors.some((d) => Math.abs(m - d.x) < d.w / 2) ? k.mat : k.floor;
-            b.quad([cut[i]!, f.y, -half], [cut[i + 1]!, f.y, -half], [cut[i + 1]!, f.y, half], [cut[i]!, f.y, half], s, [0, 1, 0]);
+            // (in pieces, for the shade under the seats and along the walls: shade.ts)
+            const n = Math.ceil((cut[i + 1]! - cut[i]!) / 0.6), at = (j: number) => cut[i]! + ((cut[i + 1]! - cut[i]!) * j) / n;
+            for (let j = 0; j < n; j++) for (let e = 0; e + 1 < across.length; e++)
+                b.quad([at(j), f.y, across[e]!], [at(j + 1), f.y, across[e]!], [at(j + 1), f.y, across[e + 1]!], [at(j), f.y, across[e + 1]!], s, [0, 1, 0]);
         }
         if (was !== null && Math.abs(was - f.y) > 1e-3) b.quad([f.x0, Math.min(was, f.y), -half], [f.x0, Math.min(was, f.y), half], [f.x0, Math.max(was, f.y), half], [f.x0, Math.max(was, f.y), -half], k.riser, [f.y > was ? -1 : 1, 0, 0]);
         was = f.y;

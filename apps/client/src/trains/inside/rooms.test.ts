@@ -12,6 +12,7 @@ import { Matrix4 } from 'three';
 import { makeModel } from '../makeModel.ts';
 import { modelOf } from '../modelWorker.ts';
 import { INSIDES } from './rooms.ts';
+import { floorShade, footShade } from './shade.ts';
 
 const TYPES = Object.keys(INSIDES) as CarType[];
 const tris = (g: BufferGeometry) => g.index!.count / 3;
@@ -31,6 +32,18 @@ describe.each(TYPES)("a %s's inside, drawn", (type) => {
     it('has the outside\'s doorways and windows', () => {
         expect(plan.doors).toEqual(carModel(type).doors);
     });
+});
+
+describe('the shade in a car', () => {
+    it.each(TYPES)('is under the seats and by the walls of a %s, and not in the aisle', (type) => {
+        const { plan } = INSIDES[type]!, s = plan.seats.find((q) => q.face === 'fwd' && !q.folds)!;
+        expect(floorShade(plan, s.x, s.z)).toBeLessThan(0.55);
+        expect(floorShade(plan, s.x, 0)).toBeGreaterThan(0.75);
+        const door = plan.doors[0]!;
+        expect(floorShade(plan, door.x, 0)).toBeGreaterThan(0.9);
+        expect(floorShade(plan, door.x, plan.half)).toBeLessThan(0.7);
+    });
+    it('is at the foot of what stands there', () => { expect(footShade(0)).toBeLessThan(0.7); expect(footShade(1)).toBeGreaterThan(0.99); });
 });
 
 describe('how near a car one is', () => {
