@@ -62,7 +62,7 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
   isn't drawn: the outline leaves the roof too low at that place.
 - Behind the houses stand birches in life and mostly spruces here: the map's wood has no kinds of trees.
 - Striped awnings have one colour. Railings at steps, dishes and vents aren't drawn.
-- **435** and **437** have a brick garage beside the house which isn't on the map: `garden.buildings` has them. …435's stands before the gable with its doors to the north, how deep it is a guess; …437's stands back at the left, its depth and height guesses.
+- **435** and **437** have a brick garage beside the house which isn't on the map: `garden.buildings` has them. …435's stands before the gable with its doors to the north, how deep it is a guess, and its drive goes to its street side here, in life past its doors; …437's stands back at the left, its depth and height guesses.
 - **435**: the back half of its north side is dark brown boards in life, white here; its ground floor to the street stands behind that garage. **445**: a metre of brick under the boards of its side.
 - The garages of **440**, **441**, **443** and **479** lie inside the map's outline, further back and with a gable of their own; here they have a flat roof in line with the house.
   The left end of **479** is of boards, here as the rest. **445**'s brick wall with an arch to its garage isn't drawn.
