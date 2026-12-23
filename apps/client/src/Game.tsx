@@ -33,6 +33,7 @@ import { StopPlaces } from './buses/StopPlaces.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { BASE_FOV } from './mobile/portrait.ts';
 import { DPR, SMOOTH, TOUCH } from './device.ts';
+import { hands } from './input/playing.ts';
 import { VIEW } from './config.ts';
 import { Creator } from './kuller/Creator.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
@@ -143,7 +144,7 @@ const Notice = component(() => () => (
 // E bottom centre one prompt, F bottom left the voice chip. `calm` fades A, C and F while walking,
 // `photo` hides everything (hud/view.ts). tools/scripts/hud-overlap.ts checks no two overlap.
 const Hud = component(() => () => (
-    <div class={`hud${TOUCH ? ' touch-ui' : ''}${view.calm ? ' calm' : ''}${view.photo ? ' photo' : ''}${view.perf ? (view.perfSmall ? ' perf perf-small' : ' perf') : ''}`}>
+    <div class={`hud${TOUCH ? ' touch-ui' : ''}${hands() === 'pad' ? ' pad-ui' : ''}${view.calm ? ' calm' : ''}${view.photo ? ' photo' : ''}${view.perf ? (view.perfSmall ? ' perf perf-small' : ' perf') : ''}`}>
         <Late of="CalmWatch" />
         <Corner />
         <Late of="Meter" />

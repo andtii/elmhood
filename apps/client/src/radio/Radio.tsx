@@ -2,6 +2,7 @@
 // "Radio" opens the panel (zone D: every station with what it plays now, what comes next, volume),
 // and the now-playing banner (zone B) shows for a few seconds when you tune in and when a song
 // starts, or stays as "Tryck för ljud" while the browser holds the sound back.
+import { hands } from '../input/playing.ts';
 import { component } from 'sigx';
 import type { RadioStation } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
@@ -100,7 +101,7 @@ export const RadioPanel = component(() => {
                     <button class="radio-off" onClick={() => tune('')} disabled={!st}>Av</button>
                     <label class="radio-vol"><Icon name="radio" /><input type="range" min="0" max="1" step="0.05" value={radio.volume} aria-label="Volym"
                         onInput={(e: Event) => setVolume(Number((e.target as HTMLInputElement).value))} /></label>
-                    {!TOUCH && <span class="muted"><kbd>Y</kbd> nästa kanal</span>}
+                    {hands() === 'keys' && <span class="muted"><kbd>Y</kbd> nästa kanal</span>}
                 </div>
                 <small class="muted radio-credit">Väder: SMHI (CC BY 4.0). Rösterna är gjorda med ElevenLabs.</small>
             </section>

@@ -1,6 +1,8 @@
 // "Next trains from Älmhult": a compact departure board (key T), labelled live or sample. In a town
 // of the line with its own station (Diö) it is that station's board; in a town without one
 // (Liatorp) the nearest station's, which it says on top (boardAt).
+import { told } from '../input/playing.ts';
+import { keyName } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import type { TrainCall } from '@elmhood/protocol';
 import { timetable, serverNow, reported } from './timetable.ts';
@@ -62,7 +64,7 @@ export const TrainBoard = component((ctx) => {
                         {!list.length && <tr><td colSpan={5} class="muted">{source === 'loading' ? 'Hämtar tågen…' : 'Inga tåg de närmaste timmarna'}</td></tr>}
                     </tbody>
                 </table>
-                <div class="trains-foot muted">{timetable.note}{TOUCH ? '' : ' · T stänger'}</div>
+                <div class="trains-foot muted">{timetable.note}{told({ keys: ' · T stänger', touch: '', pad: ` · ${keyName('Esc')} stänger` })}</div>
             </div>
         );
     };

@@ -1,7 +1,8 @@
 // The page's half of the boards in Idéverkstan (Screens.tsx): your dot on the planned wish you look at
 // (N), and the way to what is new (O). Same slot as the notes' hints (HallHud.tsx), which give way.
+import { fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
 import { jumpWait, teleport } from '../state.ts';
 import { goToNews, historyUi } from './historyUi.ts';
 import { hallUi } from './notes.ts';
@@ -33,17 +34,17 @@ export const ScreenHud = component((ctx) => {
                 <>
                     {wishes.note && <div class="hall-hint note-err">{wishes.note}</div>}
                     {!can ? <div class="hall-hint">Med ett konto kan du sätta din prick här</div>
-                        : TOUCH ? <button class="hall-write-btn screen" onClick={() => void toggleDot(screenUi.wish)}>{label}</button>
-                            : <div class="hall-hint"><kbd>N</kbd> {label.toLowerCase()}</div>}
+                        : fingers() ? <button class="hall-write-btn screen" onClick={() => void toggleDot(screenUi.wish)}>{label}</button>
+                            : <div class="hall-hint"><Key k="N" /> {label.toLowerCase()}</div>}
                 </>
             );
         }
         if (historyUi.card && !historyUi.open && !historyUi.near) {
             const go = () => goToNews(historyUi.card);
-            return TOUCH ? <button class="hall-write-btn screen" onClick={go}>Ta mig dit</button> : <div class="hall-hint"><kbd>O</kbd> ta mig dit</div>;
+            return fingers() ? <button class="hall-write-btn screen" onClick={go}>Ta mig dit</button> : <div class="hall-hint"><Key k="O" pad="Y" /> ta mig dit</div>;
         }
         if (screenUi.news) {
-            return TOUCH ? <button class="hall-write-btn screen" onClick={goThere}>Ta mig dit</button> : <div class="hall-hint"><kbd>O</kbd> ta mig dit</div>;
+            return fingers() ? <button class="hall-write-btn screen" onClick={goThere}>Ta mig dit</button> : <div class="hall-hint"><Key k="O" pad="Y" /> ta mig dit</div>;
         }
         return null;
     };

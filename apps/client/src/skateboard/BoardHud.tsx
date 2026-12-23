@@ -2,9 +2,10 @@
 // "Kliv av", with "Ställ den" beside it while carrying one, and on a touch screen "Trick" while
 // riding), the picker by the rack (zone D: three cards with what each kind is good at), and the
 // trick banner (zone B: the trick, the combo, its worth, the balance on a rail).
+import { btn, hands, told, fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { where } from '../hud/Corner.tsx';
-import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
 import { myTurn, tapX } from '../hud/xTurn.ts';
@@ -37,12 +38,12 @@ export const BoardPrompt = component((ctx) => {
     return () => {
         // (while the picker is open it is the choice: no prompt under it)
         const p = !(myTurn('board') || myTurn('carried')) || (boardUi.prompt === 'pick' && isOpen('board')) ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : boardUi.kind === 'bmx' || (p === 'pick' && boardUi.kinds.length === 1 && boardUi.kinds[0] === 'bmx') ? BMX_TEXT : TEXT;
-        const trick = TOUCH && boardUi.riding && BOARDS[boardUi.kind].flips;
-        if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !boardUi.alt && !(TOUCH && boardUi.riding))) return null;
+        const trick = fingers() && boardUi.riding && BOARDS[boardUi.kind].flips;
+        if (!ui.free || (fingers() && hud.carry && !boardUi.carrying) || (!p && !boardUi.alt && !(fingers() && boardUi.riding))) return null;
         return (
             <div class="board-prompts" onPointerDown={stop}>
                 {trick && <button class="chat-prompt board-trick" onPointerDown={() => { boardPress.trick = true; }}>Trick</button>}
-                {TOUCH && boardUi.riding && <button class="chat-prompt board-hold" onPointerDown={hold} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+                {fingers() && boardUi.riding && <button class="chat-prompt board-hold" onPointerDown={hold} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
                     {boardUi.revert ? 'Revert' : boardUi.airborne ? 'Grepp' : 'Manual'}
                 </button>}
                 {p && <PromptButton cls="board-btn" icon="board" text={words[p]} k="X" press={tapX('board')} />}
@@ -87,21 +88,21 @@ export const BoardPicker = component((ctx) => {
         return (
             <section class="hud-menu board-panel" aria-label="Välj din bräda" onPointerDown={stop}>
                 <div class="menu-head"><b>SKOG &amp; ASFALT</b><button class="x" aria-label="Stäng" onClick={() => closePanel('board')}>✕</button></div>
-                <div class="board-tabs">{shownKinds().map((kind, n) => <button aria-pressed={kind === k} onClick={() => select(kind)}>{!TOUCH && <kbd>{n + 1}</kbd>}{BOARDS[kind].name}</button>)}</div>
+                <div class="board-tabs">{shownKinds().map((kind, n) => <button aria-pressed={kind === k} onClick={() => select(kind)}><Key k={String(n + 1)} />{BOARDS[kind].name}</button>)}</div>
                 <h2>{style.name}</h2>
                 <div class="board-prints">{PRINTS.map((p, i) => <button aria-label={p.name} aria-pressed={chosen === i} onClick={() => { boardUi.design = i; }} style={{ background: `linear-gradient(120deg, ${p.paint} 42%, ${p.light} 42% 55%, ${p.ink} 55%)` }}>{chosen === i && <span aria-hidden="true">✓</span>}</button>)}</div>
                 <p>{b.blurb}</p>
                 <div class="board-figures">{b.stats.slice(0, 3).map(([label, , note]) => <span>{label}<b>{note}</b></span>)}</div>
                 <div class="board-start">
                     <button class={`board-card board-${k}`} disabled={!available(k, chosen)} onClick={() => { boardPress.pick = k; }}>{available(k, chosen) ? 'Åk med ' + b.name.toLowerCase() : 'Utlånad'}</button>
-                    {boardUi.school && <button class="board-run" disabled={!available(k, chosen)} onClick={() => { boardPress.timed = true; boardPress.pick = k; }}>{!TOUCH && '5 · '}Åk 2 min</button>}
+                    {boardUi.school && <button class="board-run" disabled={!available(k, chosen)} onClick={() => { boardPress.timed = true; boardPress.pick = k; }}>{hands() === 'keys' && '5 · '}Åk 2 min</button>}
                 </div>
                 {boardUi.school && <div class="board-goals">
                     <b>Parkåk · Bästa {boardUi.runBest} p</b>
                     <div>{TIERS.join(' / ')} p · Grind {GRIND} m</div>
                     Hoppa över hela boxen. Ta tre kottar vid räcket, trappan och norra rampen.
                 </div>}
-                <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · ' + (b.flips ? 'F flip · ' : '') + 'Håll G för grepp eller manual · Styr för att variera'}</div>
+                <div class="board-keys">{hands() === 'pad' ? `Vänster spak skjut på · ${btn('A')} hoppa · ${b.flips ? `${btn('X')} flip · ` : ''}Håll ${btn('Y')} för grepp eller manual` : fingers() ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · ' + (b.flips ? 'F flip · ' : '') + 'Håll G för grepp eller manual · Styr för att variera'}</div>
             </section>
         );
     };
@@ -153,7 +154,7 @@ export const TrickBanner = component((ctx) => {
                 <div>Bästa kombo {boardUi.runCombo} p</div>
                 <div class="board-checks">{TIERS.map(t => goal(t + ' p', boardUi.runPoints >= t))}</div>
                 {goals()}
-                <button class="board-replay" onClick={replay}>{!TOUCH && '5 · '}Åk igen</button>
+                <button class="board-replay" onClick={replay}>{hands() === 'keys' && '5 · '}Åk igen</button>
             </section>
         );
         const timed = boardUi.timed;
@@ -175,7 +176,7 @@ export const TrickBanner = component((ctx) => {
                 {active && <b>{boardUi.points} <strong>× {boardUi.mult}</strong>{boardUi.stance && <small>{boardUi.stance}</small>}</b>}
                 {active && <span dir="rtl"><bdi>{boardUi.combo}{move && <em> + {move}</em>}</bdi></span>}
                 {(active || !!move) && !BOARDS[boardUi.kind].bars && <div class="board-special">
-                    {full ? 'Special · ↓ ' + (BOARDS[boardUi.kind].flips ? TOUCH ? 'Trick / Grepp' : 'F / G' : TOUCH ? 'Grepp' : 'G') : 'Special'}
+                    {full ? 'Special · ↓ ' + (BOARDS[boardUi.kind].flips ? told({ touch: 'Trick / Grepp', keys: 'F / G', pad: `${btn('X')} / ${btn('Y')}` }) : told({ touch: 'Grepp', keys: 'G', pad: btn('Y') })) : 'Special'}
                     <i><em style={{ transform: `scaleX(${boardUi.special})` }} /></i>
                 </div>}
                 {boardUi.grinding && <div class="board-balance" role="meter" aria-label="Balans" aria-valuemin="-100" aria-valuemax="100" aria-valuenow={Math.round(boardUi.balance * 100)}>

@@ -1,5 +1,7 @@
 // The hall's DOM half: N (or the button) to write a note on the board you stand by, the card for
 // the note you look at, @name suggestions while writing, and a heads-up when someone mentions you.
+import { hands, fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { mentionKey, mentionRuns, NOTE, NOTE_COLOURS, type Note } from '@elmhood/protocol';
 import { hud, teleport } from '../state.ts';
@@ -57,6 +59,8 @@ async function spotByBoard(board: string): Promise<{ x: number; z: number; yaw: 
     }
     return null;
 }
+
+const keysOnly = () => hands() === 'keys';
 
 export const HallHud = component((ctx) => {
     const st = ctx.signal({ text: '', colour: NOTE_COLOURS[0] as string, error: '', busy: false, sugg: [] as string[], sel: 0, cardErr: '' });
@@ -181,15 +185,16 @@ export const HallHud = component((ctx) => {
                 {hallUi.hall && <div class="hall-name">{hallUi.hall}</div>}
                 {hallUi.moving && (
                     <div class="hall-hint note-move">
-                        {TOUCH ? <span>Sikta dit lappen ska sitta</span>
+                        {fingers() ? <span>Sikta dit lappen ska sitta</span>
+                            : hands() === 'pad' ? <span>Sikta dit lappen ska sitta</span>
                             : <span>Sikta dit lappen ska sitta · <kbd>klick</kbd> eller <kbd>R</kbd> sätter den där · <kbd>Esc</kbd> ångrar</span>}
-                        {TOUCH && <button onClick={() => void endMove(false)}>Avbryt</button>}
-                        {TOUCH && <button class="primary" onClick={() => void endMove(true)}>Sätt här</button>}
+                        {!keysOnly() && <button onClick={() => void endMove(false)}>Avbryt</button>}
+                        {!keysOnly() && <button class="primary" onClick={() => void endMove(true)}>Sätt här</button>}
                     </div>
                 )}
                 {hallUi.board && !hallUi.writing && !hallUi.moving && !reading && !screenUi.looking && (
-                    TOUCH ? <button class="hall-write-btn" onClick={open}>📝 Ny lapp</button>
-                        : <div class="hall-hint"><kbd>N</kbd> sätt upp en lapp · titta på en lapp för att läsa den</div>
+                    fingers() ? <button class="hall-write-btn" onClick={open}>📝 Ny lapp</button>
+                        : <div class="hall-hint"><Key k="N" /> sätt upp en lapp · titta på en lapp för att läsa den</div>
                 )}
                 {st.cardErr && !reading && !hallUi.writing && <div class="hall-hint note-err">{st.cardErr}</div>}
                 {reading && !hallUi.writing && !hallUi.moving && (
@@ -199,7 +204,7 @@ export const HallHud = component((ctx) => {
                         {TicketOf(reading.id)}
                         {isMine(reading.id) && (
                             <div class="note-row">
-                                <button onClick={() => startMove(reading)}>{TOUCH ? 'Flytta' : <span><kbd>R</kbd> Flytta</span>}</button>
+                                <button onClick={() => startMove(reading)}>{keysOnly() ? <span><kbd>R</kbd> Flytta</span> : 'Flytta'}</button>
                                 <button class="note-down" onClick={async () => { st.cardErr = await takeDown(reading.id); }}>Ta ner</button>
                             </div>
                         )}

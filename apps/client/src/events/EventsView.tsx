@@ -5,9 +5,10 @@
 // day, with filters by when and by category; picking an event shows it whole with a link out to
 // its official page (a new tab). Esc, the close button, O or B close it; the player stands still
 // while it is open (player/Player.tsx).
+import { fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import type { TownEvent } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { byDay, groups, isOn, longDate, styleOf, timeLabel, topCategories, whenOf, WHEN_LABEL, parts, shortDay, shortMonth, styleOfCategory, statusOf, type When } from './format.ts';
@@ -32,9 +33,9 @@ function DateTile(props: { e: TownEvent; now: number }) {
 
 /** The one prompt (zone E), in front of the screen; on a touch screen not while the pick-up
  *  button holds that place. */
-const prompt = () => eventsUi.near && !eventsUi.open && !(TOUCH && hud.carry) && (
-    <button class={TOUCH ? 'ev-prompt touch' : 'ev-prompt chip'} aria-label="Öppna evenemang" onClick={openEvents} onPointerDown={(e: Event) => e.stopPropagation()}>
-        <Calendar /><span>Öppna evenemang</span>{!TOUCH && <kbd>O</kbd>}
+const prompt = () => eventsUi.near && !eventsUi.open && !(fingers() && hud.carry) && (
+    <button class={fingers() ? 'ev-prompt touch' : 'ev-prompt chip'} aria-label="Öppna evenemang" onClick={openEvents} onPointerDown={(e: Event) => e.stopPropagation()}>
+        <Calendar /><span>Öppna evenemang</span><Key k="O" />
     </button>
 );
 
@@ -102,7 +103,7 @@ export const EventsView = component((ctx) => {
                     </div>
                     <button class="ev-close" aria-label="Stäng" title="Stäng (Esc)" onClick={closeEvents}>
                         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                        {!TOUCH && <kbd>Esc</kbd>}
+                        <Key k="Esc" />
                     </button>
                 </header>
                 <nav class="ev-filters" aria-label="Visa">

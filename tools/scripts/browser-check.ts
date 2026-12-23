@@ -740,6 +740,8 @@ async function checkPad(p: P, run: Run) {
     await hold([]);
     const by = await probe(p, (e) => e.playing());
     report('pad', by === 'pad', `a controller's stick walked the player ${moved.toFixed(2)} m; one plays with: ${by}`);
+    const named = await p.page.evaluate(() => document.querySelector('.dock-map kbd')?.textContent ?? '');
+    report('pad', named === 'View', `the map's button in the toolbar shows the controller's own: "${named}"`);
     const yaw = (await probe(p, (e) => e.player()))!.yaw;
     await hold([], 0, 1);
     await until('the right stick to turn the look', 20000, async () => Math.abs((await probe(p, (e) => e.player()))!.yaw - yaw) > 0.3);

@@ -1,8 +1,9 @@
 // Help (H, or Hjälp in the menu): every key, or on a touch screen what the fingers do. It
 // replaces the long key line the HUD used to show all the time.
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
 import { VOICE } from '../config.ts';
+import type { Shown } from '../input/names.ts';
+import { btn, hands } from '../input/playing.ts';
 import { Icon } from './icons.tsx';
 import { closePanel, isOpen } from './panels.ts';
 import { mayFly } from '../account/members.ts';
@@ -29,13 +30,23 @@ const TOUCHES: [string, string][] = [
     ['Meny', 'tåg, buss, lekar, radio, musik, figur, flyg, kamera, fotoläge'],
 ];
 
+/** On a hand controller: the button, and what it does. */
+const PADS: [Shown[], string][] = [
+    [['LStick'], 'gå, köra, åka'], [['RStick'], 'titta runt'], [['A'], 'hoppa; i menyer: välj'], [['LB'], 'spring (håll in)'],
+    [['RB'], 'det som står på knappen nere på skärmen: cykla, stig på, kliv av'], [['X'], 'plocka upp och kasta; annars samma som knappen före'],
+    [['Y'], 'den andra knappen på skärmen: sätt dig, prata, chatta. Annars byts kameran; i buss och tåg: se utifrån'], [['B'], 'stäng, tillbaka'],
+    [['Back'], 'karta: vänster spak flyttar, avtryckarna zoomar'], [['Start'], 'menyn, med Spel överst'],
+    [['Up'], 'ficklampan, när det är mörkt'], [['Left'], 'hälsa och gester'], [['Right'], 'mikrofonen på / av'], [['Down'], 'ta en selfie'],
+];
+
 export const Help = component(() => () => {
     if (!isOpen('help')) return null;
     // flying is an admin's: nobody else is told of it
-    const rows = (TOUCH ? TOUCHES : KEYS).filter(([k]) => mayFly() || k !== 'F').map(([k, w]): [string, string] => [k, mayFly() ? w : w.replace(' (flygande: upp)', '').replace(', flyg,', ',')]);
+    const by = hands();
+    const rows = (by === 'pad' ? PADS.map(([b, w]): [string, string] => [b.map(btn).join(' '), w]) : by === 'touch' ? TOUCHES : KEYS).filter(([k]) => mayFly() || k !== 'F').map(([k, w]): [string, string] => [k, mayFly() ? w : w.replace(' (flygande: upp)', '').replace(', flyg,', ',')]);
     return (
         <section class="panel hud-help" aria-label="Hjälp" onPointerDown={(e: Event) => e.stopPropagation()}>
-            <header class="menu-head"><b>{TOUCH ? 'Så spelar du' : 'Tangenter'}</b><button class="x" aria-label="Stäng" onClick={() => closePanel('help')}><Icon name="close" size={18} /></button></header>
+            <header class="menu-head"><b>{by === 'keys' ? 'Tangenter' : by === 'pad' ? 'Handkontrollen' : 'Så spelar du'}</b><button class="x" aria-label="Stäng" onClick={() => closePanel('help')}><Icon name="close" size={18} /></button></header>
             <dl class="help-keys">{rows.map(([k, what]) => <><dt><kbd>{k}</kbd></dt><dd>{what}</dd></>)}</dl>
         </section>
     );

@@ -3,10 +3,11 @@
 // its sessions are and the ways in. Each game's place in town (its board, its sign) opens its lobby
 // directly; this is the way to them from anywhere: L, the menu's Spel, the gamepad's Start. Esc, B
 // or ✕ close it. After a game zone E offers "Till lobbyn" (that game's) or "Stanna här".
+import { hands, told } from '../input/playing.ts';
+import { keyName } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { gameKey, closePanel } from '../hud/panels.ts';
 import { wantRoster } from '../map/store.ts';
-import { TOUCH } from '../device.ts';
 import { isHide, myGame, play } from './state.ts';
 import { joinGroup as join } from './flow.ts';
 import { hub, playersIn, setAfter } from './hub.ts';
@@ -127,7 +128,7 @@ export const Hub = component((ctx) => {
                                             <small>{d.tagline}</small>
                                             <span class={n ? 'hub-live' : 'hub-quiet'}>{n ? `● ${n} är med just nu` : 'Ingen spelar just nu'}</span>
                                         </span>
-                                        <span class="hub-tile-go">Till lobbyn{TOUCH ? '' : ` (${i + 1})`} ›</span>
+                                        <span class="hub-tile-go">Till lobbyn{hands() === 'keys' ? ` (${i + 1})` : ''} ›</span>
                                     </button>
                                 );
                             })}
@@ -144,7 +145,7 @@ export const Hub = component((ctx) => {
                         </div>
                         {hub.note && <p class="hub-foot hub-note">{hub.note}</p>}
                         <p class="hub-foot">
-                            {TOUCH ? '' : 'L öppnar och stänger · Esc stänger · '}Efter ett spel:{' '}
+                            {told({ keys: 'L öppnar och stänger · Esc stänger · ', touch: '', pad: `${keyName('Esc')} stänger · ` })}Efter ett spel:{' '}
                             <button class={`hub-link${hub.after === 'hub' ? ' on' : ''}`} onClick={() => setAfter('hub')}>tillbaka till lobbyn</button>{' / '}
                             <button class={`hub-link${hub.after === 'town' ? ' on' : ''}`} onClick={() => setAfter('town')}>stanna i stan</button>
                         </p>

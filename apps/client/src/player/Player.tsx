@@ -9,6 +9,7 @@
 // (physics/loop.ts), after the world has stepped, with the motor in physics/motor.ts: momentum,
 // gravity, jumps, landings and sliding on steep ground. It rides on carriers (train cars) and
 // is pushed out of their way. Frames draw it interpolated between the last two ticks.
+import { hands as playsBy } from '../input/playing.ts';
 import { component } from 'sigx';
 import { useThree, useActionMap, usePointerLock } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -602,7 +603,7 @@ export const Player = component((ctx) => {
             skiIn.jump = intent.jump; skiIn.fast = intent.run;
             inWay.length = 0;
             for (const r of remotes.values()) { const e = r.samples[r.samples.length - 1]?.e; if (e && (isSwim(e.anim) || isWaterski(e.anim))) inWay.push(e); }
-            if (!skier.tick(b, skiIn, inWay, TOUCH, dt)) skier.end(b);
+            if (!skier.tick(b, skiIn, inWay, playsBy(), dt)) skier.end(b);
             if (skier.ski) { me.yaw = aim = skier.ski.yaw; turnLeft = 0; }
         } else if (tramp.on) {
             // on a trampoline: it throws us up again and again (trampoline/jumper.ts)
@@ -961,7 +962,7 @@ export const Player = component((ctx) => {
                 turnLeft = 0;
             }
         }
-        if (onTramp) { const [l, m] = tramp.lines(TOUCH); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
+        if (onTramp) { const [l, m] = tramp.lines(playsBy()); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
         saveIn -= dt;
         if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !inPlane() && !mini.inside && !linbana.ride && !tramp.on && !sitting.ride && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
@@ -977,7 +978,7 @@ export const Player = component((ctx) => {
         if (skiUi.line !== skier.line) skiUi.line = skier.line;
         if (skiUi.small !== skier.small) skiUi.small = skier.small;
         if (swimmer.anim && !flying && !pilot.busy && !sitting.seat && !linbana.ride) me.anim = swimmer.anim;
-        swimLines(swimmer, TOUCH, swum < 6);
+        swimLines(swimmer, playsBy(), swum < 6);
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') && !sk.on ? 'wave' : null);

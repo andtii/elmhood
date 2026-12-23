@@ -3,6 +3,7 @@
 // scarf colour, accessories, an animal along: pets/). "Slumpa fram" randomises everything, "Gå ut i byn" saves the look
 // (on this device, and in the player's profile: net/profile.ts) and starts the game.
 // Shown the first time you play; K opens it again (kuller/creatorState.ts).
+import { hands } from '../input/playing.ts';
 import { component } from 'sigx';
 // only the Latin subsets (Swedish needs latin + latin-ext)
 import '@fontsource/fredoka/latin-500.css';
@@ -26,7 +27,6 @@ import { suit, setSuit } from '../heroes/suit.ts';
 import { heroDayAt } from '../heroes/day.ts';
 import { serverNow } from '../net/clock.ts';
 import { pressed } from '../start/times.ts';
-import { TOUCH } from '../device.ts';
 
 type ColourKey = 'skin' | 'hair' | 'jacket' | 'trousers' | 'knit';
 
@@ -157,7 +157,7 @@ export const Creator = component((ctx) => {
                         ))}
                     </div>
                     {(l.pet === 'dog' || l.pet === 'cat') && <p class="kc-note">Pälsen får samma färg som ditt hår.</p>}
-                    <p class="kc-note">Du kan byta när du vill: välj Figur i menyn{TOUCH ? '' : ' eller tryck på K'}.</p>
+                    <p class="kc-note">Du kan byta när du vill: välj Figur i menyn{hands() === 'keys' ? ' eller tryck på K' : ''}.</p>
                 </div>
             </div>
         );

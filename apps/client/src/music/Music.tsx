@@ -2,9 +2,9 @@
 // the liked ones, each station's, moods, artists, albums), search, a list's songs, the song playing
 // with its cover, controls and words, and the queue. A small player sits at the panel's foot while
 // something is chosen. With the panel closed, a new song shows for a moment in zone B.
+import { hands } from '../input/playing.ts';
 import { component } from 'sigx';
 import { coverSrc } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen, openPanel, panels, togglePanel } from '../hud/panels.ts';
 import { radio } from '../radio/store.ts';
@@ -317,7 +317,7 @@ export const MusicPanel = component((ctx) => {
                     : v === 'list' ? <ListPage /> : v === 'now' ? <NowPage /> : v === 'queue' ? <QueuePage /> : <Home />}
                 {Date.now() < music.noteUntil && <div class="mu-note" role="status">{music.note}</div>}
                 {t && v !== 'now' && <MiniBar />}
-                {!TOUCH && v === 'home' && <small class="muted mu-keys"><kbd>I</kbd> öppnar och stänger musiken</small>}
+                {hands() === 'keys' && v === 'home' && <small class="muted mu-keys"><kbd>I</kbd> öppnar och stänger musiken</small>}
             </section>
         );
     };
