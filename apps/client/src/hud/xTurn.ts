@@ -13,6 +13,9 @@ export const X_ORDER = [
     'tramp', 'konsert', 'graffiti', 'tame',
 ] as const;
 export type XWhat = (typeof X_ORDER)[number];
+/** Those that a seat is offered beside, over their prompt ("Sätt dig" is Z, not X); by the others one doesn't sit down. */
+const SEAT_TOO: readonly XWhat[] = ['ski', 'linbana', 'taxi', 'flyg', 'fjall', 'konsert', 'graffiti', 'tame'];
+export const seatBeside = (what: XWhat | '') => !what || SEAT_TOO.includes(what);
 /** For each of them: whether it is offered here, and what X does then. */
 export type XWays<B> = Record<XWhat, { here: () => unknown; press: (b: B) => void }>;
 

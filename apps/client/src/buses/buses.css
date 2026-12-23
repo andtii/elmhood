@@ -1,5 +1,7 @@
 /* getting on and off a bus (BusPrompt.tsx): zone E, one or two buttons; a line under the banner */
 .bus-prompt { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; }
+/* a seat beside something with X (hud/xTurn.ts): over its prompt */
+.bus-prompt.up { bottom: calc(var(--prompt-bottom) + 60px); }
 .bus-prompt .chat-prompt { position: static; transform: none; }
 .ride-next { overflow: hidden; text-overflow: ellipsis; }
 .bus-prompt .ride-view.on { background: #F2C14E; color: #2E3A5C; }

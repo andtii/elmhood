@@ -94,7 +94,7 @@ import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../s
 import { cameraWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
 import { view as hudView } from '../hud/view.ts';
-import { setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
+import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
 import { seatPress } from '../seats/state.ts';
@@ -517,7 +517,7 @@ export const Player = component((ctx) => {
         // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's;
         // so do a bus's or a train's door beside a bench)
         seatWorld.can = afoot() && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session && !bk.session && !bowl.session && !boule.on;
-        seatWorld.offer = !xTurn.what;
+        seatWorld.offer = seatBeside(xTurn.what);
         seatWorld.walk = intent.ahead;
         const wasOnSeat = !!sitting.seat;
         const onSeat = !seated && !aboardOf() && seatStep(b, seatWorld, dt, turnBus);

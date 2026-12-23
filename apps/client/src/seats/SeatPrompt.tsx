@@ -8,6 +8,7 @@ import { rideUi } from '../trains/riding.ts';
 import { Icon } from '../hud/icons.tsx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { xTurn } from '../hud/xTurn.ts';
 import { touch } from '../touch/input.ts';
 import { rideView } from '../rideview/state.ts';
 import { seatPress, seatUi } from './state.ts';
@@ -34,7 +35,7 @@ export const SeatPrompt = component((ctx) => {
     const ui = promptFree(ctx);
     return () => (
         <>
-            {seatUi.act && !vehicleUi.main && !rideUi.main && ui.free ? <div class="bus-prompt seat-prompt"><SeatButton /></div> : null}
+            {seatUi.act && !vehicleUi.main && !rideUi.main && ui.free ? <div class={xTurn.what ? 'bus-prompt seat-prompt up' : 'bus-prompt seat-prompt'}><SeatButton /></div> : null}
             {seatUi.note && !vehicleUi.note ? <div class="bus-note">{seatUi.note}</div> : null}
         </>
     );
