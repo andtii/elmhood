@@ -271,13 +271,23 @@ async function ask(f: PlaneFeed) {
   }
 }
 
-/** How long to wait now, with as many looking as asked since the last report. */
-function nextWait(now: number): number {
+/** How many calls are left today, all feeds together; `open`: only of those that haven't told us to wait. */
+export function callsLeft(now: number, open: bool): number {
   const spent = quotaNow();
   let left: number = 0;
   for (const f of PLANE_FEEDS) {
-    left = left + planeCallsLeft(spent, f, now);
+    const h = held.get(f.name);
+    if (!open || h == null || h.until <= now) {
+      left = left + planeCallsLeft(spent, f, now);
+    }
   }
+  return left;
+}
+
+/** How long to wait now, with as many looking as asked since the last report. (A feed that has refused us for the rest of the day
+ *  is no share to go by: the others' would be gone hours too soon.) */
+function nextWait(now: number): number {
+  const left = callsLeft(now, true);
   if (left <= 0) {
     return RETRY_MS;                       // the last one: the loop then says so
   }
@@ -285,9 +295,16 @@ function nextWait(now: number): number {
   return planeWait(left, sky.planes.length as number, players, now);
 }
 
+let off = false;
+/** No feed is asked from now on: `/planes` says so. */
+export function planesOff() {
+  off = true;
+  sky.note = "off (--planes off)";
+}
+
 /** Fetches the planes while players are asking for them, forever. */
 export async function planeLoop() {
-  while (true) {
+  while (!off) {
     const now = Date.now();
     if (now - lastAsked > IDLE_MS) {
       await delay(2000);                    // nobody playing: no requests
@@ -295,12 +312,7 @@ export async function planeLoop() {
     }
     const f = feedToAsk(now);
     if (f == null) {
-      const spent = quotaNow();
-      let left: number = 0;
-      for (const g of PLANE_FEEDS) {
-        left = left + planeCallsLeft(spent, g, now);
-      }
-      if (left == 0 && sky.source != "spent") {
+      if (callsLeft(now, false) == 0 && sky.source != "spent") {
         without("spent", "today's calls to the planes' feeds are used up", now);
         console.log(`planes: ${sky.note}`);
       }

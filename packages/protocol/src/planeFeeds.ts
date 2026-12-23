@@ -14,16 +14,18 @@ export type PlaneFeed = {
     share: number;
     /** its home page: the menu credits it with a link there (its licence, or its terms, say so) */
     home: string;
+    /** its data's licence, named after it there; '' none but its own terms */
+    licence: string;
     on: boolean;
 };
 
 export const PLANE_FEEDS: PlaneFeed[] = [
-    // without a key 500 requests in 24 hours, counted from 00:00 UTC: an hour or two of our day lies in their day before, at a day's
-    // first pace some 20 calls an hour, so 450 stays within it. Licence: ODbL 1.0
-    { name: 'adsb.lol', url: 'https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}', share: 450, home: 'https://www.adsb.lol', on: true },
+    // without a key 500 requests in 24 hours, counted from 00:00 UTC: an hour or two of our day lies in their day before, at the pace
+    // both feeds' shares give at a day's first hours some 35 calls an hour, so 400 stays within it
+    { name: 'adsb.lol', url: 'https://api.adsb.lol/v2/point/{lat}/{lon}/{nm}', share: 400, home: 'https://www.adsb.lol', licence: 'https://opendatacommons.org/licenses/odbl/1-0/', on: true },
     // one request a second at most, no key, for personal, non-commercial use, to be cited with a link to its home page
-    // (https://github.com/adsbfi/opendata). OFF until the owner has said yes
-    { name: 'adsb.fi', url: 'https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}', share: 450, home: 'https://adsb.fi', on: false },
+    // (https://github.com/adsbfi/opendata). Asked when the first refuses, fails or is spent (the owner's yes: 2026-12-23)
+    { name: 'adsb.fi', url: 'https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}', share: 450, home: 'https://adsb.fi', licence: '', on: true },
 ];
 
 /** At least so long between two reports (ms): with three players or more, with fewer, and with no plane in reach (the feed reaches 74 km,
