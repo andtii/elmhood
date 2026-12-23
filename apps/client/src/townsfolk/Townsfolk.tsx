@@ -22,7 +22,7 @@ import { stance } from '../bikes/pose.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
 import { figureOf, makeCompany, type Company } from './company.ts';
 import { childLook, lookOf } from './looks.ts';
-import { Pawns } from './pawns.ts';
+import { Pawns, stepOn, type Gait } from './pawns.ts';
 import { crowdDoes } from '../konsert/state.ts';
 import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
@@ -65,6 +65,8 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     pitch: number;
     /** how far down on a bench (bench.ts seated), and how far their place is theirs (1) or a player's (0; bench.ts toward) */
     sat: number; give: number;
+    /** how far into their stride, drawn from afar (0..1) */
+    phase: number;
     /** which of the rare ones (rare.ts), or -1 */
     rare: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
@@ -115,6 +117,7 @@ export const Townsfolk = component((ctx) => {
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
     const spot: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
     const m = new Matrix4(), scale = new Vector3(), turned = new Euler(0, 0, 0, 'YXZ'), stands = { y: 0, pitch: 0 };
+    const gait: Gait = { phase: 0, speed: 0, sat: 0 };
     const solid = feed('townsfolk');
     let since = 1, frame = 0, waited = 0, looked = 0;
 
@@ -273,7 +276,7 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along) });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along) });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
@@ -352,10 +355,11 @@ export const Townsfolk = component((ctx) => {
                 if (f.umbrella) f.umbrella.visible = up;
                 if (up && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
             } else {
-                const bob = e.speed > 0 && !e.k.w.bike ? 0.03 * Math.abs(Math.sin(e.s * 4)) : 0;
-                const tall = e.k.w.p.role === 'child' ? size * 0.7 : size;
-                m.makeRotationFromEuler(turned.set(e.pitch, e.k.yaw, 0, 'YXZ')).scale(scale.set(tall, tall, tall)).setPosition(e.x, e.y + bob, e.z);
-                pawns.push(m, e.k.w.p.look, e.k.w.bike);
+                const grown = e.k.w.p.role === 'child' ? 0.7 : 1, tall = grown * size;
+                gait.speed = e.speed / grown; gait.sat = e.sat;
+                gait.phase = e.phase = e.k.w.bike ? (e.phase + dt * e.speed * 0.25) % 1 : stepOn(e.phase, e.speed, grown, dt);
+                m.makeRotationFromEuler(turned.set(e.pitch, e.k.yaw, 0, 'YXZ')).scale(scale.set(tall, tall, tall)).setPosition(e.x, e.y, e.z);
+                pawns.push(m, e.k.w.p.look, !!e.k.w.bike, gait);
                 if (brolly) pawns.umbrella(m, e.k.w.p.id);
             }
             if (e.d < FEED_RANGE && size > 0.9) feedPush(solid, e.k.w.id, e.x, e.y, e.z, RADIUS, HEIGHT);

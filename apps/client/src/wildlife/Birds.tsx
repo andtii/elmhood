@@ -55,8 +55,8 @@ export const Birds = component((ctx) => {
         return l.y;
     }
     /** Is one of `people` so near this bird that it flies? */
-    function frightened(kind: Flock['kind'], close: boolean): boolean {
-        for (let i = 0; i < (close ? nPeople : Math.min(1, nPeople)); i++) {
+    function frightened(kind: Flock['kind']): boolean {
+        for (let i = 0; i < nPeople; i++) {
             const o = people[i]!, d = Math.hypot(pose.x - o.x, pose.z - o.z), up = pose.y - o.y;
             if (pose.ground ? d < (o.v > 3 ? BOLD[kind].run : BOLD[kind].walk) && Math.abs(up) < 4 : d < SCARE && up < 18) return true;
         }
@@ -95,7 +95,7 @@ export const Birds = component((ctx) => {
                 if (sc0 && pose.k !== sc0.k) { scared.delete(f.id); sc0 = undefined; }
                 const d = Math.hypot(pose.x - px, pose.z - pz);
                 // someone walks right under the tree, or up to them on the ground: the whole flock takes off
-                if (!CALM && !sc0 && !pose.flying && d < CLOSE && frightened(f.kind, true)) {
+                if (!CALM && !sc0 && !pose.flying && d < CLOSE && frightened(f.kind)) {
                     if (d < 30) clatter(d);
                     sc0 = { k: pose.k, at: t };
                     scared.set(f.id, sc0);
