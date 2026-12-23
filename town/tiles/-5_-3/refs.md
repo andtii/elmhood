@@ -1,6 +1,6 @@
 # Örtvägen (south part), Blomstervägen, Västra Ringvägen, Blåbärsvägen and Floragatan, Klöxhult
 
-Work in progress: what the pictures show isn't in yet.
+Work in progress: twenty-two houses are still to be looked at.
 
 ## Sources
 
@@ -61,3 +61,13 @@ Work in progress: what the pictures show isn't in yet.
 - **w1156883057**: the long side to the street, ridge 5.2 m; the left 4 m stand 1 m back under a lower ridge (4.5 m); low roofs behind both ends (3.5 and 2.8 m).
 
 - **lm-12449_5257** is the garage of w1156921553 (tile -6_-3), whose garden is laid out there.
+
+## What the pictures show, and what they don't
+
+- Google Street View, looked at only: nothing downloaded, traced or committed. …511, 512 and 513: May 2026 for colours and gardens, June 2011 for most openings. …547 and 546: June 2011,
+  but roof, colours and hedge (546: and carport) from May and June 2026. …541, 542, 544 and 545: June 2011, so what has been painted, built or planted since isn't here.
+- **w1156921514** is blurred in Street View, as Google does when somebody asks: it has no line, and nobody should look for a way round it.
+- **…547**: its front door, and …546's, are in the west wall. Its main roof is 5.2 m high at the ridge; here the house has one ridge, as high as the front wing's (4.6 m).
+- **…511, 512, 513**: the garage lies some 2.2 m under the lawn; the ground here falls 1.5 m. The porches at the right end of …512 and 513, under a roof that goes on down from the house's, aren't drawn.
+- **…541**: the flat roof outside its left end is the laser's; it wasn't there in 2011. That it is a carport is a guess.
+- **…542**: its ground floor to the street and its front door weren't seen (pines before them): made up. Its eaves are by eye.
