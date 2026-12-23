@@ -227,7 +227,8 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
             // a puddle shows the sky: water throws back a twenty-fifth of what comes straight down, and to the eye, used to a brighter
             // sky than a screen can show, a puddle at one's feet was a black stain. Here it is some five times that, and all of it far off; nearly nothing of its own colour
             diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36 ), pool );
-            metalnessFactor = max( metalnessFactor, 0.86 * pool );
+            // (less of a mirror at night: the road has its light from all round then, which a mirror has none of, and the sky is dark: a black hole)
+            metalnessFactor = max( metalnessFactor, ( 0.86 - 0.42 * uLampMap.w ) * pool );
             wxPool = pool;
             wxShine = wxPuddle * lie * max( wet * ( 0.35 + 0.35 * f ), pool );
         #endif
