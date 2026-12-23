@@ -490,7 +490,7 @@ function* roll(shot: Shot, h: Hole, x: number, y: number, aim: number, v: number
             [x, y, z] = spot.p;
             if (gone >= way.len || back || (!carried && t >= wait && v === 0)) {
                 const k = back ? -1 : 1, sp = back ? Math.max(0.35, -v) : r.out ?? Math.max(v, 0.4);
-                if (r.throws && !back) [vx, vy, vz] = arc(r.throws[turnOf(r.throws.length, r.every, t)]!, x, y, z);
+                if (r.throws && !back) [vx, vy, vz] = arc(r.throws[ride.ways.length > 1 ? ride.ways.indexOf(way) % r.throws.length : turnOf(r.throws.length, r.every, t)]!, x, y, z);
                 else {
                     // out along the way: back out of the mouth it leaves flat
                     vx = spot.d[0] * sp * k; vy = spot.d[1] * sp * k; vz = back ? 0 : spot.d[2] * sp;
