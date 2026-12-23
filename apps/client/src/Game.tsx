@@ -182,6 +182,7 @@ import { ScreenHud } from './hall/ScreenHud.tsx';
 import { History } from './hall/History.tsx';
 import { HistoryView } from './hall/HistoryView.tsx';
 import { Billboard } from './events/Billboard.tsx';
+import { Brollopsdag } from './brollopsdag/Brollopsdag.tsx';
 import { EventsView } from './events/EventsView.tsx';
 import { Corner } from './hud/Corner.tsx';
 import { Dock } from './hud/Dock.tsx';
@@ -479,6 +480,7 @@ export const Game = component((ctx) => {
                     <Bikes />
                     <Commuters />
                     <Heroes />
+                    <Brollopsdag />
                     <AdventureWorld />
                     <Snags />
                     <Townsfolk />
