@@ -37,7 +37,7 @@ export function refuseTimetable(way: RefuseWay, town: string, date: string): Bus
         const dx = way.pts[i], dz = way.pts[i + 1];
         x += dx; z += dz;
         if (i > 0) s += Math.hypot(x / 100 - pts[i - 2], z / 100 - pts[i - 1]);      // (as a line is measured)
-        if (way.back.includes(i / 2)) back.push(s);
+        if (back.length < way.back.length && way.back[back.length] === i / 2) back.push(s);
         pts.push(x / 100, z / 100);
     }
     for (let i = 0; i <= last; i += 3) c.push(i === last ? -1 : 0, way.stops[i], way.stops[i + 1], way.stops[i + 2]);

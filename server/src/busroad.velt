@@ -3,8 +3,8 @@
 import { exists, readFile } from "velt/fs";
 import { BusTimetable } from "../../packages/protocol/src/buses";
 import { Closing, CrossingFile } from "../../packages/protocol/src/crossings";
-import { prepare, liveDelays, Live, Prepared } from "../../packages/buses/src/plan";
-import { BusWaits } from "../../packages/buses/src/waits";
+import { prepare, schedOf, liveDelays, Live, Prepared } from "../../packages/buses/src/plan";
+import { BusWaits, linesOn } from "../../packages/buses/src/waits";
 import { BusPlaces } from "../../packages/buses/src/road";
 import { RefuseWay, refuseDay, refuseTimetable } from "../../packages/protocol/src/refuse";
 import { swedishDay } from "../../packages/protocol/src/civil";
@@ -25,8 +25,9 @@ export class BusRoad {
   private live: Live;
   /** when the reply the delays are from was taken in */
   private updated: number = -1;
-  /** the refuse truck's ways, by the weekday; today's made ready (`truckDate`: which day that is, "" none), on its own clock and in its own way at the crossings */
-  private ways: Map<number, RefuseWay> = new Map<number, RefuseWay>();
+  /** the refuse truck's days, by the weekday, all made ready before the first tick (one is up to 20 ms of a whole processor, and the live
+   *  server has a sixteenth of one); today's, and which date that is ("": none) */
+  private days: Map<number, Prepared> = new Map<number, Prepared>();
   private truck: Prepared | null = null;
   private truckDate: string = "";
   private truckPlaces: BusPlaces = new BusPlaces(1000000);
@@ -41,8 +42,10 @@ export class BusRoad {
   }
 
   /** The refuse truck's way on weekday `day` (Monday 0). */
-  round(day: number, way: RefuseWay) {
-    this.ways.set(day, way);
+  round(day: number, way: RefuseWay, crossings: CrossingFile) {
+    const p = prepare(refuseTimetable(way, "almhult", ""));
+    linesOn(schedOf(p, 0), crossings.crossings);
+    this.days.set(day, p);
   }
 
   /** The places on the refuse truck at `now`; none when it isn't out. */
@@ -51,8 +54,12 @@ export class BusRoad {
     const date = day < 0 ? "" : swedishDay(now);
     if (date != this.truckDate) {
       this.truckDate = date;
-      const way = this.ways.get(day);
-      this.truck = way == null ? null : prepare(refuseTimetable(way, "almhult", date));
+      const p = this.days.get(day);
+      if (p != null) {
+        p.dateIdx.clear();
+        p.dateIdx.set(date, 0);
+      }
+      this.truck = p ?? null;
     }
     const p = this.truck;
     return p == null ? [] : this.truckPlaces.at(p, now, this.truckLive);
@@ -104,7 +111,7 @@ export async function loadBusRoad(dir: string, crossings: CrossingFile): Promise
     for (let day = 0; day < 5; day++) {
       const way = `${dir}/refuse/almhult-${day}.json`;
       if (await exists(way)) {
-        road.round(day, JSON.parse<RefuseWay>(await readFile(way)));
+        road.round(day, JSON.parse<RefuseWay>(await readFile(way)), crossings);
       }
     }
     return road;
