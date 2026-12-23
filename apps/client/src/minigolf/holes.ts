@@ -1,32 +1,10 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
-// here are the first course's that are left, their themes from Älmhult:
-// the cinnamon bun and the town sign. sim.test.ts plays
-// every one of them through.
-import type { Hole, P2 } from './course.ts';
-import { arc, rect } from './holes/shapes.ts';
-
-// the cinnamon bun: a lane into a round plate, and a spiral wall winding in to the cup in the middle
-const BUN: P2 = [0, 4.6], BUN_R = 2.05, BUN_IN = 0.45;
-const bunRing = (): P2[] => {
-    const yj = BUN[1] - Math.sqrt(BUN_R * BUN_R - BUN_IN * BUN_IN), a0 = Math.atan2(yj - BUN[1], BUN_IN), a1 = Math.atan2(yj - BUN[1], -BUN_IN) + 2 * Math.PI;
-    return [[-BUN_IN, 0], [BUN_IN, 0], ...arc(BUN[0], BUN[1], BUN_R, a0, a1, 44)];
-};
-/** Its outer end meets the plate's rim just right of the way in; it winds in anticlockwise. */
-const bunSpiral = (): P2[] => {
-    const r0 = 0.5, r1 = BUN_R, turns = 1.5, end = -Math.PI / 2 + 0.62, out: P2[] = [];
-    for (let i = 0; i <= 96; i++) { const k = i / 96, a = end + k * turns * 2 * Math.PI, r = r1 - (r1 - r0) * k; out.push([BUN[0] + Math.cos(a) * r, BUN[1] + Math.sin(a) * r]); }
-    return out;
-};
+// here is the first course's last one, under the town sign. sim.test.ts plays every one of them through.
+import type { Hole } from './course.ts';
+import { rect } from './holes/shapes.ts';
 
 const FIRST: Hole[] = [
-    {
-        n: 17, name: 'Kanelbullespiralen', theme: 'bun', par: 3,
-        rings: [bunRing()],
-        walls: [bunSpiral()],
-        zones: [{ k: 'hill', c: [BUN[0], BUN[1], 0.5], h: -0.04 }],
-        tee: [0, 0.5], cup: BUN, line: [[0, 0.5], [0, 2.8], [1.55, 4.6], [0, 6.15], [-1.3, 4.6], [0, 3.45], [0.85, 4.6], [0, 5.4], BUN],
-    },
     {
         n: 18, name: 'Hem till Älmhult!', theme: 'finale', par: 3,
         rings: [rect(-1.0, 0, 1.0, 7.4)],

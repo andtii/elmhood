@@ -53,6 +53,18 @@ describe('floors', () => {
         const s = shoot(h, 0, 0.5, 0, 4, 0);
         expect(s.water).toBe(false); expect(s.y).toBeGreaterThan(4.5); expect(s.x).toBeGreaterThan(0.25);
     });
+    it('climbs without a step in the floor, on the inside of a bend too, and evenly along the middle', () => {
+        const line: [number, number][] = [[-1, 0], [1, 0], [1.6, 0.6], [1.6, 3]], all = 2 + Math.hypot(0.6, 0.6) + 2.4;
+        const h: Hole = { ...hole({}), tee: [0, 0], cup: [1.6, 2.8], cupDeck: 'run', decks: [{ id: 'run', ring: lane(line, 0.35), zones: [{ k: 'climb', line, rise: 1 }] }] };
+        for (const [x, y, far] of [[0, 0, 1], [1, 0, 2], [1.3, 0.3, 2 + Math.hypot(0.3, 0.3)], [1.6, 1.8, all - 1.2]] as const) expect(lieHeight(h, x, y)).toBeCloseTo(far / all, 9);
+        // rings of steps of 5 mm round both bends, inside and out: never more than the slope of the shortest side of the lane gives
+        let most = 0;
+        for (const [cx, cy] of [[1, 0], [1.6, 0.6]] as const) for (let r = 0.02; r < 0.3; r += 0.02) for (let a = 0; a < 6.28; a += 0.005 / r) {
+            const at = (q: number) => lieHeight(h, cx + r * Math.cos(q), cy + r * Math.sin(q));
+            most = Math.max(most, Math.abs(at(a + 0.005 / r) - at(a)));
+        }
+        expect(most).toBeLessThan(0.004);
+    });
 });
 
 describe('floors that lean, rock, and come and go', () => {
@@ -239,6 +251,12 @@ describe('a putt played back', () => {
         expect(seen).toEqual(shot.events.map((e) => e.k));
         const end = p.step(1e6, () => { throw new Error('again'); });
         expect(end.done).toBe(true); expect(end.ball).toEqual(pathAt(shot, shot.time));
+    });
+    it('stays a while with the ball in the cup where the hole asks for it, and only then', () => {
+        const h = hole({ tee: [0, 0.5], cup: [0, 2], cupDeck: 'a', decks: [{ id: 'a', ring: rect(-0.5, 0, 0.5, 3) }] });
+        const over = (aim: number) => { const p = playing(putting(h, 0, 0.5, aim, 1.4, 0), 0, [], 3), at = (s: number) => p.step(s * 1000, () => {}).done; at(20); return { holed: p.shot.holed, then: at(p.shot.time + 2.9), later: at(p.shot.time + 3.1) }; };
+        expect(over(0)).toEqual({ holed: true, then: false, later: true });
+        expect(over(1)).toEqual({ holed: false, then: true, later: true });
     });
     it('is the same worked out while it rolls as whole, on every hole', () => {
         for (const h of [...HOLES, example]) for (const w of h.ways ? [h.ways.safe[0]!, h.ways.daring[0]!] : [{ aim: 0.1, v: 3 }]) {

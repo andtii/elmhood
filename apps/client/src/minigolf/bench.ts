@@ -67,11 +67,7 @@ export function putter() {
 export function bulbs(h: Hole) {
     const m = new Model();
     const add = (x: number, y: number, d: number) => m.oval('#ffe699', [x, heightOf(h, x, y) + d, -y], [0.026, 0.026, 0.026]);
-    if (h.theme === 'bun')
-        h.walls![0]!.forEach(([x, y], i) => {
-            if (i % 2 === 0) add(x, y, 0.136);
-        });
-    else if (h.theme === 'finale') {
+    if (h.theme === 'finale') {
         for (let i = 0; i < 14; i++) for (const side of [-1, 1]) add(side, 2.45 + i * 0.18, 0.136);
     } else if (h.tunnels) {
         for (const {

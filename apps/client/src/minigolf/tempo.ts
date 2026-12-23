@@ -48,8 +48,9 @@ export type Playing = {
 };
 /** How far ahead of what is shown a putt is worked out at the least (s of it), and how long a picture may take over more than that (ms). */
 const AHEAD = 0.05, SPARE = 1;
-/** Plays the putt `p`, hit at `start` (performance.now), each event once; what is left of it to work out is done meanwhile, a little a picture. */
-export function playing(p: Putt, start: number, slow: readonly Slow[] = []): Playing {
+/** Plays the putt `p`, hit at `start` (performance.now), each event once; what is left of it to work out is done meanwhile, a little a picture.
+ *  `stay`: it isn't over until so many seconds after the ball is in the cup (what happens there is still going on). */
+export function playing(p: Putt, start: number, slow: readonly Slow[] = [], stay = 0): Playing {
     const { shot } = p, at = tempo(shot, slow), lead = AHEAD - Math.min(0, ...slow.map((w) => w.after ?? 0));
     let next = 0, left = true;
     const work = (real: number) => {
@@ -63,7 +64,7 @@ export function playing(p: Putt, start: number, slow: readonly Slow[] = []): Pla
             if (left) work((ms - start) / 1000);
             const since = at((ms - start) / 1000);
             while (next < shot.events.length && shot.events[next]!.t <= since) each(shot.events[next++]!);
-            return { ball: pathAt(shot, since), since, done: since >= shot.time };
+            return { ball: pathAt(shot, since), since, done: since >= shot.time + (shot.holed ? stay : 0) };
         },
     };
 }
