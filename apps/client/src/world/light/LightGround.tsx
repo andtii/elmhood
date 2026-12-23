@@ -20,6 +20,7 @@ import { RoadBatch } from './roadBatch.ts';
 import { HouseBatch } from './houseBatch.ts';
 import { buildTrees, litter, meadow, undergrowth } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
+import { logColliders } from '../nature/undergrowthPlan.ts';
 import { siteBuilds } from './siteBuild.ts';
 import { cellCorner, cellHeight, YOUNG, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
@@ -144,6 +145,8 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             const under = undergrowth(like, cell.under);
             if (under) { group.add(under.object); parts.push(under); }
             if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); solidOf(t.vertices, t.indices); }
+            const logs = solid ? logColliders(cell.under, (x, z) => cellHeight(cell, x, z)) : null;
+            if (logs?.length) { const t = trunkTrimesh(logs); solidOf(t.vertices, t.indices); }
         },
         () => {
             // the line as the tiles draw their tracks (rail/trackMesh.ts): ballast, sleepers, rails, masts and wires
