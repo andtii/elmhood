@@ -26,6 +26,7 @@ import { figureOf, makeCompany, type Company } from './company.ts';
 import { childLook, lookOf } from './looks.ts';
 import { Pawns, stepOn, type Gait } from './pawns.ts';
 import { crowdDoes } from '../konsert/state.ts';
+import { meeting, NEAR } from './pauses.ts';
 import { followPlayer, gatherForEvents, loadTown, postRounds, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
@@ -59,6 +60,8 @@ const SHADOW = LITE ? 22 : 40;
 const ASIDE = 0.4, AHEAD = 2.4;
 /** Somebody on a bicycle slows down over this far (m). */
 const BRAKE = 4;
+/** People this near may be seen to meet and talk (m). */
+const MEETING = 60;
 /** Held up longer than this, they go home another way: gone (ms). */
 const PATIENCE = 90_000;
 
@@ -77,7 +80,9 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     /** getting on a bus: how far still to go (m; else 1) */
     in: number;
     /** the post: at a mailbox since so long (ms), or -1 */
-    gives: number };
+    gives: number;
+    /** what they have stopped for (pauses.ts), or null; talks with this one until then (performance.now()) */
+    does: 'window' | 'phone' | null; meets: string; until: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
 type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
 
@@ -129,7 +134,7 @@ export const Townsfolk = component((ctx) => {
     const m = new Matrix4(), scale = new Vector3(), turned = new Euler(0, 0, 0, 'YXZ'), stands = { y: 0, pitch: 0 };
     const gait: Gait = { phase: 0, speed: 0, sat: 0 };
     const solid = feed('townsfolk');
-    let since = 1, frame = 0, waited = 0, looked = 0;
+    let lastNow = Infinity, since = 1, frame = 0, waited = 0, looked = 0;
 
     /** The cars near the player, looked up ten times a second at most. */
     function carsNow(now: number) {
@@ -222,6 +227,24 @@ export const Townsfolk = component((ctx) => {
         return 0;
     }
 
+    /** Two who come towards each other may stop for a word. */
+    function meet(ms: number) {
+        for (let i = 0; i < list.length; i++) {
+            const a = list[i]!;
+            if (a.d > MEETING || a.speed === 0 || ms < a.until + 30_000 && a.until > 0) continue;
+            for (let j = i + 1; j < list.length; j++) {
+                const b = list[j]!;
+                if (Math.abs(a.x - b.x) > NEAR || Math.abs(a.z - b.z) > NEAR || b.speed === 0 || ms < b.until + 30_000 && b.until > 0) continue;
+                // (nobody stands in a street, nor by a closed crossing)
+                if ([a, b].some((e) => e.k.lag > 20_000 || e.rare >= 0 || e.k.path.cross.some((c) => e.s > c.from - 2 && e.s < c.to + 1))) continue;
+                const long = meeting({ w: a.k.w, x: a.x, z: a.z, yaw: a.k.yaw }, { w: b.k.w, x: b.x, z: b.z, yaw: b.k.yaw });
+                if (!long) continue;
+                a.meets = b.k.w.id; b.meets = a.k.w.id; a.until = b.until = ms + long;
+                break;
+            }
+        }
+    }
+
     useTimedFrame('bybor', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
         solid.n = 0; solid.t = performance.now(); folkNear.n = 0; snowmen.n = 0;
@@ -234,6 +257,9 @@ export const Townsfolk = component((ctx) => {
             return;
         }
         const now = serverNow(), t = townMoment(now), px = me.position.x, pz = me.position.z;
+        // since the last picture by the clock their walks go by (ms): a frame's dt is never more than 0.1 s, and who is held up would creep on in a slow one
+        const passed = Math.max(0, Math.min(5000, now - lastNow));
+        lastNow = now;
         frame++;
         since += dt;
         if (since > 0.5) { since = 0; gatherForEvents(t); postRounds(t, px, pz, BUDGET.view); if (state.fixed === null) busFolk(town, t, now, px, pz, BUDGET.view); town.refresh(t, px, pz, BUDGET.view); }
@@ -260,7 +286,9 @@ export const Townsfolk = component((ctx) => {
             const known = seen.get(id), busy = !!known && ms > known.wave && ms < known.wave + (known.rare < 0 ? WAVING : SHOW);
             // stops to wave
             if (busy && !k.w.bike) { held = true; slow = 0; }
-            if (held) k.lag += dt * 1000 * (1 - slow);
+            // ... or for a word with somebody they have met
+            if (known && ms < known.until) { held = true; slow = 0; }
+            if (held) k.lag += passed * (1 - slow);
             else if (k.lag > 0) {
                 k.lag = Math.max(0, k.lag - dt * 1000 * CATCH_UP);
                 k.shut = Math.min(k.shut, k.lag);
@@ -289,7 +317,7 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1, gives: -1 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1, gives: -1, does: null, meets: '', until: 0 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             const stood = k.sniffs && sniffing(k.sniffs, s);
             e.speed = pausing || stood ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
@@ -326,6 +354,7 @@ export const Townsfolk = component((ctx) => {
                 const u = fresh ? 1 : Math.min(1, dt * 18);
                 e.y += (stands.y - e.y) * u; e.pitch += (stands.pitch - e.pitch) * u;
             } else e.y = y;
+            e.does = stood?.does ?? null;
             // a wave is turned to all the way, whom they talk with too, a player passing with a glance
             // (not those who came to see a band: they face it)
             const talk = e.speed === 0 && !k.w.post && (!k.w.stand || k.w.bus) ? turnToTalk(id, e.x, e.z, k.yaw) : 0;
@@ -334,6 +363,9 @@ export const Townsfolk = component((ctx) => {
             else if (d < WAVE + 10 && !k.w.bike && e.sat < 0.5) {
                 if (busy) to = wrapAngle(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
                 else if (talk !== 0) to = talk;
+                else if (ms < e.until) { const o = seen.get(e.meets); if (o) to = wrapAngle(Math.atan2(e.x - o.x, e.z - o.z) - k.yaw); }
+                // looks over what there is in the window
+                else if (e.does === 'window') to = 0.4 * Math.sin(ms / 1300 + k.w.p.id);
                 else if (d < GLANCE && me.anim !== RIDE_ANIM) {
                     const a = wrapAngle(Math.atan2(e.x - px, e.z - pz) - k.yaw);
                     if (Math.abs(a) < 1.9) to = Math.max(-0.65, Math.min(0.65, a));
@@ -348,6 +380,7 @@ export const Townsfolk = component((ctx) => {
             }
             list.push(e);
         }
+        meet(ms);
         for (const [id, e] of seen) if (e.used !== frame) { dropFigure(e); seen.delete(id); }
 
         // the nearest get a figure; the list is nearly in order from the last frame on, and short
@@ -372,7 +405,8 @@ export const Townsfolk = component((ctx) => {
                 g.scale.setScalar(size);
                 if (e.figure.mesh) e.figure.mesh.castShadow = e.d < SHADOW;
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
-                e.figure.a.talk(e.d < HEARD && says(e.k.w.id, ms));
+                // (too far off to be heard one sees that they talk, in turns)
+                e.figure.a.talk(e.d < HEARD && says(e.k.w.id, ms) || e.d > 14 && ms < e.until && (Math.floor(ms / 2300) % 2 === 0) === (e.k.w.id < e.meets));
                 if (e.figure.with?.post) e.figure.with.post.at = e.gives;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
                 const under = e.figure.with?.under;
@@ -394,10 +428,15 @@ export const Townsfolk = component((ctx) => {
                 if (up && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);
                 // (no cup in the hand that holds the umbrella or waves)
                 const { holds } = e.k.w;
+                if (e.does === 'phone' && f.mesh && !up && !hello && !rare && e.d < SEEN) {
+                    const child = e.k.w.p.role === 'child', { bones } = f.mesh.skeleton;
+                    if (step) carried.hold('phone', bones, 0, 0, child ? 0.8 : 1);
+                    carried.push('phone', bones, 0, 0, child);
+                }
                 if (holds && f.mesh && !rare && size > 0.9 && e.d < SEEN && !(holds === 'cup' && (up || hello))) {
                     const child = e.k.w.p.role === 'child', { bones } = f.mesh.skeleton;
                     if (step) carried.hold(holds, bones, now / 1000, e.k.w.p.id);
-                    carried.push(holds, bones, now / 1000, e.k.w.p.id, child, holds === 'bag' && !up && !hello && lookOf(e.k.w.p.look).accessories.includes('bag'));
+                    carried.push(holds, bones, now / 1000, e.k.w.p.id, child, holds === 'bag' && !up && !hello && e.does !== 'phone' && lookOf(e.k.w.p.look).accessories.includes('bag'));
                 }
             } else {
                 const grown = e.k.w.p.role === 'child' ? 0.7 : 1, tall = grown * size;

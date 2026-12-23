@@ -4,17 +4,17 @@ import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted } from '../world/painted.ts';
 
 let body: BufferGeometry | null = null;
+/** A phone round the hand that holds it upright: its screen to the face, the lens away from it. */
+export const phoneShape = () => body ??= joined([
+    painted(new BoxGeometry(0.09, 0.17, 0.014).translate(0, 0.07, -0.05), '#26304A'),
+    painted(new BoxGeometry(0.076, 0.15, 0.004).translate(0, 0.07, -0.042), '#BFE3F2'),
+    painted(new CylinderGeometry(0.012, 0.012, 0.006, 8).rotateX(Math.PI / 2).translate(0.025, 0.13, -0.059), '#F6EFE4'),
+]);
 
 export class Phone {
     private readonly mesh: Mesh;
     constructor(hand: Bone, k: number) {
-        // upright before the hand; its screen to the face, the lens away from it
-        body ??= joined([
-            painted(new BoxGeometry(0.09, 0.17, 0.014).translate(0, 0.07, -0.05), '#26304A'),
-            painted(new BoxGeometry(0.076, 0.15, 0.004).translate(0, 0.07, -0.042), '#BFE3F2'),
-            painted(new CylinderGeometry(0.012, 0.012, 0.006, 8).rotateX(Math.PI / 2).translate(0.025, 0.13, -0.059), '#F6EFE4'),
-        ]);
-        this.mesh = new Mesh(body, figureMaterial);
+        this.mesh = new Mesh(phoneShape(), figureMaterial);
         this.mesh.scale.setScalar(k);
         hand.add(this.mesh);
     }

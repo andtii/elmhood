@@ -4,8 +4,8 @@ import type { Path } from '@elmhood/walk';
 import { rng } from '../world/nature/rand.ts';
 import { hashString } from '@elmhood/protocol';
 
-/** A stop: after s m, for ms; `yaw`: facing that way (post.ts). */
-export type Sniff = { s: number; ms: number; yaw?: number };
+/** A stop: after s m, for ms; `yaw`: facing that way (post.ts), `does`: what for (pauses.ts). */
+export type Sniff = { s: number; ms: number; yaw?: number; does?: 'window' | 'phone' };
 /** From one to the next (m), how long (ms), and never nearer a street one goes over, or either end (m). */
 const APART = [22, 60] as const, LONG = [3000, 9000] as const, CLEAR = 3, ENDS = 12;
 
