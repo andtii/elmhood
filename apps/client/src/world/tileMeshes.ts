@@ -22,6 +22,8 @@ import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
 import { setAside } from './props/lampsAside.ts';
 import { addLamps, lampsAt, removeLamps } from '../sky/lamps.ts';
+import { environment } from '../sky/environment.ts';
+import { seasonOf } from '../sky/season.ts';
 import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
 import { buildTownWater, shoreAt } from './water/townMesh.ts';
@@ -114,7 +116,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     const open = [...gaps, ...openings(gardens, t.barriers ?? [])];
     const steps: Step[] = [
         () => {
-            const tex = paintGround(t, work.open, standsOn(t, gardens, trees, open));
+            const tex = paintGround(t, work.open, standsOn(t, gardens, trees, open, seasonOf(environment.date).leaves));
             tex.flipY = true;
             // trenches / underpasses cut holes in the terrain, in the triangles they reach
             const shore = shoreOfTile(t.id);

@@ -34,7 +34,7 @@ const TINT: Record<Species, { h: [number, number]; s: [number, number]; l: [numb
 
 /** One placed tree. `y` is the model origin (0.1 m into the ground); `s` / `sy` scale the
  *  reference model horizontally / vertically; `hsl` is the crown tint. */
-export type TreeInst = { sp: Species; x: number; y: number; z: number; yaw: number; s: number; sy: number; hsl: [number, number, number] };
+export type TreeInst = { sp: Species; x: number; y: number; z: number; yaw: number; s: number; sy: number; hsl: [number, number, number]; /** one of a wood */ wood?: boolean };
 
 export function placeTrees(t: GenTile): TreeInst[] {
     const g = t.terrain[0];
@@ -53,7 +53,7 @@ export function placeTrees(t: GenTile): TreeInst[] {
         const yaw = r() * Math.PI * 2;
         const sy = s * (0.9 + r() * 0.2);
         const hsl: [number, number, number] = [lerp(tint.h), lerp(tint.s), lerp(tint.l)];
-        out.push({ sp, x, y: sampleGrid(g, x, z) - 0.1, z, yaw, s, sy, hsl });
+        out.push({ sp, x, y: sampleGrid(g, x, z) - 0.1, z, yaw, s, sy, hsl, ...(forest && { wood: true }) });
     }
     return out;
 }
