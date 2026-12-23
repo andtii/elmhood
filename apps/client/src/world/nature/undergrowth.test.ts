@@ -6,7 +6,8 @@ import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
 import { isWood } from '../light/tileColour.ts';
 import { shroomsOf } from '../../svamp/patches.ts';
 import { sedge } from './sedge.ts';
-import { undergrowthOf } from './undergrowthPlan.ts';
+import { STEP_HEIGHT } from '../../physics/playerBody.ts';
+import { logAlong, logColliders, undergrowthOf } from './undergrowthPlan.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
 const woodOf = (id: string) => { const t = loadedTile(ROOT, id)!.t; return { t, trees: t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])) }; };
@@ -36,6 +37,18 @@ describe('undergrowth', () => {
             for (const wide of [max.x - min.x, max.z - min.z]) { expect(wide).toBeGreaterThan(0.45); expect(wide).toBeLessThan(0.65); }
             expect(g.index!.count / 3).toBeLessThan(70);
         }
+    });
+    it('has young spruces, stumps and a fallen trunk here and there, clear of every trunk, so few that one walks freely', () => {
+        const of = (kind: string) => list.filter((g) => g.kind === kind), off = (x: number, z: number) => Math.min(...trees.map(([a, b]) => Math.hypot(a - x, b - z)));
+        expect(of('young').length / trees.length).toBeGreaterThan(0.08); expect(of('young').length / trees.length).toBeLessThan(0.3);
+        expect(of('stump').length).toBeGreaterThan(3); expect(of('log').length).toBeGreaterThan(0); expect(of('log').length).toBeLessThan(trees.length * 0.03);
+        for (const g of [...of('young'), ...of('stump')]) expect(off(g.x, g.z)).toBeGreaterThan(2.2);
+        for (const g of of('log')) for (const [x, z] of logAlong(g)) { expect(off(x, z)).toBeGreaterThan(0.95); expect(x > t.bounds.minX && x < t.bounds.maxX && z > t.bounds.minZ && z < t.bounds.maxZ).toBe(true); }
+    });
+    it('has only its fallen trunks solid, low enough to step over', () => {
+        const solid = logColliders(list, () => 10), logs = list.filter((g) => g.kind === 'log');
+        expect(solid.length).toBe(logs.length * 5 * 5);
+        for (let k = 0; k < solid.length; k += 5) expect(solid[k + 1]! + solid[k + 4]! - 10).toBeLessThan(STEP_HEIGHT);
     });
     it('hides hardly any mushroom', () => {
         const shrooms = shroomsOf(t, '2026-09-10'), low = list.filter((g) => isWood(t, g.x, g.z));

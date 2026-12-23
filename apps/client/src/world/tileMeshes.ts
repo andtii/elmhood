@@ -7,9 +7,10 @@ import { paintGround, terrainMaterial } from './ground.ts';
 import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
 import { buildTrees, litter, undergrowth } from './nature/trees.ts';
-import { undergrowthOf } from './nature/undergrowthPlan.ts';
+import { logColliders, undergrowthOf, type Growth } from './nature/undergrowthPlan.ts';
 import { isWood } from './light/tileColour.ts';
 import { placeTrees, trunkColliders } from './nature/placement.ts';
+import { sampleGrid } from './terrain.ts';
 import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
 import type { StreetData } from './ground/streetPaint.ts';
@@ -117,6 +118,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         };
     };
     const trees = placeTrees(withGardens(t, gardens));
+    /** what grows and lies between a wood's trees */
+    let under: Growth[] = [];
     const open = [...gaps, ...openings(gardens, t.barriers ?? [])];
     const steps: Step[] = [
         () => {
@@ -138,7 +141,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
         part(() => litter(t, trees)),
-        part(() => undergrowth(t, undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds), (x, z) => isWood(t, x, z))),
+        () => { under = undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds); },
+        part(() => undergrowth(t, under, (x, z) => isWood(t, x, z))),
         // its lakes' water (water/townMesh.ts)
         part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, open)),
@@ -147,6 +151,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => drawGardens(t, work.garden)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
+        () => { const logs = logColliders(under.filter((g) => g.kind === 'log' && isWood(t, g.x, g.z)), (x, z) => sampleGrid(t.terrain[0], x, z)); if (logs.length) colliders.push(trunkTrimesh(logs)); },
     ];
     return { objs: { root, colliders, ground: work.groundPieces, walls, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
 }
