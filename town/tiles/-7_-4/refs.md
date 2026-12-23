@@ -29,7 +29,7 @@ Street View, **May 2026**, looked at only. Both outlines are OpenStreetMap's, wa
   pale upright boards up steps with iron rails, two chimneys, a lower garage wing to the right, hedges with an asphalt drive between them.
   **427** black-brown upright boards, black tiles, a garage in its left end, a wide low dormer, a double door under a flat canopy, solar panels, big
   boulders along the street, a grey screen for the bins, a black one by the terrace.
-- **426**, not as it is: the right half of its front (7.8 to 14.6 m) has dark green boards from 1.55 m up, here it is brick: there is no word for part of a wall. The
+- **426**: the right half of its front (7.8 to 14.6 m) has dark green boards from 1.55 m up. Not as it is: the
   garage wing stands some 3 m back and is 6.7 m wide; the map's stands 7 m back and is 3.7 m wide, so its door and gate are closer together, and the covered
   metre before them isn't drawn. The hedges' low block edging isn't either.
 - **427**, not as it is: the largest field of solar panels is four lying across and four up in life, here seven standing across and two up, much the same field; the one by the chimney has a row less; those under the dormer and the two on its roof aren't drawn, no dishes, striped
