@@ -2,7 +2,7 @@
 // player, as little daylight reaches there. The sun's own shadow lies on top; in shade and under a grey
 // sky the patch is all that says that they stand on the ground. One draw call for them all: whoever draws
 // something pushes its patch each frame (`standsAt`, `underCar`), Contacts.tsx sends them.
-import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
+import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, ShaderMaterial, UniformsLib, UniformsUtils, type Object3D } from 'three';
 import { TOUCH } from '../device.ts';
 import { mayBeInView } from './asSeen.ts';
 
@@ -61,6 +61,8 @@ export class Contacts {
     readonly mesh: InstancedMesh;
     private half: InstancedBufferAttribute;
     private n = 0;
+    /** whose each is, where that may be hidden after it was pushed */
+    private readonly whose: (Object3D | null)[] = new Array(MOST).fill(null);
     constructor() {
         const g = new BufferGeometry();
         g.setAttribute('position', new Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3));
@@ -73,17 +75,28 @@ export class Contacts {
         m.count = 0;
         m.visible = false;
     }
-    /** Something `wide` and `long` (m, half of each) standing at `m`, facing −z there; `dark` in the middle. */
-    push(m: Matrix4, wide: number, long: number, dark: number) {
+    /** Something `wide` and `long` (m, half of each) standing at `m`, facing −z there; `dark` in the middle. `whose`: none is
+     *  drawn if that is hidden by the time the picture is (one's own figure, when a camera has come too near). */
+    push(m: Matrix4, wide: number, long: number, dark: number, whose: Object3D | null = null) {
         const e = m.elements;
         if (OFF || this.n >= MOST || dark < 0.01 || !mayBeInView(e[12]!, e[13]!, e[14]!, wide + long)) return;
         const at = this.mesh.instanceMatrix.array, o = this.n * 16;
         for (let k = 0; k < 16; k++) at[o + k] = e[k]!;
         // (a little up along its own upright, clear of the ground's small steps)
         for (let k = 0; k < 3; k++) at[o + 12 + k]! += e[4 + k]! * 0.03;
+        this.whose[this.n] = whose;
         this.half.setXYZ(this.n++, wide + FADE, long + FADE, dark);
     }
     flush() {
+        for (let i = this.n - 1; i >= 0; i--) {
+            const w = this.whose[i]!;
+            this.whose[i] = null;
+            if (!w || w.visible) continue;
+            // the last one in its place
+            const last = --this.n, at = this.mesh.instanceMatrix.array, h = this.half.array;
+            for (let k = 0; k < 16; k++) at[i * 16 + k] = at[last * 16 + k]!;
+            for (let k = 0; k < 3; k++) h[i * 3 + k] = h[last * 3 + k]!;
+        }
         this.mesh.count = this.n;
         this.mesh.visible = this.n > 0;
         if (this.n) for (const a of [this.mesh.instanceMatrix, this.half]) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Matrix4 } from 'three';
+import { Group, Matrix4 } from 'three';
 import { contactAt, Contacts, FADE } from './contact.ts';
 
 describe('the patches where things meet the ground', () => {
@@ -25,6 +25,15 @@ describe('the patches where things meet the ground', () => {
         expect(at.elements[13]).toBeLessThan(100.05);
         c.flush();
         expect(c.mesh.visible).toBe(false);
+    });
+    it('are gone with a figure that is hidden after it was pushed', () => {
+        const c = new Contacts(), who = [new Group(), new Group(), new Group()], at = new Matrix4();
+        who.forEach((g, i) => c.push(new Matrix4().setPosition(i, 0, 0), 1, 1, 1, g));
+        who[0]!.visible = false;
+        c.flush();
+        expect(c.mesh.count).toBe(2);
+        const xs = [0, 1].map((i) => { c.mesh.getMatrixAt(i, at); return at.elements[12]; }).sort();
+        expect(xs).toEqual([1, 2]);
     });
     it('never overflow', () => {
         const c = new Contacts(), m = new Matrix4();

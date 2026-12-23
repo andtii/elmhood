@@ -80,7 +80,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         // on its feet: a dark patch under them, fainter while it is off the ground (jumping, falling)
         if (UPRIGHT.has(a)) {
             const d = near(), dark = UNDER_FEET * contactAt(d, SMALL_FAR) * Math.min(1, Math.max(0, 2 - Math.abs(rise)));
-            if (dark > 0.01) { g.updateWorldMatrix(true, false); contacts.push(g.matrixWorld, 0.1 * fig.dims.k, a === 'still' ? 0.5 : 0.08 * fig.dims.k, dark); }
+            if (dark > 0.01) { g.updateWorldMatrix(true, false); contacts.push(g.matrixWorld, 0.1 * fig.dims.k, a === 'still' ? 0.5 : 0.08 * fig.dims.k, dark, g); }
         }
         const tp = anim.track;
         // (our own, without a name over it, is seen from the phone itself)
