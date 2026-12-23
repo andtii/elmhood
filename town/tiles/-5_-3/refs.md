@@ -75,3 +75,9 @@ Every house of Örtvägen and Blomstervägen here has a line of its own in `look
 - **…548 to 551**: seen from the street the ridges look 7 to 8 m high; the laser has them 6.5 m over the ground round the house, and the ground falls a metre to the street, so the laser's stand. …548's and …552's front doors weren't seen: they are put where their neighbours have theirs. The low flat roof behind …550, 551 and 552 is the laser's; what it holds is a guess.
 - **…574**: its lower front part is the garage, with the door in its right side. What the laser has 4.9 m high before the right half is a weeping birch, no building. The front part's lopsided roof (down to 0.9 m at the left) and the two windows over it aren't drawn, and the front door, which wasn't seen, is a guess, in the right wall by the drive.
 - **…573**: the low gable in front is an open porch over the front door; the garage is the low left end. The laser's chimney in the back slope wasn't seen; the one in the front slope is drawn.
+
+**Västra Ringvägen** (seen May and June 2026)
+
+- **…042 and 043**: alike, and mirrored nowhere: garage door in the left end, brick to the window sills, boards over it. The low roof the laser has behind the right end is an open porch on white posts, with a screen of boards; how deep its floor is wasn't seen. …042's path to the front door wasn't seen (a hedge hides the foot of the wall): the walk from its drive is a guess.
+- Not drawn, for want of a word: the rolled-up awnings, the vent boxes on the roofs, …043's aerial and heat pump, …042's flower boxes.
+- Before both: a foot and cycle path of asphalt (2.6 to 3 m) along the hedges, a grass verge of some 4 m, then a granite kerb. Across the street a verge, a path and hedges, and by …042 no kerb.

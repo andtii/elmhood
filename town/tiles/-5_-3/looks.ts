@@ -12,6 +12,8 @@ const SLOPE = { ...BARE, walls: 'brick', upperFrom: 2.1, door: WHITE, plinth: 1.
 /** Their openings: the garage's and the cellar door's colour, the front door's. */
 const slope = (gate: string, door: string) => ({ left: [], front: [{ at: 2.25, w: 2.6, h: 2.15, y: -1.4, kind: 'garage', colour: gate }, { at: 4.7, w: 0.85, h: 2.1, y: -1.4, kind: 'door', colour: gate },
   { at: [2.4, 5.45], w: 0.9, h: 1.3, y: 2.1 }, { at: 7.1, w: 0.5, h: 2.05, y: 1.3 }, { at: 8.1, w: 1.05, h: 2.05, y: 1.3, kind: 'door', colour: door, main: true }, { at: 10.1, w: 0.9, h: 1.3, y: 2.1 }] }) as const;
+/** Västra Ringvägen's three: a storey and a half with the long side to the street, brick to the window sills and boards over it. */
+const RING = { ...BARE, front: 286, ridge: 16, type: 'attic', walls: 'brick', upperFrom: 1, trim: BLACK, casings: WHITE, eaves: 2.4 } as const satisfies Partial<TileLook>;
 
 export const looks: HouseLooks = {
   // Örtvägen, the south side from the east. The front door of both is in the west wall
@@ -99,4 +101,17 @@ export const looks: HouseLooks = {
     openings: { front: [{ at: 8.85, w: 17.5, y: 1.25, h: 1.15, kind: 'hatch', walls: 'wood', colour: '#d8d3c2' }, { at: 2.55, w: 1.65, h: 1.05, y: 1.25, panes: 2 }, { at: 6.8, w: 0.9, h: 2.05, y: 0.4, kind: 'door', colour: '#ddd8c8', main: true }, { at: 10.25, w: 0.6, h: 1.05, y: 1.25 }, { at: [13.2, 15.75], w: 1.55, h: 1.05, y: 1.25, panes: 2 }],
       front2: [{ at: 1.5, w: 2.4, h: 2.1, kind: 'gate', colour: '#a9b3ac' }], left: [], right: [{ at: 4.7, w: 1.4, h: 1.4, y: 3.4, panes: 2 }] },
     garden: { street: [{ drive: 'asphalt', m: 5.8 }, { open: true, m: 9.8 }, { shrubs: 1.8, m: 12 }], left: { hedge: 2 }, right: { shrubs: 1.8 }, plants: [[4.8, 4.2, 'spruce', 3], [6.2, 4.2, 'spruce', 3.7], [13.5, 9, 'thuja', 4.7], [14.6, 10, 'thuja', 4.7], [-4, 6, 'bins']] } },
+  // Västra Ringvägen's east side, from the north: a storey and a half, brown brick to the window sills and boards over it, the garage in the house's left end
+  w1156883042: { ...RING, wall: '#86654f', upper: '#8e2a2c', gable: '#8e2a2c', roof: '#3b3934', door: '#eeeeea', roofWindows: 2, chimneys: [{ at: 17.4, side: 'front', colour: 'metal', w: 0.3 }],
+    openings: { front: [{ at: 1.5, w: 2.9, h: 2.1, kind: 'garage', colour: '#8a2527' }, { at: [5.2, 7.8, 10.7, 15.9], w: 1.7, h: 1.2, y: 1.05, panes: 2 }, { at: 13, w: 0.95, h: 2.1, y: 0.15, kind: 'door', colour: '#eeeeea', main: true }, { at: 13.8, w: 0.45, h: 2, y: 0.2 }],
+      left: [{ at: 4.3, w: 1.7, h: 1.25, y: 3.55, panes: 2 }, { at: 8.2, w: 0.35, h: 0.9, y: 0.95 }], right: [{ at: 4.4, w: 1.6, h: 1.2, y: 3.6, panes: 2 }, { at: 5, w: 2.8, h: 1.3, y: 1, panes: 3 }] },
+    garden: { street: [{ open: true, m: 3.4 }, { drive: 'asphalt', m: 3.5 }, { hedge: 1.4, m: 18.8 }], left: { shrubs: 1 }, right: { open: true }, walk: 'slabs',
+      screens: [{ fence: 1.4, colour: '#a9bfc4', boards: true, from: [18.2, -9.2], to: [18.2, -11.2] }], plants: [[-4, 5, 'bush', 2], [21, -10, 'fruit', 4]],
+      buildings: [{ is: 'carport', along: [9.5, 18], out: [-8.9, -11.4], h: 2.4, wall: WHITE, roof: '#c9ccca' }] } },
+  w1156883043: { ...RING, wall: '#7d4a3a', upper: '#e6e5e0', gable: '#e6e5e0', roof: '#5b5048', door: '#a3282b', chimneys: 0,
+    openings: { front: [{ at: 1.55, w: 2.5, h: 2.15, kind: 'garage', colour: '#ecebe6' }, { at: [5.1, 7.7, 10.6, 15.5], w: 1.6, h: 1.1, y: 1.1, panes: 2, bars: true }, { at: 12.7, w: 0.9, h: 2.05, y: 0.2, kind: 'door', colour: '#a3282b', main: true }, { at: 13.6, w: 0.5, h: 1.4, y: 0.75 }],
+      left: [{ at: [0.8, 3.1], w: 0.95, h: 2, y: 0.1, kind: 'door', colour: '#e6e5e0' }, { at: 4.4, w: 1.8, h: 1.25, y: 3.6, panes: 2 }, { at: 8.3, w: 0.35, h: 0.9, y: 0.9 }], right: [{ at: 4.45, w: 1.8, h: 1.3, y: 3.6, panes: 2, bars: true }, { at: 4.9, w: 2.7, h: 1.1, y: 1.1, panes: 3, bars: true }] },
+    garden: { street: [{ hedge: 1.6, m: 4.7 }, { drive: 'blocks', m: 3 }, { hedge: 1.7, m: 9.2 }, { path: 'blocks', m: 1.2 }, { hedge: 1.6, m: 8.4 }], left: { open: true }, right: { open: true },
+      screens: [{ fence: 1.3, colour: WHITE, boards: true, from: [17.8, -9.5], to: [17.8, -11.5] }], plants: [[-2, -2, 'bush', 1.5], [14.8, 0.5, 'bush', 1.8], [10, 0.7, 'bush', 1.6], [18, -13, 'bush', 2], [-6, 7, 'mailboxes']],
+      buildings: [{ is: 'carport', along: [12, 17.8], out: [-9.2, -12.2], h: 2.3, wall: WHITE, roof: '#c9ccca' }] } },
 };
