@@ -138,7 +138,7 @@ function garage(k: Kit) {
         if (n.since < 0) slow = false;
         hide += ((slow ? 1 : 0) - hide) * Math.min(1, n.dt * 10);
         head.rotation.y = Math.atan2(n.ball.x, 7.61 - n.ball.y) * (1 - hide);
-        head.rotation.x = 0.29 * Math.atan2(0.86 - n.ball.z, 7.61 - n.ball.y) * (1 - hide) - 0.28;
+        head.rotation.x = 0.29 * Math.atan2(0.86 - n.ball.z, 7.61 - n.ball.y) * (1 - hide) - 0.28 + hide * 0.57;
         arms.forEach((arm, i) => { arm.rotation.z = (i ? -1 : 1) * (1 - hide) * (1.24 + (n.calm ? 0 : 0.14 * Math.sin(n.t * 6))); });
     });
 
@@ -202,12 +202,15 @@ export default look({
     cuts: [
         { on: 'single', for: 0.62, follow: true, eye: [0, 0.66, 1.64] },
         { on: 'single', after: 0.62, for: 1.33, eye: [-1.85, 4.86, 0.74], tilt: -7 },
-        { on: 'single', after: 1.95, for: 2.5, follow: true, eye: [0, 0.72, 1.66] },
-        { on: 'twin', for: 0.32, follow: true, eye: [0, -0.55, 1.68] },
-        { on: 'twin', after: 0.32, for: 0.99, eye: [-0.16, 4.18, 0.96], tilt: 9 },
-        { on: 'twin', after: 1.31, for: 1.94, follow: true, eye: [0.29, 1.52, 0.28], tilt: -11 },
-        { on: 'twin', after: 3.25, for: 1.1, follow: true, eye: [0.07, 1.1, 1.2], tilt: 7 },
-        { on: 'net', for: 3, follow: true, eye: [-0.18, 0.26, 1.61] },
+        { on: 'single', after: 1.95, for: 2.5, follow: true, eye: [-0.58, 0.41, 1.92] },
+        { on: 'twin', for: 0.32, follow: true, eye: [-0.65, -0.51, 2.24] },
+        { on: 'twin', after: 0.32, for: 0.99, follow: true, eye: [-0.55, 1.06, 0.85], tilt: 9 },
+        { on: 'twin', after: 1.31, for: 0.69, follow: true, eye: [0.29, 1.48, 0.39], tilt: -8 },
+        { on: 'twin', after: 2, for: 0.57, follow: true, eye: [0.38, 1.43, -0.61], tilt: -11 },
+        { on: 'twin', after: 2.57, for: 0.68, follow: true, eye: [0.29, 1.48, 0.39], tilt: -5 },
+        { on: 'twin', after: 3.25, for: 0.42, follow: true, eye: [0.93, 0.24, 1.59], tilt: 7 },
+        { on: 'twin', after: 3.67, for: 0.8, follow: true, eye: [0.57, -1.05, 1.74] },
+        { on: 'net', for: 3, follow: true, eye: [-0.18, -0.44, 1.61] },
         { on: 'back', for: 1, follow: true, eye: [0, -1.15, 1.3] },
         { on: 'twin:end', for: 2, eye: [-0.55, 5.19, 2.6], at: [-0.55, 6.86, 0.32] },
         { on: 'single:end', for: 2, eye: [0, 5.12, 2.54], at: [0, 6.95, 0.38] },
