@@ -22,6 +22,7 @@ function meadow(k: Kit) {
         soil.add(new T.CylinderGeometry(0.119, 0.143, 0.146, 12), '#92421e', [0, 0.021, 0]);
         for (let i = 0; i < 12; i++) {
             const a = i * pi / 6;
+            if (i % 2) soil.add(new T.OctahedronGeometry(), '#9cc935', [0.129 * Math.sin(a), 0.134, 0.129 * Math.cos(a)], [0.018, 0.06, 0.021], [0, a, 0.43]);
             soil.oval(i % 3 ? leaf : '#91c937', [0.126 * Math.sin(a), 0.092, 0.126 * Math.cos(a)], [0.049, 0.043, 0.046]);
         }
     });
@@ -234,8 +235,9 @@ function rabbit(k: Kit, i: number) {
 }
 
 function mole(k: Kit) {
-    k.still.block(cocoa, k.at(-1.85, 2.12, 0.17), [0.038, 0.55, 0.038]);
-    k.sign(-1.85, 2.12, 0.38, 0.56, 0.264, 'Förlåt!', { bg: '#813816', fg: cream });
+    k.still.block(cocoa, k.at(-1.85, 2.12, 0.172), [0.038, 0.45, 0.038]);
+    k.still.block(cocoa, k.at(-1.71, 2.12, 0.293), [0.37, 0.037, 0.038], [0, 0, 0.59]);
+    k.sign(-1.57, 2.12, 0.38, 0.47, 0.226, 'Förlåt!', { bg: '#813816', fg: cream });
     const digger = k.part(m => {
         m.oval('#493542', [0, -0.11, 0], [0.162, 0.216, 0.135]);
         m.oval('#614655', [0, 0.02, 0], [0.18, 0.157, 0.164], undefined, 1);
@@ -244,7 +246,7 @@ function mole(k: Kit) {
             m.oval(cream, [0.081 * s, 0.051, 0.125], [0.039, 0.044, 0.033]);
             m.oval(cocoa, [0.081 * s, 0.05, 0.15], [0.02, 0.024, 0.016]);
         }
-        m.oval('#ea935d', [-0.23, -0.009, 0.038], [0.124, 0.046, 0.058], [0, 0, -0.46]);
+        m.oval('#ea935d', [-0.216, 0.017, 0.038], [0.124, 0.046, 0.058], [0, 0, -0.68]);
     });
     const hand = k.part(m => {
         m.oval('#ea935d', [0, -0.054, 0], [0.088, 0.047, 0.074]);
@@ -303,6 +305,7 @@ function harvest(k: Kit) {
         carrot(m, 0, -0.151, 0.195);
     }, k.at(-2.138, 5.71, 0.303));
     k.still.oval('#90401c', k.at(-2.138, 5.71, 0.02), [0.234, 0.153, 0.249]);
+    k.still.oval('#71371b', k.at(-2.083, 5.735, -0.07), [0.254, 0.109, 0.28]);
     const daisies = k.part(m => {
         for (const s of sides) {
             const x = s * 0.66;
@@ -360,7 +363,7 @@ function relay(k: Kit) {
     }
 }
 export default look({
-    teeLift: [0.71, 0.28],
+    teeLift: [1.13, 0.42],
     colours: { felt: '#62ab46', wall: '#396633', top: '#76ba40', flag: '#ff5926', sign: '#3e5a36', accent: '#f79723', sky: '#b67f85' },
     rides: { kick: { as: 'none' }, head: { as: 'none' }, steal: { as: 'none' }, tip: { as: 'none' }, mole: { as: 'none' } },
     cuts: [
@@ -368,7 +371,7 @@ export default look({
         { on: 'head', for: 1.34, follow: true, eye: [-0.46, -1.34, 0.91] },
         { on: 'steal', for: 2, follow: true, eye: [0.32, -1.52, 1.01] },
         { on: 'tip', for: 2.8, eye: [-0.23, 4.43, 1.66], at: [-0.43, 6.49, 0.36] },
-        { on: 'mole', for: 2.76, eye: [-0.96, 0.44, 1.47], at: [-1.04, 2.11, 0.2] },
+        { on: 'mole', for: 2.76, eye: [-1.28, 0.02, 1.77], at: [-1.266, 2.11, 0.2] },
     ],
     build(k) {
         meadow(k);
