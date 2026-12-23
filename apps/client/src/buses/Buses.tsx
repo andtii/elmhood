@@ -17,7 +17,7 @@ import { toSwedish } from '@elmhood/protocol';
 import { underCar } from '../world/contact.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { cabinLight } from '../vehicles/insideMaterial.ts';
 import { Interior } from './interior.ts';
 import { seedOf, sitting } from './passengers.ts';
@@ -42,8 +42,8 @@ const JUMP = 150;
 /** How fast a bus's place in a queue may change when a delay changes the order (m per s). */
 const SHUFFLE = 4;
 /** A bus nearer than this has its inside drawn (m from its middle); at most INSIDES of them. */
-const INSIDE_NEAR = TOUCH ? 22 : 32;
-const INSIDES = TOUCH ? 1 : 2;
+const INSIDE_NEAR = LITE ? 22 : 32;
+const INSIDES = LITE ? 1 : 2;
 /** ...and keeps it until it is this much farther (m). */
 const INSIDE_KEEP = 10;
 

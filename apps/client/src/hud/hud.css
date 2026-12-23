@@ -13,6 +13,8 @@
   --perf-top: var(--panel-top);
   --perf-h: 216px;
 }
+/* (what the browser calls itself, under the numbers: not on a small touch screen) */
+.hud:not(.touch-ui) { --perf-h: 276px; }
 .hud.perf-small { --perf-h: 32px; }
 /* where you are (zone A, under you) reaches to the middle on a phone held upright: the banner goes below it */
 /* (not in a game: games/gamebar.css has its own) */

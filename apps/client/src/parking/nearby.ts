@@ -2,7 +2,7 @@
 // the ground. Shared by the drawing (ParkedCars.tsx) and the colliders (ParkedColliders.tsx).
 import { Matrix4, Vector3 } from 'three';
 import { environment } from '../sky/environment.ts';
-import { PHONE, TOUCH } from '../device.ts';
+import { LITEST, LITE } from '../device.ts';
 import { heightAt } from '../world/terrain.ts';
 import { streetData, tileData } from '../world/tileIndex.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
@@ -11,7 +11,7 @@ import { beforeGarage, carIn, garageCars, gardenCars, stallsOf, type Stall, type
 /** `?parked=off`: no parked cars (the browser check's runs). */
 export const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('parked') === 'off';
 /** How far off (m) and how many are drawn. */
-export const VIEW = PHONE ? 150 : TOUCH ? 190 : 260, MOST = PHONE ? 110 : TOUCH ? 150 : 280;
+export const VIEW = LITEST ? 150 : LITE ? 190 : 260, MOST = LITEST ? 110 : LITE ? 150 : 280;
 /** A car comes or goes only when the player is farther away than this (m). */
 const UNSEEN = 60;
 

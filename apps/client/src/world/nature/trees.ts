@@ -8,7 +8,7 @@ import { barkTexture, leafTexture } from './textures.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
-import { TOUCH } from '../../device.ts';
+import { LITE } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
 import { buildLitter } from './litter.ts';
 import { buildMeadow } from './meadow.ts';
@@ -19,7 +19,7 @@ import { bushLook, bushModels, type BushAt } from './bush.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
-const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
+const NEAR = LITE ? 45 : 70, MID = LITE ? 130 : 220;
 /** A tree reaches at most this far (m) from its foot. */
 const REACH = 26;
 
@@ -114,7 +114,7 @@ const NO_MEADOW = typeof location !== 'undefined' && new URLSearchParams(locatio
 export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask && !NO_MEADOW ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
 
 /** A bush in full is drawn no farther off than this (m), its flowers a little less far. */
-const BUSH_NEAR = TOUCH ? 32 : 55;
+const BUSH_NEAR = LITE ? 32 : 55;
 /** The bushes of a tile's gardens (bush.ts), of the crowns' materials: in full near the camera, else as a few solid lumps. */
 export function buildBushes(t: GenTile, list: readonly BushAt[]): Trees | null {
     if (!list.length) return null;

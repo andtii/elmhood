@@ -46,7 +46,7 @@ import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.
 import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
-import { grown, packed, startFiles, type StartSize } from '../../tools/scripts/startSize.ts';
+import { grown, packed, startFiles, type StartSize, weighed } from '../../tools/scripts/startSize.ts';
 import { withoutWasm } from '../../tools/scripts/physicsFile.ts';
 import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
@@ -116,7 +116,7 @@ function weighStart(bundle: Record<string, { type: 'chunk'; code: string } | { t
     const was = JSON.parse(readFileSync(new URL('./start-size.json', import.meta.url), 'utf8')) as StartSize;
     const bad = grown({ title: title.all, game: game.all }, was, { title: title.largest, game: game.largest });
     if (bad.length) throw new Error(bad.join('\n'));
-    console.log(`fetched before the title: ${title.all} kB (${was.title} written down); then before one stands: ${game.all} kB (${was.game})`);
+    console.log(weighed({ title: title.all, game: game.all }, was));
 }
 
 /** The physics engine's script, in its package. */

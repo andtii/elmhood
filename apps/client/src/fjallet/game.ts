@@ -3,7 +3,7 @@
 // the run with its HUD, pause, and the result with this device's records. Keys go to the game while
 // it is open (as the arcade's do); the town stands still behind it and isn't drawn.
 import { signal } from 'sigx';
-import { TOUCH } from '../device.ts';
+import { LITE, TOUCH } from '../device.ts';
 import { gameScreen } from '../games/gameScreen.ts';
 import { takeMusic } from '../radio/ownMusic.ts';
 import { typingIn } from '../hud/typing.ts';
@@ -65,7 +65,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
     const sectionEl = q('.fj-section'), tricksEl = q('.fj-tricks'), meterEl = q('.fj-meter'), meterFill = q('.fj-meter-fill'), progEl = q('.fj-progress i');
 
     const sound = new Sound(), giveBack = takeMusic(); // the radio and the music player wait while the hill plays
-    const scene = new FjallScene(canvas, gear, LOOKS[look]!, TOUCH);
+    const scene = new FjallScene(canvas, gear, LOOKS[look]!, LITE);
     const resize = () => scene.resize(root.clientWidth, root.clientHeight);
     resize();
     addEventListener('resize', resize);

@@ -35,18 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    garden(m, f, h, L) {
-        // flower pots for posts, with Linnaeus' flowers in them, and hedges round the garden
-        const blooms = [PINK, YELLOW, c('#8a5bb8'), WHITE, c('#e8463a'), c('#f08a3c'), PINK];
-        circlesOf(h).forEach(([x, y, r], i) => {
-            lathe(m, f.kit(x, y), 0, 0, [[r * 0.8, -0.01], [r, 0.16], [r * 1.05, 0.18], [r * 0.9, 0.18], [0, 0.17]], c('#c0623a'), 14);
-            for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + i; ball(m, f, x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, 0.045, 0.24 + (k % 2) * 0.04, blooms[(i + k) % blooms.length]!, 6); }
-            cyl(m, f, x, y, r * 0.7, 0.17, 0.2, LEAF, 10);
-        });
-        for (const s of [-1, 1]) for (let y = 0.4; y < 7.4; y += 0.5) ball(m, f, s * 1.62, y, 0.24, 0.18, y % 1 < 0.5 ? LEAF : GREEN, 7);
-        box(m, f, -0.25, 0.25, 7.6, 7.85, -0.1, 0.45, c('#cfcac0'));
-        sign(f, L, 0, 7.58, 0.47, 1.0, 0.25, '#3f7a2d', '#fff', 'Linnés trädgård', [], true);
-    },
     bridge(m, f, h) {
         // the road under the bridge with toy cars, the bridge's railings
         for (const [x0, x1] of [[-2.3, -0.55], [0.55, 2.3]]) {

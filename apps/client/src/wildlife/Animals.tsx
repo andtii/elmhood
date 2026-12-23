@@ -18,7 +18,7 @@ import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.
 import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
 import { breath, BREATH_SEEN, muzzleOf, newLungs, type Lungs } from '../world/breath.ts';
 import { carsAt } from '../traffic/passing.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { coarse } from './coarse.ts';
 import { Pool, WHITE } from './pool.ts';
 import { leap, rock, stepAt, type Step } from './gait.ts';
@@ -78,7 +78,7 @@ export type Species = {
  *  `?deer=off` there are none. */
 const DEER = new URLSearchParams(location.search).get('deer'), CALM = DEER === 'calm', OFF = DEER === 'off';
 /** Within this distance of the player an animal has all its detail, and a shadow (m). */
-const NEAR = TOUCH ? 32 : 48;
+const NEAR = LITE ? 32 : 48;
 
 /** Local (per-client) state of one animal. */
 type Local = {
