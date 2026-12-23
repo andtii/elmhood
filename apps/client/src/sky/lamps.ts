@@ -70,7 +70,9 @@ export function lampFalloff(d: number, r: number): number {
     return (edge * edge) / (1 + 6 * t * t);
 }
 
-/** Draws the lamps near (x, z) into `out` (N × N × 4 floats), the map's corner at (x0, z0). */
+/** Draws the lamps near (x, z) into `out` (N × N × 4 floats), the map's corner at (x0, z0). A hall's own (`within`) go
+ *  last: where one shines, the light there comes from its height. Else a low lamp by the door, whose light goes
+ *  through the wall on this map, would draw the mean down and leave a dark bite at the top of the wall. */
 export function splat(lamps: Iterable<Lamp>, x0: number, z0: number, out: Float32Array, n = N, m = M) {
     for (const l of lamps) {
         const i0 = Math.max(0, Math.ceil((l.x - l.r - x0) / m - 0.5)), i1 = Math.min(n - 1, Math.floor((l.x + l.r - x0) / m - 0.5));
@@ -82,7 +84,9 @@ export function splat(lamps: Iterable<Lamp>, x0: number, z0: number, out: Float3
             if (v > 0 && l.within) v *= Math.max(0, 1 - outsideDist(l.within, l.x - dx, l.z - dz) / (2 * m));
             if (v <= 0) continue;
             const o = (j * n + i) * 4;
-            out[o] += v; out[o + 1] += v * (l.y - LAMP_Y0); out[o + 2] += v * dx; out[o + 3] += v * dz;
+            out[o] += v; out[o + 1] += v * (l.y - LAMP_Y0);
+            if (l.within) out[o + 1] += (out[o]! * (l.y - LAMP_Y0) - out[o + 1]!) * Math.min(1, v / 0.1);
+            out[o + 2] += v * dx; out[o + 3] += v * dz;
         }
     }
 }
@@ -90,7 +94,9 @@ export function splat(lamps: Iterable<Lamp>, x0: number, z0: number, out: Float3
 function redraw() {
     acc.fill(0);
     const x0 = cx - LAMP_SPAN / 2, z0 = cz - LAMP_SPAN / 2;
-    for (const list of groups.values()) splat(list, x0, z0, acc);
+    const all = [...groups.values()].flat();
+    splat(all.filter((l) => !l.within), x0, z0, acc);
+    splat(all.filter((l) => l.within), x0, z0, acc);
     const data = lampTexture.image.data as unknown as Uint16Array;
     for (let i = 0; i < acc.length; i++) data[i] = acc[i] === 0 ? 0 : DataUtils.toHalfFloat(acc[i]);
     lampTexture.needsUpdate = true;
