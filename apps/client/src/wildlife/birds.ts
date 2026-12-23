@@ -40,6 +40,7 @@ export type Flock = {
 const CROWN: Record<string, { y: number; r: number; h: number }> = {
     linden: { y: 7.4, r: 3.5, h: 3.8 },
     maple: { y: 6.6, r: 4.1, h: 3.3 },
+    oak: { y: 6.5, r: 5, h: 3.4 },
     birch: { y: 9.2, r: 2.3, h: 3.7 },
     spruce: { y: 11.5, r: 1.8, h: 5.0 },
     pine: { y: 14.5, r: 2.4, h: 1.9 },

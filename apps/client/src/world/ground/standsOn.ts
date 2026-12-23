@@ -20,7 +20,7 @@ const LINES: Record<string, number> = { hedge: 0.8, wall: 0.7, retaining_wall: 0
 
 /** A crown takes the sky from the grass under it, a dense and low one most: so a tree stands where it stands also farther off
  *  than the sun's shadows are drawn (nearShadows.ts). Not in a wood, whose whole floor is dark. */
-const CROWN: Record<Species, number> = { linden: 0.8, maple: 0.8, birch: 0.5, spruce: 0.95, pine: 0.5 };
+const CROWN: Record<Species, number> = { linden: 0.8, maple: 0.8, oak: 0.8, birch: 0.5, spruce: 0.95, pine: 0.5 };
 
 /** To the decimetre. */
 const dm = (v: number) => Math.round(v * 10) / 10;
