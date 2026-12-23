@@ -19,11 +19,11 @@ export type Model = {
 };
 
 // leaf atlas quarters: broad leaves, birch leaves, pine needles (their centres are opaque), a spruce's bough
-const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
+export const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
 export const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
 /** (a hair inside its cell: a corner on the line between birch and pine counts as leaves, which turn and fall, materials.ts `seasonal`) */
 const UV_PINE: [number, number, number, number] = [1 / 2 + 0.002, 0, 3 / 4, 1];
-const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.05, 0.2];
+export const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.05, 0.2];
 const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.05, 0.2];
 const CORE_PINE: [number, number, number, number] = [5 / 8, 0.5, 0.04, 0.16];
 /** A light spot inside the bough's root, where it is never seen on a tree: for what has colours of its own (undergrowth.ts). */
@@ -53,7 +53,8 @@ const BIRCH_CLUMPS = [[0, 0.32, 0, 0.56, 0.66], [-0.3, -0.12, 0.2, 0.58, 0.46], 
 const PINE_CLUMPS = [[0.1, 0.87, 0, 1.9, 1.9], [-1.5, 0.82, 0.6, 1.9, 1.0], [1.6, 0.79, -0.3, 2.0, 1.0], [0.1, 0.75, -1.3, 1.9, 0.9]] as const;
 
 /** What a far leafy tree's corner belongs to, in its u: the trunk; the leaves, gone when it is bare; the boughs, there only then (`seasonal`, materials.ts). */
-const FAR_TRUNK = 0, FAR_LEAVES = 1, FAR_BOUGHS = 2;
+const FAR_TRUNK = 0;
+export const FAR_LEAVES = 1, FAR_BOUGHS = 2;
 
 /** A stretch of trunk or bough in bark, whose picture goes on up along it: `from` is how far up (m) it begins. */
 function limb(g: Geo, a: V3, b: V3, r0: number, r1: number, seg: number, c: Color, birch: boolean, from: number, cTop?: Color) {
