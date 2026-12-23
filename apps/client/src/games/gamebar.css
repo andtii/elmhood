@@ -27,7 +27,8 @@ body { --bar-h: 44px; --under-bar: calc(10px + env(safe-area-inset-top) + var(--
 /* A game is on: the town's corners, its prompts and its mic give way to the bar. */
 .in-game .hud > :is(.hud-tl, .hud-tr, .hud-hints, .chat-prompt, .radio-now, .mu-banner, .voice:not(:has(.voice-debug))), .in-game .touch .tb-mic { display: none; }
 .in-game .hud > .panel { z-index: 29; top: var(--under-bar); }
-@media (max-width: 600px) { .in-game .hud > :is(.hud-menu, .hud-help) { top: auto; } }
+/* (sheets from the bottom; the account's keeps to the top, clear of the keyboard: under the bar) */
+@media (max-width: 600px) { .in-game .hud > :is(.hud-menu, .hud-help):not(.account-panel) { top: auto; } }
 /* (whom one talks with now is said there: voice/talk.ts) */
 .in-game .hud > .hud-say { z-index: 30; top: calc(var(--under-bar) + 56px); }
 /* and one that has the whole screen has it but for the bar, an open panel and the question (over those outside the HUD too) */

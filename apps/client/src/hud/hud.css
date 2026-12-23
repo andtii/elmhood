@@ -45,6 +45,8 @@
 .chip.on kbd { background: #2E3A5C1f; }
 .touch-ui .chip kbd, .touch-ui .chip .lbl { display: none; }
 .touch-ui .chip { padding: 0; width: var(--chip); justify-content: center; border-radius: 14px; }
+/* (what says something in words is as wide as its words) */
+.touch-ui .chip.join-chip { width: auto; padding: 0 10px 0 4px; }
 @media (min-width: 1024px) { .touch-ui .chip .lbl { display: inline; } .touch-ui .chip { width: auto; padding: 0 12px; } }
 
 /* A: you */
