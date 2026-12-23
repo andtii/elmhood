@@ -35,6 +35,14 @@ export const PAVEMENTS_SEEN: SeenPavement[] = [
   { town: 'almhult', way: 'w394649820', sides: [], kerb: false, seen: '2026-05' },
   { town: 'almhult', way: 'w70376147', sides: [], kerb: false, near: [-1484, 834, 14], seen: '2026-05' },
   { town: 'almhult', way: 'w70376147', sides: ['S'], near: [-1345, 845, 102], seen: '2026-05' },
+  // its loop at the east end, asphalt up to the plots' walls
+  { town: 'almhult', way: 'w394649819', sides: [], kerb: false, seen: '2026-05' },
+  // the side street south from Ljungvägen
+  { town: 'almhult', way: 'w70376277', sides: ['E'], near: [-1306, 1050, 20], seen: '2026-05' },
+  // Granvägen past its pairs of homes, the lawns meet the asphalt; Frodegatan and Sölvegatan at their corner
+  { town: 'almhult', way: 'w69879235', sides: [], kerb: false, near: [115, 838, 25], seen: '2026-05' },
+  { town: 'almhult', street: 'Frodegatan', sides: ['NW'], near: [66, 965, 20], seen: '2026-05' },
+  { town: 'almhult', street: 'Sölvegatan', sides: ['SW'], seen: '2026-05' },
   // where the street of homes meets its loop; the loop itself nobody has looked at
   { town: 'almhult', street: 'Östra Gölshultsvägen', sides: [], kerb: false, near: [265, 970, 25], seen: '2026-05' },
   { town: 'almhult', street: 'Vinbärsvägen', sides: [], kerb: false, near: [-788, -1298, 30], seen: '2020-04' },
