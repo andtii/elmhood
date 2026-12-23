@@ -15,7 +15,7 @@ import { LITE } from '../device.ts';
 import { SHADOW_MAP, VIEW } from '../config.ts';
 import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
-import { environment, shownNow } from './environment.ts';
+import { environment, overrides, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
 import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
@@ -36,8 +36,6 @@ const SUN_DIST = 220;
 const RAD = Math.PI / 180;
 /** The light that casts shadows never comes in flatter than this (degrees). */
 const LOWEST = 4;
-/** `?clouds=off`: the sky without them, to price them (pnpm perf). */
-const NO_CLOUDS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('clouds') === 'off';
 /** The image-based light is baked at most this often (s). */
 const BAKE_EVERY = 3;
 /** Is the image-based light behind the sky, to be baked again? For checks (probe.ts). */
@@ -110,13 +108,13 @@ export const Sky = component((ctx) => {
         // they drift in from the south-west on the shared clock, the same clouds for everyone
         const s = (e.now / 1000) % 200_000;
         u.uDrift.value.set((s * 0.00045) % 5, (-s * 0.0003) % 5);   // (whole turns of every picture the dome takes: 0.4 of it is two)
-        q.before = NO_CLOUDS ? 0 : passing.step(dt, u.uNoise.value.image as unknown as { data: Uint8Array; width: number }, sunDir, u.uDrift.value, e.cloudCover, light.grey);
+        q.before = overrides.noClouds ? 0 : passing.step(dt, u.uNoise.value.image as unknown as { data: Uint8Array; width: number }, sunDir, u.uDrift.value, e.cloudCover, light.grey);
         const l = lightAt(q, light);
 
         u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
         u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
-        u.uCloud.value = NO_CLOUDS ? 0 : e.cloudCover;
+        u.uCloud.value = overrides.noClouds ? 0 : e.cloudCover;
         const seen = bowOf({ sun: q.sun, shower: e.shower, fog: e.fog, before: q.before }, l);
         if (seen > 0.01 && !bow) { bow = makeRainbow(u); bowAt.add(bow.mesh); }
         bow?.set(seen, sunDir);

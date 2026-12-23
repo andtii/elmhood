@@ -57,7 +57,8 @@ describe('the URL overrides', () => {
         expect(p('time=16:30').hour).toBe(16.5);
         expect(p('weather=snow').weather?.snowCover).toBe(1);
         for (const q of ['', 'time=&date=&weather=', 'time=24', 'time=x', 'date=2026-02-30', 'date=today', 'weather=frogs', 'time=-1'])
-            expect(p(q)).toEqual({ hour: null, date: null, weather: null });
+            expect(p(q)).toEqual({ hour: null, date: null, weather: null, noClouds: false });
+        expect(p('clouds=off').noClouds).toBe(true);
     });
     it('show that Swedish hour on that day, summer time or not', () => {
         const now = at('2026-12-10T08:15Z');
