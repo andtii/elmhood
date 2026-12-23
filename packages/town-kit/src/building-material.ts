@@ -454,7 +454,9 @@ float fRough = -1.0;
             float dwh = min(dw * 0.5, sh);
             float rest = sh - dwh;
             fWindow(vec2(bx, v), vec3(sh, 0.4, stop), 0.0, 0.06, 0.0, vec3(0.04), vec3(0.0), 4.0, px, fine, fH2(vec2(bi, 3.0) + seed), col, fGlass);
-            fWindow(vec2(bx, v), vec3(dwh, 0.0, min(dh, stop)), 0.0, 0.06, 0.0, vec3(0.04), vec3(0.0), 1.0, px, fine, 0.2, col, fGlass);
+            // (the window's pane ends at the door, or it would shine over the door's frame)
+            fGlass *= clamp(fSdf(vec2(bx, v), vec3(dwh, 0.0, min(dh, stop)), 0.0) / px + 0.5, 0.0, 1.0);
+            fWindow(vec2(bx, v), vec3(dwh, 0.0, min(dh, stop)), 0.0, 0.08, 0.0, vec3(0.04), vec3(0.0), 1.0, px, fine, 0.2, col, fGlass);
           } else if (sh > 0.4 && fH2(vec2(bi, edgeSeed)) < 0.85) {
             fWindow(vec2(bx, v), vec3(sh, 0.4, stop), 0.0, 0.06, 0.0, vec3(0.04), vec3(0.0), 4.0, px, fine, fH2(vec2(bi, 3.0) + seed), col, fGlass);
           }
@@ -649,6 +651,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-20';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-21';
   return mat;
 }
