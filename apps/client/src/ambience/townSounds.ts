@@ -269,6 +269,7 @@ export class TownSounds {
         for (const [key, g] of gardenersHere) {
             const d = Math.hypot(g.x - me.position.x, g.z - me.position.z), { work } = g.o;
             if (work === 'mower') { if (d < MOWER_EAR) { const s = mowerSound(d, g.works); this.engine.move(`klipp${key}`, 'mower', s.gain, this.pan(g.x, g.z), s.bright); } continue; }
+            if (work === 'sit' || work === 'wash') continue;
             const n = Math.floor(strokesBy(work, g.t)), was = this.toolAt.get(key);
             this.toolAt.set(key, n);
             if (!g.works || d >= TOOL_EAR) continue;
