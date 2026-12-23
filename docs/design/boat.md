@@ -149,7 +149,9 @@ The strips extend into the next map block using the land pixels already
 read for lake levels. Only places where both blocks have mapped water
 connect. The creek ends where a full town tile takes over.
 
-Sedge grows in clumps on the cut surface. Stones and culverts join the
-road batch. Water joins the lake mesh. A paler strip suggests the bed
+The forest floor draws sedge and stones on the cut surface within 25 m.
+Culverts join the road batch. The renderer sorts ground and water by
+view and skips submerged bed faces. Feet still use the entire bed.
+Water joins the lake mesh. A paler strip suggests the bed
 under the shallow edge. It stays opaque, and only the shader moves the
 current. No channel data goes to the server.
