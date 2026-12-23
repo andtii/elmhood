@@ -1014,6 +1014,7 @@ Design and stages: `docs/design/townsfolk.md`.
 - People gather outside an event that the town's calendar really lists (`source` `live`), never at a celebration (`FESTIVE` in `gather.ts`).
 - The browser check turns them off for every step but `folk`, so nobody walks into a run.
 - From November to March a few of them walk as snowmen (section 63).
+- **People in their gardens** (`townsfolk/yardwork.ts`, pure, tested on every tile; `Gardeners.tsx`, `tools.ts`): by the house's id, the day and that hour's weather somebody comes out of the front door for a quarter of an hour, 9 to 19: shovels snow or sweeps along the path or drive, rakes, mows, waters. The same on every page; at most the three nearest are drawn. Never at a house made by hand, nor in a garden seen in life (`looks.ts` `garden`). Where one can be in a garden is `world/gardens/room.ts` (the cats' too), in the tile worker. `?gardeners=all`, or `mower`, `rake`, `can`, `broom`, `shovel`; `__elmhood.gardeners()`.
 - No celebrations: ordinary days only.
 
 ## 28. Streets (core area `streets`)

@@ -91,7 +91,7 @@ function closingsAt(): readonly Closing[] {
 let airAt = NaN, air: Weather | null = null, airFrom: unknown = null;
 /** What it is like outside at the townsfolk's moment `t`, to the quarter of an hour: the sky's weather, which is
  *  the real time's whatever hour the town shows. */
-function weatherAt(t: number): Weather {
+export function weatherAt(t: number): Weather {
     const now = serverNow(), at = Math.floor((now + t - townMoment(now)) / 900_000) * 900_000, f = forecast();
     if (!air || at !== airAt || f !== airFrom) {
         airAt = at; airFrom = f;
