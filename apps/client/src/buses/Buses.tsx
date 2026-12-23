@@ -18,6 +18,7 @@ import { underCar } from '../world/contact.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { TOUCH } from '../device.ts';
+import { SEEN, thrown, thrownUp } from '../vehicles/exhaust.ts';
 import { cabinLight } from '../vehicles/insideMaterial.ts';
 import { Interior } from './interior.ts';
 import { seedOf, sitting } from './passengers.ts';
@@ -194,7 +195,7 @@ export const Buses = component((ctx) => {
     let frame = 0, lastT = 0, drawnPlan: unknown = null;
 
     let pictures = 0;
-    useTimedFrame('bussar', () => {
+    useTimedFrame('bussar', ({ camera }) => {
         // the second frame: the first picture is drawn (the lines between the towns come after it: store.ts)
         if (pictures < 2 && ++pictures === 2) busesDrawn();
         followBuses(me.position.x, me.position.z, myRide.key !== '');
@@ -260,6 +261,7 @@ export const Buses = component((ctx) => {
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             v.night(light.night > 0.05);
             underCar(v.group.matrix, busModels()[kind], v.dist);
+            if (fr.v > 5 && v.dist < SEEN) thrown.wheels(v.group.matrix, m.axles[1], m.width * 0.4, fr.v, t, v.seed * 997, thrownUp(fr.v, Math.max(environment.wetness, environment.rain * 0.9), environment.snowCover), 1.6, camera.position);
             const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
             v.was = fr.v;
             fleet.push(KINDS.indexOf(kind), v.dist < NEAR * 1.5, v.group.matrix, WHITE, r.spin, r.steer, DRIVING + (dark ? NIGHT : 0) + (brakes ? BRAKING : 0) + (v.inside ? HOLLOW : 0), 0, r.up, r.pitch, r.roll, v.seed, v.open);

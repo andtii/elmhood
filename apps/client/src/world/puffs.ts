@@ -53,7 +53,9 @@ export class Puffs {
         g.setAttribute('aBig', this.big = at(1));
         this.mat = new PointsMaterial({ map: puffPicture(shaded), size: 1, transparent: true, depthWrite: false, vertexColors: true });
         this.mat.onBeforeCompile = (s) => {
-            s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute float aBig;\n#include <common>').replace('gl_PointSize = size;', 'gl_PointSize = size * aBig;');
+            s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute float aBig;\n#include <common>').replace('gl_PointSize = size;', 'gl_PointSize = size * aBig;')
+                // (a large one lies in the depth as if it were a ball, its near side towards us: the ground doesn't cut it straight off)
+                .replace('#include <logdepthbuf_vertex>', 'if ( aBig > 0.6 ) { vec4 before = projectionMatrix * ( mvPosition + vec4( 0.0, 0.0, aBig - 0.6, 0.0 ) ); if ( before.w > 0.2 ) gl_Position.z = before.z / before.w * gl_Position.w; }\n#include <logdepthbuf_vertex>');
         };
         this.mat.customProgramCacheKey = () => 'puffs';
         this.points = new Points(g, this.mat);

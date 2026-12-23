@@ -78,6 +78,7 @@ import { GameBar } from './games/GameBar.tsx';
 import { LeaveAsk } from './games/Leave.tsx';
 import { Bikes } from './bikes/Bikes.tsx';
 import { BikePrompt } from './bikes/BikePrompt.tsx';
+import { Thrown } from './vehicles/Thrown.tsx';
 import { VehiclePrompt } from './vehicles/VehiclePrompt.tsx';
 import { SeatPrompt } from './seats/SeatPrompt.tsx';
 import { NextStop } from './rideview/NextStop.tsx';
@@ -371,6 +372,7 @@ const LATER = [
     () => <Cars key="Cars" />,
     () => <Trips key="Trips" />,
     () => <Buses key="Buses" />,
+    () => <Thrown key="Thrown" />,
     () => <BusStops key="BusStops" />,
     () => <Crossings key="Crossings" />,
     () => <PlatformSign key="PlatformSign" />,

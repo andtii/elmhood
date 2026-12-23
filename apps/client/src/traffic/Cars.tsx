@@ -20,7 +20,7 @@ import { CAR_WORDS, RARE, SEEN_AT, RareFleets, rareModel, rareOf } from './rare.
 import { sightings } from '../sightings.ts';
 import { MID, levelAt } from '../vehicles/fleet.ts';
 import { TOUCH } from '../device.ts';
-import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
+import { COLD, SEEN, thrown, thrownUp } from '../vehicles/exhaust.ts';
 import { BRAKING, DRIVING, FARE, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
@@ -63,8 +63,7 @@ export const Cars = component((ctx) => {
     root.add(fleet.root);
     const beams = new Beams(beamGeometry(2.2), 64);
     const glare = new Glare();
-    const exhaust = new Exhaust();
-    root.add(beams.mesh, glare.points, exhaust.points);
+    root.add(beams.mesh, glare.points);
     /** how each car near us rides */
     const rides = new Map<number, Ride>(), still = newRide();
     /** the level each car was drawn at (vehicles/fleet.ts) */
@@ -92,7 +91,7 @@ export const Cars = component((ctx) => {
         // faster the harder it rains
         uWipe.value.y = wet > 0.05 ? 1 : 0;
         uWipe.value.x = (uWipe.value.x + dt * (3 + 3 * wet)) % (2000 * Math.PI);
-        const cam = three.camera.position;
+        const cam = three.camera.position, roadWet = Math.max(environment.wetness, environment.rain * 0.9);
         const px = me.position.x, pz = me.position.z;
         /** Car `id` as `pose` and `ground` have it: `lit` its signals, `driven`: somebody is in it, `fare`: and in the back seat. */
         const draw = (id: number, rare: number, type: number, paint: Color, seed: number, lit: number, driven: boolean, fare = false) => {
@@ -117,8 +116,9 @@ export const Cars = component((ctx) => {
             if (!driven) return;
             if (cold && (rare < 0 || RARE[rare]!.exhaust) && d2 < SEEN * SEEN) {
                 v.set(model.width * -0.3, 0.3, model.len / 2).applyMatrix4(m);
-                exhaust.add(v.x, v.y, v.z, pose.yaw, pose.v, t, id);
+                thrown.add(v.x, v.y, v.z, pose.yaw, pose.v, t, id);
             }
+            if (pose.v > 5 && d2 < SEEN * SEEN) thrown.wheels(m, model.len * AXLES, model.width * 0.42, pose.v, t, id, thrownUp(pose.v, roadWet, environment.snowCover), 1, cam);
             if (dark) {
                 if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
                 // the glare of lamps that point our way (-z is forward)
@@ -149,7 +149,6 @@ export const Cars = component((ctx) => {
         rares.flush();
         beams.flush();
         glare.flush(light.night);
-        exhaust.flush();
         if (++frames % 600 === 0) {
             pruneHeights();
             for (const id of rides.keys()) if (!view?.cars.has(id) && !isTaxiId(id)) rides.delete(id);
@@ -182,7 +181,6 @@ export const Cars = component((ctx) => {
         rares.dispose();
         beams.dispose();
         glare.dispose();
-        exhaust.dispose();
     });
     return () => <primitive object={root} />;
 });
