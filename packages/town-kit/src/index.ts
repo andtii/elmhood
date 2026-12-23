@@ -10,6 +10,7 @@ export * from './out-buildings.ts';
 export { floorsUp } from './floors.ts';
 export * from './massing.ts';
 export * from './building-material.ts';
+export { drawnMeanwhile, meanwhile } from './plain-facade.ts';
 export * from './hand.ts';
 export * from './shop-light.ts';
 export * from './doors.ts';

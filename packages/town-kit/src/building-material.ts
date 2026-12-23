@@ -6,15 +6,7 @@ import { BackSide, Color, MeshStandardMaterial, Vector3, type MeshStandardMateri
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { DOOR_GLSL, SEEN_GLSL } from './seen-facade.ts';
 import { LIFE_GLSL } from './window-life.ts';
-
-const VERT_HEAD = /* glsl */ `
-attribute vec4 facadeA;
-attribute vec4 facadeB;
-varying vec2 vFUV;
-varying vec3 vFW;
-flat varying vec2 vFC;
-flat varying vec4 vFB;
-`;
+import { drawnMeanwhile, FACADE_VERT, FACADE_VERT_HEAD, plainFacade } from './plain-facade.ts';
 
 const FRAG_HEAD = /* glsl */ `
 varying vec3 vFW;      // world position
@@ -654,8 +646,8 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFUV = facadeA.xy;\nvFW = (modelMatrix * vec4(position, 1.0)).xyz;\nvFC = facadeA.zw;\nvFB = facadeB;');
+      .replace('#include <common>', `#include <common>\n${FACADE_VERT_HEAD}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${FACADE_VERT}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <color_fragment>', FRAG_FACADE)
@@ -664,5 +656,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
   mat.customProgramCacheKey = () => 'elmhood-building-facade-22';
+  drawnMeanwhile(mat, plainFacade());
   return mat;
 }
