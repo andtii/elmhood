@@ -47,6 +47,9 @@ const water = () => joined([-2, -1, 0, 1, 2].flatMap((k) => Array.from({ length:
     return painted(new SphereGeometry(1, 5, 4).scale(0.007, 0.024, 0.007).translate(0.3 + k * (0.016 + down * 0.05), 0.78 - down, -0.8 - ahead), '#9fcbe0');
 })));
 
+/** How many strokes one has made with it by `t` s, and how far into this one (the shovel's begins as it goes in, a rake's and a broom's as they are farthest out). */
+export const strokesBy = (work: Work, t: number) => (t * (work === 'shovel' ? 1.9 : 2.7)) / (Math.PI * 2) - (work === 'shovel' ? 0 : 0.25);
+
 const at = new Vector3(), m = new Matrix4();
 
 export class Held {

@@ -73,10 +73,11 @@ export const Gardeners = component((ctx) => {
             cast.stand(one, x, y, z, yaw, at.out, dt, { greets: true, speed, id: o.seed });
             has.tool.shadow = one.d < SHADOW;
             one.a.update(dt, speed, one.hello ? 'wave' : speed > 0 ? 'walk' : 'still', 0);
-            has.tool.update(dt, (t / 1000 + (o.seed % 100)) % 10_000, at.works && !one.hello, one.a.bones, one.hello);
+            const clock = (t / 1000 + (o.seed % 100)) % 10_000;
+            has.tool.update(dt, clock, at.works && !one.hello, one.a.bones, one.hello);
             let g = gardenersHere.get(o.key);
-            if (!g) gardenersHere.set(o.key, g = { o, x, z, yaw, works: false });
-            g.x = x; g.z = z; g.yaw = yaw; g.works = at.works;
+            if (!g) gardenersHere.set(o.key, g = { o, x, z, yaw, works: false, t: 0 });
+            g.x = x; g.z = z; g.yaw = yaw; g.works = at.works && !one.hello; g.t = clock;
         }
         cast.end();
     });
