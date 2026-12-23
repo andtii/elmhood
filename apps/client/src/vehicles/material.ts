@@ -8,7 +8,7 @@ import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN,
 
 /** Lamps that are on (the sum). */
 export const NIGHT = 1, BRAKING = 2, TO_LEFT = 4, TO_RIGHT = 8, DRIVING = 16;
-/** Not a lamp: a bus with a real inside drawn (buses/interior.ts): its painted-in saloon, entrance walls and windscreen are left out. */
+/** Not a lamp: a bus with a real inside drawn (buses/interior.ts): its painted-in saloon, entrance walls, windscreen and doors' panes are left out. */
 export const HOLLOW = 32;
 /** Somebody in a car's back seat; a taxi's sign on the roof is out then. */
 export const FARE = 64;
@@ -165,7 +165,7 @@ function letterSheet() {
 // A number plate: the blue band with an S, three letters and three digits. The first letter is one
 // that Swedish plates never have (I, Q or V), so it is nobody's.
 const COLOUR_OF = /* glsl */ `
-if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) ) ) discard;
+if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vSurf.x == ${GLASS}.0 && vPane.y != 0.0 ) ) ) discard;
 #include <color_fragment>
 #ifdef WORLD_SHADING
 wxSnow = vSnow;

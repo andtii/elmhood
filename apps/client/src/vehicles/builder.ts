@@ -49,9 +49,9 @@ export class VehicleBuilder {
     }
     quad(a: V3, b: V3, c: V3, d: V3, s: Surface, out: V3) { this.tri(a, b, c, s, out); this.tri(a, c, d, s, out); }
 
-    /** What `draw` draws is a door's leaf, which opens by coming out of the side and sliding `far` metres along it. */
-    slides(far: number, draw: () => void) {
-        this.part = { x: far, y: 0, z: 0, how: SLIDES };
+    /** What `draw` draws is a door's leaf, which opens by coming out of the side and sliding `far` metres along it; `pane`: its glass, left out of a bus with a real inside (material.ts HOLLOW). */
+    slides(far: number, draw: () => void, pane = false) {
+        this.part = { x: far, y: pane ? -1 : 0, z: 0, how: SLIDES };
         draw();
         this.part = STILL;
     }
