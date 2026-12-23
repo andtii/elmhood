@@ -24,7 +24,7 @@ const hole: Hole = {
             open: [0, 2], zones: [lip, { k: 'ramp', box: [-2, 4.3, 2.3, 5.1], along: 'y', rise: -0.1 }, { k: 'sand', box: [-2, 4.65, 0.12, 7.5] }, { k: 'funnel', c: [0.49, 6.74, 0.61], h: 0.082 }] },
     ],
     movers: [{ k: 'sine', p0: [-1.57, 3.42], p1: [1.42, 3.42], period: 7, len: 0.1, r: 0.07, deck: 'bowl', look: 'skater' }],
-    plates: [{ id: 'bend', deck: 'bowl', c: [1.32, 3.42, 0.55] }],
+    plates: [{ id: 'launch', deck: 'jump', c: [-0.8, 2.85, 0.26] }, { id: 'bend', deck: 'bowl', c: [1.32, 3.42, 0.55] }],
     rides: [{ id: 'board', deck: 'wood', mouth: [-0.8, 4.92, 0.22], carry: 0.56, out: 0.32,
         ways: [[[-0.8, 4.92, 0.582], [-0.8, 5.2, 0.56], [-0.66, 5.76, 0.56], [-0.38, 6.18, 0.56], [-0.17, 6.23, 0.5]]] }],
     ways: {
@@ -32,6 +32,6 @@ const hole: Hole = {
         daring: [{ aim: 0, v: 4.93, t: 0 }, { aim: 0.9, v: 1.62, t: 7 }],
         moment: 'board',
     },
-    opening: [{ eye: [2.5, 6.7, 3], at: [-0.8, 4.3, 0.4], s: 1.6 }, { eye: [0, 3.1, 5], at: [0, 4, 0], s: 2 }],
+    opening: [{ eye: [0.09, 4.17, 0.96], at: [-0.8, 4.92, 0.58], s: 1.6 }, { eye: [0, 3.1, 5], at: [0, 4, 0], s: 2 }],
 };
 export default hole;
