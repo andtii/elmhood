@@ -10,7 +10,7 @@ describe('snow on the ground', () => {
     it('glitters by the light that reaches it: not in shadow', () => {
         expect(ShaderChunk.lights_fragment_end).toContain('if ( wxGlitter > 0.0 ) reflectedLight.directDiffuse *=');
     });
-    it('has no sine of a large number in its pattern: in Göteryd it was stripes', () => {
+    it('has no sine of a large number in its pattern: in Pjätteryd it was stripes', () => {
         expect(text.slice(text.indexOf('// a crystal'), text.indexOf('wxGlitter ='))).not.toContain('sin(');
     });
 });
