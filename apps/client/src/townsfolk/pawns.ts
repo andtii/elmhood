@@ -96,18 +96,18 @@ export class Pawns {
             this.bike.setColorAt(this.bikes++, WHITE);
             m.multiply(part.makeTranslation(0, SADDLE, 0.1));
         }
-        for (const side of [1, -1]) {
+        for (let i = 0; i < 2; i++) {
+            const side = i ? -1 : 1;
             pawnLeg(gait, side, rides, leg);
-            const i = n * 2 + (side > 0 ? 0 : 1);
-            legs.setMatrixAt(i, tmp.multiplyMatrices(m, part.makeRotationX(leg.turn).setPosition(side * LEG_X, LEG_TOP + leg.up, leg.back)));
-            legs.setColorAt(i, c.legs);
+            legs.setMatrixAt(n * 2 + i, tmp.multiplyMatrices(m, part.makeRotationX(leg.turn).setPosition(side * LEG_X, LEG_TOP + leg.up, leg.back)));
+            legs.setColorAt(n * 2 + i, c.legs);
         }
         // the body: highest over the foot that is down, and leaning a little into its way
         const goes = rides ? 0 : Math.min(1, gait.speed / WALKS) * (1 - gait.sat), run = gait.speed > 3.4 ? 1 : 0;
         const mid = (gait.phase - downAt(strideAt(gait.speed)) / 2) * Math.PI * 4;
         const lean = rides ? -0.12 : -(0.05 + 0.24 * run) * goes;
         m.multiply(part.makeRotationX(lean).setPosition(0, HIP - HIP * Math.cos(lean) + (run ? -0.042 : 0.02) * Math.cos(mid) * goes, -HIP * Math.sin(lean)));
-        for (const p of [body, head, hair]) p.setMatrixAt(n, m);
+        body.setMatrixAt(n, m); head.setMatrixAt(n, m); hair.setMatrixAt(n, m);
         body.setColorAt(n, c.jacket); head.setColorAt(n, c.skin); hair.setColorAt(n, c.hair);
         this.n++;
     }
