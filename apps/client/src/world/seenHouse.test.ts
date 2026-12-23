@@ -759,6 +759,14 @@ describe('the garden before it', () => {
         for (const s of path) for (const k of [0.3, 0.6, 0.9]) expect(site.inHouse(s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k)).toBe(false);
         expect(shapeGround(t, undefined, g.strips).surface!.getAttribute('position')!.count).toBeGreaterThan(shapeGround(t).surface!.getAttribute('position')!.count);
     });
+    it('has a walk right by the wall its door is in, not out before the garage', () => {
+        // the front in three steps, the garage's foremost: the door is in the wall at the back
+        const b = house({ footprint: [[0, 0], [16, 0], [16, 15], [10, 15], [10, 10], [5, 10], [5, 5], [0, 5]] }), out = (deep: number) => {
+            const g = planGardens(tile(seen({ openings: { front3: [{ at: 2.5, w: 1, h: 2, kind: 'door', main: true }] }, garden: { street: [{ open: true, m: 6 }, { drive: 'asphalt', m: 10, deep }], walk: 'slabs' } }, b)), () => false).find((q) => q.id === 'w1')!;
+            return Math.max(...g.strips.filter((s) => s.kind === 'path').flatMap((s) => [s.a[1], s.b[1]]));
+        };
+        expect(out(99)).toBeCloseTo(5.9);
+    });
 });
 
 describe('every committed line', () => {

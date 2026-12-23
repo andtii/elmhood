@@ -53,7 +53,9 @@ export function cellarDrive({ wall, long, a, w, foot }: CellarDoor, to: XZ, pavi
     const at = (s: number, t: number): XZ => [from[0] + dir[0] * s + dir[1] * t, from[1] + dir[1] * s - dir[0] * t], sides = [-0.5, -0.25, 0, 0.25, 0.5].map((k) => k * (wide - 0.3));
     let L = 0.4;
     while (L < 24 && sides.every((t) => free(...at(L, t)))) L += 0.1;
-    const laid = L < 24 ? layDown({ a: from, b: at(L - 0.1, 0), w: wide, level }, foot, ground) : undefined;
+    const line = { a: from, b: at(L - 0.1, 0), w: wide };
+    // (close to the street the level before the door is shorter, so the slope is as long as it can be)
+    const laid = L < 24 ? layDown({ ...line, level }, foot, ground) ?? (beside ? undefined : layDown({ ...line, level: APRON / 2 }, foot, ground)) : undefined;
     return laid && { ...laid, paving, ...(beside && { beside }) };
 }
 /** It begins this far in under the house's wall (m), so no crack shows. */
