@@ -5,6 +5,7 @@ import type { GenTile, XZ } from '@elmhood/town-kit';
 import { APRON } from '../platformThings.ts';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from './builder.ts';
+import { triangleY } from './trianglesAt.ts';
 import { SURF } from './surf.ts';
 
 type Grid = GenTile['terrain'][0];
@@ -42,10 +43,8 @@ function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: numb
     /** How high the top is drawn at a place: by its triangles, which don't go straight across from edge to edge. */
     const topAt = (x: number, z: number, near: number) => {
         for (const [i, j, k] of tris) {
-            const [a, c, d] = [P[i], P[j], P[k]], det = (c[1] - d[1]) * (a[0] - d[0]) + (d[0] - c[0]) * (a[1] - d[1]);
-            if (Math.abs(det) < 1e-7) continue;
-            const u = ((c[1] - d[1]) * (x - d[0]) + (d[0] - c[0]) * (z - d[1])) / det, w = ((d[1] - a[1]) * (x - d[0]) + (a[0] - d[0]) * (z - d[1])) / det;
-            if (u > -1e-3 && w > -1e-3 && u + w < 1.001) return u * hy[i] + w * hy[j] + (1 - u - w) * hy[k];
+            const y = triangleY(b.pos, ids[i] * 3, ids[j] * 3, ids[k] * 3, x, z, 1e-3);
+            if (y != null) return y;
         }
         return near;
     };
