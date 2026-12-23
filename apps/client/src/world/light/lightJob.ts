@@ -13,6 +13,7 @@ import listed from '../../../../../town/crossings.json';
 import { houseCell, housesNear, samples, type FarHouse, type Keep } from './houses.ts';
 import { fieldWalls, hasWalls, type FieldWall } from '../fieldWalls.ts';
 import { fairwaysNear, mownBeyond } from '../mown.ts';
+import { cairns, type Cairn } from './woodEdge.ts';
 import { mouthsOf } from './roadEnds.ts';
 import { asDrawn } from './roadLook.ts';
 import { TREE_ROOM, onRoad, pointsOf } from './roads.ts';
@@ -137,19 +138,20 @@ function housesOf(url: string): Promise<FarHouse[]> {
     return p;
 }
 
-/** The stone walls and fences between a cell's fields and its roads (fieldWalls.ts), by what the cell knows. */
-export function wallsOf(b: MidBlock, classes: Uint8Array, tx: number, ty: number, keep: Keep, roads: FarRoad[], all: readonly FarHouse[], places: readonly Place[] = []): FieldWall[] {
+/** What stands on a cell's fields, by what the cell knows: the stone walls and fences between them and its roads (fieldWalls.ts), the heaps of stones (woodEdge.ts). */
+export function onFields(b: MidBlock, classes: Uint8Array, tx: number, ty: number, keep: Keep, roads: FarRoad[], all: readonly FarHouse[], places: readonly Place[] = []): { walls: FieldWall[]; stones: Cairn[] } {
     const c = cellCorner(tx, ty), box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
     // (not on a bridge; a road's own asphalt and 0.8 m beside it stay free)
     const by = roads.filter((r) => (!r.b || r.b === 'ground') && hasWalls(r.k)).map((r) => ({ pts: pointsOf(r), width: r.w })).filter((r) => r.pts.some((p, i) => { const q = r.pts[i + 1] ?? p; return Math.min(p[0], q[0]) < box.maxX + 9 && Math.max(p[0], q[0]) > box.minX - 9 && Math.min(p[1], q[1]) < box.maxZ + 9 && Math.max(p[1], q[1]) > box.minZ - 9; }));
-    if (!by.length) return [];
     const asphalt = roads.map((r) => ({ pts: pointsOf(r), w: r.w - 2 * (TREE_ROOM - 0.8) }));
     const mouths = mouthsOf(roads).filter((m) => m.x > box.minX - 9 && m.x < box.maxX + 9 && m.z > box.minZ - 9 && m.z < box.maxZ + 9);
     const homes = [...housesNear(all, tx, ty, 60).flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), ...fairwaysNear(box)], mown = mownBeyond(box);
     const open = (x: number, z: number) => { const k = classAt(b, classes, x, z); return k === CLASS.open || k === CLASS.grass || k === CLASS.farmland || k === CLASS.street || k === CLASS.main || k === CLASS.casing || k === CLASS.edge; };
     // (the picture is 10 m a pixel, the road beside it a class of its own: the ground a few metres off is asked too)
     const free = (x: number, z: number) => [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !onRoad(asphalt, x, z) && !mouths.some((m) => Math.hypot(x - m.x, z - m.z) < m.r) && !onPlace(places, x, z, 1) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
-    return fieldWalls(box, by, free);
+    // (a heap lies where somebody has ploughed: not on a shore)
+    const dryRound = (x: number, z: number) => [12, 25, 40].every((r) => Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6).every((a) => { const p = x + r * Math.cos(a), q = z + r * Math.sin(a); return !keep.lake(p, q) && classAt(b, classes, p, q) !== CLASS.water; }));
+    return { walls: by.length ? fieldWalls(box, by, free) : [], stones: cairns(c.x, c.z, LIGHT, free).filter((s) => dryRound(s.x, s.z)) };
 }
 
 /** Each far block's places (farms.ts), worked out once from its houses and roads. */
@@ -179,10 +181,10 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     const near = housesNear(all, tx, ty);
     // (without its roads a block's places aren't known: they would come out another way)
     const { places: every, barns, faces } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places);
+    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones);
     const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
-    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites);
-    cell.houses = houseMesh(own.map((h) => standing(h, keep, barns.has(h.i))).filter((h) => h !== null), wallsOf(b, classes, tx, ty, keep, roads, all, places), { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] }, { faces, near, places });
+    cell.houses = houseMesh(own.map((h) => standing(h, keep, barns.has(h.i))).filter((h) => h !== null), walls, { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] }, { faces, near, places, stones });
     return cell;
 }
 

@@ -20,6 +20,7 @@ const MIX: Record<string, number[]> = {
     g: [0.3, 0.2, 0.3, 0.12, 0.08],     // gardens
     p: [0.4, 0.3, 0.25, 0.05, 0],       // parks
     o: [0.6, 0.4, 0, 0, 0],             // fruit trees (world/gardens)
+    y: [0.14, 0.12, 0.52, 0.22, 0],     // young ones at a wood's edge: birches, some spruces, and bushes (the lindens and maples, low and wide)
     b: [0, 0, 1, 0, 0], s: [0, 0, 0, 1, 0], n: [0, 0, 0, 0, 1],   // a birch, a spruce, a pine as seen (world/gardens/seen.ts)
 };
 
@@ -51,7 +52,7 @@ export function placeTrees(t: GenTile): TreeInst[] {
         const forest = hint[0] === 'f';
         const s = sc * (forest ? 1.05 : 1) * (0.85 + r() * 0.3);
         const yaw = r() * Math.PI * 2;
-        const sy = s * (0.9 + r() * 0.2);
+        const sy = s * (0.9 + r() * 0.2) * (hint === 'y' && k < 2 ? 0.6 : 1);
         const hsl: [number, number, number] = [lerp(tint.h), lerp(tint.s), lerp(tint.l)];
         out.push({ sp, x, y: sampleGrid(g, x, z) - 0.1, z, yaw, s, sy, hsl, ...(forest && { wood: true }) });
     }

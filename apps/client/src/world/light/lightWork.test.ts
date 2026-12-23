@@ -124,7 +124,8 @@ describe('light ground', () => {
         for (let k = 0; k < one.trees.length; k += 3) {
             const x = one.trees[k]!, z = one.trees[k + 1]!;
             expect(x >= c.x && x < c.x + LIGHT && z >= c.z && z < c.z + LIGHT).toBe(true);
-            expect(classAt(b, px, x, z)).toBe(CLASS.forest);
+            // (a young one at the wood's edge, its scale below nothing, stands out in the open: woodEdge.ts)
+            if (one.trees[k + 2]! < 0) expect([CLASS.open, CLASS.grass, CLASS.farmland]).toContain(classAt(b, px, x, z)); else expect(classAt(b, px, x, z)).toBe(CLASS.forest);
             expect(nearestRail(rails, x, z, 9)).toBeNull();
         }
     });
