@@ -20,7 +20,7 @@ test('they cover the floor once and face up', () => {
   boardTop(m, new LocalFrame(0, 0, 0.4, 0), 0, 2, 0, 1, 0.5, new Color('#8a7256'));
   let area = 0;
   for (let i = 0; i < m.pos.length; i += 9) {
-    const [ax, , az, bx, , bz, cx, , cz] = m.pos.slice(i, i + 9) as [number, number, number, number, number, number, number, number, number];
+    const [ax, , az, bx, , bz, cx, , cz] = [...m.pos.slice(i, i + 9)] as [number, number, number, number, number, number, number, number, number];
     const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
     assert.ok(up > 0);
     area += up / 2;

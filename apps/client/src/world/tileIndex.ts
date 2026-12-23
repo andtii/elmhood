@@ -12,6 +12,7 @@ import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { PITCH_CLEARINGS } from './pitches.ts';
+import { POWER_CLEARINGS } from '../power/lines.ts';
 import { PLAY_CLEARINGS, playBenches } from './playgrounds.ts';
 import { withPathLamps } from './props/pathLamps.ts';
 import { withBenches, type TileBench } from './props/tileBenches.ts';
@@ -55,7 +56,7 @@ for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tile
  *  (discgolf/course/courses.ts), the MTB trails', Paradisbacken's lift's and portal's, the playgrounds' and pitches'. */
 function madeClearings(tx: number, ty: number): Clearing[] {
     const b = tileBounds(tx, ty);
-    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS, ...PLAY_CLEARINGS, ...PITCH_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
+    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS, ...PLAY_CLEARINGS, ...PITCH_CLEARINGS, ...POWER_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
 }
 
 /** All the clearings of tile (tx, ty): its own, and those. */

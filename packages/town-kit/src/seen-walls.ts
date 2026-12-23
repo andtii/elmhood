@@ -15,6 +15,7 @@ import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
 import { chance } from './house-look.ts';
 import { FacadeStyle, bayWidth } from './facade.ts';
 import { awning } from './parts/awning.ts';
+import { BALCONY } from './parts/side-steps.ts';
 import { barRail } from './parts/bar-rail.ts';
 import { wallFan } from './parts/wall-fan.ts';
 import { Wall } from './hand.ts';
@@ -439,7 +440,8 @@ export function addSeenWalls(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding,
     draw(p, b, look, k, style, parts ?? []);
     if (p.o.rail) openRail(solid, p, main);
     if (isBay(p.o)) { const { a0, a1, y0, y1 } = bayBox(p, b.foot ?? 0); p.wall.w.block(a0, a1, y0, y1, 0, p.o.out!, STEP, solid); }
-    if (p.o.kind === 'door' && p !== main && p.deep === undefined) for (const t of new Set([m, solid])) p.wall.w.block(p.a - p.o.w / 2 - 0.15, p.a + p.o.w / 2 + 0.15, (b.foot ?? 0) - 0.4, p.y, 0, 0.5, STEP, t);
+    // (a step before each further door; one as high up as a balcony's has none)
+    if (p.o.kind === 'door' && p !== main && p.deep === undefined && p.y - (b.foot ?? 0) < BALCONY) for (const t of new Set([m, solid])) p.wall.w.block(p.a - p.o.w / 2 - 0.15, p.a + p.o.w / 2 + 0.15, (b.foot ?? 0) - 0.4, p.y, 0, 0.5, STEP, t);
   });
   addBattens(m, b, placed, parts ?? [], style);
 }

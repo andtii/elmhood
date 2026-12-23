@@ -18,10 +18,15 @@ import { group, switchTalk, talk } from './talk.ts';
 import { silencedId } from '../safety/store.ts';
 import { micSink, micTrack, setMic, shutdownMic, toggleMic, voiceHud, voiceUnsupported } from './mic.ts';
 import { keepAudioRunning } from './unlock.ts';
+import { mayBeInView } from '../world/asSeen.ts';
+import { Ear } from './ear.ts';
+import { mouths } from './mouths.ts';
 import { vlog, voiceDiag } from './diag.ts';
 
 const EAR = 1.6;        // m above the feet: listener and speakers
 const LEVEL_EVERY = 0.1; // s between level meter samples
+/** Farther off than this nobody sees a mouth (m); the mouth is seen so long after its sound was read, by its own softness and the picture (ms). */
+const MOUTHS = 18, SHOWN = 55;
 
 export const Voice = component((ctx) => {
     const three = useThree();
@@ -39,18 +44,16 @@ export const Voice = component((ctx) => {
     vlog(`audio ${ac.state}`);
 
     // our own level meter, for the speaking indicator and the HUD
-    const local = ac.createAnalyser();
-    local.fftSize = 2048;
-    const buf = new Float32Array(local.fftSize);
-    let localSrc: MediaStreamAudioSourceNode | null = null, localLoudAt = -1e9;
+    const local = new Ear(ac);
+    let localSrc: MediaStreamAudioSourceNode | null = null;
     micSink.onStream = (s) => {
         localSrc?.disconnect(); localSrc = null;
-        if (s) { localSrc = ac.createMediaStreamSource(s); localSrc.connect(local); }
+        if (s) { localSrc = ac.createMediaStreamSource(s); localSrc.connect(local.node); }
     };
 
     startMesh(listener);
     // dev builds only: lets tools/scripts/voice-check.ts drive two browsers and read the calls
-    if (import.meta.env.DEV) Object.assign(window, { __voice: { peers, speaking, hud: voiceHud, me, listener, setMic, toggleMic, teleport, micTrack, talk, switchTalk } });
+    if (import.meta.env.DEV) Object.assign(window, { __voice: { peers, speaking, hud: voiceHud, me, listener, setMic, toggleMic, teleport, micTrack, talk, switchTalk, mouths } });
     const timer = window.setInterval(selectTick, VOICE.selectEvery);
 
     const head = new Vector3();
@@ -58,7 +61,10 @@ export const Voice = component((ctx) => {
     useTimedFrame('röst', (_, dt) => {
         listener.position.set(me.position.x, me.position.y + EAR, me.position.z);
         listener.quaternion.copy(three.camera!.quaternion);
-        const to = talk.to;
+        const to = talk.to, now = performance.now();
+        // what is read now is heard when it has been through to the loudspeaker; a picture takes a moment too
+        const late = Math.min(400, Math.max(0, (ac.outputLatency || 0) * 1000 - SHOWN));
+        for (const id of mouths.of.keys()) if (!peers.has(id)) mouths.of.delete(id);
         for (const p of peers.values()) {
             const a = p.audio;
             if (!a) continue;
@@ -77,24 +83,21 @@ export const Voice = component((ctx) => {
                 gain = voiceGain(head.distanceTo(listener.position), VOICE);
             }
             if (silencedId(p.id)) gain = 0; // muted or blocked (safety/): not played
+            // the mouths one can see (no others are listened to)
+            const at = g?.position;
+            if (p.ear && at && gain > 0 && g.visible && p.ear.heard(now) && Math.hypot(at.x - me.position.x, at.z - me.position.z) < MOUTHS && mayBeInView(at.x, at.y + EAR, at.z, 0.5)) mouths.of.set(p.id, p.ear.mouth(dt, now, late));
+            else mouths.of.delete(p.id);
             const gp = a.gain.gain;
             if (Math.abs(gp.value - gain) > 0.002) gp.setTargetAtTime(gain, ac.currentTime, 0.05);
         }
+        mouths.mine = localSrc && voiceHud.talking ? local.mouth(dt, now) : null;
         acc += dt;
         if (acc < LEVEL_EVERY) return;
         acc = 0;
-        const now = performance.now();
         for (const p of peers.values()) {
-            if (p.sampleLevel(now)) speaking.add(p.id); else speaking.delete(p.id);
+            if (p.ear?.speaks(now)) speaking.add(p.id); else speaking.delete(p.id);
         }
-        let on = false;
-        if (localSrc && voiceHud.talking) {
-            local.getFloatTimeDomainData(buf);
-            let s = 0;
-            for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
-            if (Math.sqrt(s / buf.length) > VOICE.speakLevel) localLoudAt = now;
-            on = now - localLoudAt < VOICE.speakHold;
-        }
+        const on = !!localSrc && voiceHud.talking && local.speaks(now);
         if (voiceHud.speaking !== on) voiceHud.speaking = on;
     });
 
@@ -104,6 +107,7 @@ export const Voice = component((ctx) => {
         ac.removeEventListener('statechange', onState);
         voiceDiag.ac = null;
         stopMesh();
+        mouths.of.clear(); mouths.mine = null;
         shutdownMic();
         micSink.onStream = () => {};
         localSrc?.disconnect();

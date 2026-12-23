@@ -1,5 +1,8 @@
-// The planes list without the network: turning an adsb.lol reply into planes, and the backoff.
-import { toPlanes, backoff, toRoute, AdsbReply, DbReply } from "../src/planes";
+// The planes list without the network (made-up answers): turning a feed's reply into planes, what is done with one that
+// refuses or fails, and what the pages are told meanwhile.
+import { toPlanes, backoff, toRoute, urlOf, heard, feedToAsk, callsLeft, currentSky, AdsbReply, DbReply } from "../src/planes";
+import { quotaNow, spend } from "../src/quota";
+import { PLANE_FEEDS, planeCallsLeft } from "../../packages/protocol/src/planeFeeds";
 
 const FIXTURE = `{"ac":[
   {"hex":"4AC9E1","type":"adsb_icao","flight":"SAS1417 ","r":"SE-ROH","t":"A20N","alt_baro":36000,"alt_geom":36650,
@@ -30,10 +33,70 @@ export function test_one_odd_aircraft_does_not_take_the_others_with_it() {
 }
 
 export function test_backoff() {
-  assertEq(backoff(0), 15000.0);
-  assertEq(backoff(1), 30000.0);
-  assertEq(backoff(3), 120000.0);
+  assertEq(backoff(1), 60000.0);
+  assertEq(backoff(3), 240000.0);
   assertEq(backoff(10), 600000.0);
+}
+
+// adsb.fi's v3 answer: the same shape, with more round it
+const FI = `{"now":1766489000123,"messages":0,"ac":[{"hex":"47a1b2","type":"adsb_icao","flight":"NOZ123  ","r":"LN-ABC","t":"B738","alt_baro":12000,
+  "alt_geom":12250,"gs":310.5,"track":44.1,"track_rate":0.5,"baro_rate":-1200,"category":"A3","lat":56.7,"lon":14.4,"seen_pos":0.4,"dst":11.2,"dir":40.0}],
+  "msg":"No error","total":1,"ctime":1766489000123,"ptime":3}`;
+
+export function test_the_feeds_addresses() {
+  assertEq(urlOf(PLANE_FEEDS[0]), "https://api.adsb.lol/v2/point/56.5509/14.1369/40");
+  assertEq(urlOf(PLANE_FEEDS[1]), "https://opendata.adsb.fi/api/v3/lat/56.5509/lon/14.1369/dist/40");
+}
+
+export function test_a_feed_that_refuses_is_left_alone_as_long_as_it_says() {
+  const now = Date.now();
+  const f = PLANE_FEEDS[0];
+  const first = feedToAsk(now);
+  assert(first != null);
+  assertEq(first!.name, "adsb.lol");
+  // refused: for as long as Retry-After says, and the pages are told that there are none, and since when
+  assert(heard(f, 429, "slow down", "48960", "", now) == null);
+  assertEq(currentSky(true).source, "refused");
+  assertEq(currentSky(true).since, now);
+  // (meanwhile the second feed is asked, and the pace goes by its share alone)
+  assertEq(feedToAsk(now + 48959000)!.name, "adsb.fi");
+  assertEq(callsLeft(now + 48959000, true), callsLeft(now + 48959000, false) - planeCallsLeft(quotaNow(), f, now + 48959000));
+  assertEq(feedToAsk(now + 48961000)!.name, "adsb.lol");
+  // and again later: it is still since the first time
+  assert(heard(f, 429, "", "", "120", now + 5000) == null);
+  assertEq(currentSky(true).since, now);
+  assertEq(feedToAsk(now + 124000)!.name, "adsb.fi");
+  assertEq(feedToAsk(now + 126000)!.name, "adsb.lol");
+  // both hold us off: nobody is asked
+  assert(heard(PLANE_FEEDS[1], 503, "", "", "", now + 5000) == null);
+  assertEq(currentSky(true).since, now);
+  assert(feedToAsk(now + 6000) == null);
+  assert(heard(PLANE_FEEDS[1], 200, FI, "", "", now + 6000) != null);
+  // one that isn't what we can read is a failure, not an empty sky
+  assert(heard(f, 200, "<html>", "", "", now) == null);
+  assertEq(currentSky(true).source, "failed");
+  assert(heard(f, 200, "{}", "", "", now) == null);
+  // it answers: asked as before
+  const p = heard(f, 200, FI, "", "", now);
+  assert(p != null);
+  assertEq(p!.length as i64, 1);
+  assertEq(p![0].call, "NOZ123");
+  assert(Math.abs(p![0].alt - 3733.8) < 0.1);
+  assertEq(feedToAsk(now)!.name, "adsb.lol");
+}
+
+export function test_the_days_share_is_never_passed() {
+  const now = Date.now();
+  let n: number = 0;
+  while (feedToAsk(now) != null && n < 2000) {
+    spend(feedToAsk(now)!.name, now);
+    n = n + 1;
+  }
+  assert(n <= 850);
+  const q = quotaNow();
+  assertEq(planeCallsLeft(q, PLANE_FEEDS[0], now), 0.0);
+  assertEq(planeCallsLeft(q, PLANE_FEEDS[1], now), 0.0);
+  assertEq(callsLeft(now, false), 0.0);
 }
 
 const ROUTE = `{"response":{"flightroute":{"callsign":"KLM60A","airline":{"name":"KLM Royal Dutch Airlines","icao":"KLM","iata":"KL"},

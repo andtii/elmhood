@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Group, Matrix4, Vector3, type InstancedMesh } from 'three';
-import { Dogs, dogGoes, newDog } from './dogs.ts';
+import { Dogs, dogGoes, meets, newDog } from './dogs.ts';
 
 const run = (d: ReturnType<typeof newDog>, s: number, speed: number, each?: () => void) => { for (let t = 0; t < s; t += 1 / 60) { dogGoes(d, 1 / 60, speed); each?.(); } };
 
@@ -31,4 +31,16 @@ it('is drawn in four parts, however many there are; its nose reaches down toward
         for (let i = 0; i < head.geometry.attributes.position!.count; i++) least = Math.min(least, v.fromBufferAttribute(head.geometry.attributes.position!, i).applyMatrix4(at).y);
         if (low) { expect(least).toBeGreaterThan(0.02); expect(least).toBeLessThan(0.16); } else expect(least).toBeGreaterThan(0.25);
     }
+});
+
+it('greets another dog: head up and to it, the tail going, for a moment, and not again at once', () => {
+    const d = newDog(12);
+    run(d, 5, 0);
+    meets(d, 0.9);
+    run(d, 1.2, 0);
+    expect(d.look).toBeGreaterThan(0.8); expect(d.low).toBeLessThan(0.05); expect(d.wags).toBeGreaterThan(0.95);
+    run(d, 6, 1.2, () => meets(d, 0.9));
+    expect(d.wags).toBeLessThan(0.05);
+    run(d, 30, 1.2); meets(d, -0.5); run(d, 1, 1.2);
+    expect(d.look).toBeLessThan(-0.4);
 });

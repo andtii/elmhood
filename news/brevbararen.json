@@ -1,0 +1,11 @@
+{
+  "title": "Posten kommer på vardagarna",
+  "text": "På vardagsförmiddagar går brevbärare i gult från brevlåda till brevlåda med sin vagn och lägger i posten.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 950,
+    "z": 163,
+    "yaw": 1.6
+  },
+  "kind": "life"
+}

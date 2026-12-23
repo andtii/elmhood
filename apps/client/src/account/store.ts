@@ -15,13 +15,13 @@ export const account = signal({
     /** the account panel: show the sign-in form to confirm who it is (the server asked) */
     confirm: false,
     /** what was asked for when the server wanted that: the panel goes on with it after */
-    then: '' as '' | 'passkey',
+    then: '' as '' | 'passkey' | 'other-device',
     note: '',
     /** somebody new has proved who they are, and picks the name their account gets (SignIn.tsx).
      *  `flow`: '' when the browser's cookie has it (back from Google) */
     pick: null as { flow: string; name: string } | null,
-    /** the browser made no passkey: how to get one anyway */
-    refused: false,
+    /** no passkey came of it (passkey.ts): how to get one anyway */
+    refused: '' as '' | 'none' | 'had',
 });
 
 /** Is there any way to sign in on this server? */
@@ -114,13 +114,13 @@ export async function passkeySignIn(): Promise<string> {
     return r.error;
 }
 
-/** `elsewhere`: on a phone or a security key instead of this device. */
+/** `elsewhere`: on another device, by a QR code. */
 export async function addPasskey(elsewhere = false): Promise<string> {
     const r = await makePasskey(call, elsewhere);
-    account.refused = !!r.refused;
-    if (r.code === 'reauth') account.then = 'passkey';
+    account.refused = r.refused ?? '';
+    if (r.code === 'reauth') account.then = elsewhere ? 'other-device' : 'passkey';
     if (!r.error) {
-        account.note = 'Klart! Nästa gång kan du logga in med din passkey.';
+        account.note = elsewhere ? 'Klart! Nu kan du logga in på den andra enheten med dess passkey.' : 'Klart! Nästa gång kan du logga in med din passkey.';
         await loadAccount();
     }
     return r.error;

@@ -20,7 +20,8 @@ import { utf8DecodeLossy } from "velt/encoding";
 import { askFeed, feedSaid } from "./feeds";
 import { setting } from "./env";
 import { BusVehicle, BusUpdate, BusLive } from "./protocol";
-import { BusQuota, busOp, mayCall, mergeQuota, newQuota, spendCall } from "../../packages/protocol/src/busQuota";
+import { busOp, mayCall } from "../../packages/protocol/src/busQuota";
+import { quotaNow, spend } from "./quota";
 
 const RT = "https://opendata.samtrafiken.se/gtfs-rt";
 const POLL_MS: number = 120000;
@@ -54,9 +55,6 @@ class Feed {
 
 const krono = new Feed("krono");
 const skane = new Feed("skane");
-/** the day's calls to Trafiklab, both feeds together (busQuota.ts) */
-let quota: BusQuota = newQuota(Date.now());
-
 function feedOf(op: string): Feed {
   return busOp(op) == "skane" ? skane : krono;
 }
@@ -75,17 +73,6 @@ export function currentLive(op: string): BusLive {
 /** What Kronoberg's feed says now, for the cars (busroad.velt): the reply the pages get, without counting as somebody asking. */
 export function liveNow(): BusLive {
   return krono.live;
-}
-
-/** The day's calls so far, for the Worker to keep (BUS_QUOTA_HEADER). */
-export function quotaNow(): BusQuota {
-  return quota.clone();
-}
-
-/** Calls a server before this one made today (the Worker hands them back after a restart). */
-export function takeQuota(saved: BusQuota) {
-  mergeQuota(quota, saved, Date.now());
-  console.log(`buses: today's calls so far: krono ${quota.krono}, skane ${quota.skane}`);
 }
 
 // ---------- protocol buffers ----------
@@ -559,10 +546,11 @@ const NAMES: Map<string, string> = new Map<string, string>([["krono", "Länstraf
 
 /** One call to an operator's feed, counted first (a failed one counts too); null when the day's quota is used. */
 async function call(key: string, f: Feed, name: string, now: number): Promise<u8[] | null> {
-  if (!mayCall(quota, f.op, now)) {
+  const spent = quotaNow();
+  if (!mayCall(spent, f.op, now)) {
     return null;
   }
-  spendCall(quota, f.op, now);
+  spend(f.op, now);
   return await getFeed(key, f.op, name);
 }
 

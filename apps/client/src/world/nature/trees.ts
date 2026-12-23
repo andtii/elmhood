@@ -10,6 +10,7 @@ import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { LITE } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
+import { buildDrifts } from './drifts.ts';
 import { buildLitter } from './litter.ts';
 import { buildMeadow } from './meadow.ts';
 import type { MeadowMask } from './meadowPlan.ts';
@@ -108,6 +109,8 @@ function low(name: string, build: (stand: PutStand) => (() => void) | null): Tre
 export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand));
 /** The leaves that have fallen from `trees` (litter.ts). */
 export const litter = (t: GenTile, trees: readonly TreeInst[]) => low('litter', (stand) => buildLitter(t, trees, stand));
+/** The snow round the trunks of `trees`, while it lies deep (drifts.ts). */
+export const drifts = (t: GenTile, trees: readonly TreeInst[]) => low('drifts', (stand) => buildDrifts(t, trees, stand));
 /** `?meadow=off` leaves it out (to compare, and `pnpm perf --query meadow=off` to price it). */
 const NO_MEADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('meadow') === 'off';
 /** The tall grass on its fields (meadow.ts), where `mask` has any. */

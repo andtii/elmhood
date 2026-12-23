@@ -319,13 +319,13 @@ async function newAccount(c: Ctx): Promise<Response> {
 /** The cookie that remembers who is to pick a name, after Google; '' forgets it. */
 const newCookie = (url: URL, flow: string) => `${NEW_COOKIE}=${flow}; HttpOnly${secure(url)}; SameSite=Lax; Path=${ACCOUNT_PATH}; Max-Age=${flow ? CODE_SECONDS : 0}`;
 
-/** {label, here}: options for a new passkey on the account signed in here. `here`: the device says it keeps them itself */
+/** {label, here, phone}: options for a new passkey on the account signed in here. `here`: the device says it keeps them itself; `phone`: another device is to */
 async function passkeyNew(c: Ctx): Promise<Response> {
     if (c.me?.player.kind !== 'account') return refuse(NO_ACCOUNT);
     if (!isFresh(c)) return refuse(REAUTH);
     const have = await c.store.credentialsOf(c.me.player.id);
     if (have.length >= MAX_METHODS) return refuse(no(400, `Högst ${MAX_METHODS} sätt att logga in.`));
-    const options = await newPasskeyOptions(c.site, c.me.player.id, c.me.player.name, have.filter((k) => k.type === 'passkey').map(asPasskey), c.body.here === true);
+    const options = await newPasskeyOptions(c.site, c.me.player.id, c.me.player.name, have.filter((k) => k.type === 'passkey').map(asPasskey), c.body.here === true ? 'here' : c.body.phone === true ? 'phone' : '');
     const label = typeof c.body.label === 'string' ? c.body.label.replace(/[^\p{L}\p{N} .-]/gu, '').trim().slice(0, 30) : '';
     return jsonReply({ flow: await startFlow(c, 'passkey-new', '', { challenge: options.challenge, player: c.me.player.id, label }), options });
 }

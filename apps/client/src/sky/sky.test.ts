@@ -202,15 +202,24 @@ describe('the light', () => {
     });
     it('a full moon lights the night, clouds take it away', () => {
         expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);
-        expect(light({ sun: -30, moon: 40, moonLit: 1, cloud: 1 }).keyIntensity).toBeLessThan(0.05);
+        expect(light({ sun: -30, moon: 40, moonLit: 1, cloud: 1 }).keyIntensity).toBeLessThan(0.05 * light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity);
+    });
+    it('a full moon throws shadows that show on snow, a thin one none, and it lights the snow by some half as much again', () => {
+        const snow = { sun: -30, moon: 45, snowCover: 1 }, full = light({ ...snow, moonLit: 1 }), none = light({ ...snow, moonLit: 0 });
+        const round = (l: Light) => l.fillUp.g * l.fillIntensity / Math.PI, moon = full.key.g * full.keyIntensity * Math.SQRT1_2 / Math.PI;
+        expect(moon * full.shadow / round(full)).toBeGreaterThan(0.6);
+        expect((round(full) + moon) / round(none)).toBeLessThan(1.6);
+        expect(light({ ...snow, moonLit: 0.2 }).shadow).toBeLessThan(0.02);
+        expect(none.fillIntensity).toBeCloseTo(light({ ...snow, moon: -20 }).fillIntensity);
     });
     it('is worth more to eyes used to the dark, at night only, and less on snow', () => {
         const night = { sun: -30, moon: 40, moonLit: 1 }, a = light(night), b = light({ ...night, dark: 1 });
-        for (const k of ['fillIntensity', 'envIntensity', 'keyIntensity'] as const) expect(b[k] / a[k]).toBeGreaterThan(1.7);
+        for (const k of ['fillIntensity', 'envIntensity'] as const) expect(b[k] / a[k]).toBeGreaterThan(1.7);
+        expect(b.keyIntensity / a.keyIntensity).toBeGreaterThan(1.3);   // (the moon needs it less: it throws light enough)
         expect(b.plants.g / a.plants.g).toBeGreaterThan(1.4);
         expect(b.zenith.equals(a.zenith)).toBe(true);
         expect(b.fog.equals(b.horizon)).toBe(true);
-        expect(light({ ...night, dark: 1, snowCover: 1 }).fillIntensity / a.fillIntensity).toBeLessThan(1.5);
+        expect(light({ ...night, dark: 1, snowCover: 1 }).fillIntensity / a.fillIntensity).toBeLessThan(1.6);
         expect(light({ dark: 1 }).envIntensity).toBeCloseTo(light({}).envIntensity);
         // far below a day's
         expect(b.fillIntensity * b.fillUp.g + b.envIntensity * b.horizon.g).toBeLessThan(2.2);

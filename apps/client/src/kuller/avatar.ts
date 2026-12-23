@@ -58,7 +58,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let held: Phone | null = null;              // made the first time the figure takes a selfie
     let torch: Torch | null = null;             // made the first time the figure lights one
     let twig: Twig | null = null;               // made the first time the figure holds one out to a moose
-    const update = (dt: number, speed: number, a: string, dir?: number) => {
+    const update = (dt: number, speed: number, a: string, dir?: number, playerId = 0) => {
         if (a === 'give' || twig) (twig ??= new Twig(fig.bones[FB.handR], fig.dims.k)).show(a === 'give');
         if (dt > 0) { const v = (g.position.y - lastY) / dt; rise += ((Math.abs(v) < 20 ? v : 0) - rise) * Math.min(1, dt * 15); lastY = g.position.y; }
         if (a === 'fly' && last !== 'fly') surprised = 1.2;
@@ -82,7 +82,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         if (a === 'run') { ran += dt; rest = 0; } else if (a === 'idle' || a === 'blow') { rest += dt; if (rest > 4) ran = 0; }
         const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' || (isSwim(a) && lake.cold(g.position.x, g.position.z, g.position.y)) ? 'frusen' : ran > 8 ? 'trott' : 'glad';
         if (anim.expression !== e) anim.setExpression(e);
-        anim.update(dt, speed, a, dir, rise);
+        anim.update(dt, speed, a, dir, rise, playerId);
         // on its feet: a dark patch under them, fainter while it is off the ground (jumping, falling)
         if (UPRIGHT.has(a)) {
             const d = near(), dark = UNDER_FEET * contactAt(d, SMALL_FAR) * Math.min(1, Math.max(0, 2 - Math.abs(rise)));

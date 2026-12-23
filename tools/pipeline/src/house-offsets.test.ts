@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOST, STREETS, deepInWay, moveHouses, offsets, roofAt, touching, type Fit } from './house-offsets.ts';
+import { MOST, STREETS, deepInWay, middled, moveHouses, offsets, roofAt, touching, type Fit } from './house-offsets.ts';
 import type { OsmData, XZ } from './osm.ts';
 
 const box = (x: number, z: number, w = 10, h = 8): XZ[] => [[x, z], [x + w, z], [x + w, z + h], [x, z + h]];
@@ -17,7 +17,7 @@ test('each goes by its own fit, less what the streets lie off', () => {
 
 test('a weak fit and an odd one take their neighbours\' median', () => {
   const l = street();
-  l[2] = house('w2', 28, 0, [2, 2], { fit: 0.3 }); l[3] = house('w3', 42, 0, [3, 1]);
+  l[2] = house('w2', 28, 0, [2, 2], { fit: 0.3 }); l[3] = house('w3', 42, 0, [3, 1], { fit: 0.7 });
   const { moves, listed } = offsets(l, []);
   has(of({ moves }), { w2: [0, -2], w3: [0, -2] });
   assert.equal(moves.find((m) => m.id === 'w3')!.by, 'near');
@@ -38,6 +38,21 @@ test('none goes farther than MOST, and it is told', () => {
   const { moves, listed } = offsets(street([0, -4]), []);
   for (const m of moves) assert.ok(Math.hypot(...m.d) <= MOST + 0.01);
   assert.equal(listed.length, 6);
+});
+
+test('one drawn right in a street drawn wrong stays, when its own fit is sure', () => {
+  const l = street([0, -3]); l[2] = house('w2', 28, 0, [0.2, 0]);
+  assert.equal(of(offsets(l, [])).w2, undefined);
+});
+
+test('a house goes by the middle of the laser and Lantmäteriet; one that only one of them has by that, less half of what they differ by there', () => {
+  const l = street().map((h) => ({ ...h, theirs: [0.4, -1] as XZ })), near = (id: string) => of(offsets(middled(l), []))[id]!.map((v) => Math.round(v * 100) / 100);
+  l[1] = { ...l[1]!, theirs: null as unknown as XZ };                    // the laser alone
+  l[4] = { ...l[4]!, s: null, fit: 0 };                                  // Lantmäteriet alone
+  for (const id of ['w0', 'w1', 'w3', 'w4']) assert.deepEqual(near(id), [0.2, -1.5], id);
+  l[1] = { ...l[0]!, id: 'w1', ring: l[1]!.ring };
+  l[3] = { ...l[3]!, theirs: [4, 3] };                                   // another house, or one built since
+  assert.deepEqual(near('w3'), [0.2, -1.5]);
 });
 
 test('none ends up deeper in a street or another house than it was', () => {

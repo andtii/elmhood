@@ -7,7 +7,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { useThree } from '@sigx/three';
-import { BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, SphereGeometry, type WebGLRenderer, type Scene } from 'three';
+import { BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D, SphereGeometry, type WebGLRenderer, type Scene } from 'three';
 import { lane } from './lane.ts';
 import type { table } from './view.ts';
 import { dress, lookOf, type Dressed, type Look } from './look.ts';
@@ -54,7 +54,6 @@ export const Minigolf = component((ctx) => {
     const root = new Group();
     root.name = 'bangolf';
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const lit = new MeshBasicMaterial({ color: '#7dff8a' }), dark = new MeshBasicMaterial({ color: '#444a50' });
     const geos: BufferGeometry[] = [];
     let gone = false;
     /** the courses the loaded tiles have told of, kept after their tiles go (plain data) */
@@ -84,7 +83,7 @@ export const Minigolf = component((ctx) => {
             if (!h) return;
             laneSolid(solid, h, p);
             if (h.decks) { frames.push(new HoleFrame(p)); return; }
-            const part = lane(floors, h, p, signs, mat, lit, dark);
+            const part = lane(floors, h, p, signs, mat);
             frames.push(part.frame);
             views.push(...part.views);
         });
@@ -418,7 +417,7 @@ export const Minigolf = component((ctx) => {
         drop();
         gone = true;
         geos.forEach((g) => g.dispose());
-        [mat, lit, dark, ballGeo, ballMat].forEach((x) => x.dispose());
+        [mat, ballGeo, ballMat].forEach((x) => x.dispose());
     });
 
     return () => (

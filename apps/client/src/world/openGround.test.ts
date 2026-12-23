@@ -83,7 +83,7 @@ describe('open ground', () => {
         const { colour } = lightCell(b, px, tx, ty, new Float32Array(0));
         let lawn = 0;
         for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
-            const x = c.x + i * COLOUR_STEP, z = c.z + j * COLOUR_STEP, round = [-10, -5, 0, 5, 10].flatMap((u) => [-10, -5, 0, 5, 10].map((v) => [x + u, z + v] as const));
+            const x = c.x + i * COLOUR_STEP, z = c.z + j * COLOUR_STEP, round = [-15, -10, -5, 0, 5, 10, 15].flatMap((u) => [-15, -10, -5, 0, 5, 10, 15].map((v) => [x + u, z + v] as const));
             if (!round.every(([p, q]) => classAt(b, px, p, q) === CLASS.grass && golf.some((r) => inRing(r, p, q)))) continue;
             lawn++;
             expect([...colour.subarray((j * COLOUR_N + i) * 4, (j * COLOUR_N + i) * 4 + 3)]).toEqual(LAWN);

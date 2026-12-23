@@ -2,11 +2,11 @@
 // sides, what is paved and from where to where, and what stands there. plan.ts makes nothing up in front of such a house. Pure, tested.
 import { layDeck, onDeck, type GardenDeck } from './deck.ts';
 import type { Front } from '../../../../../packages/town-kit/src/front-frame.ts';
-import type { Boundary, Edging, Gate, GenBuilding, Paving, Plant, PlantKind, Stretch, XZ } from '@elmhood/town-kit';
+import type { Boundary, Edging, Gate, GenBuilding, Paving, Plant, PlantKind, SeenGarden, Stretch, XZ } from '@elmhood/town-kit';
 import { halfThick, type StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { isBeside } from '../../../../../packages/town-kit/src/garden-buildings.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
-import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { segDist, segsCross } from '../../../../../packages/protocol/src/segment.ts';
 import type { Site } from '../site.ts';
 import { openFences } from './wayIn.ts';
 import type { GardenFence, GardenGate, Strip, Thing, ThingKind } from './plan.ts';
@@ -154,6 +154,21 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         if (Math.abs(a - dA) < 0.8) strip(f.at(dA, dO), from, w, 'path', paving);
         else { const o = Math.min(way!.out(a) - 0.8, beside ? 1.2 : dO + 1.2); strip(f.at(dA, dO), f.at(dA, o), w, 'path', paving); strip(f.at(dA, o), f.at(a, o), w, 'path', paving); strip(f.at(a, o), from, w, 'path', paving); }
     };
+    /** The drive from a garage in a side wall straight out to the street on that side; nothing where a house is before it is there. (The plots are only guessed
+     *  half way to the neighbours: a drive somebody saw goes over that line.) */
+    const driveAside = ({ on, drive, m }: NonNullable<SeenGarden['aside']>) => {
+        const k = on === 'right' ? 1 : -1, [o, p] = [f.at(0, 0), f.at(k, 0)], to: XZ = [p[0] - o[0], p[1] - o[1]];
+        if (!gate || (k > 0 ? f.a(gate) < f.wide - 1 : f.a(gate) > 1)) return;
+        const mine = (x: number, z: number) => !near.inHouse(x, z) && !near.onRoad(x, z, 0) && !sides.into(x, z, 0);
+        const down = cellar && !out.down ? cellarDrive(cellar.door, to, drive, m, cellar.doors, mine, cellar.ground) : undefined, from = down?.b ?? gate;
+        let far = 0;
+        const at = (d: number): XZ => [from[0] + to[0] * d, from[1] + to[1] * d];
+        while (far < 24 && !near.onRoad(...at(far), 0)) { if (near.inHouse(...at(far + 0.2))) return; far += 0.2; }
+        if (far >= 24) return;
+        if (down) { out.down = down; out.strips.push({ a: down.a, b: down.b, w: down.w + 0.4, kind: 'drive', v: 0, paving: drive, laid: true, down: true }); }
+        const way: Strip = { a: from, b: at(far + UNDER), w: down?.w ?? m, kind: 'drive', v: 0, paving: drive, laid: true, aside: true };
+        out.strips.push(way);
+    };
     /** A gate's leaves from a0 to a1, swung in from the line a fence stands in and left ajar: square to it one would hardly see it from the street. A drive's stand wider open. */
     const gateAt = (a0: number, a1: number, g: Gate, drive: boolean) => {
         const n = g.leaves ?? (drive ? 2 : 1), wide = Math.min(drive ? 2.6 : 1.4, (a1 - a0) / n - 0.06);
@@ -218,8 +233,11 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         } else if ('open' in it) gaps.push({ a0, a1 });
         if ('gate' in it && it.gate) gateAt(a0, a1, it.gate, 'drive' in it);
     }
+    if (seen.aside) driveAside(seen.aside);
     const screens = (seen.screens ?? []).map((s) => ({ line: barrier('fence' in s && !s.rails && !s.iron && !s.mesh ? { ...s, boards: true } : s), pts: [f.at(...s.from), f.at(...s.to)] as [XZ, XZ] }));
     for (const d of seen.decks ?? []) { const deck = layDeck(d, f, near, screens.map((s) => s.pts)); if (deck) out.decks.push(deck); }
+    // (round a bend of the street it would cut across it, and where a house stands out to the street go through that)
+    out.fences = openFences(out.fences, (p) => near.inHouse(...p) || near.onRoad(...p, 0, false), 2);
     for (const { line, pts } of screens) if (line && Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) > 0.3) {
         const on = out.decks.find((d) => pts.every((p) => onDeck(d, p, 0.1)));
         out.fences.push({ ...line, laid: true, v: r('fv'), pts, ...(on && { y: on.y }) });
@@ -269,7 +287,21 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
             if (near.inHouse(q[0] - f.nx * wide * 0.6, q[1] - f.nz * wide * 0.6) || inWay(q, room)) break;
             p = q;
         }
-        if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(plant(kind, p, yaw, r(`plant${i}`), high));
+        // (where there is no room for it there, by a house near the street, it is a smaller one, never one out on the pavement; and none where not even that has room)
+        let tall = high;
+        const beyond = (q: XZ) => out.fences.some((o) => o.kind !== 'hedge' && segsCross([b.obb.cx, b.obb.cz], q, o.pts[0], o.pts[1]));
+        if (wide && beyond(p)) {
+            const from = p, fits = [0.75, 0.55, 0.4].flatMap((k) => Array.from({ length: 30 }, (_, j) => ({ k, q: [from[0] - f.nx * 0.1 * j, from[1] - f.nz * 0.1 * j] as XZ })))
+                .find(({ k, q }) => !beyond(q) && !out.fences.some((o) => segDist(...q, o.pts[0], o.pts[1]) < wide * k) && !near.inHouse(q[0] - f.nx * wide * k * 0.6, q[1] - f.nz * wide * k * 0.6) && !inWay(q, 0.2));
+            if (!fits) continue;
+            p = fits.q; tall = (high ?? HIGH.bush!) * fits.k;
+        }
+        // (a tree seen in the garden just out through its fence: its trunk stands inside, as far as there is room before the house)
+        else if (kind in TREES && beyond(p)) {
+            const from = p, inside = Array.from({ length: 30 }, (_, j): XZ => [from[0] - f.nx * 0.1 * j, from[1] - f.nz * 0.1 * j]).find((q) => !beyond(q) && !out.fences.some((o) => segDist(...q, o.pts[0], o.pts[1]) < 0.4) && !near.inHouse(q[0] - f.nx * 0.8, q[1] - f.nz * 0.8) && !inWay(q, 0.3));
+            if (inside) p = inside;
+        }
+        if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(plant(kind, p, yaw, r(`plant${i}`), tall));
     }
     return out;
 }

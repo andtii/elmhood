@@ -65,7 +65,7 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
 - **435** and **437** have a brick garage beside the house which isn't on the map: `garden.buildings` has them. …435's stands against the gable with its doors to the north; …437's back at the left, its depth by eye (±1 m, May 2026).
 - **435**: the back half of its north side is dark brown boards in life, white here; its ground floor to the street stands behind that garage. **445**: a metre of brick under the boards of its side.
 - The garages of **440**, **441**, **443** and **479** lie inside the map's outline, further back and with a gable of their own; here they have a flat roof in line with the house. …443's is one slope, 2.3 m at the end to 3.4 by the house: drawn so, over the carport's 4.9 m of the front wall, which begins a metre in from the outline's end (Laserdata skog © Lantmäteriet, processed, CC BY 4.0). …440's and …441's have pitched roofs, …479's too few points to say: no height for those.
-  The left end of **479** is of boards, here as the rest. **445**'s brick wall with an arch to its garage isn't drawn.
+  The left end of **479** has white lying boards round its garage door, from the carport to 8.6 m (May 2026). **445**'s brick wall with an arch to its garage isn't drawn.
 - **438**: the ground rises some 1.5 m behind it, so its gutter hangs 0.3 m higher here than it looked. **445**: the glass door behind the balcony is lower than in life, to fit under the roof.
 - **439**'s balcony is in its south gable, where along it wasn't seen. **479**'s solar panels couldn't be counted and aren't drawn. The two low black fences of cut-out boards at **437**'s
   steps are plain railings here.

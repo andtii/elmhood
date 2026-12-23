@@ -12,6 +12,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- the first thing this page does: a line that says it is starting (src/start/trace.ts); one already there is a page that died -->
+    <script>try { if (!localStorage.getItem('elmhood:start')) { localStorage.setItem('elmhood:start', JSON.stringify({ from: Date.now(), at: Date.now(), tab: '', step: 'sidan', hidden: false, tries: 0 })); window.__elmhoodStart = 'own'; } } catch (e) { /* refused */ }</script>
     <title>Elmhood – hela Älmhult som spel i webbläsaren</title>
     <meta name="description" content="Gå, cykla, åk tåg och snacka med andra i ett Älmhult byggt hus för hus. Gratis, direkt i webbläsaren, på mobil och dator." />
     <link rel="canonical" href="https://elmhood.com/" />

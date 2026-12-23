@@ -19,6 +19,8 @@ const SKY: [h: number, zenith: string, horizon: string, glow: string, glowK: num
 /** The sun's own colour at its height. */
 const SUN: [h: number, colour: string][] = [[-1, '#ff6a2a'], [2, '#ff9a55'], [7, '#ffcf98'], [16, '#ffe8c6'], [35, '#fff1dc']];
 const MOONLIGHT = new Color('#9fb6e6');
+/** A full moon's strength, high up in a clear sky: about as much on what faces it as comes from all round, so that its shadows show on snow. */
+const MOON = 1.8;
 
 type Row = { h: number; zenith: Color; horizon: Color; glow: Color; glowK: number; greyUp: Color; greyAlong: Color };
 const rows: Row[] = SKY.map(([h, z, o, g, k, u, a]) => ({ h, zenith: new Color(z), horizon: new Color(o), glow: new Color(g), glowK: k, greyUp: new Color(u), greyAlong: new Color(a) }));
@@ -124,12 +126,14 @@ export function lightAt(q: LightIn, out: Light): Light {
         out.shadow = smooth(q.sun, 0.8, 5) * (1 - out.grey) * (1 - 0.7 * before);
     } else {
         out.key.copy(MOONLIGHT);
-        out.keyIntensity = 0.5 * q.moonLit * smooth(q.moon, 2, 18) * smooth(-q.sun, 2, 9) * through;
-        out.shadow = 0.7 * smooth(out.keyIntensity, 0.08, 0.3);
+        out.keyIntensity = MOON * q.moonLit * smooth(q.moon, 2, 18) * smooth(-q.sun, 2, 9) * through;
+        out.shadow = 0.85 * smooth(out.keyIntensity, 0.3, 1.3);
     }
 
     // a grey sky gives little sun and much light from all round
     out.fillIntensity = mix(1.8, 0.15 + 0.5 * out.grey + 0.25 * (1 - sunK), day);
+    // (what the moon gives from one side comes less from all round: the night is no lighter in its shadows)
+    if (out.moonlight) out.fillIntensity *= 1 - 0.25 * out.keyIntensity / MOON;
     out.fillUp.lerpColors(NIGHT_UP, DAY_UP, day);
     out.fillDown.lerpColors(NIGHT_DOWN, DAY_DOWN, day).lerp(SNOW_DOWN, q.snowCover * 0.6 * day);
     out.above.copy(out.horizon).multiplyScalar(0.75).lerp(out.zenith, 0.35 + 0.65 * out.grey);
@@ -142,7 +146,7 @@ export function lightAt(q: LightIn, out: Light): Light {
     // out where no lamp is lit the eyes get used to the dark: all there is of light is worth more (less on snow,
     // which is bright as it is), and the sky is paler low down, so that woods and hills stand out against it
     const used = 1 + ADAPT * q.dark * (1 - day) * (1 - 0.7 * q.snowCover);
-    out.fillIntensity *= used; out.envIntensity *= used; out.keyIntensity *= out.moonlight ? used : 1;
+    out.fillIntensity *= used; out.envIntensity *= used; out.keyIntensity *= out.moonlight ? 1 + 0.35 * (used - 1) : 1;
     out.horizon.multiplyScalar(1 + 0.5 * (used - 1)); out.fog.copy(out.horizon);
     if (!out.moonlight) out.envIntensity *= 1 + 0.08 * q.before * day * (1 - out.grey);
 

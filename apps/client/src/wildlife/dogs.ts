@@ -10,27 +10,36 @@ const SITS = 9;
 /** How long it has its nose to the ground, and up again, when they stand (s). */
 const NOSE = 2.6, UP = 1.3;
 
-export type Dog = Doing & { low: number; t: number; still: number; readonly size: number; readonly tint: Color; readonly lungs: Lungs };
+export type Dog = Doing & { low: number; t: number; still: number; /** when it last met another (its own `t`), and which way that was */ met: number; side: number; wags: number; readonly size: number; readonly tint: Color; readonly lungs: Lungs };
 const COATS = ['#8a5a3b', '#e2c9a0', '#3a322e', '#c98b4a', '#d9d4cc'];
 /** The dog of resident `seed`. */
 export const newDog = (seed: number): Dog => ({
-    v: 0, gait: (seed % 10) / 10, sit: 0, glad: -1, no: false, look: 0, low: 0, t: seed % 7, still: 0,
+    v: 0, gait: (seed % 10) / 10, sit: 0, glad: -1, no: false, look: 0, low: 0, t: seed % 7, still: 0, met: -99, side: 0, wags: 0,
     size: 0.75 + ((seed >> 3) % 5) * 0.12, tint: new Color(COATS[seed % COATS.length]), lungs: newLungs((seed % 13) / 13),
 });
 
+/** They have seen each other from so far (m), and greet for so long (s), and not again for a while (s). */
+export const MEETS = 4.5;
+const GREETS = 2.2, AGAIN = 25;
+/** Another dog is near, so far to the side of the way this one looks (radians). */
+export function meets(d: Dog, side: number) { d.side = Math.max(-1.2, Math.min(1.2, side)); if (d.t > d.met + AGAIN) d.met = d.t; }
+
 /** `dt` s on, its walker going at `speed`. */
 export function dogGoes(d: Dog, dt: number, speed: number) {
+    const to = (v: number, goal: number, k: number) => v + (goal - v) * Math.min(1, dt * k);
     d.v += (speed - d.v) * Math.min(1, dt * 6);
     if (d.v < 0.01) d.v = 0;
     d.gait += (d.v * dt) / d.size;
     d.t += dt;
     d.still = speed > 0 ? 0 : d.still + dt;
-    const sits = d.still > SITS, nose = !sits && d.still > 0.25 && (d.still - 0.25) % (NOSE + UP) < NOSE;
-    const to = (v: number, goal: number, k: number) => v + (goal - v) * Math.min(1, dt * k);
+    // another dog: up with its head to it, and its tail goes
+    const greets = d.t < d.met + GREETS;
+    d.wags = to(d.wags, greets ? 1 : 0, 6);
+    const sits = !greets && d.still > SITS, nose = !sits && !greets && d.still > 0.25 && (d.still - 0.25) % (NOSE + UP) < NOSE;
     d.sit = to(d.sit, sits ? 1 : 0, speed > 0 ? 8 : 4);
     d.low = to(d.low, nose ? 1 : 0, speed > 0 ? 8 : 5);
     // the nose goes from side to side over the ground; up, it looks round; on its way, where it goes
-    d.look = to(d.look, nose ? 0.45 * Math.sin(d.t * 3.1) : speed > 0 ? 0.12 * Math.sin(d.t * 0.9) : 0.7 * Math.sin(d.t * 0.8), 6);
+    d.look = to(d.look, greets ? d.side : nose ? 0.45 * Math.sin(d.t * 3.1) : speed > 0 ? 0.12 * Math.sin(d.t * 0.9) : 0.7 * Math.sin(d.t * 0.8), 6);
 }
 
 export class Dogs extends Drawn {

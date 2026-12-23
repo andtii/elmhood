@@ -6,6 +6,7 @@ import type { AdminView } from '@elmhood/protocol';
 import { icon } from './icons.tsx';
 import { PAGES, sectionsFor, type Page, type Section } from './pages.ts';
 import { server, STATES } from './serverFeed.ts';
+import { OtherDevice } from './OtherDevice.tsx';
 import { nextTheme, pickTheme, theme, THEMES } from './theme.ts';
 
 export type Counts = Partial<Record<Page, number>>;
@@ -28,7 +29,7 @@ export const Menu = component<{ page: Page; me: AdminView['me']; owner: boolean;
     const admin = () => p.me.role === 'admin';
     const home = (page: Page) => sectionsFor(admin()).find((s) => s.pages.includes(page))!.id;
     // the rail shows no sub-menu until one is asked for; the others that of the page one is on
-    const ui = ctx.signal({ rail: RAIL.matches, open: RAIL.matches ? '' : home(p.page), drawer: false });
+    const ui = ctx.signal({ rail: RAIL.matches, open: RAIL.matches ? '' : home(p.page), drawer: false, other: false });
     const rest = () => { ui.open = ui.rail ? '' : home(p.page); };
     // (the page can change without the address: it isn't known who one is until the server has said so)
     let at = home(p.page);
@@ -88,6 +89,7 @@ export const Menu = component<{ page: Page; me: AdminView['me']; owner: boolean;
                     <div class="ad-items">{list.map((s) => (s.pages.length > 1 ? section(s) : link(s)))}</div>
                     <div class="ad-foot">
                         {admin() && <a class="ad-it" href="/foto/">{icon('camera')}<span>Fotojobb</span></a>}
+                        <button type="button" class="ad-it" onClick={() => { ui.drawer = false; ui.other = true; }}>{icon('phone')}<span>Lägg till en annan enhet</span></button>
                         <a class="ad-it" href="/">{icon('out')}<span>Till Älmhult</span></a>
                         <div class="ad-theme" role="group" aria-label="Utseende">{THEMES.map(([t, label, i]) => (
                             <button key={t} type="button" aria-pressed={String(theme.pick === t)} onClick={() => pickTheme(t)}>{icon(i, 15)}{label}</button>
@@ -96,6 +98,7 @@ export const Menu = component<{ page: Page; me: AdminView['me']; owner: boolean;
                         <div class="ad-me"><span aria-hidden="true">{[...p.me.name][0]?.toUpperCase()}</span><div><b>{p.me.name}</b><small>{p.me.role}{p.owner ? ', ägare' : ''}</small></div></div>
                     </div>
                 </nav>
+                {ui.other && <OtherDevice shut={() => { ui.other = false; }} />}
                 {ui.drawer && <div class="ad-veil" onClick={shut}><button type="button" class="ad-shut" aria-label="Stäng menyn">{icon('shut', 22)}</button></div>}
                 <nav class="ad-bar" aria-label="Snabbmeny">
                     {list.filter((s) => IN_BAR.includes(s.id)).map((s) => {

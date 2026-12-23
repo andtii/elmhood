@@ -19,8 +19,10 @@ export function toWorld(lat: number, lon: number): { x: number; z: number } {
 
 export type Place = { x: number; y: number; z: number; yaw: number };
 
-/** Longest we move a plane on from its last report (after that it is left where it was). */
-export const MAX_GUESS_S = 60;
+/** Longest we move a plane on from its last report (after that it is left where it was; the server lets a list this old go). */
+export const MAX_GUESS_S = 300;
+/** One that climbs or descends is taken no higher and no lower than this (m) by our guess alone: it levels out, or lands somewhere. */
+const HIGHEST = 13000, LOWEST = 600;
 
 /** Where a plane is at server time `t` (ms): its last report moved on along its track. */
 export function placeAt(p: Plane, t: number, out: Place): Place {
@@ -29,7 +31,7 @@ export function placeAt(p: Plane, t: number, out: Place): Place {
     const az = p.trk * RAD - CONVERGENCE;          // track on the grid, clockwise from grid north
     out.x = w.x + Math.sin(az) * p.gs * dt;
     out.z = w.z - Math.cos(az) * p.gs * dt;
-    out.y = p.alt + p.vs * dt;
+    out.y = Math.max(Math.min(p.alt, LOWEST), Math.min(Math.max(p.alt, HIGHEST), p.alt + p.vs * dt));
     out.yaw = -az;                                  // a model with its nose along -z
     return out;
 }

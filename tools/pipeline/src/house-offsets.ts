@@ -15,8 +15,9 @@ export const STREETS: XZ = [-0.33, -0.64];
 export const TOUCH = 0.6;
 /** A fit is good when so much of the outline lies under roof, less half the share of roof just outside it. */
 export const GOOD = 0.6;
-/** Its own fit farther than this from its neighbours' median is an odd one (m): it takes theirs. */
-export const ODD = 2;
+/** Its own fit farther than this from its neighbours' median is an odd one (m): it takes theirs, unless its own is so good that no tree
+ *  beside it can have made it: in a street drawn wrong one house may be drawn right. */
+export const ODD = 2, SURE = 0.75;
 /** Neighbours: within this (m), and so many of them. */
 export const NEAR = 60, FAR = 150, FEW = 4;
 /** Less than this is left alone, and none goes farther than MOST (m). */
@@ -68,7 +69,39 @@ export function touching(list: readonly Pick<Fit, 'ring' | 'is'>[]): number[][] 
   return [...out.values()];
 }
 
-const CELL = 0.5, REACH = 4;
+/** Farther apart than this the laser and Lantmäteriet don't speak of the same house (m). */
+const SAME = 2;
+/**
+ * The laser's answer and Lantmäteriet's lie some decimetres apart, the same way for all houses of a street: neither knows better,
+ * so a house goes by the middle of the two. One of the two lacks a house: the other's answer, with half of what the two
+ * differ by at its neighbours, so that a street stays a street.
+ */
+export function middled(list: readonly (Fit & { theirs?: XZ | null })[]): Fit[] {
+  const at = list.map((h) => middle(h.ring)), isGood = (h: Fit) => h.is !== 'lm' && h.s !== null && h.fit >= GOOD;
+  const apartBy = list.map((h): XZ | null => {
+    if (!h.theirs || !isGood(h)) return null;
+    const d: XZ = [h.theirs[0] + STREETS[0] - h.s![0], h.theirs[1] + STREETS[1] - h.s![1]];
+    return size(d) > SAME ? null : d;
+  });
+  const both = apartBy.flatMap((d, i) => (d ? [i] : []));
+  const around = (i: number): XZ => {
+    for (const r of [NEAR, FAR]) {
+      const l = both.filter((j) => j !== i && Math.hypot(at[j]![0] - at[i]![0], at[j]![1] - at[i]![1]) < r);
+      if (l.length >= FEW) return median(l.map((j) => apartBy[j]!));
+    }
+    return [0, 0];
+  };
+  return list.map(({ theirs, ...h }, i) => {
+    if (h.is === 'lm') return h;
+    const own = apartBy[i];
+    if (own) return { ...h, s: [h.s![0] + own[0] / 2, h.s![1] + own[1] / 2] };
+    if (isGood(h)) { const d = around(i); return { ...h, s: [h.s![0] + d[0] / 2, h.s![1] + d[1] / 2] }; }
+    if (theirs) { const d = around(i); return { ...h, s: [theirs[0] + STREETS[0] - d[0] / 2, theirs[1] + STREETS[1] - d[1] / 2], fit: GOOD }; }
+    return h;
+  });
+}
+
+const CELL = 0.5, REACH = 5.5;
 /**
  * How far a roof lies from its outline, and how well it fits there. Not `shiftOf` (lm-roofs.ts), which asks where most of the
  * points are inside: that says nothing of a strip of the outline with no roof over it, which is what tells an outline that
@@ -78,7 +111,7 @@ export function roofAt(ring: readonly XZ[], hits: readonly Hit[]): { s: XZ; fit:
   const [x0, z0, x1, z1] = boxOf(ring), key = (x: number, z: number) => Math.floor(x / CELL) * 1e6 + Math.floor(z / CELL);
   const top = new Map<number, number>(), low = new Set<number>(), ground: number[] = [];
   for (const h of hits) {
-    if (h.x < x0 - 6 || h.x > x1 + 6 || h.z < z0 - 6 || h.z > z1 + 6) continue;
+    if (h.x < x0 - 8 || h.x > x1 + 8 || h.z < z0 - 8 || h.z > z1 + 8) continue;
     const k = key(h.x, h.z);
     if (h.ground) { low.add(k); ground.push(h.y); }
     top.set(k, Math.max(top.get(k) ?? -Infinity, h.y));
@@ -140,7 +173,7 @@ export function offsets(list: readonly Fit[], ways: readonly Way[]): { moves: Of
     // the group's largest house speaks for it: the best measured, and what the others hang on
     const own = g.filter((i) => good.includes(i)).sort((a, b) => list[b]!.area - list[a]!.area)[0];
     const theirs = around(g[0]!), mine = own === undefined ? null : list[own]!.s!;
-    const odd = mine && theirs && Math.hypot(mine[0] - theirs[0], mine[1] - theirs[1]) > ODD;
+    const far = mine && theirs && Math.hypot(mine[0] - theirs[0], mine[1] - theirs[1]), odd = far !== null && far > ODD && list[own!]!.fit < SURE;
     const s = mine && !odd ? mine : theirs;
     if (!s) { listed.push(`${list[g[0]!]!.id}: ${mine ? 'an odd fit' : 'no fit'} and too few neighbours, stays`); continue; }
     if (odd) listed.push(`${list[own!]!.id}: its own fit ${mine![0]},${mine![1]} is far from its neighbours' ${theirs![0]},${theirs![1]}: theirs`);

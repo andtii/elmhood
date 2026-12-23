@@ -4,7 +4,7 @@
 
 import { wrapAngle } from '@elmhood/protocol';
 
-export type Along = 'dog' | 'pram' | 'child' | null;
+export type Along = 'dog' | 'pram' | 'child' | 'post' | null;
 export type Near = {
     /** the walk's id: stays while they are under way */
     key: string;

@@ -4,6 +4,7 @@
 import { component } from 'sigx';
 import { CODE_DIGITS, NAME_MAX, PRIVACY_PATH } from '@elmhood/protocol';
 import { account, askCode, giveCode, googleSignIn, passkeySignIn, passkeysHere, pickName } from './store.ts';
+import { ON_OTHER } from './passkey.ts';
 import './account.css';
 
 /** don't walk while typing */
@@ -114,6 +115,7 @@ export const SignIn = component<{ confirm?: boolean; name?: string }>((ctx) => {
                 {can.email && hasMail && <button class="sign-go" type="submit" disabled={ui.busy}>{confirm() ? 'Skicka en kod till min e-post' : 'Skicka en kod'}</button>}
                 {passkeysHere() && hasKey && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => run(passkeySignIn)}>{confirm() ? 'Bekräfta med passkey' : 'Logga in med sparad passkey'}</button>}
                 {passkeysHere() && hasKey && <small>{confirm() ? 'Finns din passkey på en annan enhet? Välj det, så får du en QR-kod att läsa av med den.' : 'Ingen passkey än? Använd e-post först, sedan kan du skapa en.'}</small>}
+                {only && <small>{ON_OTHER}</small>}
                 {can.google && !only && <button class="sign-other" type="button" disabled={ui.busy} onClick={() => { if (old()) void run(() => googleSignIn(ui.age, ctx.props.name)); }}>Fortsätt med Google</button>}
                 {!confirm() && <small><a href={PRIVACY_PATH} target="_blank" rel="noopener">Så hanterar vi dina uppgifter</a></small>}
             </form>

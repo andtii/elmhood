@@ -9,9 +9,6 @@ const T = (felt: string, wall: string, top: string, post: string, flag: string, 
 };
 
 const THEMES: Record<string, Theme> = {
-    moose: T('#3d8c3f', '#5b4128', '#8a6a48', '#5b4128', '#e8463a', '#4a3520', '#e8b35a'),
-    hide: T('#2f8f5e', '#2e6b3a', '#4f9a5c', '#e0e0d8', '#f2c14e', '#245a30', '#f2c14e'),
-    windmill: T('#5aa04a', '#b54b3a', '#e8dcc8', '#b54b3a', '#ffffff', '#9a3b2c', '#e8dcc8'),
     loop: T('#7a3fb0', '#2c2c34', '#e94f9a', '#e94f9a', '#e94f9a', '#3a2a55', '#e94f9a'),
     ice: T('#7fb4d6', '#ffffff', '#e8f4fb', '#ffffff', '#2f7fd6', '#4f8ab8', '#ffffff', true),
     rabbits: T('#58a043', '#6b4f35', '#9b7a55', '#6b4f35', '#ffffff', '#4f7a30', '#f6e6c8'),

@@ -12,6 +12,7 @@
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { insideMaterial as material, PLAIN, MOQUETTE, LAMP, BUTTON, SCREEN } from '../vehicles/insideMaterial.ts';
 import { sittersGeometry, SITS, type Sitter } from '../vehicles/sitters.ts';
+import { DROPS } from '../vehicles/wear.ts';
 import { SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../vehicles/coat.ts';
 import { seatPlan, WELL, CUSHION, SEAT_H, SEAT_W, type BusSpec, type SeatPlan } from './seats.ts';
 
@@ -234,18 +235,20 @@ const MIDDLE = 0.2;
 
 const glassMaterial = new MeshStandardMaterial({ color: '#1a2a30', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false, side: FrontSide });
 glassMaterial.defines = { NO_WEATHER: '' };
-// the sky in it, as in the cars' panes (vehicles/coat.ts): more the flatter one looks at it, and there less is seen through it
+// the sky in it and the rain on it, as in the cars' panes (vehicles/coat.ts, wear.ts): more the flatter one looks at it, and there less is seen through it
 glassMaterial.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, skyUniforms());
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;');
     s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${SKY_UNIFORMS}\n${SKY_TO}`)
-        .replace('#include <emissivemap_fragment>', `${SKY_IN_IT}
+        .replace('#include <common>', `#include <common>\nvarying vec3 vSpot;\n${SKY_UNIFORMS}\n${SKY_TO}`)
+        .replace('#include <emissivemap_fragment>', `${DROPS('vSpot')}
+${SKY_IN_IT}
 vec3 gv = normalize( vViewPosition );
 float gf = 0.1 + 0.9 * pow( 1.0 - saturate( dot( normal, gv ) ), 4.0 );
 totalEmissiveRadiance += skyIn( gv ) * uGlassLight * ( 0.35 + 0.65 * gf );
-diffuseColor.a = mix( diffuseColor.a, 0.88, gf );`);
+diffuseColor.a = mix( diffuseColor.a, 0.88, max( gf, 0.4 * bead ) );`);
 };
-glassMaterial.customProgramCacheKey = () => 'bus-glass';
+glassMaterial.customProgramCacheKey = () => 'bus-glass-2';
 
 /** The windows from outside: a faint tint and the sky's shine (the fleet's own panes are left out on a hollow bus). */
 function buildGlass(s: BusSpec): BufferGeometry {

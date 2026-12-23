@@ -1,0 +1,11 @@
+{
+  "title": "Munnen följer rösten",
+  "text": "När någon pratar i micken rör sig munnen som det låter: vid för e och i, rund för o, öppen för a. De nickar till på det viktiga och ser på den de pratar med.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 150,
+    "z": -45,
+    "yaw": 0
+  },
+  "kind": "voice"
+}

@@ -174,6 +174,20 @@ function hedgePiece(g: Geo, a: XZ, c: XZ, ya: number, yc: number, ta: number, tc
     }
 }
 
+/** How high the point is that a wooden post is cut to, so that the rain runs off it (m). */
+const TIP = 0.035;
+/** A wooden post at `p`, its four sides `hw` out, from `y0` to `y1` and up to a point. */
+function woodPost(g: Geo, p: XZ, y0: number, y1: number, hw: number, c: Color) {
+    const piece = firstOf(p, TIMBERS);
+    obox(g, null, [p[0] - hw, p[1]], [p[0] + hw, p[1]], y0, y0, y1, y1, hw, c, { wood: piece, up: true }, undefined, [2, 3, 4, 5]);
+    const top: [number, number, number] = [p[0], y1 + TIP, p[1]], from = piece * TIMBER, tone = c.clone().multiplyScalar(1.06);
+    for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]] as const) {
+        const k = g.count, n = new Vector3((ax + bx) * TIP, 2 * hw, (az + bz) * TIP);
+        g.vert([p[0] + ax * hw, y1, p[1] + az * hw], n, WOOD_U, from, tone); g.vert([p[0] + bx * hw, y1, p[1] + bz * hw], n, WOOD_U + 2 * hw, from, tone); g.vert(top, n, WOOD_U + hw, from + hw, tone);
+        g.idx.push(k, k + 1, k + 2);
+    }
+}
+
 /** Adds hedges to `hedge` (hedgeMat), the rest to `rest` (plain colours), and their boxes to `col`. `step`: the hedges' pieces, metres. */
 export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], hedge: Geo, rest: Geo, col: { v: number[]; i: number[] }, step = 0.8) {
     let level: number | undefined;
@@ -208,13 +222,15 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             const metal = b.material === 'metal' || /chain|metal|mesh|railing|bars/.test(b.type ?? '');
             // painted white, falu red, or bare wood gone grey-brown
             const wood = b.colour ? paint(hex(b.colour)) : metal ? hsl(0.55, 0.05, 0.42) : r() < 0.35 ? hsl(0.1, 0.08, 0.86) : paint(r() < 0.5 ? picked(0.02, 0.5, 0.31) : picked(0.08, 0.16, 0.45));
-            if (b.gate) { const p = b.pts[0], y = H(p); obox(rest, null, [p[0] - 0.045, p[1]], [p[0] + 0.045, p[1]], y - 0.2, y - 0.2, y + h + 0.1, y + h + 0.1, 0.045, wood, metal ? NO_UV : { wood: firstOf(p, TIMBERS), up: true }, undefined, [0, 2, 3, 4, 5]); }
+            if (b.gate) { const p = b.pts[0], y = H(p); if (metal) obox(rest, null, [p[0] - 0.045, p[1]], [p[0] + 0.045, p[1]], y - 0.2, y - 0.2, y + h + 0.1, y + h + 0.1, 0.045, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); else woodPost(rest, p, y - 0.2, y + h + 0.1, 0.045, wood); }
             // (what it stands on: its own height is what is left over it)
             const foot = b.on ? b.on.wall + 0.03 : 0, net = b.type === 'net', iron = net || b.type === 'iron', stone = b.pillars && hex(b.pillars);
             if (b.on) { const c = hex(b.on.colour ?? '#a3a19a'); wall(b.pts, b.on.wall, 0.11, c, false, laidOf(undefined, c)); }
             if (stone) for (const p of posts(b.pts, 3)) {
                 const y = H(p);
-                obox(rest, null, [p[0] - 0.15, p[1]], [p[0] + 0.15, p[1]], y - 0.3, y - 0.3, y + h + 0.08, y + h + 0.08, 0.15, stone, NO_UV, stone.clone().multiplyScalar(1.1), [0, 2, 3, 4, 5]);
+                obox(rest, null, [p[0] - 0.15, p[1]], [p[0] + 0.15, p[1]], y - 0.3, y - 0.3, y + h + 0.03, y + h + 0.03, 0.15, stone, NO_UV, undefined, [2, 3, 4, 5]);
+                // (its lid, 2 cm out all round)
+                obox(rest, null, [p[0] - 0.17, p[1]], [p[0] + 0.17, p[1]], y + h + 0.03, y + h + 0.03, y + h + 0.08, y + h + 0.08, 0.17, stone.clone().multiplyScalar(1.1));
             }
             if (iron) {
                 if (!stone) for (const p of posts(b.pts, 2.5)) { const y = H(p); obox(rest, null, [p[0] - 0.02, p[1]], [p[0] + 0.02, p[1]], y + foot - 0.1, y + foot - 0.1, y + h, y + h, 0.02, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
@@ -223,7 +239,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
                 continue;
             }
             const ps = posts(b.pts, metal ? 2.5 : 2);
-            for (const p of ps) { const y = H(p) + foot; obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h - foot, y + h - foot, 0.05, wood, metal ? NO_UV : { wood: firstOf(p, TIMBERS), up: true }, undefined, [0, 2, 3, 4, 5]); }
+            for (const p of ps) { const y = H(p) + foot; if (metal) obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h - foot, y + h - foot, 0.05, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); else woodPost(rest, p, y - 0.2, y + h - foot, 0.05, wood); }
             const own = h - foot;
             const open = b.type === 'rails', rails = metal ? [0.15, 0.55, 0.97] : open ? [0.42, 0.88] : [0.3, 0.8], thick = open ? 0.06 : 0.04;
             for (const [a, c] of pieces(b.pts, 3)) {

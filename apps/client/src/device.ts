@@ -1,6 +1,8 @@
 // What kind of device this is, decided once at start: how one plays on it (TOUCH, PHONE: controls and layout), and how
 // much it can draw (LITE, LITEST: the picture). A choice of what is drawn, how much of it or how far off goes by LITE,
 // never by TOUCH: an Xbox has no touch screen and still can't take what a PC does.
+import { lightest } from './start/trace.ts';
+
 export type Device = {
     /** a touch-first device: show the on-screen controls */
     touch: boolean;
@@ -15,7 +17,8 @@ export type Device = {
     /** the picture's resolution, least and most device pixels a CSS pixel */
     dpr: [number, number];
 };
-/** What a page can see of its device; `asked`: ?lite=on, ?lite=most or ?lite=off, to try it in any browser. */
+/** What a page can see of its device; `asked`: ?lite=on, ?lite=most or ?lite=off, to try it in any browser, or 'most' after a page that
+ *  was thrown away (start/trace.ts). */
 export type Signs = { agent: string; coarse: boolean; touchPoints: number; shortSide: number; asked: string | null };
 
 export function deviceOf(s: Signs): Device {
@@ -34,7 +37,7 @@ const here = deviceOf({
     coarse: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
     // (a worker has no screen)
     shortSide: typeof screen === 'undefined' ? Infinity : Math.min(screen.width, screen.height),
-    asked: typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lite'),
+    asked: typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lite') ?? (lightest ? 'most' : null),
 });
 
 /** A touch-first device: show the on-screen controls. */

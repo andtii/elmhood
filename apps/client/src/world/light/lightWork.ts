@@ -5,9 +5,10 @@
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import { byCairn, woodEdge, type Cairn } from './woodEdge.ts';
-import { grassAt, homeOf, openShare, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
+import { grassAt, homeOf, openColour, openShare, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { GROUND, ROAD } from '../../../../../packages/town-kit/src/palette.ts';
 import { fairwaysNear, mownBeyond } from '../mown.ts';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { MidBlock } from '../mid/format.ts';
 import { cleared, padded, padLevel, type Site } from './sites.ts';
@@ -16,8 +17,11 @@ import { onPlace, type Place } from './farms.ts';
 import type { Packed, Trimesh } from '../packed.ts';
 import { BASIN_AT, WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
+import { vergeOf } from './roadLook.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { crossingGround, levelCrossings } from './crossings.ts';
+import { powerNear } from '../../power/lines.ts';
+import { inClearing } from '../nature/clearings.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 import { LIGHT, LAKE_N } from './size.ts';
 import { gridHeight, onSplit } from '../../../../../packages/protocol/src/gridHeight.ts';
@@ -30,8 +34,9 @@ export { LIGHT, LAKE_N };
 /** Height samples per side, LIGHT_STEP apart: the full tiles' own step, so a cell's edge has the same
  *  vertices as a tile's (seams, walking). */
 export const LIGHT_N = 51, LIGHT_STEP = 5;
-/** Colour samples per side, COLOUR_STEP apart (the far block's picture is 10 m a pixel). */
-export const COLOUR_N = 26, COLOUR_STEP = 10;
+/** Colour samples per side, COLOUR_STEP apart: the land's own, LAND_N of them, every other one (the far block's picture is 10 m a pixel), and between them so the roads' verges show. */
+export const COLOUR_N = 51, COLOUR_STEP = 5;
+const LAND_N = 26, LAND_STEP = 10;
 /** The far blocks' land picture: metres a pixel. */
 const PX = 10;
 
@@ -231,9 +236,14 @@ export function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): 
 /** What the classes of open ground are called where its fields are painted (town-kit's open-ground.ts). */
 const OPEN_CLASS: Partial<Record<number, OpenKind>> = { [CLASS.open]: 'base', [CLASS.grass]: 'grass', [CLASS.farmland]: 'farmland', [CLASS.forest]: 'forest' };
 
+const ROADS = new Set<number>([CLASS.street, CLASS.main, CLASS.casing]), VERGE = hex('#78804a');
+/** The grass along a road: the field's beside it, paler and drier. */
+const vergeAt = (x: number, z: number) => openColour('base', x, z, true).map((v, i) => (v + VERGE[i]!) / 2);
 function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes, mown: readonly [number, number][][]): number[] {
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
     const k = classAt(b, classes, x, z);
+    // (a road is drawn on the ground: under it and beside it is its verge)
+    if (ROADS.has(k)) return vergeAt(x, z);
     if (k === CLASS.water) {
         let n = 0;
         for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
@@ -263,7 +273,7 @@ export type Edges = { n?: Float32Array; s?: Float32Array; w?: Float32Array; e?: 
 export type EdgeColours = { n?: Uint8Array; s?: Uint8Array; w?: Uint8Array; e?: Uint8Array };
 
 /** Colour rows over which a cell's colours blend into a tile's at their shared edge (20 m). */
-export const BLEND = 2;
+export const BLEND = 4;
 
 /** `colour` (COLOUR_N², RGBA) blended into the tiles' at its sides: the edge texel is the tile's, the next
  *  ones go over to the cell's own by BLEND rows in. Pure. */
@@ -283,6 +293,20 @@ export function blendColours(colour: Uint8Array, edges: EdgeColours) {
             }
         }
     }
+}
+
+/** How much of a road's verge each colour of the cell at (x0, z0) is, 0..1: all of it as far out as its grass goes, nothing FADE m on. */
+const FADE = 3.5;
+function vergesOf(lines: readonly { pts: [number, number][]; w: number; grass: number }[], x0: number, z0: number): Float32Array {
+    const out = new Float32Array(COLOUR_N * COLOUR_N), at = (v: number, o: number) => (v - o) / COLOUR_STEP;
+    for (const { pts, w, grass } of lines) for (let s = 0, far = w / 2 + grass + FADE; s + 1 < pts.length; s++) {
+        const p = pts[s]!, q = pts[s + 1]!;
+        for (let j = Math.max(0, Math.ceil(at(Math.min(p[1], q[1]) - far, z0))); j <= Math.min(COLOUR_N - 1, at(Math.max(p[1], q[1]) + far, z0)); j++) for (let i = Math.max(0, Math.ceil(at(Math.min(p[0], q[0]) - far, x0))); i <= Math.min(COLOUR_N - 1, at(Math.max(p[0], q[0]) + far, x0)); i++) {
+            const k = Math.min(1, (far - segDist(x0 + i * COLOUR_STEP, z0 + j * COLOUR_STEP, p, q)) / FADE), o = j * COLOUR_N + i;
+            if (k > out[o]!) out[o] = k;
+        }
+    }
+    return out;
 }
 
 /** Rows over which a cell eases from a tile's edge into its own ground (m: STITCH × LIGHT_STEP). */
@@ -365,18 +389,26 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     stitchEdges(heights, edges);
     // the colour at every vertex (a texel each, so neighbouring cells meet in the same colours), soft:
     // the land round it within SOFT metres, weighted to the middle, so a border between two classes is a blend
-    const colour = new Uint8Array(COLOUR_N * COLOUR_N * 4), homes = houses.flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), box = { minX: c.x - SOFT, maxX: c.x + LIGHT + SOFT, minZ: c.z - SOFT, maxZ: c.z + LIGHT + SOFT }, mown = mownBeyond(box);
+    const colour = new Uint8Array(COLOUR_N * COLOUR_N * 4), land = new Float32Array(LAND_N * LAND_N * 3), homes = houses.flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), box = { minX: c.x - SOFT, maxX: c.x + LIGHT + SOFT, minZ: c.z - SOFT, maxZ: c.z + LIGHT + SOFT }, mown = mownBeyond(box);
     homes.push(...fairwaysNear(box));
-    for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
-        const x = c.x + i * COLOUR_STEP, z = c.z + j * COLOUR_STEP;
+    for (let j = 0; j < LAND_N; j++) for (let i = 0; i < LAND_N; i++) {
+        const x = c.x + i * LAND_STEP, z = c.z + j * LAND_STEP;
         let r = 0, g = 0, bl = 0, w = 0;
         const line = nearestRail(rails, x, z, BED_LAND + SOFT * Math.SQRT2) ? rails : NO_RAILS;
         for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) {
             const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2, homes, mown);
             r += rgb[0]! * wk; g += rgb[1]! * wk; bl += rgb[2]! * wk; w += wk;
         }
-        const o = (j * COLOUR_N + i) * 4;
-        colour[o] = Math.round(r / w); colour[o + 1] = Math.round(g / w); colour[o + 2] = Math.round(bl / w); colour[o + 3] = 255;
+        land.set([r / w, g / w, bl / w], (j * LAND_N + i) * 3);
+    }
+    const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z)), verge = vergesOf(near.lines, c.x, c.z);
+    // (a power line through a wood: kept down, it is as green as a verge, and no tree stands in it)
+    const power = powerNear({ minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, 4), opened = vergesOf(power.map((p) => ({ pts: p.pts, w: 2 * (p.r - FADE), grass: 0 })), c.x, c.z);
+    for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
+        const o = (j * COLOUR_N + i) * 4, under = opened[j * COLOUR_N + i]!, k = under > verge[j * COLOUR_N + i]! && classAt(b, classes, c.x + i * COLOUR_STEP, c.z + j * COLOUR_STEP) === CLASS.forest ? under : verge[j * COLOUR_N + i]!, a = (Math.floor(j / 2) * LAND_N + Math.floor(i / 2)) * 3, right = i % 2 ? 3 : 0, down = j % 2 ? LAND_N * 3 : 0;
+        const v = k ? vergeAt(c.x + i * COLOUR_STEP, c.z + j * COLOUR_STEP) : null;
+        for (let ch = 0; ch < 3; ch++) { const own = (land[a + ch]! + land[a + right + ch]! + land[a + down + ch]! + land[a + right + down + ch]!) / 4; colour[o + ch] = Math.round(v ? own + (v[ch]! - own) * k : own); }
+        colour[o + 3] = 255;
     }
     // the waterline: a strip of wet sand and stones by a lake's shore, in the ground's colour (no triangles)
     for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
@@ -388,11 +420,10 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     blendColours(colour, colours);
     // its roads (roads.ts): those that touch it, with a gap where one meets the line on a bank or in a cutting (it
     // goes under or over the line on a bridge there) or is a bridge itself; level crossings go over the bed
-    const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z));
     const trees: number[] = [], rings = new Map<FarHouse, [number, number][]>();
     const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && clearOf(x, z);
-    const clearOf = (x: number, z: number) => !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z)
-        && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5));
+    const clearOf = (x: number, z: number) => !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z, true)
+        && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5)) && !(power.length && inClearing([x, z], power));
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
         const px = keep(x + (hash01(x, z, 1) - 0.5) * TREE_GRID * 0.8, c.x), pz = keep(z + (hash01(x, z, 2) - 0.5) * TREE_GRID * 0.8, c.z);
@@ -524,14 +555,14 @@ export const BANK = 2;
  *  (`natural`), a gap of CROSS_GAP m either side, unless the line is on a bridge of its own there
  *  (protocol railBridges.ts): then the road goes on under it. */
 export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number) {
-    const parts: ({ r: FarRoad } & Laid)[] = [], lines: { pts: [number, number][]; w: number }[] = [];
+    const parts: ({ r: FarRoad } & Laid)[] = [], lines: { pts: [number, number][]; w: number; trees: number; grass: number }[] = [];
     const M = 15;
     for (const r of roads) {
         const pts = pointsOf(r);
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const [x, z] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
         if (maxX < x0 - M || minX > x0 + LIGHT + M || maxZ < z0 - M || minZ > z0 + LIGHT + M) continue;
-        lines.push({ pts, w: r.w });
+        lines.push({ pts, w: r.w, ...vergeOf(r) });
         // a bridge: where the ground drawn is as high as its road anyway, the road lies on it, as anywhere else;
         // otherwise it keeps its gap (a deck, or ramps over the line, are for later). Judged once, by the pipeline
         // (far-bridges.ts, with bridgeOf), so every cell lays its own part of it alike.

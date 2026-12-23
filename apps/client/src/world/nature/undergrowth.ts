@@ -45,10 +45,10 @@ function stalks(): BufferGeometry {
 }
 
 const PALE = new Color(0.36, 0.25, 0.13), GREY = new Color(0.12, 0.1, 0.085), MOSS = new Color(0.1, 0.15, 0.04);
-/** A young spruce: the grown one's model for the middle distance, down on the ground. Its boughs look more to the side: made so small and wide they
+/** A young spruce (species.ts), down on the ground. Its boughs look more to the side: made so small and wide they
  *  would all face up, and be nothing but snow in winter. */
 function young(): BufferGeometry {
-    const g = speciesModels().spruce.midCrown.clone(), p = g.getAttribute('position'), n = g.getAttribute('normal'), v = new Vector3();
+    const g = speciesModels().spruce.young!.clone(), p = g.getAttribute('position'), n = g.getAttribute('normal'), v = new Vector3();
     g.computeBoundingBox();
     const down = g.boundingBox!.min.y + 0.3;
     for (let i = 0; i < p.count; i++) {

@@ -17,7 +17,7 @@ const MAX_SHOTS = 10;
 type Running = { gain: GainNode; pan: StereoPannerNode; stop: () => void; level: number; offAt: number };
 type Mover = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; sources: AudioScheduledSourceNode[]; stamp: number };
 /** Something that moves and sounds all the while: a car, a bus, a train. */
-export type MoverKind = 'car' | 'bus' | 'train' | 'squeal' | 'v8' | 'whine' | 'putter' | 'wash';
+export type MoverKind = 'car' | 'bus' | 'train' | 'squeal' | 'v8' | 'whine' | 'putter' | 'mower' | 'wash';
 /** A puff of noise: at `t` s, `d` long, through a filter at `f` Hz. */
 export type Grain = { t: number; d: number; f: number; q: number; g: number; low?: boolean };
 type Noise = { pink: AudioBuffer; brown: AudioBuffer; slow: AudioBuffer; cricket: AudioBuffer; drops: AudioBuffer };
@@ -390,6 +390,8 @@ export class AmbienceEngine {
             else if (kind === 'v8') { noise(N.brown, 0.5); engine(21.5, 0.3); engine(43, 0.34); engine(64.7, 0.16); }
             else if (kind === 'wash') { noise(N.pink, 0.85); noise(N.brown, 0.17); }
             else if (kind === 'putter') { noise(N.brown, 0.35); engine(31, 0.3); engine(62.4, 0.24); }
+            // one cylinder at a good pace, and the blade under its hood
+            else if (kind === 'mower') { noise(N.brown, 0.4); noise(N.pink, 0.3); engine(47, 0.26); engine(94.6, 0.2); engine(141, 0.08); }
             else if (kind === 'whine') { noise(N.pink, 0.3); engine(180, 0.1); engine(271, 0.06); }
             else if (kind === 'train') { noise(N.brown, 0.8); noise(N.pink, 0.45); }
             else noise(N.pink, 2);

@@ -45,6 +45,11 @@ describe('undergrowth', () => {
         for (const g of [...of('young'), ...of('stump')]) expect(off(g.x, g.z)).toBeGreaterThan(2.2);
         for (const g of of('log')) for (const [x, z] of logAlong(g)) { expect(off(x, z)).toBeGreaterThan(0.95); expect(x > t.bounds.minX && x < t.bounds.maxX && z > t.bounds.minZ && z < t.bounds.maxZ).toBe(true); }
     });
+    it('has its young spruces in thickets, and most trees have none by them', () => {
+        const young = list.filter((g) => g.kind === 'young'), round = young.map((g) => young.filter((o) => o !== g && Math.hypot(o.x - g.x, o.z - g.z) < 6).length);
+        expect(round.filter((n) => n >= 2).length / young.length).toBeGreaterThan(0.6);
+        expect(trees.filter(([x, z]) => !young.some((g) => Math.hypot(g.x - x, g.z - z) < 6)).length / trees.length).toBeGreaterThan(0.4);
+    });
     it('has only its fallen trunks solid, low enough to step over', () => {
         const solid = logColliders(list, () => 10), logs = list.filter((g) => g.kind === 'log');
         expect(solid.length).toBe(logs.length * 5 * 5);

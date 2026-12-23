@@ -16,6 +16,7 @@ export type Model = {
     midCrown: BufferGeometry;
     low: BufferGeometry;         // trunk + crown in one, solid: no leaf cards
     height: number;              // reference height in metres
+    young?: BufferGeometry;      // one a metre or two high, as large as the grown one (undergrowth.ts makes it small)
 };
 
 // leaf atlas quarters: broad leaves, birch leaves, pine needles (their centres are opaque), a spruce's bough
@@ -60,6 +61,14 @@ export const FAR_LEAVES = 1, FAR_BOUGHS = 2;
 function limb(g: Geo, a: V3, b: V3, r0: number, r1: number, seg: number, c: Color, birch: boolean, from: number, cTop?: Color) {
     g.tube(a, b, r0, r1, seg, c, birch ? 0.5 : 0, birch ? 1 : 0.5, from / BARK_M, (from + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) / BARK_M, cTop);
 }
+/** A trunk from under the ground up to `b`, damp and dark at its foot. */
+function footed(g: Geo, b: V3, r0: number, r1: number, seg: number, c: Color, cTop?: Color) {
+    const a: V3 = [0, -0.3, 0], k = (DAMP_M + 0.3) / (b[1] + 0.3), at: V3 = [b[0] * k, DAMP_M, b[2] * k], r = r0 + (r1 - r0) * k, there = c.clone().lerp(cTop ?? c, k);
+    limb(g, a, at, r0, r, seg, c.clone().multiplyScalar(0.42), false, 0, there);
+    limb(g, at, b, r, r1, seg, there, false, DAMP_M + 0.3, cTop);
+}
+/** So high (m) it is darker. */
+const DAMP_M = 0.9;
 /** A birch is dark and rough at its foot, white from so high (m). */
 const FOOT = new Color(0.1, 0.09, 0.08), FOOT_M = 1.3;
 
@@ -76,7 +85,7 @@ function broadleaf(s: CrownSpec): Model {
         const k = FOOT_M / mid[1], up: V3 = [mid[0] * k, FOOT_M, mid[2] * k], at = s.trunkR * (1.15 - 0.3 * k);
         limb(trunk, [0, -0.3, 0], up, s.trunkR * 1.25, at, 7, FOOT, birch, 0, BARK);
         limb(trunk, up, mid, at, s.trunkR * 0.85, 7, BARK, birch, FOOT_M + 0.3);
-    } else limb(trunk, [0, -0.3, 0], mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK, birch, 0);
+    } else footed(trunk, mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK);
     limb(trunk, mid, lean, s.trunkR * 0.85, s.trunkR * 0.6, 7, BARK, birch, mid[1] + 0.3);
     for (let i = 0; i < s.branches; i++) {
         const a = (i / s.branches) * Math.PI * 2 + r() * 0.8;
@@ -165,7 +174,7 @@ function broadleaf(s: CrownSpec): Model {
 function spruce(seed: number): Model {
     const H = 17, r = rng(seed);
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
-    limb(trunk, [0, -0.3, 0], [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, false, 0);
+    footed(trunk, [0, H * 0.9, 0], 0.32, 0.06, 6, BARK);
     limb(midTrunk, [0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 3, BARK, false, 0);
     const base = H * 0.1, R0 = H * 0.21;
     const dark = hsl(0.35, 0.4, 0.09), light = hsl(0.3, 0.35, 0.2);
@@ -228,6 +237,11 @@ function spruce(seed: number): Model {
     inside(midCrown, 5, 0.5);
     skirts(midCrown, rng(seed + 9), 7, 10);
     leader(midCrown, 1);
+    // (a young one's boughs are more and smaller: its picture of a bough would else be as large as on a grown tree)
+    const young = new Geo();
+    inside(young, 5, 0.42);
+    skirts(young, rng(seed + 21), 10, 15);
+    leader(young, 1);
     low.tube([0, -0.3, 0], [0, H * 0.15, 0], 0.32, 0.25, 3, new Color(0.1, 0.07, 0.05));
     const lowR = rng(seed + 5);
     for (const [y0, y1, R] of [[base, H * 0.56, R0], [H * 0.32, H * 0.8, R0 * 0.78], [H * 0.6, H, R0 * 0.5]] as const) {
@@ -238,7 +252,7 @@ function spruce(seed: number): Model {
         }
         for (let i = 0; i < 6; i++) low.idx.push(ap, f + ((i + 1) % 6), f + i);
     }
-    return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H };
+    return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: H, young: young.geometry() };
 }
 
 function pine(seed: number): Model {
@@ -246,7 +260,7 @@ function pine(seed: number): Model {
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const top: V3 = [(r() - 0.5) * 0.8, H * 0.82, (r() - 0.5) * 0.8];
     // grey bark low, orange-brown "fox" bark higher up
-    limb(trunk, [0, -0.3, 0], [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), false, 0, new Color(1.5, 0.8, 0.45));
+    footed(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), new Color(1.5, 0.8, 0.45));
     limb(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], top, 0.2, 0.09, 6, new Color(1.5, 0.8, 0.45), false, H * 0.4 + 0.3, new Color(1.6, 0.85, 0.45));
     limb(midTrunk, [0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), false, 0, new Color(1.6, 0.85, 0.45));
     const clumps = 12, inner = (ny: number) => { const k = 0.24 + 0.36 * Math.max(0, ny); return new Color(k, k, k); };   // (shade, but where the sky is on it)
