@@ -9,13 +9,14 @@ const caught = (n: Now) => n.on('gust') >= 0 && n.on('gust:end') < 0 && n.since 
 export default look({
     colours: { felt: '#359970', wall: '#24536b', top: '#ffce58', flag: '#ff473e', sign: '#184661', accent: '#ff9236', sky: '#ffbb80' },
     rides: { gust: { as: 'none' }, gutter: { as: 'track', colour: '#f4973d', colour2: '#ffe69a' } },
-    teeLift: [0.39, 0.82],
+    teeLift: [0.25, 0.85],
     slow: [{ on: 'gust', after: 0.38, for: 0.56, rate: 0.4 }],
     cuts: [
+        { on: 'gutter', for: 2.4, eye: [0.69, 3.42, 3.27], at: [1.46, 4.35, 0.12] },
         { on: 'door', for: 2.45, eye: [-1.41, 3.26, 2.48], at: [-0.71, 5.25, 0.21] },
-        { on: 'gust', for: 1.07, eye: [1.52, 1.37, 1.42] },
-        { on: 'gust', after: 1.07, for: 2.88, eye: [0.08, -2.24, 1.21], follow: true },
-        { on: 'gust', after: 3.95, for: 1.85, eye: [1.04, 4.31, 1.39], at: [0.83, 6, 0.42] },
+        { on: 'gust', for: 0.84, eye: [1.32, 1.22, 1.38], at: [1.46, 3.67, 1.04] },
+        { on: 'gust', after: 0.84, for: 3.11, eye: [0.08, -2.24, 1.21], follow: true },
+        { on: 'gust', after: 3.95, for: 1.85, eye: [1.05, 4.09, 1.37], at: [0.94, 6, 0.43] },
     ],
     build(k) {
         mill(k);
@@ -72,6 +73,10 @@ function mill(k: Kit) {
         b.stick(timber, [0.17, 0.49, 0.32], [0.17, 0.49, 0.81], 0.082);
     }, at(-0.85, 3.84, 0.8));
     const fade = k.fade(house);
+    // The little lookout faces the ball leaving the mill.
+    m.block(roof, at(-0.48, 4.41, 0.58), [0.29, 0.29, 0.155]);
+    m.block(timber, at(-0.48, 4.41, 0.727), [0.34, 0.052, 0.19]);
+    m.block('#392038', at(-0.48, 4.32, 0.58), [0.22, 0.22, 0.035]);
     const mouse = k.part((b) => {
         b.oval('#987766', [0, 0, 0], [0.11, 0.11, 0.105]);
         for (const s of [-1, 1]) {
@@ -79,10 +84,11 @@ function mill(k: Kit) {
             b.oval('#261934', [s * 0.043, 0.013, 0.09], [0.017, 0.023, 0.015]);
         }
         b.oval('#fc889a', [0, -0.025, 0.11], [0.029, 0.019, 0.021]);
-    }, at(-0.48, 3.17, 0.9));
+    }, at(-0.48, 4.29, 0.58));
     const mv = k.hole.movers![0]!;
     const shade = k.part((b) => b.oval('#824528', [0, 0, 0], [0.14, 0.001, 0.061]), at(0, 3.08, 0.207));
-    const blades = k.mover(0, (b, glow) => {
+    const lights: T.Vector3[] = [];
+    const blades = k.mover(0, (b) => {
         for (let i = 0; i < 4; i++) {
             const a = i * tau / 4;
             const beam = (x: number, y: number, w: number, h: number, c: string, z = 0) =>
@@ -94,7 +100,7 @@ function mill(k: Kit) {
             for (let j = 0; j < 5; j++) {
                 const r = 0.43 + j * 0.135;
                 beam(0, r, 0.245, 0.018, '#ba572b', 0.052);
-                glow.oval('#ffe375', [r * Math.sin(a) - 0.116 * Math.cos(a), -r * Math.cos(a) - 0.116 * Math.sin(a), 0.08], [0.022, 0.022, 0.022]);
+                lights.push(new T.Vector3(r * Math.sin(a) - 0.116 * Math.cos(a), -r * Math.cos(a) - 0.116 * Math.sin(a), 0.081));
             }
         }
         b.oval(roof, [0, 0, 0.04], [0.18, 0.18, 0.12], undefined, 1);
@@ -112,9 +118,14 @@ function mill(k: Kit) {
         shade.visible = !!there && !u;
     });
     const veil = k.fade(blades);
+    const tips = lights.map((v) => v.toArray()), tip = new T.Vector3();
+    const row = k.bulbs(tips, { how: 'run', colours: ['#ffcc39', '#fff2a1'], size: 0.079, period: 1.75 });
     k.each((n) => {
-        const b = n.ball, inside = b.x < 0 && b.z < 0.55 && b.y > 2.87 && b.y < 5.88;
+        const b = n.ball, inside = b.x < 0 && b.z < 0.55 && b.y > 2.87 && (b.y < 5.88 || (n.on('door') >= 0 && n.on('door') < 3.12));
         fade(inside ? 0.012 : 1);
+        blades.updateMatrix();
+        for (let i = 0; i < lights.length; i++) tip.copy(lights[i]!).applyMatrix4(blades.matrix).toArray(tips[i]!);
+        row.bright = inside ? 0 : 1;
         veil(inside && b.y > 3.13 ? 0.02 : 1);
         house.rotation.z = caught(n) && !n.calm ? -0.074 * Math.sin(Math.PI * clamp(n.on('gust') / 4.8)) : 0;
         mouse.scale.setScalar(Math.max(0.001, n.ease('door', 0.18)));
@@ -132,6 +143,11 @@ function wind(k: Kit) {
     m.add(new T.CylinderGeometry(0.39, 0.43, 0.3, 24), roof, vent);
     m.add(new T.CylinderGeometry(0.41, 0.41, 0.06, 24), gold, at(0.92, 3.68, 0.32));
     m.add(new T.CylinderGeometry(0.36, 0.36, 0.03, 24), timber, at(0.92, 3.68, 0.35));
+    // The two chevrons predict the gust at the lip, about 0.92 s after a putt.
+    const marks = [2.28, 2.51].map((y) => {
+        const x = (y - 0.55) * 0.492;
+        return k.bulbs(k.row([[x - 0.14, y - 0.04], [x, y + 0.05], [x + 0.045, y - 0.14]], 0.037, 0.012), { colours: ['#ffed86'], size: 0.07 });
+    });
     const signal = k.pool(1.09, 2.86, 0.185, '#61fff6');
     const grate = k.part((_b, light) => light.add(new T.CylinderGeometry(0.35, 0.35, 0.015, 24), '#75fff4', [0, 0, 0]), at(0.92, 3.68, 0.374));
     for (let i = -4; i <= 4; i++) m.block(roof, at(0.92 + i * 0.076, 3.68, 0.391), [0.031, 0.024, 2 * Math.sqrt(0.126 - (i * 0.076) ** 2)]);
@@ -164,8 +180,11 @@ function wind(k: Kit) {
     k.each((n) => {
         const on = clockOn(clock, n.t), t = into(clock, n.t), up = caught(n), b = n.ball;
         const strong = into({ period: gust.every! * 2 }, n.t) < gust.every!;
+        const hit = n.t + 0.92;
+        marks[0]!.bright = clockOn(clock, hit) ? 1 : 0.09;
+        marks[1]!.bright = clockOn(clock, hit) && into({ period: gust.every! * 2 }, hit) < gust.every! ? 1 : 0.09;
         grate.visible = on || up;
-        signal.material.opacity = up || on ? strong ? 1 : 0.46 : 0;
+        signal.material.opacity = up || on ? strong ? 0.58 : 0.26 : 0;
         jets.visible = !up || n.on('gust') < 1.38 || on;
         jets.scale.y = up || on ? strong ? 0.95 : 0.54 : 0.015 + clamp((t - 5.5) * 2) * (0.25 + 0.12 * Math.sin(t * 22));
         jets.rotation.y = n.calm ? 0 : n.t * 3;
@@ -236,13 +255,13 @@ function miller(k: Kit) {
 
 function flowers(k: Kit) {
     const { still: m, at } = k;
-    for (const [x, y, w, l] of [[-1.81, 3.8, 0.52, 1.3], [0.21, 3.76, 0.6, 1.05], [1.86, 4.2, 0.46, 1.08]] as const) {
+    for (const [x, y, w, l] of [[-1.81, 3.8, 0.52, 1.3], [0.21, 3.76, 0.6, 1.05], [2.05, 4.2, 0.264, 1.08]] as const) {
         m.oval('#578630', at(x, y, -0.025), [w, 0.096, l], undefined, 1);
     }
-    const beds = [-1.76, 0.21, 2.01].map((x, i) => {
+    const beds = [-1.76, 0.21, 2.04].map((x, i) => {
         const bed = k.part((b) => {
             for (let j = 0; j < 22; j++) {
-                const dx = (j % 3 - 1) * 0.172 + 0.028 * Math.cos(j), dz = 0.18 * (Math.floor(j / 3) - 3) + 0.05 * Math.sin(j);
+                const dx = (j % 3 - 1) * (i === 2 ? 0.122 : 0.172) + 0.028 * Math.cos(j), dz = 0.18 * (Math.floor(j / 3) - 3) + 0.05 * Math.sin(j);
                 const h = 0.18 + 0.134 * (0.5 + 0.5 * Math.cos(4 * j + i));
                 b.stick('#377f38', [dx, 0, dz], [dx, h, dz], 0.013);
                 b.oval('#80bc36', [dx + 0.041, h / 2, dz], [0.034, 0.115, 0.024], [0, 0, -0.53]);
