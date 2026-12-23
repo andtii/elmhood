@@ -46,6 +46,7 @@ Where shared things live:
 | What | Where |
 |---|---|
 | Messages, limits, rules and numbers that the server and the client both know | `packages/protocol/` |
+| Lifting a card and putting it down, with mouse, pen or finger (the Dev board) | `apps/client/src/cardDrag.ts` |
 | Whether a point is in a ring (a footprint, an area) | `packages/protocol/src/ring.ts` (`inRing(ring, x, z)`) |
 | A match over the network: seats, dropping out, joining under way, smooth movement | `packages/gamekit/` (`docs/design/game-engine.md`): a new game fills in its rules, nothing else |
 | The rules of the games played on it | `packages/sports/` |
