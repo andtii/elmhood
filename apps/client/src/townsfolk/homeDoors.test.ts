@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import { Group, InstancedMesh, Matrix4, Vector3 } from 'three';
-import { buildingFacade, homeDoors, houseLook, packDoors, unpackDoors, type HomeDoor } from '@elmhood/town-kit';
+import { DOOR_GLSL, buildingFacade, doorPaint, homeDoors, houseLook, packDoors, unpackDoors, type HomeDoor } from '@elmhood/town-kit';
 import { layPath, pathAt, treads } from '@elmhood/walk';
 import { doorWays, mapped } from '../../../../tools/scripts/doorWays.ts';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
@@ -60,6 +60,11 @@ describe("the homes' doors", () => {
         expect(doorOf(10, 20.35)).toBeNull();
         set.dispose();
         tileDoors.delete('t');
+    });
+    it("have the shut door's paint: the shader's line is written from the same numbers", () => {
+        const got = [0.01, 0.03, 0.045, 0.057, 0.07].map((seed) => doorPaint(seed));
+        expect(new Set(got).size).toBe(5);
+        for (const c of got) expect(DOOR_GLSL).toContain(`vec3(${c.join(', ')})`);
     });
     it('let people come from behind the wall, and are left behind evenly', () => {
         expect(inside(0)).toBeGreaterThan(0.75);

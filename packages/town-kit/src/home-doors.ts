@@ -7,7 +7,7 @@ import { frontDoor, type HouseSite } from './house-details.ts';
 import { isHouse } from './house-look.ts';
 import { buildingFacade, type BuildingOptions } from './massing.ts';
 import { MeshBuilder } from './mesh-builder.ts';
-import { DOOR_PALETTE, nearest, plainStyle } from './seen-facade.ts';
+import { DOOR_PALETTE, doorHand, doorPaint, nearest, plainStyle } from './seen-facade.ts';
 import { mainDoor, placeOpenings } from './seen-walls.ts';
 import type { GenBuilding } from './types.ts';
 
@@ -16,10 +16,6 @@ import type { GenBuilding } from './types.ts';
 export type HomeDoor = { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number; r: number; g: number; b: number; glass: boolean; right: boolean; out: number };
 
 const NOTHING = new MeshBuilder();
-/** The colours the shader paints a door that nobody has seen in, each up to so much of the draw (building-material.ts, the same numbers). */
-const PAINTS = [[0.25, 0.025, 0.06, 0.035], [0.5, 0.07, 0.035, 0.018], [0.7, 0.08, 0.11, 0.15], [0.85, 0.17, 0.025, 0.018], [1, 0.7, 0.68, 0.62]] as const;
-const fract = (v: number) => v - Math.floor(v);
-
 /** Those of `b`; none of one in a recess (its door is not in the wall). */
 export function homeDoors(b: GenBuilding, opts: BuildingOptions, site: HouseSite): HomeDoor[] {
   const f = buildingFacade(b, opts);
@@ -36,7 +32,7 @@ export function homeDoors(b: GenBuilding, opts: BuildingOptions, site: HouseSite
     return [{ ...at, w: seen.o.w, h: seen.o.h, r: c.r, g: c.g, b: c.b, right: right(qx - px, qz - pz), out: 0.1 }];
   }
   const seed = buildingSeed(b.rowShed ?? b.id), i = f.doorEdge!, [p, q] = [b.footprint[i]!, b.footprint[(i + 1) % b.footprint.length]!], said = nearest(DOOR_PALETTE, b.doorColour), c = said ? new Color(DOOR_PALETTE[said - 1]) : null;
-  const [, r, g, bl] = PAINTS.find(([to]) => fract(seed * 13.7) < to) ?? PAINTS[4], hand = fract(seed * 29.3) < 0.5 ? -1 : 1;
+  const [r, g, bl] = doorPaint(seed), hand = doorHand(seed);
   return [{ ...at, w: 1, h: Math.min(2.1, f.wallTop - 0.2 - (f.doorY ?? 0.3)), r: c?.r ?? r, g: c?.g ?? g, b: c?.b ?? bl, right: right((q[0] - p[0]) * hand, (q[1] - p[1]) * hand), out: 0.02 }];
 }
 

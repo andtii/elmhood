@@ -10,7 +10,8 @@ import file from '../../../../town/crossings.json';
 import { meeting, pauses, TALK } from './pauses.ts';
 import { byTracks, tracksOn } from './tracks.ts';
 import { peopleMaker, walksMaker, type Walk } from './plan.ts';
-import { wayAt } from './town.ts';
+import { folk, state, townMoment } from './state.ts';
+import { Town, wayAt } from './town.ts';
 
 const { roads, tiles, places, opts } = readTown(resolve(process.cwd(), '../..'), ''), net = prepNet(buildWalkNet(roads, tiles, places, opts));
 const router = new Router(net), who = peopleMaker(net, LOOKS), of = walksMaker(net, dayOf(Date.parse('2026-06-10T12:00:00Z')));
@@ -106,5 +107,24 @@ describe('two who meet', () => {
         }
         expect(n).toBeGreaterThan(30);
         expect(n).toBeLessThan(95);
+    });
+});
+
+describe('somebody about to set off', () => {
+    it('has their way ready, for their door, and is nobody anywhere until then', () => {
+        const town = new Town(net, net), was = { town: state.town, fixed: state.fixed }, r = Date.parse('2026-06-10T10:00:00Z');
+        state.fixed = null;
+        const off = townMoment(r) - r;
+        let ahead = 0;
+        for (let i = 0; i < 60; i++) {
+            const t = r + off + i * 500;
+            town.refresh(t, 140, -60, 2500);
+            for (let k = 0; k < 4000 && town.step(t); k++);
+            state.town = town;
+            const seen = new Set(folk(r + i * 500).map(([id]) => id));
+            for (const [id, k] of town.walkers) if (t < k.w.start) { ahead++; expect(seen.has(id), id).toBe(false); expect(k.w.start - t).toBeLessThanOrEqual(2000); }
+        }
+        Object.assign(state, was);
+        expect(ahead).toBeGreaterThan(0);
     });
 });

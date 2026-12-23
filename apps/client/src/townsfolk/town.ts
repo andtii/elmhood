@@ -172,13 +172,13 @@ export class Town {
         this.todo.sort((a, b) => b.near! - a.near!);
     }
 
-    /** What is on in town: people gather at vertex `v` from `start` to `end`. */
     /** How far to the right one keeps along `route`: hardly at all on a door's own way, down its steps and through its gate. */
     private lanes(route: number[], lane: number) {
         const out = outOf(this.net, route[0]!).length - 1, home = route.length - outOf(this.net, route[route.length - 1]!).length;
         return (k: number) => (k < out || k > home ? Math.max(-0.1, Math.min(0.1, lane)) : lane);
     }
 
+    /** What is on in town: people gather at vertex `v` from `start` to `end`. */
     gather(on: { key: string; v: number; door: number; start: number; end: number; spots?: readonly NonNullable<Walk['stand']>[] }[]) {
         for (const key of this.guests.keys()) if (!on.some((e) => e.key === key)) this.guests.delete(key);
         for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end, this.population, e.spots));
