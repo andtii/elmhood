@@ -436,7 +436,7 @@ function planned(t: GenTile, skip: (id: string) => boolean, site: Site, garages:
         const b = houses.find((o) => o.id === g.id)!;
         if (b.garden) continue;
         // (a way may have bent on its way out, into what was put beside it)
-        g.things = g.things.filter((x) => x.kind === 'car' || x.kind === 'tree' || !inWay([x.x, x.z], 0.2));
+        g.things = g.things.filter((x) => x.kind === 'car' || !inWay([x.x, x.z], 0.2));
         const up = steps.get(b.id), box = hasMail(b.id) && mailbox(g, site, sides, up ? (p, r) => inWay(p, r) || up(...p, 0.35) : inWay);
         if (box) g.things.push({ ...box, v: chance(b.id, 'mailcol') });
     }

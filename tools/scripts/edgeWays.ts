@@ -8,14 +8,15 @@ import { chance, homesIn, isVilla, nearBox, openShare, type GenTile } from '../.
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/garageDrives.ts';
-import { frontsOf, outAt, withHomes, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { comingIn, frontsOf, goesOn, outAt, treeAt, withHomes, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { cut, hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
 import { packPast, sampleGrid } from '../../packages/protocol/src/pastEdge.ts';
 import { onSunk } from '../../packages/protocol/src/sunk.ts';
 import { hasFront } from '../../apps/client/src/world/asLoaded.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
-import { standingIn } from '../../apps/client/src/world/standing.ts';
+import { scattered } from '../../apps/client/src/world/nature/clearings.ts';
+import { byHand, standingIn } from '../../apps/client/src/world/standing.ts';
 import { lookAgain } from './lookAgain.ts';
 import { piecesOf } from './cutTiles.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
@@ -202,7 +203,23 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         const edge = edgeSquares(t.bounds.minX, t.bounds.minZ, 250, wood, (x, z) => free(x, z, 1.5));
         if (edge.length) of(id).edge = packEdge(edge, t.bounds);
     }
+    // the trees the pipeline scattered over garden land that stand in a drive or a path
+    for (const [id, l] of tiles) { const gone = inTheWays(id, l, out[id]); if (gone.length) of(id).felled = gone.flatMap(([x, z]) => treeAt(l.t, x, z)); }
     return out;
 }
+
+/** A tree is asked of the ways of the houses so near it (m, each way): a way may be long. */
+const BY = 40;
+/** The scattered trees in the ways of a tile's gardens, by their middle. Only the ways are laid out: some 3 s for all the towns, where whole gardens take 9. */
+function inTheWays(id: string, l: Tile, e: Edges | undefined): XZ[] {
+    const trees = l.t.trees.filter((q) => scattered(q[3])).map(([x, z]): XZ => [x, z]);
+    if (!trees.length) return [];
+    const skip = (b: string) => l.hand.has(b), site = siteOf(l.t, [...(l.streets ? standingIn(l.streets) : []), ...byHand(id)]), on = goesOn(e);
+    const { out, guests } = layOut(l.t, skip, site, on, ({ obb }) => trees.some(([x, z]) => Math.abs(x - obb.cx) < BY && Math.abs(z - obb.cz) < BY), { parts: e?.seen }), all = [...out, ...guests];
+    const ways = [...all, ...garageDrives(garagesOf(l.streets), l.t, skip, site, all, on), ...comingIn(e)].flatMap((g) => g.strips);
+    return trees.filter(([x, z]) => ways.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + CLEAR));
+}
+/** So far from a drive's edge a trunk's middle stands (m). */
+const CLEAR = 0.2;
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) console.log(JSON.stringify(edgeWays(resolve(import.meta.dirname, '../..'))));

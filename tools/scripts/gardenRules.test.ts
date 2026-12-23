@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Garden } from '../../apps/client/src/world/gardens/plan.ts';
-import { gardenFaults, type Gardens } from './gardenRules.ts';
+import { gardenFaults, treeFaults, type Gardens, type Ways } from './gardenRules.ts';
 
 const box = (x0: number, z0: number, x1: number, z1: number): [number, number][] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 // a house 10 by 8 with its door to the south (+z), a path from it and a drive beside it
@@ -38,4 +38,11 @@ test('ways: a car longer than its drive, a drive up to a wall without a garage d
   assert.deepEqual(kinds(garden({ strips: [path, drive], doors: [{ x: 0, z: 4.3, r: 0.5 }, { x: 3, z: 4.3, r: 1.2 }] })), []);
   assert.deepEqual(kinds(garden({ strips: [] })), ['path-door']);
   assert.deepEqual(kinds(garden({ strips: [] }), { yard: () => true }), []);
+});
+test('trees: in a drive, a path, a roadway or a bay, the map\'s own told apart', () => {
+  const w: Ways = { drives: [{ a: [0, 0], b: [0, 10], w: 3, kind: 'drive', of: 'w1' }], paths: [{ pts: [[20, 0], [20, 10]], half: 1 }], roads: [{ pts: [[40, 0], [40, 10]], half: 3 }], bays: [{ w: 2.5, l: 5, no: [1], at: [[60, 5, 0], [70, 5, 0]] }] };
+  const say = (x: number, z: number, mapped = false) => treeFaults('+0_+0', [{ x, z, mapped }], w).map((f) => f.what);
+  assert.deepEqual([...say(1.4, 5), ...say(20.5, 5, true), ...say(42, 5), ...say(61, 7)], ['a made-up tree in the drive of w1', 'a mapped tree in a path', 'a made-up tree in a roadway', 'a made-up tree in a parking bay']);
+  // beside each, and in a bay nobody can stand in
+  assert.deepEqual([...say(1.6, 5), ...say(21.1, 5), ...say(44, 5), ...say(61.4, 5), ...say(70, 5)], []);
 });

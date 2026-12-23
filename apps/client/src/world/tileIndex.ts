@@ -7,7 +7,7 @@ import { withYardBays } from './worksLand.ts';
 import { asLoaded } from './asLoaded.ts';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
-import { frontsOf, withHomes, withPast, type Edges } from './gardens/overEdges.ts';
+import { frontsOf, withHomes, withPast, withoutFelled, type Edges } from './gardens/overEdges.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
@@ -116,7 +116,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(withPast(wet, edgeWays[id]), town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, whole: edgeWays[id]?.whole, again: edgeWays[id]?.again, land: edgeWays[id]?.land, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, withYardBays(gapsInBays(s, tile), tile));
-        return withBenches(withPathLamps(clearTrees(withEdge(withHomes(tile, edgeWays[id]), edgeWays[id]?.edge), clearingsOf(tx, ty))), [...benchesByTile.get(id) ?? [], ...playBenches(id)]);
+        return withBenches(withPathLamps(clearTrees(withEdge(withHomes(withoutFelled(tile, edgeWays[id]), edgeWays[id]), edgeWays[id]?.edge), clearingsOf(tx, ty))), [...benchesByTile.get(id) ?? [], ...playBenches(id)]);
     })();
 }
 

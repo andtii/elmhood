@@ -1,6 +1,6 @@
 // The gardens' ways that go on over a tile's edge (overEdges.ts, listed by tools/scripts/edgeWays.ts): each meets its other half there.
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inRing, stripLines, tileId } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
@@ -12,9 +12,15 @@ import { ribbon } from '../ground/roads.ts';
 import { siteOf } from '../site.ts';
 import { standingIn } from '../standing.ts';
 import { sampleGrid } from '../terrain.ts';
-import { garagesOf } from './garageDrives.ts';
-import { frontsOf, withPast } from './overEdges.ts';
+import { beforeGarage } from '../../parking/parked.ts';
+import { carsAt, garagesOf } from './garageDrives.ts';
+import { frontsOf, withPast, withoutFelled } from './overEdges.ts';
 import { planGardens, type Strip } from './plan.ts';
+import { DRIVE } from '../ground/carriageway.ts';
+import { scattered } from '../nature/clearings.ts';
+import { isPath } from '../nature/offPaths.ts';
+import { byHand, clearBays } from '../standing.ts';
+import { treeFaults } from '../../../../../tools/scripts/gardenRules.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
 const grids = new Map<string, GenTile['terrain'][0] | null>();
@@ -28,6 +34,30 @@ const plans = new Map(Object.keys(ways).map((id) => {
     const gardens = planGardens(t, (b) => hand.has(b), site, garagesOf(streets), ways[id]);
     return [id, { t, site, gardens, strips: gardens.flatMap((g) => g.strips) }];
 }));
+
+describe('trees and ways', () => {
+    it('in every tile: no tree stands in a drive, a path, a street or a bay, and few are left out for it', () => {
+        const bad: string[] = [];
+        let felled = 0, all = 0;
+        for (const id of readdirSync(`${ROOT}/town/tiles`)) {
+            if (!existsSync(`${ROOT}/town/tiles/${id}/tile.gen.json`)) continue;
+            const { t: bare, streets, hand } = loadedTile(ROOT, id, frontsOf(ways[id]))!, past = withPast(bare, ways[id]), t = withoutFelled(past, ways[id]);
+            all += past.trees.length; felled += past.trees.length - t.trees.length;
+            // each in the list is one of the tile's
+            if (past.trees.length - t.trees.length !== (ways[id]?.felled?.length ?? 0) / 2) bad.push(`${id}: ${ways[id]!.felled!.length / 2} listed, ${past.trees.length - t.trees.length} left out`);
+            const site = siteOf(t, [...(streets ? standingIn(streets) : []), ...byHand(id)]), gardens = planGardens(t, (b) => hand.has(b), site, garagesOf(streets), ways[id]);
+            // (a place before a garage that no drive reaches never has a car)
+            const cars = streets ? carsAt(t, streets, gardens, site) : [];
+            if (streets) clearBays(gardens, streets, cars);
+            const open = (t.roads as (GenTile['roads'][number] & { h?: number[] })[]).filter((r) => !r.h && !r.bridge && !r.tunnel), line = (r: GenTile['roads'][number]) => ({ pts: r.pts, half: r.width / 2 });
+            const trees = [...t.trees.map(([x, z, , hint]) => ({ x, z, mapped: !scattered(hint) })), ...gardens.flatMap((g) => g.things.filter((q) => q.kind === 'tree').map(({ x, z }) => ({ x, z, mapped: false })))];
+            bad.push(...treeFaults(id, trees, { drives: gardens.flatMap((g) => g.strips.map((s) => ({ ...s, of: g.id || (g.house?.id ?? '') }))), roads: open.filter((r) => DRIVE.has(r.kind)).map(line), paths: open.filter((r) => isPath(r, DRIVE)).map(line), bays: [...(streets?.bays ?? []).filter((r) => !beforeGarage(r)), ...cars] }).map((f) => `${id} ${f.x}, ${f.z}: ${f.what}`));
+        }
+        expect(bad).toEqual([]);
+        expect(felled).toBeGreaterThan(30);
+        expect(felled / all).toBeLessThan(0.002);
+    }, 120_000);
+});
 
 describe('ways over the tiles\' edges', () => {
     it('paving that lies before a house over the edge is there or not by that house', () => {

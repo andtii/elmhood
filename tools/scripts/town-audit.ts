@@ -28,7 +28,7 @@ import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
 import { OVER } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
-import { frontsOf, withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { frontsOf, withPast, withoutFelled } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { stepsUp } from '../../apps/client/src/world/handSteps.ts';
 import { RIGHT, isRight } from './auditRight.ts';
 import { Heights } from '../../apps/client/src/world/triangles.ts';
@@ -38,7 +38,10 @@ import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds, areaKey, townKeys, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
 import { edgeWays } from './edgeWays.ts';
-import { gardenFaults } from './gardenRules.ts';
+import { gardenFaults, treeFaults } from './gardenRules.ts';
+import { beforeGarage } from '../../apps/client/src/parking/parked.ts';
+import { scattered } from '../../apps/client/src/world/nature/clearings.ts';
+import { isPath } from '../../apps/client/src/world/nature/offPaths.ts';
 import { airFaults, beforeDoor, hangFaults, madeDoorFaults, met, piecesOf, wayFaults } from './madeRules.ts';
 import { openWorkshop, type HandMade, type Workshop } from '../pipeline/src/hand-made.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
@@ -67,7 +70,7 @@ function tileOf(id: string): Loaded | null {
     if (v !== undefined) return v;
     v = loadedTile(ROOT, id, frontsOf((over ??= edgeWays(ROOT))[id]));
     // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
-    if (v) v = { ...v, t: { ...withPast(v.t, over[id]), roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
+    if (v) v = { ...v, t: { ...withoutFelled(withPast(v.t, over[id]), over[id]), roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
     held.set(id, v);
     return v;
 }
@@ -92,7 +95,10 @@ function auditGardens(id: string): Fault[] {
     const { t } = tileOf(id)!, parks = t.areas.filter((a) => a.kind === 'parking'), seenOnes = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id)), work = made(id);
     const ways = (t.roads as Road[]).filter((e) => !e.h && !e.bridge && !e.tunnel).filter((e) => !DRIVE.has(e.kind)).map((e) => ({ pts: e.pts, half: e.width / 2 }));
     const near = new StreetSides(t, DRIVE);
-    return [...auditTile(id, work).filter((f) => /garden|^the /.test(f.what) && /of [wr]\d/.test(f.what)), ...gardenFaults(id, {
+    const open = (t.roads as Road[]).filter((e) => !e.h && !e.bridge && !e.tunnel), line = (e: Road) => ({ pts: e.pts, half: e.width / 2 });
+    const trees = [...t.trees.map(([x, z, , hint]) => ({ x, z, mapped: !scattered(hint) })), ...work.gardens.flatMap((g) => g.things.filter((q) => q.kind === 'tree').map(({ x, z }) => ({ x, z, mapped: false })))];
+    const inWays = treeFaults(id, trees, { drives: work.gardens.flatMap((g) => g.strips.map((s) => ({ ...s, of: g.id || (g.house?.id ?? '') }))), roads: open.filter((e) => DRIVE.has(e.kind)).map(line), paths: open.filter((e) => isPath(e, DRIVE)).map(line), bays: [...(tileOf(id)!.streets?.bays ?? []).filter((r) => !beforeGarage(r)), ...work.garageCars.map((c) => ({ w: 2.5, l: 5, at: [[c.x, c.z, c.yaw] as [number, number, number]] }))] });
+    return [...inWays, ...auditTile(id, work).filter((f) => /garden|^the /.test(f.what) && /of [wr]\d/.test(f.what)), ...gardenFaults(id, {
         gardens: work.gardens, houses: t.buildings, barriers: t.barriers ?? [], bounds: t.bounds, ground: (x, z) => sampleGrid(t.terrain[0]!, x, z),
         yard: (x, z) => t.areas.some((a) => YARD.test(a.kind) && inRing(a.ring, x, z)),
         parking: (x, z) => parks.some((a) => inRing(a.ring, x, z) && edgeDist(a.ring, x, z) > 0.2),

@@ -49,6 +49,7 @@ export const KINDS = {
     'in-parking': { what: 'a garden\'s fence or thing in a car park', worth: 5, full: 4 },
     'thing-pavement': { what: 'a garden\'s thing on a pavement or a cycle path', worth: 5, full: 1 },
     'thing-way': { what: 'a garden\'s thing in a drive or a path', worth: 5, full: 1 },
+    'tree-way': { what: 'a tree\'s trunk in a drive, a path, a parking bay or a roadway', worth: 6, full: 1 },
     'thing-house': { what: 'a thing in a building', worth: 5, full: 1 },
     'thing-slope': { what: 'a garden\'s thing in the air or in the ground on a slope', worth: 3, full: 1 },
     'drive-wall': { what: 'a drive that ends at a wall with no garage door in it', worth: 4, full: 3 },
