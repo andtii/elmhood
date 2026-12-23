@@ -69,7 +69,8 @@ How the houses look is in `looks.ts`, one line a house. Lengths along a street r
 - `w1409194885`, `w1409192414`'s garage: its front was seen, 5.6 m by eye, 4.7 m on the map, so its two doors are drawn a little nearer each other; how high they are is a guess.
 - `…598`'s garage and hut are on no map and aren't drawn.
 - `w1192364605` shares its gravel opening with `…606`; the lower hedge on its north side is left out. It was mostly hidden by its hedge: the size of its cross gable is a guess, its south side wasn't seen.
-- `w1409183099`: its rear wing, the bay window (drawn as a window in the wall) and the deck at its west gable aren't drawn.
+- `w1409183099`: its rear wing and the deck at its west gable aren't drawn. Its bay (3 m wide, some 0.7 m out, by eye) has straight sides here and no awning;
+  so has `w1192364598`'s (2.8 m wide, 0.6 m out). That each begins just under its sill, and its roof's colour, are guesses.
 - `w1409183101`'s north side and its garage, seen only in part; `…103`'s east and south sides and the canopy at its far end.
 - `w1409185521`: nothing measured its height. The outline is one deep block, so the roof covers what in life is a house with a lower hipped front part;
   the veranda is drawn as windows and a door in the wall. Of `…519`'s wide opening only the top was seen: taken for a garage door.
