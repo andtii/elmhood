@@ -235,9 +235,9 @@ function rabbit(k: Kit, i: number) {
 }
 
 function mole(k: Kit) {
-    k.still.block(cocoa, k.at(-1.85, 2.12, 0.172), [0.038, 0.45, 0.038]);
-    k.still.block(cocoa, k.at(-1.71, 2.12, 0.293), [0.37, 0.037, 0.038], [0, 0, 0.59]);
-    k.sign(-1.57, 2.12, 0.38, 0.47, 0.226, 'Förlåt!', { bg: '#813816', fg: cream });
+    k.still.block(cocoa, k.at(-1.85, 2.12, 0.214), [0.038, 0.536, 0.038]);
+    k.still.block(cocoa, k.at(-1.71, 2.12, 0.444), [0.37, 0.037, 0.038], [0, 0, 0.59]);
+    k.sign(-1.57, 2.12, 0.53, 0.47, 0.226, 'Förlåt!', { bg: '#813816', fg: cream });
     const digger = k.part(m => {
         m.oval('#493542', [0, -0.11, 0], [0.162, 0.216, 0.135]);
         m.oval('#614655', [0, 0.02, 0], [0.18, 0.157, 0.164], undefined, 1);
@@ -275,15 +275,20 @@ function mole(k: Kit) {
 }
 
 function harvest(k: Kit) {
+    const bank = k.row(k.hole.decks![0]!.ring, 0.045, 0).filter(p => p[2] < -7);
     const crowd = k.part(m => {
         for (let i = 0; i < 7; i++) {
-            const x = -1.7 + 0.483 * i, z = -7.52 + x * x * 0.108;
+            const target = -1.7 + 0.483 * i;
+            const [x, , edge] = bank.reduce((a, b) => Math.abs(b[0] - target) < Math.abs(a[0] - target) ? b : a);
+            const z = edge - 0.034;
             const fur = [cream, '#cb6837', '#b69f92'][i % 3]!;
             m.oval(fur, [x, -0.153, z], [0.128, 0.19, 0.116]);
-            m.oval(fur, [x, 0, z], [0.147, 0.162, 0.135]);
+            m.oval(fur, [x, 0, z], [0.147, 0.162, 0.135], undefined, 1);
             for (const s of sides) {
                 m.oval(fur, [x + 0.088 * s, 0.198, z], [0.05, 0.145, 0.047], [0, 0, -s * 0.29]);
                 m.oval(nose, [x + 0.088 * s, 0.198, z + 0.026], [0.03, 0.112, 0.031], [0, 0, -s * 0.29]);
+                m.oval(cream, [x + 0.039 * s, -0.046, z + 0.127], [0.043, 0.031, 0.026]);
+                m.oval('#ffffff', [x + 0.065 * s, 0.04, z + 0.127], [0.009, 0.011, 0.007]);
                 m.oval(cocoa, [x + 0.062 * s, 0.028, z + 0.113], [0.021, 0.033, 0.018]);
             }
             m.oval(nose, [x, -0.024, z + 0.132], [0.034, 0.024, 0.021]);
@@ -330,7 +335,7 @@ function harvest(k: Kit) {
         const gap = Math.hypot(n.ball.x - 0.975, n.ball.y - 5.76);
         daisies.rotation.x = n.calm ? 0 : -0.32 + (0.12 + 0.44 * (1 - ease(gap, 0, 1))) * Math.sin(n.t * 9);
         crowd.visible = t >= 0 && t < 1.94;
-        crowd.position.y = -0.36 + pulse(t, 1.94) * (0.557 + (n.calm ? 0 : 0.048 * Math.sin(t * 15)));
+        crowd.position.y = -0.36 + pulse(t, 1.94) * (0.615 + (n.calm ? 0 : 0.048 * Math.sin(t * 15)));
         const f = (t - 0.13) / 1.02;
         carrots.visible = f > 0 && f < 1 && !n.calm;
         carrots.position.set(0, 0.11 + 3.28 * f * (1 - f), -7.39);
