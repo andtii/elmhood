@@ -2,7 +2,7 @@
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
 // streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
-import { MeshBuilder, cellarGate, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type Fence, type Gate, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, cellarGate, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, ringArea, wallsOf, type Fence, type Gate, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut, type Beyond } from './ways.ts';
@@ -58,12 +58,6 @@ export function cut(ring: XZ[], tags: string[], l: Line): { ring: XZ[]; tags: st
     }
     return { ring: out, tags: t };
 }
-
-export const ringArea = (r: readonly XZ[]) => {
-    let a = 0;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
-    return Math.abs(a) / 2;
-};
 
 /** What says where a building stands. */
 type Outline = Pick<GenBuilding, 'id' | 'footprint' | 'obb'>;
@@ -227,7 +221,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         const bare = (p: XZ) => !near.inHouse(...p) && !near.onPaving(...p), on = (dx: number, dz: number): XZ => [from[0] + dx, from[1] + dz], straightOut = on(door.nx, door.nz);
         // (from the foot of steps along the wall it may go on along the wall, where a shed stands before them)
         const aside = foot && on((from[0] - door.x) / foot.far, (from[1] - door.z) / foot.far), step: Strip = { a: from, b: aside && !bare(straightOut) ? aside : straightOut, w: 1.2, kind: 'path', v: r('path') }, open = bare(step.b);
-        if (ring.length < 3 || ringArea(ring) < b.area + 60 || !inRing(ring, Math.min(maxX - 0.5, Math.max(minX + 0.5, c[0])), Math.min(maxZ - 0.5, Math.max(minZ + 0.5, c[1])))) {   // (its middle, or the tile's edge beside it)
+        if (ring.length < 3 || Math.abs(ringArea(ring)) < b.area + 60 || !inRing(ring, Math.min(maxX - 0.5, Math.max(minX + 0.5, c[0])), Math.min(maxZ - 0.5, Math.max(minZ + 0.5, c[1])))) {   // (its middle, or the tile's edge beside it)
             if (open) out.push({ id: b.id, plot: b.footprint, fences: [], strips: [step], things: [] });
             continue;
         }

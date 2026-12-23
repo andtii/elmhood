@@ -4,6 +4,7 @@
 // was mended, and cracks. All a guess, from the place alone. Pure, tested.
 import { hashString, inRing, type XZ } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
+import { ringArea } from '../../../../../packages/town-kit/src/facade.ts';
 import { rng } from '../nature/rand.ts';
 import type { Poly } from './cut.ts';
 import { crackPieces } from './mends.ts';
@@ -22,7 +23,7 @@ export type YardLook = {
     from: number; to: number; dug: Dug[]; cracks: XZ[][];
 };
 
-const areaOf = (r: readonly XZ[]) => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+const areaOf = (r: readonly XZ[]) => Math.abs(ringArea(r as XZ[]));
 
 /** The way a tile's yards are laid: along the longest wall of its largest house. */
 export function yardWay(houses: readonly { footprint: readonly XZ[] }[]): XZ {
