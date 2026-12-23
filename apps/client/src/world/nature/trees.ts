@@ -109,7 +109,7 @@ function low(name: string, build: (stand: PutStand) => (() => void) | null): Tre
 /** A wood's undergrowth (undergrowth.ts): `clear` says where nothing may stand. */
 export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand));
 /** The leaves that have fallen from `trees` (litter.ts). */
-export const litter = (t: GenTile, trees: readonly TreeInst[]) => low('litter', (stand) => buildLitter(t, trees, stand));
+export const litter = (t: GenTile, trees: readonly TreeInst[], tops?: ArrayLike<number>) => low('litter', (stand) => buildLitter(t, trees, stand, tops));
 /** The snow round the trunks of `trees`, while it lies deep (drifts.ts). */
 export const drifts = (t: GenTile, trees: readonly TreeInst[]) => low('drifts', (stand) => buildDrifts(t, trees, stand));
 /** `?meadow=off` leaves it out (to compare, and `pnpm perf --query meadow=off` to price it). */

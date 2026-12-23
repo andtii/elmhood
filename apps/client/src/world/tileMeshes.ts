@@ -27,7 +27,8 @@ import { openings } from './gardens/ways.ts';
 import { garageCars } from '../parking/parked.ts';
 import type { Edges } from './gardens/overEdges.ts';
 import { withYards, withoutYards } from './flatYard.ts';
-import { drawGardens, withGardens } from './gardens/gardens.ts';
+import { drawGardens } from './gardens/gardens.ts';
+import { withGardens } from './gardens/plan.ts';
 import { places } from '../places/store.ts';
 import { drawnFronts } from '../places/fronts.ts';
 import { buildProps } from './props/furniture.ts';
@@ -154,7 +155,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         },
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
-        part(() => litter(t, trees)),
+        part(() => litter(t, trees, work.litter)),
         part(() => drifts(t, trees)),
         () => { under = undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds); },
         part(() => undergrowth(t, under, (x, z) => isWood(t, x, z))),

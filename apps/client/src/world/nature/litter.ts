@@ -5,11 +5,12 @@ import { LITE } from '../../device.ts';
 import { environment } from '../../sky/environment.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { Geo } from './geo.ts';
-import { PATCH, litterOf, lying } from './litterPlan.ts';
+import { PATCH, litterOf, type Litter } from './litterPlan.ts';
 import type { TreeInst } from './placement.ts';
 import { rng } from './rand.ts';
 import { scatter } from './scatter.ts';
 import { WHITE } from './species.ts';
+import { TURNED } from './turn.ts';
 import type { PutStand } from './undergrowth.ts';
 
 /** Snow lying this deep (0..1) hides them. */
@@ -18,7 +19,9 @@ const SNOWED = 0.2;
 const REACH = LITE ? 22 : 32, GROWS = 8;
 /** Leaves in a patch. */
 const LEAVES = LITE ? 40 : 60;
-const FRESH = [[0.62, 0.4, 0.05], [0.6, 0.33, 0.04], [0.55, 0.2, 0.035], [0.4, 0.09, 0.03], [0.3, 0.16, 0.06], [0.45, 0.36, 0.07]] as const, OLD = [[0.24, 0.13, 0.06], [0.19, 0.1, 0.05], [0.3, 0.18, 0.085]] as const;
+/** The fresh ones go by their tree's colour: about 1, some gone darker or redder. */
+const FRESH = [[1, 1, 1], [1.05, 1.05, 1], [0.95, 0.75, 0.9], [0.6, 0.5, 0.8], [1.1, 1.15, 1.1]] as const, LIGHT = 0.31;
+const OLD = [[0.24, 0.13, 0.06], [0.19, 0.1, 0.05], [0.3, 0.18, 0.085]] as const;
 
 function patch(seed: number, colours: readonly (readonly [number, number, number])[]): BufferGeometry {
     const g = new Geo(), r = rng(seed);
@@ -33,10 +36,10 @@ function patch(seed: number, colours: readonly (readonly [number, number, number
 }
 let made: Record<'fresh' | 'old', BufferGeometry> | undefined;
 
-/** Puts the leaves under a tile's trees in place by `stand` (trees.ts); what it gives takes them away. Null when none lie. */
-export function buildLitter(t: GenTile, trees: readonly TreeInst[], stand: PutStand): (() => void) | null {
-    const { x: leaves, y: autumn, w: dull } = seasonLook.value, list = litterOf(trees, lying(leaves, autumn, dull)), n = list.length;
+/** Puts the leaves under a tile's trees in place by `stand` (trees.ts); what it gives takes them away. Null when none lie. `tops`: the pavements they lie on (litterPlan.ts). */
+export function buildLitter(t: GenTile, trees: readonly TreeInst[], stand: PutStand, tops?: ArrayLike<number>): (() => void) | null {
+    const { x: leaves, y: autumn, w: dull } = seasonLook.value, list = litterOf(trees, { leaves, autumn, dull }, tops), n = list.length;
     if (!n) return null;
-    const models = made ??= { fresh: patch(91, FRESH), old: patch(92, OLD) }, put = stand(n, autumn > 0 && dull < 0.6 ? models.fresh : models.old);
-    return scatter(t, list, put, { reach: REACH, grows: GROWS, wide: PATCH, hidden: () => environment.snowCover > SNOWED });
+    const models = made ??= { fresh: patch(91, FRESH), old: patch(92, OLD) }, fresh = autumn > 0 && dull < 0.6, put = stand(n, fresh ? models.fresh : models.old, fresh);
+    return scatter(t, list, put, { reach: REACH, grows: GROWS, wide: PATCH, hidden: () => environment.snowCover > SNOWED, ...(fresh && { tint: (l, out, at) => { const [, r, g, b] = TURNED[(l as Litter).hue]!; out[at] = r * LIGHT; out[at + 1] = g * LIGHT; out[at + 2] = b * LIGHT; } }) });
 }
