@@ -4,6 +4,7 @@
 import { Vector3 } from 'three';
 import { type Aboard } from '@elmhood/protocol';
 import { load, save } from './storage.ts';
+import { readPos, writePos } from './share/pos.ts';
 import { pastBorder } from './world/border.ts';
 import { player, travel } from './hudState.ts';
 import type { FloorY } from './player/landJump.ts';
@@ -16,8 +17,8 @@ const SAVED = 'elmhood:pos';
 
 /** Last position from an earlier visit (saved by savePosition), or null. */
 function savedPosition(): { x: number; z: number; yaw: number } | null {
-    const v = load(SAVED)?.split(',').map(Number);
-    return v && v.length === 3 && v.every(Number.isFinite) ? { x: v[0], z: v[1], yaw: v[2] } : null;
+    const v = readPos(load(SAVED));
+    return v?.yaw === undefined ? null : { x: v.x, z: v.z, yaw: v.yaw };
 }
 
 const saved = savedPosition();
@@ -49,9 +50,7 @@ export const sendHold = { on: false, jump: false };
 /** Remember the current position, so a reload puts the player back where they were. */
 export function savePosition() {
     if (travel.target) return;
-    const h = savedInstead.at;
-    if (h) { save(SAVED, `${h.x.toFixed(1)},${h.z.toFixed(1)},${h.yaw.toFixed(2)}`); return; }
-    save(SAVED, `${me.position.x.toFixed(1)},${me.position.z.toFixed(1)},${me.yaw.toFixed(2)}`);
+    save(SAVED, writePos(savedInstead.at ?? { x: me.position.x, z: me.position.z, yaw: me.yaw }));
 }
 
 /** Forget the saved position and go back to the town centre. */
@@ -60,8 +59,8 @@ export function resetPosition() {
     teleport(HOME.x, HOME.z, HOME.yaw);
 }
 
-export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside', free?: boolean, y?: FloorY) {
-    travel.target = { x, z, yaw, land, fromX: me.position.x, fromZ: me.position.z, free, y };
+export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside', free?: boolean, y?: FloorY, pitch?: number) {
+    travel.target = { x, z, yaw, land, fromX: me.position.x, fromZ: me.position.z, free, y, pitch };
     me.position.x = x; // lets the tile streamer start loading the destination at once
     me.position.z = z;
     me.velocity.set(0, 0, 0);

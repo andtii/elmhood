@@ -9,6 +9,7 @@ import { loadPlaces, loadTownPlaces } from '../places/store.ts';
 import region from '../../../../town/region.json';
 import { SLED_HILLS, footOf } from '../sledding/sled.ts';
 import { TRACKS } from '../elljus/track.ts';
+import { readPos } from '../share/pos.ts';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
 import { watched } from '../version/watch.ts';
 import { marksNow } from '../map/marks.ts';
@@ -19,7 +20,7 @@ type Street = { s: string; x: number; z: number; yaw: number; len: number };
 type Place = { n: string; kind: string; x: number; z: number };
 type Index = { addresses: Address[]; streets: Street[]; places: Place[] };
 
-export type Hit = { label: string; kind: 'address' | 'street' | 'place'; detail: string; x: number; z: number; yaw: number; key: string;
+export type Hit = { label: string; kind: 'address' | 'street' | 'place'; detail: string; x: number; z: number; yaw: number; /** how far up a link looks (share/pos.ts) */ pitch?: number; key: string;
     /** what else finds it (what kind of place it is) */
     also?: string;
     /** the key of the region's town it is in ('' or none: Älmhult) */
@@ -183,9 +184,8 @@ export function linkAfter(href: string, h: Hit): string {
 /** Resolves ?at=<address|street|place> from the page URL. */
 export async function fromUrl(): Promise<Hit | null> {
     const params = new URLSearchParams(location.search);
-    const pos = params.get('pos')?.split(',').map(Number); // ?pos=x,z[,yaw] in world metres
-    if (pos && pos.length >= 2 && pos.every(Number.isFinite))
-        return { label: 'position', kind: 'place', detail: '', x: pos[0], z: pos[1], yaw: pos[2] ?? 0, key: '' };
+    const pos = readPos(params.get('pos'));
+    if (pos) return { label: 'position', kind: 'place', detail: '', ...pos, yaw: pos.yaw ?? 0, key: '' };
     const at = params.get('at');
     if (!at) return null;
     return search(await loadIndex(), at, 1)[0] ?? null;
