@@ -35,6 +35,12 @@ export const SKIRT = 6;
 export const CANOPY = 15, FORESTED = 110;
 /** Tree tops over a wood's edge: about so far apart (m), and at most so many along a cell's side. */
 const TOP_EVERY = 7, TOPS = 5;
+/** A wood's colour from afar, linear: what its trees come to together where they take over from the block (measured from the water tower). */
+const WOOD = [0.068, 0.105, 0.04] as const;
+/** A wood's side is lighter than its top by so much: one sees its leaves there, from above the dark between the crowns too (measured from a field in front of it). */
+const EDGE = 1.4;
+/** Cells no wider than this (m) have crowns over their canopy; those farther off are too small to be seen. */
+const CROWNED = 50;
 
 /** The sub-cell a point in the block's frame lies in. */
 const subAt = (b: MidBlock, x: number, z: number) => {
@@ -59,16 +65,26 @@ export function normalsOf(pos: Float32Array, index: Uint32Array): Float32Array {
     return n;
 }
 
+/** How much more a wood's sides and crowns are turned to the sky than their triangles. */
+const LEAFY = 0.5;
+
 class Out {
     pos: number[] = []; cell: number[] = []; index: number[] = []; uv: number[] = []; col: number[] = [];
+    /** the vertices from .. to that are leaves: lit, and snowed on, as boughs that stand every way, not as walls */
+    private readonly leaves: [number, number][] = [];
+    leafy(from: number) { this.leaves.push([from, this.pos.length / 3]); }
     v(x: number, y: number, z: number, c: number) { this.pos.push(x, y, z); this.cell.push(c); return this.pos.length / 3 - 1; }
     tri(a: number, b: number, c: number) { this.index.push(a, b, c); }
     quad(a: number, b: number, c: number, d: number) { this.index.push(a, b, c, a, c, d); }
     rgb(r: number, g: number, b: number, k = 3) { for (let i = 0; i < k; i++) this.col.push(r, g, b); }
     done(uv: boolean): MidMesh {
-        const pos = new Float32Array(this.pos), index = new Uint32Array(this.index);
+        const pos = new Float32Array(this.pos), index = new Uint32Array(this.index), normal = normalsOf(pos, index);
+        for (const [from, to] of this.leaves) for (let k = from * 3; k < to * 3; k += 3) {
+            const y = normal[k + 1]! + LEAFY, l = Math.hypot(normal[k]!, y, normal[k + 2]!) || 1;
+            normal[k] /= l; normal[k + 1] = y / l; normal[k + 2] /= l;
+        }
         return {
-            pos, cell: new Float32Array(this.cell), index, normal: normalsOf(pos, index), parts: sortInParts(pos, index),
+            pos, cell: new Float32Array(this.cell), index, normal, parts: sortInParts(pos, index),
             ...(uv ? { uv: new Float32Array(this.uv) } : { col: new Float32Array(this.col) }),
         };
     }
@@ -122,10 +138,23 @@ function tops(out: Out, t0: number, t1: number, sub: number, g: readonly number[
     const at = (t: number, k: number) => out.pos[t0 * 3 + k]! * (1 - t) + out.pos[t1 * 3 + k]! * t;
     const long = Math.hypot(at(1, 0) - at(0, 0), at(1, 2) - at(0, 2)), n = Math.min(TOPS, Math.round(long / TOP_EVERY));
     for (let i = 0; i < n; i++) {
-        const r = noise(seed * 91 + i, 5), q = noise(seed * 57, i + 9), mid = (i + 0.3 + 0.4 * r) / n, half = (0.55 + 0.3 * q) / n, a = Math.max(0, mid - half), b = Math.min(1, mid + half), shade = 0.62 + 0.4 * q;
+        const r = noise(seed * 91 + i, 5), q = noise(seed * 57, i + 9), mid = (i + 0.3 + 0.4 * r) / n, half = (0.55 + 0.3 * q) / n, a = Math.max(0, mid - half), b = Math.min(1, mid + half), shade = EDGE * (0.7 + 0.4 * q);
         const p = out.v(at(b, 0), at(b, 1), at(b, 2), sub), k = out.v(at(a, 0), at(a, 1), at(a, 2), sub), top = out.v(at(mid, 0), at(mid, 1) + 2 + 6 * r * q + 3 * r, at(mid, 2), sub);
         out.rgb(g[0]! * shade, g[1]! * shade, g[2]! * shade, 3);
         out.tri(p, k, top);
+    }
+}
+
+/** Crowns that stand up out of a cell's canopy, `n` of them, each three triangles: from above a wood is no meadow. Its corners: north-west, north-east, south-east, south-west. */
+function crowns(out: Out, nw: number, ne: number, se: number, sw: number, sub: number, g: readonly number[], seed: number, n: number) {
+    const at = (u: number, v: number, k: number) => (out.pos[nw * 3 + k]! * (1 - u) + out.pos[ne * 3 + k]! * u) * (1 - v) + (out.pos[sw * 3 + k]! * (1 - u) + out.pos[se * 3 + k]! * u) * v;
+    for (let i = 0; i < n; i++) {
+        const r = noise(seed * 73 + i, 3), q = noise(seed * 41, i + 7), u = (i % 2 + 0.25 + 0.5 * r) / 2, v = (Math.floor(i / 2) + 0.25 + 0.5 * q) / Math.max(1, Math.ceil(n / 2)), turn = r * 6, wide = 3.5 + 3 * q, shade = 0.7 + 0.7 * r;
+        const x = at(u, v, 0), y = at(u, v, 1), z = at(u, v, 2), top = out.v(x, y + 4 + 5 * q, z, sub);
+        const foot = [0, 1, 2].map((k) => { const a = turn - k * 2.0944; return out.v(x + Math.cos(a) * wide, y - 1.5, z + Math.sin(a) * wide, sub); });
+        out.rgb(g[0]! * shade * 1.2, g[1]! * shade * 1.2, g[2]! * shade * 1.2, 1);
+        out.rgb(g[0]! * shade * 0.7, g[1]! * shade * 0.7, g[2]! * shade * 0.7, 3);
+        for (let k = 0; k < 3; k++) out.tri(top, foot[k]!, foot[(k + 1) % 3]!);
     }
 }
 
@@ -147,11 +176,13 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
         const x0 = ci * s * step, z0 = cj * s * step, x1 = x0 + s * step, z1 = z0 + s * step, sub = subAt(b, x0 + 1, z0 + 1);
         if (!has(sub)) continue;
         const i0 = ci * s, j0 = cj * s, i1 = i0 + s, j1 = j0 + s;
-        const k = 0.85 + 0.3 * noise(ci + b.bx * 97, cj + b.by * 89), g: [number, number, number] = [0.13 * k, 0.21 * k, 0.11 * k];
+        const k = 0.85 + 0.3 * noise(ci + b.bx * 97, cj + b.by * 89), g: [number, number, number] = [WOOD[0] * k, WOOD[1] * k, WOOD[2] * k];
         const up = (i: number, j: number) => hAt(i, j) + CANOPY * (0.9 + 0.2 * noise(i + b.bx * 40, j + b.by * 40));
+        const first = out.pos.length / 3;
         const a = out.v(x0, up(i0, j0), z0, sub), bb = out.v(x1, up(i1, j0), z0, sub), c = out.v(x1, up(i1, j1), z1, sub), d = out.v(x0, up(i0, j1), z1, sub);
         out.rgb(...g, 4);
         out.quad(a, d, c, bb);
+        if (s * step <= CROWNED) crowns(out, a, bb, c, d, sub, g, noise(ci + b.bx * 131, cj + b.by * 57), s * step > 30 ? 4 : 2);
         // sides where the forest ends: down to the ground, a little darker
         const side = (p: [number, number, number], q: [number, number, number], open: boolean) => {
             if (!open) return;
@@ -159,7 +190,8 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
             const t1 = out.v(q[0], up(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, sub);
             const l1 = out.v(q[0], hAt(q[1] ? i1 : i0, q[2] ? j1 : j0), q[2] ? z1 : z0, sub);
             const l0 = out.v(p[0], hAt(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, sub);
-            out.rgb(g[0] * 0.8, g[1] * 0.8, g[2] * 0.8, 4);
+            out.rgb(g[0] * EDGE, g[1] * EDGE, g[2] * EDGE, 2);
+            out.rgb(g[0] * EDGE * 0.6, g[1] * EDGE * 0.6, g[2] * EDGE * 0.6, 2);   // (it is darker in under the trees)
             out.quad(t0, t1, l1, l0);
             tops(out, t0, t1, sub, g, noise(x0 + p[1] * 3, z0 + p[2] * 7));
         };
@@ -167,6 +199,7 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
         side([x1, 1, 1], [x0, 0, 1], !wood(ci, cj + 1));   // south
         side([x0, 0, 1], [x0, 0, 0], !wood(ci - 1, cj));   // west
         side([x1, 1, 0], [x1, 1, 1], !wood(ci + 1, cj));   // east
+        out.leafy(first);
     }
     // buildings: a box on the oriented rectangle, a flat, gabled or hipped roof
     const ox = b.bx * b.size, oz = -(b.by + 1) * b.size;
