@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { DEFAULT_LOOK } from '../kuller/look.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { FB } from '../kuller/figure.ts';
+import { underPivot } from '../kuller/limbs.ts';
 import { tooClose } from '../rideview/orbit.ts';
 import { kickAt } from './kick.ts';
 import { BOARD_KINDS, type BoardKind } from './kinds.ts';
@@ -35,6 +36,12 @@ describe('pushing a board on', () => {
             expect(shortest).toBeGreaterThan(0.25);
             expect(sum / 3000).toBeGreaterThan(cruise - ROLLS);
         }
+    });
+    it('goes on however little the stick is pushed', () => {
+        const grip = gripOf('skate', 'asphalt'), r = newRoll(0), cruise = cruiseOf('skate', false, grip, false);
+        let least = Infinity;
+        for (let n = 0; n < 3600; n++) { stepRoll('skate', r, { ahead: 0.06, fast: false, aim: 0, slope: 0, grip, draft: false, block: Infinity }, 1 / 60); if (n > 600) least = Math.min(least, r.v); }
+        expect(least).toBeGreaterThan(0.06 * cruise * 0.8);
     });
     it('sweeps the foot back along the ground and lifts it forward', () => {
         const k = { back: 0, lift: 0 };
@@ -72,7 +79,7 @@ describe('the rider', () => {
     it('never throws a leg from one place to another, however the poses take turns', () => {
         for (const kind of ['skate', 'long', 'kick'] as const) {
             expect(ridden(kind, false, (n) => (n % 2 ? 'sb' : 'sb-push')).jump, kind).toBeLessThan(0.06);
-            expect(ridden(kind, false, (n) => (n % 90 < 50 ? 'sb-push' : 'sb')).jump, kind).toBeLessThan(0.1);
+            expect(ridden(kind, false, (n) => (n % 90 < 50 ? 'sb-push' : 'sb')).jump, kind).toBeLessThan(0.12);
         }
     });
     it('pushes with a foot that reaches the ground, the knee over it and not out to the side', () => {
@@ -81,6 +88,28 @@ describe('the rider', () => {
             expect(r.lowest).toBeGreaterThan(-0.05);
             expect(r.lowest).toBeLessThan(0.06);
             expect(r.sideways).toBeLessThan(0.12);
+        }
+    });
+    it('has its shoes on the deck, not through it, in a hard landing and on the way there', () => {
+        for (const child of [false, true]) {
+            const a = makeKullerAvatar(DEFAULT_LOOK, undefined, 0.3, child), rig = new Rig([...PLACES.values()].find((p) => p.kind === 'skate')!.id, 'skate'), k = child ? 0.8 : 1;
+            rig.seat(a);
+            let most = 0, before = NaN;
+            for (let n = 0; n < 200; n++) {
+                a.update(1 / 60, 0, 'still', 0);
+                rig.update(1 / 60, 0, 0, 0, 0, { anim: n < 60 ? 'sb' : n < 100 ? 'sb-air' : 'sb', tip: 0, v: 5, balance: 0 });
+                a.group.updateMatrixWorld(true);
+                if (n > 115) for (const i of [FB.legR, FB.legL]) {
+                    const leg = a.bones[i]!, q = leg.getWorldQuaternion(new Quaternion());
+                    expect(leg.getWorldPosition(new Vector3()).y - underPivot(q, k)).toBeGreaterThan(DECK.skate - 0.012);
+                }
+                // (the head doesn't drop in one frame)
+                const head = a.bones[FB.body]!.localToWorld(new Vector3(0, 1.4 * k, 0)).y;
+                if (n > 60) most = Math.max(most, Math.abs(head - before));
+                before = head;
+            }
+            expect(most).toBeLessThan(0.1);   // (it was 0.4)
+            rig.dispose(); a.dispose();
         }
     });
     it('stands on the deck when it only rolls', () => {

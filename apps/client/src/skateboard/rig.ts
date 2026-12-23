@@ -2,7 +2,7 @@
 import { wrapAngle } from '@elmhood/protocol';
 import { Bone, Euler, Group, InstancedMesh, Matrix4, Mesh, Float32BufferAttribute, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { Contact } from './contact.ts';
-import { Limbs } from '../kuller/limbs.ts';
+import { Limbs, underPivot } from '../kuller/limbs.ts';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined } from '../world/painted.ts';
@@ -61,6 +61,7 @@ export class Rig {
     private yaw = NaN; private rate = 0; private lean = 0; private tip = 0;
     private readonly pivot = new Vector3();
     private impact = 0;
+    private landing = false;
     private airborne = false;
     private grab = 0;
     /** 0..1: how far into pushing (its foot off the deck), eased in and out; where the foot is then */
@@ -171,10 +172,14 @@ export class Rig {
         const inAir = moves.has(a), grab = isGrab(trick);
         const rail = onSteel(a), manual = a === 'sb-manual' || a === 'sb-nmanual';
         if (!inAir && p.v && !rail) this.rollWheels(p.v * dt);
-        this.impact = this.airborne && !inAir ? 1 : Math.max(0, this.impact - dt * 3.25);
+        // down again: the knees give over a few frames, and come up slowly
+        if (this.airborne && !inAir) this.landing = true;
+        if (inAir) this.landing = false;
+        this.impact = this.landing ? Math.min(1, this.impact + dt * 9) : Math.max(0, this.impact - dt * 3.25);
+        if (this.impact >= 1) this.landing = false;
         this.airborne = inAir;
         this.grab = smooth(this.grab, grab ? 1 : 0, Math.min(1, dt * 17));
-        this.air = inAir ? smooth(this.air, 1, k) : 0;
+        this.air = smooth(this.air, inAir ? 1 : 0, inAir ? k : Math.min(1, dt * 15));
         this.crouch = smooth(this.crouch, a === 'sb-crouch' ? 1 : rail || manual ? .5 : a === 'sb-power' ? .7 : .15, k);
         this.tip = fresh ? p.tip : smooth(this.tip, p.tip, Math.min(1, dt * 14));
         this.lean = smooth(this.lean, a === 'sb-bail' ? 0 : leanOf(p.v, this.rate) * (kick ? .6 : .8) + (rail || manual ? p.balance * .35 : 0), Math.min(1, dt * 8));
@@ -288,15 +293,18 @@ export class Rig {
             leg.rotation.set(-.31 - .44 * load - .26 * sink - .56 * reveal, toe, sign * (.19 + .18 * load + .13 * sink), 'YXZ');
             this.pivot.set(0, ankle, 0).applyQuaternion(leg.quaternion);
             leg.position.set(sign * (spread + .22 * walk + (front ? 0 : .036) - reveal * .106), compression + lift, out).add(this.pivot);
+            // the shoe on the deck however the leg leans, not through it
+            const size = ankle / .36;
+            leg.position.y = compression + lift + underPivot(leg.quaternion, size);
             if (!front && push > .001) {
                 // the pushing foot: beside the board on the toe side, pointing the way one goes, the knee over it
                 // and the leg trailing as the board rolls on; over the deck's edge on its way there and back
-                const k = ankle / .36, over = push * (1 - push) * .36;
+                const over = push * (1 - push) * .36;
                 this.euler.set(.12 - .62 * this.foot.back, 1.25, .16, 'YXZ');
                 this.down.setFromEuler(this.euler);
                 this.at.set(0, ankle, 0).applyQuaternion(this.down);
                 this.at.x += .3 * this.foot.back - .02; this.at.z -= .2;
-                this.at.y = compression - footY + (.36 + standing(this.euler.x)) * k + this.foot.lift;
+                this.at.y = compression - footY + underPivot(this.down, size) + this.foot.lift;
                 leg.quaternion.slerp(this.down, push);
                 leg.position.lerp(this.at, push);
                 leg.position.y += over;

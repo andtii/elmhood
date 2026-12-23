@@ -4,7 +4,8 @@ import { CapsuleGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { figureMaterial } from '../kuller/material.ts';
 import { painted } from '../world/painted.ts';
-import { bicycle, SADDLE } from './company.ts';
+import { SADDLE } from '../bikes/pedal.ts';
+import { bicycle } from './company.ts';
 import { BROLLY, umbrellaShape } from './umbrella.ts';
 import { lookOf } from './looks.ts';
 

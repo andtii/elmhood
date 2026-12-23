@@ -4,25 +4,27 @@ import { wrapAngle } from '@elmhood/protocol';
 import { Bone, BoxGeometry, Group, Mesh, Object3D, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
 import { pedals, spokedWheel } from '../world/cycle.ts';
 import { FB } from '../kuller/figure.ts';
+import { Limbs } from '../kuller/limbs.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
-import { SADDLE, figureOf } from '../townsfolk/company.ts';
+import { figureOf } from '../townsfolk/company.ts';
+import { BACK, CRANK, CRANK_Y, CRANK_Z, onPedals, SADDLE } from './pedal.ts';
 import { FRONT, REAR, stance, type Stance } from './pose.ts';
 import { leanOf } from './ride.ts';
 import { paintOf } from './store.ts';
 import { underOnPath } from './wheelGround.ts';
 
 const R = 0.325, DARK = '#26304A';
-/** Where the handlebars turn (z), and the cranks (y, z). */
-const HEAD = -0.4, CRANK_Y = 0.3, CRANK_Z = 0.05;
+/** Where the handlebars turn (z). */
+const HEAD = -0.4;
 const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 let wheel: BufferGeometry | null = null, cranks: BufferGeometry | null = null;
 const frames = new Map<string, { frame: BufferGeometry; front: BufferGeometry }>();
 
 function wheelGeo() { return wheel ??= spokedWheel(R, .025); }
-function crankGeo() { return cranks ??= pedals(.15); }
+function crankGeo() { return cranks ??= pedals(CRANK); }
 function frameGeo(paint: string) {
     let g = frames.get(paint);
     if (!g) {
@@ -53,6 +55,8 @@ export class RiddenBike {
     private rider: Avatar | null = null;
     private figure: SkinnedMesh | null = null;
     private bones: Bone[] = [];
+    /** the thighs, from the saddle to the knees over the pedals */
+    private limbs?: Limbs;
     private turn = 0; private roll = 0; private rate = 0; private rest = 1; private lean = 0;
     private yaw = NaN; private y = 0; private pitch = 0;
 
@@ -76,11 +80,15 @@ export class RiddenBike {
         rider.group.rotation.order = 'YXZ';
         this.figure = figureOf(rider);
         this.bones = this.figure?.skeleton.bones ?? [];
-        this.figure?.position.set(0, SADDLE, 0.16);
+        this.figure?.position.set(0, SADDLE, BACK);
+        this.limbs?.dispose();
+        this.limbs = this.figure ? new Limbs(this.figure, false) : undefined;
     }
 
     /** ...and off. */
     unseat() {
+        this.limbs?.dispose();
+        this.limbs = undefined;
         this.group.removeFromParent();
         this.figure?.position.set(0, 0, 0);
         if (this.rider) { this.rider.group.rotation.x = 0; this.rider.group.rotation.z = 0; }
@@ -113,15 +121,10 @@ export class RiddenBike {
         this.turn += dt * Math.max(0, v) * 1.6;
         this.pedals.rotation.x = -this.turn;
         const b = this.bones;
-        for (const [i, leg] of [[0, FB.legR], [1, FB.legL]] as const) if (b[leg]) {
-            const down = i * this.rest;
-            b[leg].rotation.x = (0.55 + 0.5 * Math.sin(this.turn + i * Math.PI)) * (1 - down);
-            b[leg].rotation.z = -0.4 * down;
-            b[leg].position.y += 0.05 * Math.cos(this.turn + i * Math.PI) * (1 - down) - 0.14 * down;
-        }
+        if (b[FB.body]) b[FB.body].rotation.x = -0.12;
+        if (this.limbs) onPedals(b, this.limbs, this.turn, this.rest);
         const sn = Math.sin(steer), cs = Math.cos(steer), dz = -0.28 - HEAD;
         for (const [e, hand] of [[1, FB.handR], [-1, FB.handL]] as const)
             b[hand]?.position.set(e * 0.24 * cs + dz * sn, 1 - SADDLE, HEAD + dz * cs - e * 0.24 * sn - 0.16);
-        if (b[FB.body]) b[FB.body].rotation.x = -0.12;
     }
 }

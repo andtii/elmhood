@@ -5,7 +5,9 @@ import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';
 import { DOG_LEG, dogLeg, dogParts } from '../wildlife/dogModel.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
+import { BACK, onPedals, SADDLE } from '../bikes/pedal.ts';
 import { FB } from '../kuller/figure.ts';
+import { Limbs } from '../kuller/limbs.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { childLook } from './looks.ts';
 import type { Along } from './plan.ts';
@@ -79,9 +81,6 @@ function makeChild(seed: number): Company {
 }
 
 const PAINT = ['#31564a', '#2E3A5C', '#7a2f2a', '#3a3a3f', '#8fa7b5', '#b98a3a'];
-/** Height of the saddle's rider above the ground (m). */
-export const SADDLE = 0.4;
-
 /** A bicycle standing at the origin, facing -z. `detail`: round wheels and all, else a few bars. */
 export function bicycle(paint: Color | string, detail: boolean): BufferGeometry {
     const dark = '#26304A', p = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -115,20 +114,18 @@ function makeBike(seed: number, rider: Avatar, child: boolean): Company {
     const size = child ? 0.75 : 1, up = SADDLE * size;
     m.scale.setScalar(size);
     const body = figureOf(rider), bones: Bone[] = body?.skeleton.bones ?? [];
-    if (body) { body.position.y = up; body.position.z = 0.16 * size; }
+    if (body) { body.position.y = up; body.position.z = BACK * size; }
+    const limbs = body ? new Limbs(body, false) : null;
     let turn = seed % 6;
     return {
         group: m,
         update(dt, speed) {
             turn += dt * speed * 1.6;
-            for (const [i, leg] of [[0, FB.legR], [1, FB.legL]] as const) if (bones[leg]) {
-                bones[leg].rotation.x = 0.55 + 0.5 * Math.sin(turn + i * Math.PI);
-                bones[leg].position.y += 0.05 * Math.cos(turn + i * Math.PI);
-            }
             for (const [s, hand] of [[1, FB.handR], [-1, FB.handL]] as const) bones[hand]?.position.set(s * 0.24 * size, 1 * size - up, -0.44 * size);
             if (bones[FB.body]) bones[FB.body].rotation.x = -0.12;
+            if (limbs) onPedals(bones, limbs, turn, 0, size);
         },
-        dispose() { m.geometry.dispose(); },
+        dispose() { m.geometry.dispose(); limbs?.dispose(); },
     };
 }
 
