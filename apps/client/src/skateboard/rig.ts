@@ -1,6 +1,6 @@
 // Shared rack meshes and rider animation, facing -Z. Loaded on approach.
 import { wrapAngle } from '@elmhood/protocol';
-import { Bone, Group, InstancedMesh, Matrix4, Mesh, Float32BufferAttribute, SkinnedMesh, Vector3 } from 'three';
+import { Bone, Euler, Group, InstancedMesh, Matrix4, Mesh, Float32BufferAttribute, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { Contact } from './contact.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import { FB } from '../kuller/figure.ts';
@@ -17,6 +17,8 @@ import { deckMaterial, laminate, wheels } from './deck.ts';
 export { deckMaterial };
 import { DECK, HALF, riding, designOf, type BoardPose } from './model.ts';
 import { BAIL_TIME, leanOf } from './ride.ts';
+import { kickAt, type Kick } from './kick.ts';
+import { standing } from '../kuller/stride.ts';
 
 const moves = new Map((Object.keys(ANIM) as TrickId[]).map(id => [ANIM[id], id]));
 const designs = new Map<string, ReturnType<typeof makeBoard>>();
@@ -61,6 +63,12 @@ export class Rig {
     private impact = 0;
     private airborne = false;
     private grab = 0;
+    /** 0..1: how far into pushing (its foot off the deck), eased in and out; where the foot is then */
+    private push = 0;
+    private readonly foot: Kick = { back: 0, lift: 0 };
+    private readonly down = new Quaternion();
+    private readonly euler = new Euler(0, 0, 0, 'YXZ');
+    private readonly at = new Vector3();
     private facing = 0;
     private tilt = 0;
     private anim = ''; private animT = 0; private stride = 0; private crouch = 0; private air = 0;
@@ -208,8 +216,12 @@ export class Rig {
         // the rider
         const deckTop = DECK[this.kind] + tuck + t.lift;
         const pushing = a === 'sb-push';
-        this.stride += dt * (pushing ? (kick ? 7 : 5.5) : 0);
-        const ph = Math.sin(this.stride);
+        // (each push begins with the foot beside the front one)
+        if (pushing && this.push < 0.05) this.stride = 0;
+        this.push = inAir ? 0 : smooth(this.push, pushing ? 1 : 0, Math.min(1, dt * 11));
+        if (pushing || this.push > 0.05) this.stride += dt * (kick ? 7 : 6.9);   // (a skateboard's as ride.ts has its kicks)
+        const ph = Math.sin(this.stride), push = this.push;
+        kickAt(this.stride, this.foot);
         if (a === 'sb-bail') {
             const roll = Math.min(1, this.animT / BAIL_TIME) * Math.PI * 2;
             fig.rotation.set(-roll, 0, .25 * Math.sin(roll));
@@ -235,13 +247,13 @@ export class Rig {
                 if (a === 'sb-grab') hand.position.set(.56 * sign, .96, .08);
                 else hand.position.set(sign * bars.width * Math.cos(spin), bars.y - DECK[this.kind] + load, bars.z - bars.stand - sign * bars.width * Math.sin(spin));
                 const leg = b[right ? FB.legR : FB.legL], ankle = leg.position.y;
-                const back = pushing && right && !bike ? Math.max(0, ph) : 0;
+                const back = right && !bike ? push : 0;
                 const pedal = bike ? .12 * sign : 0;
-                leg.rotation.x = -.35 - load * 2 - .35 * back;
+                leg.rotation.x = -.35 - load * 2 + back * (.35 - .62 * this.foot.back);
                 this.pivot.set(0, ankle, 0).applyQuaternion(leg.quaternion);
-                leg.position.set(bike ? sign * .12 : right && pushing ? .21 : .02 * sign,
-                    load + pedal * Math.cos(this.stride) + .015 + .16 * flick - back * DECK.kick,
-                    bike ? pedal * ph : sign * .105 + back * .31).add(this.pivot);
+                leg.position.set(bike ? sign * .12 : .02 * sign + back * .17,
+                    load + pedal * Math.cos(this.stride) + .015 + .16 * flick + back * (this.foot.lift - DECK.kick + standing(leg.rotation.x)),
+                    bike ? pedal * ph : sign * .105 + back * (.36 * this.foot.back - .15)).add(this.pivot);
             }
             b[FB.body].rotation.x = (bike ? -.4 : -.22) - load * 1.4;
             this.limbs?.update();
@@ -250,7 +262,7 @@ export class Rig {
         // Feet are targets at the bolts. Rotate each short leg about its shoe,
         // then draw the hip in towards the jacket as the rider sinks down.
         const reach = this.grab;
-        const drive = pushing ? .55 + .45 * Math.max(0, ph) : 0;
+        const drive = push * (.55 + .45 * this.foot.back);
         const load = Math.min(1, this.crouch + .43 * drive + this.air * .34 + this.impact * .85 + reach * .35);
         const sink = this.impact * this.impact * (3 - 2 * this.impact);
         const compression = .145 * load - reveal * .09 + .078 * sink;
@@ -268,15 +280,27 @@ export class Rig {
         for (const sign of [-1, 1]) {
             const front = sign === -1;
             const leg = b[front ? FB.legL : FB.legR];
-            const kickBack = pushing && !front ? Math.max(0, ph) : 0;
             const ankle = leg.position.y;
-            const out = front ? Math.sin(tp * Math.PI * 2) * (trick === 'heel' ? .09 : -.09) : (pushing ? -.22 : 0);
+            const out = front ? Math.sin(tp * Math.PI * 2) * (trick === 'heel' ? .09 : -.09) : 0;
             const walk = trick === 'airwalk' ? reach : 0;
-            const lift = .19 * walk + flick * (front ? .27 : .18) + this.air * .01 - kickBack * DECK[this.kind];
+            const lift = .19 * walk + flick * (front ? .27 : .18) + this.air * .01;
             const toe = front ? .34 + .32 * flick : -.06;
-            leg.rotation.set(-.31 - .44 * load - kickBack * .32 - .26 * sink - .56 * reveal, toe, sign * (.19 + .18 * load + .13 * sink), 'YXZ');
+            leg.rotation.set(-.31 - .44 * load - .26 * sink - .56 * reveal, toe, sign * (.19 + .18 * load + .13 * sink), 'YXZ');
             this.pivot.set(0, ankle, 0).applyQuaternion(leg.quaternion);
-            leg.position.set(sign * (spread + .22 * walk + (front ? 0 : .036) - reveal * .106) + kickBack * .2, compression + lift, out).add(this.pivot);
+            leg.position.set(sign * (spread + .22 * walk + (front ? 0 : .036) - reveal * .106), compression + lift, out).add(this.pivot);
+            if (!front && push > .001) {
+                // the pushing foot: beside the board on the toe side, pointing the way one goes, the knee over it
+                // and the leg trailing as the board rolls on; over the deck's edge on its way there and back
+                const k = ankle / .36, over = push * (1 - push) * .36;
+                this.euler.set(.12 - .62 * this.foot.back, 1.25, .16, 'YXZ');
+                this.down.setFromEuler(this.euler);
+                this.at.set(0, ankle, 0).applyQuaternion(this.down);
+                this.at.x += .3 * this.foot.back - .02; this.at.z -= .2;
+                this.at.y = compression - footY + (.36 + standing(this.euler.x)) * k + this.foot.lift;
+                leg.quaternion.slerp(this.down, push);
+                leg.position.lerp(this.at, push);
+                leg.position.y += over;
+            }
             const hand = b[front ? FB.handL : FB.handR];
             const wide = .48 + .17 * this.air + .1 * sink + (rail || manual ? .18 : 0);
             const high = .68 + Math.abs(weight) * .48 - sign * weight * .34 - sign * reach * .21 + this.air * .28 + sign * (this.lean * .48 + p.balance * .21) - .16 * sink + sign * .16 * drive;

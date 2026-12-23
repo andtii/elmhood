@@ -88,7 +88,7 @@ import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
 import { asked, rideView } from '../rideview/state.ts';
-import { towards } from '../rideview/orbit.ts';
+import { tooClose, towards } from '../rideview/orbit.ts';
 import { ARM, heldOut } from '../selfie/frame.ts';
 import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../selfie/state.ts';
 import { cameraWay } from '../world/ground/groundRay.ts';
@@ -233,7 +233,7 @@ export const Player = component((ctx) => {
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
-    let camNow = CAM_DIST;
+    let camNow = CAM_DIST, close = false;
     const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false };
     const turnBus = { set: NaN, add: 0 };
 
@@ -1030,7 +1030,9 @@ export const Player = component((ctx) => {
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             // Look just past the trailing shoulder so the feet and the rail stay in sight.
-            const shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;
+            let shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;
+            // (no farther to the side than there is room: a wall there would have the camera in the rider's neck)
+            if (shoulder > 0.01) shoulder = Math.min(shoulder, Math.max(0, cameraWay(camTarget.set(nx, ny + up - dip + lift, nz), camOut.set(Math.cos(camYaw), 0, -Math.sin(camYaw)), 1, true) - 0.25));
             camTarget.set(nx + shoulder * Math.cos(camYaw), ny + up - dip + lift, nz - shoulder * Math.sin(camYaw));
             const cp = Math.cos(pitch);
             const angle = camYaw + shoulder * .28 + truckView * .59;
@@ -1046,7 +1048,7 @@ export const Player = component((ctx) => {
             if (isSwim(me.anim)) { const l = lake.level(cam.position.x, cam.position.z, cam.position.y); if (l != null && cam.position.y < l + 0.5) cam.position.y = l + 0.5; }
             cam.lookAt(camTarget);
             if (busCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
-            else if (camNow < 1.2) avatar.group.visible = false;   // right against a wall: through one's own eyes
+            else if ((close = tooClose(camNow, close))) avatar.group.visible = false;   // right against a wall: through one's own eyes
             behind = avatar.group.visible;
             if (car) avatar.group.visible = false;
         }

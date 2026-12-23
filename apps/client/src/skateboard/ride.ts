@@ -5,7 +5,7 @@ import { wrapAngle } from '@elmhood/protocol';
 import { BOARDS, type BoardKind } from './kinds.ts';
 
 /** `stuck`: for how many ticks something has held it up; `push`: 0..1 how far into a kick. */
-export type Roll = { v: number; yaw: number; rate: number; stuck: number; push: number; pushing: boolean };
+export type Roll = { v: number; yaw: number; rate: number; stuck: number; push: number; pushing: boolean; /** up to speed: rolls until it has lost some of it */ rolls: boolean };
 /** What underfoot does to a wheel: `top` × the speed one gets, `drag` m/s² more lost. */
 export type Grip = { top: number; drag: number };
 
@@ -37,13 +37,23 @@ const CRASH = 40;
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const to = (v: number, want: number, by: number) => (v < want ? Math.min(want, v + by) : Math.max(want, v - by));
 
-export const newRoll = (yaw: number, v = 0): Roll => ({ v, yaw, rate: 0, stuck: 0, push: 0, pushing: false });
+export const newRoll = (yaw: number, v = 0): Roll => ({ v, yaw, rate: 0, stuck: 0, push: 0, pushing: false, rolls: false });
 export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrapAngle(aim - yaw), -AHEAD, AHEAD);
+
+/** So much of each kick the foot is on the ground; how much speed (m/s) is lost rolling before the next one. */
+export const STROKE = 0.45, ROLLS = 0.4;
 
 /** The fastest it goes on the flat, pushing. */
 export function cruiseOf(kind: BoardKind, fast: boolean, grip: Grip, draft: boolean) {
     const b = BOARDS[kind];
     return (fast ? b.sprint : b.cruise) * grip.top * (draft ? 1.15 : 1);
+}
+
+/** Up to speed one ends the kick one is in and rolls, until ROLLS of it is lost: never a push begun and dropped tick by tick. */
+function wantsPush(r: Roll, was: boolean, want: number): boolean {
+    if (r.v >= want - 0.02 && (!was || r.push > 0.85)) r.rolls = true;
+    else if (r.v < want - ROLLS) r.rolls = false;
+    return !r.rolls;
 }
 
 export function stepRoll(kind: BoardKind, r: Roll, i: RollInput, dt: number) {
@@ -53,16 +63,18 @@ export function stepRoll(kind: BoardKind, r: Roll, i: RollInput, dt: number) {
     // Surface affects how fast we can push, never clips incoming momentum.
     const top = b.top;
     const cruise = cruiseOf(kind, i.fast, i.grip, i.draft);
+    const was = r.pushing;
     r.pushing = false;
     if (i.ahead < -0.1) {
         // a foot down (or the scooter's brake): slows to a stop, never backwards
         r.v = to(r.v, 0, b.brake * -i.ahead * dt);
-    } else if (i.ahead > 0.05 && r.v < cruise * Math.min(1, i.ahead)) {
+    } else if (i.ahead > 0.05 && wantsPush(r, was, cruise * Math.min(1, i.ahead))) {
         // a kick: the push comes in strokes, about one a second
         r.pushing = true;
-        const want = cruise * Math.min(1, i.ahead);
+        if (!was) r.push = 0;
+        const want = Math.max(r.v, cruise * Math.min(1, i.ahead));
         r.push = (r.push + dt * (kind === 'kick' ? 1.6 : kind === 'bmx' ? 2.4 : 1.1)) % 1;
-        const stroke = r.push < 0.45 ? 1.5 : 0.35;
+        const stroke = r.push < STROKE ? 1.5 : 0.35;
         r.v = to(r.v, want, b.accel * stroke * (r.v < 2 ? 1.4 : 1) * dt);
     }
     // A rider waiting by the rack holds still on the slab's slight grade.
