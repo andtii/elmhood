@@ -190,6 +190,14 @@ describe('what happens', () => {
         expect(fast.path.every((p) => !p.hidden)).toBe(true);
         expect(kinds(slow)).toContain('back'); expect(kinds(slow)).not.toContain('on loop:end'); expect(slow.y).toBeLessThan(2.9);
     });
+    it('is thrown the way its barrel pointed when it rolled in, however long that takes', () => {
+        const barrel = (x: number): [number, number, number][] => [[0, 1, 0.1], [0, 1.2, 0.3], [x * 0.2, 1.4, 0.5]], every = 1;
+        const h = hole({ rides: [{ id: 'cannon', mouth: [0, 1, 0.15], carry: 0.3, every, ways: [barrel(-1), barrel(1)], throws: [{ to: [-1, 5, 0], top: 1.2 }, { to: [1, 5, 0], top: 1.2 }] }] }, [{ id: 'b', ring: rect(-2, 3, 2, 7), h: 0, open: [0] }]);
+        for (let t = 0; t < 2; t += 0.07) {
+            const s = shoot(h, 0, 0.5, 0, 1.5, t), went = s.events.find((e) => e.k === 'ride')!, down = s.events.find((e) => e.k === 'land')!;
+            expect(Math.sign(down.x), `at ${t}`).toBe(Math.floor(t + went.t) % 2 ? 1 : -1);
+        }
+    });
     it('a stretch of a way is that part of it, from either end', () => {
         const w = smooth([[0, 0, 0], [0, 1, 0.4], [0.6, 1.5, 1]]), part = stretch(w, 0.3, -0.25);
         expect(stretch(w)).toBe(w);
