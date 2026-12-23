@@ -15,7 +15,7 @@ import { tileData } from '../world/tileIndex.ts';
 import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, perched, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas, rowsFor } from './atlas.ts';
-import { heldSheet, type Sheet } from './sheet.ts';
+import { heldRows, type Sheet } from './sheet.ts';
 import { wishes, wishesRev } from './wishes.ts';
 import type { Hall, HallBoard, HallDoor } from './types.ts';
 import { hallsByTile, hallsOf } from './found.ts';
@@ -60,10 +60,9 @@ const upOn = (b: HallBoard) => notes.list.filter((x) => x.board === b.id).slice(
 /** What its notes are drawn on, `d` metres off: made, kept or let go of; another one when they take more or fewer rows. */
 function holdNotes(v: BoardView, d: number) {
     const rows = d < SHOW && v.rev !== notesRev.v + wishesRev.v ? rowsFor(upOn(v.board).length) : v.rows;
-    if (rows !== v.rows) { v.atlas?.drop(); v.atlas = null; v.rows = rows; v.notes.material.map = null; }
-    const on = heldSheet(v.atlas, d, SHOW, () => newAtlas(rows));
-    if (on === v.atlas) return;
-    v.atlas = on; v.rev = -1;
+    if (!heldRows(v, rows, d, SHOW, newAtlas)) return;
+    const on = v.atlas;
+    v.rev = -1;
     v.notes.material.map = on?.tex ?? null;
     v.notes.material.needsUpdate = true;   // (a shader may have been made for it without a picture: shadersAhead.ts)
     v.notes.visible = !!on;
