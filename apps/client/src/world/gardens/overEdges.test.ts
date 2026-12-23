@@ -9,6 +9,7 @@ import { genOf, knownOf, loadedTile } from '../../../../../tools/scripts/loadedT
 import { asLoaded } from '../asLoaded.ts';
 import { SurfaceBuilder } from '../ground/builder.ts';
 import { ribbon } from '../ground/roads.ts';
+import { flatYards } from '../flatYard.ts';
 import { siteOf } from '../site.ts';
 import { standingIn } from '../standing.ts';
 import { sampleGrid } from '../terrain.ts';
@@ -32,6 +33,7 @@ const ways = edgeWays(ROOT);
 const plans = new Map(Object.keys(ways).map((id) => {
     const { t: bare, streets, hand } = loadedTile(ROOT, id, frontsOf(ways[id]))!, t = withPast(bare, ways[id]), site = siteOf(t, streets ? standingIn(streets) : []);
     const gardens = planGardens(t, (b) => hand.has(b), site, garagesOf(streets), ways[id]);
+    gardens.push(...flatYards(t, (b) => hand.has(b), site, gardens, ways[id]!.doors).gardens);
     return [id, { t, site, gardens, strips: gardens.flatMap((g) => g.strips) }];
 }));
 
@@ -132,8 +134,10 @@ describe('ways over the tiles\' edges', () => {
             for (const k of [-1, 0, 1]) { const p = [x + along[0]! * k * s.w / 2, z + along[1]! * k * s.w / 2] as const, d = Math.abs(sampleGrid(g, ...p) - sampleGrid(t.terrain[0]!, ...p)); if (d > 0.01) bad.push(`${at}: a step of ${d.toFixed(2)} m`); }
             // (a seen garden's goes as far as it was said to)
             if (!coming.includes(s)) continue;
-            // to its street, or round a bend to it
-            const end = strips.find((q) => q !== s && q.kind === s.kind && Math.hypot(q.a[0] - s.b[0], q.a[1] - s.b[1]) < 0.02) ?? s;
+            // to its street, round as many bends as it has
+            const gone = new Set([s]), on = (): Strip | undefined => { const { b, kind } = [...gone].at(-1)!; return strips.find((q) => !gone.has(q) && q.kind === kind && Math.hypot(q.a[0] - b[0], q.a[1] - b[1]) < 0.02); };
+            for (let q = on(); q; q = on()) gone.add(q);
+            const end = [...gone].at(-1)!;
             // (it runs on 0.4 m under the street's edge, or past a corner of it)
             const L = Math.hypot(end.b[0] - end.a[0], end.b[1] - end.a[1]) || 1, ux = (end.b[0] - end.a[0]) / L, uz = (end.b[1] - end.a[1]) / L;
             if (![0, 0.2, 0.4].some((k) => [0, -0.5, 0.5].some((o) => site.onPaving(end.b[0] - ux * k - uz * o * end.w, end.b[1] - uz * k + ux * o * end.w)))) bad.push(`${at}: ends at ${end.b} in the grass`);
@@ -142,6 +146,21 @@ describe('ways over the tiles\' edges', () => {
         expect(n).toBeGreaterThan(200);
         expect(leaving.length).toBe(n);
     }, 120_000);
+
+    it('a door whose street lies past the edge has one path there, whole from the door', () => {
+        const bad: string[] = [];
+        let n = 0;
+        for (const [id, { doors = {} }] of Object.entries(ways)) for (const [b, own] of Object.entries(doors)) {
+            const g = plans.get(id)!.gardens.find((o) => o.id === b), starts = own.filter((s) => !own.some((o) => o !== s && Math.hypot(o.b[0] - s.a[0], o.b[1] - s.a[1]) < 0.02));
+            if (!g) { bad.push(`${id} ${b}: no garden`); continue; }
+            n += starts.length;
+            for (const s of starts) if (!g.doors!.some((d) => Math.hypot(d.x - s.a[0], d.z - s.a[1]) < 0.02)) bad.push(`${id} ${b}: a path from ${s.a}, where no door is`);
+            for (const d of g.doors!) { const l = g.strips.filter((s) => s.kind === 'path' && Math.hypot(d.x - s.a[0], d.z - s.a[1]) < 0.02); if (l.length > 1) bad.push(`${id} ${b}: ${l.length} paths from the door at ${d.x}, ${d.z}`); }
+            if (g.strips.some((s) => s.worn && own.length)) bad.push(`${id} ${b}: a path that wears out beside it`);
+        }
+        expect(bad).toEqual([]);
+        expect(n).toBeGreaterThan(0);
+    });
 
     it('what reaches over the edge stands on the ground there, which is the next tile\'s', () => {
         const bad: string[] = [], n = { strips: 0, mailboxes: 0, off: 0 };

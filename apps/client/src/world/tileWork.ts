@@ -126,7 +126,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, d
 
     const site = siteOf(t, [...(streets ? standingIn(streets) : []), ...byHand(t.id)]);
     const gardens = garden ? planGardens(t, (id) => skip.has(id), site, garagesOf(streets), edges) : [];
-    const flats = garden ? flatYards(t, (id) => skip.has(id), site, gardens) : { gardens: [], props: [], racks: [], things: [] };
+    const flats = garden ? flatYards(t, (id) => skip.has(id), site, gardens, edges?.doors) : { gardens: [], props: [], racks: [], things: [] };
     gardens.push(...flats.gardens);
     // a garage with a car parked before it (parking/) has that one
     const garageCars = streets && garden ? carsAt(t, streets, gardens, site) : [];

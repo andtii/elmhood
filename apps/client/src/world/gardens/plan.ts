@@ -6,7 +6,7 @@ import { MeshBuilder, cellarGate, mainGate, placeOpenings, buildingFacade, steps
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut, type Beyond } from './ways.ts';
-import { comingIn, goesOn, type Edges } from './overEdges.ts';
+import { comingIn, goesOn, type DoorPaths, type Edges } from './overEdges.ts';
 import { garageDrives } from './garageDrives.ts';
 import { cornersOf } from './models.ts';
 import { sampleGrid } from '../terrain.ts';
@@ -158,8 +158,8 @@ function mailbox(g: Pick<Garden, 'strips' | 'fences' | 'things'> & { plot?: XZ[]
 }
 
 /** The gardens with their ways to the street; what is laid afterwards goes by them (planGardens). `only`: these houses' plots and ways, and nothing else in them
- *  (`full`: all that is in them too). `parts`: what is laid out already of the seen gardens that reach over the tile's edge (overEdges.ts `seen`). */
-export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, beyond?: Beyond, only?: (b: GenBuilding) => boolean, { full = false, parts = [] }: { full?: boolean; parts?: readonly Garden[] } = {}) {
+ *  (`full`: all that is in them too). `parts`: what is laid out already of the seen gardens that reach over the tile's edge (overEdges.ts `seen`); `doors`: the paths from doors that go on over it. */
+export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, beyond?: Beyond, only?: (b: GenBuilding) => boolean, { full = false, parts = [], doors = {} }: { full?: boolean; parts?: readonly Garden[]; doors?: DoorPaths } = {}) {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id) && (!only || only(b)));
     const out: Garden[] = [], sides = new StreetSides(t, DRIVE), copy = (g: Garden): Garden => ({ ...g, fences: [...g.fences], strips: [...g.strips], things: [...g.things] });
@@ -413,7 +413,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
     waysOut(out, site, t.bounds, beyond, guests.map((g) => g.plot));
     clearDoors(all);
     // a door that has no way straight out, or only one out of the tile that ends in the grass there: a path round what stands there
-    for (const g of out) { const b = houses.find((o) => o.id === g.id)!; if (!b.garden) doorPath(b, g, t, site, all); }
+    for (const g of out) { const b = houses.find((o) => o.id === g.id)!; if (!b.garden) doorPath(b, g, t, site, all, doors[b.id]); }
     for (const grow of planted) grow();
     // (nor does anything else stand in a drive down to a cellar)
     for (const { down } of [...out, ...guests]) if (down) for (const g of out) g.fences = openFences(g.fences, (p) => segDist(...p, down.a, down.b) < down.w / 2 + 0.3);
@@ -429,7 +429,7 @@ export const planMail = (...[t, skip = () => false, site = siteOf(t), garages = 
 /** `garages`: those by themselves that a drive goes to (garageDrives.ts); `edges`: the ways that go on over the tile's edges (overEdges.ts). */
 export const planGardens = (t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t), garages: readonly string[] = [], edges?: Edges): Garden[] => planned(t, skip, site, garages, edges);
 function planned(t: GenTile, skip: (id: string) => boolean, site: Site, garages: readonly string[], edges: Edges | undefined, mail = false): Garden[] {
-    const beyond = goesOn(edges), { out, houses, sides, guests, steps } = layOut(t, skip, site, beyond, undefined, { parts: edges?.seen }), all = [...out, ...guests];
+    const beyond = goesOn(edges), { out, houses, sides, guests, steps } = layOut(t, skip, site, beyond, undefined, { parts: edges?.seen, doors: edges?.doors }), all = [...out, ...guests];
     const lone = [...garageDrives(garages, t, skip, site, all, beyond), ...guests, ...comingIn(edges)];
     const ways = [...out, ...lone].flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
     for (const g of out) {
