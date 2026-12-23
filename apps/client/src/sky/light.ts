@@ -35,6 +35,8 @@ export type LightIn = {
     moonLit: number; cloud: number; fog: number; rain: number; snowfall: number; snowCover: number;
     /** how used the eyes are to the dark, 0..1: all the way where no lamp is near (lamps.ts' EyesInDark) */
     dark: number;
+    /** how much of a cloud is before the sun just now, 0..1 (passing.ts) */
+    before: number;
 };
 
 export class Light {
@@ -109,7 +111,10 @@ export function lightAt(q: LightIn, out: Light): Light {
         out.key.lerpColors(suns[s].c, suns[s + 1].c, clamp((q.sun - suns[s].h) / (suns[s + 1].h - suns[s].h)));
         // (a low sun is the light one sees an evening by: stronger than it measures, or its gold drowns in the sky's grey)
         out.keyIntensity = 3.4 * sunK * (1 + 0.72 * smooth(q.sun, -8, 2) * (1 - smooth(q.sun, 11, 28))) * through;
-        out.shadow = smooth(q.sun, 2, 9) * (1 - out.grey);
+        // a cloud goes before the sun: less of its light and softer shadows, and a little more from all round (below)
+        const before = q.before * (1 - out.grey);
+        out.keyIntensity *= 1 - 0.62 * before;
+        out.shadow = smooth(q.sun, 2, 9) * (1 - out.grey) * (1 - 0.7 * before);
     } else {
         out.key.copy(MOONLIGHT);
         out.keyIntensity = 0.5 * q.moonLit * smooth(q.moon, 2, 18) * smooth(-q.sun, 2, 9) * through;
@@ -132,6 +137,7 @@ export function lightAt(q: LightIn, out: Light): Light {
     const used = 1 + ADAPT * q.dark * (1 - day) * (1 - 0.7 * q.snowCover);
     out.fillIntensity *= used; out.envIntensity *= used; out.keyIntensity *= out.moonlight ? used : 1;
     out.horizon.multiplyScalar(1 + 0.5 * (used - 1)); out.fog.copy(out.horizon);
+    if (!out.moonlight) out.envIntensity *= 1 + 0.08 * q.before * day * (1 - out.grey);
 
     // snow throws the light back up at everything
     out.envIntensity *= 1 + 0.35 * q.snowCover * day;

@@ -170,7 +170,7 @@ describe('the environment', () => {
 });
 
 describe('the light', () => {
-    const q = (o: Partial<LightIn>): LightIn => ({ sun: 45, moon: -20, moonLit: 0, cloud: 0.1, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0, ...o });
+    const q = (o: Partial<LightIn>): LightIn => ({ sun: 45, moon: -20, moonLit: 0, cloud: 0.1, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0, before: 0, ...o });
     const light = (o: Partial<LightIn>) => lightAt(q(o), new Light());
     it('is bright at noon, dark at night, and never jumps in between', () => {
         expect(light({})).toMatchObject({ night: 0, stars: 0, moonlight: false });

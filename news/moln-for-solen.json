@@ -1,0 +1,11 @@
+{
+  "title": "Molnen går för solen",
+  "text": "När ett moln glider in framför solen blir det mattare ljus och mjukare skuggor i hela stan, tills solen tittar fram igen.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 128,
+    "z": -48,
+    "yaw": 0
+  },
+  "kind": "sky"
+}
