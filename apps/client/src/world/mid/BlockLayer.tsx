@@ -75,17 +75,23 @@ const WOODS = `#include <color_vertex>
 /** A wood from the air is its trees, light crowns and dark between them, as near by, and together the same colour as before: gone where they are
  *  narrower than a pixel or two, and so from the ground. */
 const TREES = `#include <color_fragment>
+    vec2 woodW = fwidth(vWood.xy);   // (outside the if: Direct3D wants it so)
     if (vWood.z > 0.5) {
         wxSnow = 0.5;   // (on the crowns, not between them)
-        vec2 w = fwidth(vWood.xy);
         // (on its top, not down its sides)
-        float near = (1.0 - smoothstep(0.3, 0.8, max(w.x, w.y))) * smoothstep(0.55, 0.85, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+        float near = (1.0 - smoothstep(0.3, 0.8, max(woodW.x, woodW.y))) * smoothstep(0.55, 0.85, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
         if (near > 0.0) {
-            // (in rows a share of a tree apart, or they would stand as in a plantation)
-            vec2 q = vWood.xy + vec2(0.37 * floor(vWood.y) + 1.3 * fract(floor(vWood.y) * 0.618), 0.0), at = floor(q);
-            vec3 p = fract(at.xyx * 0.1031); p += dot(p, p.yzx + 33.33);
-            vec2 h = fract((p.xx + p.yz) * p.zy);
-            float crown = 1.0 - smoothstep(0.28, 0.58, length(q - at - 0.25 - 0.5 * h));
+            // the nearest crown of the four squares round, each with its own anywhere in it: no rows
+            vec2 from = floor(vWood.xy - 0.5), h = vec2(0.5);
+            float far = 9.0;
+            for (int k = 0; k < 4; k++) {
+                vec2 at = from + vec2(k & 1, k >> 1);
+                vec3 p = fract(at.xyx * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33);
+                vec2 r = fract((p.xx + p.yz) * p.zy);
+                float d = length(vWood.xy - at - 0.1 - 0.8 * r);
+                if (d < far) { far = d; h = r; }
+            }
+            float crown = 1.0 - smoothstep(0.3, 0.62, far);
             wxSnow = mix(wxSnow, mix(0.4, 0.55 + 0.35 * h.x, crown), near);
             diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.78, 0.6, 0.62), mix(vec3(0.95, 1.4, 1.5), vec3(1.9, 1.75, 0.9), step(0.72, h.x)) * (0.85 + 0.3 * h.y), crown), near);
         }
