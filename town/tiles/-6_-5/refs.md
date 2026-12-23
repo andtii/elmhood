@@ -74,7 +74,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **460**: the canopy over entrance and garage and the carport's brick pillars are finer than the map's outline.
 - **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables and on the whole of its left end by the garage, not round the garage door: a wall has one material along its length.
 - Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
-- **467**: a flat garage in black boards with a white door at its north end isn't in the map: `garden.buildings` has it. How far back it stands wasn't noted (drawn in line with the low part), nor how deep it is; the house's edges are black but its window frames white in life
+- **467**: a flat garage in black boards with a white door at its north end isn't in the map: `garden.buildings` has it. Its drive of blocks is laid before the garage and the low part, some 7 m wide, the bush by the wall left of it; the hedge along the street is as long as the plot leaves. How far back it stands wasn't noted (drawn in line with the low part), nor how deep it is; the house's edges are black but its window frames white in life
   (one colour here).
 - **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. The window pair high in its main gable sits 0.5 m
   lower and nearer the door than in life, to fit under the slope. Its south and back sides weren't seen.
@@ -82,7 +82,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **471**: the left half of its front is black boards over a metre of brick, the rest brick: all brick here. **470**: the piers of brick at its corners aren't drawn, and its bins stand by the drive in life, at its other end here, where there is room.
 - **472** and **476**: the balcony lies over the recess in life, level with the gable; here it stands out 0.6 m, since a recess can't go up past the eaves. …472's garage stands
   free behind the house; in the map's outline they are one.
-- **473**: the half wall at the left end of its carport isn't drawn, nor the wing behind it. **477**: its last 3.6 m towards the back are a low part with a flat roof in life.
+- **473**: the half wall at the left end of its carport isn't drawn, nor the wing behind it. **477**: its last 3.6 m towards the back are a low part with a flat roof, 3.3 m over the ground (Laserdata skog © Lantmäteriet, processed, CC BY 4.0).
 - **474**: the brick and openings of its south side below the gable weren't to be told apart behind trees: bare here.
 - **Ljungvägen's** wooden houses: the carports are open in front only, as their side is one wall with a flat roof here; **483** and **484** have black gutters and carports but white
   window frames in life (one colour here, white); **487**'s dormer has a low gabled roof in life, and its side windows behind the carport aren't drawn, nor its deck with white
