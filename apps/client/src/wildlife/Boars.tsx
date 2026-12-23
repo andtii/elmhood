@@ -23,6 +23,6 @@ export const Boars = animalLayer({
     returnSpeed: 1,
     stride: { walk: 0.8, run: 1.5, runAbove: 2.2 },
     bound: false,
-    head: { watch: 0.2, down: -0.7, sway: 0.25, dip: 0.06 },
+    head: { watch: 0.2, down: -0.85, sway: 0.25, dip: 0.06, reach: 0.12 },
     youngTint: PIGLET_TINT,
 });

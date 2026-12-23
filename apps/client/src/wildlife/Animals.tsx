@@ -60,6 +60,7 @@ export type Species = {
         down: number;      // head pitch with the head right down (grazing, rooting)
         sway: number;      // side-to-side swing while down (a boar's snout working the turf)
         dip: number;       // how much the body sinks with the head down
+        reach?: number;    // how far the neck comes down out of the shoulders then, metres (a short snout has to reach the ground)
     };
     youngTint?: Color;
     /** a part on the head that only the males carry (a bull moose's antlers), in the head's frame */
@@ -273,7 +274,7 @@ export function animalLayer(S: Species) {
                     const headPitch = eats ? (mem.young ? 0.42 : -0.32) + 0.05 * Math.sin(t * 9) : watching ? S.head.watch : S.head.down * L.head + 0.25 * L.run + 0.045 * Math.sin(ph * 2 + 1) * walks;
                     const sway = S.head.sway * L.head * Math.sin(t * 2.3 + mem.phase);
                     e.set(headPitch, sway, 0);
-                    part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y, S.rig.neck.z);
+                    part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y - (S.head.reach ?? 0) * (eats || watching ? 0 : L.head), S.rig.neck.z);
                     heads.push(tmp.multiplyMatrices(m, part), c);
                     if (breath.now > 0 && dist < BREATH_SEEN) {
                         mouth.set(0, muzzle.y, muzzle.z).applyMatrix4(tmp);
