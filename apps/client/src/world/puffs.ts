@@ -3,19 +3,27 @@
 import { BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Float32BufferAttribute, Points, PointsMaterial, type BufferAttribute } from 'three';
 import { figureLight } from '../sky/materials.ts';
 
-let round: CanvasTexture | null = null;
-/** One puff, white in the middle and gone at its edge. */
-function puffPicture(): CanvasTexture {
-    if (round) return round;
+const pictures: (CanvasTexture | undefined)[] = [];
+/** One puff, white in the middle and gone at its edge. `shaded`: greyer at its edge and underside, so that it shows before snow and a bright sky too. */
+function puffPicture(shaded: boolean): CanvasTexture {
+    const had = pictures[+shaded];
+    if (had) return had;
     const c = document.createElement('canvas');
     c.width = c.height = 32;
     const x = c.getContext('2d');
     if (x) {
         const r = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-        r.addColorStop(0, 'rgba(255,255,255,0.8)'); r.addColorStop(0.5, 'rgba(255,255,255,0.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+        if (shaded) { r.addColorStop(0, 'rgba(255,255,255,0.95)'); r.addColorStop(0.45, 'rgba(244,247,250,0.7)'); r.addColorStop(0.75, 'rgba(160,173,190,0.42)'); r.addColorStop(1, 'rgba(140,154,174,0)'); }
+        else { r.addColorStop(0, 'rgba(255,255,255,0.8)'); r.addColorStop(0.5, 'rgba(255,255,255,0.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); }
         x.fillStyle = r; x.fillRect(0, 0, 32, 32);
+        if (shaded) {
+            const under = x.createLinearGradient(0, 12, 0, 28);
+            under.addColorStop(0, 'rgba(84,100,124,0)'); under.addColorStop(1, 'rgba(84,100,124,0.85)');
+            x.globalCompositeOperation = 'source-atop';
+            x.fillStyle = under; x.fillRect(0, 0, 32, 32);
+        }
     }
-    return round = new CanvasTexture(c);
+    return pictures[+shaded] = new CanvasTexture(c);
 }
 
 export class Puffs {
@@ -26,12 +34,12 @@ export class Puffs {
     private readonly mat: PointsMaterial;
     n = 0;
     /** Room for `most` of them. */
-    constructor(name: string, readonly most: number) {
+    constructor(name: string, readonly most: number, shaded = false) {
         const g = new BufferGeometry(), at = (each: number) => new Float32BufferAttribute(new Float32Array(most * each).fill(1), each).setUsage(DynamicDrawUsage);
         g.setAttribute('position', this.pos = at(3));
         g.setAttribute('color', this.col = at(4));
         g.setAttribute('aBig', this.big = at(1));
-        this.mat = new PointsMaterial({ map: puffPicture(), size: 1, transparent: true, depthWrite: false, vertexColors: true });
+        this.mat = new PointsMaterial({ map: puffPicture(shaded), size: 1, transparent: true, depthWrite: false, vertexColors: true });
         this.mat.onBeforeCompile = (s) => {
             s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute float aBig;\n#include <common>').replace('gl_PointSize = size;', 'gl_PointSize = size * aBig;');
         };

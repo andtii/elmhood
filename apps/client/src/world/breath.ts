@@ -15,7 +15,9 @@ const CALM = 0.3, RUN = 0.8, FAST = 5;
 const OUT = 0.32, EACH = 5;
 /** How long a puff lasts (s), how far it is blown and how high it rises in that (m). */
 export const LASTS = 1.7;
-const FAR = 0.42, UP = 0.16;
+const FAR = 0.62, UP = 0.18;
+/** It is seen from so far (m) before the mouth on: clear of the face. */
+const BEFORE = 0.16;
 /** So long (s) it goes on at its owner's speed, all in all. */
 const CARRIED = 0.6;
 
@@ -47,7 +49,7 @@ export function puffAt(p: Readonly<Puff>, age: number, o: { x: number; y: number
     const u = Math.min(1, Math.max(0, age / LASTS)), gone = 1 - (1 - u) ** 3;   // blown out, and soon slowed by the air
     o.x = p.x + p.dx * p.far * gone; o.y = p.y + p.dy * FAR * gone + UP * u * u; o.z = p.z + p.dz * p.far * gone;
     o.big = p.big * (0.3 + 0.95 * gone);
-    o.dense = p.dense * Math.min(1, u * 9) * (1 - u) ** 1.5;
+    o.dense = p.dense * Math.min(1, u * 9) * (1 - u) ** 1.2;
 }
 
 export class Breath {
@@ -64,10 +66,10 @@ export class Breath {
         if (i < 0 || this.now <= 0 || this.hidden(x, y, z, whose)) return;
         const p = this.puffs[this.next] ??= { born: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, far: 0, big: 0, dense: 0 }, side = (i % 2 ? 1 : -1) * 0.12;
         this.next = (this.next + 1) % MOST;
-        p.born = this.t; p.x = x; p.y = y; p.z = z;
+        p.born = this.t; p.x = x + dx * BEFORE * big; p.y = y; p.z = z + dz * BEFORE * big;
         p.dx = dx - dz * side; p.dz = dz + dx * side; p.dy = -0.12 + 0.05 * i;
         p.far = FAR + CARRIED * Math.abs(speed);   // (it goes on a little with whoever walks into it)
-        p.big = 0.42 * big; p.dense = this.now * (0.62 - 0.07 * i);
+        p.big = 0.68 * big; p.dense = this.now * (1.15 - 0.1 * i);
     }
     /** `dt` s on; each puff in the air is `put`. */
     flush(dt: number, put: (x: number, y: number, z: number, big: number, dense: number) => void) {

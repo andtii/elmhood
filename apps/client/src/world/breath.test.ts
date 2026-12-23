@@ -25,7 +25,7 @@ describe('breath', () => {
         l.at = 0.999; l.out = 9;
         one();
         const near = inAir(b, 0.2)[0]!, later = inAir(b, 0.8)[0]!;
-        expect(near[2]).toBeLessThan(0);
+        expect(near[2]).toBeLessThan(-0.2);   // (clear of the face)
         expect(later[2]).toBeLessThan(near[2]!);
         expect(later[3]).toBeGreaterThan(near[3]!);
         expect(later[4]).toBeLessThan(near[4]!);
