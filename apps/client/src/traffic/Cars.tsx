@@ -14,14 +14,14 @@ import { environment } from '../sky/environment.ts';
 import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
-import { AXLES, TAXI, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
+import { AXLES, TAXI, besideOf, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
 import { CAR_WORDS, RARE, SEEN_AT, RareFleets, rareModel, rareOf } from './rare.ts';
 import { sightings } from '../sightings.ts';
 import { MID, levelAt } from '../vehicles/fleet.ts';
 import { LITE } from '../device.ts';
 import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
 import { BRAKE_LAMP, RED_LAMP, WHITE_LAMP, mirrored, streaks } from '../sky/streaks.ts';
-import { BRAKING, DRIVING, FARE, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
+import { BESIDE, BRAKING, DRIVING, FARE, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
 import { pruneHeights } from './heights.ts';
@@ -96,8 +96,8 @@ export const Cars = component((ctx) => {
         const px = me.position.x, pz = me.position.z;
         const inRoad = streaks();
         inRoad.now(light.night, roadWet, environment.snowCover);
-        /** Car `id` as `pose` and `ground` have it: `lit` its signals, `driven`: somebody is in it, `fare`: and in the back seat. */
-        const draw = (id: number, rare: number, type: number, paint: Color, seed: number, lit: number, driven: boolean, fare = false) => {
+        /** Car `id` as `pose` and `ground` have it: `lit` its signals, `driven`: somebody is in it, `fare`: and in the back seat, `beside`: and beside the driver. */
+        const draw = (id: number, rare: number, type: number, paint: Color, seed: number, lit: number, driven: boolean, fare = false, beside = false) => {
             const dx = pose.x - px, dz = pose.z - pz, model = rare < 0 ? models[type]! : rareModel(rare);
             carMatrix(pose, ground, m, q, e, v, one);
             const d2 = dx * dx + dz * dz;
@@ -107,7 +107,7 @@ export const Cars = component((ctx) => {
                 if (r.fresh) rides.set(id, r);
                 ride(r, rare < 0 ? springs[type] : rareSprings[rare] ??= springOf(model), t, pose.x, pose.z, pose.yaw, pose.v, ground.y, ground.pitch);
             }
-            const lamps = !driven ? 0 : DRIVING + (fare ? FARE : 0) + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
+            const lamps = !driven ? 0 : DRIVING + (fare ? FARE : 0) + (beside ? BESIDE : 0) + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
             const level = rare < 0 ? levelAt(d2, levels.get(id)) : levelAt(d2, levels.get(id), MID, RARE_NEAR);
             levels.set(id, level);
             (rare < 0 ? fleet : rares.of(rare)).push(type, level, m, paint, r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seed);
@@ -140,7 +140,7 @@ export const Cars = component((ctx) => {
             if (dx * dx + dz * dz > VIEW * VIEW) continue;
             if (!carGround(id, pose, ground)) continue;
             const rare = rareOf(pose.kind, id), type = rare < 0 ? modelOf(pose.kind, id) : 0;
-            draw(id, rare, type, rare < 0 ? paintOf(pose.kind, id) : RARE[rare]!.paint, seedOf(pose.kind, id), view.signals(id, pose.v), true);
+            draw(id, rare, type, rare < 0 ? paintOf(pose.kind, id) : RARE[rare]!.paint, seedOf(pose.kind, id), view.signals(id, pose.v), true, false, type !== TAXI && besideOf(pose.kind, id));
         }
         // the taxis: in their rank, left somewhere, or with a player in them (taxi/)
         const cabs = taxis(performance.now());
