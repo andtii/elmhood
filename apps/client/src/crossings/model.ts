@@ -107,7 +107,9 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
         if (near.d > c.reach) continue;
         const from = Math.max(0, near.s - OVER), n = Math.ceil((Math.min(l.len, near.s + OVER) - from) / 0.25);
         // the slabs: between the rails and on either side, a new one every JOINT m
-        for (const [a, b] of [[-PANEL_HALF, -RAIL_C - HEAD / 2], [-RAIL_C + HEAD / 2 + GROOVE, RAIL_C - HEAD / 2 - GROOVE], [RAIL_C + HEAD / 2, PANEL_HALF]] as const) for (let i = 0; i * PIECE < n * 0.25; i++) {
+        // (in strips, or the street's folds came up through their middles)
+        const inner = RAIL_C - HEAD / 2 - GROOVE, outer = RAIL_C + HEAD / 2, mid = (outer + PANEL_HALF) / 2;
+        for (const [a, b] of [[-PANEL_HALF, -mid], [-mid, -outer], [-inner, -inner / 2], [-inner / 2, 0], [0, inner / 2], [inner / 2, inner], [outer, mid], [mid, PANEL_HALF]] as const) for (let i = 0; i * PIECE < n * 0.25; i++) {
             const s = i * PIECE, row = [s + (i % 6 ? 0 : SEAM), s + PIECE].map((u) => { at(l, from + u, here); return [a, b].map((w) => inStreet(here.x - here.tz * w, here.z + here.tx * w)); });
             const quad = [row[0]![0], row[0]![1], row[1]![1], row[1]![0]].filter((p): p is V3 => !!p).map(([x, y, z]): V3 => [x, y - LIFT + SLAB_LIFT, z]);
             if (quad.length === 4) g.fan(quad, [0, 1, 0], SLAB);
