@@ -1,0 +1,11 @@
+{
+  "title": "Ut genom dörren",
+  "text": "Nästan alla bybor går nu ut och in genom sin egen dörr, nerför trappan och längs trädgårdsgången, i stället för rakt ut ur väggen och genom häcken.",
+  "date": "2026-12-23",
+  "at": {
+    "x": -466,
+    "z": -548,
+    "yaw": 1.9
+  },
+  "kind": "life"
+}

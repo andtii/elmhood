@@ -10,7 +10,7 @@ import { dayOf } from './clock.ts';
 import { LOOKS } from './looks.ts';
 import { peopleMaker, walksMaker, type Walk } from './plan.ts';
 
-const { roads, tiles, places, opts } = readTown(resolve(process.cwd(), '../..'), ''), net = prepNet(buildWalkNet(roads, tiles, places, opts));
+const { roads, tiles, places, opts } = readTown(resolve(process.cwd(), '../..'), '', false), net = prepNet(buildWalkNet(roads, tiles, places, opts));
 const day = (s: string) => dayOf(Date.parse(`${s}T12:00:00Z`));
 const kindAt = (k: string) => new Set(net.places.filter((p) => p.k === k).map((p) => p.v));
 const shops = kindAt('shop'), food = kindAt('food'), schools = kindAt('school');

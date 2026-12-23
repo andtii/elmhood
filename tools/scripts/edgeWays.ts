@@ -42,7 +42,7 @@ type Tile = Loaded & { site: ReturnType<typeof siteOf>; plots: XZ[][]; posts: Ma
 const edgesOf = (d: NonNullable<Garden['down']>): [XZ, XZ][] => [-1, 1].map((k) => [onSunk(d, 0, (k * d.w) / 2), onSunk(d, Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]), (k * d.w) / 2)]);
 
 /** Garden `g` of a house in tile `from`, cut at the tiles' edges: what lies in each. */
-function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map<string, Garden> {
+function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Loaded>): Map<string, Garden> {
     const out = new Map<string, Garden>(), two = (v: number) => Math.round(v * 100) / 100, { id: name, footprint, obb } = tiles.get(from)!.t.buildings.find((b) => b.id === g.id)!;
     const part = (id: string): Garden | undefined => {
         const t = tiles.get(id)?.t;
@@ -69,7 +69,7 @@ function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map
 }
 
 /** The seen gardens near an edge of tile `id`, laid out by the houses and the streets of the tiles round it too. */
-function seenOver(id: string, tiles: ReadonlyMap<string, Tile>): Garden[] {
+function seenOver(id: string, tiles: ReadonlyMap<string, Loaded>): Garden[] {
     const l = tiles.get(id)!, { minX, maxX, minZ, maxZ } = l.t.bounds, own = new Set(l.t.buildings.filter((b) => b.garden && b.front !== undefined && !l.hand.has(b.id) && Math.min(b.obb.cx - minX, maxX - b.obb.cx, b.obb.cz - minZ, maxZ - b.obb.cz) < NEAR).map((b) => b.id));
     if (!own.size) return [];
     const { tx, ty } = l.t, all = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, y]) => tiles.get(tileId(tx + x!, ty + y!)) ?? []), there = (x: number, y: number) => (tiles.has(tileId(tx + x, ty + y)) ? 250 : 0);
@@ -77,6 +77,12 @@ function seenOver(id: string, tiles: ReadonlyMap<string, Tile>): Garden[] {
     const inside = ([x, z]: XZ) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
     return layOut(t, (b) => all.some((o) => o.hand.has(b)), siteOf(t, all.flatMap((o) => (o.streets ? standingIn(o.streets) : []))), undefined, (b) => own.has(b.id), { full: true }).out
         .filter((g) => ![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x): XZ => [x.x, x.z]), ...(g.down ? edgesOf(g.down).flat() : [])].every(inside));
+}
+/** The seen gardens that reach over an edge, each tile its part of them. */
+export function seenParts(tiles: ReadonlyMap<string, Loaded>): Map<string, Garden[]> {
+    const out = new Map<string, Garden[]>();
+    for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (out.get(to) ?? out.set(to, []).get(to)!).push(part);
+    return out;
 }
 /** The ways over the edges of the tiles `ids`, by tile. `loaded`: gets the tiles as they were loaded for it. */
 export function edgeWays(root: string, ids: readonly string[] = townTileIds(root), loaded = new Map<string, Loaded>()): Record<string, Edges> {
@@ -113,8 +119,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
     for (const [id, again] of Object.entries(lookAgain(root))) if (loaded.has(id)) of(id).again = again;
     for (const id of loaded.keys()) { const land = landOf(root, id); if (land) of(id).land = land; }
     for (const [id, l] of loaded) tiles.set(id, { ...l, site: siteOf(l.t, l.streets ? standingIn(l.streets) : []), plots: [], posts: posts.get(id)!, laid: [] });
-    // the seen gardens that reach over an edge, each tile its part
-    for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (of(to).seen ??= []).push(part);
+    for (const [id, parts] of seenParts(tiles)) of(id).seen = parts;
     // first all that leave their tile, and every garden's ground: a way goes through nobody's
     for (const [id, l] of tiles) l.plots = lay(id, (s) => {
         const d = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, to = tileId(Math.floor((s.b[0] + ((s.b[0] - s.a[0]) / d) * 0.3) / 250), Math.floor(-(s.b[1] + ((s.b[1] - s.a[1]) / d) * 0.3) / 250));

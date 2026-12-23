@@ -2,11 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
-import { BENCH_FRONT, buildWalkNet, readTown, tileBenches, type NetTile } from './walknet.ts';
+import { BENCH_FRONT, buildWalkNet, readTown, tileBenches, type NetTile, type XZ } from './walknet.ts';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { benchPropId, withBenches } from '../../apps/client/src/world/props/tileBenches.ts';
-import { prepNet, Router } from '../../packages/walk/src/net.ts';
+import { outOf, prepNet, Router } from '../../packages/walk/src/net.ts';
+import { segsCross } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 
 const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
@@ -56,6 +57,31 @@ test('the town has homes, work, shops, food and schools, and one can walk betwee
         const a = home[i * 70].v, shop = of('shop')[i].v;
         assert.ok(r.route(a, shop), `home ${a} to shop ${shop}`);
     }
+});
+
+test("people come out of the door one sees, along its garden's own way, and through no hedge, fence, car or neighbour's wall", () => {
+    const cm = (p: readonly number[]) => `${Math.round(p[0]! * 100)},${Math.round(p[1]! * 100)}`;
+    const doors = new Map(tiles.flatMap((t) => [...t.doors!.ways.values()].flat()).map((w) => [cm(w[0]!), w]));
+    const cells = new Map<string, [XZ, XZ][]>(), at = (a: XZ, b: XZ) => { const out: string[] = []; for (let x = Math.floor(Math.min(a[0], b[0]) / 25); x <= Math.floor(Math.max(a[0], b[0]) / 25); x++) for (let z = Math.floor(Math.min(a[1], b[1]) / 25); z <= Math.floor(Math.max(a[1], b[1]) / 25); z++) out.push(`${x},${z}`); return out; };
+    for (const t of tiles) for (const f of t.doors!.fences) for (let i = 1; i < f.length; i++) for (const k of at(f[i - 1]!, f[i]!)) (cells.get(k) ?? cells.set(k, []).get(k)!).push([f[i - 1]!, f[i]!]);
+    const homes = net.places.filter((p) => p.k === 'home'), through: string[] = [], steep: string[] = [];
+    let own = 0, walls = 0;
+    for (const p of homes) {
+        const v = outOf(net, p.v), pts = v.map((i): XZ => [net.x[i]!, net.z[i]!]), seen = doors.has(cm(pts[0]!));
+        if (seen) own++;
+        // down its steps no steeper than steps are
+        for (let i = 1; i < v.length; i++) if (net.lift[v[i - 1]!]! - net.lift[v[i]!]! > 0.25 + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1])) steep.push(`${pts[i]}: ${net.lift[v[i - 1]!]!.toFixed(2)} to ${net.lift[v[i]!]!.toFixed(2)}`);
+        let hit = false;
+        for (let i = 1; i < pts.length && !hit; i++) hit = at(pts[i - 1]!, pts[i]!).some((k) => cells.get(k)?.some(([a, b]) => segsCross(pts[i - 1]!, pts[i]!, a, b)));
+        if (hit && seen) through.push(pts[0]!.join());
+        if (hit && !seen) walls++;
+    }
+    assert.deepEqual(through, []);
+    // (a few whose steps end on the pavement itself: a step down of some decimetres there)
+    assert.ok(steep.length < 40, `${steep.length} fall from their steps: ${steep.slice(0, 12).join(' | ')}`);
+    // (the others are made by hand, or have no clear way from their door: they come out of a wall as before, 57 of them through a hedge)
+    assert.ok(own > homes.length * 0.85, `${own} of ${homes.length}`);
+    assert.ok(walls < 80, `${walls} through a hedge`);
 });
 
 test('people get to the benches that face a way, from in front of them', () => {

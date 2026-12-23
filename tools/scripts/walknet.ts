@@ -22,7 +22,9 @@ import { buildRideNet } from './ridenet.ts';
 import { isHouse } from '../../packages/town-kit/src/house-look.ts';
 import { gardenBuildings } from '../../packages/town-kit/src/garden-buildings.ts';
 import type { GenBuilding, GenTile } from '../../packages/town-kit/src/types.ts';
-import { seenOf } from './loadedTiles.ts';
+import { seenParts } from './edgeWays.ts';
+import { loadedTile, seenOf } from './loadedTiles.ts';
+import { doorWays, type DoorWay, type DoorWays } from './doorWays.ts';
 import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { playBenches } from '../../apps/client/src/world/playgrounds.ts';
@@ -32,6 +34,7 @@ import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.
 import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
+import { segMeet } from '../../packages/protocol/src/segMeet.ts';
 import { nearestOnSeg, segSegDist, segsCross } from '../../packages/protocol/src/segment.ts';
 
 const load = createRequire(import.meta.url);
@@ -69,6 +72,8 @@ export type NetTile = {
     signs?: { p: XZ }[];
     /** what else stands in the street (streets.gen.json) */
     things?: { k: string; p: XZ; a: number }[];
+    /** the ways out of its homes' front doors, and the gardens they go through (doorWays.ts); without them people come out of the wall nearest the street */
+    doors?: DoorWays;
 };
 
 /** No line comes nearer a wall than this (m). */
@@ -184,7 +189,7 @@ export type WalkOptions = { anyHouse?: boolean };
 
 export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[], opts: WalkOptions = {}): NetJson {
     // --- what stands in the way
-    const walls = new Cells<Ring>(), water = new Cells<Ring>(), fences = new Cells<Seg>(), rails = new Cells<Seg>(), posts = new Cells<XZ>(), town = new Cells<XZ>();
+    const walls = new Cells<Ring>(), plots = new Cells<Ring>(), hedges = new Cells<Seg>(), water = new Cells<Ring>(), fences = new Cells<Seg>(), rails = new Cells<Seg>(), posts = new Cells<XZ>(), town = new Cells<XZ>();
     const builtUp = new Cells<Ring>(), platforms = new Cells<Ring>(), drive = new Cells<Seg & { w: number; e: RoadsEdge }>();
     const graded = new Map<string, { p: XZ; h: number }[]>();
     for (const t of tiles) {
@@ -199,6 +204,8 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
             if (BUILT_UP_LAND.has(a.kind)) addRing(builtUp, { id: '', ring: a.ring });
         }
         for (const f of barriersOff(t, DRIVE)) for (let i = 0; i + 1 < f.pts.length; i++) addLine(fences, { a: f.pts[i], b: f.pts[i + 1] });
+        for (const g of t.doors?.plots ?? []) addRing(plots, { id: g.house, ring: g.ring });
+        for (const f of t.doors?.fences ?? []) for (let i = 0; i + 1 < f.length; i++) addLine(hedges, { a: f[i], b: f[i + 1] });
         for (const r of t.rails) for (let i = 0; i + 1 < r.pts.length; i++) addLine(rails, { a: r.pts[i], b: r.pts[i + 1] });
         for (const [x, z] of t.trees) posts.add([x, z], x, z, x, z);
         for (const p of t.props) if (!/crossing|zebra|_|school|bank|clinic|dentist|library|police|pharmacy/.test(p.kind) || p.kind === 'waste_basket' || p.kind === 'bus_stop') posts.add(p.p, p.p[0], p.p[1], p.p[0], p.p[1]);
@@ -371,24 +378,28 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
     const segs = new Cells<Seg & { e: E; cuts: { t: number; v: number }[] }>();
     const cut = new Map<E, { t: number; v: number }[]>();
     for (const e of keep) if (!e.x) { const s = { a: verts[e.a].p, b: verts[e.b].p, e, cuts: [] }; addLine(segs, s); cut.set(e, s.cuts); }
-    /** Joins a door at p to the nearest line it has a clear way to; -1: none. */
-    const doorAt = (p: XZ, own: string): { v: number; d: number; join: () => number } | null => {
+    /** Does the way from a to b go through a hedge, a fence or a thing in a garden? */
+    const hedged = (a: XZ, b: XZ) => { for (const f of hedges.near(a, b, 0)) if (segsCross(a, b, f.a, f.b)) return true; return false; };
+    /** Or through somebody's garden (not `own`'s, where it ends)? */
+    const through = (a: XZ, b: XZ, own: string) => hedged(a, b) || [...plots.near(a, b, 0)].some((r) => r.id !== own && (inRing(r.ring, b[0], b[1]) || r.ring.some((p, i) => segsCross(a, b, p, r.ring[(i + 1) % r.ring.length]))));
+    /** Joins a door at p to the nearest line it has a clear way to; -1: none. `way`: how one comes there from the door itself, through its own garden. */
+    const doorAt = (p: XZ, own: string, way?: DoorWay, open = false): { v: number; d: number; join: () => number } | null => {
         for (const reach of [12, DOOR_REACH]) {
             const c = [...segs.near(p, p, reach)].map((s) => ({ s, pr: nearestOnSeg(p[0], p[1], s.a, s.b) })).filter((x) => x.pr.d < reach).sort((a, b) => a.pr.d - b.pr.d).slice(0, 4);
             for (const { s, pr } of c) {
                 const y = verts[s.e.a].y !== null || verts[s.e.b].y !== null;
-                if (y || !clear(p, pr.q, false, own, 0.4)) continue;
+                if (y || !clear(p, pr.q, false, own, 0.4) || way && through(p, pr.q, own) || open && hedged(p, pr.q)) continue;
                 // never over a street to the door
                 let road = false;
                 for (const d of drive.near(p, pr.q, 8)) if (segSegDist(p, pr.q, d.a, d.b) < d.w - 0.7) { road = true; break; }
                 if (road) continue;
                 return { v: -1, d: pr.d, join: () => {
-                    const v = vert(p, 2);
+                    const from = (way ?? [[...p, 2] as const]).map(([x, z, lift]) => vert([x, z], lift)), v = from[from.length - 1]!;
                     let w: number;
                     if (pr.t <= 0.01) w = s.e.a; else if (pr.t >= 0.99) w = s.e.b;
                     else { w = vert(pr.q, verts[s.e.a].lift); s.cuts.push({ t: pr.t, v: w }); }
-                    doors.push({ a: v, b: w, k: 1, extra: 0, x: false, door: true });
-                    return v;
+                    from.forEach((a, i) => doors.push({ a, b: from[i + 1] ?? w, k: 1, extra: 0, x: false, door: true }));
+                    return from[0]!;
                 } };
             }
         }
@@ -396,7 +407,9 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
     };
     const doors: E[] = [];
     const places: Place[] = [];
-    const wallDoor = (b: NetTile['buildings'][0]) => {
+    /** The middle of a wall with the shortest way out; through no hedge, if there is one such. */
+    const wallDoor = (b: NetTile['buildings'][0]) => wallOut(b, true) ?? wallOut(b, false);
+    const wallOut = (b: NetTile['buildings'][0], open: boolean) => {
         let area = 0;
         const f = b.footprint;
         for (let i = 0, j = f.length - 1; i < f.length; j = i++) area += f[j][0] * f[i][1] - f[i][0] * f[j][1];
@@ -406,10 +419,25 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
             if (l < 2) continue;
             const u = unit(f[j], f[i]), s = area > 0 ? 1 : -1;
             const p: XZ = [(f[i][0] + f[j][0]) / 2 + u[1] * s * 0.45, (f[i][1] + f[j][1]) / 2 - u[0] * s * 0.45];
-            const d = doorAt(p, b.id);
+            const d = doorAt(p, b.id, undefined, open);
             if (d && (!best || d.d < best.d)) best = d;
         }
         return best;
+    };
+    /** The way out of a door until it comes to a line of the network: over it, or to the place by the street with a clear way to one. */
+    const toLine = (id: string, way: DoorWay): ReturnType<typeof doorAt> => {
+        for (let i = 1; i < way.length; i++) {
+            const [ax, az, al] = way[i - 1]!, [bx, bz, bl] = way[i]!, a: XZ = [ax, az], b: XZ = [bx, bz], l = dist(a, b), on = (u: number): DoorWay => [...way.slice(0, i), [ax + (bx - ax) * u, az + (bz - az) * u, al + (bl - al) * u]];
+            if (!clear(a, b, true, id, 0.2)) return null;
+            const stop = hedged(a, b);
+            let first = Infinity;
+            for (const s of segs.near(a, b, 0)) { const m = segMeet(a, b, s.a, s.b); if (m) first = Math.min(first, dist(a, m) / l); }
+            // (a hair's breadth short of it)
+            if (first < Infinity) { const to = on(Math.max(0, first - 0.02 / l)), p = to[to.length - 1]!, got = hedged(a, [p[0], p[1]]) ? null : doorAt([p[0], p[1]], id, to); if (got) return got; }
+            if (stop) return null;
+            if (i === way.length - 1) for (let k = 0; k <= Math.min(3, l); k += 0.5) { const to = on(1 - k / l), p = to[to.length - 1]!, got = doorAt([p[0], p[1]], id, to); if (got) return got; }
+        }
+        return way.length > 1 ? null : doorAt([way[0]![0], way[0]![1]], id, way);
     };
     const done = new Set<string>();
     for (const t of tiles) {
@@ -423,8 +451,12 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
             const work = WORK[b.kind] ?? (b.name && b.kind === 'yes' ? 0.6 : 0);
             if (work > 0) kinds.push(['work', Math.max(1, Math.min(120, Math.round((floor * work) / 40)))]);
             if (!kinds.length) continue;
-            const v = wallDoor(b)?.join() ?? -1;
-            if (v >= 0) for (const [k, w] of kinds) places.push({ id: b.id, k, v, w, ...(b.name ? { n: b.name } : {}) });
+            const seen = kinds[0]![0] === 'home' ? (t.doors?.ways.get(b.id) ?? []).flatMap((w) => toLine(b.id, w) ?? []) : [], at = seen.length ? seen : [wallDoor(b)];
+            // (a house of several doors: some of its people to each)
+            at.forEach((d, i) => {
+                const v = d?.join() ?? -1;
+                if (v >= 0) for (const [k, w] of kinds) if (k === 'home' || !i) places.push({ id: b.id, k, v, w: k === 'home' ? Math.max(1, Math.round(w / at.length)) : w, ...(b.name ? { n: b.name } : {}) });
+            });
         }
     }
     // the town's shops, cafés, schools and so on, by their own doors
@@ -478,7 +510,7 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
         return id[i];
     };
     for (const e of out) {
-        const a = num(e.a), b = num(e.b), key = `${Math.round(e.k * 100)},${Math.round(e.extra * 100)},${e.x ? 1 : 0}`;
+        const a = num(e.a), b = num(e.b), key = `${Math.round(e.k * 100)},${Math.round(e.extra * 100)},${(e.x ? 1 : 0) + (e.door ? 8 : 0)}`;
         let k = kinds.get(key);
         if (k === undefined) { kinds.set(key, k = kinds.size); net.kinds.push(key.split(',').map(Number) as [number, number, number]); }
         net.e.push(a - pa, b - a, k);
@@ -528,9 +560,20 @@ function largest(edges: E[], n: number): E[] {
     return edges.filter((e) => find(e.a) === best);
 }
 
+/** The ways out of a town's homes, by its tiles; laid out once (some 10 s for Älmhult's). */
+const doorsKept = new Map<string, DoorWays[]>();
+function doorsOf(root: string, key: string, ids: string[]): DoorWays[] {
+    const k = `${root} ${key}`, kept = doorsKept.get(k);
+    if (kept) return kept;
+    const loaded = new Map(ids.map((id) => [id, loadedTile(root, id)!])), parts = seenParts(loaded), out = ids.map((id) => doorWays(loaded.get(id)!, parts.get(id)));
+    doorsKept.set(k, out);
+    return out;
+}
+
 /** The whole town's generated data, read from a checkout: Älmhult's, or with `key` a town of the
- *  region's (town/areas/<key>/: its roads, places and tiles), and how to build its network. */
-export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile[]; places: TownPlace[]; opts: WalkOptions } {
+ *  region's (town/areas/<key>/: its roads, places and tiles), and how to build its network. Without `doors` nobody
+ *  needs to know where its homes' own doors are, and it is read much sooner. */
+export function readTown(root: string, key = '', doors = true): { roads: Roads; tiles: NetTile[]; places: TownPlace[]; opts: WalkOptions } {
     const roads = JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')) as Roads;
     const tiles: NetTile[] = [];
     for (const id of key ? townTileIds(root, key) : almhultTileIds(root)) {
@@ -543,6 +586,7 @@ export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile
         // with the benches it puts up itself, as the client has them
         tiles.push(withBenches(withPathLamps(pavementsOf(key, t, DRIVE)), [...tileBenches(root, id) ?? [], ...playBenches(id)]));
     }
+    if (doors) for (const [i, d] of doorsOf(root, key, tiles.map((t) => t.id)).entries()) tiles[i]!.doors = d;
     const places = (JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/places.gen.json` : 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] }).places;
     return { roads: { ...roads, edges: pavementsOn(key, roads.edges, DRIVE) }, tiles, places, opts: key ? { anyHouse: true } : {} };
 }
