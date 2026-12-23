@@ -20,7 +20,8 @@ export function furnish(up: PubParts, down: PubParts, f: LocalFrame) { for (cons
 /** The same a part at a time, so that none is a long task on a phone. */
 export function furnishing(up: PubParts, down: PubParts, f: LocalFrame): (() => void)[] {
     const k = new PubFurniture(up, f, FLOOR), h = CEIL - FLOOR, c = new PubFurniture(down, f, CELLAR_FLOOR), low = CELLAR_CEIL - CELLAR_FLOOR;
-    const lamp: Lamp = (u, v, reach = 4.5, stays = false) => c.pendant(u, v, low, 1.75, { shade: C.lamp, reach, stays });
+    // (strong: the cellar's floor and walls are nearly black, and take little of it)
+    const lamp: Lamp = (u, v, reach = 4.5, stays = false) => c.pendant(u, v, low, 1.75, { shade: C.lamp, reach, stays, light: [2.3, 1.8, 1.2] });
     return [() => streetTables(k, h), () => streetBar(k, h), () => cellarBar(c, lamp), () => cellarTables(c, lamp, down, f), () => cellarGames(c, lamp, down, f)];
 }
 type Lamp = (u: number, v: number, reach?: number, stays?: boolean) => void;

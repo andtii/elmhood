@@ -1,16 +1,16 @@
 // Two Guys' rooms as drawn: the bare rooms (pub.ts), what stands in them (pub-things.ts) and hangs on
 // their walls (pub-art.ts), in the light of their own lamps. Steps for hall/room.ts, a few ms each.
 import { Color, type BufferGeometry } from 'three';
-import { bakeOpenAndShut, frameBox, LocalFrame, MeshBuilder, sheet, shutGlow, type RoomLamp } from '@elmhood/town-kit';
+import { bakeOpenAndShut, frameBox, LocalFrame, MeshBuilder, shadeCorners, sheet, shutGlow, type RoomLamp } from '@elmhood/town-kit';
 import { hangPictures, layBoards, paintBoards, type Hung } from '../../../../../apps/client/src/hall/pictures.ts';
 import type { RoomOptions } from '../../../../../apps/client/src/hall/room.ts';
 import { ART, pubArt, type ArtName } from './pub-art.ts';
 import { furnishing } from './pub-things.ts';
-import { BEAM, BEAMS, CELLAR, CELLAR_CEIL, CELLAR_FLOOR, DART, DOOR_H, DOOR_W, DOWN_DOOR, FLOOR, FRONT, NOOK, POOL, RAILS, ROOM, ROOM_DOOR, SHUFFLE, SIGN_AT, SILL, STAGE, STAIRS, VF, shell, woodFloor } from './pub.ts';
+import { BEAM, BEAMS, CELLAR, CELLAR_CEIL, CELLAR_FLOOR, CELLAR_ROOM, DART, DOOR_H, DOOR_W, DOWN_DOOR, FLOOR, FRONT, NOOK, POOL, RAILS, ROOM, ROOM_DOOR, SHUFFLE, SIGN_AT, SILL, STAGE, STAIRS, STREET_ROOM, VF, shell, woodFloor } from './pub.ts';
 
 const C = {
     boards: new Color('#b8966e'), tiles: new Color('#8b8d8c'), wall: new Color('#e2d6bf'), ceil: new Color('#d8cfc0'),
-    cFloor: new Color('#5d5854'), cWall: new Color('#4d4745'), cCeil: new Color('#b5a997'),
+    cFloor: new Color('#5b5653'), cJoint: new Color('#837a70'), cSkirt: new Color('#2b2523'), cWall: new Color('#4d4745'), cCeil: new Color('#b5a997'),
     step: new Color('#8a6a48'), rise: new Color('#4a3a2c'), steel: new Color('#24262a'), wine: new Color('#8e4146'),
     beam: new Color('#3b2a20'), ochre: new Color('#b98a3c'), white: new Color('#d9d5cb'), pale: new Color('#c9a67a'), hand: new Color('#8a5a34'),
 };
@@ -28,11 +28,11 @@ export function roomSteps(f: LocalFrame): RoomOptions['steps'] {
             () => shell(up, well, down, f, C),
             () => { rails(up, f); panels(up, down, f); },
             ...furnishing({ m: up, glow, lamps }, { m: down, glow: deep, lamps: below }, f),
-            () => { upper = up.geometry(); },
-            () => { lower = down.geometry(); },
+            () => { upper = shadeCorners(up.geometry(), f, STREET_ROOM); },
+            () => { lower = shadeCorners(down.geometry(), f, CELLAR_ROOM); },
             () => add('lit', bakeOpenAndShut(upper, lamps, ambient)),
             () => add('lit', bakeOpenAndShut(well.geometry(), [...lamps, ...below], ambient)),
-            () => { const m = new MeshBuilder(); woodFloor(m, f, C.boards); add('floor', layBoards(bakeOpenAndShut(m.geometry(), lamps, ambient), f, 'v'), { picture: paintBoards() }); },
+            () => { const m = new MeshBuilder(); woodFloor(m, f, C.boards); add('floor', layBoards(bakeOpenAndShut(shadeCorners(m.geometry(), f, STREET_ROOM), lamps, ambient), f, 'v'), { picture: paintBoards() }); },
             () => { bakeOpenAndShut(lower, [...below, ...lamps], ambient); },
             () => add('lit', lower, { when: indoors }),
             () => add('glow', shutGlow(glow.geometry(), lamps)),
