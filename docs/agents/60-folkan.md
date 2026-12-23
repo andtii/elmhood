@@ -1,0 +1,12 @@
+# 60. Folkets Hus' programme (core area `folkan`)
+
+| What | Where |
+|---|---|
+| Reading the house's start page (the programme is data in its own script, `vueData_sessions`), robots.txt, the coming week, the cache everybody shares, the posters' pictures (pure, tested on the page as it was) | `packages/protocol/src/folkan.ts`, `folkan.test.ts`, `folkan.fixture.html`, `folkan.robots.txt` |
+| `GET /folkan`: the Worker's Durable Object (kept in its storage), a Vite middleware in dev (`devFolkan`; `ELMHOOD_FOLKAN=<file>` reads a saved page) | `deploy/cloudflare/src/worker.ts` (`WORKER_PATHS`), `apps/client/vite.config.ts` |
+| Which posters, the board's rows (pure, tested); asking our server; drawing; one canvas and one mesh for a building's posters and board | `apps/client/src/folkan/` (`pick.ts`, `store.ts`, `draw.ts`, `wall.ts`) |
+| Where they hang: Folkets Hus' `building.tsx` gives `folkanWall` its panels through `detail`'s `also` | `town/tiles/+1_+2/buildings/w378370238/` |
+
+- **The source** is folketshusalmhult.se, "På duken" (films) and "På scenen" (stage). It has no feed, but its start page carries the whole programme, months ahead, as data. It is read **at most once a week** (`FOLKAN_FRESH`), only after somebody asked, with robots.txt first (a rule against `/` stops it) and `FOLKAN_AGENT` as the User-Agent. Failures wait an hour, doubling to a day. The last good read is shown for three weeks, then nothing. A page without the data counts as a failure: the site changed, fix `parseFolkan` against a new fixture.
+- **The pictures** are the ones the site shows for each film and show (the owner's choice: the programme is public), fetched by our server, never by a browser: one a request, at least 2 s apart, only for the shows in the coming two weeks, each once (JPEG, PNG or WebP, at most 2 MB), kept in storage in parts (a stored value holds at most 128 KiB) and dropped when their show leaves the programme, served at `/folkan?img=<id>` (a week's cache). A reply says `more` while some are still to come, and the client asks again in 20 s. A poster shows its picture over a strip with the day and time; until it has come, or without one, our own text template (title, day and time, film or stage, the site's tag). The board lists the week.
+- Without a programme (not read yet, the site down, our server not answering) the posters and the board say "Program: folketshusalmhult.se".

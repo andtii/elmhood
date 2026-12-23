@@ -1,0 +1,15 @@
+# 47. Trails on the map (core area `trails`)
+
+The kommun's hiking trails and running tracks, on the town map behind its 🥾 button.
+
+| What | Where |
+|---|---|
+| Fetching them: OpenStreetMap's route relations in Älmhults kommun (out of the extract, section 8) and Naturvårdsverket's trail register (WFS, CC0), one request, into `data/raw/trails/` (not committed) | `pnpm fetch-trails [--force]` (`tools/pipeline/src/fetch-trails.ts`) |
+| Reading both, names a person would say, colours from the marking, one trail where both have it, cut at the region's edge (pure, tested) | `tools/pipeline/src/trails.ts` |
+| `town/trails.gen.json`: one trail per line (id, name, kind `led` or `spår`, colour, length, source, lines in whole world metres), deterministic | `pnpm build-trails` (`build-trails.ts`) |
+| On the map: drawn over the region's picture and the towns' maps, under the labels; a tap on one is the tapped spot (section 19), its card naming the trail with its length (`🥾 Älmetrailen · 2,8 km`), with "Hoppa hit" where there is ground and without where there isn't; picking and the card's words are pure, tested | `apps/client/src/map/trails.ts`; the button and the hooks in `Map.tsx` |
+
+- The file is fetched the first time the map shows the trails (about 32 kB, 12 kB compressed), never before. The trails are cut at the region's edge (`clipTrails`), so the map, which is the region's, shows all of what is kept; a trail wholly outside it is left out. Its length is still the whole trail's.
+- A register trail that runs within 30 m of an OpenStreetMap one for 60 % of its points is the same trail and is left out. A name OpenStreetMap has in English is put in Swedish (`tidyOsmName`); the register's generic "Vandringsled (Längd: …)" becomes its reserve and its marking ("Taxås, orange led").
+- Many of the kommun's trails (Naturkartan has them all) are in neither source: Östra Möckelnleden, Råshult's paths, Majtorpsrundan, the lit tracks (Haganäs, Liatorp, Häradsbäck; Klöxhultsrundan is routed by section 48) and others. Naturkartan's data has no open licence, so it isn't used: map a missing trail in OpenStreetMap (a `route=hiking` relation, or `route=fitness_trail` for a lit track), then `pnpm fetch-trails --force` and `pnpm build-trails`.
+- Refresh a few times a year at most; both servers are public and shared.
