@@ -9,6 +9,7 @@ import { paintYard, yardLook, yardWay } from './ground/yardPaint.ts';
 import { DRIVE, WEAR } from './ground/roads.ts';
 import { footShade, type Stands } from './ground/standsOn.ts';
 import type { OpenPictures } from './tileWork.ts';
+import { openedNear, SCRUB } from './nature/opened.ts';
 import { tileLevels, wholePond } from './water/tileLevels.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
@@ -63,13 +64,15 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPic
         f.addColorStop(1 - at, '#7f7c62'); f.addColorStop(1, worn[1] ? '#7f7c6200' : '#7f7c62');
         return f;
     };
-    const line = (pts: XZ[], width: number, colour: string | CanvasGradient) => {
+    /** Several as one, so that a thin colour isn't laid twice where they meet. */
+    const lines = (all: XZ[][], width: number, colour: string | CanvasGradient) => {
         g.beginPath();
-        pts.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+        for (const pts of all) pts.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
         g.lineWidth = width * k;
         g.strokeStyle = colour;
         g.stroke();
     };
+    const line = (pts: XZ[], width: number, colour: string | CanvasGradient) => lines([pts], width, colour);
     g.lineCap = 'round';
     g.lineJoin = 'round';
     // the worn, trodden verge beside each road
@@ -81,13 +84,23 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPic
     // its polygon's edge rises to between the grid's vertices, the ground is the shore's
     const levels = tileLevels(t.id);
     let wk = 0;
-    const areas = t.areas.map((a) => ({ a, box: boxOf(a.ring), colour: a.kind === 'water' && (levels?.[wk++] != null || wholePond(t, a)) ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base! }));
+    const strips = openedNear(t.bounds);
+    const areas = t.areas.map((a) => ({ a, box: boxOf(a.ring), colour: a.kind === 'railway' ? SCRUB : a.kind === 'water' && (levels?.[wk++] != null || wholePond(t, a)) ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base! }));
     const fill = ({ a, colour }: typeof areas[0]) => {
         g.beginPath();
         path(a.ring);
         for (const h of a.holes ?? []) path(h);
         g.fillStyle = colour;
         g.fill('evenodd');
+        // (the railway's own land: grass beside its tracks and gravel by them; a wood is kept down along the wires)
+        if (a.kind === 'railway' || (a.kind === 'forest' && strips.length)) {
+            g.save();
+            g.clip('evenodd');
+            if (a.kind === 'railway') for (const [w, c] of [[15, 'rgba(119,112,106,0.4)'], [13, 'rgba(119,112,106,0.6)'], [11, GROUND.railway!]] as const) lines(t.rails.map((r) => r.pts), w, c);
+            else { fields('forest'); for (const soft of [2, 0, -2]) for (const r of new Set(strips.map((s) => s.r))) lines(strips.flatMap((s) => (s.r === r ? [s.pts] : [])), 2 * (r - 1 + soft), `${SCRUB}80`); }
+            g.restore();
+            return;
+        }
         if (a.mown || !open[a.kind as OpenKind]) return;
         g.save();
         g.clip('evenodd');
