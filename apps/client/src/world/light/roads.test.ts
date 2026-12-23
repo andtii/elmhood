@@ -1,7 +1,7 @@
 // The roads on the light ground lie exactly on the ground drawn, leave gaps where they should, and keep trees off.
 import { describe, expect, it } from 'vitest';
 import { sampleGrid } from '../terrain.ts';
-import { middleLine, onRoad, pointsOf, ROAD_LIFT, PAINT_LIFT, roadMesh, withoutGaps, type FarRoad } from './roads.ts';
+import { middleLine, onRoad, pointsOf, MEND_LIFT, ROAD_LIFT, ROAD_ROUGH, PAINT_LIFT, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { strip } from '../ground/strip.ts';
 import { roadsNear } from './lightWork.ts';
 
@@ -11,6 +11,9 @@ const heights = Array.from({ length: n * n }, (_, k) => { const i = k % n, j = M
 const g = { x0: 0, z0: 0, step, n, heights };
 const grid = { origin: [0, 0] as [number, number], step, n, heights };
 const road = (p: [number, number][], over: Partial<FarRoad> = {}): FarRoad => ({ k: 'tertiary', w: 6, l: 2, p: p.flatMap(([x, z]) => [x * 10, z * 10]), ...over });
+/** Which layer a corner is of: the road's own asphalt has its roughness, what is mended on it another (ground/mends.ts). */
+const isRoad = (m: RoadMesh, v: number) => Math.abs(m.srf[v * 3 + 1]! - ROAD_ROUGH) < 1e-4;
+const liftOf = (m: RoadMesh, v: number) => (m.srf[v * 3] === 4 ? PAINT_LIFT : isRoad(m, v) ? ROAD_LIFT : MEND_LIFT);
 
 describe('roads on the light ground', () => {
     it('lie exactly on the ground drawn (its triangles), a lift above it, and are cut at its cell', () => {
@@ -21,7 +24,7 @@ describe('roads on the light ground', () => {
         for (let v = 0; v < m.pos.length / 3; v++) {
             const x = m.pos[v * 3]!, y = m.pos[v * 3 + 1]!, z = m.pos[v * 3 + 2]!;
             expect(x).toBeGreaterThanOrEqual(-1e-6); expect(x).toBeLessThanOrEqual(50 + 1e-6);     // within the cell
-            const lift = m.srf[v * 3] === 4 ? PAINT_LIFT : ROAD_LIFT;
+            const lift = liftOf(m, v);
             worst = Math.max(worst, Math.abs(y - lift - sampleGrid(grid, x, z)));
         }
         expect(worst).toBeLessThan(1e-3);
@@ -29,7 +32,7 @@ describe('roads on the light ground', () => {
         for (let t = 0; t < m.idx.length; t += 3) {
             const a = m.idx[t]!, b = m.idx[t + 1]!, c = m.idx[t + 2]!;
             const x = (m.pos[a * 3]! + m.pos[b * 3]! + m.pos[c * 3]!) / 3, y = (m.pos[a * 3 + 1]! + m.pos[b * 3 + 1]! + m.pos[c * 3 + 1]!) / 3, z = (m.pos[a * 3 + 2]! + m.pos[b * 3 + 2]! + m.pos[c * 3 + 2]!) / 3;
-            const lift = m.srf[a * 3] === 4 ? PAINT_LIFT : ROAD_LIFT;
+            const lift = liftOf(m, a);
             expect(Math.abs(y - lift - sampleGrid(grid, x, z))).toBeLessThan(1e-3);
         }
     });
@@ -41,11 +44,24 @@ describe('roads on the light ground', () => {
         let area = 0;
         for (let t = 0; t < m.idx.length; t += 3) {
             const a = m.idx[t]!, b = m.idx[t + 1]!, c = m.idx[t + 2]!;
+            if (!isRoad(m, a)) continue;
             area += Math.abs((m.pos[b * 3]! - m.pos[a * 3]!) * (m.pos[c * 3 + 2]! - m.pos[a * 3 + 2]!) - (m.pos[b * 3 + 2]! - m.pos[a * 3 + 2]!) * (m.pos[c * 3]! - m.pos[a * 3]!)) / 2;
         }
         expect(area).toBeCloseTo(50 * 6, 3);
         // facing up
         for (let v = 0; v < m.nrm.length / 3; v++) expect(m.nrm[v * 3 + 1]!).toBeGreaterThan(0.99);
+    });
+
+    it('are mended as the towns\' streets are, within the road and between its asphalt and its paint; a gravel road is not', () => {
+        const big = { ...g, n: 51, heights: new Array(51 * 51).fill(50) }, mended = (over: Partial<FarRoad>) => {
+            const r = road([[0, 125], [250, 125]], over), m = roadMesh(big, [{ r, pts: pointsOf(r), s0: 0 }])!;
+            return Array.from({ length: m.srf.length / 3 }, (_, v) => v).filter((v) => m.srf[v * 3] === 0 && !isRoad(m, v)).map((v) => ({ y: m.pos[v * 3 + 1]!, z: m.pos[v * 3 + 2]! }));
+        };
+        const all = mended({});
+        expect(all.length).toBeGreaterThan(20);
+        for (const { y, z } of all) { expect(Math.abs(z - 125)).toBeLessThan(3); expect(y - 50).toBeCloseTo(MEND_LIFT, 4); }
+        expect(MEND_LIFT).toBeGreaterThan(ROAD_LIFT); expect(MEND_LIFT).toBeLessThan(PAINT_LIFT);
+        expect(mended({ g: 1 })).toEqual([]);
     });
 
     it('draw a dashed middle line on a road of two lanes both ways only', () => {
