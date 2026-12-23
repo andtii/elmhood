@@ -9,7 +9,7 @@ function board(m: Model, paint: string) {
     m.block(paint, [0, -0.016, 0], [0.191, 0.023, 0.28]);
     m.block(ice, [0, -0.003, 0], [0.186, 0.006, 0.273]);
     for (const end of [-1, 1]) {
-        m.block(paint, [0, 0, end * 0.153], [0.184, 0.021, 0.052], [-end * 0.39, 0, 0]);
+        m.block(paint, [0, -0.006, end * 0.153], [0.184, 0.017, 0.052], [-end * 0.39, 0, 0]);
         m.block(ink, [0, 0.001, end * 0.104], [0.184, 0.003, 0.014]);
         m.block(ink, [0, -0.034, end * 0.093], [0.15, 0.02, 0.024]);
         for (const side of [-1, 1]) {
@@ -47,9 +47,9 @@ export default look({
     rides: { board: { as: 'none' } },
     slow: [{ on: 'launch', after: 0.03, for: 0.37, rate: 0.26 }],
     cuts: [
-        { on: 'launch', eye: [1.46, -0.34, 0.36], follow: true, for: 0.62 },
+        { on: 'launch', eye: [1.62, -1.05, 0.57], follow: true, for: 0.62 },
         { on: 'board', eye: [0.89, -0.6, 0.55], follow: true, for: 0.53 },
-        { on: 'board', after: 0.53, eye: [-1.46, 4.75, 1.65], at: [-0.1, 6.06, 0.53], for: 2.55 },
+        { on: 'board', after: 0.53, eye: [-1.17, 4.53, 1.62], at: [-0.1, 6.06, 0.53], for: 2.55 },
     ],
     build(k) {
         const { still, at, glow } = k;
@@ -137,7 +137,7 @@ export default look({
             deck.rotation.y = Math.atan2(way[0], way[2]);
             deck.rotation.x = 0;
             if (riding < 0) {
-                const y = 4.92 - 0.055 * Math.sin(Math.PI * MathUtils.smoothstep(t, 0.16, 0.47));
+                const y = 4.92 - 0.052 * Math.sin(Math.PI * MathUtils.smoothstep(t, 0.16, 0.47));
                 deck.position.set(-0.8, k.floor(-0.8, y, 'wood') + 0.06, -y);
                 deck.rotation.x = -Math.atan(0.125);
             } else {
@@ -160,7 +160,7 @@ export default look({
             k.fx.ring(at(e.x, e.y, e.z + 0.02), ice, 0.36);
             k.sound.tone(470, 0.14, 0.18, 'triangle', 0, 2);
         });
-        k.when('wall', (e) => { if (e.id === 'bank' || e.id === 'jump') k.sound.bell(); });
+        k.when('wall', (e) => { if (e.id === 'bank' || e.id === 'jump') k.sound.tone(1130, 0.45, 0.13, 'sine'); });
         k.when('bend', (e) => k.fx.ring(at(e.x, e.y, e.z + 0.01), ice, 0.2));
     },
 });
