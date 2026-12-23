@@ -99,3 +99,14 @@ above. The wave slopes fade between 20 and 85 metres, leaving broad gusts
 in the brightness and roughness. The colour meets the far palette at 125 m.
 The tablet trial ruled out the finer moving mesh and transparent shallows
 for this version. Neither side needs another scene render.
+
+### Riding the waves
+
+Each hull samples the shared surface under its centre and towards its
+four ends. The sample time lags the clock by 35 ms per metre of half-length.
+At speed the hull bridges short waves and the bow rises. The curvature
+of the existing track sets the bank. Position, stops and timetable stay
+on the same clock. A person stands upright with feet carried by the deck.
+The camera follows less of the vertical motion and keeps the horizon level.
+The tow point in plan and the skier's position still come from the rope
+calculation in `Ski.place`.
