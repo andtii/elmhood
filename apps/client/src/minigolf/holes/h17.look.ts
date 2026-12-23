@@ -156,22 +156,23 @@ function bakery(k: Kit) {
     });
 }
 
-function baker(k: Kit) {
-    const skin = '#f8b37c', hair = '#dbc69f', pink = '#fa7561';
-    // Each face of the quilting keeps the smooth normal of the rounded mitten.
-    function checked(m: Model, p: V, size: V, tilt: V = [0, 0, 0]) {
-        const g = new T.SphereGeometry(1, 16, 10).toNonIndexed();
-        const uv = g.getAttribute('uv');
-        m.add(g, '#1865a9', p, size, tilt);
-        const colour = g.getAttribute('color'), white = new T.Color('#fffdf3');
-        for (let i = 0; i < colour.count; i += 3) {
-            const u = uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2);
-            const v = uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2);
-            if ((Math.floor(u * 8 / 3) + Math.floor(v * 5 / 3)) % 2) {
-                for (let j = i; j < i + 3; j++) colour.setXYZ(j, white.r, white.g, white.b);
-            }
+// Each face of the quilting keeps the smooth normal of the rounded mitten.
+function checked(m: Model, p: V, size: V, tilt: V = [0, 0, 0]) {
+    const g = new T.SphereGeometry(1, 16, 10).toNonIndexed();
+    const uv = g.getAttribute('uv');
+    m.add(g, '#1865a9', p, size, tilt);
+    const colour = g.getAttribute('color'), white = new T.Color('#fffdf3');
+    for (let i = 0; i < colour.count; i += 3) {
+        const u = uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2);
+        const v = uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2);
+        if ((Math.floor(u * 8 / 3) + Math.floor(v * 5 / 3)) % 2) {
+            for (let j = i; j < i + 3; j++) colour.setXYZ(j, white.r, white.g, white.b);
         }
     }
+}
+
+function baker(k: Kit) {
+    const skin = '#f8b37c', hair = '#dbc69f', pink = '#fa7561';
     k.still.block('#9b461f', [-0.15, -0.04, -6.99], [0.92, 0.106, 0.64]);
     const cook = k.part(m => {
         for (const s of [-1, 1]) {
@@ -196,7 +197,8 @@ function baker(k: Kit) {
             m.stick(blue, [s * 0.258, 1.51, 0.402], [s * 0.412, 1.493, 0.044], 0.012);
             for (let j = 0; j < 3; j++) soft(m, cream, [s * (0.223 + 0.03 * j), 1.376 + 0.016 * (j % 2), 0.351 - 0.017 * j], [0.015, 0.015, 0.013]);
         }
-        m.stick(blue, [-0.037, 1.52, 0.434], [0.037, 1.52, 0.434], 0.013);
+        const bridge = 0.417 + 0.017;
+        m.stick(blue, [-0.037, 1.52, bridge], [0.037, 1.52, bridge], 0.013);
         soft(m, skin, [0, 1.422, 0.406], [0.062, 0.06, 0.076]);
         m.add(new T.TorusGeometry(0.083, 0.016, 6, 14, 2.4), dark, [0, 1.37, 0.37], undefined, [0, 0, -2.77]);
         soft(m, hair, [-0.281, 1.923, -0.105], [0.206, 0.205, 0.181]);
