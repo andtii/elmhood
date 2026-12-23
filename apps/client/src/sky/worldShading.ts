@@ -32,6 +32,10 @@ export const ground = new Vector3();
 /** A room, dry inside: its middle (x, z) and the direction of its first wall; its floor and ceiling, and
  *  half its sides along that wall and across it. */
 export const shelter = new Vector4(), shelterY = new Vector4();
+/** Mist lying low (mist.ts): how thick it is at the ground, the level it lies at (m), 1 / how deep it is, and how
+ *  much haze (m) the thickest of it is worth. */
+export const mist = new Vector4();
+mist.clone = () => mist;
 ground.clone = () => ground;
 shelterY.clone = () => shelterY;
 shelter.clone = () => shelter;
@@ -42,6 +46,26 @@ torchWay.clone = () => torchWay;
 
 const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap }, uGround: { value: ground }, uShelter: { value: shelter }, uShelterY: { value: shelterY }, uTorch: { value: torch }, uTorchWay: { value: torchWay } };
 for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong'] as const) Object.assign(ShaderLib[lib].uniforms, uniforms);
+for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong', 'basic', 'points'] as const) ShaderLib[lib].uniforms.uMist = { value: mist };
+
+// (a shader of its own that has the haze and not this uniform has no mist: it is 0 there)
+ShaderChunk.fog_pars_vertex += /* glsl */`
+#ifdef USE_FOG
+    uniform vec4 uMist;
+#endif
+`;
+ShaderChunk.fog_vertex += /* glsl */`
+#ifdef USE_FOG
+    if ( uMist.x > 0.0 ) {
+        // what lies between the eye and here of mist that thins out upwards: its mean between their two heights
+        float mistEye = max( cameraPosition.y - uMist.y, 0.0 ) * uMist.z;
+        float mistHere = max( cameraPosition.y + dot( mvPosition.xyz, viewMatrix[ 1 ].xyz ) - uMist.y, 0.0 ) * uMist.z;
+        float mistRise = mistHere - mistEye;
+        float mistMean = abs( mistRise ) < 0.02 ? exp( - 0.5 * ( mistEye + mistHere ) ) : ( exp( - mistEye ) - exp( - mistHere ) ) / mistRise;
+        vFogDepth += uMist.w * ( 1.0 - exp( - uMist.x * length( mvPosition.xyz ) * mistMean ) );
+    }
+#endif
+`;
 
 ShaderChunk.fog_pars_fragment += /* glsl */`
 #if defined( USE_FOG ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( TOON ) || defined( PHONG ) )
