@@ -1,6 +1,7 @@
 import { type Color, ShapeUtils, Vector2 } from 'three';
 import type { LocalFrame } from '../hand.ts';
 import type { MeshBuilder, V3 } from '../mesh-builder.ts';
+import { feltOn } from '../roof-felt.ts';
 
 /** A flat roof slab over a ring (u, v), overhanging by `over`: top, soffit and fascia. */
 export function flatRoof(m: MeshBuilder, f: LocalFrame, ring: [number, number][], top: number, over: number, thick: number, colour: Color, under: Color, fascia: Color) {
@@ -14,9 +15,10 @@ export function flatRoof(m: MeshBuilder, f: LocalFrame, ring: [number, number][]
     });
     const P = (i: number, yy: number): V3 => f.P(off[i][0], off[i][1], yy);
     const tris = ShapeUtils.triangulateShape(off.map(([u, v]) => new Vector2(u, v)), []);
+    const felt = feltOn(off, colour), at = (i: number) => felt?.(off[i][0], off[i][1]);
     for (const [a, b, c] of tris) {
         for (const [q, r] of [[b, c], [c, b]]) {
-            m.tri(P(a, top + thick), P(q, top + thick), P(r, top + thick), colour, [0, 1, 0]);
+            m.tri(P(a, top + thick), P(q, top + thick), P(r, top + thick), colour, [0, 1, 0], at(a), at(q), at(r));
             m.tri(P(a, top), P(q, top), P(r, top), under, [0, -1, 0]);
         }
     }

@@ -9,6 +9,7 @@ import { OVER_HOME, OVER_SMALL, roofParts, type RoofPart } from './wings.ts';
 import { SKIN, addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, addBlockRoof, blockColour, coping, roofMetal, wallsOf } from './block-details.ts';
+import { feltOn } from './roof-felt.ts';
 import { hallRoof, raisedOf } from './hall-roof.ts';
 import { addVillaParts, driveWing } from './villa-parts.ts';
 import { cutWindows, type Bare } from './cut-windows.ts';
@@ -141,9 +142,9 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
 export function addFlatRoof(m: MeshBuilder, ring: XZ[], holes: XZ[][], y: number, colour: Color, slope?: { y: (x: number, z: number) => number; n: V3 }) {
   const contour = ring.map(([x, z]) => new Vector2(x, z));
   const hs = holes.map((h) => h.map(([x, z]) => new Vector2(x, z)));
-  const all = [...contour, ...hs.flat()];
+  const all = [...contour, ...hs.flat()], felt = feltOn(ring, colour), at = (i: number) => felt?.(all[i].x, all[i].y);
   for (const [a, b, c] of ShapeUtils.triangulateShape(contour, hs))
-    m.tri([all[a].x, slope?.y(all[a].x, all[a].y) ?? y, all[a].y], [all[b].x, slope?.y(all[b].x, all[b].y) ?? y, all[b].y], [all[c].x, slope?.y(all[c].x, all[c].y) ?? y, all[c].y], colour, slope?.n ?? [0, 1, 0]);
+    m.tri([all[a].x, slope?.y(all[a].x, all[a].y) ?? y, all[a].y], [all[b].x, slope?.y(all[b].x, all[b].y) ?? y, all[b].y], [all[c].x, slope?.y(all[c].x, all[c].y) ?? y, all[c].y], colour, slope?.n ?? [0, 1, 0], at(a), at(b), at(c));
 }
 
 /**
