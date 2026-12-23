@@ -99,6 +99,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     return {
         group: g, bones: fig.bones,
         update,
+        talk: anim.talk,
         torch: (on) => { if (on || torch) (torch ??= new Torch(fig.bones[FB.handR], fig.dims.k)).show(on); },
         dispose: () => {
             puff?.dispose();

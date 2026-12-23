@@ -994,6 +994,7 @@ export const Player = component((ctx) => {
         }
         // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)
         avatar.torch(shine(!car && !onTrain() && !aboardOf() && !(frozen && inRound), nx, ny, nz, yaw, pitch));
+        avatar.talk(voiceHud.speaking);
         showTalking(avatar.group, voiceHud.speaking && !selfie.on);
 
         // a hard landing dips the camera, which springs back

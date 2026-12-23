@@ -22,6 +22,11 @@ export type Near = {
     s: number; len: number;
 };
 
+/** Who of them is saying something, from when until when (performance.now() ms): written by FolkSounds.tsx, read by those who draw them, whose mouths move. */
+export const saying = new Map<string, { from: number; until: number }>();
+/** Is the one with this key heard speaking now? */
+export const says = (key: string, now: number) => { const s = saying.get(key); return !!s && now >= s.from && now < s.until; };
+
 export const folkNear = { n: 0, items: [] as Near[] };
 
 export function nearPush(key: string, pid: number, x: number, y: number, z: number, d: number, yaw: number, speed: number,

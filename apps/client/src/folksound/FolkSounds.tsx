@@ -25,7 +25,7 @@ import { carry, panOf } from '../ambience/mix.ts';
 import type { CarPose } from '@elmhood/traffic';
 import { RADIUS } from '../physics/playerBody.ts';
 import type { TownPlace } from '@elmhood/protocol';
-import { folkNear, type Near } from './near.ts';
+import { folkNear, saying, type Near } from './near.ts';
 import { folk, line, loadFolk, loopOf, sound } from './manifest.ts';
 import { FolkOut } from './out.ts';
 import { CROWD } from '../konsert/place.ts';
@@ -60,7 +60,6 @@ export const FolkSounds = component((ctx) => {
     const radio = new CarRadio(out);
     folkProbe.out = out;
     const cool = new Cooldown();
-    const speaking = new Map<string, number>();      // until when (performance.now ms)
     const talks = new Map<string, Talk>();
     const doors = new Set<string>();                  // walks whose door was heard
     const commuters = new Map<string, Commuter>();
@@ -73,15 +72,15 @@ export const FolkSounds = component((ctx) => {
     const r = Math.random;
     const chance = (p: number) => r() < p;
     const pan = (x: number, z: number) => panOf(x - me.position.x, z - me.position.z, fwd.x, fwd.z);
-    const talkingNow = (now: number) => { let n = 0; for (const t of speaking.values()) if (t > now) n++; return n; };
+    const talkingNow = (now: number) => { for (const [k, s] of saying) if (s.until < now) saying.delete(k); return saying.size; };
 
     /** Somebody says a line of `cat`; false when they (or too many others) are talking already. */
     function say(w: Who, cat: string, now: number, delay = 0): boolean {
         const m = folk.manifest;
-        if (!m || w.d > SPEECH || (speaking.get(w.key) ?? 0) > now || talkingNow(now) >= TALKERS) return false;
+        if (!m || w.d > SPEECH || talkingNow(now) >= TALKERS || saying.has(w.key)) return false;
         const v = voiceOf(w.voice, m.voices.length), clip = line(m, v.voice, cat);
         if (!clip) return false;
-        speaking.set(w.key, now + (delay + clip.dur / v.rate + 0.4) * 1000);
+        saying.set(w.key, { from: now + delay * 1000, until: now + (delay + clip.dur / v.rate + 0.4) * 1000 });
         void out.play(clip.url, 0.95 * carry(w.d, SPEECH), pan(w.x, w.z), w.d, delay, v.rate);
         folkProbe.said++;
         return true;
@@ -336,7 +335,7 @@ export const FolkSounds = component((ctx) => {
             const s = t.turn % 2 ? b : a;
             const cat = t.turn === 0 ? 'hej' : t.turn === 1 ? 'svar' : t.turn >= t.turns ? 'hejda' : r() < 0.12 ? 'skratt' : t.turn % 2 ? 'prat.svar' : 'prat';
             if (!say(who(s), cat, now)) { t.next = now + 700; continue; }
-            t.next = (speaking.get(s.key) ?? now) + 200 + r() * 600;
+            t.next = (saying.get(s.key)?.until ?? now) + 200 + r() * 600;
             if (++t.turn > t.turns) talks.delete(key);
         }
     }
@@ -351,7 +350,7 @@ export const FolkSounds = component((ctx) => {
                 if (b.child || b.bike || b.speed < 0.5 || a.fx * b.fx + a.fz * b.fz > -0.5 || Math.hypot(a.x - b.x, a.z - b.z) > 2.2) continue;
                 const key = a.key < b.key ? `${a.key}|${b.key}` : `${b.key}|${a.key}`;
                 if (!cool.take(`pass:${key}`, now, 300_000) || !chance(0.3)) continue;
-                if (say(who(a), chance(0.7) ? 'hej' : 'hej.dag', now)) say(who(b), 'svar', now, ((speaking.get(a.key) ?? now) - now) / 1000 - 0.2);
+                if (say(who(a), chance(0.7) ? 'hej' : 'hej.dag', now)) say(who(b), 'svar', now, ((saying.get(a.key)?.until ?? now) - now) / 1000 - 0.2);
             }
         }
     }
@@ -365,7 +364,7 @@ export const FolkSounds = component((ctx) => {
         update(step);
     });
 
-    ctx.onUnmounted(() => { radio.dispose(); out.dispose(); folkProbe.out = null; });
+    ctx.onUnmounted(() => { saying.clear(); radio.dispose(); out.dispose(); folkProbe.out = null; });
     return () => null;
 });
 

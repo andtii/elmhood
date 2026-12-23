@@ -36,7 +36,7 @@ import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
 import type { Place } from '@elmhood/walk';
 import { tileData } from '../world/tileIndex.ts';
 import { atWheel, tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
-import { folkNear, nearPush } from '../folksound/near.ts';
+import { folkNear, nearPush, says } from '../folksound/near.ts';
 import { snowmen, snowmanPush } from '../snowmen/state.ts';
 import { isSnowman } from '../snowmen/rules.ts';
 import { sightings } from '../sightings.ts';
@@ -349,6 +349,7 @@ export const Townsfolk = component((ctx) => {
                 g.scale.setScalar(size);
                 if (e.figure.mesh) e.figure.mesh.castShadow = e.d < SHADOW;
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
+                e.figure.a.talk(e.d < HEARD && says(e.k.w.id, ms));
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
                 const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
