@@ -20,9 +20,9 @@ const REACH = 26;
 const mats = {
     leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: 'pixel' }),
+    /** the far models, solid: a conifer's, and that of a tree that sheds its leaves */
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
-    /** the distant model of a tree that sheds its leaves */
-    lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'low' }),
+    lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'far' }),
 };
 
 /** One model's meshes for some of a species' trees: they share where the trees stand. */

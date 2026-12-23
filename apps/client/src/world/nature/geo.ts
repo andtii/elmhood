@@ -1,6 +1,6 @@
 // Tiny indexed-geometry builder for procedural vegetation and props: positions, normals, uvs and
 // vertex colours (linear), with helpers for tubes, cards, blobs and boxes.
-import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Vector3, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, Vector3, SRGBColorSpace } from 'three';
 
 export type V3 = [number, number, number];
 const _c = new Color();
@@ -47,9 +47,9 @@ export class Geo {
         this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
 
-    /** Noisy ellipsoid (icosphere) with normals from the ellipsoid; uvs at uv[0..1], spread by uv[2..3] over the sphere. */
+    /** Noisy ellipsoid (icosphere; detail -1: an octahedron, eight triangles) with normals from the ellipsoid; uvs at uv[0..1], spread by uv[2..3] over the sphere. */
     blob(c: V3, r: V3, detail: number, noise: number, rnd: () => number, colOf: (ny: number) => Color, uv: [number, number] | [number, number, number, number] = [0, 0]) {
-        const ico = new IcosahedronGeometry(1, detail);
+        const ico = detail < 0 ? new OctahedronGeometry(1) : new IcosahedronGeometry(1, detail);
         // merge duplicated vertices so the noise does not tear the surface
         const p = ico.getAttribute('position');
         const map = new Map<string, number>();
