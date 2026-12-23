@@ -36,6 +36,8 @@ export const FacadeStyle = {
   Tiles: 11,
   /** roof of folded sheet metal */
   Sheet: 12,
+  /** roofing felt on a flat roof (roof-felt.ts): u along its strips, v across them */
+  Felt: 17,
   /** a house of brick or plaster: House's windows and door without the boards and casings */
   BrickHouse: 13,
 } as const;
