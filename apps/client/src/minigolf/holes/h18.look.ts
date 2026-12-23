@@ -1,35 +1,80 @@
 import * as T from 'three';
 import type { P3 } from '../course.ts';
 import { look, type Kit } from '../look.ts';
-import { shoot, turnOf } from '../sim.ts';
+import { onLane, shoot, turnOf } from '../sim.ts';
 
 const tau = Math.PI * 2, sat = (v: number) => Math.min(1, Math.max(0, v));
 const ink = '#142439', navy = '#25415b', iron = '#436480', gold = '#eda341', ivory = '#fff0c8';
 const tile = '#b84634', red = '#ee5436', pine = '#11746d', water = '#34c7db', lit = '#ffdb71';
 
 export default look({
-    colours: { felt: '#a6b0bd', wall: '#34445d', top: '#edd2a6', flag: '#ff593b', sign: '#173a53', accent: gold, sky: '#373865' },
-    decks: { town: { sand: '#c99576' }, roof: { felt: '#4f8ba5', top: ivory } },
-    teeLift: [2.05, 1.96], smooth: true, stay: 4,
+    colours: { felt: '#9a9187', wall: '#34445d', top: '#edd2a6', flag: '#ff593b', sign: '#173a53', accent: gold, sky: '#373865' },
+    decks: { town: { sand: '#a8998a' }, roof: { felt: '#4f8ba5', top: ivory } },
+    teeLift: [2.05, 1.96], smooth: true, stay: 5.3,
     rides: { gun: { as: 'none' }, west: { as: 'none' }, east: { as: 'none' }, hay: { as: 'none' },
         tower: { as: 'gutter', colour: water, colour2: gold } },
     cuts: [
         { on: 'gun', snap: true, eye: [-0.38, 0.68, 1.94], at: [1.02, 1.96, 0.839], for: 1.19 },
         { on: 'gun', after: 1.19, eye: [0.46, -1.36, 1.6], follow: true, for: 4.12 },
         { on: 'tower', snap: true, eye: [-1.34, 6.43, 2.45], at: [-1.12, 6.72, 0.35], for: 1.7 },
-        { on: 'cup', eye: [0, 0.84, 3.28], at: [0, 5.34, 0.23], for: 4.3 },
+        { on: 'street', eye: [-0.62, 1.18, 3.77], at: [-0.28, 3.88, 0.29], for: 1.98 },
+        { on: 'cup', eye: [0, 3.86, 1.61], at: [0, 6.16, 0.02], for: 0.92 },
+        { on: 'cup', after: 0.92, eye: [-0.56, 3.52, 1.94], at: [-1.57, 5.47, 0.24], for: 1.4 },
+        { on: 'cup', after: 2.32, eye: [0.03, 2.25, 1.94], at: [1.31, 4.24, 0.62], for: 1.4 },
+        { on: 'cup', after: 3.72, eye: [0, 0.45, 2.07], at: [0, 5.36, 0.35], for: 1.7 },
     ],
     slow: [{ on: 'gun:end', for: 1.15, rate: 0.66 }],
     build(k) {
         let home = Infinity;
         k.when('cup', (e) => { home = e.t; });
         k.each((n) => { if (n.since < 0) home = Infinity; });
+        k.each((n) => k.fx.night(T.MathUtils.smoothstep(n.since - home, 0, 1)));
+        paving(k);
         yard(k);
         battery(k);
         square(k);
         town(k, () => home);
     },
 });
+
+function paving(k: Kit) {
+    const { at, still: m } = k;
+    const stone = (points: [number, number][], colour: string) => {
+        if (!points.every(([x, y]) => onLane(k.hole, x, y))) return;
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(points.flatMap(([x, y]) => at(x, y, k.floor(x, y, 'town') + 0.002)), 3));
+        g.setIndex([0, 1, 2, 0, 2, 3]);
+        g.computeVertexNormals();
+        m.add(g, colour, [0, 0, 0]);
+    };
+    const colours = ['#d3c4b1', '#c5b6a6', '#cdbdab'];
+    // Short, staggered stones round the target. Leave the pond, straw and painted circles free.
+    const [x, y] = k.hole.cup;
+    for (let j = 0; j < 11; j++) {
+        const r = 0.09 + j * 0.116, n = 12 + j * 4;
+        for (let i = 0; i < n; i++) {
+            const a = (i + (j % 2) / 2) * tau / n, b = a + tau / n - 0.007;
+            const pt = (s: number, t: number): [number, number] => [x + s * Math.cos(t), y + s * Math.sin(t)];
+            const p = [pt(r, a), pt(r + 0.11, a), pt(r + 0.11, b), pt(r, b)];
+            if (p.some(([u, v]) => v < 5.04 || Math.hypot(u + 1.42, v - 5.56) < 0.35 || (u > 1.31 && v < 5.95))) continue;
+            stone(p, j === 10 ? ivory : colours[(i * 13 + j) % 3]!);
+        }
+    }
+    for (let j = 0; j < 20; j++) {
+        const v = 1.96 + j * 0.142;
+        for (let i = 0; i < 16; i++) {
+            const u = -2 + (i + (j % 2) / 2) * 0.213;
+            if (v < 2.29 && u < -0.75) continue;
+            const gutter = !onLane(k.hole, u - 0.19, v) || !onLane(k.hole, u + 0.39, v);
+            stone([[u, v], [u + 0.205, v], [u + 0.205, v + 0.135], [u, v + 0.135]], gutter ? ivory : colours[(i + 2 * j) % 3]!);
+        }
+    }
+    for (const [px, py, a] of [[-1.719, 7.024, 0.44], [0.906, 7.268, -0.51]] as const) {
+        for (const s of [-1, 1]) m.block(ink, at(px + s * 0.13 * Math.cos(a), py + s * 0.13 * Math.sin(a), 0.04), [0.035, 0.102, 0.11], [0, a, 0]);
+        m.block('#ad593b', at(px, py, 0.101), [0.375, 0.028, 0.153], [0, a, 0]);
+        m.block('#e18b4b', at(px - 0.061 * Math.sin(a), py + 0.061 * Math.cos(a), 0.168), [0.375, 0.136, 0.023], [0, a, 0]);
+    }
+}
 
 function yard(k: Kit) {
     const { still: m, at } = k;
@@ -70,11 +115,11 @@ function yard(k: Kit) {
         }
     }
     // A round emplacement outside the yard, and a pyramid of spare shot.
-    m.add(new T.CylinderGeometry(0.437, 0.51, 0.605, 16), navy, at(1.58, 1.76, 0.202));
-    m.add(new T.CylinderGeometry(0.46, 0.46, 0.045, 16), gold, at(1.58, 1.76, 0.515));
+    m.add(new T.CylinderGeometry(0.437, 0.51, 0.605, 16), navy, at(1.504, 1.781, 0.202));
+    m.add(new T.CylinderGeometry(0.46, 0.46, 0.045, 16), gold, at(1.504, 1.781, 0.515));
     m.block(iron, at(1.58, 1.076, 0.203), [0.546, 0.601, 0.55]);
     m.block(ink, at(1.58, 1.076, 0.522), [0.573, 0.046, 0.568]);
-    for (let l = 0; l < 3; l++) for (let i = 0; i < 3 - l; i++) for (let j = 0; j < 3 - l; j++)
+    for (let l = 0; l < 3; l++) for (let i = 0; i < 3 - l; i++) for (let j = 0; j < Math.min(2, 3 - l); j++)
         m.oval(navy, at(1.58 + (i + l / 2 - 1) * 0.169, 1.076 + (j + l / 2 - 1) * 0.169, 0.634 + l * 0.132), [0.087, 0.087, 0.087]);
 }
 
@@ -210,7 +255,7 @@ function gunner(k: Kit) {
             b.add(new T.CircleGeometry(0.067, 14), water, [s * 0.085, 0.673, 0.21]);
             b.block(ivory, [s * 0.085 - 0.017, 0.69, 0.214], [0.018, 0.055, 0.008], [0, 0, -0.55]);
         }
-    }, k.at(1.475, 2.013, 0.541));
+    }, k.at(1.305, 2.045, 0.541));
     const arms = [-1, 1].map((s) => k.part((b) => {
         b.oval(coat, [0, 0.103, 0], [0.053, 0.136, 0.055], undefined, 1);
         b.add(new T.CylinderGeometry(0.064, 0.067, 0.044, 10), ivory, [0, 0.195, 0]);
@@ -251,19 +296,22 @@ function square(k: Kit) {
         m.stick(pine, at(px, py, -0.1), at(px, py, h), 0.014);
         m.oval('#97402f', at(px, py, h), [0.023, 0.068, 0.022]);
     }
-    for (let j = 0; j < 11; j++) m.block(j % 2 ? '#f4c664' : '#dc9534', at(1.52, 5.49 + j * 0.034, 0.002),
-        [0.32 + Math.sin(j * 2) * 0.046, 0.005, 0.036], [0, Math.sin(j) * 0.06, 0]);
-    // The top bundle lands on the stack behind the mat.
-    for (let j = 0; j < 3; j++) {
-        const py = 5.47 + j * 0.31;
-        m.block('#d89539', at(2.102, py, 0.087), [0.156, 0.358, 0.288]);
-        m.block('#f7bf4c', at(2.102, py, 0.261), [0.162, 0.053, 0.292]);
-        for (const s of [-1, 1]) m.block('#94462a', at(2.102, py + s * 0.078, 0.1), [0.167, 0.39, 0.019]);
+    // A spill of straw on the square, with round bales outside the kerb.
+    for (let j = 0; j < 2; j++) m.add(new T.CircleGeometry(0.208 - 0.04 * j, 17), j ? '#ffc950' : '#dc9534',
+        at(1.52, 5.66, 0.004 + j * 0.001), undefined, [-Math.PI / 2, 0, 0]);
+    for (let j = 0; j < 2; j++) {
+        const py = 5.547 + j * 0.286;
+        m.add(new T.CylinderGeometry(0.14, 0.14, 0.158, 16), '#e59b30', at(2.093, py, 0.134), undefined, [0, 0, Math.PI / 2]);
+        m.add(new T.CylinderGeometry(0.115, 0.115, 0.173, 16), '#ffcd64', at(2.093, py, 0.134), undefined, [0, 0, Math.PI / 2]);
     }
     const bale = k.part((b) => {
-        b.block('#ffd15c', [0, 0, 0], [0.158, 0.198, 0.376]);
-        for (const s of [-1, 1]) b.block('#b97335', [0, 0, s * 0.09], [0.17, 0.21, 0.023]);
-    }, at(2.102, 5.746, 0.39));
+        b.add(new T.CylinderGeometry(0.149, 0.149, 0.175, 16), '#ffcf58', [0, 0, 0], undefined, [0, 0, Math.PI / 2]);
+        for (const s of [-1, 1]) b.add(new T.CylinderGeometry(0.155, 0.155, 0.017, 16), '#a56527', [s * 0.05, 0, 0], undefined, [0, 0, Math.PI / 2]);
+        for (let i = 0; i < 17; i++) {
+            const a = i * 2.4;
+            b.block(i % 2 ? lit : gold, [-0.074, 0.139 * Math.cos(a), 0.139 * Math.sin(a)], [0.012, 0.119, 0.012], [a, 0, 0.5]);
+        }
+    }, at(2.093, 5.69, 0.39));
     const cap = k.part((b) => {
         b.add(new T.ConeGeometry(0.107, 0.108, 12), red, [0, 0, 0]);
         b.oval(gold, [0, 0.067, 0], [0.036, 0.036, 0.036]);
@@ -308,10 +356,7 @@ function town(k: Kit, home: () => number) {
     ];
     // Dark meadow beneath the town, with stone steps in both bays.
     m.block('#224f58', at(0, 4.97, -0.054), [4.51, 0.091, 5.13]);
-    for (let i = 0; i < 8; i++) {
-        const h = 0.38 - 0.033 * i, l = Math.max(-0.3, (i - 3) * 0.392 + 0.1);
-        m.block('#32716c', at((l + 2.04) / 2, 2.56 + i * 0.193, h / 2 - 0.051), [2.04 - l, h + 0.018, 0.194]);
-    }
+    m.add(new T.CylinderGeometry(0.61, 0.694, 0.198, 24), '#387f6b', at(1.382, 2.926, 0.063), [1.32, 1, 1.06]);
     m.block('#32655c', at(-1.165, 4.592, -0.006), [1.972, 0.108, 0.576]);
     const stacks: P3[] = [];
     const lightZones: number[] = [];
@@ -320,8 +365,8 @@ function town(k: Kit, home: () => number) {
             const station = j === 3, high = j === 4 || j === 13;
             const w = station ? 0.457 : high ? 0.29 : 0.243 + (j % 3) * 0.023, d = j === 4 ? 0.197 : 0.253;
             const h = high ? 0.328 : station ? 0.209 : 0.17 + (j % 4) * 0.019;
-            const colour = ['#9a4040', '#c7764a', '#31737d', '#cc823a', '#a34335', '#3f719c'][j % 6]!;
-            const roof = j % 3 === 1 ? '#642f38' : ink;
+            const colour = ['#cc5e51', '#e49963', '#479692', '#edac58', '#d96348', '#588cc3'][j % 6]!;
+            const roof = ['#4b6986', '#ac493d', '#875039'][j % 3]!;
             m.block('#415465', at(x, y, foot / 2 - 0.05), [w + 0.038, foot + 0.101, d + 0.04]);
             m.block(colour, at(x, y, foot + h / 2), [w, h, d]);
             const face = y - d / 2;
@@ -354,12 +399,22 @@ function town(k: Kit, home: () => number) {
     m.stick(ink, at(-1.936, 3.174, -0.08), at(-1.936, 3.174, 1.046), 0.021);
     m.add(new T.ConeGeometry(0.11, 0.093, 8), navy, at(-1.936, 3.174, 1.095));
     m.oval(iron, at(-1.936, 3.174, 0.975), [0.067, 0.093, 0.067]);
-    const lamp = k.part((_, b) => b.oval(lit, [0, 0, 0], [0.075, 0.098, 0.075]), at(-1.936, 3.174, 0.975));
+    const lights = k.pools([
+        [-1.47, 3.13, 0.396], [-0.93, 4.09, 0.285], [0.12, 3.94, 0.26], [0.75, 4.26, 0.28],
+        [-0.32, 2.28, 0.225], [0.31, 2.153, 0.23], [1.17, 5.53, 0.308],
+        [-1.48, 6.14, 0.28], [0.68, 6.89, 0.39], [-0.51, 6.98, 0.281], [-1.37, 1.99, 0.216],
+    ], '#ffbb52', 'town');
+    k.glow.oval(lit, at(-1.936, 3.174, 0.975), [0.075, 0.098, 0.075]);
+    for (const [px, py] of [[-1.947, 6.55], [0.519, 7.437], [1.982, 6.442]] as const) {
+        m.stick(ink, at(px, py, -0.03), at(px, py, 0.51), 0.019);
+        k.glow.oval(lit, at(px, py, 0.51), [0.071, 0.094, 0.071]);
+        m.add(new T.ConeGeometry(0.103, 0.078, 8), navy, at(px, py, 0.614));
+    }
     let state = -1;
     k.each((n) => {
         const t = n.since - home(), flying = n.on('gun:end');
         chimneys.position.y = n.calm ? 0 : -0.086 * sat(flying * 5) * sat((1.22 - flying) * 3);
-        const wave = t >= 0 ? Math.min(7, Math.floor(t * 2.5)) : flying >= 0 ? Math.min(5, Math.floor(flying * 2.85)) : 0;
+        const wave = t >= 0 ? Math.min(7, Math.floor(t * 1.82)) : flying >= 0 ? Math.min(5, Math.floor(flying * 2.85)) : 0;
         if (state !== wave) {
             const perPane = tint.count / lightZones.length;
             for (let i = 0; i < tint.count; i++) {
@@ -369,7 +424,7 @@ function town(k: Kit, home: () => number) {
             tint.needsUpdate = true;
             state = wave;
         }
-        lamp.visible = t > 0.4 || Math.hypot(n.ball.x + 1.55, n.ball.y - 3.18) < 0.82;
+        lights.material.opacity = 0.09 + 0.79 * sat(t) + 0.23 * sat(1 - Math.hypot(n.ball.x + 1.55, n.ball.y - 3.18));
         door.rotation.y = n.calm ? 0 : -0.94 * sat(1.48 - 2 * Math.hypot(n.ball.x + 0.12, n.ball.y - 4.63));
     });
     railway(k, home);
@@ -398,14 +453,14 @@ function railway(k: Kit, home: () => number) {
         if (x > -0.07 && x < 1.33 && -z < 5.02) continue;
         k.still.block(navy, [x, h / 2 - 0.016, z], [0.095, h + 0.011, 0.095], [0, Math.atan2(way[0], way[2]), 0]);
     }
-    const engine = k.part((b) => {
+    const engine = k.part((b, glow) => {
         b.block(ink, [0, 0.038, 0], [0.119, 0.031, 0.257]);
         b.add(new T.CylinderGeometry(0.051, 0.051, 0.147, 8), pine, [0, 0.098, 0.039], undefined, [Math.PI / 2, 0, 0]);
         b.block(red, [0, 0.113, -0.079], [0.122, 0.124, 0.089]);
         b.block(lit, [0, 0.129, -0.08], [0.126, 0.052, 0.052]);
         b.block(ink, [0, 0.182, -0.079], [0.141, 0.019, 0.119]);
         b.add(new T.CylinderGeometry(0.035, 0.021, 0.06, 7), ink, [0, 0.16, 0.068]);
-        b.oval(lit, [0, 0.1, 0.119], [0.023, 0.023, 0.01]);
+        glow.oval(lit, [0, 0.1, 0.119], [0.038, 0.038, 0.01]);
         for (const z of [-0.078, 0.077]) b.add(new T.CylinderGeometry(0.031, 0.031, 0.125, 8), red, [0, 0.037, z], undefined, [0, 0, Math.PI / 2]);
     });
     const bar = k.part((b) => {
@@ -413,11 +468,11 @@ function railway(k: Kit, home: () => number) {
         for (let j = 0; j < 6; j++) b.block(j % 2 ? ivory : red, [0, 0.038 + j * 0.069, 0], [0.038, 0.069, 0.039]);
     }, k.at(1.425, 4.616, 0.334));
     k.each((n) => {
-        const t = n.since - home(), s = sat((t - 0.21) / 3.13);
+        const t = n.since - home(), s = sat((t - 1.21) / 3.78);
         const q = run(n.calm && s < 1 ? 0 : s);
         engine.position.set(...q.at);
         engine.rotation.y = Math.atan2(q.way[0], q.way[2]);
-        bar.rotation.z = t > 0 && t < 1 ? 1.38 : n.calm ? 0 : 0.13 * sat(1 - Math.abs(n.ball.y - 4.86) * 4) * Math.sin(n.t * 37);
+        bar.rotation.z = t > 1 && t < 2 ? 1.38 : n.calm ? 0 : 0.13 * sat(1 - Math.abs(n.ball.y - 4.86) * 4) * Math.sin(n.t * 37);
     });
 }
 
@@ -444,7 +499,7 @@ function finale(k: Kit, home: () => number) {
     const jets = k.part((_, g) => {
         for (let j = 0; j < 9; j++) {
             const a = tau * j / 9;
-            g.add(new T.CylinderGeometry(0.005, 0.018, 0.32, 5), j % 2 ? ivory : water, [0.114 * Math.cos(a), 0.157, -0.114 * Math.sin(a)], undefined, [0, a, -0.4]);
+            g.add(new T.CylinderGeometry(0.005, 0.018, 0.53, 5), j % 2 ? ivory : water, [0.114 * Math.cos(a), 0.247, -0.114 * Math.sin(a)], undefined, [0, a, -0.4]);
         }
     }, at(-1.42, 5.56, 0));
     const rabbit = k.part((b) => {
@@ -475,25 +530,28 @@ function finale(k: Kit, home: () => number) {
         b.add(new T.CylinderGeometry(0.081, 0.098, 0.072, 10), red, [0.343, -0.226, 0]);
         b.add(new T.CylinderGeometry(0.1, 0.098, 0.022, 10), ink, [0.343, -0.266, 0]);
     }, at(1.787, 5.112, 0.667));
+    mill.scale.setScalar(1.19);
+    rabbit.scale.setScalar(1.35);
+    cake.scale.setScalar(1.18);
     k.when('cup', () => {
-        k.sound.tone(741, 0.42, 0.12, 'triangle', 0.13, 1.06);
-        k.sound.hiss(0.34, 0.1, 3890, 3, 0.13);
+        k.sound.tone(741, 0.42, 0.12, 'triangle', 3.65, 1.06);
+        k.sound.hiss(0.34, 0.1, 3890, 3, 3.65);
         [392, 494, 587, 659, 784, 988, 1175].forEach((hz, i) => {
-            k.sound.tone(hz, i === 6 ? 0.6 : 0.176, 0.12, 'sine', 0.49 + i * 0.308);
+            k.sound.tone(hz, i === 6 ? 0.6 : 0.176, 0.12, 'sine', 1.05 + i * 0.529);
         });
     });
     k.each((n) => {
-        const t = n.since - home(), flip = sat((t - 0.81) / 0.807);
-        mill.rotation.z = 0.58 + (n.calm ? 0 : sat((t - 0.49) / 2.75) * 2 * tau);
+        const t = n.since - home(), flip = sat((t - 2.56) / 0.93);
+        mill.rotation.z = 0.58 + (n.calm ? 0 : sat((t - 1.04) / 1.68) * 2 * tau);
         cake.position.y = 0.692 + Math.sin(flip * Math.PI) * (n.calm ? 0.11 : 0.53);
         cake.rotation.x = n.calm ? 0 : flip * tau;
-        jets.scale.y = sat((t - 1.1) * 3);
+        jets.scale.y = sat((t - 1.24) * 3);
         jets.visible = jets.scale.y > 0;
-        rabbit.scale.y = sat((t - 1.42) * 5);
+        rabbit.scale.y = 1.35 * sat((t - 1.59) * 5);
         rabbit.visible = rabbit.scale.y > 0;
-        disco.rotation.y = n.calm ? 0 : sat((t - 1.72) / 1.46) * tau;
-        disco.scale.setScalar(0.46 + 0.54 * sat((t - 1.72) * 3));
-        crane.rotation.y = Math.PI + (n.calm ? 0 : Math.sin(sat((t - 2.04) / 1.09) * tau) * 0.75);
+        disco.rotation.y = n.calm ? 0 : sat((t - 3.75) / 1.46) * tau;
+        disco.scale.setScalar(0.57 + 0.78 * sat((t - 3.75) * 3));
+        crane.rotation.y = Math.PI + (n.calm ? 0 : Math.sin(sat((t - 2.56) / 1.11) * tau) * 0.75);
     });
     cat(k, home);
 }
@@ -517,9 +575,9 @@ function cat(k: Kit, home: () => number) {
     pet.add(eye, yawn);
     k.each((n) => {
         const t = n.since - home(), boom = n.on('gun:end');
-        const stretch = Math.sin(Math.PI * sat(t - 2.71));
+        const stretch = Math.sin(Math.PI * sat(t - 2.69));
         eye.visible = boom >= 0 && boom < 0.68;
         yawn.visible = stretch > 0.4;
-        pet.scale.set(1 + 0.35 * stretch, 1 + 0.28 * stretch, 1);
+        pet.scale.set(1.24 + 0.35 * stretch, 1.24 + 0.28 * stretch, 1.24);
     });
 }
