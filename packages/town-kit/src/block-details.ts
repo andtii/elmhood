@@ -15,7 +15,8 @@ import { steps } from './parts/steps.ts';
 import { downpipe } from './parts/downpipe.ts';
 import type { RoofPart } from './wings.ts';
 import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings } from './seen-walls.ts';
-import { worksDetails, worksGates, type Gate } from './works-details.ts';
+import { officesOf, worksDetails, worksGates, type Gate } from './works-details.ts';
+import { backDoors } from './back-doors.ts';
 import { barnGate, barnGates } from './barn-details.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
@@ -120,10 +121,11 @@ const aroundOf = (b: GenBuilding, site: HouseSite) => ({
   rise: (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; },
 });
 
-/** The gates of a made-up works, the one the shader draws first: where each is and the way out of it. */
+/** What nothing may stand before by a made-up works: its gates, the one the shader draws first, and its offices, every few metres; where each is and the way out of it. */
 export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number }[] {
   const walls = wallsOf(new MeshBuilder(), b), door = walls.find((e) => e.i === f.doorEdge), own = door && { e: door, a: bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(plainStyle(f.style))) };
-  return [...(own ? [own] : []), ...worksGates(b, walls, door, aroundOf(b, site))].map(({ e, a }: Pick<Gate, 'e' | 'a'>) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2] }; });
+  const offices = own && officesOf(b, own.e, own.a), before = offices ? Array.from({ length: Math.ceil((offices[1] - offices[0]) / 3) }, (_, i) => ({ e: own.e, a: Math.min(offices[1], offices[0] + 1.5 + 3 * i) })) : [];
+  return [...(own ? [own] : []), ...worksGates(b, walls, door, aroundOf(b, site)), ...before].map(({ e, a }: Pick<Gate, 'e' | 'a'>) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2] }; });
 }
 
 /** Where the stairwell doors of a block of flats stand along wall `door`, the shader's own (`main`) among them. */
@@ -198,7 +200,7 @@ export function addBlockRoof(m: MeshBuilder, b: GenBuilding, parts: readonly Roo
   }
 }
 
-export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
+export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false, shop: (x: number, z: number) => boolean = () => false) {
   const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
   if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, roofMetal(id)); roofThings(m, b, style, wall); }
   const { free, rise } = aroundOf(b, site);
@@ -296,7 +298,9 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       barnGate(g, low, wall);
       if (low < -0.15) ramp(g.e.w, g.a, g.hw + 0.2, low, solid);
     }
-  } else if ((style === FacadeStyle.Office || style === FacadeStyle.Shop) && door && !bare) {
+  } else if (style === FacadeStyle.Office || style === FacadeStyle.Shop) {
+    backDoors(b, style, walls, door, wall, { free, rise }, up, shop);
+    if (!door || bare) return;
     // a canopy over the entrance, on posts
     const a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)), hw = Math.min(2.6, a - 0.2, door.L - a - 0.2);
     if (hw > 1.2 && top > 3.2 && free(door, a, 2.4) && free(door, a - hw, 2.2) && free(door, a + hw, 2.2)) {

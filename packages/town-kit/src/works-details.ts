@@ -12,24 +12,32 @@ import type { LowerWall } from './large-buildings.ts';
 const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), FRAME = new Color('#e4e4df'), LAMP = new Color('#d9d6c8');
 
 export type WorksWall = { i: number; L: number; w: Wall };
-/** A gate in wall `e`: its middle along it, its foot over the floor, its height; `dock`: a lorry backs up to it. */
-export type Gate = { e: WorksWall; a: number; y: number; h: number; dock: boolean };
+/** A gate in wall `e`: its middle along it, half how wide its frame is, its foot over the floor, its height; `dock`: a lorry backs up to it. */
+export type Gate = { e: WorksWall; a: number; hw: number; y: number; h: number; dock: boolean };
 /** What the walls ask of the place: is (a, out) before wall `e` free, and how high the ground there lies over the floor. */
 export type Around = { free: (e: WorksWall, a: number, out: number) => boolean; rise: (e: WorksWall, a: number) => number };
 
-/** Half how wide a gate is, frame and all, and half an ordinary door (m). */
-export const GATE = 1.75;
-const DOOR = 0.5;
+/** Half how wide a gate is, frame and all, a wide one in a large hall, and half an ordinary door (m). */
+const GATE = 1.75, WIDE = 2.4, DOOR = 0.5;
+/** A store so large (m²) has its docks in a row, so far from middle to middle, along so much of the wall and at most so many. */
+const STORE = 2500, PITCH = 4.6, ROW = 0.45, MOST = 10;
 
 /** The gates of a works besides the one the shader draws in wall `door`. */
 export function worksGates(b: GenBuilding, walls: readonly WorksWall[], door: WorksWall | undefined, { free, rise }: Around): Gate[] {
   const out: Gate[] = [], id = b.id, top = b.height;
+  const wide = b.area > 1500 && top > 5.6 ? WIDE : GATE;
   const long = walls.filter((e) => e !== door && e.L > 14 && free(e, e.L / 2, 3)).sort((p, q) => q.L - p.L)[0];
   if (long && b.area > 400 && chance(id, 'dock') < 0.8) {
-    const n = Math.min(6, Math.max(2, Math.round(long.L / 14))), dock = chance(id, 'dockh') < 0.5;
+    const dock = top > 4.6 && chance(id, 'dockh') < (b.area > STORE ? 0.75 : 0.5), row = dock && b.area > STORE ? Math.min(MOST, Math.floor((long.L * ROW) / PITCH)) : 0;
+    const n = row || Math.min(6, Math.max(2, Math.round(long.L / 14))), from = 0.08 + (0.84 - ROW) * chance(id, 'dockrow');
     for (let i = 0; i < n; i++) {
-      const a = long.L * (0.15 + (0.7 * (i + 0.5)) / n), y = Math.min(0, rise(long, a)) + (dock ? 1.1 : 0.05);
-      if (free(long, a, 2)) out.push({ e: long, a, y, h: Math.min(3.4, top - y - 0.6), dock });
+      const a = row ? long.L * from + PITCH * (i + 0.5) : long.L * (0.15 + (0.7 * (i + 0.5)) / n), y = Math.min(0, rise(long, a)) + (dock ? 1.1 : 0.05), hw = dock ? GATE : wide;
+      if (free(long, a, 2)) out.push({ e: long, a, hw, y, h: Math.min(dock ? 3 : hw === WIDE ? 4.4 : 3.4, top - y - 0.6), dock });
+    }
+    // (and one down on the ground beside such a row)
+    if (row) {
+      const a = [long.L * from + PITCH * row + WIDE + 1.5, long.L * from - WIDE - 1.5].find((q) => q > WIDE + 1 && q < long.L - WIDE - 1 && free(long, q, 2)), g = a === undefined ? 1 : rise(long, a);
+      if (a !== undefined && g > -0.6 && g < 0.4) out.push({ e: long, a, hw: wide, y: Math.min(0, g) + 0.05, h: Math.min(4.4, top - 0.9), dock: false });
     }
   }
   // one in the gables and the other walls, now and then
@@ -37,39 +45,34 @@ export function worksGates(b: GenBuilding, walls: readonly WorksWall[], door: Wo
     if (e === door || e === long || e.L < 9 || b.area < 250 || chance(id, `gate${e.i}`) > 0.45) continue;
     const a = e.L * (0.3 + 0.4 * chance(id, `gatea${e.i}`)), g = rise(e, a);
     if (g < -0.6 || g > 0.4 || !free(e, a, 2) || !free(e, a, 6)) continue;
-    out.push({ e, a, y: Math.min(0, g) + 0.05, h: Math.min(3.8, top - 0.9), dock: false });
+    out.push({ e, a, hw: e.L > 12 ? wide : GATE, y: Math.min(0, g) + 0.05, h: Math.min(wide === WIDE ? 4.4 : 3.8, top - 0.9), dock: false });
   }
-  return out;
+  // (none so low that nothing goes through)
+  return out.filter((g) => g.h > 2);
 }
 
 /** Draws them all. `mid`: where along `door` the shader's own gate stands; `up`: steps up to a door. */
 export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly WorksWall[], door: WorksWall | undefined, mid: number, around: Around, up: (e: WorksWall, a: number, hw: number) => void) {
   const id = b.id, top = b.height, { free, rise } = around, gates = worksGates(b, walls, door, around), col = chance(id, 'dockc') < 0.5 ? LIGHT : new Color('#56789a');
-  for (const { e: { w }, a, y, h, dock } of gates) {
-    w.block(a - GATE, a + GATE, y - 0.1, y + h + 0.15, 0, 0.08, DARK);
-    w.block(a - 1.6, a + 1.6, y, y + h, 0, 0.12, col);
-    for (let k = 1; k < 5; k++) w.block(a - 1.6, a + 1.6, y + (h * k) / 5, y + (h * k) / 5 + 0.03, 0, 0.13, DARK);
-    if (dock) { for (const s of [-1, 1]) w.block(a + s * 1.4 - 0.15, a + s * 1.4 + 0.15, y - 0.6, y - 0.15, 0, 0.25, DARK); }
-    else w.block(a - 2, a + 2, y + h + 0.4, y + h + 0.5, 0, 1.2, STEEL);
-  }
+  for (const g of gates) gate(g, col, chance(id, 'gatek'));
+  // (the shader's own gets the same leaf over it)
+  if (door && door.L > 4.2) gate({ e: door, a: mid, hw: 2.05, y: 0.03, h: Math.min(4.2, top - 0.6) - 0.03, dock: false }, col, chance(id, 'gatek'));
   if (b.lower) lowerWalls(b, b.lower, walls, door, mid);
   if (b.area < 120 || top < 3) return;
   // a stripe under the roof's edge, in the firm's colour or a plain one
   const stripe = chance(id, 'stripe') < 0.6 && top > 4 ? new Color(weighted([['#2c2f31', 3], ['#23456b', 3], ['#8c2f27', 2], ['#2f5a3f', 1], ['#d9d9d4', 2]], chance(id, 'stripec'))) : null;
   if (stripe) for (const { w, L } of walls) if (L > 0.5) w.rect(-0.03, L + 0.03, top - 0.75, top - 0.2, 0.03, stripe);
-  const offices = door && chance(id, 'office') < 0.65 && b.area > 300 ? officesAt(id, door.L, mid) : null, doors: { e: WorksWall; a: number }[] = [];
+  const offices = door ? officesOf(b, door, mid) : null, doors: { e: WorksWall; a: number }[] = [];
   for (const e of walls) {
     const { w, L } = e;
     if (L < 8) continue;
     /** Something of ours, or the shader's gate, stands within `r` m of `a`. */
-    const met = (a: number, r: number) => gates.some((g) => g.e === e && Math.abs(g.a - a) < GATE + r) || (e === door && Math.abs(mid - a) < 2 + r) || (e === door && offices !== null && a > offices[0] - r && a < offices[1] + r);
+    const met = (a: number, r: number) => gates.some((g) => g.e === e && Math.abs(g.a - a) < g.hw + r) || (e === door && Math.abs(mid - a) < 2 + r) || (e === door && offices !== null && a > offices[0] - r && a < offices[1] + r);
     // steel doors: one in a short wall, one about every 40 m in a long one
     for (let i = 0, n = Math.max(1, Math.round(L / 40)); i < n; i++) {
       const a = [0.12, 0.5, 0.86, 0.3, 0.7].map((k) => (L * (i + k)) / n).find((q) => q > 1 && q < L - 1 && !met(q, DOOR + 0.4) && free(e, q, 1.6)), g = a === undefined ? 0 : rise(e, a);
       if (a === undefined || g < -1.4 || g > 0.25) continue;
-      w.block(a - DOOR - 0.07, a + DOOR + 0.07, -0.1, 2.17, 0, 0.05, DARK);
-      w.block(a - DOOR, a + DOOR, 0.03, 2.1, 0, 0.08, col);
-      w.block(a - 0.14, a + 0.14, 2.42, 2.54, 0, 0.2, LAMP);
+      steelDoor(w, a, col);
       if (g < -0.15) up(e, a, 0.7);
       doors.push({ e, a });
     }
@@ -85,12 +88,49 @@ export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly Wor
   const high = Math.min(two ? 6.2 : 3.1, top - 2.05);
   if (high < 2.7) return;
   w.block(a0, a1, -0.1, high, 0, 0.05, wall);
+  // the way in, of glass, in the middle of them, where one can get to it
+  const at = Math.floor(n / 2), way = a0 + bay * (at + 0.5), g = rise(door, way), entry = g > -1.4 && g < 0.25 && free(door, way, 2);
+  if (entry) {
+    const over = Math.min(2.9, high - 0.12);
+    w.block(way - 1.1, way + 1.1, -0.1, over, 0, 0.09, DARK);
+    for (const [x0, x1] of [[-1.03, -0.03], [0.03, 1.03]] as const) { w.pane(way + x0, way + x1, 0.05, 2.15, 0.1, 0.35); w.pane(way + x0, way + x1, 2.22, over - 0.07, 0.1, 0.35); }
+    w.block(way - 1.7, way + 1.7, over + 0.02, over + 0.2, 0, 1.6, chance(id, 'canopy') < 0.5 ? DARK : FRAME);
+    if (g < -0.15) up(door, way, 1.3);
+  }
   for (const y of two && high > 5.8 ? [0.95, 4.1] : [0.95]) for (let i = 0; i < n; i++) {
+    if (entry && i === at && y < 2) continue;
     const a = a0 + bay * (i + 0.5);
     w.block(a - 0.78, a + 0.78, y - 0.06, y + 1.36, 0, 0.09, FRAME);
     w.pane(a - 0.7, a - 0.03, y, y + 1.3, 0.1, chance(id, `ow${i}${y}`));
     w.pane(a + 0.03, a + 0.7, y, y + 1.3, 0.1, chance(id, `ow${i}${y}`));
   }
+}
+
+/** A steel door with its lamp. */
+export function steelDoor(w: Wall, a: number, col: Color) {
+  w.block(a - DOOR - 0.07, a + DOOR + 0.07, -0.1, 2.17, 0, 0.05, DARK);
+  w.block(a - DOOR, a + DOOR, 0.03, 2.1, 0, 0.08, col);
+  w.block(a - 0.14, a + 0.14, 2.42, 2.54, 0, 0.2, LAMP);
+}
+
+const RUBBER = new Color('#1b1c1d'), MARK = new Color('#d9b430');
+/** A gate: a dock's in its rubber seal over two bumpers, one on the ground under a little roof; its leaf folds, or goes up in sections, with panes in it or none (`kind`, 0..1: a firm's are all alike). */
+export function gate({ e: { w }, a, hw, y, h, dock }: Gate, col: Color, kind: number) {
+  const l = hw - 0.15, top = y + h;
+  w.block(a - hw, a + hw, y - 0.1, top + 0.15, 0, 0.08, DARK);
+  w.rect(a - l, a + l, y, top, 0.1, col);
+  const fold = !dock && kind < 0.35, panes = kind < 0.7;
+  if (fold) for (let k = 1; k < 4; k++) w.rect(a - l + (l * k) / 2 - 0.02, a - l + (l * k) / 2 + 0.02, y, top, 0.11, DARK);
+  else for (let k = 1; k < 5; k++) w.rect(a - l, a + l, y + (h * k) / 5 - 0.015, y + (h * k) / 5 + 0.015, 0.11, DARK);
+  if (panes) for (let k = 0, n = fold ? 4 : 3, y0 = y + h * (fold ? 0.5 : 0.42), y1 = y0 + Math.min(0.55, h * 0.16); k < n; k++) { const c = a - l + (2 * l * (k + 0.5)) / n, r = fold ? l / 4 - 0.12 : l / 3 - 0.15; w.pane(c - r, c + r, y0, y1, 0.115, 0.4); }
+  if (!dock) return w.block(a - hw - 0.25, a + hw + 0.25, top + 0.4, top + 0.5, 0, 1.2, STEEL);
+  for (const s of [-1, 1]) {
+    w.block(a + s * (l + 0.1) - 0.25, a + s * (l + 0.1) + 0.25, y, top + 0.2, 0, 0.5, RUBBER);
+    w.rect(a + s * (l + 0.1) - 0.04, a + s * (l + 0.1) + 0.04, y + 0.3, top - 0.3, 0.51, MARK);
+    w.block(a + s * 1.2 - 0.15, a + s * 1.2 + 0.15, y - 0.6, y - 0.12, 0, 0.3, RUBBER);
+  }
+  w.block(a - l + 0.15, a + l - 0.15, top - 0.35, top + 0.2, 0, 0.5, RUBBER);
+  w.block(a - l + 0.15, a + l - 0.15, y - 0.12, y, 0, 0.35, STEEL);
 }
 
 /** The lower part of the walls of brick or of concrete elements, a hand's breadth out, round the gate the shader draws in `door` at `mid` (the others stand out over it). */
@@ -105,6 +145,9 @@ function lowerWalls(b: GenBuilding, { of, colour, h }: LowerWall, walls: readonl
     e.w.m.quad(e.w.at(a0, h, 0), e.w.at(a1, h, 0), e.w.at(a1, h, 0.025), e.w.at(a0, h, 0.025), col, [0, 1, 0]);
   }
 }
+
+/** The offices of a works along its front `door`, whose gate is at `mid`: every large one has them. Null where there are none. */
+export const officesOf = (b: GenBuilding, door: WorksWall, mid: number) => (b.height > 4.75 && (b.area > 1500 || b.area > 300 && chance(b.id, 'office') < 0.65) ? officesAt(b.id, door.L, mid) : null);
 
 /** Where along the front the offices are, off its own gate at `mid`; null where there is no room. */
 function officesAt(id: string, L: number, mid: number): [number, number] | null {
