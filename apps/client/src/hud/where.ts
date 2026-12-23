@@ -5,7 +5,8 @@
 // player is at. Pure but for that loading.
 import { segDist } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
-import { GAME_SPOTS, type GameSpot } from '../games/spots.ts';
+import { GAME_SPOTS } from '../games/spots.ts';
+import { STATIC_POIS } from '../map/marks.ts';
 import { loadPlaces, loadTownPlaces } from '../places/store.ts';
 import { nearTown, type TownBox } from '../world/stream/towns.ts';
 import { watched } from '../version/watch.ts';
@@ -21,7 +22,11 @@ export const ON_STREET = 70, FAR = 350;
 /** By a shop, café or school: within this (m) of its point. */
 export const BY_PLACE = 25;
 
-function nearest<T extends Pt>(list: T[], x: number, z: number, within: number): T | null {
+/** The game's own places: where a game is played, and the map's skateparks, bathing places, moose park and tower (not the stations, squares and
+ *  jetties of the boat, which stand by a street or a bathing place of the same name). */
+export const OWN_PLACES: readonly Named[] = [...GAME_SPOTS, ...STATIC_POIS.filter((p) => /^(skate:|bath:|moosepark$|extra:vattentornet$)/.test(p.id))];
+
+function nearest<T extends Pt>(list: readonly T[], x: number, z: number, within: number): T | null {
     let best: T | null = null, bd = within * within;
     for (const p of list) {
         const d = (p.x - x) ** 2 + (p.z - z) ** 2;
@@ -42,7 +47,7 @@ export function platformAt(x: number, z: number, platforms: readonly Platform[])
 }
 
 /** What the corner says at (x, z): '' far from every street of the town (between the towns). */
-export function whereAt(x: number, z: number, streets: Named[], places: Named[], games: GameSpot[] = GAME_SPOTS, platforms: readonly Platform[] = []): string {
+export function whereAt(x: number, z: number, streets: Named[], places: Named[], games: readonly Named[] = OWN_PLACES, platforms: readonly Platform[] = []): string {
     const g = nearest(games, x, z, AT_GAME);
     if (g) return `Vid ${g.name}`;
     const st = platformAt(x, z, platforms);
