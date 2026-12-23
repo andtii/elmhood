@@ -112,6 +112,7 @@ export const Trains = component((ctx) => {
                     people.push(pl, ci, car, k!.seed, m4, t, (seat) => seatOf(pl.call.id, ci, seat));
                 }
                 fleet.push(car.type, near, m4, o);
+                if (o.lamps >= HOLLOW) fleet.glass(car.type, m4, o);
             });
         }
         fleet.flush();
