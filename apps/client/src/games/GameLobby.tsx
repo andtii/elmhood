@@ -32,7 +32,7 @@ export function openLobby(kind: GameKind, board = '') {
     lobbyScreen.board = board;
     lobbyScreen.inviting = false;
     lobbyScreen.invited = [];
-    hub.note = '';
+    hub.note = play.note = '';
     hub.open = false;                                    // the list of all games, when it came from there
     lobbyScreen.open = true;
     closePanel();
@@ -133,6 +133,7 @@ export const GameLobby = component((ctx) => {
             side = (
                 <div class="gl-room">
                     <LobbyCard spec={def.spec(board)} game={here} onJoin={() => {}} onWait={closeLobby} onInvite={inviteFriend.here ? () => { lobbyScreen.inviting = !lobbyScreen.inviting; } : undefined} />
+                    {play.note && <div class="gl-note" role="status">{play.note}</div>}
                     {def.Room && def.Room({ g: here })}
                     {lobbyScreen.inviting && here.phase === 'lobby' && <Invites g={here} />}
                     {here.phase === 'lobby' && !lobbyScreen.inviting && inviteFriend.here && here.players.length < def.most && (
@@ -176,7 +177,7 @@ export const GameLobby = component((ctx) => {
                         {def.Art({ looks })}
                         <div class="gl-title">
                             <h1>{def.title}</h1>
-                            <span>{playing ? `● ${playing} spelar just nu` : def.tagline}</span>
+                            <span>{playing ? `● ${playing} är med just nu` : def.tagline}</span>
                         </div>
                     </header>
                     <div class="gl-body">
