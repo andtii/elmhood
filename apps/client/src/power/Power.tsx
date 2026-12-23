@@ -41,18 +41,22 @@ export const Power = component((ctx) => {
         for (const p of seen) if (off(p) < WIRES) wires(p, off(p) < FULL * 1.5, at);
         show(lines, at.length ? new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at, 3)) : null);
     };
-    useTimedFrame('kraftledningar', () => {
-        if (Math.hypot(me.position.x - x, me.position.z - z) > AGAIN) { x = me.position.x; z = me.position.z; make(); }
-        // (solid as the far picture has them: whoever walks into one meets its legs)
+    /** Solid as the far picture has them: whoever walks into one meets its legs. */
+    const makeSolid = () => {
         const by = PIECES.filter((p) => Math.abs(p.x - x) < SOLID && Math.abs(p.z - z) < SOLID), key = by.map((p) => `${p.x},${p.z}`).join(' ');
-        if (key === solid || !rapier.world || !rapier.rapier) return;
+        if (key === solid) return;
         solid = key;
         dropCollider(rapier.world, collider); collider = -1;
-        if (!by.length) return;
         const m = new MeshBuilder();
         for (const p of by) if (!p.again) drawStand(m, p, false);
-        const t = m.trimesh();
-        if (t) collider = rapier.world.createCollider(rapier.rapier.ColliderDesc.trimesh(t.vertices, t.indices)).handle;
+        const t = by.length ? m.trimesh() : null;
+        if (t) collider = rapier.world!.createCollider(rapier.rapier!.ColliderDesc.trimesh(t.vertices, t.indices)).handle;
+    };
+    // (a frame asks only how far one has gone, and once more while the physics isn't there)
+    let waits = true;
+    useTimedFrame('kraftledningar', () => {
+        if (Math.hypot(me.position.x - x, me.position.z - z) > AGAIN) { x = me.position.x; z = me.position.z; make(); waits = true; }
+        if (waits && rapier.world && rapier.rapier) { waits = false; makeSolid(); }
     });
     const stop = onRedraw(async () => { x = Infinity; });
     ctx.onUnmounted(() => { stop(); dropCollider(rapier.world, collider); for (const m of [near, far, lines]) m.geometry.dispose(); steel.dispose(); wire.dispose(); });
