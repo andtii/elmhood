@@ -58,11 +58,15 @@ class Builder {
     }
 }
 
-const ell = (rx: number, ry: number, rz: number, w = 12, h = 8) => new SphereGeometry(1, w, h).scale(rx, ry, rz);
 const shade = (c: Color, f: number) => c.clone().multiplyScalar(f);
 
-/** `costume`: a suit over the figure for a day's event (costume.ts). */
-export function buildFigure(look: CharacterLook, child = false, costume?: Costume) {
+/**
+ * A figure's parts, each with its bone's number, not yet put on its bones: the one recipe for all who are seen from close by. `fine`: how many
+ * sides they have, 1 for whoever walks about; with fewer, for those who only sit in a vehicle (vehicles/sitters.ts), what is too small to miss is left out.
+ */
+function figureParts(look: CharacterLook, child = false, costume?: Costume, fine = 1) {
+    const whole = fine === 1, sides = (n: number, least = 4) => (whole ? n : Math.max(least, Math.round(n * fine)));
+    const ell = (rx: number, ry: number, rz: number, w = 12, h = 8) => new SphereGeometry(1, sides(w, 5), sides(h, 3)).scale(rx, ry, rz);
     if (costume) look = suited(look, costume);
     const k = child ? 0.8 : 1;
     const top = child ? 1.225 : 1.75;
@@ -84,7 +88,7 @@ export function buildFigure(look: CharacterLook, child = false, costume?: Costum
 
         /** Lathe from a profile listed top to bottom (lathes face outwards when listed bottom-up). */
     const latheDown = (pts: number[][], seg: number, start?: number, len?: number) =>
-        new LatheGeometry(pts.slice().reverse().map(([r, y]) => new Vector2(r, y)), seg, start, len);
+        new LatheGeometry(pts.slice().reverse().map(([r, y]) => new Vector2(r, y)), sides(seg, 6), start, len);
     /** z of the capsule's front surface at (x, y). */
     const front = (x: number, y: number) => {
         const dy = y > yc ? y - yc : y < yb ? yb - y : 0;
@@ -102,33 +106,36 @@ export function buildFigure(look: CharacterLook, child = false, costume?: Costum
 
     // --- the capsule (skin) and the jacket over its lower part
     const cap: Vector2[] = [];
-    for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + (i / 8) * (Math.PI / 2); cap.push(new Vector2(R * Math.cos(a) + 1e-4, yb + R * Math.sin(a))); }
-    for (let i = 0; i <= 10; i++) { const a = (i / 10) * (Math.PI / 2); cap.push(new Vector2(R * Math.cos(a) + 1e-4, yc + R * Math.sin(a))); }
-    b.add(new LatheGeometry(cap, 28).scale(1, 1, DEPTH), skin, FB.body);
+    const low = sides(8, 3), high = sides(10, 4);
+    // (what the jacket covers is seen by nobody)
+    if (!whole) cap.push(new Vector2(R, jacketTop - 0.06 * k));
+    else for (let i = 0; i <= low; i++) { const a = -Math.PI / 2 + (i / low) * (Math.PI / 2); cap.push(new Vector2(R * Math.cos(a) + 1e-4, yb + R * Math.sin(a))); }
+    for (let i = 0; i <= high; i++) { const a = (i / high) * (Math.PI / 2); cap.push(new Vector2(R * Math.cos(a) + 1e-4, yc + R * Math.sin(a))); }
+    b.add(new LatheGeometry(cap, sides(28)).scale(1, 1, DEPTH), skin, FB.body);
 
     const d = 0.014 * k, J = R + d;
     const top_ = look.top;
     // a t-shirt ends a little lower at the neck, and thinner over the body
     const neck = top_ === 'tshirt' ? jacketTop - 0.035 * k : jacketTop;
     const jp: Vector2[] = [];
-    for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + (i / 8) * (Math.PI / 2); jp.push(new Vector2(J * Math.cos(a) + 1e-4, yb + J * Math.sin(a))); }
+    for (let i = 0; i <= low; i++) { const a = -Math.PI / 2 + (i / low) * (Math.PI / 2); jp.push(new Vector2(J * Math.cos(a) + 1e-4, yb + J * Math.sin(a))); }
     jp.push(new Vector2(J, neck));
-    b.add(new LatheGeometry(jp, 28).scale(1, 1, DEPTH), jacket, FB.body);
+    b.add(new LatheGeometry(jp, sides(28)).scale(1, 1, DEPTH), jacket, FB.body);
     if (top_ === 'jacket') {
         // soft neckline and a zip
-        if (!hasAcc('scarf')) b.add(new TorusGeometry(J - 0.004 * k, 0.026 * k, 8, 28).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, neck, 0), shade(jacket, 0.9), FB.body);
+        if (!hasAcc('scarf')) b.add(new TorusGeometry(J - 0.004 * k, 0.026 * k, sides(8, 3), sides(28, 5)).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, neck, 0), shade(jacket, 0.9), FB.body);
         b.add(new BoxGeometry(0.012 * k, neck - yb + 0.06 * k, 0.01 * k).translate(0, (neck + yb - 0.06 * k) / 2, -J * DEPTH - 0.002 * k), shade(jacket, 0.72), FB.body);
         // pockets
-        for (const s of [1, -1]) b.add(faceAt(new BoxGeometry(0.075 * k, 0.012 * k, 0.012 * k), s * 0.12 * k, yb + 0.06 * k, d), shade(jacket, 0.8), FB.body);
+        if (whole) for (const s of [1, -1]) b.add(faceAt(new BoxGeometry(0.075 * k, 0.012 * k, 0.012 * k), s * 0.12 * k, yb + 0.06 * k, d), shade(jacket, 0.8), FB.body);
     } else if (top_ === 'hoodie') {
         // the hood lies on the back of the neck; a pouch pocket in front and two drawstrings
-        if (!hasAcc('scarf')) b.add(new TorusGeometry(J + 0.004 * k, 0.034 * k, 8, 28, Math.PI * 1.3).rotateZ(-Math.PI * 0.15).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1, 1, DEPTH).translate(0, neck + 0.005 * k, 0), shade(jacket, 0.88), FB.body);
+        if (!hasAcc('scarf')) b.add(new TorusGeometry(J + 0.004 * k, 0.034 * k, sides(8, 3), sides(28, 5), Math.PI * 1.3).rotateZ(-Math.PI * 0.15).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1, 1, DEPTH).translate(0, neck + 0.005 * k, 0), shade(jacket, 0.88), FB.body);
         b.add(ell(0.15 * k, 0.09 * k, 0.05 * k, 12, 8).translate(0, neck - 0.04 * k, (R * DEPTH) + 0.02 * k), shade(jacket, 0.9), FB.body);
         b.add(faceAt(new BoxGeometry(0.17 * k, 0.07 * k, 0.012 * k), 0, yb + 0.07 * k, d), shade(jacket, 0.84), FB.body);
-        for (const s of [1, -1]) b.add(faceAt(new BoxGeometry(0.008 * k, 0.07 * k, 0.008 * k), s * 0.035 * k, neck - 0.04 * k, d + 0.004 * k), new Color(KULLER.bjorkvit), FB.body);
+        if (whole) for (const s of [1, -1]) b.add(faceAt(new BoxGeometry(0.008 * k, 0.07 * k, 0.008 * k), s * 0.035 * k, neck - 0.04 * k, d + 0.004 * k), new Color(KULLER.bjorkvit), FB.body);
     } else {
         // a t-shirt: a ribbed round collar
-        if (!hasAcc('scarf')) b.add(new TorusGeometry(J - 0.002 * k, 0.012 * k, 6, 28).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, neck, 0), shade(jacket, 0.8), FB.body);
+        if (!hasAcc('scarf')) b.add(new TorusGeometry(J - 0.002 * k, 0.012 * k, sides(6, 3), sides(28, 5)).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, neck, 0), shade(jacket, 0.8), FB.body);
     }
 
     // --- face
@@ -137,7 +144,7 @@ export function buildFigure(look: CharacterLook, child = false, costume?: Costum
         b.add(faceAt(ell(0.026 * k, 0.038 * k, 0.012 * k), ex, eyeY, 0.003 * k), INK, FB.eyes);
         b.add(faceAt(ell(0.0095 * k, 0.0095 * k, 0.004 * k, 8, 6), ex + s * 0.008 * k, eyeY + 0.015 * k, 0.012 * k), WHITE, FB.eyes);
         // eyelids (tired): skin caps over the top half of the eyes, hidden unless needed
-        b.add(faceAt(new SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.031 * k, 0.043 * k, 0.017 * k).rotateX(-0.25), ex, eyeY, 0.004 * k), skin, FB.lids);
+        if (whole) b.add(faceAt(new SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.031 * k, 0.043 * k, 0.017 * k).rotateX(-0.25), ex, eyeY, 0.004 * k), skin, FB.lids);
         // cheeks: Kind at ~45 %
         b.add(faceAt(ell(0.036 * k, 0.024 * k, 0.005 * k, 10, 6), s * 0.135 * k, cheekY, 0.0), kinder, FB.body);
     }
@@ -146,13 +153,15 @@ export function buildFigure(look: CharacterLook, child = false, costume?: Costum
     b.add(ell(0.026 * k, 0.021 * k, 0.019 * k, 10, 8).translate(0, noseY, front(0, noseY) - 0.006 * k), nose, FB.body);
     // mouths: smile (glad), O (surprised), flat line (cold, tired); the bones show one
         const mz = front(0, mouthY) - 0.002 * k;
-    b.add(new TorusGeometry(0.03 * k, 0.0075 * k, 6, 12, Math.PI).rotateZ(Math.PI).translate(0, 0.015 * k, mz), INK, FB.smile);
-    b.add(ell(0.016 * k, 0.022 * k, 0.007 * k, 10, 8).translate(0, 0, mz), INK, FB.oh);
-    b.add(ell(0.026 * k, 0.0065 * k, 0.007 * k, 10, 6).translate(0, 0, mz), INK, FB.flat);
+    b.add(new TorusGeometry(0.03 * k, 0.0075 * k, sides(6, 3), sides(12, 5), Math.PI).rotateZ(Math.PI).translate(0, 0.015 * k, mz), INK, FB.smile);
+    if (whole) b.add(ell(0.016 * k, 0.022 * k, 0.007 * k, 10, 8).translate(0, 0, mz), INK, FB.oh);
+    if (whole) b.add(ell(0.026 * k, 0.0065 * k, 0.007 * k, 10, 6).translate(0, 0, mz), INK, FB.flat);
 
     // --- hair and headwear
+    // (with few sides a head's corners would come through what lies close to it; a hat lies over the hair)
+    const over = whole ? 0 : 0.014 * k;
     const hairCap = (theta: number, tilt: number, r = R + 0.016 * k) =>
-        new SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, theta).rotateX(tilt).scale(1, 1, DEPTH).translate(0, yc, 0);
+        new SphereGeometry(r + over, whole ? 24 : sides(28), sides(10), 0, Math.PI * 2, 0, theta).rotateX(tilt).scale(1, 1, DEPTH).translate(0, yc, 0);
     const style = look.style, hat = look.hat;
     if (style === 'short' || style === 'bun') b.add(hairCap(Math.PI * 0.56, 0.45), hair, FB.body);
     // a buzz cut: a thin cap close to the head
@@ -176,32 +185,32 @@ export function buildFigure(look: CharacterLook, child = false, costume?: Costum
         b.add(ell(0.06 * k, 0.05 * k, 0.06 * k, 8, 6).translate(0, top + 0.01 * k, 0), hair, FB.body);
     }
     if (hat === 'beanie') {
-        b.add(new SphereGeometry(R + 0.03 * k, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.05, DEPTH).translate(0, yc + 0.005 * k, 0), knit, FB.body);
+        b.add(new SphereGeometry(R + 0.03 * k + over * 2, whole ? 24 : sides(28), sides(10), 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.05, DEPTH).translate(0, yc + 0.005 * k, 0), knit, FB.body);
         const band = [[R + 0.028 * k, yc + 0.125 * k], [R + 0.044 * k, yc + 0.11 * k], [R + 0.046 * k, yc + 0.065 * k], [R + 0.03 * k, yc + 0.052 * k]];
         b.add(latheDown(band, 28).scale(1, 1, DEPTH), shade(knit, 0.86), FB.body);
         b.add(ell(0.056 * k, 0.056 * k, 0.056 * k, 12, 8).translate(0, top + 0.06 * k, 0), knit.clone().lerp(WHITE, 0.55), FB.body); // tofs
     }
     if (hat === 'sunhat') {
         // a soft sun hat: a round crown and a wide, slightly drooping brim
-        b.add(new SphereGeometry(R + 0.03 * k, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.4).scale(1, 1.1, DEPTH).translate(0, yc + 0.01 * k, 0), knit, FB.body);
+        b.add(new SphereGeometry(R + 0.03 * k + over * 2, whole ? 24 : sides(28), sides(10), 0, Math.PI * 2, 0, Math.PI * 0.4).scale(1, 1.1, DEPTH).translate(0, yc + 0.01 * k, 0), knit, FB.body);
         const brim = [[R + 0.03 * k, yc + 0.075 * k], [R + 0.11 * k, yc + 0.05 * k], [R + 0.14 * k, yc + 0.03 * k], [R + 0.135 * k, yc + 0.02 * k], [R + 0.02 * k, yc + 0.06 * k]];
         b.add(latheDown(brim, 28).scale(1, 1, DEPTH), shade(knit, 0.9), FB.body);
         b.add(latheDown([[R + 0.034 * k, yc + 0.1 * k], [R + 0.036 * k, yc + 0.075 * k]], 28).scale(1, 1, DEPTH), shade(knit, 0.7), FB.body);
     }
     if (hat === 'cap') {
-        b.add(new SphereGeometry(R + 0.026 * k, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.43).scale(1, 0.92, DEPTH).translate(0, yc + 0.008 * k, 0), knit, FB.body);
-        b.add(new CylinderGeometry(0.16 * k, 0.16 * k, 0.018 * k, 18, 1, false, Math.PI / 2, Math.PI).scale(1, 1, 0.9).rotateX(-0.12)
+        b.add(new SphereGeometry(R + 0.026 * k + over * 2, whole ? 24 : sides(28), sides(10), 0, Math.PI * 2, 0, Math.PI * 0.43).scale(1, 0.92, DEPTH).translate(0, yc + 0.008 * k, 0), knit, FB.body);
+        b.add(new CylinderGeometry(0.16 * k, 0.16 * k, 0.018 * k, sides(18), 1, false, Math.PI / 2, Math.PI).scale(1, 1, 0.9).rotateX(-0.12)
             .translate(0, yc + 0.062 * k, -(R + 0.01 * k) * DEPTH + 0.03 * k), shade(knit, 0.75), FB.body);
         b.add(ell(0.018 * k, 0.012 * k, 0.018 * k, 8, 6).translate(0, top + 0.012 * k, 0), shade(knit, 0.82), FB.body);
     }
 
     // --- accessories
     if (hasAcc('glasses')) {
-        for (const s of [1, -1]) b.add(faceAt(new TorusGeometry(0.044 * k, 0.0075 * k, 6, 18), s * 0.085 * k, eyeY + 0.002 * k, 0.016 * k), INK, FB.body);
+        for (const s of [1, -1]) b.add(faceAt(new TorusGeometry(0.044 * k, 0.0075 * k, sides(6, 3), sides(18, 5)), s * 0.085 * k, eyeY + 0.002 * k, 0.016 * k), INK, FB.body);
         b.add(new BoxGeometry(0.03 * k, 0.008 * k, 0.008 * k).translate(0, eyeY + 0.008 * k, front(0, eyeY) - 0.018 * k), INK, FB.body);
     }
     if (hasAcc('scarf')) {
-        b.add(new TorusGeometry(J + 0.012 * k, 0.042 * k, 10, 28).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, jacketTop + 0.01 * k, 0), knit, FB.body);
+        b.add(new TorusGeometry(J + 0.012 * k, 0.042 * k, sides(10, 3), sides(28, 5)).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, jacketTop + 0.01 * k, 0), knit, FB.body);
         b.add(new BoxGeometry(0.068 * k, 0.22 * k, 0.03 * k).rotateZ(0.08).translate(0.075 * k, jacketTop - 0.12 * k, -J * DEPTH - 0.03 * k), shade(knit, 0.9), FB.body);
     }
     if (hasAcc('beard')) {
@@ -238,8 +247,27 @@ export function buildFigure(look: CharacterLook, child = false, costume?: Costum
 
     if (costume) addCostume((g, c, bone) => b.add(g, c, bone), { k, top, R, yc, yb, base, jacketTop, eyeY, mouthY, J, DEPTH, front, faceAt, body: FB.body }, costume);
 
-    const geo = mergeGeometries(b.parts, false)!;
-    for (const g of b.parts) g.dispose();
+    return { parts: b.parts, k, top, R, base, hand, legTop, legX, browY, mouthY, eyeY };
+}
+
+/** A figure's parts with few sides, for one that only sits there: each its geometry, coloured, at its place on somebody standing, and its bone (brows and mouth: about their middle, which is given). */
+export function coarseFigure(look: CharacterLook, fine: number): { geo: BufferGeometry; bone: number }[] {
+    const { parts, browY, mouthY } = figureParts(look, false, undefined, fine);
+    return parts.map((geo) => {
+        const bone = geo.attributes.skinIndex!.getX(0);
+        if (bone === FB.browR || bone === FB.browL) geo.translate(bone === FB.browR ? 0.085 : -0.085, browY, 0);
+        if (bone === FB.smile) geo.translate(0, mouthY, 0);
+        geo.deleteAttribute('skinIndex'); geo.deleteAttribute('skinWeight');
+        return { geo, bone };
+    });
+}
+
+/** `costume`: a suit over the figure for a day's event (costume.ts). */
+export function buildFigure(look: CharacterLook, child = false, costume?: Costume) {
+    if (costume) look = suited(look, costume);
+    const { parts, k, top, R, base, hand, legTop, legX, browY, mouthY, eyeY } = figureParts(look, child, costume);
+    const geo = mergeGeometries(parts, false)!;
+    for (const g of parts) g.dispose();
 
     // --- bones (world rest positions)
     const P: Vector3[] = [];

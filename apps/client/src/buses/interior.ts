@@ -11,7 +11,7 @@
 // the bus and its way: vehicles/sitters.ts), the display (its own canvas). Bus frame as models.ts.
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { insideMaterial as material, PLAIN, MOQUETTE, LAMP, BUTTON, SCREEN } from '../vehicles/insideMaterial.ts';
-import { sittersGeometry, SITS, type Sitter } from '../vehicles/sitters.ts';
+import { anew, sittersGeometry, SITS, type Shown, type Sitter } from '../vehicles/sitters.ts';
 import { DROPS, WIPED } from '../vehicles/wear.ts';
 import { SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../vehicles/coat.ts';
 import { seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, leavesOf, type BusSpec, type SeatPlan } from './seats.ts';
@@ -219,14 +219,15 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     return m.geometry();
 }
 
+const driverOf = (seed: number) => Math.floor(seed * 1000);
 /** Who sits in a bus (vehicles/sitters.ts `whoSits`) and the driver, on the seats of its plan. */
-function buildSitters(s: BusSpec, p: SeatPlan, seed: number, who: readonly (readonly [number, number])[]): BufferGeometry {
+function buildSitters(s: BusSpec, p: SeatPlan, seed: number, who: readonly (readonly [number, number])[], close: boolean): BufferGeometry {
     const at = (x: number, z: number, y: number, look: number): Sitter => ({ x, y: y + SEAT_H - SITS, z: z + MIDDLE, look });
     return sittersGeometry([
         ...who.map(([i, look]) => { const st = p.seats[i]!; return at(st.x, st.z, st.y, look); }),
         // the driver, in the cab's seat (the wheel is at f + 0.82)
-        at(-0.62, -s.len / 2 + 0.82 + 0.3, p.floor, Math.floor(seed * 1000)),
-    ]);
+        at(-0.62, -s.len / 2 + 0.82 + 0.3, p.floor, driverOf(seed)),
+    ], undefined, close);
 }
 /** A sitter's middle, behind the cushion's front edge (m). */
 const MIDDLE = 0.2;
@@ -325,7 +326,7 @@ export class Interior {
     private readonly people: Mesh;
     /** which seats have a passenger now */
     sitting: readonly number[] = [];
-    private who = '-';
+    private readonly folk: Shown = { who: '-', close: false };
     private glass = spareGlass.pop() ?? busGlass();
     /** how far its doors are open, 0..1 */
     set open(k: number) { this.glass.open.value = k; }
@@ -356,14 +357,12 @@ export class Interior {
         this.group.add(shell, people, glass, display);
     }
 
-    /** Who sits in it now ([seat, their number]); made anew only when somebody has got on or off. */
-    seat(who: readonly (readonly [number, number])[]) {
-        const k = who.join();
-        if (k === this.who) return;
-        this.who = k;
+    /** Who sits in it now ([seat, their number]), `away` metres from the camera; made anew only when somebody has got on or off, or one comes near. */
+    seat(who: readonly (readonly [number, number])[], away: number) {
+        if (!anew(this.folk, [driverOf(this.seed), ...who.map(([, w]) => w)], who.join(), away)) return;
         this.sitting = who.map(([i]) => i);
         this.people.geometry.dispose();
-        this.people.geometry = buildSitters(this.spec, this.plan, this.seed, who);
+        this.people.geometry = buildSitters(this.spec, this.plan, this.seed, who, this.folk.close);
     }
 
     /** What the display shows; it is drawn anew only when that changes. */
