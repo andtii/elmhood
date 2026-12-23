@@ -67,6 +67,7 @@ import { DPR, TOUCH } from './device.ts';
 import { VIEW } from './config.ts';
 import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
+import { Cats } from './wildlife/Cats.tsx';
 import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Moose } from './wildlife/Moose.tsx';
 import { Pets } from './pets/Pets.tsx';
@@ -384,6 +385,7 @@ const LATER = [
     () => <Boars key="Boars" />,
     () => <Rabbits key="Rabbits" />,
     () => <Moose key="Moose" />,
+    () => <Cats key="Cats" />,
     () => <Birds key="Birds" />,
     () => <Ambience key="Ambience" />,
     () => <FolkSounds key="FolkSounds" />,

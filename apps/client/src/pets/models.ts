@@ -72,7 +72,7 @@ export function petTint(kind: Pet, hair: string): Color {
 }
 
 /** What an animal does now (follow.ts has all of it). */
-export type Doing = { v: number; gait: number; sit: number; glad: number; no: boolean; look: number; /** how far its nose is down to the ground (0..1; none: up) */ low?: number };
+export type Doing = { v: number; gait: number; sit: number; glad: number; no: boolean; look: number; /** how far its nose is down to the ground (0..1; none: up) */ low?: number; /** its left fore paw lifted to its mouth (0..1) */ paw?: number };
 export type Parts = { body: Matrix4; head: Matrix4; tail: Matrix4; legs: [Matrix4, Matrix4, Matrix4, Matrix4] };
 export const newParts = (): Parts => ({ body: new Matrix4(), head: new Matrix4(), tail: new Matrix4(), legs: [new Matrix4(), new Matrix4(), new Matrix4(), new Matrix4()] });
 
@@ -108,7 +108,7 @@ export function posePet(m: PetModel, d: Doing, base: Matrix4, t: number, out: Pa
     for (let i = 0; i < 4; i++) {
         const fore = i < 2, down = m.lies ? 1.43 * d.sit : fore ? -up : 1.32 * d.sit - up;
         stepAt(gait, i, phase, y, stride, much, leg);
-        part.makeRotationX(leg.turn + down).setPosition(i % 2 ? x : -x, y + leg.up, fore ? -z : z);
+        part.makeRotationX(leg.turn + down + (i ? 0 : 1.9 * (d.paw ?? 0))).setPosition(i % 2 ? x : -x, y + leg.up, fore ? -z : z);
         out.legs[i]!.multiplyMatrices(out.body, part);
     }
 }
