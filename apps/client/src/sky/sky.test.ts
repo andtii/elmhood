@@ -200,6 +200,13 @@ describe('the light', () => {
         expect(light({ sun: 1 }).shadow).toBeLessThan(0.1);
         expect(light({ sun: 45 }).keyIntensity).toBeCloseTo(3.4);
     });
+    it('neither the sun nor the moon comes through a closed sky, in rain, snow or fog', () => {
+        for (const closed of [{ cloud: 1 }, { cloud: 1, rain: 0.7 }, { cloud: 0.5, rain: 0.5 }, { cloud: 0.9, snowfall: 0.6 }, { cloud: 1, fog: 0.85 }])
+            for (let sun = -30; sun <= 57; sun += 1) expect(light({ ...closed, sun, moon: 40, moonLit: 1 }).keyIntensity, `${JSON.stringify(closed)} at ${sun}`).toBe(0);
+        // it goes evenly as the clouds close
+        let was = light({ sun: 10, cloud: 0.5 }).keyIntensity;
+        for (let cloud = 0.51; cloud <= 1; cloud += 0.01) { const k = light({ sun: 10, cloud }).keyIntensity; expect(k).toBeLessThanOrEqual(was); expect(was - k).toBeLessThan(0.25); was = k; }
+    });
     it('a full moon lights the night, clouds take it away', () => {
         expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);
         expect(light({ sun: -30, moon: 40, moonLit: 1, cloud: 1 }).keyIntensity).toBeLessThan(0.05 * light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity);
