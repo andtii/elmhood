@@ -8,8 +8,9 @@
 // its painted panes and entrance walls.
 //
 // Three draw calls a bus: the shell (shared per model), who sits in it (per bus: who is a hash of
-// the bus), the display (its own canvas). Bus frame as models.ts.
+// the bus and its way: vehicles/sitters.ts), the display (its own canvas). Bus frame as models.ts.
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { sittersGeometry, SITS, type Sitter } from '../vehicles/sitters.ts';
 import { seatPlan, CUSHION, SEAT_H, SEAT_W, type BusSpec, type SeatPlan } from './seats.ts';
 
 /** What a triangle is, for the shader: plain, moquette, a ceiling lamp, a stop button, a screen. */
@@ -211,43 +212,20 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     return m.geometry();
 }
 
-/** Somebody sitting: the body and the legs in their clothes, the head in their skin and hair. */
-function sitter(m: Shell, x: number, z: number, y: number, h: number) {
-    const k = (n: number) => { const v = Math.sin(h * 917.3 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
-    const shirts = ['#3b4a6b', '#7a2b2b', '#2f5a3a', '#bfb8a6', '#20252b', '#6d4d8a', '#c78a2a', '#5d6670'];
-    const legs = ['#22283a', '#2b2b2b', '#4a3b2a', '#3a4a5a'];
-    const skin = ['#f0c8a8', '#d9a682', '#a87451', '#6e4a33'];
-    const hair = ['#2a1d14', '#5b3a22', '#a5824d', '#d8c49a', '#7a7a76', '#151515'];
-    const top = shirts[Math.floor(k(1) * shirts.length)]!, low = legs[Math.floor(k(2) * legs.length)]!;
-    const s = y + SEAT_H;
-    m.box(x - 0.13, x + 0.13, s, s + 0.14, z + 0.02, z + 0.4, low);                  // thighs
-    m.box(x - 0.12, x + 0.12, y + 0.02, s, z - 0.06, z + 0.08, low, PLAIN, 'b');       // shins
-    m.box(x - 0.17, x + 0.17, s + 0.1, s + 0.62, z + 0.3, z + 0.52, top);              // body
-    m.box(x - 0.19, x - 0.15, s + 0.2, s + 0.58, z + 0.18, z + 0.46, top);             // arms
-    m.box(x + 0.15, x + 0.19, s + 0.2, s + 0.58, z + 0.18, z + 0.46, top);
-    const hy = s + 0.66;
-    m.box(x - 0.09, x + 0.09, hy, hy + 0.22, z + 0.32, z + 0.5, skin[Math.floor(k(3) * skin.length)]!);
-    m.box(x - 0.1, x + 0.1, hy + 0.15, hy + 0.25, z + 0.33, z + 0.53, hair[Math.floor(k(4) * hair.length)]!);
-}
+/** The seats passengers take: all but the ones that fold. */
+export const passengerSeats = (p: SeatPlan): number[] => p.seats.flatMap((st, i) => (st.fold ? [] : [i]));
 
-/** Who sits in a bus: about a third of its seats, by the bus's own number (0..1), and the driver. `free`: seats nobody takes (the player's). */
-export function sittersOf(p: SeatPlan, seed: number, free: Set<number> = new Set()): number[] {
-    const out: number[] = [];
-    p.seats.forEach((st, i) => {
-        if (st.fold || free.has(i)) return;
-        const v = Math.sin((i + 1) * 12.9898 + seed * 311.7) * 43758.5453;
-        if (v - Math.floor(v) < 0.3) out.push(i);
-    });
-    return out;
+/** Who sits in a bus (vehicles/sitters.ts `whoSits`) and the driver, on the seats of its plan. */
+function buildSitters(s: BusSpec, p: SeatPlan, seed: number, who: readonly (readonly [number, number])[]): BufferGeometry {
+    const at = (x: number, z: number, y: number, look: number): Sitter => ({ x, y: y + SEAT_H - SITS, z: z + MIDDLE, look });
+    return sittersGeometry([
+        ...who.map(([i, look]) => { const st = p.seats[i]!; return at(st.x, st.z, st.y, look); }),
+        // the driver, in the cab's seat (the wheel is at f + 0.82)
+        at(-0.62, -s.len / 2 + 0.82 + 0.3, p.floor, Math.floor(seed * 1000)),
+    ]);
 }
-
-export function buildSitters(s: BusSpec, p: SeatPlan, seed: number): BufferGeometry {
-    const m = new Shell();
-    for (const i of sittersOf(p, seed)) { const st = p.seats[i]!; sitter(m, st.x, st.z, st.y, seed * 1000 + i); }
-    // the driver, in the cab's seat (the wheel is at f + 0.82)
-    sitter(m, -0.62, -s.len / 2 + 0.82 + 0.3, p.floor, seed * 1000 + 999);
-    return m.geometry();
-}
+/** A sitter's middle, behind the cushion's front edge (m). */
+const MIDDLE = 0.2;
 
 // ---------- material ----------
 
@@ -344,18 +322,20 @@ function shellOf(s: BusSpec) {
 export class Interior {
     readonly group = new Group();
     readonly plan: SeatPlan;
-    private sitters: BufferGeometry;
+    private readonly people: Mesh;
+    /** which seats have a passenger now */
+    sitting: readonly number[] = [];
+    private who = '-';
     private canvas = document.createElement('canvas');
     private tex: CanvasTexture;
     private screen: MeshBasicMaterial;
     private plane: PlaneGeometry;
     private shown = '';
 
-    constructor(readonly spec: BusSpec, seed: number) {
+    constructor(readonly spec: BusSpec, private readonly seed: number) {
         const e = shellOf(spec);
         this.plan = e.plan;
-        this.sitters = buildSitters(spec, e.plan, seed);
-        const shell = new Mesh(e.shell, material), people = new Mesh(this.sitters, material), glass = new Mesh(e.glass, glassMaterial);
+        const shell = new Mesh(e.shell, material), people = this.people = new Mesh(new BufferGeometry(), material), glass = new Mesh(e.glass, glassMaterial);
         for (const m of [shell, people]) m.matrixAutoUpdate = false;
         glass.renderOrder = 2;
         glass.matrixAutoUpdate = false;
@@ -373,6 +353,16 @@ export class Interior {
         this.group.add(shell, people, glass, display);
     }
 
+    /** Who sits in it now ([seat, their number]); made anew only when somebody has got on or off. */
+    seat(who: readonly (readonly [number, number])[]) {
+        const k = who.join();
+        if (k === this.who) return;
+        this.who = k;
+        this.sitting = who.map(([i]) => i);
+        this.people.geometry.dispose();
+        this.people.geometry = buildSitters(this.spec, this.plan, this.seed, who);
+    }
+
     /** What the display shows; it is drawn anew only when that changes. */
     show(d: DisplayText) {
         const k = `${d.line}|${d.next}|${d.stopping}|${d.clock}`;
@@ -383,7 +373,7 @@ export class Interior {
     }
 
     dispose() {
-        this.sitters.dispose();
+        this.people.geometry.dispose();
         this.tex.dispose();
         this.screen.dispose();
         this.plane.dispose();

@@ -134,6 +134,7 @@ People come to the bus stops, wait, get on, and get off (`townsfolk/riders.ts`, 
 - **The real bus.** They go by the bus as it is drawn, late or early. With its doors open they step in one after the other by the front door;
   those who get off come out of the rear one and walk to a door near by. If it is cancelled, or goes without somebody, they walk home.
 - **The same for all:** who comes, when, and to which spot. Each page's own: the steps from the spot to the door, and that a page that comes when the bus has gone doesn't see those who got off.
+- **The passengers one sees** in the bus (`vehicles/sitters.ts`) change at the stops too: they are gone as the doors open, and the new ones sit down one after the other. They aren't the same people as those who step on and off.
 - **Nobody** waits where the walking network has no way on the bus's side of the road (most stops in the country, a few in town).
 
 ## Weather and season

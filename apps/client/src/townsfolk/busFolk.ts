@@ -1,10 +1,11 @@
 // The people at the bus stops near the player: who is on their way to one, who has got off, and stepping aboard
 // (riders.ts has the rules; the walks are the townsfolk's own: town.ts, drawn by Townsfolk.tsx). A bus is where
 // buses/Buses.tsx draws it, late or early as it is, so nobody waits at a door that isn't there.
-import { delayAt, going, schedOf, type Going } from '@elmhood/buses';
+import { delayAt, schedOf } from '@elmhood/buses';
 import { BUSES_OFF, busDelays, busOffset, busPlan } from '../buses/store.ts';
 import { liveBuses, type BusView } from '../buses/Buses.tsx';
 import { OPEN } from '../buses/board.ts';
+import { tauOf } from '../buses/frame.ts';
 import { toWorld } from '../vehicles/cabin.ts';
 import { heightAt } from '../world/terrain.ts';
 import { openWay, roomToStand } from '../world/ground/groundRay.ts';
@@ -25,7 +26,6 @@ let calls: Call[] = [], lookedAt = -Infinity, shift = NaN, of: Town | null = nul
 /** The kerb's vertex by stop, while the town is the same. */
 const kerbs = new Map<string, number>();
 const offAt = new Map<string, number>();
-const G: Going = { tau: 0, rate: 1 };
 
 function forget(town: Town | null) {
     if (town) { town.riders.clear(); for (const [id, k] of town.walkers) if (k.w.bus) town.walkers.delete(id); }
@@ -87,7 +87,7 @@ export function busFolk(town: Town, t: number, now: number, x: number, z: number
         if (c.first || town.riders.has(`off ${c.id}`)) continue;
         const v = liveBuses.get(c.key), sc = schedOf(p, c.trip);
         if (!v || callAt(v, sc.s) !== c.k) continue;
-        const into = tauOf(v, tb) - sc.arr[c.k]!, vert = into < 4 ? kerb(c) : -1;
+        const into = tauOf(v.run, tb) - sc.arr[c.k]!, vert = into < 4 ? kerb(c) : -1;
         const list = vert < 0 ? [] : (() => {
             const s = v.model.spec, [a, b] = s.doors[1]!, door = toWorld(v.frame, s.width / 2 + WITHIN, 0, (a + b) / 2, { x: 0, y: 0, z: 0 });
             const kerbside = toWorld(v.frame, s.width / 2 + BEFORE, 0, (a + b) / 2, { x: 0, y: 0, z: 0 });
@@ -98,9 +98,6 @@ export function busFolk(town: Town, t: number, now: number, x: number, z: number
         offAt.set(`off ${c.id}`, t);
     }
 }
-
-/** Where a bus is in its timetable (s). */
-const tauOf = (v: BusView, tb: number) => going(v.run.waits, (tb - v.run.base) / 1000 - v.run.shown, tb, G).tau;
 
 /** Has the bus of a call left it, or isn't it coming at all? */
 function leftBy({ key, base, k }: Pick<BusTie, 'key' | 'base' | 'k'>, tb: number): boolean {
@@ -130,7 +127,7 @@ export function waits(town: Town, k: Walker, bus: BusTie, t: number, now: number
     if (v) {
         const sc = schedOf(p, v.run.trip), f = v.frame;
         if (callAt(v, sc.s) === bus.k && v.open > OPEN) {
-            const tau = tauOf(v, tb);
+            const tau = tauOf(v.run, tb);
             let was = opened.get(v);
             if (!was || was.k !== bus.k) opened.set(v, was = { k: bus.k, tau });
             const time = sc.dep[bus.k]! - tau;
