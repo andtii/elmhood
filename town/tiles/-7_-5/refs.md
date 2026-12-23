@@ -70,3 +70,5 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
 - **439**'s balcony is in its south gable, where along it wasn't seen. **479**'s solar panels couldn't be counted and aren't drawn. The two low black fences of cut-out boards at **437**'s
   steps are plain railings here.
 - The backs of all fourteen weren't seen, nor most of their sides.
+- **The chimneys** stand where they were seen (`chimneys` in `looks.ts`): …437, 441, 443, 478 and 479 measured along the front, …435 on the ridge, how far in is a guess.
+  On Hökstigen …454 and 455 have only a small black flue, …458 two dark chimneys or vents where its roofs meet: where along the roof is a guess.
