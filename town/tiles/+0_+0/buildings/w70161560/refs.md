@@ -40,13 +40,14 @@ The lobby, from photos on the web (December 2026), only looked at, nothing downl
 - **Idéväggen**, the wall of sticky notes, is on its north wall. It keeps the id it had in the
   station's waiting hall (`vanthallen`), so every note came along. The notes and the sliding doors
   are drawn by the client's hall layer (AGENTS.md section 18).
-- The room is lit by a material of its own (`light.ts`): the scene's light is the sky's and goes
-  through walls. In the dark its windows shine on the steps as they are.
+- The light is its lamps' own, worked out once per vertex with shade in the corners and under what stands there
+  (`room.ts`, shared with Historiken): the sky's would come through the walls. By day it is paler and brighter for the
+  windows. In the dark its windows shine on the steps as they are.
 - The doors are not recorded as the shop doors are (`Wall.door`): they are the hall layer's. They
   are always open to players, whatever kommunhuset's opening hours say.
 - **Seen in the photos:** the counter's shape and colours, floor, walls, ceiling, columns, chairs.
   **Guessed:** the room's depth and height, where the columns stand, what is on the other side of
-  the counter. **The game's own:** the idea wall, the name on the rear wall, the mat, the sign in
+  the counter, the floor's tiles and their joints, the boards round windows and doors, the radiators. **The game's own:** the idea wall, the name on the rear wall, the mat, the sign in
   the glass panel.
 - The steps have a landing in front of the doors, so the ramp leads to them; how deep it is, is
   guessed. Steps, ramp and railings are solid (`collider` in `building.tsx`).
@@ -59,8 +60,7 @@ The lobby, from photos on the web (December 2026), only looked at, nothing downl
 - The way in is a pair of glass doors (the client's) in the lobby's south wall, near the rear wall,
   with the name over them. The front's bays 8 to 10 and the gable's two ground-floor windows open on
   it, as bays 3 and 7 do on the lobby.
-- The numbers are in `hall.ts`, the room in `historiken.ts` (its own lamps in `light.ts`'s room
-  material), what is solid of it in `collider` (`building.tsx`). The timeline wall along the
+- The numbers are in `hall.ts`, the room in `historiken.ts` (its shell and light in `room.ts`), what is solid of it in `collider` (`building.tsx`). The timeline wall along the
   partition and the rear wall, and the kiosk in the middle, are the client's (AGENTS.md section 41):
   `halls.ts` says where.
 

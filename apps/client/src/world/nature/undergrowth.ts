@@ -2,7 +2,7 @@
 // ferns, and stones with moss on them. By the forest's trees and the place alone, so everyone sees the same; of the
 // crowns' own material, and only round the camera. Low and never solid: one walks through it, and mushrooms
 // (svamp/patches.ts), which stand nearer the trunks, are seen.
-import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { TOUCH } from '../../device.ts';
 import { seasonLook } from '../../sky/materials.ts';
@@ -29,8 +29,11 @@ function berries(): BufferGeometry {
     return g.geometry();
 }
 
-/** A stone with moss on it, a smaller one, and (`fern`) a fern between them. */
-function rough(fern: boolean): BufferGeometry {
+/** A fern's colour through its year, on the bough's green: green, then yellow from the tips in, then the brown of bracken that has withered. */
+const FERN = { green: [[1.25, 1.55, 0.75], [1.25, 1.55, 0.75]], yellow: [[1.7, 1.6, 0.6], [3.3, 2.15, 0.6]], brown: [[2.5, 1.2, 0.7], [3.1, 1.35, 0.75]] } as const;
+
+/** A stone with moss on it, a smaller one, and a fern between them, of what colour. */
+function rough(fern: keyof typeof FERN | null): BufferGeometry {
     const g = new Geo(), r = rng(67);
     for (const [x, z, w] of [[0, 0, 0.48], [0.62, -0.28, 0.24]] as const) {
         g.blob([x, w * 0.18, z], [w, w * 0.62, w * 0.8], 0, 0.22, r, (ny) => (ny > 0.35 ? new Color(0.13, 0.18, 0.05) : new Color(0.17, 0.165, 0.155).multiplyScalar(0.8 + 0.4 * ny)), WHITE);
@@ -40,21 +43,24 @@ function rough(fern: boolean): BufferGeometry {
         // a frond in two pieces: up, and over
         const row = [at(0.04, 0, 0), at(L * 0.5, 0.4, 0), at(L * 1.05, 0.26, 0)], u = [BOUGH[0], (BOUGH[0] + BOUGH[1]) / 2, BOUGH[1]], w = [0.05, 0.13, 0.08];
         const first = g.count;
-        row.forEach((p, i) => { for (const s of [-1, 1]) g.vert([p[0] - sn * s * w[i]!, p[1], p[2] + cs * s * w[i]!], UP(cs * 0.6, sn * 0.6), u[i]!, 0.5 + 0.5 * s, new Color(1.25, 1.55, 0.75).multiplyScalar(0.55 + 0.25 * i)); });
+        row.forEach((p, i) => { for (const s of [-1, 1]) g.vert([p[0] - sn * s * w[i]!, p[1], p[2] + cs * s * w[i]!], UP(cs * 0.6, sn * 0.6), u[i]!, 0.5 + 0.5 * s, new Color(...FERN[fern][0]).lerp(new Color(...FERN[fern][1]), Math.min(1, i / 2 + (k % 3) * 0.2)).multiplyScalar((0.55 + 0.25 * i) * (fern === 'brown' ? 0.8 : 1))); });
         for (const i of [0, 2]) g.idx.push(first + i, first + i + 1, first + i + 2, first + i + 1, first + i + 3, first + i + 2);
     }
     return g.geometry();
 }
 
-let made: Record<'berries' | 'rough' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
+/** Makes room for at most so many of a model, drawn with the crowns' material (trees.ts Stand) or `mat`, `tinted` each its own colour. */
+export type PutStand = (most: number, geo: BufferGeometry, tinted?: boolean, mat?: Material) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void };
+
+let made: Record<'berries' | 'rough' | 'yellow' | 'brown' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
  *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
-export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: (most: number, geo: BufferGeometry) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void }): (() => void) | null {
+export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: PutStand): (() => void) | null {
     if (!list.length) return null;
-    const models = made ??= { berries: berries(), rough: rough(true), bare: rough(false), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
-    // (in winter the ferns are gone and the sedge is straw)
-    const { x: leaves, w: dull } = seasonLook.value, now = { berries: models.berries, rough: leaves < 0.35 ? models.bare : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
+    const models = made ??= { berries: berries(), rough: rough('green'), yellow: rough('yellow'), brown: rough('brown'), bare: rough(null), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
+    // (the ferns turn a little before the trees and wither with them; in winter they are gone and the sedge is straw)
+    const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { berries: models.berries, rough: leaves < 0.35 ? models.bare : autumn > 0.7 ? models.brown : autumn > 0.15 ? models.yellow : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
     const kinds = (['berries', 'rough', 'sedge'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
         return own.length ? [{ own, y: own.map((g) => sampleGrid(t.terrain[0], g.x, g.z) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];

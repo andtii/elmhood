@@ -6,7 +6,14 @@ import type { NamedSeat } from './types.ts';
 export type SeatAct = '' | 'sit' | 'up';
 
 /** What Z does now; written each tick by whoever has a seat to offer (a bus first, then a room). */
-export const seatUi = signal({ act: '' as SeatAct, note: '' });
+export const seatUi = signal({ act: '' as SeatAct, note: '', says: '' });
+let noteTimer: ReturnType<typeof setTimeout> | undefined;
+/** A word under the banner for a while. */
+export function seatNote(text: string, ms = 4000) {
+    seatUi.note = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { seatUi.note = ''; }, ms);
+}
 /** Z, or a tap on the prompt: taken by the next tick. */
 export const seatPress = { pressed: false };
 

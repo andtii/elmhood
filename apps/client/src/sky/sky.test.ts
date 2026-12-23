@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { DataUtils } from 'three';
 import type { ForecastData, WeatherReply } from '@elmhood/protocol';
 import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
-import { EyesInDark, lampFalloff, lampsRound, platformLamps, splat, type Lamp } from './lamps.ts';
+import { EyesInDark, half, lampFalloff, lampsRound, platformLamps, splat, type Lamp } from './lamps.ts';
 import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
 import { seasonOf } from './season.ts';
 import { falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
@@ -239,6 +240,10 @@ describe('the light', () => {
 });
 
 describe('the lamps', () => {
+    it('are kept as three would keep them', () => {
+        for (const v of [1, -1, 0.5, 0.00391, 57.3, -812.25, 1999, 3.14159, 0.0001]) expect(Math.abs(DataUtils.fromHalfFloat(half(v)) - v)).toBeLessThanOrEqual(Math.abs(v) / 1000);
+        expect(half(0)).toBe(0); expect(half(1e-7)).toBe(0); expect(DataUtils.fromHalfFloat(half(1e6))).toBe(65504);
+    });
     it('keep the eyes from getting used to the dark, a street of them wholly', () => {
         const lamp = (x: number, small = false): Lamp => ({ x, y: 150, z: 0, r: 18, k: 1, small });
         expect(lampsRound(0, 0, [[lamp(300)]])).toBe(0);

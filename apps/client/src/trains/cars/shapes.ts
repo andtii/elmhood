@@ -9,6 +9,9 @@ export const AXLE_HALF = 1.35;
 export const DARK = surface('#1c1e22'), UNDER = surface('#2a2c30'), STEEL = surface('#6b6f73'), RUBBER = surface('#222327');
 const TREAD = surface('#a4a39d'), WHEEL = surface('#3d3a37'), FRAME = surface('#303236'), SPRING = surface('#5a5d60');
 const FLOOR = surface('#5d6166', INSIDE), WALL = surface('#c3c7c9', INSIDE), LIGHT = surface('#fff6e2', INSIDE), EDGE = surface('#e8c33a', INSIDE);
+const LIP = surface('#d8b22e'), BUTTON = surface('#3fae5a');
+/** How far a door's step stands out from the side (m): clear of a platform's edge. */
+const STEP_OUT = 0.04;
 
 /** A doorway: its middle, width, sill and head. */
 export type Door = { x: number; w: number; sill: number; head: number; /** which way a single leaf slides */ slides?: 1 | -1 };
@@ -119,6 +122,11 @@ export function endWall(b: CarBuilder, x: number, dir: 1 | -1, section: [number,
 /** The bellows between two cars, from the end wall at x to the joint at `to`: ribs drawn by the shader. */
 export function bellows(b: CarBuilder, x: number, to: number, z: number, lo: number, hi: number) {
     b.box(Math.min(x, to), Math.max(x, to), lo, hi, -z, z, surface('#26272b', RIBS), 'rf');
+    // under them the cables and air hoses from car to car, which hang lowest at the joint
+    const was = b.into, out = Math.sign(x - to);
+    b.into = 'near';
+    for (const [side, y] of [[-0.62, lo - 0.02], [-0.5, lo + 0.02], [0.5, lo - 0.02], [0.66, lo + 0.03]] as const) b.beam([x + out * 0.1, y, side], [to, y - 0.16, side], 0.024, RUBBER);
+    b.into = was;
 }
 
 /** How a leaf of a door is painted, and its window. */
@@ -143,6 +151,12 @@ export function doorway(b: CarBuilder, d: Door, section: [number, number][], loo
             const p = jamb[i]!, q = jamb[i + 1]!;
             b.quad([x, p, side * widthAt(section, p)], [x, p, zi], [x, q, zi], [x, q, side * widthAt(section, q)], wall, [o, 0, 0]);
         }
+        // the rubber round the opening, and the step under it: a steel plate with a yellow edge, a hand's breadth out
+        const seal = (xa: number, xb: number, ya: number, yb: number) => onSide(b, section, side, xa, xb, ya, yb, 0.006, RUBBER);
+        seal(x0 - 0.035, x0, d.sill, d.head + 0.035); seal(x1, x1 + 0.035, d.sill, d.head + 0.035); seal(x0, x1, d.head, d.head + 0.035);
+        const plate = side * Math.min(Math.abs(zo) + STEP_OUT, 1.74);
+        b.quad([x0, d.sill - 0.012, zo], [x1, d.sill - 0.012, zo], [x1, d.sill - 0.012, plate], [x0, d.sill - 0.012, plate], STEEL, [0, 1, 0]);
+        b.quad([x0, d.sill - 0.06, plate], [x1, d.sill - 0.06, plate], [x1, d.sill - 0.012, plate], [x0, d.sill - 0.012, plate], LIP, [0, 0, side]);
         // the leaves
         const n = leaves, w = d.w / n;
         for (let k = 0; k < n; k++) {
@@ -160,11 +174,20 @@ export function doorway(b: CarBuilder, d: Door, section: [number, number][], loo
                 for (let i = 0; i < 3; i++) b.quad([e, ys[i]!, z(ys[i]!)], [e, ys[i + 1]!, z(ys[i + 1]!)], [e, ys[i + 1]!, z(ys[i + 1]!) - back], [e, ys[i]!, z(ys[i]!) - back], RUBBER, [-dir, 0, 0]);
                 const s0 = e, s1 = e + dir * 0.022, up = side * 0.003;
                 for (let i = 0; i < 3; i++) { const p = ys[i]!, q = ys[i + 1]!; b.quad([s0, p, z(p) + up], [s1, p, z(p) + up], [s1, q, z(q) + up], [s0, q, z(q) + up], RUBBER, [0, 0, side]); }
+                // the button one opens it with, in its ring
+                const bx = e + dir * 0.085, by = d.sill + 1.1, zb = z(by) + side * 0.006;
+                round(b, bx, by, zb, 0.042, 8, STEEL, side); round(b, bx, by, zb + side * 0.003, 0.028, 8, BUTTON, side);
                 look.stripe?.(b, a, (y) => z(y) + up, side, dir);
             });
         }
     }
     b.into = was;
+}
+
+/** A flat round plate on a side, facing `side`. */
+function round(b: CarBuilder, x: number, y: number, z: number, r: number, n: number, s: Surface, side: number) {
+    const at = (i: number): V3 => [x + Math.cos((i / n) * Math.PI * 2) * r, y + Math.sin((i / n) * Math.PI * 2) * r, z];
+    for (let i = 1; i + 1 < n; i++) b.tri(at(0), at(i), at(i + 1), s, [0, 0, side]);
 }
 
 /** A bogie at x: frame, springs and two wheelsets that turn, `half` from its middle. A loco's has larger wheels: half as large again. */
@@ -173,9 +196,26 @@ export function bogie(b: CarBuilder, x: number, rear: boolean, { r, frame: [lo, 
     b.bogie(x, rear, () => {
         b.into = 'near';
         for (const z of [-1, 1]) {
-            b.box(x - half - 0.4, x + half + 0.4, lo, hi, z * 1.02 - 0.08, z * 1.02 + 0.08, FRAME);
-            b.cylinder('z', x, hi + 0.12, z * 1.0, 0.2, 0.13, 8, SPRING);
-            for (const s of [-1, 1]) b.box(x + s * half - 0.16, x + s * half + 0.16, r - 0.16, r + 0.17, z * 1.06 - 0.1, z * 1.06 + 0.12, DARK, 't');
+            // the frame: low in the middle, where the car rests on it, and up over the axles
+            const zi = z * 1.02 - 0.08, zo = z * 1.02 + 0.08, a = half * 0.42, c = half * 0.68, e = half + 0.4, h = (hi - lo) * 0.62, up = (hi - lo) * 0.42;
+            const under: [number, number][] = [[-e, lo + up], [-c, lo + up], [-a, lo - 0.04], [a, lo - 0.04], [c, lo + up], [e, lo + up]];
+            for (let i = 0; i + 1 < under.length; i++) {
+                const [xa, ya] = under[i]!, [xb, yb] = under[i + 1]!, ta = ya + h, tb = yb + h;
+                b.quad([x + xa, ya, zi], [x + xb, yb, zi], [x + xb, tb, zi], [x + xa, ta, zi], FRAME, [0, 0, -1]);
+                b.quad([x + xa, ya, zo], [x + xb, yb, zo], [x + xb, tb, zo], [x + xa, ta, zo], FRAME, [0, 0, 1]);
+                b.quad([x + xa, ta, zi], [x + xb, tb, zi], [x + xb, tb, zo], [x + xa, ta, zo], FRAME, [0, 1, 0]);
+            }
+            // the bellows the car rests on, and a damper beside it
+            b.cylinder('y', x, lo + h + 0.06, z, 0.22, 0.1, 8, RUBBER, null);
+            b.beam([x + 0.3, lo + 0.02, z * 1.13], [x + 0.62, hi + 0.18, z * 1.13], 0.028, SPRING);
+            b.beam([x + 0.38, lo + 0.13, z * 1.13], [x + 0.52, hi + 0.02, z * 1.13], 0.042, DARK);
+            // each axle's box with its round lid, and the spring over it
+            for (const s of [-1, 1]) {
+                const cx = x + s * half;
+                b.box(cx - 0.15, cx + 0.15, r - 0.15, r + 0.14, z * 1.06 - 0.1, z * 1.06 + 0.11, DARK, 'b');
+                round(b, cx, r, z * 1.06 + z * 0.115, 0.1, 8, STEEL, z);
+                b.cylinder('y', cx, r + 0.2, z * 1.04, 0.085, 0.07, 6, SPRING, null);
+            }
         }
         b.box(x - 0.35, x + 0.35, lo + 0.04, hi + 0.16, -1, 1, FRAME, 'RL');
         b.into = 'far';
@@ -186,10 +226,10 @@ export function bogie(b: CarBuilder, x: number, rear: boolean, { r, frame: [lo, 
         for (const z of [-1, 1]) {
             const cx = x + s * half;
             b.cylinder('z', cx, r, z * 0.785, r, 0.065, 16, TREAD, WHEEL);
-            b.cylinder('z', cx, r, z * 0.86, r * 0.62, 0.02, 10, STEEL, STEEL);
+            round(b, cx, r, z * 0.88, r * 0.62, 10, STEEL, z);
             b.box(cx - 0.04, cx + 0.04, r - 0.24 * k, r + 0.24 * k, z * 0.885 - 0.006, z * 0.885 + 0.006, WHEEL, 'tb');   // so one sees it turn
         }
-        b.cylinder('z', x + s * half, r, 0, 0.09, 0.72, 6, STEEL);
+        b.cylinder('z', x + s * half, r, 0, 0.09, 0.72, 6, STEEL, null);
     }, 1 / k);
     b.into = was;
 }

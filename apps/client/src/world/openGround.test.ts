@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { GROUND, OPEN_KINDS, OPEN_STEP, grassAt, meanOpen, openColour, openPicture, openShare, openSide } from '@elmhood/town-kit';
+import { GROUND, OPEN_KINDS, OPEN_STEP, grassAt, meanOpen, openColour, openPicture, openShare, openSide, tallAt } from '@elmhood/town-kit';
 import { edgeWays } from '../../../../tools/scripts/edgeWays.ts';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
@@ -35,6 +35,18 @@ describe('open ground', () => {
         }
         const [base, , farm] = OPEN_KINDS.map(meanOpen);
         expect(farm![0] - base![0]).toBeGreaterThan(5);
+    });
+    it('lies in shade where the grass stands high, and a kind keeps nearly its middle colour: the far land is painted with that', () => {
+        const mean = (kind: (typeof OPEN_KINDS)[number], blades: boolean) => { let s = 0; for (let i = 0; i < 8100; i++) s += openColour(kind, (i % 90) * 37, Math.floor(i / 90) * 37, blades)[1] / 8100; return s; };
+        for (const kind of ['base', 'grass', 'farmland'] as const) expect(Math.abs(mean(kind, false) / mean(kind, true) - 1), kind).toBeLessThan(0.045);
+        let high = 0;
+        for (let i = 0; i < 4000; i++) {
+            const at = ['base', (i % 80) * 13.7 - 9000, Math.floor(i / 80) * 21.3 - 4000] as const, [ground, blades] = [openColour(...at)[1], openColour(...at, true)[1]];
+            if (tallAt(...at) < 0.55) continue;
+            high++;
+            expect(ground).toBeLessThan(blades * 0.9);
+        }
+        expect(high).toBeGreaterThan(800);
     });
     it('meets over the edge of two tiles: the same colours, and as much of them', () => {
         // two tiles in Göteryd, one beside the other, with houses near the edge

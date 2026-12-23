@@ -5,8 +5,8 @@
 // therefore gets a patched Lambert: a sky-coloured ambient term (stronger on upward normals),
 // fake translucency when the sun is behind the leaves, and on double-sided leaf cards the
 // normal is NOT flipped for back faces, so the crown keeps its smooth spherical shading.
-import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
-import { plantLight, seasonLook, windSway } from '../../sky/materials.ts';
+import { DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { AMBIENT_SKY, plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
 import { BARS_GAP, BARS_U, BLOCK_U, BOARD, BRICK_U, COPING_U, STONE_U, BOARDS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U, WOOD_U } from './barrierGeo.ts';
@@ -16,8 +16,6 @@ type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?
     /** its panes of iron bars and wire netting (barrierGeo.ts) are cut away between them */ bars?: boolean;
     /** follows the season: a crown of the leaf atlas (its conifers don't), or the solid far model of a leafy tree */ season?: 'cards' | 'far';
     /** a bush: bare it has boughs of its own (bush.ts), so its leaf cards go to nothing instead of turning into twigs; and one in five stays green */ bush?: boolean };
-
-const AMBIENT_SKY = new Color('#b9cfe6');
 
 export function vegetationMaterial(o: Opts = {}) {
     const m = new MeshLambertMaterial({

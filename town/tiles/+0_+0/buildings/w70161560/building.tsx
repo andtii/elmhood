@@ -273,10 +273,10 @@ export default component<BuildingDetailProps>((ctx) => {
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.name = 'Kommunhuset';
         yield;
-        const lobby = buildLobby(f);
+        const lobby = yield* buildLobby(f);
         made.push(lobby);
         yield;
-        const hist = buildHistoriken(f);
+        const hist = yield* buildHistoriken(f);
         made.push(hist);
         yield;
         // what the client draws in the room (the notes, people) is lit by the town's lamps in the dark: two by the idea wall

@@ -18,7 +18,7 @@ import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { RoadBatch } from './roadBatch.ts';
 import { HouseBatch } from './houseBatch.ts';
-import { buildTrees, undergrowth } from '../nature/trees.ts';
+import { buildTrees, litter, meadow, undergrowth } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { siteBuilds } from './siteBuild.ts';
 import { cellCorner, cellHeight, YOUNG, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
@@ -130,11 +130,17 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
         },
         () => {
+            const grass = go() && like && meadow(like, cell.meadow);
+            if (grass) { group.add(grass.object); parts.push(grass); }
+        },
+        () => {
             // the forest's trees
             if (!go() || !like || !like.trees.length) return;
             const placed = placeTrees(like);
             const woods = buildTrees(like, placed);
             if (woods) { group.add(woods.object); parts.push(woods); }
+            const fallen = litter(like, placed);
+            if (fallen) { group.add(fallen.object); parts.push(fallen); }
             const under = undergrowth(like, cell.under);
             if (under) { group.add(under.object); parts.push(under); }
             if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); solidOf(t.vertices, t.indices); }

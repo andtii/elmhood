@@ -20,7 +20,7 @@ import { lead, runSlide, type SlideEvent } from './slide.ts';
 import { CHANNEL } from './songs.ts';
 import { along, beside, RAIL_NAME } from './rails.ts';
 import { Sound } from './sound.ts';
-import { CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, parkFall, parkTrick, runPark, STARTS, type ContestId, type Park, type ParkEvent, type Start } from './tricks.ts';
+import { AVALANCHE, CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, parkFall, parkTrick, runPark, STARTS, type ContestId, type Park, type ParkEvent, type Start } from './tricks.ts';
 import { MountainView } from './view/scene.ts';
 import './berget.css';
 
@@ -168,7 +168,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
             if (e.type === 'start') { say(CONTESTS.park.name, 'Fem hopp och fem räcken. Olika trick ger mest', 'long'); sound.bells([523, 784]); }
             else if (e.type === 'finish') { feat('park', e.points); cheer(e); } else say('Parkfinalen avbruten', 'Åk genom den gula bågen för att börja om');
         }
-        if (!v.race || v.slide) v.slide = runSlide(v.slide, x0, z0, me.x, me.z, DT, slideEvents);
+        if (AVALANCHE && (!v.race || v.slide)) v.slide = runSlide(v.slide, x0, z0, me.x, me.z, DT, slideEvents);
         for (const e of slideEvents.splice(0)) {
             if (e.type === 'start') { say('Lavin!', TOUCH ? 'Åk för livet till nästa båge' : 'Åk för livet till nästa båge. Q: titta bakåt', 'crash'); sound.thud(1); controls.shake(1); }
             else if (e.type === 'caught') { if (me.down <= 0) crash(me, 'slide', events); else say('Lavinen tog dig', 'Åk genom startbågen och försök igen', 'crash'); }

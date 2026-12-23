@@ -8,6 +8,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
 import { me } from '../state.ts';
 import { remotes, poseAt, INTERP_DELAY } from './net.ts';
+import { onToy } from '../swings/figure.ts';
 import { type Avatar } from '../player/avatar.ts';
 import { makeKullerAvatar, seedOf } from '../kuller/avatar.ts';
 import { decodeLook } from '../kuller/lookCode.ts';
@@ -124,6 +125,9 @@ export const RemotePlayers = component((ctx) => {
             const poses = selfie.on && phone.at && speed < 0.3 && (pose.anim === 'idle' || pose.anim === 'blow') && Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < FRIENDS_IN && isFriend(r.pid);
             if (poses) { pose.anim = (selfie.count > 0 || phone.snap) && id % 3 ? 'wave' : 'idle'; e.facing += wrapAngle(towards(pose.x, pose.z, phone.at!) - e.facing) * Math.min(1, dt * 6); e.a.group.rotation.y = e.facing; }
             else e.facing = pose.yaw;
+            // on a swing, a seesaw, a slide: where that has them, leaning with it (swings/)
+            if (e.a.group.rotation.x) e.a.group.rotation.x = 0;
+            onToy(e.a.group, r.samples[r.samples.length - 1]?.e.seat, pose.yaw, pose.anim);
             const has = riders.get(id), taxi = isTaxiId(has), ridden = taxi ? undefined : has, board = isBoardId(ridden) ? ridden : undefined;
             if (e.bike && e.bike.id !== ridden) { e.bike.unseat(); e.bike = undefined; }
             if (e.board && e.board.id !== board) { e.board.dispose(); e.board = undefined; }

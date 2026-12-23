@@ -8,6 +8,7 @@ import { ground, makeWorld, type World } from '../features.ts';
 import type { Race } from '../race.ts';
 import { speedOf, type Event, type Input, type Rider } from '../sim.ts';
 import { lead, type Slide } from '../slide.ts';
+import { AVALANCHE } from '../tricks.ts';
 import { heightAt } from '../terrain.ts';
 import type { Models } from '../models.ts';
 import { makeBeastView } from './beasts.ts';
@@ -53,7 +54,7 @@ export class MountainView {
     beasts: Beast[]; race: Race | null = null; slide: Slide | null = null; lag = 0;
     /** looking behind one, for as long as one asks to */
     set back(b: boolean) { if (b !== this.back_) { this.back_ = b; this.sortIn = 0; } }
-    private back_ = false; private avalanche;
+    private back_ = false; private avalanche: ReturnType<typeof makeSlideView> | null = null;
     private town; private course; private herd;
     private ground; private sky; private stands; private shade; private post; private tracks; private spray; private rockets; private lamps; private lit = false;
     /** in the evening: moon, stars and lamps */
@@ -71,8 +72,8 @@ export class MountainView {
         this.ground = makeGround(b, s.levels, s.cell, s.track); this.sky = makeSky();
         this.stands = makeStands(this.world, models, s.detail, grade === 'low'); this.rider = new RiderView(models.rider, models.gear, this.world); this.shadeOf = new RiderView(models.rider, models.gear, this.world, { of: this.rider, mat: this.veil }); this.shadeOf.root.traverse((o) => { o.renderOrder = 40; });
         this.shade = makeShade(s.shade, s.reach); this.post = makePost(s.samples, s.bloom, s.press); this.tracks = makeTracks(s.track, 80); this.spray = makeSpray(s.spray, s.drift); this.rockets = makeFireworks(grade === 'high' ? 130 : 80, s.press);
-        this.avalanche = makeSlideView(this.world, s.cloud, grade === 'high' ? 130 : 60); this.beasts = makeBeasts(this.world); this.herd = makeBeastView(this.world, models.beasts, this.beasts, grade === 'low' ? 40 : 0); this.town = makeTown(this.world, models.alp, models.things, models.tower); this.course = makeCourse(this.world, models.things); this.lamps = makeEvening(this.world); this.lamps.set(false, s.press);
-        const all = new Group(); all.add(this.herd.root, this.town.root, this.course.root, this.ground.root, this.sky, this.stands.root, this.rider.root, this.shadeOf.root, this.spray.root, this.avalanche.root, this.rockets.root, this.lamps.root); this.scene.add(all);
+        if (AVALANCHE) this.avalanche = makeSlideView(this.world, s.cloud, grade === 'high' ? 130 : 60); this.beasts = makeBeasts(this.world); this.herd = makeBeastView(this.world, models.beasts, this.beasts, grade === 'low' ? 40 : 0); this.town = makeTown(this.world, models.alp, models.things, models.tower); this.course = makeCourse(this.world, models.things); this.lamps = makeEvening(this.world); this.lamps.set(false, s.press);
+        const all = new Group(); all.add(this.herd.root, this.town.root, this.course.root, this.ground.root, this.sky, this.stands.root, this.rider.root, this.shadeOf.root, this.spray.root, this.rockets.root, this.lamps.root); if (this.avalanche) all.add(this.avalanche.root); this.scene.add(all);
         this.timer.ext = this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2');
     }
 
@@ -195,7 +196,7 @@ export class MountainView {
         const dark = this.evening && this.shot !== 'map'; if (dark !== this.lit) { this.lit = dark; this.lamps.set(dark, this.set.press); }
         this.follow(r, inp, dt); if (dark) this.lamps.head(this.rider.head, this.shot === 'ride' ? this.way : r.yaw, this.drawn[1]); shared.uEye.value.copy(this.cam.position);
         this.ground.follow(this.shot === 'map' ? MID : this.cam.position); this.stands.tick(this.t); // (the map's eye is too far off: the net would end short of the top)
-        this.herd.update(this.beasts, this.cam, this.t, dt, this.lag); this.course.update(this.t, r.jumps, this.race); this.avalanche.update(this.t, dt, this.slide);
+        this.herd.update(this.beasts, this.cam, this.t, dt, this.lag); this.course.update(this.t, r.jumps, this.race); this.avalanche?.update(this.t, dt, this.slide);
         if (this.slide) this.shake = Math.max(this.shake, 0.55 * Math.min(1, this.slide.v / 12) * Math.max(0, 1 - Math.abs(lead(this.slide, r.z)) / 55)); // (the ground shakes)
         if ((this.sortIn -= dt) <= 0) { this.sortIn = 0.1; this.stands.sort(this.cam, this.cam.position); }
         this.spray.update(dt, (x, z) => heightAt(this.world.field.h, x, z), this.post ? this.size[1] : 1); this.rockets.update(this.t, this.size[1]); if (first) this.rockets.root.visible = true;
@@ -206,7 +207,7 @@ export class MountainView {
         this.tracks.draw(this.r, r.x, r.z);
         // the shade's middle lies a little ahead of the rider
         const k = this.set.reach * 0.45; P.set(r.x + Math.sin(this.way) * k, 0, r.z + Math.cos(this.way) * k); if (this.shot === 'menu') P.set(r.x, 0, r.z); P.y = heightAt(this.world.field.h, P.x, P.z);
-        this.shade.draw(this.r, this.scene, P, [this.ground.root, this.sky, this.spray.root, this.rockets.root, this.shadeOf.root, this.lamps.root, ...this.avalanche.noShade, ...this.stands.noShade, ...this.course.noShade, ...this.herd.noShade]);
+        this.shade.draw(this.r, this.scene, P, [this.ground.root, this.sky, this.spray.root, this.rockets.root, this.shadeOf.root, this.lamps.root, ...(this.avalanche?.noShade ?? []), ...this.stands.noShade, ...this.course.noShade, ...this.herd.noShade]);
         this.post.rush = this.shot === 'ride' && this.grade === 'high' ? Math.max(0, Math.min(1, (speedOf(r) - 17) / 22)) : 0;
         this.post.draw(this.r, this.scene, this.cam);
         if (time) gl.endQuery(T.ext!.TIME_ELAPSED_EXT);
@@ -214,6 +215,6 @@ export class MountainView {
 
     /** Told how long each picture took; draws fewer points when it is too slow for a while. */
     pace(ms: number) { if (this.size_.tell(ms, this.gpuMs)) this.resize(this.w, this.h); }
-    dispose() { this.ground.dispose(); this.stands.dispose(); this.town.dispose(); this.course.dispose(); this.herd.dispose(); this.shade.dispose(); this.post.dispose(); this.tracks.dispose(); this.spray.dispose(); this.avalanche.dispose(); this.rockets.dispose(); this.lamps.dispose(); this.shadeOf.dispose(); this.rider.dispose(); this.sky.geometry.dispose(); (this.sky.material as { dispose(): void }).dispose(); this.scene.clear(); this.r.dispose(); this.r.forceContextLoss(); forget(); }
+    dispose() { this.ground.dispose(); this.stands.dispose(); this.town.dispose(); this.course.dispose(); this.herd.dispose(); this.shade.dispose(); this.post.dispose(); this.tracks.dispose(); this.spray.dispose(); this.avalanche?.dispose(); this.rockets.dispose(); this.lamps.dispose(); this.shadeOf.dispose(); this.rider.dispose(); this.sky.geometry.dispose(); (this.sky.material as { dispose(): void }).dispose(); this.scene.clear(); this.r.dispose(); this.r.forceContextLoss(); forget(); }
 }
 const MID = new Vector3(0, 0, 960), P = new Vector3(), Q = new Vector3(), G3 = [0, 0, 0];

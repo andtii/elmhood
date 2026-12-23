@@ -8,8 +8,10 @@ export type BusSpec = {
     len: number; width: number; height: number;
     floor: number; winLo: number; winHi: number;
     doors: [number, number][];
-    axles: [number, number];
+    axles: [number, number]; wheelR: number;
 };
+/** How far out from the middle a wheel's well begins (models.ts: the shell's own, seen from outside). */
+export const WELL = (s: BusSpec) => s.width / 2 - 0.68;
 
 /** A seat: its middle across (x), the front edge of its cushion (z), the floor it stands on (y), which way it faces (-1: forward). */
 export type Seat = { x: number; z: number; y: number; face: -1 | 1; podium: boolean; fold: boolean };

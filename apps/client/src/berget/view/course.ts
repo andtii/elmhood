@@ -5,7 +5,7 @@ import { GOAL, KICKER, KICKERS, type World } from '../features.ts';
 import { COURSES, type Gate, type Race } from '../race.ts';
 import { SLIDE_FROM, SLIDE_TO } from '../slide.ts';
 import { heightAt } from '../terrain.ts';
-import { CONTESTS, PARK_FROM, PARK_TO } from '../tricks.ts';
+import { AVALANCHE, CONTESTS, PARK_FROM, PARK_TO } from '../tricks.ts';
 import { PRESS, shared } from './glsl.ts';
 import { board } from './sign.ts';
 import { asMade, thing } from './things.ts';
@@ -53,7 +53,7 @@ export function makeCourse(w: World, things: Group) {
         const t = board(9.1, 1.12, back, ink, under ? [{ text, size: 0.44, weight: 800, y: 0.37 }, { text: under, size: 0.26, weight: 800, y: 0.75 }] : [{ text, size: 0.62, weight: 800, y: 0.54 }], made); t.position.set(0, 4.3, 0.06); a.add(t); ends.add(a);
     };
     arch(PARK_FROM, park, '#f0b41e', '#10303f', CONTESTS.park.name); arch(PARK_TO, park, '#f0b41e', '#10303f', 'SLUT'); arch(GOAL, begin, '#b8380a', '#ffffff', 'OakValley Ski resort', 'MÅL');
-    arch(SLIDE_FROM, begin, '#b8380a', '#ffffff', CONTESTS.lavin.name); arch(SLIDE_TO, done, '#0d2230', '#ffffff', 'I SÄKERHET');
+    if (AVALANCHE) { arch(SLIDE_FROM, begin, '#b8380a', '#ffffff', CONTESTS.lavin.name); arch(SLIDE_TO, done, '#0d2230', '#ffffff', 'I SÄKERHET'); }
     for (const c of COURSES) c.gates.forEach((q, i) => {
         const last = i === c.gates.length - 1;
         if (i && !last) for (const s of [-1, 1]) { const x = q.x + Math.cos(q.yaw) * s * (q.w / 2), z = q.z - Math.sin(q.yaw) * s * (q.w / 2); poles[i % 2]!.push(new Matrix4().compose(P.set(x, y(x, z), z), Q.setFromAxisAngle(Y, q.yaw + (s > 0 ? 0 : Math.PI)), S)); }

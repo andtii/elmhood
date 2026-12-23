@@ -6,6 +6,7 @@
 //
 // A material opts in with `seeThrough(shader, how)` in its onBeforeCompile (vegetationMaterial's `see`):
 //  - 'pixel': each pixel is cut by itself (hedges, benches, fences: their triangles are long);
+//  - 'sink': nothing is cut; its vertex shader asks `seeSunk` at a place how far to lie down (tall grass);
 //  - 'vertex': the share is worked out at the vertices and drawn between them (leaf cards: small, many);
 // The ground, buildings, figures and cars never are.
 //
@@ -95,7 +96,7 @@ float seeShare( vec3 p ) {
 /** A steady dither: the same pixels go at the same strength, frame after frame. */
 const DITHER = 'fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) )';
 
-export type SeeHow = 'pixel' | 'vertex';
+export type SeeHow = 'pixel' | 'vertex' | 'sink';
 
 /** Lets a material's shader be cut round the player (call it in onBeforeCompile, and say `how` in its
  *  cache key; the material needs `vViewPosition`, as three's lit materials have). */
@@ -108,6 +109,8 @@ export function seeThrough(s: WebGLProgramParametersWithUniforms, how: SeeHow = 
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
             float cut = max( uSee.w, uFocus.w ) > 0.0 ? seeShare( - vViewPosition * mat3( viewMatrix ) ) : 0.0;
             if ( cut > 0.0 && cut > ${DITHER} ) discard;`);
+    } else if (how === 'sink') {
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHARE + 'float seeSunk( vec3 p ) { return max( uSee.w, uFocus.w ) > 0.0 ? seeShare( p - cameraPosition ) : 0.0; }');
     } else {
         s.vertexShader = s.vertexShader
             .replace('#include <common>', '#include <common>\n' + SHARE + 'varying float vSee;')

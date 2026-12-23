@@ -16,10 +16,12 @@ const on: Going = { tau: 0, rate: 1 };
 const pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
 const at: Place = { ax: 0, az: 0, bx: 0, bz: 0 };
 
+/** Where the bus of `run` is in its timetable at time t (s). */
+export const tauOf = (run: BusRun, t: number): number => going(run.waits, (t - run.base) / 1000 - run.shown, t, on).tau;
+
 /** The bus of `run` at time t (ms); false: it isn't on the road or its road isn't loaded. Where it barely moves, `out` keeps the yaw and slope it had. */
 export function frameAt(p: Prepared, run: BusRun, t: number, out: BusFrame): boolean {
-    going(run.waits, (t - run.base) / 1000 - run.shown, t, on);
-    if (!poseOf(schedOf(p, run.trip), on.tau, pose)) return false;
+    if (!poseOf(schedOf(p, run.trip), tauOf(run, t), pose)) return false;
     placeBus(p.lines[p.tt.trips[run.trip]!.sh]!, pose.s - run.back, run.len, run.side, at);
     const dx = at.ax - at.bx, dz = at.az - at.bz;
     const ya = busGround(at.ax, at.az, dx, dz), yb = busGround(at.bx, at.bz, dx, dz);

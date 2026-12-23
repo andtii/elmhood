@@ -40,7 +40,7 @@ export const parkFall = (p: Park) => { p.points = Math.max(0, p.points - FALL); 
 /** Where one can set off from, and what there is to win below it (races and contests by their id). */
 export type Start = { id: string; name: string; text: string; x: number; z: number; yaw: number; v: number; goals: string[] };
 const on = (id: string, name: string, text: string, run: (z: number) => number, z: number, v: number, goals: string[]): Start => ({ id, name, text, x: run(z), z, yaw: Math.atan2(run(z + 8) - run(z - 2), 10), v, goals });
-export const STARTS: Start[] = [
+const ALL: Start[] = [
     { id: 'topp', name: 'Toppen', text: 'Hela vägen ner till OakValley', x: START.x, z: START.z, yaw: 0, v: 5, goals: ['topp', 'esplanaden'] },
     on('ravin', 'Edelweissravinen', 'Lössnö mellan klipporna', ravineX, 575, 8, ['linne']),
     on('lavin', 'Lavinsidan', 'Orörd snö, och en lavin efter dig', slideX, 676, 7, ['lavin']),
@@ -49,3 +49,8 @@ export const STARTS: Start[] = [
     on('park', 'Parken', 'Fem hopp i rad, och räcken att glida på', pisteX, 1300, 9, ['park']),
     on('station', 'Stationen', 'Sista backen före byn', pisteX, 1812, 15, ['krosa']),
 ];
+/** Lavinsidan with its avalanche is being thought over: it is there in `pnpm dev` and the tests, not in a build.
+ *  Without it the slope is untouched snow like the rest: no start, arches, contest or avalanche. */
+export const AVALANCHE: boolean = import.meta.env.DEV;
+export const startsWith = (avalanche: boolean) => ALL.filter((s) => avalanche || s.id !== 'lavin');
+export const STARTS = startsWith(AVALANCHE);

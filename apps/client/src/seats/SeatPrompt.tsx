@@ -21,7 +21,7 @@ const TEXT = { '': '', sit: 'Sätt dig', up: 'Res dig' };
 export function SeatButton() {
     return (
         <>
-            <PromptButton data={{ 'data-seat': seatUi.act }} text={TEXT[seatUi.act]} k="Z" press={() => { seatPress.pressed = true; }} />
+            <PromptButton data={{ 'data-seat': seatUi.act }} text={(seatUi.act === 'sit' && seatUi.says) || TEXT[seatUi.act]} k="Z" press={() => { seatPress.pressed = true; }} />
             {rideView.can && (
                 <button class={rideView.on ? 'chat-prompt ride-view on' : 'chat-prompt ride-view'} aria-label={rideView.on ? 'Tillbaka till sätet' : 'Se utifrån'} aria-pressed={rideView.on} onClick={() => { touch.viewPressed = true; }} onPointerDown={(e: Event) => e.stopPropagation()}>
                     <Icon name="eye" />{!TOUCH && <><span>{rideView.on ? 'Från sätet' : 'Utifrån'}</span><kbd>V</kbd></>}

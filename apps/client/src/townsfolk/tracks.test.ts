@@ -54,7 +54,7 @@ describe('people at a level crossing', () => {
     });
 
     const path = way(sk, sk.path!.side, -60, 60), w = { id: 'w', start: 0, speed: 1.4, hurry: 1 } as Walker['w'];
-    const walker = (): Walker => ({ w, path, pause: null, lag: 0, side: 0, yaw: 0, shut: 0, s: NaN, aboard: 0, left: 0, tracks: tracksOn(path, crossings, 'w'), slow: slowness('w') });
+    const walker = (): Walker => ({ w, path, pause: null, sniffs: null, lag: 0, side: 0, yaw: 0, shut: 0, s: NaN, aboard: 0, left: 0, tracks: tracksOn(path, crossings, 'w'), slow: slowness('w') });
     it('never go over a closed one, and one who comes into view is where one seen all along is', () => {
         const town = new Town(prepNet({ v: [], lift: [], y: [], e: [], kinds: [], places: [] }), prepNet({ v: [], lift: [], y: [], e: [], kinds: [], places: [] }));
         let met = 0;

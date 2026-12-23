@@ -9,8 +9,6 @@ const T = (felt: string, wall: string, top: string, post: string, flag: string, 
 };
 
 const THEMES: Record<string, Theme> = {
-    lake: T('#3a9a5a', '#8a6b4a', '#bfa27c', '#8a6b4a', '#ffffff', '#2c6a8c', '#9fd4f0'),
-    football: T('#3fa14e', '#1d4f9e', '#f2c230', '#e8463a', '#f2c230', '#1d4f9e', '#ffffff', true),
     garden: T('#4a9b3c', '#7d5a3c', '#a07a52', '#c0623a', '#e85a9a', '#3f7a2d', '#f6c3dd', true),
     bridge: T('#33884f', '#7c7b78', '#a9a8a4', '#7c7b78', '#f08a3c', '#4d4c4a', '#f08a3c'),
     moose: T('#3d8c3f', '#5b4128', '#8a6a48', '#5b4128', '#e8463a', '#4a3520', '#e8b35a'),
