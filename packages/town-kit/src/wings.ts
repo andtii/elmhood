@@ -180,11 +180,13 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
     if (!best) {
       // a large part of a stepped house may hang on a smaller one: it waits until that has its roof
       if (put <= waits.length) { waits.push(r); late.add(r); continue; }
-      return b.rect >= 0.72 || body ? [whole] : null;
+      if (body) return [whole];
+      // (with only a notch, under the flat ceiling, between it and the rest: a roof of its own all the same)
+      late.add(r);
     }
     put = -1;
     // (and is then no wing of it: a gable roof of its own, which the smaller one runs into)
-    if (late.has(r)) {
+    if (!best || late.has(r)) {
       const long = r.u1 - r.u0 >= r.v1 - r.v0;
       add(r, long, Math.min(k * (long ? r.v1 - r.v0 : r.u1 - r.u0) / 2, out[0].h), [true, true], [0, 0]);
       continue;
