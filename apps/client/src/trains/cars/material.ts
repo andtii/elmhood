@@ -2,12 +2,12 @@
 // and, from what each car says of itself (fleet.ts), its doors, bogies and wheels moved, its lamps,
 // windows and display lit and its marks drawn: no draw call or matrix of their own for any of it.
 import { Color, MeshToonMaterial } from 'three';
-import { buildingUniforms } from '@elmhood/town-kit';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
+import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../../vehicles/coat.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
-import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
+import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
 export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
@@ -41,8 +41,8 @@ flat varying vec4 vWhat;
 varying vec4 vData;
 varying vec3 vSpot, vRay;
 uniform sampler2D tAtlas;
-uniform vec3 uSkyZenith, uSkyHorizon, uSkyGround;
-uniform float uGlassLight;
+${SKY_UNIFORMS}
+${SKY_TO}
 float lit( float d ) { return clamp( 0.5 - d / max( fwidth( d ), 1e-4 ), 0.0, 1.0 ); }   // inside a shape whose edge is at 0, smooth at any distance
 float boxed( vec2 q, vec2 h, float r ) { vec2 e = abs( q ) - h + r; return length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ) - r; }
 vec3 shine = vec3( 0.0 );
@@ -364,7 +364,11 @@ const COLOUR = /* glsl */ `
         diffuseColor.rgb = mix( under, diffuseColor.rgb, texture2D( tAtlas, vData.xy ).a );
     } else if ( kind == ${PANE}.0 ) {
         float e = boxed( vData.xy, abs( vData.zw ), min( 0.1, abs( vData.z ) * 0.45 ) );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${SJBLACK}.0 ? vec3( 0.5, 0.51, 0.51 ) : vec3( 0.012, 0.013, 0.016 ), lit( e ) );   // (its rubber, or a metal frame)
+        vec3 frame = vWhat.y == ${SJBLACK}.0 ? vec3( 0.5, 0.51, 0.51 ) : vec3( 0.012, 0.013, 0.016 );   // (its rubber, or a metal frame)
+        #ifdef COAT
+        frame += 0.13 * uFigureLight * smoothstep( 0.75, 1.0, -vData.y / vData.w );   // (the pane is set in: its lower edge catches the light)
+        #endif
+        diffuseColor.rgb = mix( diffuseColor.rgb, frame, lit( e ) );
         glassy = lit( e + 0.035 );
     } else if ( kind == ${MARK}.0 ) {
         vec4 t = texture2D( tAtlas, vData.xy );
@@ -389,12 +393,27 @@ const COLOUR = /* glsl */ `
 
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
+float coat = 0.0;
+#ifdef COAT
+// what is painted (not what is under the floor or between the cars, which is black and matt) has the cars' clear coat
+if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x == ${NUMBER}.0 || vWhat.x == ${WORD}.0 ) && ( vWhat.y > 0.5 || max( vColor.r, max( vColor.g, vColor.b ) ) > 0.09 ) ) {
+    ${HOW_COATED}
+    // less of the sky's light reaches it the nearer the ground
+    diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.35, 1.5, vSpot.y ) );
+    if ( coated > 0.0 ) {
+        vec3 gv = normalize( vViewPosition );
+        float gf = 1.0 - saturate( dot( normal, gv ) );
+        coated *= 1.0 - glassy;
+        ${COAT_ON}
+    }
+}
+#endif
 if ( glassy > 0.0 ) {
     vec3 sky = uSkyHorizon * uGlassLight, seen = vWhat.x == ${PANE}.0 && vData.z > 0.0 ? saloon( vSpot, normalize( vRay ), mod( vWhat.z, 8.0 ) > 3.5 ? 1.0 - 0.6 * min( uGlassLight, 1.0 ) : 0.0, sky ) : vec3( 0.02 ) + sky * 0.05;
     vec3 gv = normalize( vViewPosition );
     vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
     float gf = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, gv ) ), 5.0 );
-    vec3 gs = mix( uSkyGround, mix( uSkyHorizon, uSkyZenith, saturate( gr.y * 1.4 ) ), smoothstep( -0.08, 0.06, gr.y ) );
+    vec3 gs = skyTo( gr.y );
     if ( vWhat.x == ${PANE}.0 && vWhat.y == ${X55}.0 ) { float day = min( uGlassLight, 1.0 ); seen *= 1.0 - 0.88 * day; gs *= 1.0 - 0.72 * day; }   // (dark glass, one long band with what is between)
     diffuseColor.rgb *= 1.0 - glassy;
     totalEmissiveRadiance += glassy * ( seen + gs * ( 0.06 + 0.5 * gf ) * uGlassLight );
@@ -406,8 +425,8 @@ function make() {
     const m = new MeshToonMaterial({ vertexColors: true, gradientMap: figureMaterial.gradientMap, toneMapped: false });
     m.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, {
-            kullerShade: { value: SHADE }, uFigureLight: figureLight, uGlassLight: buildingUniforms.uGlassLight, tAtlas: { value: atlas() },
-            uSkyZenith: { value: new Color('#7fa6cc') }, uSkyHorizon: { value: new Color('#c4d8e8') }, uSkyGround: { value: new Color('#4a4f48') },
+            kullerShade: { value: SHADE }, uFigureLight: figureLight, tAtlas: { value: atlas() },
+            ...skyUniforms(),
         });
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\n${VERT}`)
@@ -427,17 +446,17 @@ vSpot = aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? position : tran
 vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
 #endif`);
         s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', `#include <common>\nuniform float kullerShade;\nuniform vec3 uFigureLight;\n${FRAG}`)
+            .replace('#include <common>', `#include <common>\nuniform float kullerShade;\nuniform vec3 uFigureLight;\n${SKY_IN_IT}\n${COAT}${FRAG}`)
             .replace('#include <color_fragment>', COLOUR)
             .replace('#include <emissivemap_fragment>', GLOW)
             .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 reflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;
 #ifdef USE_FOG
 reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, vec3( 0.4, 0.4, 0.2 ) ) ), 0.75 );   // (a train keeps its colours in the dark: most of the night's blue is left out)
-reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;
+reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * ( 0.25 + 0.8 * coat );
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-13';
+    m.customProgramCacheKey = () => 'train-14';
     return m;
 }
 let material: MeshToonMaterial | null = null;
