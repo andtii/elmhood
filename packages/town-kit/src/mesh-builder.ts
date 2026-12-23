@@ -7,16 +7,17 @@
 //   facadeB = (style, levelHeight, wallTop, seed)
 // Surfaces without facade data get zeros (style 0 = plain vertex colour).
 //
-// The town has millions of these vertices, on phones too: geometry() lets go of the arrays it was
-// built in (whoever keeps the builder would keep over a hundred bytes a vertex), and the geometry
-// is indexed (a quad is four vertices, not six) with normals and colours packed.
-import { BufferAttribute, BufferGeometry, Color, DataUtils, Float16BufferAttribute, Vector3 } from 'three';
+// The town has millions of these vertices, on phones too: they are written into typed arrays that the
+// next builder uses again (`Store`: lists of numbers grown one by one were more than half of all the
+// memory a page made while the town loaded), geometry() lets go of them (whoever keeps the builder would
+// keep over a hundred bytes a vertex), and the geometry is indexed (a quad is four vertices, not six)
+// with normals and colours packed.
+import { BufferAttribute, BufferGeometry, Color, DataUtils, Float16BufferAttribute } from 'three';
 import { sortInParts } from './in-parts.ts';
 
 export type V3 = [number, number, number];
 /** Per-vertex facade data: [u, v, edgeLen, doorU, style, levelHeight, wallTop, seed]. */
 export type FacadeVertex = readonly [number, number, number, number, number, number, number, number];
-const _a = new Vector3(), _b = new Vector3(), _n = new Vector3();
 const NO_FACADE: FacadeVertex = [0, 0, 0, 0, 0, 0, 0, 0];
 
 const half = DataUtils.toHalfFloat;
@@ -34,12 +35,30 @@ export const WIDTHS = [0.4, 0.25, 0.16, 0.1, 0.06, 0.03];
 /** A geometry of so many triangles or more has those of each width in order by where they lie, and says where in `userData.parts` (in-parts.ts). */
 const PARTED = 1000;
 
-// What geometry() does, part by part: `p` positions, `c` colours, `a` and `b` facade data of `n` vertices, three a
-// triangle. Written out, without a vector or an array a triangle: these are the longest steps of most
-// hand-made buildings, and a tablet takes five times as long as a desktop.
+/** Room for the numbers of `size` corners: positions and colours (3 each), facade data (4 and 4). In doubles, as callers
+ *  reckon: geometry() finds the corners that are the same by comparing them. `faced`: facade data has been written
+ *  into it; until then that half is all zeros and never touched, so it takes no memory. */
+type Store = { size: number; pos: Float64Array; col: Float64Array; fa: Float64Array; fb: Float64Array; faced: boolean };
+const SMALLEST = 64, SPARE = 4;
+/** Those no builder has now, by size (powers of two): the next one takes them, or the browser when it cleans its
+ *  memory. A store is one builder's alone from when it takes it until its geometry is made, so builders side by side
+ *  never share one. */
+const spare = new Map<number, WeakRef<Store>[]>();
+function take(size: number): Store {
+  const list = spare.get(size);
+  while (list?.length) { const s = list.pop()!.deref(); if (s) return s; }
+  return { size, pos: new Float64Array(size * 3), col: new Float64Array(size * 3), fa: new Float64Array(size * 4), fb: new Float64Array(size * 4), faced: false };
+}
+function give(s: Store) {
+  if (!s.size) return;
+  const list = (spare.get(s.size) ?? []).filter((w) => w.deref());
+  if (list.length < SPARE) list.push(new WeakRef(s));
+  spare.set(s.size, list);
+}
+const NONE = take(0);
 
 /** Each triangle's normal (at the place of its first vertex) and area. */
-function normalsOf(p: readonly number[], n: number) {
+function normalsOf(p: ArrayLike<number>, n: number) {
   const normal = new Float32Array(n), area = new Float64Array(n / 3);
   for (let t = 0, o = 0; t < n; t += 3, o += 9) {
     const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
@@ -54,7 +73,7 @@ function normalsOf(p: readonly number[], n: number) {
 type Soft = ReadonlyMap<number, V3>;
 
 /** Which vertex is written for each: one that the triangle before has too (the other half of a quad) is written once. */
-function welded(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, n: number, soft: Soft) {
+function welded(p: ArrayLike<number>, c: ArrayLike<number>, a: ArrayLike<number>, b: ArrayLike<number>, normal: Float32Array, n: number, soft: Soft) {
   const at = new Uint32Array(n), kept = new Uint32Array(n);
   let k = 0;
   for (let t = 0; t < n; t += 3) {
@@ -77,7 +96,7 @@ function welded(p: readonly number[], c: readonly number[], a: readonly number[]
 }
 
 /** The kept vertices, packed. */
-function packed(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, kept: Uint32Array, soft: Soft): BufferGeometry {
+function packed(p: ArrayLike<number>, c: ArrayLike<number>, a: ArrayLike<number>, b: ArrayLike<number>, normal: Float32Array, kept: Uint32Array, soft: Soft): BufferGeometry {
   const n = p.length / 3, k = kept.length;
   const pos = new Float32Array(k * 3), nrm = new Int8Array(k * 4), col = new Uint16Array(k * 4), fa = new Float32Array(k * 4);
   let exact = false;
@@ -114,7 +133,7 @@ function packed(p: readonly number[], c: readonly number[], a: readonly number[]
 }
 
 /** The triangles by how wide they are, the wide ones first: their vertices, and how many of each width. */
-function wideFirst(p: readonly number[], c: readonly number[], normal: Float32Array, area: Float64Array, at: Uint32Array, k: number) {
+function wideFirst(p: ArrayLike<number>, c: ArrayLike<number>, normal: Float32Array, area: Float64Array, at: Uint32Array, k: number) {
   const n = at.length;
   // A surface: triangles one after the other with an edge in common, of one colour and not at an
   // angle (a fan, a strip round a pillar)
@@ -158,27 +177,55 @@ function wideFirst(p: readonly number[], c: readonly number[], normal: Float32Ar
 }
 
 export class MeshBuilder {
-  pos: number[] = [];
-  col: number[] = [];
-  /** facadeA (4 per vertex) and facadeB (4 per vertex) */
-  fa: number[] = [];
-  fb: number[] = [];
+  private s = NONE;
+  /** how many corners it has */
+  private n = 0;
   /** see `round` */
   soft = new Map<number, V3>();
 
+  // What is in it so far, to read or to change in place, until the next triangle: a look into its store, which
+  // geometry() hands on to other builders. Keep a copy, never one of these.
+  get pos() { return this.s.pos.subarray(0, this.n * 3); }
+  get col() { return this.s.col.subarray(0, this.n * 3); }
+  /** facadeA (4 per vertex) and facadeB (4 per vertex) */
+  get fa() { return this.faces().fa.subarray(0, this.n * 4); }
+  get fb() { return this.faces().fb.subarray(0, this.n * 4); }
+  // (whoever looks may write)
+  private faces() { if (this.s.size) this.s.faced = true; return this.s; }
+
+  /** Room for so many corners more. */
+  private room(more: number) {
+    const { s, n } = this;
+    if (n + more <= s.size) return s;
+    let size = s.size || SMALLEST;
+    while (size < n + more) size *= 2;
+    const t = take(size);
+    t.pos.set(s.pos.subarray(0, n * 3)); t.col.set(s.col.subarray(0, n * 3));
+    if (s.faced || t.faced) { t.fa.set(s.fa.subarray(0, n * 4)); t.fb.set(s.fb.subarray(0, n * 4)); t.faced = true; }
+    give(s);
+    return this.s = t;
+  }
+
   tri(a: V3, b: V3, c: V3, colour: Color, outward?: V3, fa?: FacadeVertex, fb?: FacadeVertex, fc?: FacadeVertex) {
     if (outward) {
-      _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-      _b.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
-      _n.crossVectors(_a, _b);
-      if (_n.x * outward[0] + _n.y * outward[1] + _n.z * outward[2] < 0) { [b, c] = [c, b]; [fb, fc] = [fc, fb]; }
+      const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], bx = c[0] - a[0], by = c[1] - a[1], bz = c[2] - a[2];
+      if ((ay * bz - az * by) * outward[0] + (az * bx - ax * bz) * outward[1] + (ax * by - ay * bx) * outward[2] < 0) {
+        const p = b, q = fb;
+        b = c; c = p; fb = fc; fc = q;
+      }
     }
-    this.pos.push(...a, ...b, ...c);
-    for (let i = 0; i < 3; i++) this.col.push(colour.r, colour.g, colour.b);
-    for (const f of [fa ?? NO_FACADE, fb ?? NO_FACADE, fc ?? NO_FACADE]) {
-      this.fa.push(f[0], f[1], f[2], f[3]);
-      this.fb.push(f[4], f[5], f[6], f[7]);
+    const s = this.room(3), { pos, col, fa: A, fb: B } = s, o = this.n * 3, { r, g, b: bl } = colour;
+    pos[o] = a[0]; pos[o + 1] = a[1]; pos[o + 2] = a[2];
+    pos[o + 3] = b[0]; pos[o + 4] = b[1]; pos[o + 5] = b[2];
+    pos[o + 6] = c[0]; pos[o + 7] = c[1]; pos[o + 8] = c[2];
+    for (let i = o; i < o + 9; i += 3) { col[i] = r; col[i + 1] = g; col[i + 2] = bl; }
+    if (fa || fb || fc) s.faced = true;
+    if (s.faced) for (let i = 0, w = this.n * 4; i < 3; i++, w += 4) {
+      const f = (i === 0 ? fa : i === 1 ? fb : fc) ?? NO_FACADE;
+      A[w] = f[0]; A[w + 1] = f[1]; A[w + 2] = f[2]; A[w + 3] = f[3];
+      B[w] = f[4]; B[w + 1] = f[5]; B[w + 2] = f[6]; B[w + 3] = f[7];
     }
+    this.n += 3;
   }
 
   quad(a: V3, b: V3, c: V3, d: V3, colour: Color, outward?: V3,
@@ -189,19 +236,23 @@ export class MeshBuilder {
 
   /** The triangles from the `from`-th on are lit as one round thing about `middle`, not each as flat as it is: a boulder. */
   round(from: number, middle: V3) {
-    for (let v = from * 3; v < this.pos.length / 3; v++) {
-      const x = this.pos[v * 3] - middle[0], y = this.pos[v * 3 + 1] - middle[1], z = this.pos[v * 3 + 2] - middle[2], l = Math.hypot(x, y, z) || 1;
+    const p = this.s.pos;
+    for (let v = from * 3; v < this.n; v++) {
+      const x = p[v * 3] - middle[0], y = p[v * 3 + 1] - middle[1], z = p[v * 3 + 2] - middle[2], l = Math.hypot(x, y, z) || 1;
       this.soft.set(v, [x / l, y / l, z / l]);
     }
   }
 
   /** Another builder's triangles after these; that one keeps its own. */
-  append(b: Pick<MeshBuilder, 'pos' | 'col' | 'fa' | 'fb'> & { soft?: Soft }) {
-    for (const [v, s] of b.soft ?? []) this.soft.set(this.pos.length / 3 + v, s);
-    for (const k of ['pos', 'col', 'fa', 'fb'] as const) { const to = this[k], from = b[k]; for (let i = 0; i < from.length; i++) to.push(from[i]); }
+  append(b: { readonly pos: ArrayLike<number>; readonly col: ArrayLike<number>; readonly fa: ArrayLike<number>; readonly fb: ArrayLike<number>; soft?: Soft }) {
+    const { n } = this, more = b.pos.length / 3;
+    for (const [v, s] of b.soft ?? []) this.soft.set(n + v, s);
+    const s = this.room(more);
+    s.pos.set(b.pos, n * 3); s.col.set(b.col, n * 3); s.fa.set(b.fa, n * 4); s.fb.set(b.fb, n * 4); s.faced = true;
+    this.n += more;
   }
 
-  get triangles() { return this.pos.length / 9; }
+  get triangles() { return this.n / 3; }
 
   /** The geometry, once: the builder is empty after it. */
   geometry(): BufferGeometry {
@@ -210,8 +261,8 @@ export class MeshBuilder {
 
   /** The same in five parts, for a build that yields between its own (`const geo = yield* m.geometryParts()`). */
   *geometryParts(): Generator<void, BufferGeometry, void> {
-    const { pos: p, col: c, fa: a, fb: b, soft } = this, n = p.length / 3;
-    this.pos = []; this.col = []; this.fa = []; this.fb = []; this.soft = new Map();
+    const { soft, n, s } = this, p = s.pos.subarray(0, n * 3), c = s.col.subarray(0, n * 3), { fa: a, fb: b } = s;
+    this.s = NONE; this.n = 0; this.soft = new Map();
     const { normal, area } = normalsOf(p, n);
     yield;
     const { at, kept } = welded(p, c, a, b, normal, n, soft);
@@ -220,6 +271,8 @@ export class MeshBuilder {
     yield;
     const { index, wide } = wideFirst(p, c, normal, area, at, kept.length);
     out.userData.wide = wide;
+    // (all that is returned was copied out of it: another builder may have it)
+    give(s);
     if (n >= PARTED * 3) { yield; out.userData.parts = sortInParts(out.getAttribute('position').array, index, n, wide); }
     out.setIndex(new BufferAttribute(index, 1));
     out.computeBoundingSphere();
@@ -229,7 +282,7 @@ export class MeshBuilder {
   /** Positions + sequential indices, for a static physics trimesh. */
   trimesh(): { vertices: Float32Array; indices: Uint32Array } {
     const vertices = new Float32Array(this.pos);
-    const indices = new Uint32Array(vertices.length / 3);
+    const indices = new Uint32Array(this.n);
     for (let i = 0; i < indices.length; i++) indices[i] = i;
     return { vertices, indices };
   }
