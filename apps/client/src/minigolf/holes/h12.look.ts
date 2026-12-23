@@ -7,9 +7,11 @@ const snow = '#faffff', shade = '#a4ceeb', ice = '#5daedd', navy = '#193260', or
 const tau = Math.PI * 2, clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 export default look({
-    colours: { felt: '#67b9dd', wall: '#93bee0', top: snow, flag: '#f94531', sign: '#17335e', accent: gold, sky: '#405792' },
+    colours: { felt: '#67b9dd', wall: '#dceeff', top: snow, flag: '#f94531', sign: '#17335e', accent: gold, sky: '#405792' },
+    smooth: true,
+    decks: { run: { felt: '#d9f3ff' } },
     teeLift: [1.55, 0.83],
-    rides: { drift: { as: 'none' }, powder: { as: 'gutter', colour: snow, colour2: shade, legs: false } },
+    rides: { drift: { as: 'none' }, powder: { as: 'none' } },
     cuts: [
         { on: 'drift', eye: [0.19, 0.84, 2.19], for: 0.88 },
         { on: 'drift', after: 0.88, eye: [-0.49, -1.58, 1.21], follow: true, for: 3.09 },
@@ -30,8 +32,8 @@ export default look({
 function hillside(k: Kit) {
     const { at, still: m } = k;
     const pos: number[] = [], rgb: number[] = [];
-    const strips = (rows: P3[][], palette: string[]) => {
-        const c = palette.map((s) => new T.Color(s));
+    const strips = (rows: P3[][], palette: string[], pond = false) => {
+        const c = palette.map((s) => new T.Color(s)), water = new T.Color('#65b7da');
         for (let i = 1; i < rows.length; i++) {
             const l = rows[i - 1]!, r = rows[i]!;
             for (let j = 1; j < l.length; j++) {
@@ -40,7 +42,8 @@ function hillside(k: Kit) {
                 for (const v of front ? [a, b, d, b, e, d] : [a, d, b, b, d, e]) {
                     pos.push(...v);
                     const col = c[v === a || v === d ? j - 1 : j]!;
-                    rgb.push(col.r, col.g, col.b);
+                    const mix = pond ? clamp((-v[2] - 5.08) * 2.8) : 0;
+                    rgb.push(col.r + (water.r - col.r) * mix, col.g + (water.g - col.g) * mix, col.b + (water.b - col.b) * mix);
                 }
             }
         }
@@ -71,25 +74,33 @@ function hillside(k: Kit) {
         }
     }
 
-    // Twin grooves in the blue strip, banked up the outsides of the three turns.
-    const bottom = new T.CatmullRomCurve3(k.hole.line.slice(0, -1).map(([x, y]) => new T.Vector3(x, 0, y)));
+    // Samples of the safe putt at the banks, where it leaves the bottom of the trough.
+    const line = [[0.132, 0.77], [0.506, 1.41], [0.697, 1.897], [0.705, 2.159],
+        [0.62, 2.411], [0.449, 2.602], [0.185, 2.721], [-0.557, 2.835], [-0.972, 2.918],
+        [-1.352, 3.076], [-1.501, 3.321], [-1.327, 3.575], [-0.993, 4.026],
+        [-0.755, 4.179], [-0.45, 4.268], [0.263, 4.37], [0.595, 4.462],
+        [0.759, 4.556], [0.79, 4.655], [0.659, 4.823], [0.27, 5.217], [-0.086, 5.582]] as const;
+    const racing = new T.CatmullRomCurve3(line.map(([x, y]) => new T.Vector3(x, 0, y)));
     const grooves: P3[][] = [];
-    for (let i = 0; i <= 144; i++) {
-        const t = i / 144, p = bottom.getPointAt(t), dir = bottom.getTangentAt(t);
-        grooves.push([-0.39, -0.177, -0.142, -0.109, 0.109, 0.142, 0.177, 0.39].map((w) => {
-            w *= clamp((t - 0.023) * 25) * clamp((1 - t) * 14);
+    for (let i = 0; i <= 186; i++) {
+        const t = i / 186, p = racing.getPointAt(t), dir = racing.getTangentAt(t);
+        const turn = Math.min(1, 0.29 + 1.67 * Math.hypot(p.x - 0.79, p.z - 4.655), 0.38 + 1.5 * Math.abs(p.z - 3.32));
+        grooves.push([-0.34, -0.23, -0.154, -0.11, -0.076, 0, 0.076, 0.11, 0.154, 0.23, 0.34].map((w) => {
+            w *= turn * (0.25 + 0.75 * clamp(t * 14));
             const x = p.x + w * dir.z, y = p.z - w * dir.x;
-            return at(x, y, k.floor(x, y) + 0.009);
+            const floor = k.floor(x, y, y > 5.18 ? 'bowl' : 'run');
+            return at(x, y, floor + 0.009 - 0.012 * clamp((t - 0.965) / 0.035));
         }));
     }
-    strips(grooves, ['#ebfaff', '#78cdf5', '#196bc8', '#95e3ff', '#95e3ff', '#176ec7', '#82cdf2', '#e4faff']);
+    strips(grooves, ['#deedff', '#abe6ff', '#72c7f5', '#196bc8', '#95e3ff', '#92d8ff',
+        '#95e3ff', '#176ec7', '#72c7f5', '#abe6ff', '#deedff'], true);
 
     // The high line is a ridge of its own. It tapers to nothing on the ice at either end.
     const ridge: P3[][] = [];
     for (let i = 0; i <= 84; i++) {
         const f = i / 84, { at: [x, z, y], way } = k.along('drift', f);
         const dir = new T.Vector2(-way[2], -way[0]).normalize();
-        const width = 0.05 + 0.245 * Math.min(clamp(f * 6), clamp((1 - f) * 7));
+        const width = 0.05 + 0.047 * clamp((0.55 - f) * 5) + 0.198 * Math.min(clamp(f * 6), clamp((1 - f) * 7));
         const edge = (s: number, h: number) => at(x + dir.x * s * width, -y + dir.y * s * width, h);
         const foot = z - 0.08 - (z + 0.01) * Math.min(clamp((f - 0.1) * 7), clamp((0.82 - f) * 7));
         ridge.push([edge(-1.38, foot), edge(-1.14, z - 0.075), edge(-0.89, z + 0.017),
@@ -97,6 +108,16 @@ function hillside(k: Kit) {
             edge(0.89, z + 0.017), edge(1.14, z - 0.075), edge(1.46, foot)]);
     }
     strips(ridge, [shade, shade, snow, '#77bdee', '#357bbc', '#77bdee', snow, shade, '#6493c3']);
+    // The overshoot curls back on a low, round snow tongue. Its first part shares the ridge.
+    const returnWay: P3[][] = [];
+    for (let i = 0; i <= 56; i++) {
+        const f = i / 56, { at: [x, h, z], way } = k.along('powder', f);
+        const across = new T.Vector2(-way[2], -way[0]).normalize();
+        const w = 0.104 * Math.min(clamp(f * 6), clamp((0.93 - f) * 4));
+        returnWay.push([-1, -0.87, -0.64, 0, 0.64, 0.87, 1].map((v) =>
+            at(x + across.x * w * v, -z + across.y * w * v, h - 0.005 - w * Math.abs(v) ** 6)));
+    }
+    strips(returnWay, [shade, snow, snow, '#b8e4ff', snow, snow, shade]);
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3));
@@ -197,8 +218,9 @@ function snowman(k: Kit, i: number, f: number) {
         const t = n.on('drift'), u = t < 0 ? -1 : k.carried('drift', t);
         const d = (u - f + 0.065) * 4.7;
         if (d >= 0 && !hit) {
-            k.fx.puff([x + s * 0.107, h + 0.21, z], { colours: [snow, shade], n: 15, size: 0.094, speed: 1.21, life: 0.49 });
-            k.fx.crumbs([x, h + 0.17, z], { colours: [snow, ice], n: 20, size: 0.054, speed: 1.9 });
+            k.fx.puff([x + s * 0.107, h + 0.21, z], { colours: [snow, '#ebfaff'], n: 15, size: 0.094, speed: 1.21, life: 0.49 });
+            k.fx.crumbs([x, h + 0.17, z], { colours: [snow, '#dcf2ff'], n: 11, size: 0.041, speed: 1.9 });
+            k.fx.crumbs([x, h + 0.19, z], { colours: [snow], n: 6, size: 0.072, speed: 1.48 });
             k.sound.hiss(0.22, 0.33, 850, 1);
             k.sound.tone(236 - i * 44, 0.29, 0.33, 'triangle', 0, 0.44);
             k.fx.shake(0.14);
@@ -238,10 +260,10 @@ function avalanche(k: Kit) {
         m.oval(snow, [0, 0, 0], [1, 1, 1], undefined, 1);
         for (let j = 0; j < 19; j++) {
             const a = j * 2.4, y = j / 10 - 0.9, r = Math.sqrt(1 - y * y);
-            m.oval(j % 3 ? snow : shade, [r * Math.sin(a), y, r * Math.cos(a)], [0.14, 0.14, 0.15]);
+            m.oval(j % 3 ? snow : '#e3f6ff', [r * Math.sin(a), y, r * Math.cos(a)], [0.14, 0.14, 0.15]);
         }
     });
-    k.fade(ball)(0.56);
+    k.fade(ball)(0.585);
     k.when('drift', () => {
         k.sound.tone(102, 3.64, 0.21, 'triangle', 0.47, 0.42);
         k.sound.hiss(3.43, 0.13, 184, 1.8);
@@ -255,7 +277,7 @@ function avalanche(k: Kit) {
         ball.position.set(n.ball.x, n.ball.z + r * 0.72, -n.ball.y);
         ball.rotation.x = n.calm ? 0 : -f * 39;
         if (f > 0.89 && !broken) {
-            k.fx.puff(k.at(n.ball.x, n.ball.y, n.ball.z + 0.09), { n: 19, colours: [snow, ice], speed: 1.04, size: 0.088 });
+            k.fx.puff(k.at(n.ball.x, n.ball.y, n.ball.z + 0.09), { n: 19, colours: [snow, '#e2f5ff'], speed: 1.04, size: 0.088 });
             k.sound.tone(463, 0.26, 0.28, 'sine', 0, 2);
         }
         broken = f > 0.89;
@@ -325,7 +347,7 @@ function winter(k: Kit) {
     // A ribbon drawn from the actual putt, including off-centre runs.
     const tracks = k.part((b) => b.add(new T.PlaneGeometry(1, 1, 1, 256), snow, [0, 0, 0], undefined, [-Math.PI / 2, 0, 0]));
     const mesh = tracks.children[0] as T.Mesh, geo = mesh.geometry;
-    const vertices = geo.getAttribute('position');
+    const vertices = geo.getAttribute('position') as T.BufferAttribute;
     mesh.frustumCulled = false;
     let connected = false, last = -1, index = 0, px = 0, py = 0, pz = 0, width = 0;
     k.each((n) => {
@@ -336,7 +358,7 @@ function winter(k: Kit) {
             y > 1.3 && y < 5.13 && n.on('powder') < 0 && Math.abs(k.floor(x, y) - z) < 0.02;
         if (mark && n.since > last + 0.021 && index < 256) {
             const length = Math.hypot(x - px, y - py);
-            const w = t >= 0 ? 0.041 + f * 0.092 : 0.019;
+            const w = t >= 0 ? (0.041 + f * 0.092) * clamp((f - 0.145) * 12) : 0.019;
             if (last > 0 && n.since - last < 0.085 && length > 0.001 && length < 0.24) {
                 const rx = (y - py) / length, rz = (x - px) / length;
                 const j = 6 * index++;
