@@ -10,7 +10,7 @@ import { contacts, shownIn } from './contact.ts';
 import { Puffs } from './puffs.ts';
 
 export const Breath = component((ctx) => {
-    const puffs = new Puffs('breath', 160), put = puffs.put.bind(puffs);
+    const puffs = new Puffs('breath', 160, true), put = puffs.put.bind(puffs);
     breath.hidden = (x, y, z, whose) => {
         if (rideUi.inside || (whose && !shownIn(whose, contacts.mesh))) return true;
         for (const h of knownHalls) if (inHall(h, x, y, z)) return true;
