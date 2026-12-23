@@ -195,7 +195,7 @@ export const Buses = component((ctx) => {
     let frame = 0, lastT = 0, drawnPlan: unknown = null;
 
     let pictures = 0;
-    useTimedFrame('bussar', () => {
+    useTimedFrame('bussar', ({ camera }) => {
         // the second frame: the first picture is drawn (the lines between the towns come after it: store.ts)
         if (pictures < 2 && ++pictures === 2) busesDrawn();
         followBuses(me.position.x, me.position.z, myRide.key !== '');
