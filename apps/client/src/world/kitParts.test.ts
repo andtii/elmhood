@@ -5,7 +5,7 @@ import {
     CladWall, LocalFrame, MeshBuilder, balcony, barrel, frenchRail, glaze, mansard, archWindow, awning, barRail, boxDormer, canopy, cylinder, disc, downpipe, flatRoof, footprintUV,
     frustum, hipRoof, latticeRail, mansardFace, outbuilding, pavilionRoof, recess, ringWalls, scallopGable, shopfront,
     spiralStair, steps, wallMaker, windowWithSill, type TileWall,
-    barePole, bigDoor, chimney, endFace, gambrel, glassFront, makeSite, plainWindow, stoop, windowRow, type GenBuilding,
+    barePole, bigDoor, chimney, endFace, gambrel, roofCover, glassFront, makeSite, plainWindow, stoop, windowRow, type GenBuilding,
     armchairs, bed, beds, bench, bikeHoops, bollard, bowl, cafeTable, carpetRack, compost, dryer, greenhouse, grill, hedge, lampPost, lathe, litterBin,
     balustrade, ballAndCross, chancelEnd, churchDoor, clockDormer, gabledPorch, churchLook, churchRoof, churchWalls, churchWindows, churchyardGate, clockFace, cornice, headstones, hoodCurve, manySided, pathLamp, roundWindow, sideWalls, stoneWall, stepFlight,
     patio, picnicTable, pickets, placeChance, blooming, playhouse, refuseHouse, sandbox, shrubs, sortingBin, summer, swings, trampoline, treePit, woodpile, type Yard,
@@ -83,7 +83,10 @@ describe('town-kit parts', () => {
         const m = new MeshBuilder(), under = new Color('#d9d4c6'), o = { u0: -8.8, u1: 8.8, W: 5.15, eave: 3.5, knee: 6.2, kneeW: 3.1, ridge: 7.7, colour: c, under };
         gambrel(m, new LocalFrame(0, 0, 0, 0), o);
         expect(m.triangles).toBe(64);
-        expect(m.fb.every((v) => v === 0)).toBe(true);
+        // its upper sides alone lie in what their colour and slope say: two slopes of three stretches
+        const covered = roofCover(c, (o.ridge - o.eave) / o.W);
+        expect(m.fb.filter((v, i) => i % 4 === 0 && v === covered && covered > 0)).toHaveLength(36);
+        expect(m.fb.filter((v, i) => i % 4 === 0 && v !== 0)).toHaveLength(36);
         // every corner to the millimetre, in order, as one number
         expect(m.pos.reduce((h, v) => (Math.imul(h, 31) + Math.round(v * 1000)) | 0, 7)).toBe(-693270009);
         // and what the options say by themselves is what they are without

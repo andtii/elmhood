@@ -230,8 +230,8 @@ float fRough = -1.0;
       float row = floor(q.y / 0.36), fy = fract(q.y / 0.36);
       float wave = sin(q.x / 0.23 * 6.2832);
       float tile = fH2(vec2(floor(q.x / 0.23), row));
-      col *= 1.0 + fine * (0.11 * wave + (tile - 0.5) * 0.14 - 0.3 * (1.0 - smoothstep(0.0, 0.18, fy)));
-      fLean = vec2(0.45 * cos(q.x / 0.23 * 6.2832), 0.7 * (1.0 - smoothstep(0.04, 0.12, fy)) + (tile - 0.5) * 0.08) * fine;
+      col *= 1.0 + fine * (0.11 * wave + (tile - 0.5) * 0.14 - 0.36 * (1.0 - smoothstep(0.0, 0.18, fy)));
+      fLean = vec2(0.45 * cos(q.x / 0.23 * 6.2832), 0.2 * (1.0 - smoothstep(0.04, 0.12, fy)) + (tile - 0.5) * 0.08) * fine;
     } else {
       float t = fract(q.x / 0.6);
       col *= 1.0 + fine * (0.25 * fBox(t, 0.0, 0.05, px) - 0.3 * fBox(t, 0.05, 0.1, px));
