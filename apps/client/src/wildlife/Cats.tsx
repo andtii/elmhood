@@ -57,7 +57,7 @@ export const Cats = component((ctx) => {
             who.away = Math.abs(at.y - y) > 4 || me.anim === RIDE_ANIM;
             cat.go(dt, t, who, c.where === 'door');
             const { x, z, yaw } = cat, d = Math.hypot(x - at.x, z - at.z);
-            standsAt(x, y, z, yaw, 0.1, 0.22, 0.6 * UNDER_FEET * contactAt(d, SMALL_FAR));
+            standsAt(x, y, z, yaw, 0.1, 0.22, 0.6 * UNDER_FEET * contactAt(d, SMALL_FAR), 0.12);
             if (d < SHADOW) shadows = true;
             else if (!mayBeInView(x, y, z, 0.6)) continue;
             const ahead = heightAt(x - Math.sin(yaw) * 0.3, z - Math.cos(yaw) * 0.3) ?? y, behind = heightAt(x + Math.sin(yaw) * 0.3, z + Math.cos(yaw) * 0.3) ?? y, k = petModel('cat').size * (0.92 + ((h.seed >>> 3) % 5) * 0.04);

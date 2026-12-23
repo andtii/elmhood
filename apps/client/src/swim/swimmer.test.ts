@@ -25,18 +25,18 @@ function lakeside(cold = false, at = -3, y = 0.2, z = at < 0 ? 20 : 0) {
     };
     const b = new PlayerBody(RAPIER, world), s = new Swimmer(), seen = new Set<string>();
     b.place(at, y, z);
-    let low = 9;
+    let low = 9, seconds = 0;
     const run = (secs: number, vx = 0, vz = 0, press = false) => {
         low = 9;
         for (let t = 0; t < secs; t += DT) {
-            world.step();
-            if (s.on) s.tick(b, { vx: Math.sign(vx) * Math.min(Math.abs(vx), SWIM), vz, dive: press }, lake, DT);
+            world.step(); seconds += DT;
+            if (s.on) s.tick(b, { vx: Math.sign(vx) * Math.min(Math.abs(vx), SWIM), vz, seconds, dive: press }, lake, DT);
             else { b.step(DT, { x: vx, z: vz, jump: press }); s.walked(b, lake); }
             press = false;
             seen.add(s.anim); low = Math.min(low, b.curr.y);
         }
     };
-    return { b, s, run, seen, low: () => low };
+    return { b, lake, s, run, seen, low: () => low };
 }
 
 describe('in a lake', () => {
@@ -145,4 +145,22 @@ it('a cold swimmer surfaces to head home even with breath left', () => {
     run(11, 0, 0, true);
     expect(s.home).toBe(true);
     expect(s.dive.down).toBe(false);
+});
+
+it('follows a passing crest, glides and turns across the previous stroke', () => {
+    const { lake, b, run } = lakeside(false, 32, 0, 20);
+    run(3);
+    const rest = b.curr.y;
+    lake.wave = () => 0.18;
+    run(0.45);
+    expect(b.curr.y).toBeGreaterThan(rest + 0.1);
+    run(2, SWIM);
+    const x = b.curr.x;
+    run(0.2);
+    expect(b.curr.x).toBeGreaterThan(x + 0.12);
+    run(DT, 0, SWIM);
+    expect(b.motor.vx).toBeGreaterThan(0);
+    expect(b.motor.vz).toBeGreaterThan(0);
+    run(1, 0, SWIM);
+    expect(b.motor.vz).toBeGreaterThan(1.2);
 });

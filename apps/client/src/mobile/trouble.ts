@@ -1,23 +1,22 @@
 // When the world won't come up on a phone, the player can't open a console to see why. With the
 // light picture only (Trouble.tsx is mounted when LITE), this keeps the first errors (thrown, rejected,
 // console.error, a lost WebGL context) and notices three failures: no tile made a while after going
-// out into town, the page started again while the world was loading (iOS does that when a tab
-// runs out of memory; remembered through storage.ts), and the same in the middle of the game (net/back.ts). Trouble.tsx shows them with a button to copy, so they can be sent on.
+// out into town, the page started again before one stood there (iOS does that when a tab
+// runs out of memory; start/trace.ts), and the same in the middle of the game (net/back.ts). Trouble.tsx shows them with a button to copy, so they can be sent on.
 import { signal } from 'sigx';
-import { load, loadJson, save, saveJson } from '../storage.ts';
+import { before, type Start } from '../start/trace.ts';
 import { deviceLine } from '../device.ts';
 import { back, type Playing } from '../net/back.ts';
 import { hud, player } from '../hudState.ts';
 
 const MAX = 12;
-const LOADING = 'elmhood:loading-world';
 
 export const trouble = signal({
     errors: [] as string[],
     /** the WebGL context was lost (the GPU gave it up, often for memory) */
     lost: false,
     /** the last time, the page started again before the world had loaded: what we knew then */
-    restarted: null as null | { at: string; errors: string[]; /** the world was up: how long they had played, and what they did */ mid?: string },
+    restarted: null as null | { at: string; errors: string[]; /** the world was up: how long they had played, and what they did */ mid?: string; /** nobody stood in town yet: how far the start had come */ start?: string },
 });
 
 /** Error text, one line, at most 400 characters. */
@@ -36,16 +35,11 @@ export function keep(list: string[], text: string): string[] {
 export function add(text: string) {
     try {
         trouble.errors = keep(trouble.errors, text);
-        if (load(LOADING)) mark();
     } catch { /* nothing here may break the caller */ }
 }
 
-const mark = () => saveJson(LOADING, { at: new Date().toISOString(), errors: trouble.errors });
-
-/** Going out into town: remember it (storage.ts), in case the page dies before the world is there. */
-export function loadingWorld() { mark(); }
-/** The world is there. */
-export function worldLoaded() { save(LOADING, null); }
+/** The page was thrown away before anybody stood in town: how far it had come. */
+export const atStart = (s: Start) => ({ at: new Date(s.at).toISOString(), errors: [], start: `kom till: ${s.step}, ${((s.at - s.from) / 1000).toFixed(0)} s efter att sidan öppnats` });
 
 /** The page was thrown away in the middle of the game: what is worth telling. */
 export const midGame = (p: Playing) => ({ at: new Date(p.at).toISOString(), errors: p.errors, mid: `efter ${Math.max(1, Math.round((p.at - p.from) / 60_000))} min, ${p.doing}` });
@@ -58,10 +52,9 @@ let on = false;
 export function listen() {
     if (on) return;
     on = true;
-    const was = loadJson(LOADING) as typeof trouble.restarted;
-    if (was && typeof was.at === 'string' && Array.isArray(was.errors)) trouble.restarted = was;
+    // (both lines when it died between coming into the game and standing in town: the start's says where)
+    if (before.died) trouble.restarted = { ...atStart(before.died), errors: back.died?.errors ?? [] };
     else if (back.died) trouble.restarted = midGame(back.died);
-    save(LOADING, null);
     addEventListener('error', (e) => add(errorText(e.error ?? e.message)));
     addEventListener('unhandledrejection', (e) => add(`(promise) ${errorText(e.reason)}`));
     document.addEventListener('webglcontextlost', () => { trouble.lost = true; add('WebGL: context lost'); }, true);
@@ -81,9 +74,15 @@ export function report(why: string): string {
         `Elmhood: ${why}`,
         `${new Date().toISOString()} · ${deviceLine()}`,
         `skärm ${screen.width}×${screen.height} · fönster ${innerWidth}×${innerHeight} · dpr ${devicePixelRatio}`,
-        ...(r ? [r.mid ? `sidan startade om mitt i spelet (${r.at}) ${r.mid}` : `sidan startade om när världen laddades (${r.at})`, ...r.errors.map((e) => `  förra gången: ${e}`)] : []),
+        ...(r ? [`sidan startade om ${r.mid ? 'mitt i spelet' : 'innan man var inne'} (${r.at}) ${r.mid ?? r.start ?? ''}`, ...r.errors.map((e) => `  förra gången: ${e}`)] : []),
         ...trouble.errors.map((e) => `  ${e}`),
     ].join('\n');
+}
+
+/** The same in a few short lines for a photo of the screen (start/Stopped.tsx). */
+export function diedLines(): string[] {
+    const s = before.died;
+    return [...(s ? [atStart(s).start, new Date(s.at).toISOString().slice(0, 16)] : []), ...(back.died?.errors ?? []).slice(0, 3), `skärm ${innerWidth}×${innerHeight} (x${devicePixelRatio})`, deviceLine()];
 }
 
 /** How long going out into town may take before we say so (s). */

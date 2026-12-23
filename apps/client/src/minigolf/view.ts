@@ -16,7 +16,7 @@ import { buildHole } from './build.ts';
 import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
 import { EVENING, surroundings } from './surroundings.ts';
-import type { Hole, P2 } from './course.ts';
+import type { Hole } from './course.ts';
 import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, postsOf, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
 
 const { damp, smoothstep } = T.MathUtils;
@@ -136,27 +136,39 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     through.scale.setScalar(1.03); through.renderOrder = 4; through.name = 'fx'; ball.name = shadow.name = ring.name = dots.name = stroke.name = 'fx';
     scene.add(ball, through, shadow, stroke, ring, dots);
     /** How far the camera behind the ball has gone up over it (0..1), where it should be, and when that was last looked at: something stands between. */
-    let aside = 0, farther = 1;
-    const edges: P2[] = [];
-    for (const f of made(h).floors) for (const ring of f.rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3); for (let q = 0; q < n; q++) edges.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]); });
-    /** For a narrow screen: how much farther off (times `far` m), and how far to the side, the lane from 1 to 3.4 m ahead (by the cup: the cup) is all in the picture. `half`: half its width at 1 m. */
-    const fit = (half: number, far: number, near: number) => {
+    let aside = 0, farther = 1, lower = 0;
+    const edges: [x: number, y: number, floor: number][] = [];
+    for (const f of made(h).floors) for (const ring of f.rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3); for (let q = 0; q < n; q++) edges.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n, f.i]); });
+    /** For a narrow screen: how much farther off (times `far` m, at most `most` times), and how far to the side, the lane from 1 to 3.4 m ahead (by the cup: the cup) is all in the picture.
+     *  Where all of it can't be (a lane that comes back beside itself), all of the floor the ball lies on is, and as much of the rest as there is room for. `half`: half its width at 1 m. */
+    const fit = (half: number, far: number, near: number, most: number) => {
+        const on = h.cup[1] - followY, mine = floorAt(h, followX, followY)?.i ?? -1;
+        /** How far off it must be, `c` to the side, for the edges of floor `only` (left out: of them all) */
+        const need = (c: number, only = -1) => {
+            // never so far to the side that the ball itself is by the edge
+            let off = Math.abs(c) / (0.7 * half * far);
+            const take = (px: number, ahead: number, room: number) => { off = Math.max(off, ((Math.abs(px - followX - c) + room) / half - 0.93 * ahead) / far); };
+            for (const [px, py, floor] of edges) { const ahead = py - followY; if (ahead > 1 && ahead < 3.4 && near < 0.5 && (only < 0 || floor === only)) take(px, ahead, 0.06); }
+            if (on > -0.8 && on < 2.5 && (only < 0 || near >= 0.5)) take(h.cup[0], on, 0.12);
+            return off;
+        };
         let zoom = Infinity, side = 0;
         for (let q = -4; q <= 4; q++) {
-            // never so far to the side that the ball itself is by the edge
-            const c = q * 0.2;
-            let need = Math.abs(c) / (0.7 * half * far);
-            const take = (px: number, on: number, room: number) => { need = Math.max(need, ((Math.abs(px - followX - c) + room) / half - 0.93 * on) / far); };
-            for (const [px, py] of edges) { const on = py - followY; if (on > 1 && on < 3.4 && near < 0.5) take(px, on, 0.06); }
-            const on = h.cup[1] - followY;
-            if (on > -0.8 && on < 2.5) take(h.cup[0], on, 0.12);
-            if (need < zoom - 0.02 || (need < zoom + 0.02 && Math.abs(c) < Math.abs(side))) { zoom = need; side = c; }
+            const c = q * 0.2, off = need(c);
+            if (off < zoom - 0.02 || (off < zoom + 0.02 && Math.abs(c) < Math.abs(side))) { zoom = off; side = c; }
         }
-        return { zoom, side };
+        if (zoom <= most || mine < 0) return { zoom, side };
+        let best = side, short = Infinity;
+        for (let q = -4; q <= 4; q++) {
+            // (first that its own floor is in the picture, then as near as may be to where all of it would be)
+            const c = q * 0.2, miss = Math.max(0, need(c, mine) - most) * 100 + Math.abs(c - side);
+            if (miss < short) { short = miss; best = c; }
+        }
+        return { zoom: most, side: best };
     };
     let over = 0, rise = 0, looked = -1, clearFor = 0, step = -1;
     const seen = new T.Vector3(), up1 = new T.Vector3();
-    const back = (k: number, out: T.Vector3, height: number, behind: number) => out.set(followX + aside, followZ + height + 1.7 * k, -followY + behind * (1 - 0.72 * k));
+    const back = (k: number, out: T.Vector3, height: number, behind: number) => out.set(followX + aside, followZ + height + 1.7 * k, -followY + lower + behind * (1 - 0.72 * k));
     // only the hole itself can stand between: not the wood, the table or what flies about
     const solid: T.Object3D[] = dressed ? [dressed.object, ground] : [ground];
     const STEPS = [0, 0.5, 1], EDGES = [-0.7, 0.7];
@@ -321,6 +333,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                     if (elapsed < i * 0.013) break;
                     const p = pathAt(shot, elapsed - i * 0.013);
                     if (p.hidden) break;
+                    // (so near the ball, a slow one's beads would stand out of it as a spike)
+                    if (Math.hypot(p.x - x, p.y - y, p.z - z) < 0.065) continue;
                     const scale = (13 - i) / 12;
                     matrix.makeScale(scale, scale, scale);
                     matrix.setPosition(p.x, p.z + BALL_R, -p.y);
@@ -346,10 +360,12 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             followY = fresh ? y : damp(followY, y, 18, dt);
             followZ = fresh ? z : damp(followZ, z, 9, dt);
             // a narrow screen stands farther off, and to the side the lane ahead lies on, so that no way in is off the picture
-            const lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : 0, half = Math.tan((43 * Math.PI) / 360) * aspect;
-            const fitted = aspect < 0.9 && h.decks ? fit(half, 3.36 + 1.3 * lift - 2.19 * near, near) : null, wider = Math.max(1, 0.7 / aspect, Math.min(near < 0.5 ? 2.1 : 4, fitted?.zoom ?? 0));
+            const byTee = 1 - smoothstep(Math.hypot(x - h.tee[0], y - h.tee[1]), 0.8, 2.2), lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : (look?.teeLift?.[0] ?? 0) * byTee, off = h.theme === 'tower' ? lift : (look?.teeLift?.[1] ?? 0) * byTee, half = Math.tan((43 * Math.PI) / 360) * aspect;
+            const most = near < 0.5 ? 2.1 : 4, fitted = aspect < 0.9 && h.decks ? fit(half, 3.36 + 0.65 * (lift + off) - 2.19 * near, near, most) : null, wider = Math.max(1, 0.7 / aspect, Math.min(most, fitted?.zoom ?? 0));
             farther = fresh ? wider : damp(farther, wider, 5, dt); aside = fresh ? fitted?.side ?? 0 : damp(aside, fitted?.side ?? 0, 5, dt);
             const zoom = farther;
+            // (a cup that lies between the ball and the camera: down towards it, or the picture's foot cuts it off)
+            lower = h.decks ? 0.5 * near * Math.min(1, Math.max(0, followY - h.cup[1])) : 0;
             let ease = rate;
             const moment = survey ? null : dressed?.cut() ?? null;
             if (survey) {
@@ -363,7 +379,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 ease = 1 - Math.exp(-dt * (moment.along ? 16 : 7));
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
-                const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + lift - 2.1 * near - push) * zoom;
+                const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + off - 2.1 * near - push) * zoom;
                 // now and then: is the ball seen from there? Up over what hides it, and down again when it has been free a while
                 // (one ray a frame, or a phone stutters)
                 if (h.decks && looked < 0) {
@@ -381,7 +397,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 }
                 over = fresh || reduced.matches ? rise : damp(over, rise, 5, dt);
                 back(over, eye, height, behind);
-                pivot.set(followX + aside, followZ, -followY - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom * (1 - 0.75 * over));
+                pivot.set(followX + aside, followZ, -followY + lower - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom * (1 - 0.75 * over));
                 if (flying >= 0) {
                     flying += dt;
                     if (flying >= whole) flying = -1;

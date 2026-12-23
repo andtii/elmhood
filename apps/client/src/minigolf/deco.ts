@@ -35,35 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    bridge(m, f, h) {
-        // the road under the bridge with toy cars, the bridge's railings
-        for (const [x0, x1] of [[-2.3, -0.55], [0.55, 2.3]]) {
-            box(m, f, x0, x1, 3.25, 3.95, -0.1, -0.02, c('#5a5c60'));
-            for (let x = x0 + 0.1; x < x1 - 0.2; x += 0.45) box(m, f, x, x + 0.22, 3.59, 3.61, -0.02, -0.015, WHITE);
-        }
-        for (const [x, y, col] of [[-1.4, 3.45, RED], [1.2, 3.75, BLUE], [1.9, 3.45, YELLOW]] as const) {
-            box(m, f, x - 0.18, x + 0.18, y - 0.08, y + 0.08, 0.0, 0.08, col);
-            box(m, f, x - 0.1, x + 0.08, y - 0.07, y + 0.07, 0.08, 0.14, c('#9fc4dd'));
-        }
-        for (const s of [-1, 1]) for (let y = 2.4; y <= 4.8; y += 0.24) {
-            const hh = heightOf(h, 0, y);
-            bar(m, f.P(s * 0.58, y, hh), f.P(s * 0.58, y, hh + 0.24), 0.012, GREY, 4);
-            if (y + 0.24 <= 4.8) bar(m, f.P(s * 0.58, y, hh + 0.24), f.P(s * 0.58, y + 0.24, heightOf(h, 0, y + 0.24) + 0.24), 0.014, GREY, 4);
-        }
-    },
-    moose(m, f, _h, L) {
-        // the moose's body over the lane (its legs move: movers below), its head and antlers
-        lathe(m, f.kit(0, 3.8), 0, 0, [[0, 0.75], [0.2, 0.8], [0.26, 0.95], [0.22, 1.1], [0, 1.18]], c('#5b4128'), 10);
-        bar(m, f.P(0, 3.3, 0.95), f.P(0, 3.55, 0.95), 0.2, c('#5b4128'), 8);
-        bar(m, f.P(0, 3.25, 1.0), f.P(0, 3.05, 1.2), 0.08, c('#5b4128'), 6);
-        bar(m, f.P(0, 3.05, 1.2), f.P(0, 2.82, 1.1), 0.07, c('#6e5034'), 6);
-        for (const s of [-1, 1]) {
-            bar(m, f.P(s * 0.05, 3.05, 1.28), f.P(s * 0.3, 3.05, 1.45), 0.025, CREAM, 4);
-            for (let k = 0; k < 3; k++) bar(m, f.P(s * (0.15 + k * 0.07), 3.05, 1.35 + k * 0.03), f.P(s * (0.2 + k * 0.07), 3.0, 1.55), 0.015, CREAM, 3);
-        }
-        tree(m, f, -1.7, 1.2, 1.3); tree(m, f, 1.75, 2.1, 1.1); tree(m, f, -1.8, 6.3, 1.2); tree(m, f, 1.7, 6.9);
-        sign(f, L, 1.6, 5.0, 0.1, 0.8, 0.2, '#4a3520', '#fff', 'Varning för älg!');
-    },
     hide(m, f, h) {
         // a hedge across the lane with three pipes in it (the lamps over them light in the layer)
         box(m, f, -2.3, 2.3, 3.47, 4.2, -0.1, 0.45, GREEN);

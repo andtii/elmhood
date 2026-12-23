@@ -298,10 +298,10 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
         solid: solid.i.length ? { v: Float32Array.from(solid.v), i: Uint32Array.from(solid.i) } : null };
 }
 
-/** Is (x, z) on one of `roads` or within TREE_ROOM of its edge? (Trees are kept off them.) */
-export function onRoad(roads: { pts: XZ[]; w: number }[], x: number, z: number): boolean {
+/** Is (x, z) on one of `roads` or within TREE_ROOM of its edge? With `trees`, as far from it as its trees stand (roadLook.ts vergeOf). */
+export function onRoad(roads: { pts: XZ[]; w: number; trees?: number }[], x: number, z: number, trees = false): boolean {
     for (const r of roads) {
-        const lim = r.w / 2 + TREE_ROOM;
+        const lim = r.w / 2 + (trees ? r.trees ?? TREE_ROOM : TREE_ROOM);
         for (let i = 0; i + 1 < r.pts.length; i++) {
             const a = r.pts[i]!, b = r.pts[i + 1]!;
             if (Math.min(a[0], b[0]) - lim > x || Math.max(a[0], b[0]) + lim < x || Math.min(a[1], b[1]) - lim > z || Math.max(a[1], b[1]) + lim < z) continue;

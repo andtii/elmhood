@@ -63,7 +63,7 @@ describe('the cats at the villas', () => {
 
     it('slip off from who comes close, look at them, and are back where the others have them afterwards; a tame one stays', () => {
         let shy = 0, cornered = 0;
-        for (const h of all.slice(0, 120)) {
+        for (const h of all) {
             const c = new Cat(h, 5000, false), who = { x: c.x + 1.5, z: c.z, speed: 1.4, away: false };
             let fast = 0, jump = 0, lx = c.x, lz = c.z;
             const each = () => { fast = Math.max(fast, c.v); jump = Math.max(jump, Math.hypot(c.x - lx, c.z - lz)); lx = c.x; lz = c.z; };

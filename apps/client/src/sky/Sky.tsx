@@ -19,11 +19,11 @@ import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
 import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
-import { ground, rainfall, shelter, shelterY } from './worldShading.ts';
+import { ground, rainfall, shelter, shelterY, thickFog } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
 import { EyesInDark, doorHalos, updateLamps } from './lamps.ts';
-import { farLight, figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
+import { farLight, farWater, figureLight, light, plantLight, seasonLook, WATER_SHOWS, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
 import { updateMist } from './mist.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -55,6 +55,9 @@ function shelterHere() {
     shelterY.set(r.y0, r.y1, r.hu, r.hv);
 }
 
+/** How far one goes in thick fog for it to take all but a third of the light, of the haze's end. */
+const FOG_REACH = 0.48;
+
 export const Sky = component((ctx) => {
     const three = useThree();
     const gl = three.gl as unknown as WebGLRenderer;
@@ -70,7 +73,7 @@ export const Sky = component((ctx) => {
     const pmrem = new PMREMGenerator(gl);
     let env: WebGLRenderTarget | null = null;
     const look = new BakedLook();
-    let sway = 0, seasonDay = '';
+    let sway = 0, seasonDay = '', outside = 1;
     let bakeIn = 0, frames = 0;
 
     const fog = new Fog('#c7d5df', 180, 900);
@@ -125,6 +128,7 @@ export const Sky = component((ctx) => {
         updateMist(dt, e, me.position.x, me.position.z, fog.far, heightAt);
         three.scene.environmentIntensity = l.envIntensity;
         farLight.value.lerpColors(l.horizon, l.above, 0.6).multiplyScalar(l.envIntensity);
+        farWater.value.copy(l.horizon).multiplyScalar(WATER_SHOWS);
         plantLight.value.copy(l.plants); figureLight.value.copy(l.figures);
         buildingUniforms.uNight.value = l.night;
         buildingUniforms.uLitShare.value = litShare(e.hour);
@@ -142,6 +146,9 @@ export const Sky = component((ctx) => {
         ground.set(e.snowCover, Math.max(e.wetness, e.rain * 0.9), e.ice);
         rainfall.set((e.now / 1000) % 1000, e.rain);
         shelterHere();
+        // (none of it in a room: the haze there is what one sees through its windows)
+        outside = Math.max(0, Math.min(1, outside + (shelterY.z > 0 ? -dt : dt) * 2));
+        thickFog.set(outside * smooth(e.fog, 0.2, 0.6), fog.near, fog.far, 1 / (fog.far * FOG_REACH));
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
@@ -168,7 +175,7 @@ export const Sky = component((ctx) => {
             fog.far = pool ? 24 : 5 + 9 * transmission;
             // Recolour the existing dome only after the sky light was baked.
             u.uFog.value.copy(fog.color);
-            u.uFogK.value = 1;
+            u.uFogK.value = 1; thickFog.x = 0;
             s.intensity *= transmission;
             if (!pool) {
                 s.color.r *= transmission;

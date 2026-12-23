@@ -11,7 +11,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, Texture, Vector3, LinearFilter, SRGBColorSpace, type Material } from 'three';
 import { useTimedFrame } from '../../meter/timing.ts';
-import { farLight, seasonLook } from '../../sky/materials.ts';
+import { farLight, farWater, seasonLook } from '../../sky/materials.ts';
 import { me } from '../../state.ts';
 import { heightAt } from '../terrain.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
@@ -71,6 +71,7 @@ const WOODS = `#include <color_vertex>
     }`;
 
 /** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex), and lights what is left by the sky too.
+ *  Ground: its water (the one thing bluer than it is green) has the sky low down in it too, and no snow lies on it.
  *  Solids: what of a wood sheds its leaves (mesh.ts `leafyCell`) turns yellow and stands bare as the trees near by do (nature/materials.ts), worked out per vertex. */
 function hiding(mat: Material, hide: { value: Int32Array }, woods: boolean) {
     mat.onBeforeCompile = (s) => {
@@ -86,8 +87,17 @@ function hiding(mat: Material, hide: { value: Int32Array }, woods: boolean) {
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', '#include <common>\nuniform vec3 uFarLight;')
             .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uFarLight;');
+        if (!woods) {
+            s.uniforms.uFarWater = farWater;
+            s.fragmentShader = s.fragmentShader
+                .replace('uniform vec3 uFarLight;', 'uniform vec3 uFarLight, uFarWater;')
+                .replace('#include <color_fragment>', `#include <color_fragment>
+                float water = smoothstep(0.01, 0.045, diffuseColor.b - diffuseColor.g);
+                wxSnow = 1.0 - water;`)
+                .replace('* uFarLight;', '* uFarLight + uFarWater * water;');
+        }
     };
-    mat.customProgramCacheKey = () => `block-hide-3${woods}`;
+    mat.customProgramCacheKey = () => `block-hide-4${woods}`;
 }
 
 function geometryOf(m: MidMesh): BufferGeometry {

@@ -39,6 +39,35 @@ describe('Field.fillSpecks', () => {
     });
 });
 
+describe('Field.closeSeams', () => {
+    // a street's pavement and the paving before the houses, which begins where that one ends: on a row of samples
+    const seam = () => {
+        const f = field();
+        f.stampPolygon(rect(2, 6.5, 38, 9.98), undefined, 0);
+        f.stampPolygon(rect(2, 10.02, 38, 20), undefined, 5);
+        return f;
+    };
+    it('leaves no hole where two shapes meet, and moves no edge of theirs', () => {
+        const f = seam(), was = f.d.slice();
+        const holes = () => { let k = 0; for (let z = 8; z < 19; z++) for (let x = 5; x < 35; x++) if (f.at(x, z) > -0.1) k++; return k; };
+        expect(holes()).toBeGreaterThan(0);
+        f.closeSeams();
+        expect(holes()).toBe(0);
+        const other = seam();
+        other.d.set(was);
+        for (const z of [5, 6, 7, 20, 21]) for (let x = 5; x < 35; x++) expect(f.at(x, z)).toBeCloseTo(other.at(x, z), 5);
+    });
+    it('leaves a strip of ground between two of them', () => {
+        const f = field();
+        f.stampPolygon(rect(2, 2, 10.4, 30), undefined, 5);
+        f.stampPolygon(rect(11.6, 2, 20, 30), undefined, 6);
+        const was = f.at(11, 15);
+        expect(was).toBeGreaterThan(0);
+        f.closeSeams();
+        expect(f.at(11, 15)).toBe(was);
+    });
+});
+
 describe('Field.stampPolygon', () => {
     it('is the distance to the outline, inside negative, whatever the shape', () => {
         const ring: [number, number][] = [[4.3, 6.1], [17, 3], [33.7, 8.2], [30, 8.2], [36, 31.4], [21.5, 22], [12, 34], [12, 20]];

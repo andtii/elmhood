@@ -77,10 +77,17 @@ export function billboard(b: Yard, x: number, z: number, angle: number, w = 4.6,
     return [[f.P(-w / 2 + 0.06, o, y), f.P(w / 2 - 0.06, o, y)], [f.P(w / 2 - 0.06, -o, y), f.P(-w / 2 + 0.06, -o, y)]];
 }
 
-/** A white flagpole with a tall flag hanging out along u; returns the flag's two faces (bottom corners). */
+/** A white flagpole, slimmer to its top, on its hinge, with its line, cleat and ball, and a tall flag hanging out along u; returns the flag's two faces (bottom corners). */
 export function flagpole(b: Yard, x: number, z: number, angle: number, colour: Color, h = 9, w = 1.2, tall = 3.4): [V3, V3][] {
     const f = spot(b, x, z, angle), y = h - tall - 0.2;
-    bar(b.m, f.P(0, 0, -0.2), f.P(0, 0, h), 0.06, WHITE, 6);
+    lathe(b.m, f, 0, 0, [[0.06, 0], [0.058, h * 0.3], [0.034, h], [0.03, h + 0.01], [0.052, h + 0.045], [0.052, h + 0.085], [0.005, h + 0.12]], WHITE, 8);
+    lathe(b.m, f, 0, 0, [[0.2, -0.2], [0.2, 0.03], [0.005, 0.035]], CONCRETE, 10);
+    for (const s of [-1, 1]) frameBox(b.m, f, -0.05, 0.05, s * 0.074 - 0.007, s * 0.074 + 0.007, 0, 0.55, GALV);
+    for (const up of [0.16, 0.42]) bar(b.m, f.P(0, -0.1, up), f.P(0, 0.1, up), 0.014, GALV, 6);
+    // the line, down to its cleat, on the side the flag isn't
+    bar(b.m, f.P(-0.075, 0, 1.18), f.P(-0.045, 0, h - 0.06), 0.006, WHITE, 3);
+    bar(b.m, f.P(-0.075, 0, 1.06), f.P(-0.075, 0, 1.3), 0.012, GALV, 4);
+    frameBox(b.m, f, -0.07, -0.05, -0.012, 0.012, 1.16, 1.2, GALV);
     b.m.quad(f.P(0.06, 0.005, y), f.P(w, 0.005, y - 0.15), f.P(w, 0.005, y + tall - 0.1), f.P(0.06, 0.005, y + tall), colour, f.N(0, 1, 0));
     b.m.quad(f.P(0.06, -0.005, y), f.P(w, -0.005, y - 0.15), f.P(w, -0.005, y + tall - 0.1), f.P(0.06, -0.005, y + tall), colour, f.N(0, -1, 0));
     frameBox(b.solid, f, -0.08, 0.08, -0.08, 0.08, -0.3, 3, WHITE);

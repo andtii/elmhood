@@ -8,6 +8,7 @@ import { coloursOf, houseLook, isHouse, raisedOf, type GenBuilding } from '../..
 import { midShapes, wallAfar } from './midShapes.ts';
 import { midSolids } from '../../apps/client/src/world/mid/mesh.ts';
 import { buildMid, midBuilding, midIds, readMidTiles, wallRgb, type MidTile } from './midblocks.ts';
+import { decodePalettePng } from './regionmap.ts';
 import { MID_N, decodeMid } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
@@ -40,6 +41,13 @@ test('the forest share follows the forest areas', () => {
     const cn = b.n - 1, row = cn - 1;    // the cells of the southernmost row
     assert.equal(b.forest[row * cn + 0], 255);
     assert.equal(b.forest[row * cn + 7], 0);
+});
+
+test('what lies along the edge of the last tile goes one pixel on past it, so a lake there has no line of land', () => {
+    const { w, px } = decodePalettePng(decodeMid(buildMid(0, 0, [tile(1, 1, { areas: [{ kind: 'water', ring: sq(250, -500, 500, -250) }] })])!).png);
+    const at = (x: number, z: number) => px[Math.floor((1000 + z) / 5) * w + Math.floor(x / 5)];
+    for (const [x, z] of [[375, -502], [375, -248], [248, -375], [502, -375]] as const) assert.equal(at(x, z), 12, `${x}, ${z}`);
+    for (const [x, z] of [[375, -508], [375, -242], [242, -375], [508, -375]] as const) assert.notEqual(at(x, z), 12, `${x}, ${z}`);
 });
 
 test('buildings become boxes on their oriented rectangle, roofs and colours kept', () => {

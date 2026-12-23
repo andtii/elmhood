@@ -1,6 +1,8 @@
-// The day's quota of Trafiklab calls as the server compiles it (packages/protocol/src/busQuota.ts):
+// The day's quota of calls to the feeds as the server compiles it (packages/protocol/src/callQuota.ts, busQuota.ts, planeFeeds.ts):
 // the same arithmetic as the client's tests, in Velt's numbers.
-import { busOp, mayCall, mergeQuota, newQuota, spendCall, QUOTA_DAY, QUOTA_SKANE } from "../../packages/protocol/src/busQuota";
+import { busOp, mayCall, QUOTA_DAY, QUOTA_SKANE } from "../../packages/protocol/src/busQuota";
+import { CallQuota, callsTo, mergeQuota, newQuota, spendCall } from "../../packages/protocol/src/callQuota";
+import { planeWait, refusedFor } from "../../packages/protocol/src/planeFeeds";
 import { swedishDay } from "../../packages/protocol/src/civil";
 
 export function test_swedish_day_and_clock_changes() {
@@ -32,10 +34,19 @@ export function test_cap_split_and_merge() {
   // the next Swedish day starts anew
   assert(mayCall(q, "krono", Date.parse("2026-12-14T23:00:00Z")));
   const r = newQuota(t);
-  mergeQuota(r, { day: "20261214", krono: 700, skane: 30 }, t);
-  assertEq(r.krono as i64, 700);
-  mergeQuota(r, { day: "20261213", krono: 900, skane: 0 }, t);
-  assertEq(r.krono as i64, 700);
+  mergeQuota(r, { day: "20261214", calls: [{ feed: "krono", n: 700 }, { feed: "adsb.lol", n: 30 }] }, t);
+  assertEq(callsTo(r, "krono", t) as i64, 700);
+  assertEq(callsTo(r, "adsb.lol", t) as i64, 30);
+  mergeQuota(r, { day: "20261213", calls: [{ feed: "krono", n: 900 }] }, t);
+  assertEq(callsTo(r, "krono", t) as i64, 700);
+  // as the Worker keeps it and hands it back
+  assertEq(JSON.stringify(r), `{"day":"20261214","calls":[{"feed":"krono","n":700},{"feed":"adsb.lol","n":30}]}`);
+  const back = JSON.parse<CallQuota>(JSON.stringify(r));
+  assertEq(callsTo(back, "adsb.lol", t) as i64, 30);
+  // the planes' pace: 450 left at 09:00 lasts till midnight, and a refusal's own words
+  assertEq(planeWait(450, 12, 5, t), 120000.0);
+  assertEq(refusedFor("48960", "1", 5), 48960000.0);
+  assertEq(refusedFor("", "x", 5), 5.0);
   assertEq(busOp("ul"), "krono");
   assertEq(busOp(""), "krono");
   assertEq(busOp("skane"), "skane");

@@ -6,6 +6,7 @@ import { ROW, uvOf } from '../cars/atlas.ts';
 import { LEAF_WINDOW, LEN, SECTION } from '../cars/krosatag.ts';
 import { ATLAS, LAMP, SEAMS, SIGN, SLANTS, WOOD } from './textures.ts';
 import { across, boxAt, cushion, gangway, room, seatFrame, shell, spans, type Shell } from './draw.ts';
+import { shadeInside } from './shade.ts';
 import { krosatagInside as plan } from './krosatag.ts';
 
 const cloth = room('#c23a2b', SEAMS), red = room('#a92f26'), leather = room('#4b4c50'), tray = room('#a39a92'), steel = room('#b9babb'), dark = room('#2b2a2d'), yellow = room('#f2c518');
@@ -134,5 +135,5 @@ export function krosatagRoom() {
     }
     // small lamps in the ceiling
     for (let q = plan.x0 + 0.8; q < plan.x1 - 0.3; q += 1.64) for (const z of [-0.5, 0.5]) b.quad([q - 0.05, 3.495, z - 0.05], [q + 0.05, 3.495, z - 0.05], [q + 0.05, 3.495, z + 0.05], [q - 0.05, 3.495, z + 0.05], lamp, [0, -1, 0]);
-    return b.geometry();
+    return shadeInside(b.geometry(), plan);
 }

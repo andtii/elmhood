@@ -88,6 +88,8 @@
 //   __elmhood.pets()         the animals that follow players (pets/): how many are drawn, and each: whose (-1: ours), kind, place, speed, sitting (0..1), glad (s, -1: not)
 //   __elmhood.tramp()        trampolines (trampoline/): the prompt, the lines on the screen, the anim, the nearest five
 //   __elmhood.swim()         swimming (swim/): the line on the screen, the anim, the water's level, depth and warmth here
+//   __elmhood.children()     who is at the playground near the player (playing/Children.tsx): where, and what they do
+//   __elmhood.gardeners()    who works in the gardens near the player (townsfolk/Gardeners.tsx): where, with what
 //   __elmhood.cats()         the villas' cats near the player (wildlife/Cats.tsx): where each is and what it does
 //   __elmhood.moose()        the moose park (wildlife/tame.ts): the prompt, the nearest tame one and how far off, who comes, eating or not
 //   __elmhood.sled()         sledding (sledding/): snow on the hills, the pulka (speed, way), the anim
@@ -194,6 +196,8 @@ import { RINKS, skating } from './skating/state.ts';
 import { sledding } from './sledding/state.ts';
 import { pets } from './pets/state.ts';
 import { trampUi } from './trampoline/state.ts';
+import { playingHere } from './playing/tileGrounds.ts';
+import { gardenersHere } from './townsfolk/tileYards.ts';
 import { catsHere } from './wildlife/tileCats.ts';
 import { offer, tameUi } from './wildlife/tame.ts';
 import { allMats } from './trampoline/mats.ts';
@@ -347,6 +351,8 @@ export function installProbe() {
         pets: () => ({ drawn: pets.drawn, near: [...(pets.all ?? [])].map(([id, { kind, f, d }]) => ({ id, kind, x: f.x, y: f.y, z: f.z, yaw: f.yaw, v: f.v, sit: f.sit, glad: f.glad, here: f.here, d })) }),
         tramp: () => ({ ...trampUi, anim: me.anim, near: [...allMats()].map((m) => ({ ...m, d: Math.hypot(m.x - me.position.x, m.z - me.position.z) })).sort((a, b) => a.d - b.d).slice(0, 5) }),
         swim: () => ({ ...swimUi, anim: me.anim, y: me.position.y, level: lake.level(me.position.x, me.position.z, me.position.y), ground: lake.ground(me.position.x, me.position.z, me.position.y), temp: lakeTemp() }),
+        children: () => [...playingHere].map(([key, at]) => ({ key, ...at })),
+        gardeners: () => [...gardenersHere.values()].map(({ o, ...at }) => ({ key: o.key, work: o.work, ...at })),
         cats: () => [...catsHere].map(([h, { cat: c, where }]) => ({ id: h.id, where, x: c.x, z: c.z, yaw: c.yaw, v: c.v, sit: c.sit, paw: c.paw, spots: h.spots })),
         moose: () => ({ prompt: tameUi.prompt, ...offer, anim: me.anim }),
         golf: () => {

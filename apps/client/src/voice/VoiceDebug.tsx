@@ -47,7 +47,7 @@ async function report(): Promise<string> {
         lines.push(...formatCall({
             id: p.id, initiator: p.initiator, conn: p.pc.connectionState, ice: p.pc.iceConnectionState,
             signaling: p.pc.signalingState, ageS: (now - p.startedAt) / 1000, audio: !!p.audio,
-            trackMuted: p.remoteTrack ? p.remoteTrack.muted : null, rms: p.level,
+            trackMuted: p.remoteTrack ? p.remoteTrack.muted : null, rms: p.ear?.level ?? 0,
             gain: p.audio ? p.audio.gain.gain.value : NaN, speaking: speaking.has(p.id), stats,
         }));
     }

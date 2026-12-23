@@ -13,17 +13,18 @@ import { environment } from '../sky/environment.ts';
 import { bed } from './bed.ts';
 import { shafts } from './shafts.ts';
 import { immersion } from './dive.ts';
+import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
 import { waterAt } from '../world/light/state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { roomShown } from '../hall/shown.ts';
 import { timed } from '../meter/timing.ts';
-import { lake, poolAt } from './state.ts';
+import { entry, lake, poolAt } from './state.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { WATER_ORDER, WATER_RGB } from '../world/water/material.ts';
 import { DECK_UP, onJetty, over, type Jetty } from './jetty.ts';
 import { BATHS } from './places.ts';
-import { inWater, isSwim } from './rules.ts';
+import { entrySpeed, inWater, isSwim } from './rules.ts';
 import { splashSound, strokeSound } from './sound.ts';
 
 const NEAR = 220, DROP = 300;           // m: a jetty is made and let go
@@ -81,33 +82,45 @@ export const Swim = component((ctx) => {
     let stones: ReturnType<typeof bed> | null = null;
     let rays: ReturnType<typeof shafts> | null = null;
     let bubbleCount = 0;
-    const ringList: { x: number; y: number; z: number; t: number; r: number }[] = [], dropList: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number }[] = [];
+    const ringList = Array.from({ length: RINGS }, () => ({ x: 0, y: 0, z: 0, t: 0, r: 0, depth: 0 }));
+    const dropList = Array.from({ length: DROPS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, r: 0 }));
+    let ringCount = 0, dropCount = 0;
     const m4 = new Matrix4(), FOAM = new Color('#dcebf0'), WATER = new Color(WATER_RGB), tone = new Color();
     rings.setColorAt(0, FOAM);
 
-    const ring = (x: number, y: number, z: number, r: number) => { if (ringList.length >= RINGS) ringList.shift(); ringList.push({ x, y: y + 0.02, z, t: 0, r }); };
-    const splash = (x: number, y: number, z: number, hard: number, near: number) => {
-        splashSound(hard, near);
-        const k = Math.min(1, hard / 7);
-        ring(x, y, z, 0.8 + 1.1 * k);
-        for (let i = Math.round(4 + 26 * k); i > 0; i--) {
-            if (dropList.length >= DROPS) dropList.shift();
-            const a = Math.random() * Math.PI * 2, out = (0.4 + Math.random() * 1.6) * (0.5 + k);
-            dropList.push({ x: x + Math.cos(a) * 0.25, y, z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * out, vy: (1.5 + Math.random() * 3) * (0.4 + k), vz: Math.sin(a) * out, t: 0, r: 0.02 + Math.random() * 0.035 });
+    const ring = (x: number, y: number, z: number, r: number) => {
+        if (ringCount === RINGS) return;
+        const p = ringList[ringCount++]!;
+        p.x = x; p.y = y; p.z = z; p.t = 0; p.r = r;
+        p.depth = y - (lake.ground(x, z, y) ?? y);
+    };
+    const spray = (x: number, y: number, z: number, hard: number, near: number, leaving: boolean) => {
+        const k = Math.min(1, hard / 11);
+        if (!leaving) { splashSound(hard, near); ring(x, y, z, 0.8 + 1.1 * k); }
+        for (let i = leaving ? 14 : Math.round(4 + 30 * k); i > 0 && dropCount < DROPS; i--) {
+            const p = dropList[dropCount++]!;
+            const a = Math.random() * Math.PI * 2, out = leaving ? 0.22 : (0.4 + Math.random() * 1.6) * (0.5 + k);
+            p.x = x + Math.cos(a) * 0.25; p.z = z + Math.sin(a) * 0.25;
+            p.y = leaving ? y + 0.25 + 1.1 * Math.random() : y;
+            p.vx = Math.cos(a) * out; p.vz = Math.sin(a) * out;
+            p.vy = leaving ? 0 : (1.5 + Math.random() * 3) * (0.4 + k);
+            p.t = 0; p.r = (0.02 + Math.random() * 0.035) * (leaving ? 0.6 : 1);
         }
     };
 
     /** Each one in the water: whether they were, and how long to their next ring. */
-    const seen = new Map<number, { in: boolean; next: number; y: number }>();
+    const seen = new Map<number, { in: boolean; next: number; y: number; x: number; z: number }>();
     const swimmer = (id: number, anim: string, x: number, y: number, z: number, d: number, dt: number) => {
         const was = seen.get(id), wet = inWater(anim);
         if (!was && !isSwim(anim)) return;
-        const s = was ?? { in: false, next: 0, y };
+        const s = was ?? { in: false, next: 0, y, x, z };
         if (!was) seen.set(id, s);
         const l = wet || s.in ? lake.level(x, z, y) : null, near = Math.max(0, 1 - d / 40), fall = dt > 0 ? (s.y - y) / dt : 0;
-        s.y = y;
+        const moved = Math.hypot(s.x - x, s.z - z);
+        if (s.in && !wet && moved < 1 && Math.abs(y - s.y) < 1) spray(x, y, z, 0, near, true);
+        s.y = y; s.x = x; s.z = z;
         if (l != null) {
-            if (wet && !s.in) splash(x, l, z, Math.max(0.6, Math.min(9, fall)), near);
+            if (wet && !s.in) spray(x, l, z, id === -1 ? entry.speed : Math.max(0.6, entrySpeed(-fall, dt > 0 ? moved / dt : 0)), near, false);
             if (anim === 'swim-under') {
                 const time = environment.now / 1000;
                 for (let i = 0; i < 10 && bubbleCount < bubbles.instanceMatrix.count; i++) {
@@ -211,27 +224,29 @@ export const Swim = component((ctx) => {
         bubbles.visible = bubbleCount > 0;
         bubbles.count = bubbleCount;
         if (bubbleCount) bubbles.instanceMatrix.needsUpdate = true;
-        if (!ringList.length && !dropList.length) { if (rings.visible || drops.visible) rings.visible = drops.visible = false; return; }
+        if (!ringCount && !dropCount) { if (rings.visible || drops.visible) rings.visible = drops.visible = false; return; }
         // in a hall the rings are as light as its room, whatever the sky does
-        const hall = !!poolAt(ringList[0]?.x ?? 0, ringList[0]?.y ?? 0, ringList[0]?.z ?? 0);
+        const first = ringList[0]!;
+        const hall = ringCount > 0 && !!poolAt(first.x, first.y, first.z);
         foam.emissive.set(hall ? '#e8f6f8' : '#000000');
+        const seconds = serverNow() / 1000;
         let n = 0;
-        for (let i = ringList.length - 1; i >= 0; i--) {
+        for (let i = ringCount - 1; i >= 0; i--) {
             const r = ringList[i]!;
             r.t += dt;
-            if (r.t > RING_S) { ringList.splice(i, 1); continue; }
+            if (r.t > RING_S) { ringList[i] = ringList[--ringCount]!; ringList[ringCount] = r; continue; }
             // out it goes, and into the water's own colour as it dies
             const u = r.t / RING_S, k = r.r * (0.25 + 0.95 * Math.sqrt(u));
             rings.setColorAt(n, tone.copy(FOAM).lerp(WATER, u));
-            rings.setMatrixAt(n++, m4.makeScale(k, 1, k).setPosition(r.x, r.y, r.z));
+            rings.setMatrixAt(n++, m4.makeScale(k, 1, k).setPosition(r.x, r.y + 0.02 + lake.wave!(r.x, r.z, seconds, r.depth, r.y), r.z));
         }
         rings.count = n; rings.visible = n > 0; rings.instanceMatrix.needsUpdate = true;
         if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
         n = 0;
-        for (let i = dropList.length - 1; i >= 0; i--) {
+        for (let i = dropCount - 1; i >= 0; i--) {
             const p = dropList[i]!;
             p.t += dt; p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-            if (p.t > DROP_S) { dropList.splice(i, 1); continue; }
+            if (p.t > DROP_S) { dropList[i] = dropList[--dropCount]!; dropList[dropCount] = p; continue; }
             drops.setMatrixAt(n++, m4.makeScale(p.r, p.r, p.r).setPosition(p.x, p.y, p.z));
         }
         drops.count = n; drops.visible = n > 0; drops.instanceMatrix.needsUpdate = true;

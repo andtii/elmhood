@@ -16,6 +16,7 @@ const ICONS = {
     shut: 'M6 6l12 12M18 6L6 18',
     search: 'M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5',
     plus: 'M12 5v14M5 12h14',
+    phone: 'M7 3h10v18H7zM11 18h2',
 } as const;
 export type IconName = keyof typeof ICONS;
 

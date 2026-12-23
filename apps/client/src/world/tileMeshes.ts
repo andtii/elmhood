@@ -6,17 +6,20 @@ import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
 import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
-import { buildTrees, litter, meadow, undergrowth } from './nature/trees.ts';
-import { undergrowthOf } from './nature/undergrowthPlan.ts';
+import { buildTrees, drifts, litter, meadow, undergrowth } from './nature/trees.ts';
+import { logColliders, undergrowthOf, type Growth } from './nature/undergrowthPlan.ts';
 import { clearingsOf } from './tileIndex.ts';
 import { isWood, meadowOf } from './light/tileColour.ts';
 import { placeTrees, trunkColliders } from './nature/placement.ts';
+import { sampleGrid } from './terrain.ts';
 import { trunkTrimesh } from '../physics/trunks.ts';
 import { buildBarriers } from './nature/barriers.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import type { Cut } from './ground/surf.ts';
 import type { Gap } from './nature/gaps.ts';
 import { tileBins } from '../places/routine.ts';
+import { tileGrounds } from '../playing/tileGrounds.ts';
+import { tileYards } from '../townsfolk/tileYards.ts';
 import { tileCats } from '../wildlife/tileCats.ts';
 import { openings } from './gardens/ways.ts';
 import { garageCars } from '../parking/parked.ts';
@@ -72,13 +75,15 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     root.name = `tile ${t.id}`;
     const colliders = work.colliders, walls = colliders.length;   // (the parts' are thin: they come after)
     const disposables: { dispose(): void }[] = [];
-    const { gardens, mass, bins, loose, cats, garageCars: cars } = work;
+    const { gardens, mass, bins, loose, cats, toil, play, garageCars: cars } = work;
     garageCars.set(t.id, cars);
     disposables.push({ dispose: () => { if (garageCars.get(t.id) === cars) garageCars.delete(t.id); } });
     tileBins.set(t.id, bins);
     tileLoose.set(t.id, loose);
     tileCats.set(t.id, cats);
-    disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); if (tileLoose.get(t.id) === loose) tileLoose.delete(t.id); if (tileCats.get(t.id) === cats) tileCats.delete(t.id); } });   // (not those of a newer drawing)
+    tileYards.set(t.id, toil);
+    tileGrounds.set(t.id, play);
+    disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); if (tileLoose.get(t.id) === loose) tileLoose.delete(t.id); if (tileCats.get(t.id) === cats) tileCats.delete(t.id); if (tileYards.get(t.id) === toil) tileYards.delete(t.id); if (tileGrounds.get(t.id) === play) tileGrounds.delete(t.id); } });   // (not those of a newer drawing)
     work.mass = null;
     // (what is dug out of its ground is in its height from now on: heightAt)
     if (work.sunk) t.terrain[0]!.sunk = work.sunk; else delete t.terrain[0]!.sunk;
@@ -120,6 +125,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         };
     };
     const trees = placeTrees(withGardens(t, gardens));
+    /** what grows and lies between a wood's trees */
+    let under: Growth[] = [];
     const open = [...gaps, ...openings(gardens, t.barriers ?? [])];
     const steps: Step[] = [
         () => {
@@ -141,7 +148,9 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
         part(() => litter(t, trees)),
-        part(() => undergrowth(t, undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds), (x, z) => isWood(t, x, z))),
+        part(() => drifts(t, trees)),
+        () => { under = undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds); },
+        part(() => undergrowth(t, under, (x, z) => isWood(t, x, z))),
         part(() => meadow(t, meadowOf(t, clearingsOf(t.tx, t.ty)))),
         // its lakes' water (water/townMesh.ts)
         part(() => buildTownWater(t.id)),
@@ -151,6 +160,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => drawGardens(t, work.garden)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
+        () => { const logs = logColliders(under.filter((g) => g.kind === 'log' && isWood(t, g.x, g.z)), (x, z) => sampleGrid(t.terrain[0], x, z)); if (logs.length) colliders.push(trunkTrimesh(logs)); },
     ];
     return { objs: { root, colliders, ground: work.groundPieces, walls, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
 }
