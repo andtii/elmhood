@@ -1,6 +1,8 @@
 // Shuffleboard's own lobby (games/GameLobby.tsx draws the screen): the long table with its pucks
 // at the far end, the rules in a few lines, the words of its buttons. Our own drawing (SVG).
 import { boardMax, SHUF_TO, type Board, type CharacterLook } from '@elmhood/protocol';
+import { named, padLine, SHUFFLE } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -40,7 +42,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{boardMax('shuffleboard')}</b><small>spelare, två lag</small></span>
             </div>
             <p class="gl-muted">Flytta pucken och sikta längs bordet. Dra ner mätaren eller håll mellanslag. Släpp vid guldet för att nå poängzonerna längst bort. När alla åtta ligger still får bara den med pucken längst fram poäng: för varje egen puck längre fram än motståndarens bästa, 1, 2 eller 3 efter zonen den ligger helt inom, 4 om den hänger över kanten. Puckar före foullinjen tas bort. Knuffa ner de andras!</p>
-            <p class="gl-muted">Träna eller välj en motståndare vid bordet. Välj nivå med 0–4 eller Y på handkontrollen. Med handkontroll flyttar du med styrkorset, siktar med vänster spak och släpper höger avtryckare för att skjuta.</p>
+            <p class="gl-muted">Träna eller välj en motståndare vid bordet. {hands() === 'pad' ? `${named(SHUFFLE.level)} väljer nivå · ${padLine(SHUFFLE)}.` : 'Välj nivå med 0–4 eller Y på handkontrollen. Med handkontroll flyttar du med styrkorset, siktar med vänster spak och släpper höger avtryckare för att skjuta.'}</p>
         </>
     );
 }

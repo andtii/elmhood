@@ -27,7 +27,7 @@ import './berget.css';
 /** The mountain on the page now: the bar over it has the way out and the sound (games/GameBar.tsx). */
 const here = signal({ on: false });
 let out = () => {};
-gameScreen({ on: () => here.on, full: true, leave: () => out() });
+gameScreen({ on: () => here.on, full: true, ownStart: true, leave: () => out() });
 
 const PICK = 'elmhood:fjallet-val', BEST = 'elmhood:fjallet-basta', JUMPS = 'elmhood:fjallet-hopp', TIMES = 'elmhood:fjallet-lopp', FEATS = 'elmhood:fjallet-trick', SHADE = 'elmhood:fjallet-skuggning:', LOUD = 'elmhood:fjallet-ljud';
 const WISH: Record<Wish, string> = { flip: 'volt klarad', spin: 'helt varv klarat', grab: 'grepp klarat' }, MEDAL = ['I mål', 'Brons', 'Silver', 'Guld'];

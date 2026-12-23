@@ -7,7 +7,8 @@
 // discgolf.css). Also the score card ("Protokoll") that the Lekar panel shows. Swedish labels.
 import { component, effect } from 'sigx';
 import { DISC_KINDS, MISSED, type DiscKind, type GolfCard, type ThrowStyle } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
+import { GOLF, named, padLine } from '../input/games.ts';
+import { fingers, hands, told } from '../input/playing.ts';
 import { mapToggle } from '../map/store.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
@@ -178,19 +179,19 @@ const Aim = component(() => {
                         <span><b>{s.name}</b><small>{numbersOf(s)}</small></span>
                     </button>
                     {pull && <div class="dg-angle" style={{ transform: `translateX(calc(-50% + ${Math.max(-110, Math.min(110, tip)).toFixed(0)}px))` }}><b>{angle}</b><small>{pct} %{golf.power > 1 ? ' · för hårt' : ''}</small></div>}
-                    {!pull && (TOUCH
+                    {!pull && (hands() === 'pad' ? <div class="dg-hint">{padLine(putt ? { ...GOLF, hand: ['', 'RB'] } : GOLF)}</div> : fingers()
                         ? <div class="dg-hint">Dra discen bakåt<svg width="200" height="26" viewBox="0 0 200 26" aria-hidden="true"><path d="M90 5l10 8 10-8M90 14l10 8 10-8" fill="none" stroke="#F6EFE4" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
                         : <div class="dg-hint">Dra i bilden för att sikta · Dra discen bakåt och släpp</div>)}
                 </div>
-                {!pull && (!putt || !TOUCH) && (
-                    <button class="dg-tile dg-bag" onClick={() => { round.bag = true; golfSounds.bag(); }}><BagIcon />Väskan{!TOUCH && <small>1–6</small>}</button>
+                {!pull && (!putt || !fingers()) && (
+                    <button class="dg-tile dg-bag" onClick={() => { round.bag = true; golfSounds.bag(); }}><BagIcon />Väskan{!fingers() && <small>{told({ keys: '1–6', touch: '', pad: '✛ ↑↓' })}</small>}</button>
                 )}
                 {!pull && !putt && (
                     <button class="dg-tile dg-hand" aria-label={`${styleName(golf.hand)}: byt till ${golf.hand === 'bh' ? 'forehand' : 'bakhand'}`} onClick={() => { golf.hand = golf.hand === 'bh' ? 'fh' : 'bh'; }}>
-                        <HandIcon flip={golf.hand === 'fh'} colour={s.colour} />{styleName(golf.hand)}{!TOUCH && <small>F</small>}
+                        <HandIcon flip={golf.hand === 'fh'} colour={s.colour} />{styleName(golf.hand)}{!fingers() && <small>{told({ keys: 'F', touch: '', pad: named(GOLF.hand) })}</small>}
                     </button>
                 )}
-                {!TOUCH && <DiscCard cls="dg-corner" />}
+                {!fingers() && <DiscCard cls="dg-corner" />}
             </>
         );
     };

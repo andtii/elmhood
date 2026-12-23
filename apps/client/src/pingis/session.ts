@@ -16,6 +16,7 @@ import {
     DUBBEL, P_RALLY, P_SERVE, PINGIS_GAMES, PingisPlay, RUND, SERVE, SKAR, SKRUV, SPRINT_B, S_OUT, S_QUEUE, S_RUN,
     W_LATE, W_LONG, W_MISS, W_NET, W_SERVE, W_TWICE,
 } from '@elmhood/sports';
+import { holds, PINGIS } from '../input/games.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { nameFor } from '../games/flow.ts';
@@ -161,8 +162,7 @@ export function readPad(now = performance.now()): Pad {
         const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
         if (Math.abs(ax) > 0.15) { mx = ax; hand.x = ax; }
         if (Math.abs(ay) > 0.3) my = ay;
-        const bt = (i: number) => !!gp.buttons[i]?.pressed;
-        skruv ||= bt(0) || bt(7); skar ||= bt(2) || bt(6); serve ||= bt(1) || bt(3); sprint ||= bt(4) || bt(5);
+        skruv ||= holds(gp, PINGIS.skruv); skar ||= holds(gp, PINGIS.skar); serve ||= holds(gp, PINGIS.serve); sprint ||= holds(gp, PINGIS.sprint);
     }
     skruv ||= pingisTouch.skruv; skar ||= pingisTouch.skar; serve ||= pingisTouch.serve; sprint ||= pingisTouch.sprint;
     return {

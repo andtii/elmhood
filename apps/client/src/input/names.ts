@@ -1,8 +1,8 @@
 // What the hand controller's buttons are called on screen, and which of them does what a key does in the town.
 import { TOWN, type Button } from './buttons.ts';
 
-export type Shown = Button | 'LStick' | 'RStick';
-const NAMES: Partial<Record<Shown, string>> = { Up: '✛ ↑', Down: '✛ ↓', Left: '✛ ←', Right: '✛ →', LStick: 'Vänster spak', RStick: 'Höger spak', Back: 'View', Start: 'Menu' };
+export type Shown = Button | 'LStick' | 'RStick' | 'DPad';
+const NAMES: Partial<Record<Shown, string>> = { Up: '✛ ↑', Down: '✛ ↓', Left: '✛ ←', Right: '✛ →', LStick: 'Vänster spak', RStick: 'Höger spak', DPad: 'Styrkorset', Back: 'View', Start: 'Menu' };
 /** A PlayStation controller's buttons lie in the same places under other names. */
 const SONY: Partial<Record<Shown, string>> = { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', Back: 'Share', Start: 'Options' };
 export const buttonName = (b: Shown, sony = false) => (sony && SONY[b]) || NAMES[b] || b;

@@ -2,6 +2,8 @@
 // football's): a white rink with its red and blue lines, two red goals, a puck on its way in; the
 // rules in short; the words of its buttons. Our own drawing (SVG).
 import { boardMax, type Board, type CharacterLook } from '@elmhood/protocol';
+import { COURT, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -46,7 +48,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
             <p class="gl-muted">Fyra utespelare och en målvakt i varje lag, på skridskor: man kommer upp i fart och glider vidare när man släpper, och spelet går runt målen och mot sargen. Upp till åtta kan spela: välj lag i lobbyn, och datorn spelar resten. Det går att hoppa in i en match som pågår. Lika efter fem minuter: sudden death i två.</p>
-            <p class="gl-muted">{TOUCH
+            <p class="gl-muted">{hands() === 'pad' ? `${padLine(COURT)}. Släpp spaken för att glida, spurta och passa för att spela via sargen.` : TOUCH
                 ? 'Åk med spaken och släpp för att glida. Håll Jaga och släpp för att skjuta. Håll Spurt och passa via sargen.'
                 : 'Åk med WASD eller spaken. Släpp för att glida. Håll mellanslag, A eller vänster musknapp för att jaga. Släpp för skott. Passa med E, X eller höger musknapp. Håll även Shift eller axelknappen för sargpass.'}</p>
             <p class="gl-muted">Blå ring visar mottagaren. Håll skott när passningen kommer nära mål för direktskott. Ladda med pucken för slagskott.</p>

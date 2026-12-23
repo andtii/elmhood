@@ -6,6 +6,7 @@ import {
     BK_AFTER_STEPS, BK_AIM_ZONE, BK_AIM_MOST, BK_BOT, BK_HAND_AHEAD, BK_HAND_Y, BK_PAUSE_MS, BK_SPOT_COUNT, BK_STEP_MS, bkArc, bkEffective, bkIdealPower, bkPerfect, bkSpot,
     bkStart, bkStep, bkToward, type Board, type BoardTable, type BkCard, type BkRun,
 } from '@elmhood/protocol';
+import { BASKET, hits, holds } from '../input/games.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -82,6 +83,7 @@ export const Basket = component((ctx) => {
     root.name = 'basket';
     const built = new Map<string, Built>();
     const room = useTableRoom(() => import('./room.ts'), message => bkNote(message, 4), 'Hallen kunde inte laddas');
+    const hit = hits();
     const endNav = padNav('.bk-result', '.pl-again');
     let guideSpot = -1, guideAim = 0, guidePower = 0, guidePull = false;
     let meterAt = 0, spaceHeld = false, padHeld = false, inBand = false, entered = -1;
@@ -150,15 +152,15 @@ export const Basket = component((ctx) => {
         else if (pad && bk.aiming) {
             const x = pad.axes[0] ?? 0;
             if (Math.abs(x) > .16) bkAct.aimBy(x * Math.abs(x) * dt * .34);
-            if (endNav.pressed(pad, 4)) bkAct.pick(bk.spot - 1);
-            if (endNav.pressed(pad, 5)) bkAct.pick(bk.spot + 1);
-            if (endNav.pressed(pad, 1)) bkAct.leave();
+            if (hit(pad, BASKET.back)) bkAct.pick(bk.spot - 1);
+            if (hit(pad, BASKET.on)) bkAct.pick(bk.spot + 1);
+            if (hit(pad, BASKET.away)) bkAct.leave();
             if (mine && !mine.begun && !mine.shot) {
                 const solo = mine.players.filter(p => p.id !== BK_BOT).length === 1;
-                if (endNav.pressed(pad, 3)) sendSetup(solo ? 'level' : 'side', 0, solo ? (mine.level + 1) % 5 : 0);
-                if (endNav.pressed(pad, 2) && mine.players[0]?.id === play.myId) sendSetup('mode', (mine.mode + 1) % (mine.players.length > 1 ? 4 : 2));
+                if (hit(pad, BASKET.level)) sendSetup(solo ? 'level' : 'side', 0, solo ? (mine.level + 1) % 5 : 0);
+                if (hit(pad, BASKET.mode) && mine.players[0]?.id === play.myId) sendSetup('mode', (mine.mode + 1) % (mine.players.length > 1 ? 4 : 2));
             }
-            const held = !!pad.buttons[0]?.pressed;
+            const held = holds(pad, BASKET.shoot);
             if (held && !padHeld) begin();
             if (!held && padHeld) release();
             padHeld = held;

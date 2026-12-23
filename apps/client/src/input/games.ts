@@ -1,0 +1,74 @@
+// A hand controller's buttons in the games: the one table. What a game reads and what its hints say come from the same
+// line, so they can't part. Every action on LB, RB, LT or RT has a second button: an iPad doesn't always report those
+// in full screen. (In town: buttons.ts. This file comes with the games, not with the page's first download.)
+import { BUTTON } from './buttons.ts';
+import type { Shown } from './names.ts';
+import { btn } from './playing.ts';
+import { presses } from './pad.ts';
+
+/** What it does, as the hint says it ('' says nothing), and the buttons that do it: the first is the one named. */
+export type Does = readonly [says: string, ...buttons: Shown[]];
+
+export const POOL = {
+    aim: ['siktar', 'LStick'], spin: ['ger effekt', 'RStick'], shoot: ['stöter: håll och släpp', 'RT', 'A'],
+    top: ['visar ovanifrån', 'Y'], white: ['flyttar fri vit', 'DPad'], away: ['går åt sidan', 'B'],
+} as const satisfies Record<string, Does>;
+export const SHUFFLE = {
+    move: ['flyttar', 'DPad'], aim: ['siktar', 'LStick'], shoot: ['skjuter: håll och släpp', 'RT', 'A'], level: ['', 'Y'], away: ['går åt sidan', 'B'],
+} as const satisfies Record<string, Does>;
+export const BOWLING = {
+    aim: ['siktar', 'LStick'], move: ['flyttar', 'RStick'], roll: ['rullar: håll och släpp', 'RT', 'A'],
+    left: ['skruvar', 'LB', 'Left'], right: ['', 'RB', 'Right'], ball: ['byter klot', 'X'], bumpers: ['fäller räcken', 'Y'], away: ['går åt sidan', 'B'],
+} as const satisfies Record<string, Does>;
+export const BASKET = {
+    aim: ['siktar', 'LStick'], shoot: ['kastar: håll, släpp på grönt', 'A'], back: ['byter plats', 'LB', 'Left'], on: ['', 'RB', 'Right'],
+    level: ['', 'Y'], mode: ['', 'X'], away: ['går åt sidan', 'B'],
+} as const satisfies Record<string, Does>;
+export const BOULE = {
+    aim: ['siktar', 'LStick'], throw: ['kastar', 'A'], loft: ['byter höjd', 'X'], left: ['skruvar', 'LB', 'Left'], right: ['', 'RB', 'Right'],
+    shoot: ['siktar för skott', 'RT', 'Up'], measure: ['mäter', 'Y'], away: ['går åt sidan', 'B'],
+} as const satisfies Record<string, Does>;
+export const GOLF = {
+    look: ['siktar', 'RStick'], throw: ['kastar: håll och släpp', 'RT', 'A'], lean: ['vinklar under kastet', 'LStick'],
+    left: ['', 'Left'], right: ['', 'Right'], up: ['byter disc', 'Up'], down: ['', 'Down'], hand: ['byter hand', 'RB', 'X'],
+} as const satisfies Record<string, Does>;
+export const COURT = {
+    run: ['spring', 'LStick'], a: ['skjut', 'A', 'RT'], b: ['passa', 'X', 'B'], sprint: ['spurta', 'LB', 'RB', 'LT'],
+} as const satisfies Record<string, Does>;
+export const PINGIS = {
+    move: ['följ ringen', 'LStick'], skruv: ['skruv', 'A', 'RT'], skar: ['skär', 'X', 'LT'], serve: ['serva', 'B', 'Y'], sprint: ['spring', 'LB', 'RB'],
+} as const satisfies Record<string, Does>;
+export const BADMINTON = {
+    run: ['till guldringen', 'LStick'], a: ['smash', 'A', 'RT'], b: ['kort', 'X', 'B', 'LT'],
+} as const satisfies Record<string, Does>;
+
+const at = (b: Shown): number | undefined => (BUTTON as Partial<Record<Shown, number>>)[b];
+const buttons = (d: Does) => (d.slice(1) as Shown[]).map(at).filter((i) => i !== undefined);
+
+/** Whether one of its buttons is down. */
+export const holds = (pad: Gamepad, d: Does) => buttons(d).some((i) => !!pad.buttons[i]?.pressed);
+/** Whether one of its buttons went down since it was last asked about. */
+export function hits() {
+    const pressed = presses();
+    return (pad: Gamepad, d: Does) => buttons(d).map((i) => pressed(pad, i)).some(Boolean);
+}
+/** The one of them named, for a hint in a line of its own. */
+export const named = (d: Does) => btn(d[1]!);
+/** The game's hint: every button and what it does. */
+export const padLine = (table: Readonly<Record<string, Does>>) => Object.values(table).filter((d) => d[0]).map((d) => `${named(d)} ${d[0]}`).join(' · ');
+
+/** A plain button as a meter's: 'down' as one takes hold, 'up' as one lets go, 'lost' when the controller is gone
+ *  meanwhile. What is held as the turn begins (`rest` until then) must be let go first: it chose something else. */
+export function holdOf(b: keyof typeof BUTTON) {
+    let was = false, armed = false;
+    return {
+        rest() { was = armed = false; },
+        look(pad: Gamepad | null): '' | 'down' | 'up' | 'lost' {
+            const now = !!pad?.buttons[BUTTON[b]]?.pressed;
+            if (!armed) { armed = !!pad && !now; return ''; }
+            if (now === was) return '';
+            was = now;
+            return now ? 'down' : pad ? 'up' : 'lost';
+        },
+    };
+}

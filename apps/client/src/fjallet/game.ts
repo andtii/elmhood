@@ -19,7 +19,7 @@ import { gamepad } from '../input/pad.ts';
 /** The hill on the page now: the bar over it has the way out and the sound (games/GameBar.tsx). */
 const here = signal({ on: false });
 let out = () => {};
-gameScreen({ on: () => here.on, full: true, leave: () => out() });
+gameScreen({ on: () => here.on, full: true, ownStart: true, leave: () => out() });
 
 type Mode = 'menu' | 'count' | 'ride' | 'pause' | 'done';
 type Best = { time: number; score: number };

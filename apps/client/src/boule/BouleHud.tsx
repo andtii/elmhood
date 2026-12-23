@@ -4,7 +4,8 @@
 // loft's three buttons, the skruv, and the power bar (pull down and let go, or hold Space).
 import { component } from 'sigx';
 import { bouleAimed, jackRange, BOULE_TO, type BouleCard } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
+import { BOULE, padLine } from '../input/games.ts';
+import { told } from '../input/playing.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { isPutAway, iPlayIn, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
@@ -88,7 +89,7 @@ const Aim = component(() => {
         const advice = c.jackNext ? 'Lillen · sikta ' + jackRange(c.len).join('–') + ' m' : shoot ? 'Lägg nära eller skjut bort ett klot' : 'Försök komma inom 10 cm';
         return (
         <div class="bl-aim" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-            <div class="bl-hint">{advice}<small>{TOUCH ? 'Dra på gruset och tryck på Kasta' : 'Klick eller pilar · Skift finjusterar · 1–3 höjd · Q/E skruv · Enter kastar'}</small></div>
+            <div class="bl-hint">{advice}<small>{told({ touch: 'Dra på gruset och tryck på Kasta', keys: 'Klick eller pilar · Skift finjusterar · 1–3 höjd · Q/E skruv · Enter kastar', pad: padLine(shoot ? BOULE : { ...BOULE, shoot: ['', 'RT'] }) })}</small></div>
             <div class="bl-tools" onPointerDown={stop}>
                 <button onClick={() => bouleAct.away(true)}>Kliv åt sidan</button>
             </div>
@@ -105,7 +106,7 @@ const Aim = component(() => {
             </div>
             <div class="bl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={() => { bar = null; boule.pulling = false; }}>
                 <div class="bl-fill" style={{ height: `${Math.round(boule.power * 100)}%` }} />
-                <span>{TOUCH ? 'Dra ner\nsläpp' : 'Håll\nSpace'}</span>
+                <span>{told({ touch: 'Dra ner\nsläpp', keys: 'Håll\nSpace', pad: '' })}</span>
             </div>
         </div>
     );
