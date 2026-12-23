@@ -70,9 +70,9 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
   shows and nobody can see from the street.
 - **…553 to 556** (May 2026) are one kind of house. The front door is in the long side by the drive: seen at …553, at a slant at …554, not at …555 and 556, where it is a guess.
   The low part across each back is on no map: `garden.buildings` has it, as wide and deep as the laser shows, its walls by the end that was seen; …554's is a white garden room on posts in life.
-  …553's red garage by the drive is on no map either, its depth by the laser. …554's solar panels: three rows, eight or nine across; the thin vent pipe among them isn't drawn. …556's entrance part between house and garage is a black shed here.
+  …553's garage by the drive (red upright boards, one black door 3 m wide) stands in the next tile, -5_-3, and gets its line there. …554's solar panels: three rows, eight or nine across; the thin vent pipe among them isn't drawn. …556's entrance part between house and garage is a black shed here.
 - **…527** was seen from 42 m only. Its door is in the recess and wasn't made out; the garage end stands 1.6 m back in life; the black fascia of boards round both roofs isn't drawn.
 - **…529**: the front door is in the open recess at the right end, in the house's side wall (deep shade); here it is at the recess's back.
-- **…557**: what its black walls are of (boards here) is a guess; the planting boxes and the open roof on posts at its left end aren't drawn. **…558**: how deep its carport goes is a guess.
+- **…557**: what its black walls are of (boards here) is a guess; its plinth is black in life; the planting boxes and the open roof on posts at its left end aren't drawn. **…558**: how deep its carport goes is a guess.
 - **…559**: the way in is a glazed door in the passage's right wall; here it is at the passage's back, and the iron gate isn't drawn. The steps up from the street are a level path.
 - The black sheds behind …558 and 559 were seen, their doors not; the other small sheds behind weren't and look as they did.
