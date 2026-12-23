@@ -1,5 +1,5 @@
 // The things in the gardens: small models of plain coloured boxes and tubes, the front at +z, put
-// together into one mesh per tile (gardens.ts). Cheap: 12 to 500 triangles each.
+// together into one mesh per tile (gardens.ts). Cheap: 12 to 600 triangles each.
 import { Color } from 'three';
 import { Geo, hex, hsl, type V3 } from '../nature/geo.ts';
 import { LEAVES } from '../nature/barrierGeo.ts';
@@ -271,19 +271,18 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
         const glass = (p: V3[], n: V3, c: Color[]) => { const k = g.count; p.forEach((q, i) => g.vert(q, n, 0, 0, c[i]!)); for (let i = 1; i + 1 < p.length; i++) g.idx.push(k, k + i, k + i + 1); };
         /** A pane from a to b along a wall that faces `n`, up to `ta` and `tb`: what grows behind it is made out low down, the sky higher up. */
         const wall = (a: [number, number], b: [number, number], ta: number, tb: number, n: V3) => {
-            const k = 0.9 + r() * 0.16, on = (p: [number, number], h: number): V3 => [p[0], h, p[1]], mid = y + 0.55;
-            glass([on(a, y), on(b, y), on(b, mid), on(a, mid)], n, [dim(low, k * 0.8), dim(low, k * 0.8), dim(low.clone().lerp(high, 0.6), k), dim(low.clone().lerp(high, 0.6), k)]);
-            glass([on(a, mid), on(b, mid), on(b, tb), on(a, ta)], n, [dim(low.clone().lerp(high, 0.6), k), dim(low.clone().lerp(high, 0.6), k), dim(high, k), dim(high, k)]);
-            // the plants nearest the glass, out of focus: each darkest in its middle, its rim the pane's own colour there
-            const m = Math.abs(b[0] - a[0]) > 0.5 ? 2 : 1, foot = dim(low, k * 0.8), half = dim(low.clone().lerp(high, 0.6), k);
-            const pane = (up: number) => up < 0.55 ? foot.clone().lerp(half, up / 0.55) : half.clone().lerp(dim(high, k), Math.min(1, (up - 0.55) / (Math.min(ta, tb) - mid)));
-            if (bed !== 'earth') for (let i = 0; i < m; i++) {
-                const t = (i + 0.35 + r() * 0.3) / m, w = (0.42 + r() * 0.06) / m, h = 0.55 + r() * 0.45, at = (s: number, up: number): V3 => { const q = Math.max(0, Math.min(1, s)); return [a[0] + (b[0] - a[0]) * q + n[0] * 0.006, y + up, a[1] + (b[1] - a[1]) * q + n[2] * 0.006]; };
-                const rim = ([[1, 0], [1.1, 0.45], [0.6, 0.9], [-0.1, 1.05], [-0.8, 0.8], [-1.1, 0.4], [-1, 0]] as const).map(([u, v]) => [t + w * u * (0.85 + r() * 0.3), h * v * (0.9 + r() * 0.2)] as const), ripe = r() < 0.4;
-                glass([at(t, h * 0.42), ...rim.map(([u, v]) => at(u, v))], n, [dim(LEAF, 0.7 + r() * 0.35), ...rim.map(([, v]) => pane(v))]);
-                g.idx.push(g.count - 8, g.count - 1, g.count - 7);
-                if (ripe) { const c = hex('#a8604a'), u = t + w * (r() - 0.5) * 0.6, v = h * (0.35 + r() * 0.3), q = 0.03 / Math.hypot(b[0] - a[0], b[1] - a[1]); g.fan([0, 1, 2, 3, 4, 5].map((e) => { const p = at(u + q * Math.cos(e * 1.047), v + 0.03 * Math.sin(e * 1.047)); return [p[0] + n[0] * 0.004, p[1], p[2] + n[2] * 0.004] as V3; }), n, c); }
+            const k = 0.9 + r() * 0.16, L = Math.hypot(b[0] - a[0], b[1] - a[1]), top = dim(high, k), grows = bed !== 'earth';
+            const at = (t: number, h: number, off = 0): V3 => [a[0] + (b[0] - a[0]) * t + n[0] * off, h, a[1] + (b[1] - a[1]) * t + n[2] * off];
+            // one sheet, its corners coloured: the leaves up to an uneven line, out of focus over it into the light of the glass (in winter the bed's earth)
+            const M = !grows ? 1 : L > 0.5 ? 4 : 2, tall = 0.42 + r() * 0.34, up: number[] = [], from = g.count;
+            for (let i = 0; i <= M; i++) {
+                const t = i / M, h = grows ? tall * (0.8 + r() * 0.4) : 0.25, x = i && i < M ? t + (r() - 0.5) * 0.4 / M : t, leaf = () => grows ? dim(LEAF, 0.6 + r() * 0.5) : dim(low, k * 0.8), body = leaf();
+                up.push(h);
+                for (const [q, c] of [[y, dim(leaf(), 0.8)], [y + h, body], [y + h + 0.24 + r() * 0.1, top], [ta + (tb - ta) * t, top]] as const) g.vert(at(x, q), n, 0, 0, c);
             }
+            for (let i = 0; i < M; i++) for (let q = 0; q < 3; q++) { const o = from + i * 4 + q, e = o + 4; g.idx.push(o, e, e + 1, o, e + 1, o + 1); }
+            // (a tomato)
+            if (grows && r() < 0.6) { const t = 0.2 + r() * 0.6, h = y + up[Math.round(t * M)]! * (0.45 + r() * 0.45); g.fan([0, 1, 2, 3, 4, 5].map((e) => at(t + (0.028 / L) * Math.cos(e * 1.047), h + 0.028 * Math.sin(e * 1.047), 0.004)), n, hex('#a8604a')); }
         };
         const N = 4;
         for (let i = 0; i < N; i++) {
