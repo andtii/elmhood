@@ -1,7 +1,7 @@
 // The one material every car and bus has, moving or parked. It colours a vehicle's paint, turns and
 // steers its wheels, sways its body on its springs and lights its lamps, all from what each vehicle
 // says of itself (fleet.ts): no draw call, matrix or light of their own for any of it.
-import { CanvasTexture, Color, MeshStandardMaterial, Vector2 } from 'three';
+import { CanvasTexture, Color, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
 import { buildingUniforms } from '@elmhood/town-kit';
 import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
@@ -117,11 +117,13 @@ vec3 lampAt( vec2 q, float soft, bool front, out float lit ) {
         vec3 bowl = mix( vec3( 0.62, 0.66, 0.7 ), vec3( 0.16, 0.18, 0.2 ), smoothstep( 0.05, 0.3, d ) ) + 0.35 * ( 1.0 - smoothstep( 0.0, 0.1, d ) );
         return mix( mix( vec3( 0.035, 0.038, 0.042 ), vec3( 0.5, 0.53, 0.56 ), 0.75 * strip ), bowl, lens ) * ( 0.4 + 0.6 * edge );
     }
-    float bar = smoothstep( 0.2, 0.2 + soft, q.y ) * ( 1.0 - smoothstep( 0.44, 0.44 + soft, q.y ) ), rib = 0.86 + 0.14 * cos( q.y * 44.0 ) * ( 1.0 - smoothstep( 0.03, 0.09, soft ) );
+    float bar = smoothstep( 0.2, 0.2 + soft, q.y ) * ( 1.0 - smoothstep( 0.44, 0.44 + soft, q.y ) );
     float white = ( 1.0 - smoothstep( 0.24, 0.24 + soft, q.x ) ) * smoothstep( 0.5, 0.5 + soft, q.y );
     lit = ( 0.55 + 1.1 * bar ) * edge * ( 1.0 - white );
-    return mix( vec3( 0.32, 0.016, 0.012 ) * rib + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
+    return mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
 }
+// The sky in something shiny, where it turns one's look to a height y (-1..1).
+vec3 skyTo( float y ) { return mix( uSkyGround, mix( uSkyHorizon, uSkyZenith, saturate( y * 1.4 ) ), smoothstep( -0.08, 0.06, y ) ); }
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
 `;
 
@@ -172,7 +174,11 @@ wxSnow = vSnow;
 float lampLit = 1.0;
 #ifdef COAT
 float soft = max( fwidth( vSheet.y ), 0.02 );   // (before the branch: neighbouring pixels may take the other way)
-if ( vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) diffuseColor.rgb = lampAt( vSheet, soft, vSurf.x == ${HEAD}.0, lampLit );
+float coated = 1.0 - smoothstep( 0.7 * COAT, COAT, vViewPosition.z );   // farther off the paint and the lamps are plain
+if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) {
+    diffuseColor.rgb = mix( diffuseColor.rgb, lampAt( vSheet, soft, vSurf.x == ${HEAD}.0, lampLit ), coated );
+    lampLit = mix( 1.0, lampLit, coated );
+}
 // less of the sky's light the nearer the ground
 else if ( vSurf.x < ${GLASS}.0 ) diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.12, 0.75, vSpot.y );
 #endif
@@ -194,6 +200,7 @@ if ( vSurf.x == ${PLATE}.0 ) {
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
 float coat = vSurf.x == ${GLASS}.0 ? 0.12 : 0.0;
+bool ownSky = false;
 if ( vSurf.x == ${SALOON}.0 ) {
     vec3 in3 = saloon( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight );
     diffuseColor.rgb = vec3( 0.02 );
@@ -207,25 +214,40 @@ if ( vSurf.x == ${SALOON}.0 ) {
 #else
 #define SKY_IN ( vSurf.x == ${GLASS}.0 || vSurf.x == ${SALOON}.0 )
 #endif
+#ifdef COAT
+ownSky = SKY_IN;
+#endif
+#define skyIn( v ) skyTo( inverseTransformDirection( reflect( - v, normal ), viewMatrix ).y )
 if ( SKY_IN ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts), in the lamps' glass and the clear coat
     vec3 gv = normalize( vViewPosition );
-    vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
-    float gf = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, gv ) ), 5.0 );
-    vec3 gs = mix( uSkyGround, mix( uSkyHorizon, uSkyZenith, saturate( gr.y * 1.4 ) ), smoothstep( -0.08, 0.06, gr.y ) );
+    float gf = 1.0 - saturate( dot( normal, gv ) );
+#ifdef COAT
     if ( vSurf.x == ${PAINT}.0 ) {
-        // the coat over the paint: a sharp picture of the sky, stronger the flatter one looks at it, and the paint darker under it
-        gf = 0.07 + 0.75 * pow( 1.0 - saturate( dot( normal, gv ) ), 3.0 );
-        diffuseColor.rgb *= 1.0 - 0.75 * gf;
-        coat = gf;
-        // (never quite none: in the dark the sky still shows along its edges)
-        totalEmissiveRadiance += gs * gf * 0.85 * max( uGlassLight, 0.34 );
-    } else totalEmissiveRadiance += gs * ( 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight;
+        // the coat over the paint: a picture of the sky, stronger the flatter one looks at it, and the paint darker under it
+        if ( coated > 0.0 ) {
+            coat = ( 0.07 + 0.75 * gf * gf * gf ) * coated;
+            diffuseColor.rgb *= 1.0 - 0.75 * coat;
+            // (in the dark the plain night sky, faintly)
+            totalEmissiveRadiance += uGlassLight > 0.05 ? skyIn( gv ) * coat * 0.85 * max( uGlassLight, 0.34 ) : uSkyZenith * coat * 0.29;
+        }
+    } else
+#endif
+    {
+        gf = 0.04 + 0.96 * pow( gf, 5.0 );
+        totalEmissiveRadiance += skyIn( gv ) * ( 0.1 + 0.65 * gf ) * ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ? 0.4 : 0.9 ) * uGlassLight;
+    }
 }
 `;
 
 /** x: how far round the wipers' swing is (radians), y: whether they go (vehicles drive in the rain). */
 export const uWipe = { value: new Vector2() };
 
+/** What has the sky's picture in it already (GLOW) isn't given three's blurred one too: several looks at a texture and
+ *  much reckoning a pixel, for a twenty-fifth of the light. The even light it is lit by stands for it, as on matt things (sky/worldShading.ts `mattSky`). */
+const maps = () => ShaderChunk.lights_fragment_maps.replace('if ( material.roughness > 0.999 )', 'if ( material.roughness > 0.999 || ownSky )');
+
+/** Within this the paint has its coat and the lamps their glass drawn (m). */
+const COATED = 45;
 /** ?coat=off: the paint and the lamps plain, for comparing and pricing. */
 const PLAIN_CARS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('coat') === 'off';
 
@@ -254,12 +276,13 @@ vSpot = transformed;
 vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
 #endif`);
     s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${PLAIN_CARS ? '' : '#define COAT\n'}${FRAG}`)
+        .replace('#include <common>', `#include <common>\n${PLAIN_CARS ? '' : `#define COAT ${COATED}.0\n`}${FRAG}`)
         .replace('#include <color_fragment>', COLOUR_OF)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.y;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
         .replace('#include <emissivemap_fragment>', GLOW)
+        .replace('#include <lights_fragment_maps>', maps())
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-7';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-9';
