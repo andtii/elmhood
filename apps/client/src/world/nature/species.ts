@@ -5,8 +5,7 @@
 import { Color, Vector3, type BufferGeometry } from 'three';
 import { Geo, hsl, type V3 } from './geo.ts';
 import { rng } from './rand.ts';
-import type { Species } from './placement.ts';
-import { BARK_M } from './textures.ts';
+import { BARK_M, type Species } from './placement.ts';
 
 export { SPECIES, type Species } from './placement.ts';
 
