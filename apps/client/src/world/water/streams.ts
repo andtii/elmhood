@@ -122,6 +122,13 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
     const patches: { order: number; group: Growth[] }[] = [];
     // Signed curvature, measured from the incoming to the outgoing tangent.
     const turn = (p: XZ, q: XZ, r: XZ) => ((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0])) / (px * px);
+    // Keep the through channel wide at a fork and taper the tributary.
+    const fork = (p: XZ, q: XZ) => {
+        if (!litest) return 0;
+        const joins = paths.get(key(p))!;
+        if (joins.length < 3) return 0;
+        return joins.some(([x, z]) => x + q[0] === 2 * p[0] && z + q[1] === 2 * p[1]) ? .63 : .32;
+    };
     for (const [from, to] of lines) {
         const prev = other(from, to), next = other(to, from);
         const mouthA = paths.get(key(from))!.length === 1 && verge(from, to, roads);
@@ -141,10 +148,11 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
         const nx1 = left![1]!.x - b[0], nz1 = left![1]!.z - b[1];
         const tangent = (nx: number, nz: number) => ((a[0] - b[0]) * nx + (a[1] - b[1]) * nz) / Math.hypot(nx, nz);
         const start = tangent(nx0, nz0), finish = tangent(nx1, nz1);
-        const curve = Math.max(Math.abs(start), Math.abs(finish)) > 1.5;
-        // Long, straight reaches need no extra row on a phone. Keep a
-        // midpoint at forks where both ends can taper to ground level.
-        const count = litest ? (curve || !prev || !next || length > 12 ? 2 : 1)
+        const deflection = Math.max(Math.abs(start), Math.abs(finish)), curve = deflection > 1.5;
+        const inlet = fork(from, to), outlet = fork(to, from);
+        const sharp = deflection > .45 * length;
+        const count = litest ? (sharp ? 4 : curve || inlet || outlet ? 3
+            : !prev || !next || length > 12 ? 2 : 1)
             : Math.max(2, Math.ceil(length / (curve ? 3.8 : 7.5)));
         const sway = .62 * (rand() - .5);
         const rows = Array.from({ length: count + 1 }, (_, i) => {
@@ -152,12 +160,15 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             const nx = left![0]!.x + u * (left![1]!.x - left![0]!.x) - x;
             const nz = left![0]!.z + u * (left![1]!.z - left![0]!.z) - z;
             const mouth = i === 0 && mouthA || i === count && mouthB;
-            const end = (i === 0 && !prev || i === count && !next) && !mouth;
+            const end = (i === 0 && !prev && !inlet || i === count && !next && !outlet) && !mouth;
             const depth = end ? 0 : .30 + .058 * Math.sin(x * .37 - z * .29);
             const pool = .5 + .5 * Math.sin(x * .19 + z * .24);
-            const half = mouth ? .61 : end ? .22 : .30 + .69 * pool * pool + .105 * Math.cos(z * .85 - x * .73);
+            const taper = inlet && u < .5 ? 1 - 2 * u : outlet && u > .5 ? 2 * u - 1 : 0;
+            const channel = litest ? .42 + .48 * pool * pool + .055 * Math.cos(z * .51 - x * .49) : 0;
+            const half = mouth ? .61 : end ? .22 : litest ? channel + taper * ((u < .5 ? inlet : outlet) - channel)
+                : .30 + .69 * pool * pool + .105 * Math.cos(z * .85 - x * .73);
             const bow = u * (1 - u) * ((1 - u) * start - u * finish);
-            const shift = Math.max(-.85, Math.min(.85, bow + sway * 4 * u * (1 - u)));
+            const shift = Math.max(-.85, Math.min(.85, bow + sway * (litest ? 4 * u * (1 - u) : 4) * u * (1 - u)));
             const at = (off: number): XZ => [x + nx * (off + shift), z + nz * (off + shift)];
             const detail = rng(hashXZ(x, z, 83));
             const bend = (1 - u) * first + u * last;
@@ -171,7 +182,7 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             // on both sides, then interpolate their cover along each quad.
             let cover = 0;
             if (wooded) for (const d of [-14, -8, 8, 14]) if (wooded(...at(d))) cover += .25;
-            if (!end && (mouth || i < count)) {
+            if (!end && (mouth || i < count) && !(i === 0 && inlet)) {
                 for (const side of [-1, 1]) {
                     const patch = detail(), spread = width(side);
                     const group: Growth[] = [];
@@ -183,7 +194,7 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
                         const gx = cx + along * nz, gz = cz - along * nx;
                         if (owns(gx, gz)) {
                             group.push({ kind: 'sedge',
-                                x: gx, z: gz, yaw: detail() * 6.28, s: .78 + .46 * detail() });
+                                x: gx, z: gz, yaw: detail() * 6.28, s: (litest ? 1.06 : .78) + .46 * detail() });
                         }
                     }
                     const stones = patch < .18 || mouth ? 2 + Math.floor(3 * detail()) : patch > .74 ? 1 : 0;
@@ -198,7 +209,8 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
                     if (group.length) patches.push({ order: mouth ? -1 : hashXZ(x, z, side), group });
                 }
             }
-            return { at, depth, half, width, cover };
+            // Hide the wet rim where another arm covers it at a junction.
+            return { at, depth, half, width, cover, rim: 1 - .52 * taper };
         });
         // The channel closes inside the collar, where the bed climbs back to
         // the uncut verge. Without this last face the end is open below grade.
@@ -225,7 +237,7 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             banks.push({ bed: [section(l, 1), section(r, 1), section(r, -1), section(l, -1)], start: l.depth, end: r.depth });
             const point = (p: typeof l, k: number) => {
                 const [x, z] = p.at(k * (p.half + .32 * p.width(k)));
-                return [x, 0, z, p.depth, k, p.cover];
+                return [x, 0, z, p.depth, k * p.rim, p.cover];
             };
             onTriangles(g, [point(l, 1), point(r, 1), point(r, -1), point(l, -1)], (piece) => {
                 const start = pos.length / 3;
@@ -244,7 +256,24 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
     // Keep clumps together across the whole cell when a long reach hits
     // the budget. Taking them in map order would leave the south bank bare.
     let room = litest ? 96 : 200;
-    for (const { group } of patches.sort((a, b) => a.order - b.order)) {
+    // Spend the phone budget across the cell before filling in a second
+    // clump on the same bend. A long bank must not lose all its sedge.
+    patches.sort((a, b) => a.order - b.order);
+    if (litest) {
+        const planted = new Set<number>();
+        for (const { group } of patches) {
+            const first = group[0]!;
+            const bin = Math.floor((first.x - x0) / px) + Math.ceil(size / px) * Math.floor((first.z - z0) / px);
+            if (first.kind !== 'sedge' || planted.has(bin)) continue;
+            planted.add(bin);
+            under.push(first);
+            group.shift();
+            room--;
+            if (!room) break;
+        }
+    }
+    for (const { group } of patches) {
+        if (!room) break;
         if (litest && group.length > 2) group.length = 2;
         if (group.length > room) continue;
         under.push(...group);

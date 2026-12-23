@@ -48,6 +48,40 @@ describe('a mapped brook', () => {
         }
     });
 
+    it('spreads a mapped right angle over small turns on both phone banks', () => {
+        const bend = (x: number, z: number) => z === 25 && x <= 25 || x === 25 && z > 25;
+        const { banks } = streams(grid(), 10, bend, height, [], [], undefined, true)!;
+        for (let i = 1; i < banks.length; i++) {
+            const a = banks[i - 1]!.bed, b = banks[i]!.bed;
+            for (const [j, k] of [[0, 1], [3, 2]] as const) {
+                const [x, z] = a[k]!;
+                expect(b[j]![0]).toBeCloseTo(x);
+                expect(b[j]![1]).toBeCloseTo(z);
+                const dx = x - a[j]![0], dz = z - a[j]![1];
+                const nx = b[k]![0] - x, nz = b[k]![1] - z;
+                const cosine = (dx * nx + dz * nz) / (Math.hypot(dx, dz) * Math.hypot(nx, nz));
+                expect(cosine).toBeGreaterThan(Math.cos(25 * Math.PI / 180));
+            }
+        }
+    });
+
+    it('keeps the phone channel open through a fork and tapers only the tributary', () => {
+        const g = grid(), under: Growth[] = [];
+        const phone = streams(g, 10, (x, z) => z === 25 || x === 25 && z < 25, height, [], under, undefined, true)!;
+        const water = bedOf(phone.water.position, phone.water.index);
+        const cell = { ...g, normals: new Float32Array(363), shore: new Float32Array(242) };
+        const cut = groundGrid({ x: 0, z: 0 }, cell, 11, 5, 10, 6, phone);
+        const bottom = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(cut.bedStart)));
+        for (const [x, z] of [[25, 25], [25, 24.5], [25, 25.5], [25, 23], [23, 25], [27, 25]] as const) {
+            const y = water(x, z);
+            expect(y).not.toBeNull();
+            expect(y!).toBeLessThan(99.8);
+            expect(bottom(x, z)).not.toBeNull();
+            expect(bottom(x, z)!).toBeLessThan(y!);
+        }
+        expect(under.some((p) => p.kind === 'sedge' && Math.hypot(p.x - 25, p.z - 25) < 10)).toBe(true);
+    });
+
     it('uses fewer sections and plain banks on the phone without removing the bed or lake shore', () => {
         const g = grid(), under: Growth[] = [];
         const phone = streams(g, 10, wet, height, [], under, undefined, true)!;
