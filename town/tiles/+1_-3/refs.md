@@ -151,7 +151,7 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - `w1409229446`'s recess with the door lies beside the projection, here in the projection itself; the screen
   on the roof terrace is left out, and the round window is a little under the metre it was judged at, for the eaves.
 - The veranda on `w1409228012`'s south side is left out.
-- The metal round the chimneys of `w1409185071`, `w1409340100`, `w1409229453` and `w1409229446` is brick here; wire fences are boards and rails. The low bases
+- The copper-brown metal round `w1409185071`'s chimney is brick here. The low bases
   under the iron fences of `w1409347764` and `w1409347765` are left out: how high they are wasn't noted.
 
 - The carports before the terraces are roofs on posts in their colours, each with its long board wall to the neighbour (seen from the street
@@ -163,7 +163,7 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - Trims and doors take the nearest of the shared palettes.
 - Östergatan: `w1409347769`'s low addition of white boards to the north isn't on the map and is left out, as is `w1409347763`'s glazed veranda
   over a sunk garage. `w1409347762`'s bay is a wide window of three panes, `w1409347761`'s flat sheds aren't there.
-- `w1409528015` is red brick to Östergatan and white to Tallgatan: here all is white. Its birches and lilac on Östergatan are left out.
+- `w1409528015`: the red brick of its gables was seen on both; its back is white here, a guess. Its birches and lilac on Östergatan are left out.
 - `w1409347764`'s arch over its gate and the roofed veranda on `w1409347761`'s gable are left out.
 - `w1409340099`'s ridge is 2.6 m higher than the laser has it: the window seen in its gable to Tallgatan reaches some 6.4 m up, over where the laser
   puts the ridge, so walls and roof go by eye.
