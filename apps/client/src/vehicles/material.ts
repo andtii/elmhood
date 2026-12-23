@@ -123,7 +123,6 @@ vec3 lampAt( vec2 q, float soft, bool front, out float lit ) {
     return mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
 }
 ${SKY_TO}
-${DIRT}
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
 `;
 
@@ -278,6 +277,8 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
 #endif`);
     s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${COAT}${FRAG}`)
+        // (after the fog's: there the world's weather is declared)
+        .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${DIRT}`)
         .replace('#include <color_fragment>', COLOUR_OF)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( vSurf.y, 0.95, dirt );')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
@@ -286,4 +287,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-10';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-12';

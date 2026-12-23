@@ -5,7 +5,7 @@
 /** Drops are drawn within this distance (m). */
 const DROPS_TO = 11;
 
-/** Needs `vSpot` (where on the vehicle, m), `vSeed` and the world's weather (sky/worldShading.ts). */
+/** Needs `vSeed`, and the world's weather (sky/worldShading.ts), so it must stand after three's fog_pars_fragment: before it there is none, and it is always dry. */
 export const DIRT = /* glsl */ `
 // How dirty it is here (0..1): most vehicles a little, a few a lot, more of it on wet and salted roads; it lies low, in tongues thrown up by the wheels.
 float dirtAt( vec3 p ) {
