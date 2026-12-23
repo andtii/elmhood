@@ -31,7 +31,7 @@ import { buildProps } from './props/furniture.ts';
 import { setAside } from './props/lampsAside.ts';
 import { addLamps, lampsAt, removeLamps } from '../sky/lamps.ts';
 import { environment } from '../sky/environment.ts';
-import { seasonOf } from '../sky/season.ts';
+import { dayOfYear, seasonOf } from '../sky/season.ts';
 import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
 import { buildTownWater, shoreAt } from './water/townMesh.ts';
@@ -66,7 +66,7 @@ export const buildingMaterial = createBuildingMaterial();
 /** What the worker is to make of a tile (tileWork.ts). */
 export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = [], edges?: Edges): TileJob {
     const ids = new Set(t.buildings.map((b) => b.id));
-    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && p.door && ids.has(p.b) ? [[p.door.x, p.door.z] as [number, number]] : [])), gardens: !GARDENS_OFF, edges, cuts };
+    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && p.door && ids.has(p.b) ? [[p.door.x, p.door.z] as [number, number]] : [])), gardens: !GARDENS_OFF, day: dayOfYear(environment.date), edges, cuts };
 }
 
 /** A tile's objects, filled in by `steps`: short ones, to run in order over some frames (slots.ts). */

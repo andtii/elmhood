@@ -1,6 +1,8 @@
 // The gardens are made in the tile worker with their plan (tileWork.ts): the page only puts the
 // meshes together (drawGardens), as it does the ground and the buildings.
 import { describe, expect, it, vi } from 'vitest';
+import { environment } from '../../sky/environment.ts';
+import { dayOfYear } from '../../sky/season.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Mesh } from 'three';
@@ -22,7 +24,7 @@ const counts = (o: { object: { children: { children: unknown[] }[] } }) => (o.ob
 
 describe('the gardens', () => {
     const t = tile('+1_+0');
-    const work = workTile({ tile: t, hand: [], shops: [], gardens: true });
+    const work = workTile({ tile: t, hand: [], shops: [], gardens: true, day: dayOfYear(environment.date) });   // (the day the page has, as tileJob gives it)
 
     it('come from the worker ready to draw, their buffers handed over with the rest', () => {
         expect(work.gardens.length).toBeGreaterThan(10);

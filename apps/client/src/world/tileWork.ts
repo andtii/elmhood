@@ -41,6 +41,8 @@ export type TileJob = {
     /** where shops have fronts of their own, by their doors: no steps or porch there */
     shops: XZ[];
     gardens: boolean;
+    /** the day of the year, for what grows in the gardens' beds */
+    day?: number;
     /** the gardens' ways that go on over its edges (gardens/overEdges.ts) */
     edges?: Edges;
     /** where a hall has the terrain left out (a stairwell) */
@@ -97,7 +99,7 @@ export const FRONT = 4;
 /** The physics takes about a millisecond for a thousand triangles (on a fast computer). */
 const PIECE = 6000;
 
-export function workTile({ tile, streets, hand, shops, gardens: garden, edges, cuts: halls = [] }: TileJob): TileWork {
+export function workTile({ tile, streets, hand, shops, gardens: garden, edges, day, cuts: halls = [] }: TileJob): TileWork {
     const t: GenTile = { ...tile, props: withoutYards(tile.props) }, skip = new Set(hand), shopAt = (x: number, z: number) => shops.some((p) => Math.hypot(p[0] - x, p[1] - z) < FRONT);
     const lawn: GenTile['terrain'][0] = { ...t.terrain[0], sunk: undefined }, n = lawn.n;   // (without what was dug when it was made before)
     let g = lawn;
@@ -129,7 +131,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     const bins = binsOf(t, gardens), has = new Set(bins.map((b) => b.id));
     // (those seen are the same ones: drawn once)
     for (const g of gardens) if (has.has(g.id)) g.things = g.things.filter((x) => x.kind !== 'bins');
-    const made = gardens.length ? gardenGeo(t, gardens) : null;
+    const made = gardens.length ? gardenGeo(t, gardens, day) : null;
     // the drives down to garages in cellars: from here on they are in the ground's height, and the doors stand as low as each came out
     const down = gardens.flatMap((q) => q.down ?? []), feet = new Map(gardens.flatMap((q) => (q.id && q.down ? [[q.id, q.down.foot] as const] : [])));
     if (t.buildings.some((b) => cellarGate(b, lawn))) t.buildings = openingsFit(t.buildings, lawn, (b) => feet.get(b.id) ?? null);
