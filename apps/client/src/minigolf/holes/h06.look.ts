@@ -34,10 +34,11 @@ function cups(k: Kit) {
             k.fx.sparks(k.at(e.x, e.y, 0.19), { colours: [gold, paint], n: 14 });
             k.sound.tone([588, 740, 880][i]!, 0.27, 0.06, 'triangle');
         });
-        if (i === 2) return;
+        if (i === 0) return;
         // Two mice peeking over the lip.
         const mouse = k.part(m => {
-            const fur = i ? '#c57542' : '#f5cb91';
+            const fur = i === 1 ? '#c57542' : '#f5cb91';
+            m.oval(fur, [0, -0.106, 0], [0.089, 0.15, 0.08]);
             m.oval(fur, [0, 0.06, 0], [0.086, 0.115, 0.077], undefined, 1);
             for (const side of [-1, 1]) {
                 m.oval(fur, [side * 0.064, 0.145, 0], [0.049, 0.05, 0.028]);
@@ -49,22 +50,34 @@ function cups(k: Kit) {
             m.oval(cocoa, [0, 0.07, 0.099], [0.014, 0.011, 0.011]);
         }, [0, 0.22, 0.05]);
         cup.add(mouse);
-        k.each(n => { mouse.rotation.x = n.calm ? 0 : 0.28 + 0.34 * Math.sin(tau * n.t / 1.8 + i * Math.PI); });
+        const arm = k.part(m => {
+            m.oval(i === 1 ? '#c57542' : '#f5cb91', [0, 0.079, 0], [0.033, 0.096, 0.032]);
+            m.oval(cream, [0, 0.152, 0], [0.046, 0.045, 0.04]);
+        }, [0.063, -0.035, 0.015]);
+        mouse.add(arm);
+        k.each(n => {
+            const t = n.on('music'), up = n.ease('music', 0.2, 0.32);
+            const bounce = n.calm || t < 0 ? 0 : Math.sin(Math.min(1, t / 0.32) * Math.PI);
+            mouse.position.y = 0.22 + 0.156 * up + 0.052 * bounce;
+            mouse.rotation.x = n.calm ? 0 : (1 - up) * (0.28 + 0.34 * Math.sin(tau * n.t / 1.8 + i * Math.PI));
+            mouse.rotation.y = up * (0.5 - Math.atan2(Math.sin(cup.rotation.y), Math.cos(cup.rotation.y)));
+            arm.rotation.z = -2.7 + up * (2.12 + (n.calm ? 0 : 0.58 * Math.sin(24 * t + i)));
+        });
     });
 }
 
 function gateway(k: Kit) {
     const { still: m, at } = k;
     const deck = k.hole.decks![0]!;
-    const left = deck.ring[0]!, right = deck.walls![0]!.at(-1)!;
+    const left = deck.ring[1]!, right = deck.walls![0]!.at(-1)!;
     for (const [x, y] of [left, right]) {
-        m.stick(red, at(x, y), at(x, y, 0.82), 0.026);
+        m.stick(red, at(x, y), at(x, y, 0.82), 0.018);
         for (const h of [0.18, 0.72, 0.82]) m.oval(gold, at(x, y, h), [0.042, 0.04, 0.042]);
     }
-    const crown = at(0.27, 3.775, 0.95);
+    const crown = at(0.56, 3.775, 0.95);
     for (const [x, y] of [left, right]) m.stick(gold, at(x, y, 0.82), crown, 0.034);
     m.oval(cocoa, crown, [0.177, 0.177, 0.127], undefined, 1);
-    m.add(new T.TorusGeometry(0.146, 0.021, 6, 24), gold, at(0.27, 3.7, 0.95));
+    m.add(new T.TorusGeometry(0.146, 0.021, 6, 24), gold, at(0.56, 3.7, 0.95));
     // At 5.5 m/s the nearest cup sweeps across the shot at 1.2–1.45 s of each gap.
     const gap = k.hole.movers![0]!.period / k.hole.movers!.length;
     for (const go of [false, true]) {
@@ -75,7 +88,7 @@ function gateway(k: Kit) {
                 for (const side of [-1, 1]) glow.block(cocoa, [side * 0.04, 0.038, 0.03], [0.128, 0.047, 0.01], [0, 0, -side * 0.77]);
                 glow.block(cocoa, [0, -0.02, 0.03], [0.05, 0.15, 0.01]);
             } else glow.block(cream, [0, 0, 0.03], [0.2, 0.06, 0.01]);
-        }, at(0.27, 3.64, 0.95));
+        }, at(0.56, 3.64, 0.95));
         k.each(n => { lens.visible = ((n.t + 0.13) % gap < 1.2) === go; });
     }
     for (const y of [3.25, 3.53, 3.81]) for (const s of [-1, 1])
@@ -90,6 +103,9 @@ function teapot(p: Kit['still']) {
     p.oval(cream, [0, 0.29, 0], [0.24, 0.21, 0.24], undefined, 1);
     p.add(new T.TorusGeometry(0.105, 0.025, 6, 18), red, [-0.208, 0.305, 0]);
     p.stick(cream, [0.13, 0.28, 0], [0.31, 0.45, 0], 0.052);
+}
+
+function lid(p: Kit['still']) {
     p.oval(red, [0, 0.475, 0], [0.15, 0.05, 0.15]);
     p.oval(gold, [0, 0.54, 0], [0.047, 0.05, 0.047]);
 }
@@ -97,6 +113,14 @@ function teapot(p: Kit['still']) {
 function service(k: Kit) {
     const { still: m, at } = k;
     const pot = k.part(teapot, at(-1.59, 4.12, -0.23));
+    const cap = k.part(lid);
+    pot.add(cap);
+    k.each(n => {
+        const t = n.on('music');
+        const hop = n.calm || t < 0 ? 0 : Math.max(0, 1 - ((t - 0.39) / 0.36) ** 2);
+        cap.position.y = 0.23 * hop;
+        cap.rotation.z = -0.23 * hop;
+    });
     pot.scale.setScalar(1.7);
     pot.rotation.y = -0.68;
     // The kettle feeds a brass pipe along the rim. The three jets point across the floor.
@@ -156,6 +180,7 @@ function carousel(k: Kit) {
         p.add(new T.CylinderGeometry(0.21, 0.23, 0.15, 24), red, [0, 0.08, 0]);
         p.add(new T.CylinderGeometry(0.037, 0.056, 1.58, 16), gold, [0, 0.85, 0]);
         teapot(p);
+        lid(p);
     });
     m.oval(gold, hub, [0.08, 0.09, 0.08], undefined, 1);
     const roof = k.part((p, glow) => {
@@ -175,7 +200,7 @@ function carousel(k: Kit) {
     let last = -1;
     k.each(n => {
         const open = n.ease('music', 0.42, 0.55);
-        const width = 0.092 + open * 0.908;
+        const width = 0.092 + open * 0.76;
         roof.scale.set(width, 1.8 - open * 0.8, width);
         roof.rotation.y = n.calm ? 0 : open * Math.PI;
         fade(Math.hypot(n.ball.x + 0.6, n.ball.y - 2.7) < width + 0.18 ? 0.16 : 1);
@@ -199,10 +224,7 @@ function carousel(k: Kit) {
 export default look({
     colours: { felt: '#217e80', wall: '#bc263e', top: gold, flag: red, sign: '#861934', accent: '#a8e1c8', sky: '#713958' },
     slow: [{ on: 'music', for: 0.58, rate: 0.43 }],
-    cuts: [
-        { on: 'music', for: 0.62, eye: [2.78, 3.05, 3.65], at: [-0.18, 3.36, 0.58] },
-        { on: 'music', after: 0.62, for: 0.7, eye: [2.4, 3.7, 1.85], at: [0, 5.05, 0] },
-    ],
+    cuts: [{ on: 'music', for: 1.25, eye: [0.45, -0.5, 4.65], at: [-0.46, 3.5, 0.6] }],
     build(k) {
         service(k);
         cups(k);
