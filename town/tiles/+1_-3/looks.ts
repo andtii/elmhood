@@ -82,7 +82,7 @@ export const looks: HouseLooks = {
     garden: { street: [{ hedge: 1.2, m: 12.3 }, { drive: 'asphalt', m: 6 }, { open: true, m: 9.2 }], left: { hedge: 1.2 }, right: { hedge: 1.2 }, walk: 'slabs', plants: [[-3, 2, 'stone', 0.8], [-1, -14, 'birch', 12]] } },
   w1409228011: { ...BOARDED, wall: '#9a9e9b', roof: '#5d5850', front: D_EAST, porch: 'hung', plinth: 0.5, eaves: 3.8, roofHeight: 4.3, dormers: 1, dormer: 'shed',
     openings: {
-      front: [{ at: 5.5, w: 1.3, h: 1.3, y: 1.5, panes: 2 }, { at: 4, w: 1.3, h: 1.3, y: 4.2, panes: 2 }, { at: 4, w: 0.9, h: 0.5, y: 6.1 }, { at: 5.4, w: 1, h: 0.35, y: 0.1 }],
+      front: [{ at: 5.5, w: 1.3, h: 1.3, y: 1.5, panes: 2 }, { at: 4, w: 1.3, h: 1.3, y: 4.2, panes: 2 }, { at: 4, w: 0.9, h: 0.5, y: 6.1, round: 'half' }, { at: 5.4, w: 1, h: 0.35, y: 0.1 }],
       left2: [{ at: -1.3, w: 0.6, h: 1, y: 1.8 }, { at: -3.4, w: 0.95, h: 2.1, y: 0.6, kind: 'door', colour: '#e4e4de', main: true }],
       right: [{ at: 2, w: 0.6, h: 1.2, y: 1.6 }, { at: 4.7, w: 1.2, h: 1.2, y: 1.6, panes: 2 }],
     },
@@ -148,7 +148,7 @@ export const looks: HouseLooks = {
     openings: { front: [{ at: 1.75, w: 2.6, h: 2.2, kind: 'garage', colour: BLACK }, { at: 3.9, w: 0.9, h: 2.1, kind: 'door', colour: BLACK }], left: [{ at: -2, w: 0.6, h: 0.5, y: 1.7 }, { at: -3.3, w: 0.6, h: 0.5, y: 1.7 }, { at: -4.6, w: 0.6, h: 0.5, y: 1.7 }] } },
   w1409229446: { ...HOUSE, stepRail: '#1f2022', walls: 'render', wall: '#e9e8e4', gable: '#5f82a3', trim: '#4a4d50', roof: '#333336', ridge: ALONG, front: D_WEST, plinth: 0.9, eaves: 4, roofHeight: 4.2, solar: { cols: 4, at: 7.8 }, dormerAt: [{ at: 5, w: 2.4, kind: 'shed' }], flat: { side: 'right', w: 3.4 },
     openings: {
-      front: [{ at: 0.95, w: 1.6, h: 2.2, kind: 'open', deep: 1.3, back: [{ at: 0.8, w: 0.95, h: 2.1, kind: 'door', colour: '#3a3e42', main: true }] }, { at: 2.4, w: 0.45, h: 2, y: 1.6 }, { at: 2.3, w: 0.9, h: 0.9, y: 4.6 }],
+      front: [{ at: 0.95, w: 1.6, h: 2.2, kind: 'open', deep: 1.3, back: [{ at: 0.8, w: 0.95, h: 2.1, kind: 'door', colour: '#3a3e42', main: true }] }, { at: 2.4, w: 0.45, h: 2, y: 1.6 }, { at: 2.3, w: 0.95, h: 0.95, y: 4.6, round: true }],
       front2: [{ at: 1.3, w: 2.1, h: 1.4, y: 2.2, panes: 3 }, { at: 1.3, w: 1, h: 0.45, y: 0.25 }, { at: 4.6, w: 0.4, h: 2, y: 1.6 }],
       left: [{ at: 3.8, w: 1.3, h: 1.4, y: 4.7, panes: 2 }],
     },
@@ -176,7 +176,7 @@ export const looks: HouseLooks = {
     openings: { front2: [{ at: 1.9, w: 1.4, h: 1.3, y: 1.6, panes: 2 }, { at: 4.8, w: 1.4, h: 1.3, y: 1.6, panes: 2 }], front: [{ at: 3.5, w: 6.3, h: 2.2, kind: 'open', deep: 1.6, rail: '#b9b8b4', back: [{ at: 0.8, w: 0.9, h: 2, kind: 'door', colour: '#4a1f1b', main: true }, { at: 3.3, w: 1.5, h: 1.1, y: 0.9, panes: 2 }] }] },
     garden: { street: [{ drive: 'asphalt', m: 3.5 }, { wall: 0.7, colour: '#55524a', m: 7 }, { path: 'slabs', m: 1.1 }, { wall: 0.7, colour: '#55524a', m: 6 }], right: { hedge: 1.3 }, plants: [[-4, 5, 'bush', 2.2], [-2.5, 6, 'bush', 2.2]] } },
   w1409339888: { ...VILLA, wall: '#9a4a33', trim: '#54382c', roof: '#3a3b3e', plinth: 0.2,
-    openings: { front: [{ at: 4, w: 1.4, h: 1.25, y: 1 }, { at: 9.1, w: 0.95, h: 2.1, kind: 'door', colour: '#54342a', main: true }, { at: 13, w: 3.3, h: 1.45, y: 0.95, panes: 4 }] },
+    openings: { front: [{ at: 4, w: 1.4, h: 1.25, y: 1 }, { at: 9.1, w: 0.95, h: 2.1, kind: 'door', colour: '#54342a', main: true }, { at: 13, w: 3.7, y: 0.2, h: 3.2, kind: 'hatch', walls: 'wood', boards: 'standing', colour: '#3f2a22' }, { at: 13, w: 3.3, h: 1.45, y: 0.95, panes: 4 }] },
     garden: { street: [{ drive: 'asphalt', m: 4 }, { wall: 0.75, colour: '#77706a', m: 18 }], plants: [[4, 6, 'leafy', 13], [2, 6, 'pine', 4], [9, 7.5, 'pine', 3], [16.5, 0, 'thuja', 3.5]] } },
   w1409339890: { ...VILLA, stepRail: '#1f2022', wall: '#b4512f', roof: '#2e2c2e', plinth: 0.65,
     openings: { front: [{ at: 2.4, w: 2.9, h: 1.9, y: -0.7, kind: 'gate', colour: '#22221f' }, { at: 1.9, w: 1.35, h: 1.2, y: 1.6 }, { at: 4.4, w: 0.7, h: 0.6, y: 2.2 }, { at: 6.1, w: 0.7, h: 0.6, y: 2.2 }, { at: 7.9, w: 1.1, h: 2.1, kind: 'door', colour: '#85888d', main: true }, { at: 10.8, w: 2.5, h: 1.6, y: 1.2, panes: 2 }],
@@ -308,7 +308,7 @@ export const looks: HouseLooks = {
   // Tallgatan by Dalgatan's crossing
   w1409228010: { ...BOARDED, stepRail: WHITE, wall: '#c9ced3', roof: '#3e3d3a', windows: 'cross', front: 12, porch: 'hung', plinth: 0.8, chimneys: 1, roofHeight: 4,
     openings: {
-      front: [{ at: 2.1, w: 2.4, h: 1.4, y: 1.8, panes: 3 }, { at: 5.8, w: 0.55, h: 0.7, y: 2.3 }, { at: 6.8, w: 0.9, h: 2.05, y: 0.95, kind: 'door', colour: '#e9e8e3', main: true }, { at: 7.9, w: 0.55, h: 0.7, y: 2.3 }, { at: 12.5, w: 2.8, h: 1.8, y: 1.1, panes: 4 }],
+      front: [{ at: 2.1, w: 3.2, h: 1.4, y: 1.8, panes: 5, out: 1, roof: '#3e3d3a' }, { at: 5.8, w: 0.55, h: 0.7, y: 2.3 }, { at: 6.8, w: 0.9, h: 2.05, y: 0.95, kind: 'door', colour: '#e9e8e3', main: true }, { at: 7.9, w: 0.55, h: 0.7, y: 2.3 }, { at: 12.5, w: 2.8, h: 1.8, y: 1.1, panes: 4 }],
       left: [{ at: -2, w: 1.2, h: 1.3, y: 1.8, panes: 2 }, { at: 4, w: 1.1, h: 1.2, y: 4.4, panes: 2 }, { at: 3, w: 0.8, h: 0.45, y: 0.2 }],
       right: [{ at: 4, w: 1.4, h: 1.5, y: 1.4, panes: 2 }, { at: 3, w: 0.6, h: 0.9, y: 4.4 }, { at: 5.2, w: 0.6, h: 0.9, y: 4.4 }],
     },
