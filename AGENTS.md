@@ -119,7 +119,7 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 | `pnpm wt new <lane> --agent <name> --resume` | A worktree for your existing branch (another machine, or after `remove`) |
 | `pnpm wt list` | This clone's worktrees (branch, owner, ports, ahead/behind, dirty) and every claim |
 | `pnpm wt done` | The worktrees whose pull request is merged, with their size and the command to remove each, or what to look at first (local commits, unsaved files, a running program, raw data). Only a list; `pnpm release` shows it before its verdict |
-| `pnpm wt remove <lane>` | Remove the worktree; release the claim once the branch is merged (`--release` to release anyway) |
+| `pnpm wt remove <lane>` | Remove the worktree; release the claim once the branch is merged (`--release` to release anyway). It stops, and says which, at files not committed and at commits that aren't in the merged pull request; `--force` drops them |
 | `pnpm wt release <lane>` / `pnpm claim <lane> --release` | Give the lane up without removing anything |
 | `pnpm claim <lane> --wish <issue>` / `--what "Minigolf"` | What you are making in it now, for Byggs nu in the game (section 41); `pnpm wt new` takes both too |
 | `pnpm claim <lane> --note "text"` | Add a line to your claim's `Notes:` (pipeline problems, requests to other lanes) |
