@@ -273,14 +273,17 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
     let made = 0;
+    // (a light cell between the towns has no streets of its own)
+    const open = !t.roads, sunk = (x: number, z: number, y: number) => sampleGrid(g, x, z) + LAID > y;
 
     for (const e of data.edges) {
         let hit = false;
         for (const p of e.pts) if (p[0] >= minX - 30 && p[0] < maxX + 30 && p[2] > minZ - 30 && p[2] <= maxZ + 30) { hit = true; break; }
         if (!hit) continue;
-        const S = finer(edgeSections(e));
+        const near = (a: Section) => a.x > minX - 5 && a.x < maxX + 5 && a.z > minZ - 5 && a.z < maxZ + 5;
+        const S = finer(edgeSections(e), (a, b) => open && near(a) && (heapedAt(g, a) || heapedAt(g, b)));
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
-        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined) }; } return rows[i]!; };
+        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined, open) }; } return rows[i]!; };
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
@@ -289,7 +292,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
             rails.track(a, b);
             if (++made % PART === 0) yield;
         }
-        placeSleepers(e, S, inTile, sleepers, data, false, street);
+        placeSleepers(e, S, inTile, sleepers, data, false, open ? sunk : street);
     }
     yield;
 
@@ -339,7 +342,6 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     if (spans.length) {
         const W: number[] = [];
         for (const { a, b } of spans) {
-            W.push(a[0], a[1], a[2], b[0], b[1], b[2]);                          // contact wire
             // (finer where a deck is over it, so the wire bends under it, not through it)
             const N = [0, 0.25, 0.5, 0.75, 1].some((f) => deckOver(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f, 30) !== null) ? 30 : 6;
             let prev: number[] | null = null;
@@ -347,9 +349,9 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
                 const f = k / N;
                 const x = a[0] + (b[0] - a[0]) * f, z = a[2] + (b[2] - a[2]) * f, yc = a[1] + (b[1] - a[1]) * f;
                 const ym = messengerY(a, b, f);
-                if (prev) W.push(prev[0], prev[1], prev[2], x, ym, z);
+                if (prev) W.push(prev[0], prev[1], prev[2], x, ym, z, prev[0], prev[3], prev[2], x, yc, z);   // carrying wire, contact wire
                 if (k > 0 && k < N) W.push(x, yc, z, x, ym, z);                      // dropper
-                prev = [x, ym, z];
+                prev = [x, ym, z, yc];
             }
         }
         const wg = new BufferGeometry();
@@ -452,17 +454,36 @@ function topOf({ e, x, z }: { e: RailEdge; x: number; z: number }): number {
 
 /** Cross-sections FINE metres apart where a street may go over the track, so its bed goes down under it just there. */
 const FINE = STEP / 4;
-const finer = (S: Section[]) => S.flatMap((a, i) => {
+const finer = (S: Section[], here: (a: Section, b: Section) => boolean) => S.flatMap((a, i) => {
     const b = S[i + 1];
-    if (!b || !atCrossing((a.x + b.x) / 2, (a.z + b.z) / 2)) return [a];
+    if (!b || !(atCrossing((a.x + b.x) / 2, (a.z + b.z) / 2) || here(a, b))) return [a];
     const mix = (f: number, p: number, q: number) => p + (q - p) * f;
     return [0, 0.25, 0.5, 0.75].map((f): Section => ({ x: mix(f, a.x, b.x), y: mix(f, a.y, b.y), z: mix(f, a.z, b.z), tx: mix(f, a.tx, b.tx), tz: mix(f, a.tz, b.tz), s: mix(f, a.s, b.s) }));
 });
 
+/** So far along the track (m) the ground is looked for at most, where its place is past the tile's edge. */
+const ALONG = 8;
+/** The ground beside the track, o m to the side of S and `along` m on. Just past the tile's edge it is what lies beside the track where that comes in:
+ *  the next tile lays the same ballast by its own samples, and the two must meet. */
+export function landBy(g: Grid, S: Section, o: number, along = 0): number {
+    const size = (g.n - 1) * g.step, x = S.x - S.tz * o + S.tx * along, z = S.z + S.tx * o + S.tz * along;
+    // how far to move along (tx, tz) to come in over one edge or the other, the longer of the two ways
+    const back = (p: number, o0: number, t: number) => { const out = p < o0 ? o0 - p : p > o0 + size ? o0 + size - p : 0; return out ? out / (t || 1e-9) : 0; };
+    const bx = back(x, g.origin[0], S.tx), bz = back(z, g.origin[1], S.tz), by = Math.abs(bx) > Math.abs(bz) ? bx : bz;
+    return Math.abs(by) > ALONG ? sampleGrid(g, x, z) : sampleGrid(g, x + S.tx * by, z + S.tz * by);
+}
+
+/** Between the towns the ground rises to the rails where a road goes over them (light/crossings.ts), and on both sides of the road with it, higher than the
+ *  ballast lies: there the ballast goes on over the ground, this far under the top of the rail (m) at the least. */
+const HEAD = 0.05;
+/** The ballast's height on the ground at S, o m to the side: under a road's surface there (roads.ts ROAD_LIFT). */
+const heapOf = (g: Grid, S: Section, o: number) => landBy(g, S, o) + LAID;
+const heapedAt = (g: Grid, S: Section) => [-CROWN_W, 0, CROWN_W].some((o) => heapOf(g, S, o) > S.y + CROWN);
+
 /** Across the track at S, from left to right: how far from its middle and how high the ballast is; `street`: where one goes over the track, the bed lies under it. */
-export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?: (x: number, z: number) => boolean): { o: number; y: number }[] {
+export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?: (x: number, z: number) => boolean, heaped = false): { o: number; y: number }[] {
     const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid, wall }: Side) => {
-        const land = (o: number, along = 0) => sampleGrid(g, S.x - S.tz * sg * o + S.tx * along, S.z + S.tx * sg * o + S.tz * along);
+        const land = (o: number, along = 0) => landBy(g, S, sg * o, along);
         // (over the ground where that is higher: it rises towards the platform here and there)
         if (wall) return { o: sg * w, y: Math.min(crown + 0.4, Math.max(crown - 0.03, ...[-STEP / 2, 0, STEP / 2].flatMap((s) => [0.3, 0.6, 1].map((f) => crown + (land(CROWN_W + (w - CROWN_W) * f, s) + LAID - crown) / f)))) };
         const here = land(w), floor = trackFloor(S.x - S.tz * sg * w, S.z + S.tx * sg * w, S.y, here);
@@ -473,10 +494,11 @@ export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?
         return { o: sg * w, y: Math.min(fold, here + FOLD) + LAID };
     };
     const row = [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
+    if (heaped && heapedAt(g, S)) return row.map(({ o, y }, i) => ({ o, y: Math.max(i % 5 ? y : -Infinity, Math.min(S.y - HEAD, heapOf(g, S, o))) }));
     if (!street) return row;
     return row.map(({ o, y }) => {
         const under = [-FINE, 0, FINE].some((s) => [-FINE, 0, FINE].some((c) => street(S.x - S.tz * (o + c) + S.tx * s, S.z + S.tx * (o + c) + S.tz * s)));
-        return { o, y: under ? Math.min(y, sampleGrid(g, S.x - S.tz * o, S.z + S.tx * o) + UNDER) : y };
+        return { o, y: under ? Math.min(y, landBy(g, S, o) + UNDER) : y };
     });
 }
 
@@ -490,7 +512,7 @@ function between(b: SurfaceBuilder, g: Grid, A: Row, B: Row, k: 0 | 1) {
     const row = ({ S, at, sides }: Row, out: number | undefined) => {
         const first = at[k ? at.length - 1 : 0]!, w = sides[k]!.w, end = out ?? w;
         return Array.from({ length: n + 1 }, (_, i) => {
-            const o = w + ((end - w) * i) / n, land = (q: number, along: number) => sampleGrid(g, S.x - S.tz * sg * q + S.tx * along, S.z + S.tx * sg * q + S.tz * along);
+            const o = w + ((end - w) * i) / n, land = (q: number, along: number) => landBy(g, S, sg * q, along);
             const y = i && end > w ? Math.max(...[-STEP / 2, 0, STEP / 2].flatMap((s) => [land(o - PIECE / 2, s), land(o, s)])) + HEAPED : first.y - LAID;
             return b.v(S.x - S.tz * sg * o, y + LAID, S.z + S.tx * sg * o, 0, 1, 0, COL.ballast, S.x - S.tz * sg * o, S.z + S.tx * sg * o, SURF.ballast, 1);
         });
@@ -534,8 +556,8 @@ function goesOn(e: RailEdge, data: RailData): Set<RailEdge> {
     return out;
 }
 
-/** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests); `street`: where one goes over the track: none there. */
-export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false, street?: (x: number, z: number) => boolean) {
+/** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests); `street`: where one goes over the track, or the ballast over a sleeper whose top is at y: none there. */
+export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false, street?: (x: number, z: number, y: number) => boolean) {
     const total = S[S.length - 1].s;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
     const r = rank(e), on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
@@ -575,7 +597,7 @@ export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: 
         q.setFromAxisAngle(up, yaw);
         const nx = tz, nz = -tx;
         const ox = shift ? nx * shift : 0, oz = shift ? nz * shift : 0;
-        if (street && [-1.3, 0, 1.3].some((o) => street(x + nx * o, z + nz * o))) continue;
+        if (street && [-1.3, 0, 1.3].some((o) => street(x + nx * o, z + nz * o, y))) continue;
         out.push(m.compose(p.set(x + ox, y, z + oz), q, sc.set(len, 1, 1)).clone());
     }
 }

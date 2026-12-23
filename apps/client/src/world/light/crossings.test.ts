@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROSS_DROP, crossesOf, crossingGround, crossingPanels, levelCrossings, onPanel, panelPieces } from './crossings.ts';
+import { CROSS_DROP, crossesOf, crossingGround, crossingPanels, levelCrossings, onPanel, PANEL_DOWN, PANEL_HALF, panelMesh, panelPieces } from './crossings.ts';
 import type { FarRoad } from './roads.ts';
 
 // a straight track along z at x = 0, its top at 100.2; a road along x across it at z = 0
@@ -65,6 +65,22 @@ describe('level crossings on the light ground', () => {
             const xs = j.q.map(([x]) => Math.abs(x)), lo = Math.min(...xs), hi = Math.max(...xs);
             expect(hi <= 0.64 + 1e-9 || lo >= 0.79 - 1e-9).toBe(true);
         }
+    });
+
+    it('have the road come up to the panels: no edge to go over, and never under the road', () => {
+        const [c] = levelCrossings([road([-100, 0, 100, 0])], rails, flat, 2, -125, -125, 250), top = 100.2 - PANEL_DOWN;
+        const at = (x: number) => 100.1 - 0.02 * Math.abs(x), o = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] } as Parameters<typeof panelMesh>[0], solid = { v: [] as number[], i: [] as number[] };
+        panelMesh(o, c!, () => true, solid, { at, c: [0, 0, 0], type: 0 });
+        const on: [number, number][] = [];
+        for (let k = 0; k < o.nrm.length; k += 3) if (o.nrm[k + 1] === 1 && Math.abs(o.pos[k]!) >= PANEL_HALF - 1e-6) on.push([Math.abs(o.pos[k]!), o.pos[k + 1]!]);
+        const out = Math.max(...on.map(([x]) => x));
+        expect(out).toBeGreaterThan(PANEL_HALF + 1);
+        for (const [x, y] of on) {
+            expect(y).toBeGreaterThan(at(x));
+            if (x > out - 1e-6) expect(y - at(x)).toBeLessThan(0.01);      // out there it meets the road
+            if (x < PANEL_HALF + 1e-6) expect(Math.abs(y - top)).toBeLessThan(0.007);          // and at the panel the panel
+        }
+        expect(Math.max(...solid.v.filter((_, k) => k % 3 === 0))).toBeCloseTo(out);
     });
 
     it('stand a cross on the right of each way in, facing the traffic; one for a one-way road, none for a path', () => {
