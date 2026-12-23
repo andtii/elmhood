@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { bedOf } from '../ground/trianglesAt.ts';
 import { CLASS, brookMap } from '../light/lightWork.ts';
 import { groundGrid } from '../light/groundGrid.ts';
-import { streams } from './streams.ts';
+import { BufferAttribute, BufferGeometry } from 'three';
+import { levelBrookNormals, streams } from './streams.ts';
 import { waterQuads } from './lake.ts';
 import type { Growth } from '../nature/undergrowthPlan.ts';
 
@@ -56,6 +57,30 @@ describe('a mapped brook', () => {
         const lake = waterQuads(0, 0, new Float32Array([101]), 1, 10, water);
         expect(lake.position.length).toBe(12 + water.position.length);
         expect(lake.index[6]).toBe(4);
+    });
+
+    it('keeps brook normals level across a change of slope at the cell border and leaves lakes alone', () => {
+        const border = (x: number) => {
+            const g = grid(x);
+            for (let i = 0; i < g.heights.length; i++) g.heights[i] = 100 + .02 * Math.abs(x + i % 11 * 5 - 50);
+            const { water } = streams(g, 10, wet, height)!;
+            const q = waterQuads(x, 0, new Float32Array([101]), 1, 10, water);
+            const geo = new BufferGeometry();
+            geo.setAttribute('position', new BufferAttribute(q.position, 3));
+            geo.setIndex(new BufferAttribute(q.index, 1));
+            geo.computeVertexNormals();
+            const n = geo.getAttribute('normal');
+            const lake = n.array.slice(0, 12);
+            levelBrookNormals(geo, water);
+            expect(n.array.slice(0, 12)).toEqual(lake);
+            const edge = new Set<string>();
+            for (let i = 4; i < n.count; i++) if (q.position[i * 3] === 50) {
+                edge.add([n.getX(i), n.getY(i), n.getZ(i)].join(','));
+            }
+            return [...edge];
+        };
+        expect(border(0)).toEqual(['0,1,0']);
+        expect(border(50)).toEqual(['0,1,0']);
     });
 
     it('uses the neighbouring far map for a crossing, without inventing water beyond a missing block', () => {

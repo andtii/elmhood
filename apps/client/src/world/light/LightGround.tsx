@@ -26,6 +26,7 @@ import { siteBuilds } from './siteBuild.ts';
 import { cellCorner, cellHeight, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
+import { levelBrookNormals } from '../water/streams.ts';
 import { waterQuads } from '../water/lake.ts';
 import { tickWater, setLakeRoom, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
@@ -109,7 +110,9 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 const wg = new BufferGeometry();
                 wg.setAttribute('position', new BufferAttribute(wq.position, 3));
                 wg.setIndex(new BufferAttribute(wq.index, 1));
-                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
+                wg.computeVertexNormals();
+                if (cell.streams) levelBrookNormals(wg, cell.streams);
+                wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
                 const wm = new Mesh(wg, waterMaterial());
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
