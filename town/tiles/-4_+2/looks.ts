@@ -5,7 +5,7 @@ import type { HomeLook, HouseLooks, TileLook } from '@elmhood/town-kit';
 const WHITE = '#f2f2ee', HEDGE = 0.8;
 /** One low storey under one roof of red tiles, all in upright boards. */
 const ROW = { type: 'low', walls: 'wood', boards: 'standing', trim: WHITE, roof: '#b5654a', roofShape: 'gabled', windows: 'plain', door: WHITE, dormers: 0, chimneys: 0, bay: false, gable: false, porch: 'steps', plinth: 0.15 } as const satisfies Partial<TileLook>;
-/** The laser found no roof over this one, but its points lie as high as its neighbours'. */
+/** The laser found no roof over these, but their neighbours' are as high. */
 const UNMEASURED = { eaves: 2.6, roofHeight: 2 } as const;
 
 /** A home of the standard kind, as seen from the street from the left: the door, the corner window, the store, the garage. `mirrored`: from the right.
@@ -24,20 +24,27 @@ const home = (wall: string, { mirrored = false, screen = 2, door = WHITE } = {})
 const GREIGE = '#c4c0b0', YELLOW = '#e3d08c', PALE = '#e6d490', LIGHT = '#ecdfa8', RED = '#7e2822';
 const row = (n: number, wall: string, mirrored = false, screen = 2): HomeLook[] => Array.from({ length: n }, (_, i) => home(wall, { mirrored, screen: i ? screen : 0 }));
 
-/** Open lawn to the court, a block of hedge at its left end; `OPEN` without the hedge, `BEHIND` where a house stands before it: the paving goes to the drive. */
+/** The same home with an awning over its corner window. */
+const awning = (h: HomeLook, colour: string): HomeLook => ({ ...h, openings: { front: h.openings!.front!.map((o) => (o.panes === 2 ? { ...o, awning: colour } : o)) } });
+/** The lane runs right by the wall here on the map: no room for a hedge. */
+const bare = (h: HomeLook): HomeLook => ({ ...h, garden: { street: h.garden!.street!.map((q) => ('hedge' in q ? { open: true, m: q.m } : q)) } });
+/** No hedge: slabs all the way in, the garage at the left. */
+const PAVED = { street: [{ drive: 'asphalt', m: 3.6 }, { open: true, m: 7.4 }, { path: 'slabs', m: 3.4 }] } as const satisfies HomeLook['garden'];
+
+/** Open lawn to the court, a block of hedge at its left end; `OPEN` without the hedge. (null, in the long row: a neighbour stands between the home and the court, and its garden is made up.) */
 const OPEN = { street: [{ open: true, m: 1.5 }, { path: 'slabs', m: 1.4 }, { open: true, m: 7.6 }, { drive: 'asphalt', m: 4 }] } as const satisfies HomeLook['garden'];
-const COURT = { street: [{ hedge: 1, m: 1.5 }, ...OPEN.street.slice(1)] } satisfies HomeLook['garden'], BEHIND = { walk: 'asphalt', street: [{ open: true, m: 10.5 }, { drive: 'asphalt', m: 4 }] } as const satisfies HomeLook['garden'];
+const COURT = { street: [{ hedge: 1, m: 1.5 }, ...OPEN.street.slice(1)] } satisfies HomeLook['garden'];
 /** The red ones of the long row: wide white casings, a glazed side door, no screens between them. */
-const red = (door?: string, garden: HomeLook['garden'] = COURT): HomeLook => ({
+const red = (door?: string, garden: HomeLook['garden'] | null = COURT): HomeLook => ({
   openings: { front: [
     { at: 1.1, w: 0.6, h: 0.65, y: 1.4 }, { at: 2.8, w: 0.95, h: 2.1, kind: 'door', main: true, ...(door && { colour: door }) }, { at: 4.6, w: 1.6, h: 1.2, y: 0.85, panes: 2 },
     { at: 7.8, w: 0.6, h: 0.65, y: 1.4 }, { at: -5, w: 0.9, h: 2, kind: 'door', colour: WHITE }, { at: -1.7, w: 2.4, h: 2.05, kind: 'garage', colour: WHITE },
   ] },
-  garden,
+  ...(garden && { garden }),
 });
 
 /** The deeper end of the long row: small homes with wide windows and no garage. Some four, drawn as three: the row is cut evenly. */
-const small = (door?: string): HomeLook => ({ openings: { front: [{ at: 1.9, w: 0.95, h: 2.1, kind: 'door', main: true, ...(door && { colour: door }) }, { at: 4.4, w: 1.8, h: 1.2, y: 0.9, panes: 2 }, { at: -2, w: 1.8, h: 1.2, y: 0.9, panes: 2 }] }, garden: { street: [{ open: true, m: 1.2 }, { path: 'slabs', m: 1.4 }, { open: true, m: 9 }] } });
+const small = (door?: string, laid = true): HomeLook => ({ openings: { front: [{ at: 1.9, w: 0.95, h: 2.1, kind: 'door', main: true, ...(door && { colour: door }) }, { at: 4.4, w: 1.8, h: 1.2, y: 0.9, panes: 2 }, { at: -2, w: 1.8, h: 1.2, y: 0.9, panes: 2 }] }, ...(laid && { garden: { street: [{ open: true, m: 1.2 }, { path: 'slabs', m: 1.4 }, { open: true, m: 9 }] } }) });
 
 /** Hjortvägen's red pairs: two homes in a row to a court, each with its own garage. The lawn, slabs to the door and asphalt to the garage; to Hjortvägen a hedge. */
 const PAIR = { type: 'low', walls: 'wood', boards: 'standing', wall: '#8a2c28', trim: WHITE, roof: '#b2593d', roofShape: 'gabled', windows: 'plain', dormers: 0, chimneys: 0, bay: false, gable: false, porch: 'steps', plinth: 0.25 } as const satisfies Partial<TileLook>;
@@ -72,13 +79,24 @@ export const looks: HouseLooks = {
   w1425227392: { ...ROW, homes: 3, front: 233, wall: YELLOW, roof: '#b0624a', each: row(3, YELLOW, false, 1.1) },
   w1425226963: { ...ROW, homes: 3, front: 52, wall: PALE, roof: '#a9583f', each: row(3, PALE, true) },
   w1425227391: { ...ROW, homes: 2, front: 148, wall: LIGHT, roof: '#b9674e', each: row(2, LIGHT, true) },
-  w1425226962: { ...ROW, ...UNMEASURED, homes: 14, front: 322, wall: RED, roof: '#a85c42', each: [red('#64799a'), ...[COURT, COURT, COURT, BEHIND, OPEN, COURT, COURT, BEHIND, COURT, COURT].map((g) => red(undefined, g)), small('#2f5876'), small(), small()] },
+  w1425226962: { ...ROW, ...UNMEASURED, homes: 14, front: 322, wall: RED, roof: '#a85c42', each: [red('#64799a'), ...[COURT, COURT, COURT, null, OPEN, COURT, COURT, null, COURT, COURT].map((g) => red(undefined, g)), small('#2f5876'), small(undefined, false), small()] },
+  w1425227178: { ...ROW, homes: 4, front: 148, wall: '#d2ccb8', roof: '#c4694a', each: row(4, '#d2ccb8', true).map((h, i) => (i > 1 ? bare(h) : h)) },
+  w1425227177: { ...ROW, ...UNMEASURED, homes: 5, front: 145, wall: LIGHT, roof: '#c0694a', each: row(5, LIGHT, true) },
+  w1425226961: { ...ROW, ...UNMEASURED, homes: 5, front: 142, wall: LIGHT, roof: '#bf674a', each: row(5, LIGHT, true).map((h, i) => (i === 1 ? { ...h, garden: PAVED } : i === 2 ? awning(h, '#9a3a34') : i === 4 ? bare(h) : h)) },
+  w1425227390: { ...ROW, ...UNMEASURED, homes: 6, front: 325, wall: '#dcc778', roof: '#a4604a', each: row(6, '#dcc778') },
+  w1425229432: { ...ROW, homes: 3, front: 154, wall: '#eddc9c', roof: '#c56c4c', each: row(3, '#eddc9c', true).map((h, i) => (i ? h : awning(h, '#9a3a34'))) },
+  w1425229433: { ...ROW, homes: 3, front: 334, wall: '#e0cc80', roof: '#a5614a', each: row(3, '#e0cc80') },
+  w1425229434: { ...ROW, homes: 4, front: 285, wall: '#b9b9a6', roof: '#b8583c', each: row(4, '#b9b9a6').map((h, i) => (i < 2 ? bare(h) : h)) },
+  // the house by the car park, no home: a white door between tall panes under a flat canopy
+  w1420061102: { type: 'low', walls: 'wood', boards: 'standing', wall: '#4a6070', trim: WHITE, roof: '#7e4334', roofShape: 'hipped', front: 90, chimneys: 1, dormers: 0, bay: false, porch: 'hung', door: WHITE, windows: 'plain', plinth: 0.1,
+    openings: { front: [{ at: 1.9, w: 0.8, h: 0.8, y: 1.3 }, { at: 4.5, w: 0.7, h: 2, y: 0.1, panes: 1 }, { at: 5.6, w: 1, h: 2.1, kind: 'door', colour: WHITE, main: true }, { at: 6.7, w: 0.7, h: 2, y: 0.1, panes: 1 }, { at: 9.3, w: 0.8, h: 0.8, y: 1.3 }], right: [{ at: 4, w: 0.5, h: 1.2, y: 1 }, { at: 8, w: 0.9, h: 0.4, y: 2 }] },
+    garden: { walk: 'asphalt' } },
   // Hjortvägen's courts
   w1149756644: { ...PAIR, homes: 2, front: 52, each: [garageLeft('#4d6b4a'), garageLeft(WHITE)] },
   w1149756645: { ...PAIR, homes: 2, front: 232, each: [garageRight, garageRight] },
   w1149756649: { ...PAIR, wall: '#cfae7e', walls: 'brick', roof: '#8f5a48', homes: 2, front: 322, each: [
     { openings: { front: [{ at: 1.6, w: 0.5, h: 0.6, y: 1.4 }, { at: 2.9, w: 0.9, h: 2, kind: 'door', colour: '#e9e1c8', main: true }, { at: 5.6, w: 2.1, h: 1.2, y: 0.8, panes: 3 }, { at: 7.6, w: 0.5, h: 0.6, y: 1.4 }] }, garden: { street: [{ hedge: 1, m: 2 }, { path: 'slabs', m: 1.4 }, { hedge: 1, m: 6.6 }] } },
-    { openings: { front: [{ at: 0.6, w: 0.5, h: 0.6, y: 1.4 }, { at: 2.9, w: 2.4, h: 1.2, y: 0.8, panes: 3 }, { at: -2.9, w: 0.9, h: 2, kind: 'door', colour: '#e9e1c8', main: true }], right: [] }, garden: { street: [{ hedge: 1, m: 6.6 }, { path: 'slabs', m: 1.4 }, { hedge: 1, m: 2 }], right: { hedge: 1.2 } } },
+    { openings: { front: [{ at: 0.6, w: 0.5, h: 0.6, y: 1.4 }, { at: 2.9, w: 2.4, h: 1.2, y: 0.8, panes: 3 }, { at: -2.9, w: 0.9, h: 2, kind: 'door', colour: '#e9e1c8', main: true }], right: [] } },
   ] },
   w1149756651: { ...PAIR, type: 'two', wall: '#a4593f', walls: 'brick', upper: '#b8736a', roof: '#9a5b48', homes: 4, front: 232, each: [brick(1, '#6b1f2a'), brick(1, '#c9c9c4'), brick(-1), brick(-1)] },
   // the four between the rows and the wood
