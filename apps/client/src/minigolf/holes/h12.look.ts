@@ -3,7 +3,7 @@ import type { P3 } from '../course.ts';
 import { look, type Kit } from '../look.ts';
 import { WALL_H } from '../sim.ts';
 
-const snow = '#faffff', shade = '#a4ceeb', ice = '#5daedd', navy = '#193260', orange = '#ff682f', gold = '#ffbd3e';
+const snow = '#faffff', shade = '#a4ceeb', navy = '#193260', orange = '#ff682f', gold = '#ffbd3e';
 const tau = Math.PI * 2, clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 export default look({
@@ -159,7 +159,7 @@ function fork(k: Kit) {
         for (const s of [-1, 1]) {
             b.oval(snow, [s * 0.241, -0.096, 0], [0.096, 0.181, 0.126], undefined, 1);
             b.stick(navy, [s * 0.202, 0.147, 0], [s * 0.202, 0.505, 0], 0.011);
-            b.block(orange, [s * 0.279, 0.434, 0], [0.174, 0.105, 0.015], [0, 0.12 * s, -0.11 * s]);
+            b.block(orange, [s * 0.279, 0.505 - 0.071, 0], [0.174, 0.105, 0.015], [0, 0.12 * s, -0.11 * s]);
             b.oval(gold, [s * 0.202, 0.52, 0], [0.027, 0.027, 0.027]);
         }
     }, at(1.09, 2.41, 1.42));
