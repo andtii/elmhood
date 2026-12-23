@@ -23,7 +23,7 @@ function ahead(h: Hole, x: number, y: number, state: number): readonly [number, 
 /** Point down the opening lane on the tee, towards the flag for a recovery. */
 export function setup(h: Hole, x: number, y: number, s = 0) {
     const first = x === h.tee[0] && y === h.tee[1];
-    const [tx, ty] = h.winds ? ahead(h, x, y, s) : first ? h.line[1]! : h.cup;
+    const [tx, ty] = first && (h.teeV || !h.winds) ? h.line[1]! : h.winds ? ahead(h, x, y, s) : h.cup;
     const distance = Math.hypot(h.cup[0] - x, h.cup[1] - y);
     // (a winding lane, after the first putt: all of the way, up to the highest on it, or a ball below a slope would roll back to where it
     // lay for ever; and what a conveyor against it takes)
