@@ -1,5 +1,6 @@
 // Where the birds are. Small flocks sit in the crowns of a tile's trees and now and then fly
-// together to another tree nearby, in a low arc; by day every other time down to a lawn or a square to feed (forage.ts). Two kinds: jackdaws (kajor) in bigger, slower
+// together to another tree nearby, in a low arc; by day every other time down to a lawn or a square to feed (forage.ts), and
+// now and then up in a row on a roof or a lamp post's arm (rows.ts). Two kinds: jackdaws (kajor) in bigger, slower
 // flocks in town, and sparrows (gråsparvar / pilfinkar) in small quick ones, in town and woods.
 // Like the deer, the flocks are derived from the tile data and the shared clock, so every client
 // sees the same birds; scaring a flock off (birdPose's `scare`) is local to one client.
@@ -8,12 +9,14 @@ import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
 import { placeTrees, type TreeInst } from '../world/nature/placement.ts';
 import { feeding, forage, groundOf, openGround } from './forage.ts';
+import { inRow, onLamps, onRoofs } from './rows.ts';
 
 export type BirdKind = 'jackdaw' | 'sparrow';
 
 /** A tree a flock can sit in: its crown as an ellipsoid (world centre, radius `r` across and half
  *  height `h`). Birds sit on its top surface, where they are seen against the sky. */
-export type Perch = { x: number; y: number; z: number; r: number; h: number; /** a place on the ground */ ground?: true };
+export type Perch = { x: number; y: number; z: number; r: number; h: number; /** a place on the ground */ ground?: true;
+    /** a row on a roof or a lamp: each bird's place, and which way it runs along (radians, as `yaw`) */ row?: { x: number; y: number; z: number }[]; along?: number };
 
 export type Bird = { a: number; d: number; dy: number; phase: number; delay: number };
 
@@ -23,6 +26,8 @@ export type Flock = {
     trees: Perch[];
     /** where it comes down to feed; none: it never does */
     ground: Perch[];
+    /** the roofs and lamps it sits on in a row; none: only in trees */
+    high: Perch[];
     birds: Bird[];
     period: number;   // seconds per tree
     shift: number;
@@ -68,10 +73,15 @@ function buildFlock(r: () => number, id: string, kind: BirdKind, pool: TreeInst[
     const birds: Bird[] = [];
     for (let i = 0; i < n; i++) birds.push({ a: r() * Math.PI * 2, d: 0.1 + r() * 0.65, dy: -0.15 + r() * 0.2, phase: r() * 100, delay: r() * 1.4 });
     const period = K.period[0] + r() * K.period[1];
-    return { id, kind, trees, ground: [], birds, period, shift: r() * period, seed: Math.floor(r() * 2 ** 31) };
+    return { id, kind, trees, ground: [], high: [], birds, period, shift: r() * period, seed: Math.floor(r() * 2 ** 31) };
 }
 
-export function makeFlocks(t: GenTile): Flock[] {
+export function makeFlocks(t: GenTile, hand?: { has(id: string): boolean }): Flock[] {
+    const steps = flocksIn(t, hand);
+    for (;;) { const s = steps.next(); if (s.done) return s.value; }
+}
+/** A tile's flocks, in steps of a few ms at most. `hand`: the buildings made by hand, whose roofs nobody here knows. */
+export function* flocksIn(t: GenTile, hand?: { has(id: string): boolean }): Generator<void, Flock[]> {
     const r = rng(hashString(`birds:${t.id}`));
     const all = placeTrees(t);
     const town = all.filter((_, i) => (t.trees[i][3] ?? 'g')[0] !== 'f');
@@ -89,6 +99,8 @@ export function makeFlocks(t: GenTile): Flock[] {
     if (town0.length) {
         const open = openGround(t);
         for (const f of town0) f.ground = groundOf(rng(hashString(`down:${f.id}`)), f.trees[0]!, open, t.terrain[0]);
+        yield;
+        for (const f of town0) f.high = f.kind === 'sparrow' ? onLamps(t, f) : yield* onRoofs(t, f, hand);
     }
     return out;
 }
@@ -106,9 +118,11 @@ export function treeAt(f: Flock, k: number): number {
     return i;
 }
 
-/** Where a flock is during its move number k: in a tree, or, every other move by day, on the ground. */
+/** Where a flock is during its move number k: in a tree, or by day every other move on the ground, and of the rest more than half on a roof or a lamp. */
 export function perchAt(f: Flock, k: number): Perch {
     if ((k & 1) === 1 && f.ground.length && feeding(k * f.period - f.shift)) return f.ground[(Math.imul((k | 0) ^ f.seed, 0x9e3779b1) >>> 7) % f.ground.length]!;
+    const h = Math.imul((k | 0) ^ f.seed, 0x85ebca6b) >>> 7;
+    if ((k & 1) === 0 && f.high.length && h % 5 < 3 && feeding(k * f.period - f.shift)) return f.high[(h >>> 4) % f.high.length]!;
     return f.trees[treeAt(f, k)]!;
 }
 /** The two places of each flock's present move, worked out once a move. */
@@ -122,10 +136,11 @@ function moveOf(f: Flock, k: number) {
 export type BirdPose = {
     x: number; y: number; z: number; yaw: number; pitch: number; flying: boolean; k: number;
     /** on the ground, or on its way down to it or up from it (`y`: the terrain's, no feet or street counted in) */ ground: boolean;
+    /** standing on a roof or a lamp (`y`: what is under its feet) */ high: boolean;
     /** in a hop, so high (m); how far down its beak is (0..1); steps walked; its head turned (radians) */ hop: number; peck: number; stride: number; look: number;
     /** how far into its flight it is (0..1; 0 when it sits) */ way: number;
 };
-export const newPose = (): BirdPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flying: false, k: 0, ground: false, hop: 0, peck: 0, stride: 0, look: 0, way: 0 });
+export const newPose = (): BirdPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flying: false, k: 0, ground: false, high: false, hop: 0, peck: 0, stride: 0, look: 0, way: 0 });
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
@@ -136,8 +151,9 @@ export function flightTime(f: Flock, a: Perch, b: Perch) {
 
 function seat(f: Flock, m: number, p: Perch, t: number, out: BirdPose) {
     if (p.ground) return forage(f, m, p, t, out);
+    if (p.row) return inRow(f, m, p, t, out);
     const b = f.birds[m]!;
-    out.ground = false; out.hop = out.peck = out.stride = out.look = 0;
+    out.ground = out.high = false; out.hop = out.peck = out.stride = out.look = 0;
     out.x = p.x + Math.cos(b.a) * b.d * p.r;
     out.z = p.z + Math.sin(b.a) * b.d * p.r;
     out.y = p.y + p.h * Math.sqrt(1 - b.d * b.d) + b.dy;   // on top of the crown
@@ -167,6 +183,7 @@ function fly(b: Bird, a: Perch, c: Perch, from: { x: number; y: number; z: numbe
     out.flying = w > 0 && w < 1;
     out.way = w;
     out.ground = !!(w < 0.5 ? a : c).ground;
+    out.high = !!(w < 0.5 ? a : c).row;
     out.hop = out.peck = out.stride = out.look = 0;
 }
 

@@ -11,6 +11,7 @@ import type { Trimesh } from '../tileMeshes.ts';
 import { buildSigns, type Sign } from './signs.ts';
 import { THING_SOLID, glass, thingModels, type Thing } from './streetThings.ts';
 import type { Stand } from '../../bikes/stands.ts';
+import { ARM_OUT, ARM_R, armAt } from './lampArm.ts';
 import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lamps.ts';
 
 /** Camera distance from the tile centre beyond which street furniture is not drawn. */
@@ -41,8 +42,8 @@ function getModels() {
     const head = new Geo();
     let prev: V3 = [0, -0.02, 0];
     for (let i = 1; i <= 6; i++) {
-        const t = i / 6, p: V3 = [0, Math.sin(t * Math.PI * 0.5) * 0.45 - t * t * 0.15, t * 1.6];
-        head.tube(prev, p, 0.04, 0.035, 6, GALV);
+        const t = i / 6, p: V3 = [0, armAt(t), t * ARM_OUT];
+        head.tube(prev, p, ARM_R, 0.035, 6, GALV);
         prev = p;
     }
     head.box([-0.16, prev[1] - 0.09, prev[2] - 0.15], [0.16, prev[1] + 0.03, prev[2] + 0.5], hsl(0.58, 0.05, 0.5));

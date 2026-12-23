@@ -59,7 +59,7 @@ const FEET = { jackdaw: { every: 4.2, speed: 0.55, hop: 0, high: 0 }, sparrow: {
 const REACH = 0.42;
 
 /** A steady 0..1 for bird `b` at its step `n`. */
-function chance(f: Flock, b: number, n: number, k: number): number {
+export function chance(f: Flock, b: number, n: number, k: number): number {
     let h = Math.imul(f.seed ^ Math.imul(b + 1, 0x9e3779b1) ^ Math.imul(n | 0, 0x85ebca6b), 0xc2b2ae35) ^ Math.imul(k + 1, 0x27d4eb2f);
     h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
     return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32;
@@ -89,7 +89,7 @@ export function forage(f: Flock, m: number, p: Perch, t: number, out: BirdPose) 
     out.x = at.x + dx * w; out.z = at.z + dz * w; out.y = p.y;
     out.yaw = Math.atan2(-dx, -dz);
     out.pitch = 0; out.look = 0; out.peck = 0;
-    out.ground = true; out.flying = false;
+    out.ground = true; out.high = out.flying = false;
     const still = u - took;
     if (still <= 0) return;
     const does = chance(f, m, n, 2);

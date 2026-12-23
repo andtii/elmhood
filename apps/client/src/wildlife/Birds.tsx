@@ -7,12 +7,12 @@ import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Euler, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { me } from '../state.ts';
-import { tileData } from '../world/tileIndex.ts';
+import { detailLoaders, tileData } from '../world/tileIndex.ts';
 import { groundUnder } from '../world/ground/groundRay.ts';
 import { heightAt } from '../world/terrain.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { poseAt, remotes } from '../net/net.ts';
-import { birdPose, KINDS, makeFlocks, newPose, type Flock } from './birds.ts';
+import { birdPose, flocksIn, KINDS, newPose, type Flock } from './birds.ts';
 import { liveFlocks, scaredFlocks } from './liveFlocks.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { ARM, birdBody, birdHead, birdLegs, birdMaterial, birdWing, HEAD, LEGS, NECK, SIZE, TINT, WING_ROOT } from './birdModel.ts';
@@ -32,9 +32,9 @@ export const Birds = component((ctx) => {
     root.name = 'birds';
     const geos = [birdBody(), birdHead(), birdWing(), birdLegs()] as const;
     // (no shadows: up in a crown's own, and too small on the ground)
-    const [bodies, heads, wings, legs] = geos.map((g, i) => new Pool(g, birdMaterial, root, i === 2 ? 256 : 128, false)) as [Pool, Pool, Pool, Pool];
+    const pools = geos.map((g, i) => new Pool(g, birdMaterial, root, i === 2 ? 256 : 128, false)), [bodies, heads, wings, legs] = pools as [Pool, Pool, Pool, Pool];
     const flocks = liveFlocks, scared = scaredFlocks;
-    let sync = 1;
+    let sync = 1, making: { id: string; steps: ReturnType<typeof flocksIn> } | null = null;
     const pose = newPose(), other = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
     const m = new Matrix4(), part = new Matrix4(), hand = new Matrix4(), tmp = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
     const p = new Vector3(), sc = new Vector3(), mirror = new Matrix4().makeScale(-1, 1, 1);
@@ -56,6 +56,7 @@ export const Birds = component((ctx) => {
     }
     /** Is one of `people` so near this bird that it flies? */
     function frightened(kind: Flock['kind']): boolean {
+        if (pose.high) return false;   // (nobody gets near them up there)
         for (let i = 0; i < nPeople; i++) {
             const o = people[i]!, d = Math.hypot(pose.x - o.x, pose.z - o.z), up = pose.y - o.y;
             if (pose.ground ? d < (o.v > 3 ? BOLD[kind].run : BOLD[kind].walk) && Math.abs(up) < 4 : d < SCARE && up < 18) return true;
@@ -65,10 +66,13 @@ export const Birds = component((ctx) => {
 
     useTimedFrame('djur', (_, rawDt) => {
         sync += Math.min(rawDt, 0.1);
-        if (sync > 1) {
+        if (making) {
+            const s = making.steps.next();
+            if (s.done) { flocks.set(making.id, s.value); making = null; sync = 0.9; }
+        } else if (sync > 1) {
             sync = 0;
-            // (one tile a second: looking for open ground takes a few ms)
-            for (const id of tileData.keys()) if (!flocks.has(id)) { flocks.set(id, makeFlocks(tileData.get(id)!)); sync = 0.8; break; }
+            // (one tile at a time, a step a frame: looking for open ground and at roofs takes a few ms)
+            for (const id of tileData.keys()) if (!flocks.has(id)) { making = { id, steps: flocksIn(tileData.get(id)!, detailLoaders.get(id)) }; break; }
             for (const id of flocks.keys()) if (!tileData.has(id)) {
                 for (const f of flocks.get(id)!) { scared.delete(f.id); lifts.delete(f.id); }
                 flocks.delete(id);
@@ -104,11 +108,11 @@ export const Birds = component((ctx) => {
                 if (d > VIEW) continue;
                 const b = f.birds[i];
                 let foot = pose.y;
-                if (pose.ground) {
+                if (pose.ground || pose.high) {
                     // the terrain where it stands, and the street over it; let go of over the first metres of a flight
-                    if (!pose.flying) foot = heightAt(pose.x, pose.z) ?? pose.y;
+                    if (pose.ground && !pose.flying) foot = heightAt(pose.x, pose.z) ?? pose.y;
                     const near = pose.flying ? Math.max(0, 1 - 4 * Math.min(pose.way, 1 - pose.way)) : 1;
-                    if (d < CLOSE) foot += near * lift(f, pose.x, foot, pose.z, t);
+                    if (pose.ground && d < CLOSE) foot += near * lift(f, pose.x, foot, pose.z, t);
                     foot += near * LEGS * s;
                 }
                 e.set(pose.pitch - 0.62 * pose.peck, pose.yaw, 0);
@@ -120,7 +124,7 @@ export const Birds = component((ctx) => {
                 part.makeRotationFromEuler(e.set(pose.peck * -0.75 - (pose.flying ? pose.pitch * 0.6 : pose.pitch), pose.look, 0))
                     .setPosition(NECK[0], NECK[1] - 0.012 * pose.peck, NECK[2] - nod - 0.012 * pose.peck);
                 heads.push(tmp.multiplyMatrices(m, part), HEAD[f.kind]);
-                if (pose.ground && !pose.flying && d < CLOSE) {
+                if ((pose.ground || pose.high) && !pose.flying && d < CLOSE) {
                     e.set(pose.stride > 0 ? 0.25 * Math.sin(pose.stride * Math.PI * 2) : 0, pose.yaw, 0);
                     legs.push(tmp.compose(p.set(pose.x, foot + pose.hop - LEGS * s, pose.z), q.setFromEuler(e), sc), tint);
                 }
@@ -139,15 +143,17 @@ export const Birds = component((ctx) => {
                 // folded the hand lies along the tail
                 hand.makeRotationFromEuler(e.set(0, pose.flying ? -0.12 : -0.1, fold)).setPosition(pose.flying ? ARM : 0.06, 0, 0);
                 hand.premultiply(part);
-                for (const w of d < CLOSE ? [part, hand] : [part]) { // far off the arm alone
-                    wings.push(tmp.multiplyMatrices(m, w), tint);
-                    wings.push(tmp.multiplyMatrices(m, mirror).multiply(w), tint);
+                wings.push(tmp.multiplyMatrices(m, part), tint);
+                wings.push(tmp.multiplyMatrices(m, mirror).multiply(part), tint);
+                if (d < CLOSE) { // far off the arm alone
+                    wings.push(tmp.multiplyMatrices(m, hand), tint);
+                    wings.push(tmp.multiplyMatrices(m, mirror).multiply(hand), tint);
                 }
             }
         }
-        for (const l of [bodies, heads, wings, legs]) l.flush();
+        for (const l of pools) l.flush();
     });
 
-    ctx.onUnmounted(() => { flocks.clear(); scared.clear(); for (const l of [bodies, heads, wings, legs]) l.dispose(); for (const g of geos) g.dispose(); });
+    ctx.onUnmounted(() => { flocks.clear(); scared.clear(); for (const l of pools) l.dispose(); for (const g of geos) g.dispose(); });
     return () => <primitive object={root} />;
 });
