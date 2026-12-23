@@ -14,14 +14,14 @@ export const follow = signal({ near: null as Who | null, target: null as Who | n
 
 /** Gone this long (ms; a reconnect clears everybody for a moment) before one stops following them. */
 const GONE_MS = 5000;
-let walking = false, goneAt = 0;
+let walking = false, goneAt = 0, jumpedAt = -Infinity;
 
 /** What the rest of the game says about following player `id` now. */
 export function gateOf(id: number): Gate {
-    return { friend: isFriend(remotes.get(id)?.pid ?? ''), blocked: isBlockedId(id), busy: busy(), jumpWait: jumpWait() };
+    return { friend: isFriend(remotes.get(id)?.pid ?? ''), blocked: isBlockedId(id), busy: busy(), jumpWait: jumpWait(), sinceJump: performance.now() - jumpedAt };
 }
 
-export function startFollow(w: Who): void { walking = false; goneAt = 0; follow.target = { ...w }; say(`Du följer ${w.name}. Gå själv för att sluta.`, 3500); }
+export function startFollow(w: Who): void { walking = false; goneAt = 0; jumpedAt = -Infinity; follow.target = { ...w }; say(`Du följer ${w.name}. Gå själv för att sluta.`, 3500); }
 export function stopFollow(why = ''): void {
     const t = follow.target;
     if (!t) return;
@@ -55,9 +55,10 @@ export function followTick(me: Spot, yaw: number, dt: number, ownInput: boolean,
         case 'blocked': stopFollow(); return null;
         case 'busy': stopFollow(playing() ? 'Inget följande under kurragömma.' : 'Inget följande under spelet.'); return null;
         case 'far': stopFollow(`${t.name} kom för långt bort. Bara vänner kan man följa på tåg, buss och kartan.`); return null;
+        case 'unreachable': stopFollow(`${t.name} går inte att följa dit.`); return null;
         case 'wait': return still(yaw);
         // the landing finds a free spot beside them, facing them (map/landing.ts besideSpot)
-        case 'jump': teleport(p.x, p.z, yaw, 'beside'); return still(yaw);
+        case 'jump': jumpedAt = performance.now(); teleport(p.x, p.z, yaw, 'beside'); return still(yaw);
         default: return { yaw: s.yaw, ahead: s.ahead, run: s.run };
     }
 }

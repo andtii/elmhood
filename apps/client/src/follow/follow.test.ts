@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { canFollow, FAR, followStep, gate, GO, KEEP, NEAR, nearest, RUN_AT, type Gate } from './follow.ts';
+import { AGAIN_MS, canFollow, FAR, followStep, gate, GO, KEEP, NEAR, nearest, RUN_AT, type Gate } from './follow.ts';
 
 const at = (x: number, z: number, y = 0) => ({ x, y, z });
-const ok: Gate = { friend: true, blocked: false, busy: false, jumpWait: 0 };
+const ok: Gate = { friend: true, blocked: false, busy: false, jumpWait: 0, sinceJump: Infinity };
 
 test('one may follow the nearest player close by, not one far off or a floor up', () => {
     const me = at(0, 0);
@@ -56,4 +56,17 @@ test('(4) blocking them ends it, and one can\'t start following someone one bloc
     expect(canFollow({ ...ok, blocked: true })).toBe(false);
     expect(gate(false, { ...ok, blocked: true })).toBe('blocked');
     expect(gate(true, { ...ok, blocked: true })).toBe('blocked');
+});
+
+test('a friend high up (the water tower, the balloon): after the jump one is still a floor away, so one stops', () => {
+    const me = at(0, 0), up = at(1, -2, 40);
+    expect(gate(followStep(me, 0, up, 0.1, true).far, ok)).toBe('jump');
+    // the jump lands on the ground beside them: still 40 m below, a moment later
+    expect(gate(followStep(at(2, -2), 0, up, 0.1, false).far, { ...ok, sinceJump: 1200 })).toBe('unreachable');
+});
+
+test('a friend on a bus that drives off after each jump: the second jump within a while stops it', () => {
+    expect(gate(true, { ...ok, sinceJump: 6000 })).toBe('unreachable');
+    expect(gate(true, { ...ok, sinceJump: AGAIN_MS + 1 })).toBe('jump');          // a long while later, again
+    expect(gate(false, { ...ok, sinceJump: 500 })).toBe('go');                     // close: walking on is fine
 });

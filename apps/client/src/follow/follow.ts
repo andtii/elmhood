@@ -44,16 +44,22 @@ export function followStep(me: Spot, yaw: number, them: Spot, dt: number, walkin
     return { yaw: yaw + turn, ahead, run: d > RUN_AT, far: false, walking: true };
 }
 
-/** What the rest of the game says about following them now. */
-export type Gate = { friend: boolean; blocked: boolean; busy: boolean; jumpWait: number };
+/** A jump that leaves one too far again this soon (ms: still on the wrong floor, or a bus that drove
+ *  off) means one can't follow them there. */
+export const AGAIN_MS = 10_000;
+/** What the rest of the game says about following them now; `sinceJump`: ms since one last jumped
+ *  after them (Infinity: not yet). */
+export type Gate = { friend: boolean; blocked: boolean; busy: boolean; jumpWait: number; sinceJump: number };
 /** Whether one may start following (the button shows): not someone one blocked, not during a game. */
 export const canFollow = (g: Gate) => !g.blocked && !g.busy;
-/** What to do this step: walk on (`go`), stop (blocked, in a game, or a stranger too far off: one
- *  jumps only after friends), wait for the map's one jump a second, or jump to their side. */
-export function gate(far: boolean, g: Gate): 'go' | 'jump' | 'wait' | 'blocked' | 'busy' | 'far' {
+/** What to do this step: walk on (`go`), stop (blocked, in a game, a stranger too far off: one jumps
+ *  only after friends, or a friend a jump doesn't reach: up a tower, in a balloon, on a bus), wait for
+ *  the map's one jump a second, or jump to their side. */
+export function gate(far: boolean, g: Gate): 'go' | 'jump' | 'wait' | 'blocked' | 'busy' | 'far' | 'unreachable' {
     if (g.blocked) return 'blocked';
     if (g.busy) return 'busy';
     if (!far) return 'go';
     if (!g.friend) return 'far';
+    if (g.sinceJump < AGAIN_MS) return 'unreachable';
     return g.jumpWait > 0 ? 'wait' : 'jump';
 }
