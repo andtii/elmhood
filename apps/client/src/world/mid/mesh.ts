@@ -3,7 +3,7 @@
 // from its north-west corner, so 20 km from the station nothing shakes. Each vertex knows its
 // sub-tile (`cell`), so the shader can leave out what a full tile already draws. Pure: it runs in
 // the mid worker.
-import { sortInParts, type Parts } from '../parts.ts';
+import { sortInParts, type Parts } from '../../../../../packages/town-kit/src/in-parts.ts';
 import { ROOF_TINTS, type MidBlock } from './format.ts';
 
 export type MidMesh = {

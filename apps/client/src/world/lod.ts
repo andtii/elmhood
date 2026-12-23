@@ -6,6 +6,7 @@
 import { Vector3, type BufferGeometry, type InstancedMesh, type Mesh, type MeshBasicMaterial, type Object3D, type PerspectiveCamera, type ShaderMaterial, type SkinnedMesh } from 'three';
 import { WIDTHS } from '@elmhood/town-kit';
 import { IN_FULL } from './asSeen.ts';
+import { drawBandsInView } from './inView.ts';
 import { firstThrowRange } from './nearShadows.ts';
 
 /** What is narrower than this many pixels is left out... */
@@ -57,9 +58,10 @@ export function fitDetail(root: Object3D, camera: PerspectiveCamera, height: num
         if (wide) {
             const total = geo.index!.count;
             geo.setDrawRange(0, drawnAt(wide, total, Math.min(WIDEST, d * pixel * PIXELS)));
-            if (!geo.userData.shadow) {
+            if (geo.userData.shadow === undefined) {
                 geo.userData.shadow = drawnAt(wide, total, SHADOW_WIDTH);
-                firstThrowRange(mesh, () => geo.userData.shadow as number);
+                if (geo.userData.parts && !(mesh as Partial<InstancedMesh>).isInstancedMesh && !(mesh as Partial<SkinnedMesh>).isSkinnedMesh) drawBandsInView(mesh, geo.userData.shadow as number);
+                else firstThrowRange(mesh, () => geo.userData.shadow as number);
             }
         } else if (mesh.name === 'signs') {
             if (d > SIGNS) mesh.layers.disable(0); else mesh.layers.enable(0);
