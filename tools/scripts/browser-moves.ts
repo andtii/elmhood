@@ -240,7 +240,7 @@ const TRIPS: Record<string, () => Trip> = {
 
 const town = new LocalTown({ client: 6780 + SLOT, server: 9680 + SLOT }, OUT, log);
 mkdirSync(OUT, { recursive: true });
-if (!argv.includes('--no-build')) town.build(true);
+if (!argv.includes('--no-build')) await town.build(true);
 let trip = '';
 let open: { close(): Promise<void> } | null = null;
 // stopped by hand: nothing is left behind (what was measured is in --json)

@@ -1,13 +1,12 @@
 import { loadApi } from '../../packages/load/src/index.ts';
 import { localLeader } from '../../tools/scripts/loadlocal.ts';
+import { beside } from '../../tools/scripts/beside.ts';
 import { buildLoadTown } from '../../tools/scripts/loadtown.ts';
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
@@ -35,11 +34,9 @@ import { renderAll } from '../../tools/scripts/mapimage.ts';
 import { mountainBytes } from '../../tools/scripts/mountainFile.ts';
 import { mapFiles } from '../../tools/scripts/mapCache.ts';
 import { landBytes } from '../../tools/scripts/flygland.ts';
-import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
-import { buildRideNet } from '../../tools/scripts/ridenet.ts';
-import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
+import { buildMid, midIds, readMidTiles, townTileIds } from '../../tools/scripts/midblocks.ts';
+import { walkCoder } from '../../tools/scripts/walkCode.ts';
 import { almhultTileIds, areaKey as areaKeyOf, townKeys, townTileIds as tilesOfTown } from '../../tools/pipeline/src/town-tiles.ts';
-import { POPULATION, townPopulation } from './src/townsfolk/plan.ts';
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { MEMBERS_ONLY_SETTING } from '../../packages/protocol/src/members.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
@@ -412,15 +409,16 @@ function mapImage(): Plugin {
  * asked for (start it again after a change to the mountain's shape). Nothing is committed.
  */
 function mountainFile(): Plugin {
-    const id = 'virtual:mountain', path = '/berget/mountain.bin'; let made: Uint8Array | null = null, build = false;
+    const id = 'virtual:mountain', path = '/berget/mountain.bin'; let made: Uint8Array | null = null, build: Promise<Uint8Array> | null = null, building = false;
     return {
         name: 'elmhood:mountain',
-        configResolved(c) { build = c.command === 'build'; },
+        configResolved(c) { building = c.command === 'build'; },
+        buildStart() { if (building) build ??= beside('mountain', root); },
         resolveId(s) { return s === id ? `\0${id}` : null; },
-        load(s) {
+        async load(s) {
             if (s !== `\0${id}`) return null;
             if (!build) return `export default ${JSON.stringify(path)};`;
-            return `export default import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'asset', name: 'mountain.bin', source: made ??= mountainBytes() })};`;
+            return `export default import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'asset', name: 'mountain.bin', source: await build })};`;
         },
         configureServer(server) {
             server.middlewares.use(path, (_req, res) => { res.setHeader('content-type', 'application/octet-stream'); res.setHeader('cache-control', 'no-cache'); res.end(made ??= mountainBytes()); });
@@ -433,17 +431,17 @@ function mountainFile(): Plugin {
  * fingerprint in the name (tools/scripts/flygland.ts). `pnpm dev` makes it the first time it is asked for. Nothing is committed.
  */
 function flygLand(): Plugin {
-    const id = 'virtual:flygland', path = '/flyg/kommun.bin'; let made: Uint8Array | null = null, build = false;
-    // (7: a twentieth larger than 9, in a sixth of the time)
-    const bytes = () => (made ??= gzipSync(landBytes(root), { level: build ? 7 : 5 }));
+    const id = 'virtual:flygland', path = '/flyg/kommun.bin'; let made: Uint8Array | null = null, build: Promise<Uint8Array> | null = null, building = false;
+    const bytes = () => (made ??= gzipSync(landBytes(root), { level: 5 }));
     return {
         name: 'elmhood:flygland',
-        configResolved(c) { build = c.command === 'build'; },
+        configResolved(c) { building = c.command === 'build'; },
+        buildStart() { if (building) build ??= beside('flygland', root); },
         resolveId(s) { return s === id ? `\0${id}` : null; },
-        load(s) {
+        async load(s) {
             if (s !== `\0${id}`) return null;
             if (!build) return `export default ${JSON.stringify(path)};`;
-            return `export default import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'asset', name: 'kommun.bin', source: bytes() })};`;
+            return `export default import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'asset', name: 'kommun.bin', source: await build })};`;
         },
         configureServer(server) { server.middlewares.use(path, (_req, res) => { res.setHeader('content-type', 'application/octet-stream'); res.setHeader('cache-control', 'no-cache'); res.end(bytes()); }); },
     };
@@ -456,8 +454,11 @@ function flygLand(): Plugin {
  */
 function midBlocks(): Plugin {
     const made = new Map<string, Uint8Array | null>();
+    let build: ReturnType<typeof beside<'mid'>> | null = null, building = false;
     return {
         name: 'elmhood:mid-blocks',
+        configResolved(c) { building = c.command === 'build'; },
+        buildStart() { if (building) build ??= beside('mid', root); },
         configureServer(server) {
             server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) made.clear(); });
             server.middlewares.use('/mid/', (req, res, next) => {
@@ -477,8 +478,8 @@ function midBlocks(): Plugin {
                 res.end(body);
             });
         },
-        generateBundle() {
-            for (const [name, source] of renderMid(root)) this.emitFile({ type: 'asset', fileName: `mid/${name}`, source });
+        async generateBundle() {
+            for (const [name, source] of await build!) this.emitFile({ type: 'asset', fileName: `mid/${name}`, source });
         },
     };
 }
@@ -523,10 +524,12 @@ function farBlocks(): Plugin {
 /** The town for a load test's players (tools/scripts/loadtown.ts), a file that only a test started from the
  *  admin page reads (deploy/cloudflare/src/loadTest.ts). Build only: `pnpm dev`'s tests make it themselves. */
 function loadTown(): Plugin {
+    let build: Promise<string> | null = null;
     return {
         name: 'elmhood:load-town',
         apply: 'build',
-        generateBundle() { this.emitFile({ type: 'asset', fileName: 'load-town.json', source: JSON.stringify(buildLoadTown(root)) }); },
+        buildStart() { build ??= beside('loadTown', root); },
+        async generateBundle() { this.emitFile({ type: 'asset', fileName: 'load-town.json', source: await build! }); },
     };
 }
 
@@ -541,48 +544,38 @@ function loadTown(): Plugin {
 function walkNet(): Plugin {
     const id = 'virtual:walknet', list = 'virtual:walknets';
     const code = new Map<string, string>();
-    const homes = (net: ReturnType<typeof buildWalkNet>) => net.places.reduce((a, p) => a + (p.k === 'home' ? p.w : 0), 0);
-    const build = (key: string) => {
-        const { roads, tiles, places, opts } = readTown(root, key);
-        const walk = buildWalkNet(roads, tiles, places, opts), ride = buildRideNet(roads, tiles);
-        return { walk, ride, homes: homes(walk) };
-    };
-    let almHomes = 0;
+    let one = walkCoder(root), build: ReturnType<typeof beside<'walk'>> | null = null, building = false;
     return {
         name: 'elmhood:walk-net',
+        configResolved(c) { building = c.command === 'build'; },
+        buildStart() { if (building) build ??= beside('walk', root); },
         resolveId: (s) => (s === id || s === list || s.startsWith(id + '/') ? '\0' + s : undefined),
-        load(s) {
+        async load(s) {
             if (s === '\0' + list) {
                 return `export default {${townKeys(root).map((k) => `${JSON.stringify(k)}: () => import(${JSON.stringify(`${id}/${k}`)})`).join(', ')}};`;
             }
             if (s !== '\0' + id && !s.startsWith('\0' + id + '/')) return;
             const key = s === '\0' + id ? '' : s.slice(id.length + 2);
-            if (!code.has(key)) {
-                const { walk, ride, homes: h } = build(key);
-                if (!key) almHomes = h;
-                else if (!almHomes) almHomes = build('').homes;
-                const people = key ? townPopulation(h, almHomes) : POPULATION;
-                // JSON.parse of a string is read much quicker than the same object as code
-                code.set(key, `export default JSON.parse(${JSON.stringify(JSON.stringify({ walk, ride, people }))});`);
-            }
+            if (build) return (await build).get(key);
+            if (!code.has(key)) code.set(key, one(key));
             return code.get(key);
         },
         configureServer(server) {
-            server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) { code.clear(); almHomes = 0; } });
+            server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) { code.clear(); one = walkCoder(root); } });
         },
     };
 }
 
 /**
  * `virtual:edge-ways`: the gardens' ways that go on over their tile's edge (src/world/gardens/overEdges.ts), a chunk fetched with the
- * first tile. Every garden is laid out for it (tools/scripts/edgeWays.ts), so it runs in a process of its own from the start, beside
- * the rest. Nothing is committed; in dev it is made again when asked for after a .gen.json or a looks.ts has changed.
+ * first tile. Every garden is laid out for it (tools/scripts/edgeWays.ts), so it is made from the start, beside
+ * the rest (tools/scripts/beside.ts). Nothing is committed; in dev it is made again when asked for after a .gen.json or a looks.ts has changed.
  */
 function edgeWays(): Plugin {
     const id = 'virtual:edge-ways', LATER = '"__EDGE_WAYS__"';
     let made: Promise<string> | null = null, build = false;
     const make = () => {
-        const p = promisify(execFile)(process.execPath, ['--no-warnings', join(root, 'tools/scripts/edgeWays.ts')], { maxBuffer: 1 << 26 }).then((r) => r.stdout.trim());
+        const p = beside('edgeWays', root);
         p.catch(() => { if (made === p) made = null; });   // (whoever loads it hears of it)
         return p;
     };

@@ -2124,7 +2124,7 @@ try {
     log(`steps${PART ? ` of part ${PART}` : ''}: ${STEPS.filter(want).map((s) => s !== 'arcade' ? s : TODO.cabinets ? `arcade (${TODO.cabinets.join(', ')})` : TODO.not ? `arcade (but ${TODO.not.join(', ')})` : s).join(', ') || 'none'}${plan && !opt('only') ? `\n  for what has changed since ${changedSince}:\n    ${plan.why.join('\n    ')}` : ''}`);
     // the other parts have what this change needs
     if (!STEPS.some(want)) process.exit(0);
-    if (!argv.includes('--no-build')) town.build(PROFILE);
+    if (!argv.includes('--no-build')) await town.build(PROFILE);
     await town.serve();
     if (want('pages')) await checkPages();
     // the load check as most players see it (a desktop browser); then, in pages with a touch

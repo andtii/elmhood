@@ -86,11 +86,17 @@ export class LocalTown {
     }
 
     /** `readable`: the client with its functions' names and source maps, for a profile (perf-read.ts). */
-    build(readable = false) {
+    async build(readable = false) {
         this.log('building the client (pnpm build) and the server (velt build)');
+        const run = (cmd: string, args: string[], cwd: string, env: Record<string, string> = {}) => new Promise<void>((ok, fail) => {
+            spawn(cmd, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32', env: { ...process.env, ...env } })
+                .on('error', fail).on('exit', (code, sig) => (code === 0 ? ok() : fail(new Error(`${cmd} ${args.join(' ')} failed (${code ?? sig})`))));
+        });
+        // beside each other: the server's is one processor's work, and most of the client's too
         // (the town map's picture packed quickly, where CI has none kept: nobody downloads this one)
-        execFileSync('pnpm', readable ? ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false', '--sourcemap', 'true'] : ['build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32', env: { ...process.env, ELMHOOD_MAP_QUICK: '1' } });
-        execFileSync('velt', ['build'], { cwd: join(ROOT, 'server'), stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
+        const both = [run('pnpm', readable ? ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false', '--sourcemap', 'true'] : ['build'], ROOT, { ELMHOOD_MAP_QUICK: '1' }), run('velt', ['build'], join(ROOT, 'server'))];
+        // (both ended before one that failed is told of)
+        for (const r of await Promise.allSettled(both)) if (r.status === 'rejected') throw r.reason;
     }
 
     startServer(name: string): ChildProcess {
