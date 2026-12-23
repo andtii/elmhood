@@ -22,14 +22,24 @@ export const looks: HouseLooks = {
   // Dalgatan, the east side from the north
   w1408923446: { ...GABLE, type: 'low', walls: 'brick', wall: '#9c4f38', windows: 'cross', roof: '#3e4644', front: WEST, openings: { left: door('#e9e6de') }, plinth: 0.4, garden: { street: [{ drive: 'blocks', m: 4 }, { fence: 0.9, colour: WHITE, m: 7.5 }, { open: true, m: 0.9, gate: { h: 0.85, colour: '#e8eaec' } }, { fence: 0.9, colour: WHITE, m: 3.6 }], plants: [[9, 3, 'bush', 1.2]] } },
   w1408923442: { plain: true, walls: 'brick', wall: '#9c4f38', roof: '#4a4643' },
-  w1408923444: { ...GABLE, stepRail: '#4f6d8c', walls: 'brick', wall: '#b39a62', roof: '#4c4742', front: WEST, openings: { left: door(BROWN) }, roofWindows: 1, roofWindowSide: 'left', balcony: '#4aa39c', plinth: 1, garden: { street: [{ fence: 0.9, colour: PICKET, m: 12 }, { drive: 'asphalt', m: 4 }], plants: [[4, 2, 'bush', 2]] } },
+  w1408923444: { ...GABLE, stepRail: '#4f6d8c', walls: 'brick', wall: '#b39a62', roof: '#4c4742', front: WEST, roofWindows: 1, roofWindowSide: 'left', plinth: 1,
+    // (0 to 5 m of the front, below: behind a bush)
+    openings: { left: door(BROWN), front: [{ at: 6.4, w: 2.5, h: 2, y: -1, kind: 'garage', colour: '#3f2e26' }, { at: 6.5, w: 1.6, h: 1.4, y: 2.4 }, { at: 4.2, w: 1.6, h: 2.1, y: 4.2, panes: 2 }] },
+    balconies: [{ wall: 'front', at: 4.3, w: 2.3, y: 4.15, colour: '#4aa39c' }], garden: { street: [{ fence: 0.9, colour: PICKET, m: 12 }, { drive: 'asphalt', m: 4 }], plants: [[4, 2, 'bush', 2]] } },
   w1409178698: { ...GABLE, walls: 'brick', wall: '#a4543c', windows: 'cross', roof: '#3a3634', front: WEST, openings: { left: door('#5a3a22') }, porch: 'flat', dormers: 1, dormer: 'gabled', garden: { street: [{ drive: 'slabs', m: 7 }, { fence: 0.9, colour: PICKET, m: 13 }], plants: [[4.5, 4, 'leafy', 6], [10, 4, 'fruit', 4], [2, 6, 'bush', 1]] } },
   w1409178697: { ...RENDER, wall: '#dcdcd8', roof: '#9a4a38', chimneys: 0, front: WEST, openings: { right: door(BROWN) }, dormers: 1, dormer: 'shed', roofHeight: 3.4, plinth: 0.5, garden: { street: [{ wall: 0.6, colour: '#8f9092', m: 3 }, { path: 'slabs', m: 1.5 }, { wall: 0.6, colour: '#8f9092', behind: 0.9, m: 9 }, { drive: 'blocks', m: 4 }], plants: [[-1, 4, 'fruit', 4], [2, 5, 'fruit', 4.5]] } },
   w1409178696: { ...RENDER, wall: '#e6e6e4', roof: '#a84a35', front: WEST, openings: { left: door(BROWN) }, dormers: 1, dormer: 'gabled', plinth: 0.7, garden: { street: [{ drive: 'slabs', m: 4 }, { hedge: 1.2, m: 14 }], plants: [[11, 4, 'leafy', 10]] } },
   lm3797_4129: { plain: 'carport', walls: 'wood', wall: '#ecebe7', trim: '#ecebe7', roof: '#8a8c8c', front: WEST },
   w1409179875: { plain: true, walls: 'wood', wall: '#7d2226', trim: WHITE, garage: '#7c2219', garageDoors: 'wide' },
   // the west side from the north
-  w1106018893: { ...GABLE, walls: 'brick', wall: '#a0523a', windows: 'plain', roof: '#3b3936', front: EAST, openings: { left: door(BROWN) }, balcony: '#33363a', plinth: 0.5, garden: { street: [{ fence: 0.9, colour: BLACK, iron: true, m: 2 }, { path: 'slabs', m: 1.5 }, { fence: 0.9, colour: BLACK, iron: true, m: 12 }], plants: [[8, 3, 'bush', 1.3]] } },
+  w1106018893: { ...GABLE, walls: 'brick', wall: '#a0523a', windows: 'plain', roof: '#3b3936', front: EAST, plinth: 0.5,
+    // (the garage in its cellar, 2.3 m wide at 8.9 of the right wall, is left out: its drive goes to the lane beside the house, which no word says yet)
+    openings: {
+      left: door(BROWN),
+      front: [{ at: 1.05, w: 1.5, h: 1.45, y: 1.65, panes: 2 }, { at: 3.95, w: 1.35, h: 0.55, y: 0.15, panes: 2 }, { at: 5.2, w: 0.9, h: 1.4, y: 1.75 }, { at: 4.9, w: 0.8, h: 2, y: 3.85, kind: 'door', colour: WHITE }, { at: 5.75, w: 0.75, h: 1.2, y: 4.6 }],
+      right: [{ at: 2.3, w: 1.4, h: 1.4, y: 2.1 }, { at: 5.7, w: 0.65, h: 0.65, y: 2.85 }, { at: 5.7, w: 0.9, h: 0.9, y: 0.1 }],
+    },
+    balconies: [{ wall: 'front', at: 5.3, w: 2.1, y: 3.8, colour: '#33363a', bars: true }], garden: { street: [{ fence: 0.9, colour: BLACK, iron: true, m: 2 }, { path: 'slabs', m: 1.5 }, { fence: 0.9, colour: BLACK, iron: true, m: 12 }], plants: [[8, 3, 'bush', 1.3]] } },
   w1408922675: { ...RENDER, wall: '#cdbf98', trim: BROWN, roof: '#6e4038', front: NORTH, openings: { front: [{ at: 1.8, w: 1.2, h: 1.2, panes: 2 }, { at: 4.4, w: 1.2, h: 1.2, panes: 2 }, { at: 7.6, w: 0.95, h: 2.05, kind: 'door', colour: '#6b4a35', main: true }] }, garden: { street: [{ stones: 0.8, behind: 1.6, m: 16.5 }, { path: 'gravel', m: 1 }, { stones: 0.8, behind: 1.6, m: 6.5 }, { drive: 'gravel', m: 6, deep: 5 }], left: { wall: 0.8, colour: '#8f8b84' }, plants: [[1, 2, 'leafy', 7], [7, 3, 'leafy', 8]] } },
   w1408922620: { ...RENDER, wall: '#e2e3e3', roof: '#b9bcbd', front: EAST, openings: { left: door(GREY) }, porch: 'hung', dormerAt: [{ side: 'left', at: 6.7, w: 2.4, kind: 'gabled' }, { side: 'right', at: 6.7, w: 2.4, kind: 'gabled' }], roofHeight: 4.2, garden: { street: [{ wall: 0.8, colour: '#4a4b4d', m: 5 }, { path: 'slabs', m: 1.6 }, { wall: 0.8, colour: '#4a4b4d', m: 5 }, { drive: 'asphalt', m: 4 }], plants: [[-1, 4, 'fruit', 4], [2, 2, 'bush', 0.8], [7, 2, 'bush', 0.8]] } },
   w1409168473: { plain: true, walls: 'render', wall: '#e8e8e4', trim: WHITE, roof: '#6b6e6e', garage: '#3c4644', garageDoors: 'wide' },
@@ -37,7 +47,13 @@ export const looks: HouseLooks = {
   w1408922615: { ...RENDER, wall: '#ebebe6', roof: '#6b6e6e', front: EAST, openings: { right: door('#5a3a22') }, porch: 'hung', dormerAt: [{ side: 'left', at: 7.5, w: 2.4, kind: 'gabled' }], roofHeight: 4.7, garden: { street: [{ drive: 'gravel', m: 5 }, { wall: 0.7, colour: '#8f9092', m: 12 }], plants: [[3, 4.2, 'bush', 1.4], [6, 4.2, 'bush', 1.4]] } },
   w1408922622: { plain: true, walls: 'wood', wall: '#8f95a6', trim: WHITE, roof: '#4a4643', garage: WHITE, garageDoors: 'wide' },
   w1408922623: { ...BOARDS, wall: '#8f94a5', windows: 'plain', roof: '#453b38', front: EAST, openings: { right: door(BROWN) }, porch: 'gabled', dormerAt: [{ side: 'left', at: 8, w: 5.5, kind: 'shed' }], plinth: 0.7, garden: { walk: 'slabs', street: [{ fence: 0.9, boards: true, colour: '#8b8378', m: 14 }, { open: true, m: 4 }, { drive: 'asphalt', m: 6 }], plants: [[5, 5, 'leafy', 8], [-1, 2, 'bush', 2.6]] } },
-  w1409184791: { ...BOARDS, wall: '#d9b850', roof: '#8a3f30', front: EAST, openings: { right: door('#e9e6de') }, porch: 'hung', plinth: 0.8, garden: { street: [{ drive: 'asphalt', m: 4 }, { fence: 0.8, colour: GREEN, mesh: true, m: 12.5 }, { path: 'slabs', m: 1.3 }, { fence: 0.8, colour: GREEN, mesh: true, m: 4.7 }], plants: [[6, 4.4, 'bush', 2.2], [3, 4.6, 'bush', 1.6]] } },
+  w1409184791: { ...BOARDS, wall: '#d9b850', roof: '#8a3f30', front: EAST, porch: 'hung', plinth: 0.8,
+    // (the drive's foot hides behind shrubs: how deep it lies is by eye. The side wall was seen at a slant: its places are shares of its length)
+    openings: {
+      front: [{ at: 2, w: 2.35, h: 2, y: -1.25, kind: 'garage', colour: '#3b4450' }, { at: 5.7, w: 0.9, h: 0.5, y: 0.35 }, { at: 5.5, w: 1.25, h: 1.2, y: 2, panes: 2 }, { at: 3.65, w: 1.25, h: 1.1, y: 4.8, panes: 2 }],
+      right: [{ at: 4.2, w: 0.6, h: 0.55, y: 2.55 }, { at: 5.4, w: 0.95, h: 2.05, kind: 'door', colour: '#e9e6de', main: true }, { at: 8.9, w: 1.25, h: 1.2, y: 1.9, panes: 2 }, { at: 8.9, w: 0.8, h: 0.45, y: 0.25 }],
+    },
+    garden: { street: [{ drive: 'asphalt', m: 4 }, { fence: 0.8, colour: GREEN, mesh: true, m: 12.5 }, { path: 'slabs', m: 1.3 }, { fence: 0.8, colour: GREEN, mesh: true, m: 4.7 }], plants: [[6, 4.4, 'bush', 2.2], [3, 4.6, 'bush', 1.6]] } },
   w1409184798: { ...BOARDS, wall: '#8fa588', roof: '#35373a', front: EAST, openings: { right: door('#e9e6de') }, porch: 'hung', roofHeight: 3.4, plinth: 0.8, garden: { street: [{ fence: 0.6, colour: BLACK, iron: true, m: 10 }, { drive: 'gravel', m: 7 }], plants: [[4.5, 5, 'leafy', 6]] } },
   // Storgatan, the north side from the west: their long sides to the street
   w554354788: { walls: 'brick', wall: '#8a4a38', trim: WHITE, windows: 'cross', roof: '#3a4246', roofShape: 'gabled', roofHeight: 4 },
