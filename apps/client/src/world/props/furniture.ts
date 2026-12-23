@@ -11,6 +11,7 @@ import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
 import { CLOCK } from '../platformThings.ts';
 import { buildSigns, type Sign } from './signs.ts';
+import { litProp } from './litProp.ts';
 import { shelterMaterial } from './shelterFrame.ts';
 import { shelterGlass } from './shelterGlass.ts';
 import { THING_SOLID, thingModels, type Thing } from './streetThings.ts';
@@ -22,6 +23,10 @@ import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lam
 export const PROPS_LOD_DISTANCE = 320;
 
 const mat = propMaterial(0.45);
+/** A clock's dials are white glass with a lamp behind; every minute has its line, every fifth its bar (in the model). */
+const clockMaterial = litProp('clock', `abs( at.z ) > ${(CLOCK.out + 0.007).toFixed(3)} ? 1.1 : 0.0`, `vec2 on = at.xy - vec2( 0.0, ${CLOCK.y.toFixed(2)} );
+                float far = length( on ), beat = abs( fract( atan( on.x, on.y ) * ${(30 / Math.PI).toFixed(5)} + 0.5 ) - 0.5 ) * far * ${(Math.PI / 30).toFixed(5)}, px = max( fwidth( far ), 1e-4 );
+                if ( abs( at.z ) > ${(CLOCK.out + 0.007).toFixed(3)} && far > ${(CLOCK.r * 0.88).toFixed(3)} && far < ${(CLOCK.r * 0.96).toFixed(3)} ) diffuseColor.rgb *= 1.0 - 0.85 * smoothstep( 0.003 + 0.5 * px, 0.003 - 0.5 * px, beat ) * smoothstep( 0.012, 0.004, px );`);
 const glassMat = new MeshBasicMaterial({ toneMapped: false });
 glassMat.color = bulb.value;
 const GALV = hsl(0.58, 0.05, 0.62), DARK = hsl(0.6, 0.05, 0.16), BLACK = hsl(0, 0, 0.07);
@@ -85,10 +90,10 @@ function getModels() {
     // a platform's clock: a dial to either side on a pole; its hands are trains/PlatformClocks.tsx's
     const clock = new Geo(), { y: cy, r, out } = CLOCK;
     clock.tube([0, 0, 0], [0, cy - r, 0], 0.055, 0.045, 8, DARK);
-    clock.tube([0, cy, -out], [0, cy, out], r + 0.05, r + 0.05, 20, DARK);
+    clock.tube([0, cy, -out], [0, cy, out], r + 0.05, r + 0.05, 32, DARK);
     for (const s of [1, -1]) {
-        disc(clock, [0, cy, s * out], r + 0.05, 20, DARK, 0, s < 0);
-        disc(clock, [0, cy, s * (out + 0.008)], r, 20, hsl(0.12, 0.1, 0.92), 0, s < 0);
+        disc(clock, [0, cy, s * out], r + 0.05, 32, DARK, 0, s < 0);
+        disc(clock, [0, cy, s * (out + 0.008)], r, 32, hsl(0.12, 0.1, 0.92), 0, s < 0);
         for (let i = 0; i < 12; i++) {
             const t = (i / 12) * Math.PI * 2, c = Math.cos(t), n = Math.sin(t), w = i % 3 ? 0.008 : 0.016, at = (q: number, e: number): V3 => [n * q + c * e, cy + c * q - n * e, s * (out + 0.014)];
             const four = [at(r * 0.78, -w), at(r * 0.78, w), at(r * 0.94, w), at(r * 0.94, -w)];
@@ -172,7 +177,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     const meshes: InstancedMesh[] = [], stops: (() => void)[] = [];
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pv = new Vector3(), ONE = new Vector3(1, 1, 1);
     for (const [k, list] of per) {
-        const im = new InstancedMesh(M[k], k.startsWith(GLASS) ? glassMat : k === 'shelterPanes' ? shelterGlass : k === 'shelter' ? shelterMaterial : mat, list.length);
+        const im = new InstancedMesh(M[k], k.startsWith(GLASS) ? glassMat : k === 'shelterPanes' ? shelterGlass : k === 'shelter' ? shelterMaterial : k === 'clock' ? clockMaterial : mat, list.length);
         list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), ONE)));
         im.castShadow = im.receiveShadow = !k.startsWith(GLASS) && k !== 'shelterPanes';
         im.computeBoundingSphere();
