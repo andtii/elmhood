@@ -64,6 +64,10 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         const nose = Math.max(0, 1 - d / 0.6), tail = Math.max(0, 1 - (L - d) / 0.5);
         return hw * (1 - 0.2 * nose ** 2.2 - 0.12 * tail ** 2);
     };
+    /** Seen from above the car's corners are round: so far back (m) the body's sides lie at the nose, and forwards at the tail, of what its middle does. */
+    const back = (d: number) => 0.13 * Math.max(0, 1 - d / 0.34) ** 2 - 0.1 * Math.max(0, 1 - (L - d) / 0.3) ** 2;
+    /** how much of that a corner of the ring has: none in the car's middle */
+    const ROUND = [1, 1, 1, 1, 0.95, 0.35, 0];
     const R = s.wheel.r + (s.cladding ? 0.075 : 0.055);
     const ends = (d: number) => s.sill + 0.06 * Math.max(0, 1 - d / 0.4) + 0.1 * Math.max(0, 1 - (L - d) / 0.4);
     const ring = (d: number, low: number): V3[] => {
@@ -72,7 +76,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         return UP.map((u, k) => {
             const y = k ? Math.max(was + 0.015, y0 + h * u) : low;
             was = y;
-            return [w * (1 - IN[k]!), y, z(d)];
+            return [w * (1 - IN[k]!), y, z(d + back(d) * ROUND[k]!)];
         });
     };
     /** both sides of it */
@@ -109,7 +113,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
                 const k = corners[c]!, lo = q[k]!, hi = q[corners[c + 1]!]!;
                 const lamp = k === 2, inner = tail ? 0.6 : 0.5;
                 const centre = k === 0 ? PLASTIC : tail ? BODY : k === 1 || k === 2 ? GRILLE : BODY;
-                const l1: V3 = [lo[0] * inner, lo[1], lo[2]], h1: V3 = [hi[0] * inner, hi[1], hi[2]];
+                const front = z(tail ? L : 0), l1: V3 = [lo[0] * inner, lo[1], front], h1: V3 = [hi[0] * inner, hi[1], front];
                 b.quad([-l1[0], l1[1], l1[2]], l1, h1, [-h1[0], h1[1], h1[2]], centre, out);
                 sides((_, m) => {
                     if (lamp && b.into === 'near') b.lens([m(l1), m(lo), m(hi), m(h1)], [0, 1], tail ? TAILLAMP : HEADLAMP, out);
@@ -136,7 +140,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     sides((sx, m) => {
         for (let i = 0; i + 1 < edge.length; i++) {
             const [d0, y0] = edge[i]!, [d1, y1] = edge[i + 1]!;
-            const a: V3 = [width(d0) * 0.965, y0, z(d0)], c: V3 = [width(d1) * 0.965, y1, z(d1)];
+            const a: V3 = [width(d0) * 0.965, y0, z(d0 + back(d0))], c: V3 = [width(d1) * 0.965, y1, z(d1 + back(d1))];
             const i0: V3 = [deep, y0, z(d0)], i1: V3 = [deep, y1, z(d1)], axle = Math.abs((d0 + d1) / 2 - af) < Math.abs((d0 + d1) / 2 - ar) ? af : ar;
             const arch = Math.abs((d0 + d1) / 2 - axle) < R;
             b.quad(m(a), m(c), m(i1), m(i0), UNDER, arch ? [0, s.wheel.r - (y0 + y1) / 2, axle - (d0 + d1) / 2] : [0, -1, 0]);

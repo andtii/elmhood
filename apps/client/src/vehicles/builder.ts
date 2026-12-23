@@ -287,6 +287,11 @@ function nearWheel(b: VehicleBuilder, x: number, z: number, w: WheelSpec, steers
         band(w.w - tyre, w.r, w.w, w.r, tread);
         band(w.w - tyre - bevel, w.r - bevel * 1.5, w.w - tyre, w.r, () => TYRE);
     }
+    // its inner side, seen under the car from across: the half below the axle, which doesn't turn
+    b.part = { ...turning, how: steers ? STEERS : AXLE };
+    const inner = ring(at(w.lorry === 'in' ? w.w : tyre - bevel), z, w.r, w.r, N);
+    for (let i = N / 2 + 1; i < N; i++) b.tri(inner[N / 2]!, inner[i]!, inner[(i + 1) % N]!, TYRE, [-sx, 0, 0]);
+    b.part = turning;
     if (w.lorry) {
         const dish = w.lorry === 'in' ? 0.17 : 0.06;
         band(0.02, w.rim * 0.9, bevel * 0.4, w.rim, () => STEEL);
