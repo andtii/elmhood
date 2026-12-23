@@ -16,6 +16,7 @@ import { downpipe } from './parts/downpipe.ts';
 import type { RoofPart } from './wings.ts';
 import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings } from './seen-walls.ts';
 import { worksDetails, worksGates, type Gate } from './works-details.ts';
+import { barnGate, barnGates } from './barn-details.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
 const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), CONCRETE = new Color('#a09e98');
@@ -289,6 +290,12 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     }
   } else if (style === FacadeStyle.Industrial) {
     worksDetails(m, b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise }, up);
+  } else if (b.kind === 'barn' && !b.openings && !b.garageDoor) {
+    for (const g of barnGates(b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise })) {
+      const low = rise(g.e, g.a);
+      barnGate(g, low, wall);
+      if (low < -0.15) ramp(g.e.w, g.a, g.hw + 0.2, low, solid);
+    }
   } else if ((style === FacadeStyle.Office || style === FacadeStyle.Shop) && door && !bare) {
     // a canopy over the entrance, on posts
     const a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)), hw = Math.min(2.6, a - 0.2, door.L - a - 0.2);
