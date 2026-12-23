@@ -11,6 +11,7 @@ import { me, teleport } from '../state.ts';
 import { serverNow, startTimetable } from '../trains/timetable.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
+import { underCar } from '../world/contact.ts';
 import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
@@ -108,6 +109,7 @@ export const Cars = component((ctx) => {
             const level = rare < 0 ? levelAt(d2, levels.get(id)) : levelAt(d2, levels.get(id), MID, RARE_NEAR);
             levels.set(id, level);
             (rare < 0 ? fleet : rares.of(rare)).push(type, level, m, paint, r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seed);
+            underCar(m, model, Math.sqrt(d2));
             if (rare >= 0 && d2 < SEEN_AT * SEEN_AT) {
                 seen.set(pose.x, ground.y + 0.7, pose.z).project(three.camera);
                 if (seen.z < 1 && Math.abs(seen.x) < 0.85 && Math.abs(seen.y) < 0.85) sawCar(rare);

@@ -20,6 +20,7 @@ import { linbana } from '../paradis/state.ts';
 import { ridden } from '../vehicles/rider.ts';
 import { play } from '../games/state.ts';
 import { inTheWay, tableSight } from '../games/sight.ts';
+import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
 import { Pool } from '../wildlife/pool.ts';
 import { Follow, type Owner } from './follow.ts';
 import { newParts, petModel, posePet, type Pet, type PetModel } from './models.ts';
@@ -107,6 +108,7 @@ export const Pets = component((ctx) => {
             const f = a.f;
             a.veiled = tableSight.now ? inTheWay(tableSight.now, f.x, f.y, f.z, a.veiled) : '';
             if (a.veiled === 'all' || f.grown <= 0) continue;
+            standsAt(f.x, f.y, f.z, f.yaw, 0.1, 0.24, UNDER_FEET * f.grown * contactAt(a.d, SMALL_FAR));
             if (a.d > SHADOW && !frustum.intersectsSphere((ball.center.set(f.x, f.y + 0.4, f.z), ball))) continue;
             if (a.d <= SHADOW) shadows = true;
             const { m, pools } = poolsOf(a.kind), k = m.size * f.grown;

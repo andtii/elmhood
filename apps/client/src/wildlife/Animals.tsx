@@ -15,6 +15,7 @@ import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.ts';
+import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
 import { carsAt } from '../traffic/passing.ts';
 import { TOUCH } from '../device.ts';
 import { coarse } from './coarse.ts';
@@ -246,6 +247,7 @@ export function animalLayer(S: Species) {
                     const by = heightAt(x + Math.sin(L.yaw) * 0.5, z + Math.cos(L.yaw) * 0.5) ?? ground;
                     const slope = Math.atan2(fy - by, 1);
 
+                    standsAt(x, ground, z, L.yaw, S.body.r * 0.7 * S.size * k, (S.body.along + S.body.r * 0.7) * S.size * k, UNDER_FEET * contactAt(Math.hypot(x - px, z - pz), SMALL_FAR));
                     // far off, only what the camera sees; near by, also what may throw a shadow into its picture
                     const close = Math.hypot(x - px, z - pz) < NEAR;
                     if (!close && !frustum.intersectsSphere((ball.center.set(x, ground + 0.5, z), ball))) continue;

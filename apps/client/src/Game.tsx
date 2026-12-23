@@ -55,6 +55,7 @@ import { Routine } from './places/Routine.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { Heroes } from './heroes/Heroes.tsx';
+import { Contacts } from './world/Contacts.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
 import { Snowmen } from './snowmen/Snowmen.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
@@ -479,6 +480,7 @@ export const Game = component((ctx) => {
                     <Snowmen />
                     <SvampForest />
                     <Trains />
+                    <Contacts />
                     <Planes />
                     <Halls />
                     <Screens />

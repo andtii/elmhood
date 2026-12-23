@@ -5,8 +5,9 @@ import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { carFleet, modelOf, paintOf, seedOf } from '../traffic/models.ts';
+import { carFleet, carModels, modelOf, paintOf, seedOf } from '../traffic/models.ts';
 import { levelAt } from '../vehicles/fleet.ts';
+import { underCar } from '../world/contact.ts';
 import { gardenCars } from './parked.ts';
 import { OFF, nearby, refresh, type Parked } from './nearby.ts';
 
@@ -16,7 +17,7 @@ const STEP = 12, EVERY = 20;
 const SNOW = 0.9;
 
 export const ParkedCars = component((ctx) => {
-    const fleet = carFleet();
+    const fleet = carFleet(), models = carModels();
     let ax = NaN, az = NaN, tiles = -1, left = 0;
     /** the level each is drawn at (vehicles/fleet.ts): looked at every frame, as one comes near */
     const levels = new WeakMap<Parked['stall'], number>();
@@ -35,6 +36,7 @@ export const ParkedCars = component((ctx) => {
         if (OFF) return;
         left -= dt;
         const p = me.position;
+        for (const c of nearby) underCar(c.m, models[modelOf(c.kind, c.stall.seed)]!, Math.hypot(c.x - p.x, c.z - p.z));
         if (left > 0 && tiles === loaded() && Math.hypot(p.x - ax, p.z - az) < STEP) {
             if (moved(p.x, p.z)) { fleet.park(write); fleet.flush(); }
             return;
