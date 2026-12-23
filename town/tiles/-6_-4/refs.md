@@ -87,8 +87,7 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
   south is taken for the glazed veranda. Its greenhouse, slatted screen and black shed aren't drawn.
 - **…530** stands on the tile's edge; its drives, the wall between them and the boulders are laid over it, their lengths fitted to the plot. The hedges are as long as the plots, not as measured by eye.
 - The cellar houses' ground falls 1–2 m in the map and more in life: walls a little higher at the left and lower at the right than seen.
-- **…532** stands over the tile's edge: its floor and openings go by the ground at the edge, half a metre higher than before its front. So its garage door hangs some 0.45 m over the drive.
-  Neither end wall was seen (the windows there are made up), nor the carport's depth; its roof is dark in life. Its metal chimneys are drawn in brick.
+- **…532**: neither end wall was seen (the windows there are made up), nor the carport's depth; its roof is dark in life. Its metal chimneys are drawn in brick.
 - No words for: a weeping birch (an ordinary one), sloping walls beside a drive (…527), railings on steps (…528, 530), pickets.
 - Solar panels (…508, 511, 516, 519, 525 to 528): the slope as seen, how many by eye. One field is drawn where …508 and …526 have two; …511 has them on its
   other slope too, …513 on its left hip.
