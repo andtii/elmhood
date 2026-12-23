@@ -16,7 +16,7 @@ describe('a balcony of a block of flats', () => {
     it('keeps to its slab, its handrail a metre over the floor', () => {
         for (const id of ['w1', 'w2', 'w3', 'w4', 'w5']) {
             const { n, box } = drawn(id);
-            expect(n).toBeLessThan(75);
+            expect(n).toBeLessThan(55);
             expect([box.min.x, box.max.x].map((v) => +v.toFixed(2))).toEqual([4.47, 7.53]);
             expect(box.max.z).toBeLessThan(1.36); expect(box.min.z).toBeGreaterThan(-0.01);
             expect(box.max.y).toBeCloseTo(14.02, 2); expect(box.min.y).toBeCloseTo(12.84, 2);

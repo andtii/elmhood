@@ -195,6 +195,8 @@ const seenStacks = (b: GenBuilding, walls: readonly Edge[]) => {
   return (b.balconies ?? []).flatMap((o, i) => { const e = named[o.wall ?? 'front']; if (!e) return []; const { a, wide } = onWall(e, o.at, o.w ?? 3.1); return [{ e, i, a, hw: wide / 2, o }]; });
 };
 
+/** A block with more balconies than this (a hotel) has them simpler. */
+const MANY = 40;
 /** So far out a patio under them goes (m). */
 const PATIO = 1.8;
 /** The stacks with a patio under them, where one walks out on the ground: all of a block's, or none (none where its balconies were seen). */
@@ -278,7 +280,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     /** One at the storey `k`, `hw` to each side of `a`, the door out to it towards one end. */
     const balcony = (e: Edge, a: number, hw: number, k: number, deep: number, rail: Color, seed: string, at?: number, roof?: number) => {
       const y = at ?? k * lh + 0.08, d = Math.min(1.11, hw - 0.44);
-      blockBalcony(e.w, a, hw, y, deep, rail, look, roof);
+      blockBalcony(e.w, a, hw, y, deep, rail, look, roof, stacks.length * (levels - 1) > MANY);
       e.w.rect(a + d - 0.39, a + d + 0.39, y, y + 2.15, 0.02, LIGHT);
       e.w.pane(a + d - 0.31, a + d + 0.31, y + 0.1, y + 2.07, 0.03, chance(id, seed));
     };
