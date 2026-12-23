@@ -1,6 +1,7 @@
 // Breath in the cold: only when it is cold, in time with how hard one works, a small cloud that goes forward, spreads and is gone.
 import { describe, expect, it } from 'vitest';
-import { Breath, breathAt, breatheOn, LASTS, muzzleOf, newLungs } from './breath.ts';
+import { Group } from 'three';
+import { Breath, breathAt, breatheOn, LASTS, muzzleOf, newLungs, pastLens } from './breath.ts';
 import { deerHead } from '../wildlife/model.ts';
 
 const puffsIn = (speed: number, s: number) => { const l = newLungs(); let n = 0; for (let t = 0; t < s; t += 1 / 60) if (breatheOn(l, 1 / 60, speed) >= 0) n++; return n; };
@@ -34,6 +35,22 @@ describe('breath', () => {
         l.at = 0.999; l.out = 9;
         one();
         expect(inAir(b, 0.1)).toEqual([]);
+    });
+
+    it("of one's own is a little smaller, fainter, lower, aside and sooner gone, and nobody's is before the lens", () => {
+        const me = new Group(), one = (whose: Group) => {
+            const b = new Breath(), l = newLungs();
+            b.now = 1; b.mine = me; l.at = 0.999; l.out = 9;
+            b.breathe(l, 1 / 60, 0, 0, 1.4, 0, 0, -1, 1, whose);
+            return { at: inAir(b, 0.4)[0]!, late: inAir(b, LASTS * 0.85 - 0.4) };
+        };
+        const own = one(me), other = one(new Group());
+        expect(own.at[3]!).toBeLessThan(0.95 * other.at[3]!);
+        expect(own.at[4]!).toBeLessThan(0.8 * other.at[4]!);
+        expect(own.at[1]!).toBeLessThan(other.at[1]! - 0.04);
+        expect(Math.abs(own.at[0]!)).toBeGreaterThan(0.1);
+        expect([own.late.length, other.late.length]).toEqual([0, 1]);
+        expect([pastLens(0.1), pastLens(0.5), pastLens(1.3), pastLens(4)]).toEqual([0, 0, 1, 1]);
     });
 
     it("comes out of an animal's muzzle, the foremost of its head", () => {
