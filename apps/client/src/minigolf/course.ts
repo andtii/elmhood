@@ -84,17 +84,18 @@ export type Plate = { id: string; c: Circle; deck?: string };
  * - `sine`: back and forth between p0 and p1 every `period`;
  * - `run`: from p0 to p1 during the first `on` seconds of each period, gone the rest of it (a train);
  * - `gate`: at p0 during the first `on` seconds of each period, gone the rest (a barrier down, a rabbit up);
- * - `spin`: turning about p0 once a period, with `arms` arms through the middle;
+ * - `spin`: turning about p0 once a period, with `arms` arms through the middle; with an `orbit`, riding round p0 so many metres from it,
+ *   as what stands on a carousel (`ang`: where on its round it begins);
  * - `swing`: about p0, `amp` radians to either side of `ang` and back every period (a pendulum, a bat).
  * It stands on `deck` (else on the first), `tall` m high: a ball in the air passes over it.
- * `look` says what it is drawn as.
+ * `id`: a switch, set off when the ball hits it. `look` says what it is drawn as.
  */
 export type Mover = {
     k: 'sine' | 'run' | 'gate' | 'spin' | 'swing';
     p0: P2; p1?: P2;
     len: number; r: number; ang?: number; amp?: number;
-    period: number; phase?: number; on?: number; arms?: number;
-    deck?: string; tall?: number; when?: When;
+    period: number; phase?: number; on?: number; arms?: number; orbit?: number;
+    deck?: string; tall?: number; when?: When; id?: string;
     look: string;
 };
 
