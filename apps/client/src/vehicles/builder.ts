@@ -91,6 +91,13 @@ export class VehicleBuilder {
         this.part = STILL;
     }
 
+    /** What `draw` draws are a car's tail lamps as they are far off, plain: they blink, all of the lamp. */
+    farTail(draw: () => void) {
+        this.part = { x: 0, y: 0, z: 0.4, how: BODY };
+        draw();
+        this.part = STILL;
+    }
+
     /** A joint between two panels: a dark line from a to b, `w` wide, on a face that looks towards `out` (put it a few millimetres off that); or a crease, in a surface of its own. */
     seam(a: V3, b: V3, w: number, out: V3, s = SEAM) {
         const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
