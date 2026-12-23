@@ -117,7 +117,8 @@ export type TileLook = {
   garden?: SeenGarden;
   /** a balcony at the upper floor, in the gable towards the street or on a two-storey house's front: its railing's colour, '#rrggbb' */
   balcony?: string;
-  /** balconies on whichever walls they were seen, each where it is (needs `front`); then `balcony` isn't needed */
+  /** balconies on whichever walls they were seen, each where it is (needs `front`); then `balcony` isn't needed. A block of flats has these and no made-up ones:
+   *  each at the storey nearest its `y`, without one a stack of them, one at every storey over the ground's */
   balconies?: readonly SeenBalcony[];
   /** rooms of glass built onto its walls, each where it was seen (needs `front`) */
   glassRooms?: readonly Omit<SeenRoom, 'stands'>[];

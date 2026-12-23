@@ -49,4 +49,14 @@ describe('blocks', () => {
         extra.forEach((n, i) => expect(blocked[i]).toBeLessThan(n));
         expect(draw(ids[0], true).solid.triangles).toBeGreaterThan(0); // the steps
     });
+    it('flats have the balconies that were seen, and no made-up ones', () => {
+        const at = (balconies: GenBuilding['balconies']) => draw({ ...flats, front: 0, balconies }, true).m.triangles, none = at([]);
+        const one = at([{ wall: 'back', at: 5, y: 3, colour: '#b5665a' }]) - none;
+        expect(one).toBeGreaterThan(20);
+        expect(at([{ wall: 'back', at: 5, y: 3, colour: '#b5665a' }, { wall: 'back', at: -5, y: 0.5, colour: '#b5665a' }]) - none).toBe(2 * one);
+        // no height said: one at every storey over the ground's
+        const stack = at([{ wall: 'back', at: 5, colour: '#b5665a' }]) - none;
+        expect(stack % one).toBe(0);
+        expect(stack).toBeGreaterThan(one);
+    });
 });
