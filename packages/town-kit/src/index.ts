@@ -19,6 +19,7 @@ export * from './open-block.ts';
 export * from './bike-places.ts';
 export * from './boards.ts';
 export * from './trampolines.ts';
+export * from './shrub-places.ts';
 export * from './disc-baskets.ts';
 export * from './parts/index.ts';
 export * from './wings.ts';
