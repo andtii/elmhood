@@ -2,10 +2,10 @@
 // grid, heights from the terrain, forest, lakes and rivers in the picture, buildings big enough to see.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inBox, regionPieces, type Region } from './region.ts';
-import { FAR, FAR_N, buildFar } from './build-far.ts';
+import { FAR, FAR_N, buildFar, recolourFar } from './build-far.ts';
 import type { OsmArea, OsmData, XZ } from './osm.ts';
 import { decodeMid } from '../../../apps/client/src/world/mid/format.ts';
 
@@ -49,4 +49,10 @@ test('a far block: heights from the terrain, forest share, a lake and a road in 
   assert.equal(b.forest[10 * cn + 80], 0, 'east of it');
   assert.equal(b.buildings.length, 0, 'no terrain model: no buildings');
   assert.deepEqual(buildFar(p, data, (x) => 100 + x / 100, null), buildFar(p, data, (x) => 100 + x / 100, null));
+});
+
+test('the committed blocks have today\'s colours: after a change to MID_PALETTE, node src/build-far.ts --colours', () => {
+  const dir = join(import.meta.dirname, '../../../town/far');
+  const old = readdirSync(dir).filter((n) => /^f.*\.bin$/.test(n)).filter((n) => { const was = readFileSync(join(dir, n)); return !was.equals(recolourFar(new Uint8Array(was))); });
+  assert.deepEqual(old, []);
 });
