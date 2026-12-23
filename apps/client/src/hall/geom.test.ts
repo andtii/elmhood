@@ -136,4 +136,12 @@ describe('halls', () => {
         for (const [u, v] of [[1, 1], [42, 1], [42, 29], [1, 29], [21, 15]] as const) expect(at(u, v), `${u}, ${v}`).toBeGreaterThan(0.3);
         for (const [u, v] of [[-4, 15], [47, 15], [21, -4], [21, 34]] as const) expect(at(u, v), `${u}, ${v}`).toBe(0);
     });
+    it('lights the top of a large hall\'s wall also where a low lamp hangs by the door outside', () => {
+        const h: Hall = { id: 'h', name: 'H', floor: [[0, 0], [40, 0], [40, 30], [0, 30]], floorY: 100, ceilingY: 109, boards: [], doors: [] };
+        const n = 80, m = 1.25, map = new Float32Array(n * n * 4), o = (Math.floor(30 / m) * n + Math.floor(50 / m)) * 4;   // at (20, 0)
+        splat([{ x: 20, y: 103, z: -0.5, r: 6, k: 0.8 }], -30, -30, map, n, m);
+        expect(map[o + 1]! / map[o]!).toBeCloseTo(103 - 100);
+        splat(hallLamps(h), -30, -30, map, n, m);
+        expect(map[o + 1]! / map[o]!).toBeGreaterThan(9);
+    });
 });
