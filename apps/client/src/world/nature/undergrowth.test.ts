@@ -40,8 +40,8 @@ describe('undergrowth', () => {
     });
     it('has young spruces, stumps and a fallen trunk here and there, clear of every trunk, so few that one walks freely', () => {
         const of = (kind: string) => list.filter((g) => g.kind === kind), off = (x: number, z: number) => Math.min(...trees.map(([a, b]) => Math.hypot(a - x, b - z)));
-        expect(of('young').length / trees.length).toBeGreaterThan(0.08); expect(of('young').length / trees.length).toBeLessThan(0.3);
-        expect(of('stump').length).toBeGreaterThan(3); expect(of('log').length).toBeGreaterThan(0); expect(of('log').length).toBeLessThan(trees.length * 0.03);
+        expect(of('young').length / trees.length).toBeGreaterThan(0.2); expect(of('young').length / trees.length).toBeLessThan(0.45);
+        expect(of('stump').length).toBeGreaterThan(3); expect(of('log').length).toBeGreaterThan(0); expect(of('log').length).toBeLessThan(trees.length * 0.06);
         for (const g of [...of('young'), ...of('stump')]) expect(off(g.x, g.z)).toBeGreaterThan(2.2);
         for (const g of of('log')) for (const [x, z] of logAlong(g)) { expect(off(x, z)).toBeGreaterThan(0.95); expect(x > t.bounds.minX && x < t.bounds.maxX && z > t.bounds.minZ && z < t.bounds.maxZ).toBe(true); }
     });

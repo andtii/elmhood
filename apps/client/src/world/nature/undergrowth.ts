@@ -16,6 +16,8 @@ import { LOG_LONG, LOG_R, type Growth } from './undergrowthPlan.ts';
 
 /** How far (m) from the camera it stands; it grows up out of the ground over the last metres. */
 const REACH = TOUCH ? 26 : 36, GROWS = 9;
+/** A young spruce is so much wider for its height than a grown one. */
+const BUSHY = 1.6;
 const UP = (x: number, z: number) => new Vector3(x * 0.6, 1, z * 0.6).normalize();
 
 const TUFTS = [[0, 0, 0.6], [0.78, 0.3, 0.5], [-0.3, 0.8, 0.52], [-0.85, -0.2, 0.46], [0.25, -0.85, 0.55], [1.15, -0.55, 0.4]] as const;
@@ -43,12 +45,28 @@ function stalks(): BufferGeometry {
 }
 
 const PALE = new Color(0.36, 0.25, 0.13), GREY = new Color(0.12, 0.1, 0.085), MOSS = new Color(0.1, 0.15, 0.04);
+/** A young spruce: the grown one's model for the middle distance, down on the ground. Its boughs look more to the side: made so small and wide they
+ *  would all face up, and be nothing but snow in winter. */
+function young(): BufferGeometry {
+    const g = speciesModels().spruce.midCrown.clone(), p = g.getAttribute('position'), n = g.getAttribute('normal'), v = new Vector3();
+    g.computeBoundingBox();
+    const down = g.boundingBox!.min.y + 0.3;
+    for (let i = 0; i < p.count; i++) {
+        p.setY(i, p.getY(i) - down);
+        v.fromBufferAttribute(n, i);
+        v.y *= 0.55;
+        v.normalize();
+        n.setXYZ(i, v.x, v.y, v.z);
+    }
+    return g;
+}
+
 /** The stump of a felled tree: roots spreading at its foot, moss up one side, the cut gone grey. */
 function stump(): BufferGeometry {
     const g = new Geo(), r = rng(68), N = 8, ring = (y: number, rad: number, wild: number, c: (i: number) => Color, up: number) => Array.from({ length: N }, (_, i) => { const a = (i / N) * 6.283, d = rad * (1 + (i % 2 ? -wild : wild) + (r() - 0.5) * wild); return g.vert([Math.cos(a) * d, y, Math.sin(a) * d], [Math.cos(a), up, Math.sin(a)], WHITE[0], WHITE[1], c(i)); });
-    const side = (i: number) => (i < 3 ? MOSS : GREY), a = ring(-0.04, 0.34, 0.2, (i) => (i < 5 ? MOSS : GREY), 0.5), b = ring(0.12, 0.21, 0.05, side, 0.1), c = ring(0.33, 0.19, 0.03, side, 0);
+    const side = (i: number) => (i < 2 ? MOSS : GREY), a = ring(-0.04, 0.34, 0.2, (i) => (i < 4 ? MOSS : GREY), 0.5), b = ring(0.12, 0.21, 0.05, side, 0.1), c = ring(0.33, 0.19, 0.03, side, 0);
     for (const [low, high] of [[a, b], [b, c]] as const) for (let i = 0; i < N; i++) { const j = (i + 1) % N; g.idx.push(low[i]!, high[i]!, low[j]!, low[j]!, high[i]!, high[j]!); }
-    const cut = ring(0.33, 0.19, 0.03, () => PALE.clone().multiplyScalar(0.75), 9), mid = g.vert([0.02, 0.345, 0], [0, 1, 0], WHITE[0], WHITE[1], PALE);
+    const cut = ring(0.33, 0.19, 0.03, () => PALE.clone().multiplyScalar(0.75), 9), mid = g.vert([0.02, 0.385, 0], [0, 1, 0], WHITE[0], WHITE[1], PALE);
     for (let i = 0; i < N; i++) g.idx.push(mid, cut[(i + 1) % N]!, cut[i]!);
     return g.geometry();
 }
@@ -95,7 +113,7 @@ let made: Record<'berries' | 'stalks' | 'stump' | 'log' | 'young' | 'rough' | 'y
  *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
 export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: PutStand): (() => void) | null {
     if (!list.length) return null;
-    const models = made ??= { berries: berries(), stalks: stalks(), stump: stump(), log: log(), young: speciesModels().spruce.midCrown, rough: rough('green'), yellow: rough('yellow'), brown: rough('brown'), bare: rough(null), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), slope = new Vector3(), p = new Vector3(), sv = new Vector3();
+    const models = made ??= { berries: berries(), stalks: stalks(), stump: stump(), log: log(), young: young(), rough: rough('green'), yellow: rough('yellow'), brown: rough('brown'), bare: rough(null), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), slope = new Vector3(), p = new Vector3(), sv = new Vector3();
     // (the ferns turn a little before the trees and wither with them; in winter they are gone and the sedge is straw)
     const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { berries: leaves < 0.35 ? models.stalks : models.berries, young: models.young, stump: models.stump, log: models.log, rough: leaves < 0.35 ? models.bare : autumn > 0.7 ? models.brown : autumn > 0.15 ? models.yellow : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
     const kinds = (['berries', 'rough', 'sedge', 'young', 'stump', 'log'] as const).flatMap((kind) => {
@@ -121,7 +139,7 @@ export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x:
                 q.setFromAxisAngle(up, g.yaw);
                 // (a fallen trunk lies on the slope)
                 if (g.kind === 'log') { const at = (x: number, z: number) => sampleGrid(t.terrain[0], x, z); q.premultiply(tilt.setFromUnitVectors(up, slope.set(at(g.x - 2, g.z) - at(g.x + 2, g.z), 4, at(g.x, g.z - 2) - at(g.x, g.z + 2)).normalize())); }
-                m.compose(p.set(g.x, k.y[i]!, g.z), q, sv.setScalar(s)).toArray(k.m, i * 16);
+                m.compose(p.set(g.x, k.y[i]!, g.z), q, g.kind === 'young' ? sv.set(s * BUSHY, s, s * BUSHY) : sv.setScalar(s)).toArray(k.m, i * 16);
                 k.near[n++] = i;
             });
             k.n = n;

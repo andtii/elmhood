@@ -25,7 +25,7 @@ export function undergrowthOf(trees: Iterable<readonly [x: number, z: number]>, 
         const q = rng(hashXZ(tx, tz, 78)), pick = q(), kind = pick < YOUNG ? 'young' : pick < STUMP ? 'stump' : pick < LOG ? 'log' : null;
         if (!kind) continue;
         for (let k = 0; k < 4; k++) {
-            const a = q() * 6.28, d = FROM + 0.3 + q() * 2.6, x = tx + Math.cos(a) * d, z = tz + Math.sin(a) * d, yaw = q() * 6.28, s = kind === 'young' ? 0.035 + 0.07 * q() ** 1.6 : 0.8 + q() * 0.5;
+            const a = q() * 6.28, d = FROM + 0.3 + q() * 2.6, x = tx + Math.cos(a) * d, z = tz + Math.sin(a) * d, yaw = q() * 6.28, s = kind === 'young' ? 0.055 + 0.085 * q() ** 1.4 : kind === 'stump' ? 1 + q() * 0.6 : 0.85 + q() * 0.45;
             const free = kind === 'log' ? logAlong({ x, z, yaw, s }).every(([lx, lz]) => inside(lx, lz) && near(lx, lz) > 1) : inside(x, z) && near(x, z) > FROM;
             if (free) { out.push({ kind, x, z, yaw, s }); break; }
         }
@@ -34,9 +34,9 @@ export function undergrowthOf(trees: Iterable<readonly [x: number, z: number]>, 
 }
 
 /** Of every tree, the share with a young spruce by it, and (each from the one before on) a stump and a fallen trunk. */
-const YOUNG = 0.27, STUMP = 0.33, LOG = 0.35;
+const YOUNG = 0.42, STUMP = 0.52, LOG = 0.56;
 /** A fallen trunk is so long, and so thick at its middle (m, times its `s`). */
-export const LOG_LONG = 4.6, LOG_R = 0.16;
+export const LOG_LONG = 4.6, LOG_R = 0.175;
 /** Five places along a fallen trunk, end to end. */
 export const logAlong = (g: { x: number; z: number; yaw: number; s: number }): [number, number][] => [-2, -1, 0, 1, 2].map((k) => [g.x + Math.cos(g.yaw) * k * LOG_LONG * g.s / 4, g.z - Math.sin(g.yaw) * k * LOG_LONG * g.s / 4]);
 
