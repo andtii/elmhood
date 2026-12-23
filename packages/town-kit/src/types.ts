@@ -39,7 +39,7 @@ export type GenBuilding = {
    *  faces this compass bearing (degrees); the roof is this high over the walls (m) */
   ridgeSeen?: boolean; front?: number; roofHeightSeen?: number;
   /** from the tile's looks.ts: the windows' glazing bars, the front door's colour, lying boards, two chimneys */
-  windows?: 'plain' | 'split' | 'cross'; doorColour?: string; boards?: 'standing' | 'lying'; chimneys?: 0 | 1 | 2;
+  windows?: 'plain' | 'split' | 'cross'; doorColour?: string; boards?: 'standing' | 'lying'; chimneys?: 0 | 1 | 2; /** each where it was seen */ chimneysSeen?: readonly SeenChimney[];
   /** from the tile's looks.ts or its neighbourhood (villa-areas.ts), '' for none: a garage in a wing with a door of this colour, a bay window
    *  beside the front door, gables of painted boards in this colour over walls of brick */
   garageDoor?: string; garageSide?: 'left' | 'right'; bayWindow?: boolean; gableColour?: string;
@@ -96,6 +96,10 @@ export type SeenBalcony = { wall?: WallName; at?: number; w?: number; y?: number
 export type SeenRoom = { wall: WallName; at?: number; w?: number; deep?: number; h?: number; sill?: number; colour?: string; roof?: string;
   /** where it stands, worked out as the tile loads (glass-room.ts `roomsFit`), never written in looks.ts: along the wall `edge`, heights over the floor */
   stands?: { edge: number; a0: number; a1: number; deep: number; ring: XZ[]; foot: number; zero: number; low: number } };
+
+/** A chimney as it was seen (looks.ts `chimneys`): metres from the front's left corner along the ridge, or from the gable to the street, to its middle (left out:
+ *  somewhere there); its colour ('#rrggbb'; left out: of brick); how wide it is along the ridge; and the slope it stands in, just under the ridge. */
+export type SeenChimney = { at?: number; colour?: string; w?: number; side?: 'front' | 'left' | 'right' | 'back' };
 
 /** Solar panels in one slope of the main roof as they were seen (looks.ts): `cols` beside each other (each 1.05 m wide) and `rows` of them up the
  *  slope (1.75 m each; 2). `side`: the slope as `roofWindowSide` says it. `at`: the field's middle, metres from the front's left corner, or

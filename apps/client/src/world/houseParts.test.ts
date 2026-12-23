@@ -140,6 +140,24 @@ describe('what a line in looks.ts puts on a house', () => {
         const doors = (l: Partial<TileLook>) => glass(draw(seen({ type: 'two', balconies: [{ colour: '#00ff00' }], ...l }, two)).m).filter((q) => q.z > 9 && q.y > 12.8).length;
         expect([doors({}), doors({ openings: { front: [] } })]).toEqual([8, 0]);
     });
+    it('chimneys each where they were seen, of their colour and width, in the slope they stood in', () => {
+        const green = (chimneys: TileLook['chimneys'], b?: GenBuilding) => draw(seen({ chimneys }, b)).m.filter((q) => q.g > 5 * Math.max(q.r, q.b, 0.01)), mid = (l: number[]) => (Math.min(...l) + Math.max(...l)) / 2, wide = (l: number[]) => Math.max(...l) - Math.min(...l);
+        const one = green([{ at: 4, colour: '#00ff00', w: 1 }]);
+        expect(mid(one.map((q) => q.x))).toBeCloseTo(4);
+        expect(wide(one.map((q) => q.x))).toBeCloseTo(1);
+        // over the ridge (13 + 3.4), and no farther out than the roof goes
+        expect(Math.max(...one.map((q) => q.y))).toBeGreaterThan(16.8);
+        expect(Math.max(...green([{ at: 40, colour: '#00ff00' }]).map((q) => q.x))).toBeLessThan(16);
+        const [front, back] = (['front', 'back'] as const).map((side) => mid(green([{ at: 8, colour: '#00ff00', side }]).map((q) => q.z)));
+        expect([front! > 4.7, back! < 4.3]).toEqual([true, true]);
+        // the gable to the street: from that gable in
+        const turned = house({ footprint: [[0, 0], [9, 0], [9, 16], [0, 16]], obb: { cx: 4.5, cz: 8, angle: Math.PI / 2, len: 16, wid: 9 } });
+        expect(mid(green([{ at: 3, colour: '#00ff00' }], turned).map((q) => q.z))).toBeCloseTo(13);
+        // as many as were seen, one without a place somewhere on the ridge; brick where no colour was said
+        const colour = '#00ff00', n = (l: TileLook['chimneys']) => green(l).length / one.length;
+        expect([n([{ colour }]), n([{ at: 3, colour }, { at: 7, colour }, { at: 12, colour }]), n([])]).toEqual([1, 3, 0]);
+        expect(green([{ at: 3 }])).toHaveLength(0);
+    });
     it('a carport at the end it was seen at, solid but open, and none where something stands', () => {
         const at = (side: 'left' | 'right', h = how()) => carportAt(seen({ carport: side }), { nx: 0, nz: 1 }, h.site);
         const mid = (c: ReturnType<typeof at>) => c!.f.P(c!.w / 2, 0, 0)[0];

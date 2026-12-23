@@ -29,7 +29,7 @@ export type Busy = { u: number; hw: number; side: number };
 
 /** Which slope of the roof was meant: the one towards the street (`back`: the other); where the gable stands there, the one to the right of it
  *  unless the left one was seen. */
-function slopeSide(fr: LocalFrame, front: Front, where?: 'left' | 'right' | 'back'): 1 | -1 {
+export function slopeSide(fr: LocalFrame, front: Front, where?: 'left' | 'right' | 'back'): 1 | -1 {
   const [vx, , vz] = fr.N(0, 1, 0), out = vx * front.nx + vz * front.nz, right = vx * front.nz - vz * front.nx;
   return (where === 'left' || where === 'right') && Math.abs(right) > 0.7 ? (right > 0 === (where === 'right') ? 1 : -1)
     : Math.abs(out) > 0.7 ? (out > 0 === (where !== 'back') ? 1 : -1) : right > 0 ? 1 : -1;

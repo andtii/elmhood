@@ -8,7 +8,7 @@ import type { RoofPart } from './wings.ts';
 import { FacadeStyle, bayWidth, type Taken } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, houseLook, type HouseLook } from './house-look.ts';
-import { addVents, addRoofWindows, addSolar, dormersAt, frontSeen, ridgeAt, type Busy } from './house-extras.ts';
+import { addVents, addRoofWindows, addSolar, dormersAt, frontSeen, ridgeAt, slopeSide, type Busy } from './house-extras.ts';
 import { sideSteps } from './parts/side-steps.ts';
 import { bar } from './yard.ts';
 
@@ -159,18 +159,21 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const fr = main && new LocalFrame(main.cx, main.cz, main.angle, b.base);
   const midU = main ? (main.u0 + main.u1) / 2 : 0, len = main ? main.u1 - main.u0 : 0;
   if (main && fr) {
-    // a chimney, or two as seen (looks.ts) towards the ends
-    const chimneys = b.chimneys ?? (b.chimney ?? chance(id, 'chimney') < 0.88 ? 1 : 0);
-    const stacks: number[] = [];
-    for (let k = 0; k < chimneys; k++) {
-      const u = chimneys === 2 ? midU + (k ? 1 : -1) * len * (0.2 + 0.08 * chance(id, 'cu')) : midU + (chance(id, 'cu') - 0.5) * len * 0.5;
-      const v = (chance(id, 'cv') - 0.5) * main.W * 0.35;
+    // the chimneys as they were seen (looks.ts), else one, or two towards the ends
+    const stacks: number[] = [], stack = (u: number, v: number, hw: number, col: Color) => {
+      const t = b.height + main.h + 0.75;
       stacks.push(u);
-      const col = look.style === FacadeStyle.BrickHouse || chance(id, 'cc') < 0.5 ? BRICK : chance(id, 'cc') < 0.75 ? PLASTER : METAL;
-      const hw = chance(id, 'cw') < 0.3 ? 0.48 : 0.32, t = b.height + main.h + 0.75;
       box(m, fr, u - hw, u + hw, v - 0.28, v + 0.28, b.height + main.h * 0.55, t, col);
       box(m, fr, u - hw - 0.06, u + hw + 0.06, v - 0.34, v + 0.34, t, t + 0.07, METAL);
-    }
+    };
+    const chimneys = b.chimneys ?? (b.chimney ?? chance(id, 'chimney') < 0.88 ? 1 : 0), madeAt = (k: number) => (chimneys === 2 ? midU + (k ? 1 : -1) * len * (0.2 + 0.08 * chance(id, 'cu')) : midU + (chance(id, 'cu') - 0.5) * len * 0.5);
+    const v = (chance(id, 'cv') - 0.5) * main.W * 0.35, seen = b.chimneysSeen && frontDoor(b, f);
+    if (b.chimneysSeen && seen) b.chimneysSeen.forEach((c, k) => {
+      const to = frontSeen(b, seen), hw = Math.min(1.5, c.w ?? 0.7) / 2, room = len / 2 - hw - 0.3;
+      const u = c.at === undefined ? madeAt(k) : ridgeAt(b, main, to, c.at);
+      stack(Math.max(midU - room, Math.min(midU + room, u)), c.side ? slopeSide(fr, to, c.side === 'front' ? undefined : c.side) * main.W * 0.175 : v, hw, c.colour ? new Color(c.colour) : BRICK);
+    });
+    else for (let k = 0; k < chimneys; k++) stack(madeAt(k), v, chance(id, 'cw') < 0.3 ? 0.48 : 0.32, look.style === FacadeStyle.BrickHouse || chance(id, 'cc') < 0.5 ? BRICK : chance(id, 'cc') < 0.75 ? PLASTER : METAL);
     // downpipes, at two corners across from each other
     for (const s of chance(id, 'pipe') < 0.5 ? [-1, 1] : [1, -1]) {
       const u = s > 0 ? main.u1 - 0.18 : main.u0 + 0.18, v = s * (main.W + 0.07);
