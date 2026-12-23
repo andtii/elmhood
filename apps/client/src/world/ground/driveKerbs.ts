@@ -2,8 +2,8 @@
 // it over its outermost part. Pure.
 import type { XZ } from '@elmhood/town-kit';
 
-/** A lowered kerb: its middle on the carriageway's edge, the way along it, the way out from the street, and half how wide it is (m). */
-export type Low = { k: XZ; t: XZ; n: XZ; half: number };
+/** A lowered kerb: its middle on the carriageway's edge, the way along it, the way out from the street, half how wide it is, and over how much it comes up again at each side (m; RAMP if not said). */
+export type Low = { k: XZ; t: XZ; n: XZ; half: number; ramp?: number };
 
 /** The kerb is at most so far from the drive's end (m): behind the pavement, and a little; and so far on the way the drive runs. */
 const NEAR = 3.4, REACH = 6;
@@ -34,7 +34,7 @@ export function lowKerbs(drives: readonly { a: XZ; b: XZ; w: number }[], edge: (
 }
 
 /** Is (x, z) within `far` metres of where a lowered kerb slopes. */
-export const nearLow = (lows: readonly Low[], x: number, z: number, far: number) => lows.some((l) => Math.hypot(x - l.k[0], z - l.k[1]) < l.half + RAMP + far);
+export const nearLow = (lows: readonly Low[], x: number, z: number, far: number) => lows.some((l) => Math.hypot(x - l.k[0], z - l.k[1]) < l.half + (l.ramp ?? RAMP) + far);
 
 /** How far down the kerb and the pavement are at a point: 0 (full height) to 1. */
 export function lowAt(lows: readonly Low[], x: number, z: number): number {
@@ -42,9 +42,9 @@ export function lowAt(lows: readonly Low[], x: number, z: number): number {
     for (const l of lows) {
         const dx = x - l.k[0], dz = z - l.k[1];
         if (dx * dx + dz * dz > 36) continue;
-        const u = Math.abs(dx * l.t[0] + dz * l.t[1]) - l.half, v = dx * l.n[0] + dz * l.n[1];
-        if (u > RAMP || v < -0.8 || v > KERB + SLOPE) continue;
-        best = Math.max(best, (u < 0 ? 1 : 1 - u / RAMP) * (v < KERB ? 1 : 1 - (v - KERB) / SLOPE));
+        const u = Math.abs(dx * l.t[0] + dz * l.t[1]) - l.half, v = dx * l.n[0] + dz * l.n[1], ramp = l.ramp ?? RAMP;
+        if (u > ramp || v < -0.8 || v > KERB + SLOPE) continue;
+        best = Math.max(best, (u < 0 ? 1 : 1 - u / ramp) * (v < KERB ? 1 : 1 - (v - KERB) / SLOPE));
     }
     return best;
 }
