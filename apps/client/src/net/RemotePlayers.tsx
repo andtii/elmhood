@@ -21,6 +21,7 @@ import { inTheWay, tableSight } from '../games/sight.ts';
 import { veil } from '../games/veil.ts';
 import { Sprite } from 'three';
 import { speaking } from '../voice/mesh.ts';
+import { lookTo, mouths } from '../voice/mouths.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { showBubble, stateTalks } from '../voice/talkFlag.ts';
 import { RiddenBike } from '../bikes/model.ts';
@@ -80,6 +81,8 @@ export const RemotePlayers = component((ctx) => {
     const hiding = new Set<number>();
     const three = useThree();
     let torches: OtherTorches | null = null;    // made when the first flashlight is lit (flashlight/)
+    /** Whom player `id` may be talking with: us and the others that are drawn. */
+    function* others(id: number) { yield me.position; for (const [o, e] of avatars) if (o !== id && e.a.group.visible) yield e; }
     const drop = (e: Entry) => { e.gear?.dispose(); e.board?.dispose(); root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
 
     useTimedFrame('spelare', (_, rawDt) => {
@@ -165,7 +168,8 @@ export const RemotePlayers = component((ctx) => {
             const hide = hiding.has(id) || selfie.on;
             e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
             const talks = showBubble(speaking.has(id), stateTalks(r), hide || silencedId(id));
-            e.a.talk(talks);
+            const own = hide ? undefined : mouths.of.get(id);
+            e.a.talk(talks, own, talks ? lookTo(e.x, e.z, pose.yaw, others(id)) : NaN);
             showTalking(e.a.group, talks); // after the line above, which shows every Sprite
             showSpeech(e.a.group, hide ? '' : speechOf(id, now));
             const veiled = tableSight.now ? inTheWay(tableSight.now, pose.x, pose.y, pose.z, e.veiled) : '';

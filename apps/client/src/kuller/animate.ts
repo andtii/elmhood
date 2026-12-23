@@ -11,6 +11,7 @@ import { Turning, isBounce } from '../trampoline/tricks.ts';
 import { serverNow } from '../net/clock.ts';
 import { crawl, isSwim, strokePhase } from '../swim/rules.ts';
 import { isWaterski, SKI_WAIT } from '../waterski/anim.ts';
+import type { Mouth } from '../voice/mouth.ts';
 import { FB, type FigureDims } from './figure.ts';
 import { downAt, legAt, standing, strideAt, type Leg } from './stride.ts';
 
@@ -73,12 +74,14 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     /** 0..1, its own row of them */
     const chance = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
     let talks = false, vW = 0;                    // speaking, and how much
+    let theirs: Mouth | null = null, toward = NaN, stressed = false;   // the mouth of their real voice; whom they talk with; in a word said hard
     let expr: Expression = 'glad';
     const ex = { smile: 1, oh: 0, flat: 0, lids: 0, brow: 0, browTilt: 0, eyes: 1, bounce: 1, shiver: 0 };
     const v3 = new Vector3();
 
     function setExpression(e: Expression) { expr = e; }
-    function talk(on: boolean) { talks = on; }
+    /** `own`: the mouth their voice makes; `to`: which way whom they talk with is (Avatar.talk). */
+    function talk(on: boolean, own?: Mouth | null, to = NaN) { talks = on; theirs = own ?? null; toward = to; }
 
     /** `rise`: how fast the figure goes up (m/s), for the arms on a trampoline. */
     function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0, playerId = 0) {
@@ -109,8 +112,11 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         iW = approach(iW, anim === 'iron' || anim === 'give' ? 1 : 0, 6, dt);
         hW = approach(hW, anim === 'selfie' ? 1 : 0, 6, dt);
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
-        vW = approach(vW, talks ? 1 : 0, talks ? 9 : 14, dt);
-        const said = vW > 0.4 ? mouthOpen(t + seed * 9) : -1;
+        // (under water nobody opens their mouth, whatever they say in the mic)
+        const under = anim === 'swim-under' || anim === 'swim-dive', says = talks && !under, voice = under ? null : theirs;
+        vW = approach(vW, says ? 1 : 0, says ? 9 : 14, dt);
+        // (a voice that is heard has its own mouth: further down)
+        const said = vW > 0.4 && !theirs ? mouthOpen(t + seed * 9) : -1;
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
         lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
         rW = approach(rW, isWaterski(anim) ? 1 : 0, 7, dt);
@@ -171,7 +177,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         // --- standing with nothing to do: the weight goes from foot to foot, and now and then something is looked at, the eyes first
         still = approach(still, anim === 'idle' && rawSpeed < 0.1 ? 1 : 0, still > 0 && anim !== 'idle' ? 9 : 4, dt);
         if ((shiftIn -= dt) <= 0) { onto = onto ? (chance() < 0.7 ? -onto : 0) : chance() < 0.5 ? 1 : -1; shiftIn = 3.5 + 6 * chance(); }
-        if ((lookIn -= dt) <= 0) {
+        if (talks && !Number.isNaN(toward)) { lookTo = Math.max(-0.65, Math.min(0.65, toward)); lookIn = 0.8; }
+        else if ((lookIn -= dt) <= 0) {
             lookTo = lookTo && chance() < 0.55 ? 0 : (chance() - 0.5) * 1.3;
             lookIn = lookTo ? 1.2 + 2.5 * chance() : 2.5 + 6 * chance();
             if (chance() < 0.5) blinkIn = Math.min(blinkIn, 0.05);
@@ -187,13 +194,17 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         const over1 = Math.cos(midst) * feet * (1 - 0.6 * run);   // 1: over the right foot, -1: over the left
         const shiver = ex.shiver * 0.006 * k * Math.sin(t * 38) * (1 - mov);
         const body = bones[FB.body];
+        // a word said hard: a nod, the brows up, and a blink after it now and then
+        const hard = voice?.stress ?? 0;
+        if (stressed && hard < 0.3 && chance() < 0.4) blinkIn = 0;
+        stressed = hard > (stressed ? 0.3 : 0.6);
         const hop = dW * 0.045 * k * Math.abs(Math.sin(beat));
         body.position.set(restBody.x + shiver + dW * 0.03 * k * Math.sin(beat / 2) + (0.02 * over1 + 0.034 * weight) * k, restBody.y + bounce + hop + 0.004 * k * breath * (1 - mov) - squeeze * 0.03 * k - 0.006 * k * Math.abs(weight), restBody.z);
         // (on wings the whole figure lies flat: glide/gear.ts turns it, so the body stays straight)
         const lean = -(0.05 + 0.24 * run * (1 - kW)) * mov - 0.3 * kW * (0.4 + 0.6 * mov) - 0.34 * tW * (0.3 + 0.7 * mov) - 0.5 * (fW - gW) - 0.32 * squeeze - 0.12 * fan + 0.14 * sip + 0.08 * cW + 0.2 * rW * (1 - tuck)
             - 0.085 * push * (1 - glide) * (1 - sW) * (1 - wet) * (1 - rW) * (1 - fW) * (1 - aW);
         body.rotation.set(
-            lean - 0.04 * wW + 0.06 * bW - vW * 0.022 * (1 + Math.sin(t * 5.1)),
+            lean - 0.04 * wW + 0.06 * bW - (voice ? 0.02 * vW + 0.06 * hard : vW * 0.022 * (1 + Math.sin(t * 5.1))),
             look - 0.07 * Math.cos(TAU * step) * feet * (1 - 0.4 * run) + 0.08 * c * mov * glide + dW * 0.3 * Math.sin(beat / 2),
             0.04 * c * mov * glide - 0.03 * over1 + 0.05 * weight + bank * mov + dW * 0.14 * Math.sin(beat / 2 + 0.6),
         );
@@ -320,9 +331,16 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             bones[FB.smile].scale.setScalar(0);
             bones[FB.flat].scale.setScalar(0);
         }
+        // their real voice: wide, round or open as it sounds, and a line while the lips meet between two sounds
+        if (voice?.says) {
+            const { open, wide } = voice, parted = open > 0.06, x = wide > 0 ? lerp(1.2, 1.7, wide) : lerp(1.2, 0.72, -wide);
+            bones[FB.oh].scale.set(parted ? x + 0.4 * open * (1 - Math.abs(wide)) : 0, parted ? 0.3 + 1.25 * open : 0, parted ? 1 : 0);
+            bones[FB.flat].scale.set(parted ? 0 : 0.62 * x, parted ? 0 : 1, parted ? 0 : 1);
+            bones[FB.smile].scale.setScalar(0);
+        }
         for (let i = 0; i < 2; i++) {
             const sg = i === 0 ? 1 : -1, b = bones[i === 0 ? FB.browR : FB.browL];
-            b.position.set(restBrow[i].x, restBrow[i].y + ex.brow * k + 0.008 * k * wW, restBrow[i].z);
+            b.position.set(restBrow[i].x, restBrow[i].y + ex.brow * k + 0.008 * k * wW + 0.016 * k * hard, restBrow[i].z);
             b.rotation.z = sg * ex.browTilt;
         }
 
