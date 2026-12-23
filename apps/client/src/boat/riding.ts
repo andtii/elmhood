@@ -3,7 +3,7 @@
 // route.ts's, from the clock; what any vehicle does with its rider, and how the others aboard are drawn, vehicles/'s.
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { toSwedish } from '@elmhood/protocol';
-import { surfaceAt } from '../world/water/surface.ts';
+import { windSurfaceAt } from '../world/water/surface.ts';
 import { serverNow } from '../net/clock.ts';
 import { clock, renderTime } from '../physics/loop.ts';
 import type { PlayerBody } from '../physics/playerBody.ts';
@@ -26,7 +26,7 @@ export const SEEN = 1200;
 type Boat = Deck<BoatFrame> & { k: number };
 export const boats: readonly Boat[] = Array.from({ length: BOATS }, (_, k) => ({ key: `boat${k}`, k, frame: newBoatFrame(), f: newBoatFrame(), taken: new Set<number>(), bodies: null }));
 /** Where it is in this frame's picture, whoever asks first (the figures aboard are placed before the boat is drawn). */
-export const drawnAt = (b: Boat): BoatFrame => boatAt(b.k, renderTime() ?? serverNow(), LEVEL, b.frame, surfaceAt);
+export const drawnAt = (b: Boat): BoatFrame => boatAt(b.k, renderTime() ?? serverNow(), LEVEL, b.frame, windSurfaceAt);
 
 /** The gate is open: lying at a jetty, or so near one that whoever goes over the side can swim in. */
 export const gateOpen = (f: BoatFrame) => f.standing || f.from < GATE_NEAR;
@@ -43,7 +43,7 @@ const SOLID_PARTS = {
 /** Before the world steps: the boats near the player, solid, at this tick's time. */
 export function boatTick(R: typeof RAPIER, world: RAPIER.World, dt: number, px: number, pz: number) {
     if (!byLake(px, pz, SEEN)) { if (boats[0]!.f.x < 1e9) { dropBoats(); for (const b of boats) b.f.x = b.frame.x = 1e9; } return; }
-    for (const b of boats) boatAt(b.k, clock.t, LEVEL, b.f, surfaceAt);
+    for (const b of boats) boatAt(b.k, clock.t, LEVEL, b.f, windSurfaceAt);
     deck.solid(R, world, dt, px, LEVEL, pz);
 }
 export const dropBoats = () => deck.drop(boats);

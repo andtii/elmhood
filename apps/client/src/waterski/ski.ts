@@ -1,5 +1,7 @@
 // Water skiing, the sums: up out of the water by oneself, a pendulum on the rope, the hop over the boat's wake, a
 // somersault or a spin in the air, a fall that hurts nobody, and the boat back for one. Pure, tested in ski.test.ts.
+import { RIDGE, RIDGE_W, wakeAt } from '../world/water/wash.ts';
+export { RIDGE, RIDGE_W, RIDGE_H, wakeAt } from '../world/water/wash.ts';
 import { TRICKS, TOLD_EARLY, type Trick } from '../trampoline/tricks.ts';
 import { SKI, SKI_WAIT } from './anim.ts';
 import { along, boatOf, ROPE, towAt, newTow, wrapped, type Tow } from './track.ts';
@@ -10,8 +12,6 @@ const PULL = 4.5, EASE = 6;
 /** The swing: how hard the skis bite, what brings one back in, and what stills it. Farthest out (rad off straight behind). */
 const BITE = 2.6, BACK = 2.4, STILL = 1.7;
 export const WIDEST = 1.0;
-/** The wake: how far off the middle its two ridges are, how wide and high (m). */
-export const RIDGE = 2.1, RIDGE_W = 0.55, RIDGE_H = 0.3;
 /** In the air one falls a little gently (m/s²); a press this long before the ridge still counts (s). */
 export const G = 8, EARLY = 0.35;
 /** Feet under the surface while one waits in the water (m), and at which speeds one comes up out of it (m/s). */
@@ -24,9 +24,6 @@ const DONE = 0.8;
 
 export type SkiIn = { /** -1 left .. 1 right */ steer: number; fast: boolean; jump: boolean; /** a flip or spin asked for, while held */ trick: Trick | null; /** at most so fast (m/s): what is in the boat's way */ most: number };
 export type SkiSaid = '' | 'up' | 'hop' | 'trick' | 'land' | 'fall';
-
-/** How high the wake stands `d` m off the boat's middle line. */
-export const wakeAt = (d: number) => RIDGE_H * (Math.exp(-(((d - RIDGE) / RIDGE_W) ** 2)) + Math.exp(-(((d + RIDGE) / RIDGE_W) ** 2)));
 
 export class Ski {
     /** where the boat is on its way (track.ts), and its speed (m/s) */
