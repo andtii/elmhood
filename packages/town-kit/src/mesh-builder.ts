@@ -50,18 +50,23 @@ function normalsOf(p: readonly number[], n: number) {
   return { normal, area };
 }
 
+/** The vertices with a normal of their own, not their triangle's (MeshBuilder.round), by their number. */
+type Soft = ReadonlyMap<number, V3>;
+
 /** Which vertex is written for each: one that the triangle before has too (the other half of a quad) is written once. */
-function welded(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, n: number) {
+function welded(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, n: number, soft: Soft) {
   const at = new Uint32Array(n), kept = new Uint32Array(n);
   let k = 0;
   for (let t = 0; t < n; t += 3) {
     const flat = t >= 3 && Math.abs(normal[t] - normal[t - 3]) + Math.abs(normal[t + 1] - normal[t - 2]) + Math.abs(normal[t + 2] - normal[t - 1]) < 2e-3;
     for (let v = t; v < t + 3; v++) {
       const v3 = v * 3, v4 = v * 4;
-      let w = flat ? t - 3 : t;
+      // (round, a corner has one normal whichever triangle it is of)
+      const own = soft.size > 0 && soft.has(v);
+      let w = t >= 3 && (own || flat) ? t - 3 : t;
       for (; w < t; w++) {
         const w3 = w * 3, w4 = w * 4;
-        if (p[v3] === p[w3] && p[v3 + 1] === p[w3 + 1] && p[v3 + 2] === p[w3 + 2] && c[v3] === c[w3] && c[v3 + 1] === c[w3 + 1] && c[v3 + 2] === c[w3 + 2]
+        if ((soft.size === 0 || soft.has(w) === own) && p[v3] === p[w3] && p[v3 + 1] === p[w3 + 1] && p[v3 + 2] === p[w3 + 2] && c[v3] === c[w3] && c[v3 + 1] === c[w3 + 1] && c[v3 + 2] === c[w3 + 2]
           && a[v4] === a[w4] && a[v4 + 1] === a[w4 + 1] && a[v4 + 2] === a[w4 + 2] && a[v4 + 3] === a[w4 + 3]
           && b[v4] === b[w4] && b[v4 + 1] === b[w4 + 1] && b[v4 + 2] === b[w4 + 2] && b[v4 + 3] === b[w4 + 3]) break;
       }
@@ -72,7 +77,7 @@ function welded(p: readonly number[], c: readonly number[], a: readonly number[]
 }
 
 /** The kept vertices, packed. */
-function packed(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, kept: Uint32Array): BufferGeometry {
+function packed(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, kept: Uint32Array, soft: Soft): BufferGeometry {
   const n = p.length / 3, k = kept.length;
   const pos = new Float32Array(k * 3), nrm = new Int8Array(k * 4), col = new Uint16Array(k * 4), fa = new Float32Array(k * 4);
   let exact = false;
@@ -84,6 +89,8 @@ function packed(p: readonly number[], c: readonly number[], a: readonly number[]
     const v = kept[i], t = v - v % 3, i3 = i * 3, i4 = i * 4, v3 = v * 3, v4 = v * 4;
     pos[i3] = p[v3]; pos[i3 + 1] = p[v3 + 1]; pos[i3 + 2] = p[v3 + 2];
     nrm[i4] = Math.round(normal[t] * 127); nrm[i4 + 1] = Math.round(normal[t + 1] * 127); nrm[i4 + 2] = Math.round(normal[t + 2] * 127);
+    const s = soft.size > 0 && soft.get(v);
+    if (s) for (let j = 0; j < 3; j++) nrm[i4 + j] = Math.round(s[j] * 127);
     if (c[v3] !== r || c[v3 + 1] !== g || c[v3 + 2] !== bl) {
       r = c[v3]; g = c[v3 + 1]; bl = c[v3 + 2];
       hr = half(Math.min(65000, r)); hg = half(Math.min(65000, g)); hb = half(Math.min(65000, bl));
@@ -156,6 +163,8 @@ export class MeshBuilder {
   /** facadeA (4 per vertex) and facadeB (4 per vertex) */
   fa: number[] = [];
   fb: number[] = [];
+  /** see `round` */
+  soft = new Map<number, V3>();
 
   tri(a: V3, b: V3, c: V3, colour: Color, outward?: V3, fa?: FacadeVertex, fb?: FacadeVertex, fc?: FacadeVertex) {
     if (outward) {
@@ -178,8 +187,17 @@ export class MeshBuilder {
     this.tri(a, c, d, colour, outward, fa, fc, fd);
   }
 
+  /** The triangles from the `from`-th on are lit as one round thing about `middle`, not each as flat as it is: a boulder. */
+  round(from: number, middle: V3) {
+    for (let v = from * 3; v < this.pos.length / 3; v++) {
+      const x = this.pos[v * 3] - middle[0], y = this.pos[v * 3 + 1] - middle[1], z = this.pos[v * 3 + 2] - middle[2], l = Math.hypot(x, y, z) || 1;
+      this.soft.set(v, [x / l, y / l, z / l]);
+    }
+  }
+
   /** Another builder's triangles after these; that one keeps its own. */
-  append(b: Pick<MeshBuilder, 'pos' | 'col' | 'fa' | 'fb'>) {
+  append(b: Pick<MeshBuilder, 'pos' | 'col' | 'fa' | 'fb'> & { soft?: Soft }) {
+    for (const [v, s] of b.soft ?? []) this.soft.set(this.pos.length / 3 + v, s);
     for (const k of ['pos', 'col', 'fa', 'fb'] as const) { const to = this[k], from = b[k]; for (let i = 0; i < from.length; i++) to.push(from[i]); }
   }
 
@@ -192,13 +210,13 @@ export class MeshBuilder {
 
   /** The same in five parts, for a build that yields between its own (`const geo = yield* m.geometryParts()`). */
   *geometryParts(): Generator<void, BufferGeometry, void> {
-    const { pos: p, col: c, fa: a, fb: b } = this, n = p.length / 3;
-    this.pos = []; this.col = []; this.fa = []; this.fb = [];
+    const { pos: p, col: c, fa: a, fb: b, soft } = this, n = p.length / 3;
+    this.pos = []; this.col = []; this.fa = []; this.fb = []; this.soft = new Map();
     const { normal, area } = normalsOf(p, n);
     yield;
-    const { at, kept } = welded(p, c, a, b, normal, n);
+    const { at, kept } = welded(p, c, a, b, normal, n, soft);
     yield;
-    const out = packed(p, c, a, b, normal, kept);
+    const out = packed(p, c, a, b, normal, kept, soft);
     yield;
     const { index, wide } = wideFirst(p, c, normal, area, at, kept.length);
     out.userData.wide = wide;

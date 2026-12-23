@@ -15,6 +15,7 @@ const ROUND = 4;
 /** One of its stones, of 10 triangles and not solid by itself (one that stands alone is yard.ts' `boulder`, rounder and seven times as dear), its middle at (x, y, z): `l` long along `angle`, `w` broad and `h` high, `k` which of the many it is; `hid`: the way it leans on others, whose faces nobody sees. */
 function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w: number, h: number, angle: number, k: number, hid?: UV) {
     const c = Math.cos(angle), s = Math.sin(angle), r = (n: number) => placeChance(x, z, k * 40 + n), stone = STONE[Math.floor(r(0) * STONE.length)]!, moss = r(1) < (hid ? 0.35 : 0.8) ? MOSS[Math.floor(r(2) * MOSS.length)]! : stone;
+    const from = m.triangles;
     // a ring at its widest, a smaller one over it, turned, and its top, which leans
     const ring = (n: number, out: number, up: number, turn: number) => Array.from({ length: ROUND }, (_, i): [number, number, number] => {
         const v0 = r(n + i), v1 = (v0 * 7.3) % 1, v2 = (v0 * 31.7) % 1, a = ((i + turn + 0.5 * (v0 - 0.5)) / ROUND) * Math.PI * 2, q = out * (0.92 + 0.28 * v1), u = Math.cos(a) * q * l / 2, v = Math.sin(a) * q * w / 2;
@@ -27,7 +28,13 @@ function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w
         m.tri(low[i]!, low[j]!, high[i]!, stone, o);
         m.tri(low[j]!, high[j]!, high[i]!, stone, away(low[j]!));
     }
-    for (let i = 1; i + 1 < ROUND; i++) m.tri(high[0]!, high[i]!, high[i + 1]!, moss, [0, 1, 0]);
+    for (let i = 1; i + 1 < ROUND; i++) m.tri(high[0]!, high[i]!, high[i + 1]!, stone, [0, 1, 0]);
+    // lit as the round thing it is, and the moss comes in from its shoulders up
+    m.round(from, [x, y - h * 0.25, z]);
+    if (moss !== stone) for (let v = from * 9; v < m.pos.length; v += 3) {
+        const t = Math.max(0, Math.min(1, ((m.pos[v + 1]! - y) / h - 0.12) / 0.3));
+        m.col[v] = stone.r + (moss.r - stone.r) * t; m.col[v + 1] = stone.g + (moss.g - stone.g) * t; m.col[v + 2] = stone.b + (moss.b - stone.b) * t;
+    }
 }
 
 /** The wall along world points, some `h` high and `w` broad. Leave its openings out: a wall for each stretch between them. It runs out at its
@@ -57,7 +64,10 @@ export function boulderWall(b: Yard, pts: readonly UV[], { from = false, to = fa
     row(-w * 0.25, 0, w * 0.62, 1); row(w * 0.25, 0, w * 0.62, 2); row(0, h * 0.5, w * 0.56, 3);
     for (const v of [-1, 1]) for (let d = 0.3; d < whole; d += 0.8) {
         const o = place(d, v * w * (0.5 + 0.12 * placeChance(d, v, 1))), r = (n: number) => placeChance(o.x, o.z, 90 + n), y = b.y(o.x, o.z), c = Math.cos(o.angle) * 0.2, s = Math.sin(o.angle) * 0.2, out: [number, number, number] = [-Math.sin(o.angle) * v, 0.6, Math.cos(o.angle) * v];
-        if (r(1) < 0.75) b.m.tri([o.x - c, y - 0.03, o.z - s], [o.x + c, y - 0.03, o.z + s], [o.x + c * (r(2) * 2 - 1), y + 0.12 + 0.16 * r(3), o.z + s * (r(2) * 2 - 1)], GRASS[Math.floor(r(4) * GRASS.length)]!, out);
+        if (r(1) >= 0.75) continue;
+        const from = b.m.triangles;
+        b.m.tri([o.x - c, y - 0.03, o.z - s], [o.x + c, y - 0.03, o.z + s], [o.x + c * (r(2) * 2 - 1), y + 0.12 + 0.16 * r(3), o.z + s * (r(2) * 2 - 1)], GRASS[Math.floor(r(4) * GRASS.length)]!, out);
+        b.m.round(from, [o.x, y - 9, o.z]);   // (lit as the ground is)
     }
     // what is solid: a box every few metres, as high as one stumbles on
     const n = Math.max(1, Math.round(whole / 4)), l = whole / n;
