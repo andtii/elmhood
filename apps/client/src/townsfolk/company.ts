@@ -5,7 +5,7 @@ import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';
 import { DOG_LEG, dogLeg, dogParts } from '../wildlife/dogModel.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
-import { BACK, onPedals, SADDLE } from '../bikes/pedal.ts';
+import { BACK, CRANK_Y, CRANK_Z, crankGeo, onPedals, SADDLE } from '../bikes/pedal.ts';
 import { FB } from '../kuller/figure.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import type { Avatar } from '../player/avatar.ts';
@@ -115,7 +115,9 @@ function makeBike(seed: number, rider: Avatar, child: boolean): Company {
     m.scale.setScalar(size);
     const body = figureOf(rider), bones: Bone[] = body?.skeleton.bones ?? [];
     if (body) { body.position.y = up; body.position.z = BACK * size; }
-    const limbs = body ? new Limbs(body, false) : null;
+    const limbs = body ? new Limbs(body, false) : null, cranks = new Mesh(crankGeo(), figureMaterial);
+    cranks.position.set(0, CRANK_Y, CRANK_Z);
+    m.add(cranks);
     let turn = seed % 6;
     return {
         group: m,
@@ -123,6 +125,7 @@ function makeBike(seed: number, rider: Avatar, child: boolean): Company {
             turn += dt * speed * 1.6;
             for (const [s, hand] of [[1, FB.handR], [-1, FB.handL]] as const) bones[hand]?.position.set(s * 0.24 * size, 1 * size - up, -0.44 * size);
             if (bones[FB.body]) bones[FB.body].rotation.x = -0.12;
+            cranks.rotation.x = -turn;
             if (limbs) onPedals(bones, limbs, turn, 0, size);
         },
         dispose() { m.geometry.dispose(); limbs?.dispose(); },

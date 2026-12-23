@@ -55,6 +55,9 @@ const mid = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (
 /** the ring's corners: how far up the body each is, and in from its side (a share of the half width) */
 const UP = [0, 0.27, 0.63, 0.87, 0.97, 1.015, 1.03], IN = [0.035, 0, 0, 0.012, 0.075, 0.45, 1];
 
+/** How high the middle of the headlamps is, at the nose (m). */
+export const lampHeight = (s: CarSpec) => { const y0 = s.sill + 0.06; return y0 + (at(s.deck, 0) - y0) * (UP[2]! + (UP[3]! - UP[2]!) * 0.58); };
+
 export function carBody(b: VehicleBuilder, s: CarSpec) {
     const L = s.len, hw = s.width / 2, z = (d: number) => d - L / 2;
     const width = (d: number) => {

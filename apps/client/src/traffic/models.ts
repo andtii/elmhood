@@ -5,7 +5,7 @@ import { Color, type BufferGeometry } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { MODELS, carLength, mix } from '@elmhood/traffic';
 import { VehicleBuilder } from '../vehicles/builder.ts';
-import { carBody, type CarSpec } from '../vehicles/carBody.ts';
+import { carBody, lampHeight, type CarSpec } from '../vehicles/carBody.ts';
 import { vehicleMaterial } from '../vehicles/material.ts';
 import { Fleet } from '../vehicles/fleet.ts';
 
@@ -88,7 +88,7 @@ export function modelFrom(s: CarSpec, more?: (b: VehicleBuilder, z: (d: number) 
     const b = new VehicleBuilder();
     carBody(b, s);
     if (more) { b.into = 'near'; more(b, (d) => d - s.len / 2); }
-    return { geo: b.geometry(), headlamp: [s.width * 0.34, s.deck[1]![1] - 0.12, -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
+    return { geo: b.geometry(), headlamp: [s.width * 0.3, lampHeight(s), -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
 }
 
 let models: CarModel[] | null = null;
