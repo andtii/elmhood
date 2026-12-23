@@ -7,7 +7,7 @@ import { stairDoors } from './block-details.ts';
 import { frontDoor, type HouseSite } from './house-details.ts';
 import { chance, isHouse } from './house-look.ts';
 import { LocalFrame, frameBox } from './hand.ts';
-import { buildingFacade, type BuildingOptions } from './massing.ts';
+import { buildingFacade, type BuildingOptions, type WallFacade } from './massing.ts';
 import { MeshBuilder, type V3 } from './mesh-builder.ts';
 import { plainStyle } from './seen-facade.ts';
 import { mainDoor, placeOpenings } from './seen-walls.ts';
@@ -31,16 +31,9 @@ export function doorLamps(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions,
     frameBox(m, d, -0.16, 0.16, OUT - 0.16, OUT + 0.16, roof - 0.04, roof + 0.08, GLASS);
     return [d.P(0, OUT, roof - 0.08)];
   });
-  const door = isHouse(b) && !f.recessed && chance(b.id, 'door lamp') < HAVE ? frontDoor(b, f) : null;
-  if (!door) return [];
-  const d = new LocalFrame(door.x, door.z, Math.atan2(door.nz, door.nx) - Math.PI / 2, b.base), sill = f.doorY ?? 0.3;
-  const placed = placeOpenings(new MeshBuilder(), b), main = mainDoor(b, placed), half = (main?.o.w ?? 1) / 2;
-  /** Whether the wall is free `a` metres to the door's side: it goes on there, and no opening that was seen is there. */
-  const free = (a: number) => {
-    const [lo, hi] = door.along, [x, , z] = d.P(a, 0, 0);
-    return a > 0.15 - lo && a < hi - 0.15 && placed.every((p) => { const [px, , pz] = p.wall.w.at(p.a, 0); return p === main || Math.hypot(px - x, pz - z) > p.o.w / 2 + 0.2 || p.y + p.o.h < sill + UP - 0.2 || p.y > sill + UP + 0.2; });
-  };
-  const s = chance(b.id, 'lamp side') < 0.5 ? 1 : -1, a = [s, -s].map((q) => q * (half + BESIDE)).find(free);
+  const h = chance(b.id, 'door lamp') < HAVE ? byDoor(b, f) : null;
+  if (!h) return [];
+  const { d, sill } = h, a = lampSide(b, h);
   // (no room beside it: over it, unless a roof is there)
   const over = a === undefined;
   if (over && (b.height < sill + TOP + 0.45 || (b.porch !== undefined && b.porch !== 'steps'))) return [];
@@ -49,3 +42,22 @@ export function doorLamps(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions,
   frameBox(m, d, u - 0.06, u + 0.06, 0.05, 0.17, y - 0.1, y + 0.1, GLASS);
   return chance(b.id, 'lamp on') < ON ? [d.P(u, 0.2, y)] : [];
 }
+
+/** A home's front door as what hangs beside it goes by: its frame (along the wall, out from it, over the floor), its threshold, half its width, and whether the wall is
+ *  free `a` metres to its side at `up` over the threshold: it goes on there, and no opening that was seen is there. Null: none, or one in a recess. */
+export function byDoor(b: GenBuilding, f: WallFacade) {
+  const door = isHouse(b) && !f.recessed ? frontDoor(b, f) : null;
+  if (!door) return null;
+  const d = new LocalFrame(door.x, door.z, Math.atan2(door.nz, door.nx) - Math.PI / 2, b.base), sill = f.doorY ?? 0.3;
+  const placed = placeOpenings(new MeshBuilder(), b), main = mainDoor(b, placed), half = (main?.o.w ?? 1) / 2;
+  const free = (a: number, up: number) => {
+    const [lo, hi] = door.along, [x, , z] = d.P(a, 0, 0);
+    return a > 0.15 - lo && a < hi - 0.15 && placed.every((p) => { const [px, , pz] = p.wall.w.at(p.a, 0); return p === main || Math.hypot(px - x, pz - z) > p.o.w / 2 + 0.2 || p.y + p.o.h < sill + up - 0.2 || p.y > sill + up + 0.2; });
+  };
+  return { x: door.x, z: door.z, d, sill, half, free };
+}
+/** How far to the door's side its lamp is, if there is room beside it. */
+export const lampSide = (b: GenBuilding, h: NonNullable<ReturnType<typeof byDoor>>) => {
+  const s = chance(b.id, 'lamp side') < 0.5 ? 1 : -1;
+  return [s, -s].map((q) => q * (h.half + BESIDE)).find((a) => h.free(a, UP));
+};
