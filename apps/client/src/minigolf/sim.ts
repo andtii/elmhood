@@ -268,10 +268,10 @@ export const cupHeight = (h: Hole) => heightOn(ready(h).cup, h.cup[0], h.cup[1])
 export const onLane = (h: Hole, x: number, y: number, s = 0) => floorAt(h, x, y, s) !== null;
 
 /** Whether a ball that rolls from (x, y) on the floor to (tx, ty) gets there with nothing in its way: floor under all of its width, no wall, no
- *  step up (the side of a deck that lies higher). Down over an edge it goes. */
-export function rollsTo(h: Hole, x: number, y: number, tx: number, ty: number, s = 0): boolean {
+ *  post (but one that gives way when it is hit; `posts` false: none counts), no step up (the side of a deck that lies higher). Down over an edge it goes. */
+export function rollsTo(h: Hole, x: number, y: number, tx: number, ty: number, s = 0, posts = true): boolean {
     const l = Math.hypot(tx - x, ty - y), u = (tx - x) / l, v = (ty - y) / l, on = switchesOf(h, s), wide = 0.06, step = 0.08, spot = [0, 0];
-    const floors = ready(h).floors.filter((f) => deckThere(f.deck, on, 0));
+    const floors = ready(h).floors.filter((f) => deckThere(f.deck, on, 0)), pegs = ready(h).pegs.filter((p) => posts && !p.through && there(p.when, on, 0));
     let z = lieHeight(h, x, y, s);
     for (let k = 0.12; k < l; k += step) {
         const px = x + u * k, py = y + v * k, f = floorAt(h, px, py, s);
@@ -279,6 +279,7 @@ export function rollsTo(h: Hole, x: number, y: number, tx: number, ty: number, s
         const g = heightOn(f, px, py);
         if (g > z + WALL_H) return false;
         z = g;
+        if (pegs.some((p) => Math.hypot(px - p.x, py - p.y) < p.r + wide && z <= p.hi && z + 2 * BALL_R >= p.lo)) return false;
         if (floors.some((q) => q.walls.some((w) => {
             if (w[4] === 1) return false;
             closest(w[0]!, w[1]!, w[2]!, w[3]!, px, py, spot);

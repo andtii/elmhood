@@ -1,13 +1,19 @@
 import { test, assert } from 'vitest';
 import { HOLES } from './holes.ts';
-import { carry } from './sim.ts';
+import { carry, speedOf } from './sim.ts';
 import { rows, setup, strength } from './putting.ts';
 
 test('opening lies face the lane with room to add weight', () => {
     for (const h of HOLES) {
         const { aim, power, distance } = setup(h, ...h.tee);
-        assert.ok(Math.cos(aim) > 0 && carry(power) < distance);
+        assert.ok(Math.cos(aim) > 0 && (h.teeV !== undefined || carry(power) < distance));
     }
+    // a lane that leans against one: the strength it says on the tee, and only there
+    const h = HOLES[0]!, leans = { ...h, teeV: 3.7 }, [x, y] = h.tee;
+    assert.ok(Math.abs(speedOf(setup(leans, x, y).power) - 3.7) < 0.1);
+    assert.deepEqual(setup(leans, x, y + 0.5), setup(h, x, y + 0.5));
+    const [ax, ay] = h.line[1]!;
+    assert.equal(setup({ ...leans, winds: true }, x, y).aim, Math.atan2(ax - x, ay - y));
     // past the cup: straight back at it
     const first = HOLES[0]!;
     assert.equal(setup(first, first.cup[0], first.cup[1] + 0.3).aim, Math.PI);
