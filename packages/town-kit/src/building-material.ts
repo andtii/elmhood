@@ -186,6 +186,10 @@ const FRAG_FACADE = /* glsl */ `
 #include <color_fragment>
 float fGlass = 0.0;
 float fRough = -1.0;
+// How fast u, v and the place in the world go from pixel to pixel, and which way u runs, seen from the camera. All asked out here:
+// in a branch it isn't known at its edge, and Direct3D, which can't ask it there, works out every branch for every pixel instead.
+vec2 fRate = fwidth(vFUV);
+vec3 fRateW = fwidth(vFW), fAlong = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vViewPosition) * dFdy(vFUV.x);
 {
   float fStyle = floor(vFB.x + 0.5);
   // a seen house's code (seen-facade.ts): glazing bars, trim and door colours, lying boards, brick
@@ -202,7 +206,7 @@ float fRough = -1.0;
     float curtain = step(0.5, seed) * step(0.86, gp.y) + step(0.8, seed) * (step(gp.x, 0.12) + step(0.88, gp.x));
     vec2 held = vec2(clamp(curtain, 0.0, 1.0), 0.0);
     // (a home's says how wide and high it is)
-    if (vFC.x > 0.0) held = fLife(vec2(gp.x - 0.5, gp.y) * vFC, vFC.x * 0.5, vFC.y, seed, max(fwidth(gp.x) * vFC.x, fwidth(gp.y) * vFC.y), gc);
+    if (vFC.x > 0.0) held = fLife(vec2(gp.x - 0.5, gp.y) * vFC, vFC.x * 0.5, vFC.y, seed, max(fRate.x * vFC.x, fRate.y * vFC.y), gc);
     else gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.6 + 0.4 * fract(seed * 7.3)), held.x * 0.8);
     gc *= mix(0.55, 1.0, smoothstep(0.0, 0.12, 1.0 - gp.y));
     diffuseColor.rgb = gc;
@@ -214,7 +218,7 @@ float fRough = -1.0;
   } else if (fStyle == 11.0 || fStyle == 12.0) {
     // roofs: u along the ridge, v up the slope
     vec2 q = vFUV;
-    float px = max(fwidth(q.x), fwidth(q.y)), fine = 1.0 - smoothstep(0.03, 0.12, px);
+    float px = max(fRate.x, fRate.y), fine = 1.0 - smoothstep(0.03, 0.12, px);
     #if defined( WORLD_SHADING ) && ! defined( NO_WEATHER )
       fine *= 1.0 - 0.85 * smoothstep(0.35, 0.9, uGround.x); // (thick snow hides what the roof is laid with)
     #endif
@@ -237,7 +241,7 @@ float fRough = -1.0;
   } else if (fStyle > 16.5) {
     // roofing felt: strips 1 m wide and some 8 m long, no two of quite the same tone, each lapping the next; dust where water has stood
     vec2 q = vFUV + vFB.w;
-    vec2 w = max(fwidth(q), vec2(1e-4));
+    vec2 w = max(fRate, vec2(1e-4));
     float strip = floor(q.y), y = fract(q.y), x = q.x / 8.0 + fH1(strip * 0.37 + 0.1), end = fract(x) * 8.0;
     float there = 1.0 - smoothstep(0.35, 0.9, w.y);
     float t = 0.15 * (fH2(vec2(floor(x), strip)) - 0.5) * there;
@@ -254,16 +258,15 @@ float fRough = -1.0;
     float u = vFUV.x, v = vFUV.y, L = vFC.x, doorU = vFC.y;
     bool leaf = vFB.y < 0.0; // (the leaf of a door that stands open: flat, it isn't in the wall; home-doors.ts)
     float lvH = max(abs(vFB.y), 2.2), top = vFB.z, seed = vFB.w;
-    vec2 fw = max(fwidth(vec2(u, v)), vec2(1e-4));
+    vec2 fw = max(fRate, vec2(1e-4));
     float px = max(fw.x, fw.y);
     float fine = 1.0 - smoothstep(0.02, 0.07, px);
     fNear = 1.0 - smoothstep(0.014, 0.028, px);
-    vec3 fRuns = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vViewPosition) * dFdy(vFUV.x);
     if (fNear > 0.0 && fStyle < 8.5) {
       // (as the camera has them: small numbers, or the edges would shiver far from the middle of the map)
       vec3 fN = normalize(vNormal), fV = normalize(vViewPosition), fUp = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, fSun = (viewMatrix * vec4(uSunAt, 0.0)).xyz;
       vec3 fA = normalize(cross(fUp, fN));
-      if (dot(fRuns, fA) > 0.0) fA = -fA;
+      if (dot(fAlong, fA) > 0.0) fA = -fA;
       fSee = vec2(dot(fV, fA), dot(fV, fUp)) / max(dot(fV, fN), 0.2);
       float fS = dot(fSun, fN);
       fRay = vec2(dot(fSun, fA), uSunAt.y) / max(fS, 0.12);
@@ -547,7 +550,7 @@ float fRough = -1.0;
     // By where it is in the world (it has no measure of its own), aslant so that no side is streaked.
     float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
     float grey = (1.0 - smoothstep(0.1, 0.24, (mx - mn) / max(mx, 0.001))) * smoothstep(0.015, 0.04, mx) * (1.0 - smoothstep(0.5, 0.65, mx));
-    float px = max(fwidth(vFW.x) + fwidth(vFW.z), fwidth(vFW.y)); // (out here: asked in the branch it isn't known at its edge)
+    float px = max(fRateW.x + fRateW.z, fRateW.y);
     if (grey > 0.0) {
       vec2 p = mod(vec2(vFW.x + 0.7 * vFW.y, vFW.z - 0.6 * vFW.y), 97.0);
       float t = 0.24 * (fNoise(p * 1.1) - 0.5) + 0.16 * (fNoise(p * 6.3) - 0.5);
@@ -566,8 +569,6 @@ if (fRough >= 0.0) roughnessFactor = fRough;
 // The light falls on the joints, the battens and the grain as they lean, near by.
 const FRAG_RELIEF = /* glsl */ `
 #include <normal_fragment_begin>
-// (which way u runs, seen from the camera; out here, where every pixel asks: asked in the branch it isn't known at a joint's edge)
-vec3 fAlong = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vViewPosition) * dFdy(vFUV.x);
 if (fLean != vec2(0.0)) {
   // u and v on the wall (or up a roof's slope), as the camera has them
   vec3 fUp = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, fT = normalize(cross(fUp, normal)), fB = cross(normal, fT);
@@ -655,7 +656,7 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-22';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-23';
   drawnMeanwhile(mat, plainFacade(buildingUniforms));
   return mat;
 }
