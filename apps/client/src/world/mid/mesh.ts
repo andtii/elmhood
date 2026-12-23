@@ -33,6 +33,8 @@ export const SINK = 0.25;
 export const SKIRT = 6;
 /** A canopy's height over the ground (m), and how much of a cell must be forest to have one. */
 export const CANOPY = 15, FORESTED = 110;
+/** Tree tops over a wood's edge: about so far apart (m), and at most so many along a cell's side. */
+const TOP_EVERY = 7, TOPS = 5;
 
 /** The sub-cell a point in the block's frame lies in. */
 const subAt = (b: MidBlock, x: number, z: number) => {
@@ -115,6 +117,18 @@ export function midGround(b: MidBlock, o: MidOptions): MidMesh {
 /** A steady 0..1 for a place. */
 const noise = (a: number, b: number) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
+/** The tree tops that stand up over a wood's edge, from vertex t0 to t1, facing as its side does: against the sky a wood is no wall. */
+function tops(out: Out, t0: number, t1: number, sub: number, g: readonly number[], seed: number) {
+    const at = (t: number, k: number) => out.pos[t0 * 3 + k]! * (1 - t) + out.pos[t1 * 3 + k]! * t;
+    const long = Math.hypot(at(1, 0) - at(0, 0), at(1, 2) - at(0, 2)), n = Math.min(TOPS, Math.round(long / TOP_EVERY));
+    for (let i = 0; i < n; i++) {
+        const r = noise(seed * 91 + i, 5), q = noise(seed * 57, i + 9), mid = (i + 0.3 + 0.4 * r) / n, half = (0.55 + 0.3 * q) / n, a = Math.max(0, mid - half), b = Math.min(1, mid + half), shade = 0.62 + 0.4 * q;
+        const p = out.v(at(b, 0), at(b, 1), at(b, 2), sub), k = out.v(at(a, 0), at(a, 1), at(a, 2), sub), top = out.v(at(mid, 0), at(mid, 1) + 2 + 6 * r * q + 3 * r, at(mid, 2), sub);
+        out.rgb(g[0]! * shade, g[1]! * shade, g[2]! * shade, 3);
+        out.tri(p, k, top);
+    }
+}
+
 /** The forest's canopy and the buildings, in one vertex-coloured mesh. */
 export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
     const out = new Out(), n = b.n, step = b.size / (n - 1), s = o.stride, cn = n - 1;
@@ -147,6 +161,7 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
             const l0 = out.v(p[0], hAt(p[1] ? i1 : i0, p[2] ? j1 : j0), p[2] ? z1 : z0, sub);
             out.rgb(g[0] * 0.8, g[1] * 0.8, g[2] * 0.8, 4);
             out.quad(t0, t1, l1, l0);
+            tops(out, t0, t1, sub, g, noise(x0 + p[1] * 3, z0 + p[2] * 7));
         };
         side([x0, 0, 0], [x1, 1, 0], !wood(ci, cj - 1));   // north
         side([x1, 1, 1], [x0, 0, 1], !wood(ci, cj + 1));   // south
