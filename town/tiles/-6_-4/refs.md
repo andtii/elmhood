@@ -29,13 +29,13 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 
 - Not seen: the backs, the gardens behind, …488's and …492's front doors (put in the side wall by the drive), …496's ground floor and
   door (behind the hedge, in the carport's shade), the left 2–3 m of …493's gable, the foot of …491's front.
-- **…431's garage** (white boards, grey double doors, a hipped roof, set back at the right) is in no map: `garden.buildings` has it. Its depth and how high its roof is are guesses.
+- **…431's garage** (white boards, grey double doors, a hipped roof, set back at the right) is in no map: `garden.buildings` has it. How high its roof is is a guess.
 - **…433's garage** stands in the next tile (-6_-5): its drive and the rest of the garden's front are laid over the edge from this line.
 - **…496's carport** is part of the outline: open, a car's length in (a guess), with the white door at its back. The dormer in the right slope is
   4.5 m wide, its place along the roof by eye. One of the two upper windows in …494's south gable isn't drawn.
 - **…492** stands in three steps in life; the map has one box. Its deck lies 2.7 m out before the left and middle parts (in life level with the right part's front), its screen of
   boards in two heights at the deck's right end.
-- Solar panels (…430, 431, 492, 496): the slope as seen, how many by eye; …430's garage and …431's hipped ends have more, and …496's stand on both sides of its dormer: the left field is drawn.
+- Solar panels: …430, 431 and 496 counted field by field (May 2026), …492's by eye. Not drawn: the ten by two on …430's garage, two on …431's garage and the gaps in its upper row, the eight on …496's dormer.
 - No words for: flagpoles (…430, 489), …429's black corner boards beside white window frames.
 - The hedge by …431's drive and those west of …430 aren't drawn.
 - The small garages at (-1446,996), (-1436,967) and (-1492,937) weren't told of: made up.
@@ -74,28 +74,29 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
 ## Guessed, or not as it is
 
 - Not seen: the backs, most side walls, the doors of …504, 510 and 518, …516's right wall, …518's drive and garage, the street's east end.
-- **…504's garage and shed** are in no map: `garden.buildings` has them, their depths guessed. **…508's shed** right of its garage isn't drawn: the map's outline of that garage may hold it.
+- **…504's garage and shed** are in no map: `garden.buildings` has them; the shed's roof is flat here, in life a low slope of grey corrugated sheet falling to the street. **…508's shed** right of its garage, a metre nearer the street, isn't drawn: how deep it is wasn't seen.
 - **…504** stands on the tile's edge; its garden goes on over it: open lawn to the left. The stone edging and the hedge there aren't drawn.
-- How high the low left end of **…513** is (2.8 m): Laserdata skog © Lantmäteriet, processed, CC BY 4.0. **…517**'s is 3 m by the same, not drawn yet: the kit leaves the edge of a flat roof hanging over a low end.
+- How high the low left end of **…513** is (2.8 m): Laserdata skog © Lantmäteriet, processed, CC BY 4.0, and **…517**'s (3 m) by the same.
 - **…513's bed** is drawn 10 m long, not 15: its first metres would stand on the pavement's end.
+- **…518's bay** (3 m wide, 1.7 out, brown boards, red metal roof, only a strip of glass at its top): how high it is and how high the strip is are guesses; the smaller white one in its south gable isn't drawn. Its boards lie and its roof is hipped in life, here they stand as the house's and the roof leans; its low white plinth isn't drawn.
 - **…518**: how one gets in from the street wasn't seen (no opening on its east side).
 - **w1156948521**: the laser's figure for the ridge is 6.8 m over the floor, its points lie on one of 6.25 m: `roofHeight` 4.25.
 - **w1156948495**: the laser's figure for the ridge is 7.6 m over the floor, its points lie on one of 7.3 to 7.4 m, as seen: `roofHeight` stays.
 - **…518's south gable** has an eave where the wing behind it begins: its window upstairs isn't drawn. **…519's garage** is a box of the laser's; …518's own wasn't identified.
 - North side, not seen: the backs but …525's, …521's front door (put in the right wall, where the paving leads) and its roof, …530's garage
   door (it stood open: drawn dark). …530's lower part at the far left isn't in the outline.
-- **…526's garage** (a flat box before the gable, with a link to the house) is in no map: `garden.buildings` has it, by eye some 5 m before the gable; the link isn't drawn. The part of the outline to the
+- **…526's garage** (a flat box before the left half of the gable, some 6 m deep and back to it) is in no map: `garden.buildings` has it. The part of the outline to the
   south is taken for the glazed veranda. Its greenhouse, slatted screen and black shed aren't drawn.
 - **…530** stands on the tile's edge; its drives, the wall between them and the boulders are laid over it, their lengths fitted to the plot. The hedges are as long as the plots, not as measured by eye.
 - The cellar houses' ground falls 1–2 m in the map and more in life: walls a little higher at the left and lower at the right than seen.
 - **…532**: neither end wall was seen (the windows there are made up), nor the carport's depth; its roof is dark in life.
 - No words for: a weeping birch (an ordinary one), sloping walls beside a drive (…527), railings on steps (…528, 530), pickets.
-- Solar panels (…508, 511, 516, 519, 525 to 528): the slope as seen, how many by eye. One field is drawn where …508 and …526 have two; …511 has them on its
-  other slope too, …513 on its left hip.
+- Solar panels (…508, 511, 516, 519, 525 to 528): the slope as seen, how many by eye. …508, 511 and 526 counted field by field
+  (May 2026), the others by eye. …526's far field is stepped in life (three, five and five). …513's lie down in a stepped group on its left hip: its three rows of three are drawn, not the four towards the street.
 - The carports of …505, 507, 511 and 513 are part of the outlines: open, a car's length in (a guess); what stands at their back wasn't seen.
 - **…517's balcony** is 1.4 m deep over the whole left part, on posts (depth and posts by eye).
 - **…519's low wall** ends where …521's drive begins, some metres sooner than the plot.
-- No words for: …511's arched porch, …518's brown bay and its red metal roofs, …512's garden wall, dark gravel as a bed.
+- No words for: …511's arched porch, …512's garden wall, dark gravel as a bed.
 
 # The chimneys (from the same views, December 2026)
 
@@ -104,6 +105,6 @@ Each stands where it was seen, in its colour, all in `chimneys` in `looks.ts`. V
 - Ljungvägen: measured along the front for …429, 431, 433 and 495. …488's large one is at the front end of the ridge. For …430, 489, 491, 492 and 493 only
   the slope or the ridge was seen, not how far in: a guess. …430's has a metal cap; what is under it wasn't seen, here brick.
 - Fjällgatan: measured for …512 and 532. Of the others the picture says "the right end", "the front half", "right of the middle": the metres are by eye.
-  Along the ridge or slope it is a guess for …506, 508, 510, 511, 513 and 526.
+  …508's and …511's stand between their two fields of panels. Along the ridge or slope it is a guess for …506, 510, 513 and 526.
 - Widths are by eye. …528 has three black ones, perhaps vents: the lowest isn't drawn. …507's slim one is square here, as …495's round one.
 - …519's wasn't noted, so its one is made up. None was seen on …494, 517, 521 and 523 (…521's roof wasn't seen).
