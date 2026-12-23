@@ -3,8 +3,8 @@ import { r2 } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
 import { timed } from '../meter/timing.ts';
 import { eventsData } from '../events/store.ts';
-import { forecast, overrides, shownTime } from '../sky/environment.ts';
-import { fairWeather, weatherFrom, type Weather } from '../sky/weather.ts';
+import { forecast, overrides, shownTime, weatherFor } from '../sky/environment.ts';
+import type { Weather } from '../sky/weather.ts';
 import { folkTime } from './clock.ts';
 import { prepNet, type NetJson } from '@elmhood/walk';
 import townNets from 'virtual:walknets';
@@ -96,7 +96,7 @@ export function weatherAt(t: number): Weather {
     const now = serverNow(), at = Math.floor((now + t - townMoment(now)) / 900_000) * 900_000, f = forecast();
     if (!air || at !== airAt || f !== airFrom) {
         airAt = at; airFrom = f;
-        air = { ...((f && weatherFrom(f, at)) ?? fairWeather(new Date(t).getMonth() + 1)), ...overrides.weather };
+        air = weatherFor(at, new Date(t).getMonth() + 1);
     }
     return air;
 }
