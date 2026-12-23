@@ -6,6 +6,9 @@ import type { GenTile } from '@elmhood/town-kit';
 import { placeTrees } from '../world/nature/placement.ts';
 import { birdPose, flightTime, makeFlocks, newPose, perchAt, treeAt, type Flock } from './birds.ts';
 import { feeding, forage, openGround, PATCH } from './forage.ts';
+import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
+import { inRing } from '@elmhood/protocol';
+import { topOf } from './rows.ts';
 import { siteOf } from '../world/site.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles') + '/';
@@ -121,5 +124,28 @@ describe('birds', () => {
             birdPose(f, 0, Math.min(t0 + f.period - 0.01, at + flightTime(f, perchAt(f, k), perchAt(f, k + 1)) + 0.5), p, scare);
             expect([p.ground, p.flying]).toEqual([false, false]);
         }
+    });
+
+    it('sit in a row on lamps and on roofs as they are drawn, by day alone', () => {
+        const root = resolve(process.cwd(), '../..');
+        let roofs = 0, lamps = 0;
+        const wrong: string[] = [];
+        for (const id of ['+2_+0', '-2_+1', '+1_+2']) {
+            const { t, hand } = loadedTile(root, id)!, site = siteOf(t);
+            for (const f of makeFlocks(t, hand)) for (const h of f.high) {
+                const row = h.row!, gap = Math.min(...row.flatMap((p, i) => row.slice(i + 1).map((q) => Math.hypot(p.x - q.x, p.z - q.z))));
+                if (row.length !== f.birds.length || gap < 0.12) wrong.push(`${f.id}: ${row.length} places, ${gap.toFixed(2)} m apart`);
+                if (f.kind === 'sparrow') { lamps++; continue; }
+                roofs++;
+                const b = t.buildings.find((q) => inRing(q.footprint, h.x, h.z))!, top = topOf(b, site);
+                for (const p of row) if (Math.abs(top(p.x, p.z) - p.y) > 0.06) wrong.push(`${b.id}: ${(p.y - top(p.x, p.z)).toFixed(2)} m over its roof`);
+            }
+        }
+        expect(wrong).toEqual([]);
+        expect([roofs > 0, lamps > 0]).toEqual([true, true]);
+        const f = { ...flocks[0]!, high: [{ x: 0, y: 5, z: 0, r: 1, h: 0, row: [], along: 0 }] };
+        const at = (s: number) => Array.from({ length: 40 }, (_, i) => perchAt(f, (Math.floor((s + f.shift) / f.period) & ~1) + 2 * (i % 20)));
+        expect(at(NOON).some((p) => p.row)).toBe(true);
+        expect(at(NOON + 12 * 3600).some((p) => p.row)).toBe(false);
     });
 });
