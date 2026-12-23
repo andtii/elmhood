@@ -51,6 +51,7 @@ const CHURCH = new Set(['church', 'chapel', 'cathedral', 'religious']);
 /** Pick a facade style from the building kind (and size, for untagged `yes` buildings). */
 export function facadeStyle(b: Pick<GenBuilding, 'kind' | 'area' | 'levels' | 'roof' | 'height'>): FacadeStyle {
   const k = b.kind;
+  if (k === 'silo') return FacadeStyle.None; // (plain steel: out-buildings.ts)
   // (`residential` is said of blocks too: one of three storeys or more is no villa)
   if (HOUSE.has(k)) return b.area > 900 || k === 'residential' && b.levels >= 3 && b.height > 8 ? FacadeStyle.Apartments : FacadeStyle.House;
   if (FLATS.has(k)) return FacadeStyle.Apartments;

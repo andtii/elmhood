@@ -27,7 +27,7 @@ export function knownOf(root: string, t: { id: string; tx: number; ty: number })
     // (its folder is read once: asking the disk about every house of the town is slow, on Windows most of all)
     const made = join(dir, 'buildings'), hand = new Set(existsSync(made) ? readdirSync(made).filter((id) => existsSync(join(made, id, 'building.tsx'))) : []);
     return {
-        town, taken: housesWithPlaces(root, town), middle: fromMiddle(towns, t.tx, t.ty), hand: (id) => hand.has(id),
+        town, taken: housesWithPlaces(root, town), middle: fromMiddle(towns, t.tx, t.ty), village: !!town, hand: (id) => hand.has(id),
         looks: existsSync(looks) ? (createRequire(looks)(looks) as { looks: HouseLooks }).looks : undefined,
     };
 }

@@ -3,7 +3,8 @@
 // It makes each tile as the client does (world/tileWork.ts: its ground, gardens and houses; what is made by hand with
 // tools/pipeline's hand-made.ts, its rules in madeRules.ts) and looks at that and at the tile's data; a list to work from, not a gate. Reads only what is committed, writes nothing but what is asked for.
 //
-//   pnpm audit:town                       all of Älmhult: the count per kind and part of town, and the 30 worst places
+//   pnpm audit:town                       every town: the count per kind, Älmhult's parts and each of the region's towns, and the 30 worst places
+//   pnpm audit:town --town diö            one town (almhult: Älmhult alone, half the time)
 //   pnpm audit:town +0_+0 -1_+0           those tiles
 //   pnpm audit:town --streets             instead: which homes nobody has looked at in life yet, street by street (streetsLeft.ts)
 //   pnpm audit:town --alike               instead: how alike neighbours are, those seen in life and those made up (alike.ts)
@@ -34,7 +35,7 @@ import { Heights } from '../../apps/client/src/world/triangles.ts';
 import { YARD } from '../../apps/client/src/world/gardens/ways.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
-import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
+import { almhultTileIds, areaKey, townKeys, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
 import { edgeWays } from './edgeWays.ts';
 import { gardenFaults } from './gardenRules.ts';
@@ -54,6 +55,8 @@ const NOWHERE = null as unknown as MeshBuilder;
 const DRIVEN = [SURF.asphalt, SURF.gravel, SURF.setts];
 /** The shader's front door on a house stands this high over the floor, where it wasn't seen to stand (`doorY`: town-kit's house-details.ts). */
 const SILL = 0.3;
+/** Half that door with its casing (m). */
+const LEAF = 0.65;
 
 /** The gardens' ways that go on in the next tile, and the ground past the edges. */
 let over: ReturnType<typeof edgeWays> | undefined;
@@ -71,8 +74,16 @@ function tileOf(id: string): Loaded | null {
 const idAt = ([x, z]: XZ) => tileId(Math.floor(x / 250), Math.floor(-z / 250));
 const ground = (x: number, z: number) => { const t = tileOf(idAt([x, z])); return t ? sampleGrid(t.t.terrain[0]!, x, z) : NaN; };
 
+/** The region's towns with their tiles; Älmhult is ''. */
+const TOWNS = new Map(['', ...townKeys(ROOT)].map((key) => [key, key ? townTileIds(ROOT, key) : almhultTileIds(ROOT)]));
+/** A town's own file: Älmhult's are in town/, the others' in town/areas/<key>/. */
+const ofTown = <T>(key: string, file: string) => json<T>(join(ROOT, 'town', key && `areas/${key}`, file))!;
+/** Their names (`Diö`), by key. */
+const NAMES = new Map(json<{ towns: { name: string }[] }>(join(ROOT, 'town/region.json'))!.towns.map((t) => [areaKey(t.name), t.name]));
+const townOf = new Map([...TOWNS].flatMap(([key, ids]) => ids.map((id) => [id, key] as const)));
+
 /** The shops' own doors, by building: their fronts (places/Shops.tsx) have one on the ground there. */
-const shops = Map.groupBy(json<{ places: { b?: string; door?: { x: number; z: number } }[] }>(join(ROOT, 'town/places.gen.json'))!.places.filter((p) => p.b && p.door), (p) => p.b!);
+const shops = Map.groupBy([...TOWNS.keys()].flatMap((key) => ofTown<{ places: { b?: string; door?: { x: number; z: number } }[] }>(key, 'places.gen.json').places).filter((p) => p.b && p.door), (p) => p.b!);
 const fronts = (b: string): XZ[] => (shops.get(b) ?? []).map((p) => [p.door!.x, p.door!.z]);
 
 const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true, edges: over?.[id] }); };
@@ -107,7 +118,7 @@ function auditTile(id: string, work = made(id), built?: Awaited<ReturnType<typeo
         for (const f of g.fences) out.push(...lineFaults(id, plan, t.rails, f.pts, `the garden ${f.kind} of ${g.id}`));
         for (const s of g.strips) {
             if (g.strips.some((o) => o !== s && (Math.hypot(o.a[0] - s.b[0], o.a[1] - s.b[1]) < 0.05 || segDist(...s.b, o.a, o.b) < o.w / 2 + 0.2))) continue;   // it goes on round a bend, by the drive (beside it: two lanes of one) or by another door's path
-            if (s.worn || site.onPaving(...s.b)) continue;   // (one with no street anywhere near wears out into the grass)
+            if (s.worn || site.onPaving(...s.b) || site.onRoad(...s.b, s.w / 2)) continue;   // (one with no street anywhere near wears out into the grass)
             if (s.over) continue;   // (its other half is the next tile's: overEdges.ts)
             // (the step before a door in a street side that is shut: seen.ts)
             if (s.laid && s.kind === 'path' && Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) < 1.1) { out.push({ kind: 'way-unsaid', tile: id, x: s.a[0], z: s.a[1], size: 1, what: g.strips.some((o) => o.kind === 'drive') ? `the garden of ${g.id} has no room for a path from the door to the drive` : `the garden of ${g.id} has no way in: neither path, drive nor opening` }); continue; }
@@ -170,7 +181,10 @@ function madeFaults(id: string, work: ReturnType<typeof made>, plan: Plan, { hou
 function windowsOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>): Fault[] {
     const how = site.door(b), style = houseLook(b).style, f = buildingFacade(b, { ...how, style });
     if (!f) return [];
-    return [...cutWindows(b.footprint, style, how.against, undefined, f.blind)].flatMap(([i, bays]) => bays.filter(([a0, a1]) => !f.bare?.get(i)?.some(([p, q]) => p === a0 && q === a1)).map(([a0, a1]) => {
+    // (the front door's bay has only the door, narrower than a window)
+    const d = frontDoor(b, f), door = d && [-LEAF, 0, LEAF].map((a) => how.against(d.x + d.nz * a + d.nx * 0.12, d.z - d.nx * a + d.nz * 0.12)), whole = !!door && new Set(door).size === 1;
+    const [p, q] = [b.footprint[f.doorEdge ?? -1], b.footprint[((f.doorEdge ?? -1) + 1) % b.footprint.length]], own = p && q && whole ? { edge: f.doorEdge!, at: Math.hypot(q[0] - p[0], q[1] - p[1]) * (f.doorAt ?? 0.5) } : undefined;
+    return [...cutWindows(b.footprint, style, how.against, own, f.blind)].flatMap(([i, bays]) => bays.filter(([a0, a1]) => !f.bare?.get(i)?.some(([p, q]) => p === a0 && q === a1)).map(([a0, a1]) => {
         const [ax, az] = b.footprint[i]!, [bx, bz] = b.footprint[(i + 1) % b.footprint.length]!, t = (a0 + a1) / 2 / Math.hypot(bx - ax, bz - az);
         return { kind: 'window-cut' as const, tile: id, x: ax + (bx - ax) * t, z: az + (bz - az) * t, size: 1, what: `${called(b)}: a building through its ${f.doorEdge === i ? 'front door\'s bay' : 'window'}` };
     }));
@@ -213,8 +227,10 @@ function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at:
 
 /** The middle of town, as issue #891 has it. */
 const CENTRUM = new Set(['+0_+0', '+1_+0', '+0_+1', '+1_+1', '+0_-1', '+0_-2', '+1_+2']);
-/** The part of town a tile lies in, as near issue #891's table as straight lines get (it gives only how many tiles and buildings each has). */
+/** The town a tile lies in, or the part of Älmhult, as near issue #891's table as straight lines get (it gives only how many tiles and buildings each has). */
 export function partOf(id: string): string {
+    const town = townOf.get(id);
+    if (town) return NAMES.get(town) ?? town;
     const [tx, ty] = id.split('_').map(Number) as [number, number];
     if (CENTRUM.has(id)) return 'Centrum';
     if (Math.abs(tx) <= 2 && ty >= -1 && ty <= 2) return 'Runt centrum';
@@ -293,18 +309,22 @@ function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Faul
 }
 
 async function main() {
-    const wanted = process.argv.slice(2).filter((a) => /^[+-]\d+_[+-]\d+$/.test(a)), ids = wanted.length ? wanted : almhultTileIds(ROOT), only = opt('kind');
+    const wanted = process.argv.slice(2).filter((a) => /^[+-]\d+_[+-]\d+$/.test(a)), only = opt('kind'), town = opt('town');
+    const key = town === undefined ? undefined : areaKey(town) === 'almhult' ? '' : areaKey(town);
+    if (key !== undefined && !TOWNS.has(key)) { console.error(`audit:town: --town is one of almhult, ${[...TOWNS.keys()].filter(Boolean).join(', ')}`); process.exit(1); }
+    const ids = wanted.length ? wanted : key !== undefined ? TOWNS.get(key)! : (flag('streets') || flag('alike')) ? TOWNS.get('')! : [...TOWNS.values()].flat();
+    const its = [...Map.groupBy(ids, (id) => townOf.get(id) ?? '')], edgesOf = (k: string) => ofTown<{ edges: Edge[] }>(k, 'roads.gen.json').edges;
     const missing = ids.filter((id) => !tileOf(id));
     if (missing.length) { console.error(`audit:town: no tile ${missing.join(', ')}`); process.exit(1); }
     if (only && !(only in KINDS)) { console.error(`audit:town: --kind is one of ${Object.keys(KINDS).join(', ')}`); process.exit(1); }
-    if (process.argv.includes('--streets')) {
-        const list = streetsLeft(homesOf(ids), json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges), file = opt('json');
+    if (flag('streets')) {
+        const list = its.flatMap(([k, list]) => streetsLeft(homesOf(list), edgesOf(k))), file = opt('json');
         printStreets(list, Number(opt('top') ?? 0));
         if (file) writeFileSync(file, JSON.stringify(list, null, 1));
         return;
     }
     if (flag('alike')) return printAlike(ids);
-    const mine = new Set(ids), edges = pavementsOn('', json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges, DRIVE);
+    const mine = new Set(ids);
     const gardensOnly = flag('gardens'), faults: Fault[] = [], shop = gardensOnly ? null : await openWorkshop();
     /** where the homes' ways end, and what the tiles have put on the ground */
     const comes = new Map<string, XZ[]>();
@@ -320,7 +340,12 @@ async function main() {
     await shop?.close();
     process.stderr.write('\n');
 
-    if (!gardensOnly) townFaults(ids, edges, faults, comes);
+    if (!gardensOnly) for (const [k, list] of its) {
+        // (a town's roads go on into the next one's tiles, where they are cut off: what lies there is that one's to tell)
+        const found: Fault[] = [];
+        townFaults(list, pavementsOn(k, edgesOf(k), DRIVE), found, comes);
+        faults.push(...found.filter((f) => (townOf.get(f.tile) ?? '') === k));
+    }
 
     const list = joined(faults.filter((f) => mine.has(f.tile) && !isRight(f) && (!only || f.kind === only)), 1).map((f) => {
         const [tile, x, z] = [tileOf(f.tile)!.t, f.x, f.z], site = siteOf(tile).near(x, z, 70), from = site.street(x, z);

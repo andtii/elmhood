@@ -28,5 +28,9 @@ export const RIGHT: readonly { kind: Kind; at: [number, number]; why: string }[]
     { kind: 'scrap', at: [336.8, 2284.3], why: 'the same' },
     { kind: 'scrap', at: [1400.8, 444.8], why: 'the strip between a dual carriageway\'s halves' },
     { kind: 'scrap', at: [-1038.2, -1660.2], why: 'grass between two drives' },
+    // the villages, looked at in the game (#891, December 2026)
+    { kind: 'scrap', at: [-15520.2, 6983.8], why: 'grass between Hallaryd church\'s wall and the path round it' },
+    { kind: 'scrap', at: [13331.8, -16420.7], why: 'the green middle of a fork in a street' },
+    { kind: 'tunnel-hollow', at: [5790.3, -10014.3], why: 'a track down through the wood: half a metre in ten, nothing one sees' },
 ];
 export const isRight = (f: Pick<Fault, 'kind' | 'x' | 'z'>) => RIGHT.some((r) => r.kind === f.kind && Math.hypot(r.at[0] - f.x, r.at[1] - f.z) < WITHIN);

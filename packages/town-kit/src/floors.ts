@@ -8,24 +8,29 @@ import type { GenBuilding, GenTile } from './types.ts';
 export const SUNK = 0.3;
 /** How far over the ground the pipeline lays a floor, and the lowest walls a raised one leaves (m). */
 const OVER = 0.05, LOW = 2.2;
+/** How deep its walls go under its lowest ground (m; massing.ts SINK), but for a little to spare. */
+const WALLS_IN = 0.5;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-/** The highest drawn ground along the walls. */
-function highest(b: GenBuilding, terrain: GenTile['terrain'][0]): number {
-  let hi = -Infinity;
+/** The highest drawn ground along the walls, and the lowest. */
+function groundBy(b: GenBuilding, terrain: GenTile['terrain'][0]): [number, number] {
+  let hi = -Infinity, lo = Infinity;
   b.footprint.forEach((p, i) => {
     const q = b.footprint[(i + 1) % b.footprint.length]!, n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])));
-    for (let k = 0; k < n; k++) hi = Math.max(hi, sampleGrid(terrain, p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n));
+    for (let k = 0; k < n; k++) { const y = sampleGrid(terrain, p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n); hi = Math.max(hi, y); lo = Math.min(lo, y); }
   });
-  return hi;
+  return [hi, lo];
 }
 
 /** The buildings with no floor deep in the ground as drawn; `keep`: those whose floor is somebody's own (drawn by hand). One laid by
  *  what was seen of it (`foot`, tile-looks.ts) stays. Measured eaves stay where they were measured. */
 export function floorsUp(list: readonly GenBuilding[], terrain: GenTile['terrain'][0], keep: (id: string) => boolean): GenBuilding[] {
   return list.map((b) => {
-    if (b.foot !== undefined || keep(b.id)) return b;
-    const up = highest(b, terrain) - b.base;
+    if (keep(b.id)) return b;
+    const [hi, lo] = groundBy(b, terrain), up = hi - b.base;
+    // (its walls go on down into the ground where that lies lower than the pipeline measured it)
+    if ((b.ground ?? b.base) - WALLS_IN > lo) b = { ...b, ground: r2(lo) };
+    if (b.foot !== undefined) return b;
     if (!(up > SUNK)) return b;
     const base = r2(b.base + up + OVER);
     return { ...b, base, height: b.heightSource === 'laser' ? Math.max(Math.min(LOW, b.height), r2(b.height + b.base - base)) : b.height };
