@@ -339,6 +339,7 @@ export const Game = component((ctx) => {
                 </Canvas>
                 <TouchControls />
                 <Hud />
+                <Late of="Follow" />
                 {creator.open && <Creator />}
                 {hud.replaced && <Replaced />}
                 {hud.notice && !hud.out && <Notice />}
