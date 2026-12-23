@@ -2,7 +2,7 @@
 // (glsl.ts), with snow lying on what faces up, and wind in the trees. Works for a single thing, for
 // many at once (instanced) and for the rider's clothes (bones).
 import { Color, DoubleSide, FrontSide, ShaderMaterial, Vector3, type MeshStandardMaterial } from 'three';
-import { LIGHT, shared } from './glsl.ts';
+import { LIGHT, PRESS, shared } from './glsl.ts';
 import { N, CELL, X0, Z0 } from '../terrain.ts';
 
 export type Look = {
@@ -123,6 +123,12 @@ export function asMade(m: MeshStandardMaterial, l: Look = {}): ShaderMaterial {
     const g = l.glow ?? (m.emissive ? `#${m.emissive.getHexString()}` : '#000');
     return thing({ color: m.color, rough: m.roughness, metal: m.metalness, ...l, glow: g });
 }
+/** A shade of a rider (skuggning.ts): cold light one sees through, brightest at its edges, gone right before the eye. */
+export const seeThrough = () => new ShaderMaterial({
+    transparent: true, uniforms: { ...shared, uKindOf: { value: 0 }, uHere: { value: 1 } }, vertexShader: VERT,
+    fragmentShader: PRESS + `uniform vec3 uEye; uniform float uHere; varying vec3 vP, vN;
+        void main() { vec3 v = uEye - vP; float d = length(v), e = 1.0 - abs(dot(normalize(vN), v / d)), a = mix(0.62 + 0.3 * e * e, 0.92, smoothstep(8.0, 30.0, d)) * smoothstep(2.6, 6.5, d) * uHere; if (a < 0.004) discard; gl_FragColor = vec4(pressed(mix(vec3(0.01, 0.13, 0.85), vec3(0.15, 0.9, 2.4), e * e * e * (1.0 - smoothstep(8.0, 30.0, d)))), a); }`,
+});
 /** What the sun's own picture is drawn with: depth only. */
 export const depthOnly = () => new ShaderMaterial({
     side: DoubleSide, uniforms: { uTime: shared.uTime, uKindOf: { value: 0 } },

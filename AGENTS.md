@@ -1728,6 +1728,27 @@ A portal at the top of Paradisbacken, 25 m west of the middle and clear of the t
 - **Keys**: A/D steer, and spin in the air; W tucks, and in the air flips forward; S brakes, and in the air flips back; hold Space and let go to jump; Shift or E boosts; J K L I (or 1–4) grab; R restarts; Esc pauses; sound and the way out are the bar's (section 36). A gamepad and the touch stick and buttons do the same. Tricks fill the boost meter, a full one gives turbo (free boost, double points), and the rings give boost.
 - `?probe=1` adds `__elmhood.fjall()`, which gives open, prompt and the run (mode, place, speed, score, draw time, calls and triangles); `__elmhood.fjall('board')` starts a run while it is open. Try `?pos=-1711,-985`.
 
+### The new Paradisfjället: an open mountain, behind `?fjallet=ny` until it takes the old one's place
+
+The same portal, another game: one large mountain, 790 m of it, ridden freely from the top on skis or a snowboard, down through the piste, the forest, the ravine or the avalanche's slope to OakValley Ski resort. Everything is in `apps/client/src/berget/`; `/fjallet.html` opens it alone in dev, and `?matt` shows what a picture costs.
+
+| What | Where |
+|---|---|
+| The mountain's shape and runs; what stands on it, the jumps, the solid things; the rails (pure, tested) | `terrain.ts`, `noise.ts`; `features.ts`; `rails.ts` |
+| Riding: edges, soft and hard snow, jumping, tricks, rails, falls, at 120 steps a second (pure, tested). How it feels is approved by its owner: a change there is ridden first | `sim.ts` |
+| Reindeer and bears; the races; the park contest, the longest jump, the points from the top, the places to set off from; the avalanche; riding against one's own best ("Skuggning") (all pure, tested) | `beasts.ts`; `race.ts`; `tricks.ts`; `slide.ts`; `skuggning.ts` |
+| When there are fireworks (tested): at a race's finish, when the park's contest ends, at the arch when one escapes the avalanche. **Never after an ordinary ride**, the village's arch too (the owner's rule) | `cheer.ts` |
+| The mountain worked out as the client is built, packed, and unpacked in a worker (tested) | `bake.ts`, `mountain.ts`, `terrain.worker.ts`; `tools/scripts/mountainFile.ts` |
+| The models: our own, made in Sculta from `models/src/`, packed by `portalgame/models.sh`; at most 1.5 MB a file and 4 MB together, no decoder of their own (tested) | `models/`, `models.ts` |
+| The drawing: ground, forest, village, sky, shadows, snow in the air, the camera; fewer points by itself on a slow machine (`portalgame/pace.ts`) | `view/`, put together in `view/scene.ts` |
+| Its songs, each player's in an order of chance, on the radio's `Deck`; its own sounds, made in code. Both go out through `ambienceBus().direct`, so the bar's sound button (`games/GameBar.tsx`) holds for them; the pause has how loud each is | `songs.ts`, `music.ts`; `sound.ts` |
+| The menus, the words on the screen, the map; keys, gamepad, touch (on `portalgame/controls.ts`) | `game.ts`, `berget.css`; `mapscreen.ts`; `input.ts` |
+
+- **Nothing of it is fetched before one goes in** but the few lines that start the music, which plays from the very press on the portal while the rest loads.
+- **Touch screens get a lighter picture** (`GRADES` in `view/scene.ts`), a phone lighter still (`PHONE_SET`). Look at the calls, triangles and frame rate with `?matt` after a change to the drawing, with the avalanche going.
+- **Nothing is sent**: one player, and the records and best rides stay on this device. A rider is a few numbers moved by a pure `step`, so more players can come later through `packages/gamekit`.
+- **Keys**: A/D steer, and spin in the air; W and S speed and brake, and flip; hold Space and let go to jump; J K L I grab; R gets up, T to the top, G skis or board, F the map, Q looks back, N the next song, Esc pauses.
+
 ## 55. The card, the tags and the icons (core area `share`)
 
 | What | Where |
