@@ -25,8 +25,16 @@ export const NEAR = 60, FAR = 150, FEW = 4;
 /** Less than this is left alone, and none goes farther than MOST (m). */
 export const LEAST = 0.5, MOST = 3;
 
-/** So deep may one of Lantmäteriet's sheds or garages lie in a house (m): it is built onto it (two surveys of walls that touch). */
+/** So deep may one of Lantmäteriet's sheds or garages lie in a house (m): it is built onto it (two surveys of walls that touch).
+ *  Half its own depth at most, so that a narrow one isn't swallowed. */
 const BUILT_ON = 1;
+/** How narrow an outline is: the least it measures across, along one of its sides (m). */
+const narrow = (r: readonly XZ[]) => Math.min(...r.flatMap(([x, z], i) => {
+  const q = r[(i + 1) % r.length]!, l = Math.hypot(q[0] - x, q[1] - z);
+  if (l < 0.5) return [];
+  const off = r.map((p) => ((p[0] - x) * (q[1] - z) - (p[1] - z) * (q[0] - x)) / l);
+  return [Math.max(...off) - Math.min(...off)];
+}));
 
 /** One house as measured: `s` how far its roof lies from its outline, `fit` how well it fits there (0..1).
  *  `is`: made by hand, which stays, or Lantmäteriet's own outline, which lies right. */
@@ -202,7 +210,7 @@ export function offsets(list: readonly Fit[], ways: readonly Way[]): { moves: Of
   for (const { g, d, by: from } of want) {
     // how deep each of them lies in each thing it could meet, `k` of the way there
     const met = g.flatMap((i) => [
-      ...list.flatMap((o, j) => (g.includes(j) || apart(box[i]!, box[j]!, 3 * MOST) ? [] : [{ what: o.id, may: o.is === 'lm' ? BUILT_ON : 0, deep: (k: number) => deepIn(by(list[i]!.ring, [d[0] * k, d[1] * k]), by(o.ring, k ? to.get(j) ?? [0, 0] : [0, 0])) }])),
+      ...list.flatMap((o, j) => (g.includes(j) || apart(box[i]!, box[j]!, 3 * MOST) ? [] : [{ what: o.id, may: o.is === 'lm' ? Math.min(BUILT_ON, narrow(o.ring) / 2) : 0, deep: (k: number) => deepIn(by(list[i]!.ring, [d[0] * k, d[1] * k]), by(o.ring, k ? to.get(j) ?? [0, 0] : [0, 0])) }])),
       ...ways.flatMap((w, j) => (apart(box[i]!, wayBox[j]!, 3 * MOST) || [w.pts[0]!, w.pts.at(-1)!].some((p) => near(list[i]!.ring, p)) ? [] : [{ what: w.name ?? 'a way', may: 0, deep: (k: number) => deepInWay(by(list[i]!.ring, [d[0] * k, d[1] * k]), w) }])),
     ]);
     const was = met.map((m) => m.deep(0));

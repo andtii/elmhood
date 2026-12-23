@@ -72,7 +72,7 @@ function ringDistance(p: XZ, ring: XZ[]): number {
 }
 
 /** The building a place sits in: itself, the one round its point, the largest one on its grounds,
- *  or the nearest wall within 12 m. */
+ *  or the nearest wall within 12 m (never a small shed's). */
 export function buildingOf(s: PlaceSource, buildings: PlaceBuilding[]): PlaceBuilding | undefined {
   const id = s.id.replace(/\.\d+$/, '');
   const self = buildings.find((b) => b.id === s.id || b.id.replace(/\.\d+$/, '') === id);
@@ -87,7 +87,7 @@ export function buildingOf(s: PlaceSource, buildings: PlaceBuilding[]): PlaceBui
   const round = near.filter((b) => pointInRing(s.p, b.footprint));
   if (round.length) return round.reduce((m, b) => (b.area < m.area ? b : m));
   let best: PlaceBuilding | undefined, bd = 12;
-  for (const b of near) { const d = ringDistance(s.p, b.footprint); if (d < bd) { bd = d; best = b; } }
+  for (const b of near) if (b.area > 20) { const d = ringDistance(s.p, b.footprint); if (d < bd) { bd = d; best = b; } }
   return best;
 }
 
