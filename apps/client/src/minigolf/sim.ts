@@ -267,6 +267,29 @@ export const cupHeight = (h: Hole) => heightOn(ready(h).cup, h.cup[0], h.cup[1])
 /** On a floor of the hole at all. */
 export const onLane = (h: Hole, x: number, y: number, s = 0) => floorAt(h, x, y, s) !== null;
 
+/** Whether a ball that rolls from (x, y) on the floor to (tx, ty) gets there with nothing in its way: floor under all of its width, no wall, no
+ *  step up (the side of a deck that lies higher). Down over an edge it goes. */
+export function rollsTo(h: Hole, x: number, y: number, tx: number, ty: number, s = 0): boolean {
+    const l = Math.hypot(tx - x, ty - y), u = (tx - x) / l, v = (ty - y) / l, on = switchesOf(h, s), wide = 0.06, step = 0.08, spot = [0, 0];
+    const floors = ready(h).floors.filter((f) => deckThere(f.deck, on, 0));
+    let z = lieHeight(h, x, y, s);
+    for (let k = 0.12; k < l; k += step) {
+        const px = x + u * k, py = y + v * k, f = floorAt(h, px, py, s);
+        if (!f || !onLane(h, px + v * wide, py - u * wide, s) || !onLane(h, px - v * wide, py + u * wide, s)) return false;
+        const g = heightOn(f, px, py);
+        if (g > z + WALL_H) return false;
+        z = g;
+        if (floors.some((q) => q.walls.some((w) => {
+            if (w[4] === 1) return false;
+            closest(w[0]!, w[1]!, w[2]!, w[3]!, px, py, spot);
+            if (Math.hypot(px - spot[0]!, py - spot[1]!) >= wide) return false;
+            const foot = heightOn(q, spot[0]!, spot[1]!);
+            return z <= foot + WALL_H && !(q.deck.legs && z + 2 * BALL_R < foot - 0.03);
+        }))) return false;
+    }
+    return true;
+}
+
 /** How high the floor under a ball at height `z` is (its shadow lies there), or null over nothing. */
 export function below(h: Hole, x: number, y: number, z: number, on: Switches | null, t: number) {
     const f = under(ready(h), x, y, z + STEP, on, t);
