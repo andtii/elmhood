@@ -9,6 +9,7 @@ import { Euler, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { me } from '../state.ts';
 import { detailLoaders, tileData } from '../world/tileIndex.ts';
 import { groundUnder } from '../world/ground/groundRay.ts';
+import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
 import { heightAt } from '../world/terrain.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { poseAt, remotes } from '../net/net.ts';
@@ -126,6 +127,7 @@ export const Birds = component((ctx) => {
                 heads.push(tmp.multiplyMatrices(m, part), HEAD[f.kind]);
                 if ((pose.ground || pose.high) && !pose.flying && d < CLOSE) {
                     e.set(pose.stride > 0 ? 0.25 * Math.sin(pose.stride * Math.PI * 2) : 0, pose.yaw, 0);
+                    if (pose.ground) standsAt(pose.x, foot - LEGS * s, pose.z, pose.yaw, 0.02 * s, 0.05 * s, UNDER_FEET * contactAt(d, SMALL_FAR), 0.06 * s);
                     legs.push(tmp.compose(p.set(pose.x, foot + pose.hop - LEGS * s, pose.z), q.setFromEuler(e), sc), tint);
                 }
                 // wings: beating in flight (a jackdaw glides now and then; faster going up and landing), folded back else

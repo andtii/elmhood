@@ -84,8 +84,9 @@ export class Contacts {
         m.visible = false;
     }
     /** Something `wide` and `long` (m, half of each) standing at `m`, facing −z there; `dark` in the middle. `whose`: none is
-     *  drawn if that is hidden by the time the picture is (one's own figure, when a camera has come too near) or in another scene. */
-    push(m: Matrix4, wide: number, long: number, dark: number, whose: Object3D | null = null) {
+     *  drawn if that is hidden by the time the picture is (one's own figure, when a camera has come too near) or in another scene.
+     *  `fade`: how far past it the patch goes, less for something small. */
+    push(m: Matrix4, wide: number, long: number, dark: number, whose: Object3D | null = null, fade = FADE) {
         const e = m.elements;
         if (OFF || this.n >= MOST || dark < 0.01 || !mayBeInView(e[12]!, e[13]!, e[14]!, wide + long)) return;
         const at = this.mesh.instanceMatrix.array, o = this.n * 16;
@@ -93,7 +94,7 @@ export class Contacts {
         // (a little up along its own upright, clear of the ground's small steps)
         for (let k = 0; k < 3; k++) at[o + 12 + k]! += e[4 + k]! * 0.03;
         this.whose[this.n] = whose;
-        this.half.setXYZ(this.n++, wide + FADE, long + FADE, dark);
+        this.half.setXYZ(this.n++, wide + fade, long + fade, dark);
     }
     flush() {
         for (let i = this.n - 1; i >= 0; i--) {
@@ -122,8 +123,8 @@ export const contacts = new Contacts();
 
 const upright = new Matrix4();
 /** Something standing upright at (x, y, z), turned `yaw`. */
-export function standsAt(x: number, y: number, z: number, yaw: number, wide: number, long: number, dark: number) {
-    if (dark > 0.01) contacts.push(upright.makeRotationY(yaw).setPosition(x, y, z), wide, long, dark);
+export function standsAt(x: number, y: number, z: number, yaw: number, wide: number, long: number, dark: number, fade = FADE) {
+    if (dark > 0.01) contacts.push(upright.makeRotationY(yaw).setPosition(x, y, z), wide, long, dark, null, fade);
 }
 /** A car or a bus with its wheels on the ground at `m`, so far (m) from the player. */
 export function underCar(m: Matrix4, size: { width: number; len: number }, d: number) {

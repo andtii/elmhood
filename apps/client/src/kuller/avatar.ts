@@ -45,7 +45,8 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     fig.bones[FB.handR].add(mug);
     let puff: ReturnType<typeof makePuff> | null = null;
     let fartT = -1, sipped = false;
-    const near = () => Math.hypot(g.position.x - me.position.x, g.position.z - me.position.z);
+    /** How far from the player, in the world: a child in somebody's hand is hung on them. */
+    const near = () => { g.updateWorldMatrix(true, false); const e = g.matrixWorld.elements; return Math.hypot(e[12]! - me.position.x, e[14]! - me.position.z); };
     if (name) { const tag = nameTag(name); tag.position.y = fig.dims.top + 0.35; g.add(tag); }
 
     const lungs = newLungs(seed * 7.7), mouth = new Vector3();
@@ -85,7 +86,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         // on its feet: a dark patch under them, fainter while it is off the ground (jumping, falling)
         if (UPRIGHT.has(a)) {
             const d = near(), dark = UNDER_FEET * contactAt(d, SMALL_FAR) * Math.min(1, Math.max(0, 2 - Math.abs(rise)));
-            if (dark > 0.01) { g.updateWorldMatrix(true, false); contacts.push(g.matrixWorld, 0.1 * fig.dims.k, a === 'still' ? 0.5 : 0.08 * fig.dims.k, dark, g); }
+            if (dark > 0.01) { contacts.push(g.matrixWorld, 0.1 * fig.dims.k, a === 'still' ? 0.5 : 0.08 * fig.dims.k, dark, g); }
         }
         if (breath.now > 0 && dt > 0 && BREATHES(a) && near() < BREATH_SEEN) {
             const head = fig.bones[FB.body]!, e = head.matrixWorld.elements;
