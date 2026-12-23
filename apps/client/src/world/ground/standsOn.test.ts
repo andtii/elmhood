@@ -33,6 +33,18 @@ describe('the shade at the foot of what stands', () => {
         const at = shade([wall, wall, { pts: [[10, 18.5], [20, 18.5]], r: 0.4, k: 0.8 }]);
         for (let z = 17; z < 21; z += 0.25) expect(at(15, z)).toBeLessThanOrEqual(FOOT_DARK);
     });
+    it('lies under a whole crown, most in the middle, and more under a spruce than under a birch', () => {
+        const under = (sp: 'spruce' | 'birch', x: number) => shade(standsOn({ ...tile, buildings: [], barriers: [] } as unknown as GenTile, [], [{ x: 100, z: 100, sp, s: 1 }]))(x, 100);
+        expect(under('spruce', 103)).toBeGreaterThan(0.05);
+        expect(under('spruce', 100)).toBeGreaterThan(under('spruce', 103));
+        expect(under('spruce', 106)).toBe(0);
+        expect(under('birch', 101.6)).toBeLessThan(under('spruce', 101.6));
+    });
+    it('is hardly there under a bare crown, and none in a wood', () => {
+        const at = (wood: boolean, leaves: number) => shade(standsOn({ ...tile, buildings: [], barriers: [] } as unknown as GenTile, [], [{ x: 100, z: 100, sp: 'linden', s: 1, wood }], [], leaves))(102.2, 100);
+        expect(at(false, 0)).toBeLessThan(at(false, 1) * 0.3);
+        expect(at(true, 1)).toBe(0);
+    });
     it('ends at the tile\'s edge for what stands on it', () => {
         const p = footShade(tile.bounds, [{ pts: [[-1, -1], [251, 251]], r: 0.4 }]);
         expect(p.length).toBe(512 * 512 * 4);
