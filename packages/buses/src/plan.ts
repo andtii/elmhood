@@ -262,7 +262,9 @@ export function schedOf(p: Prepared, ti: number): Sched {
         const d = need(k);
         if (arr[k] < dep[k - 1] + d) {
             const shift = dep[k - 1] + d - arr[k];
-            arr[k] += shift; dep[k] = Math.max(dep[k], arr[k] + (stop[k] >= 0 ? dwellAt(k) : 0));
+            arr[k] += shift;
+            // (a bus makes up the time at its stop; one with a dwell of its own has work to do there, and is later at the next)
+            dep[k] = own !== undefined ? dep[k] + shift : Math.max(dep[k], arr[k] + (stop[k] >= 0 ? dwellAt(k) : 0));
         }
     }
     const from = stop[0] >= 0 ? arr[0] - LAYOVER : dep[0];

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { placeBus, poseOf, prepare, schedOf, tailFirst, type BusPose, type Place, type Prepared } from '@elmhood/buses';
-import { TRUCK, TRUCK_WIDTH, refuseDay, refuseTimetable, type RefuseWay } from '@elmhood/protocol';
+import { REFUSE_EACH, TRUCK, TRUCK_WIDTH, refuseDay, refuseTimetable, type RefuseWay } from '@elmhood/protocol';
 import { refuseModel } from './model.ts';
-import { planOf } from './plan.ts';
+import { planOf, turnsOf } from './plan.ts';
 import { inside, solidTo } from './rules.ts';
 
 const plan = (name: string) => prepare(refuseTimetable(JSON.parse(readFileSync(resolve(process.cwd(), '../../town/refuse', `${name}.json`), 'utf8')) as RefuseWay, name, '20260105'));
@@ -101,4 +101,20 @@ it('comes out of its worker as it was made there', () => {
     expect(sc.line).toBe(p.lines[0]);
     expect(sc.gates).not.toBeNull();
     expect(where(p, sc.from + 3000)).toEqual(where(plan('almhult-3'), sc.from + 3000));
+});
+
+it('has a turn for every home on its way, while it stands there, one after another', () => {
+    for (const name of readdirSync(resolve(process.cwd(), '../../town/refuse')).map((f) => f.replace('.json', ''))) {
+        const way = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/refuse', `${name}.json`), 'utf8')) as RefuseWay, p = plan(name), sc = schedOf(p, 0), turns = turnsOf(p, way);
+        expect(turns.size).toBe(way.homes.length);
+        let was = -Infinity, off = 0;
+        for (const id of way.homes) {
+            const at = turns.get(id)!;
+            expect(at).toBeGreaterThanOrEqual(was + REFUSE_EACH - 0.15);
+            // it stands still from when it begins until the bin is back
+            for (const t of [at + 0.05, at + REFUSE_EACH - 0.25]) if (!(poseOf(sc, t, pose) && pose.standing)) off++;
+            was = at;
+        }
+        expect(off, name).toBe(0);
+    }
 });
