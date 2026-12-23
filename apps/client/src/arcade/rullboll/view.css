@@ -29,6 +29,8 @@
     .rb-panel { bottom:6%; padding:.7em }
     .arc-over[data-game-type=rullboll] .arc-how { display:none }
     .rb-balls { top:24% }
+    /* beside the points, clear of the arrows under them */
+    .touch-ui .rb-balls { top:3%; left:calc(3% + 84px); transform:none }
 }
 .rb-meter i { position:absolute; left:var(--gold); top:-5px; height:26px; width:4px; background:#ffdf62; box-shadow:0 0 0 1px #492000,0 0 9px #ffcd52; z-index:1 }
 .rb-meter i::before { content:'★'; position:absolute; transform:translate(-50%,-92%); color:#ffdf62; text-shadow:0 1px 3px #371301; font-size:22px }

@@ -13,6 +13,10 @@ import { board, islands, locomotive, ticket, viaduct } from './models.ts';
 import './view.css';
 
 import { arcadeRenderer, fitRenderer } from '../three.ts';
+import { TOUCH } from '../../device.ts';
+
+/** What turns and what jumps: the keys, or the buttons on the screen. */
+const TURN = TOUCH ? '↶ ↷' : '← →', LEAP = TOUCH ? 'Hoppa' : 'Mellanslag';
 
 type Phase = 'ready' | 'play' | 'over';
 const { tone, hiss } = synth({tone:.003, hiss:.002});
@@ -91,7 +95,7 @@ export class RailView {
             <h1>Spår<span>växel</span></h1>
             <b>Fyra lok. Ett sista spår.</b>
             <p>Stäng in dina rivaler och undvik alla spår, även dina egna. Sist kvar vinner!</p>
-            <p><strong>← →</strong> Sväng från lokets håll<br><strong>Mellanslag</strong> Hoppa över tre rutor<br><strong>Guldbiljett</strong> +1 hopp och 20 poäng</p>
+            <p><strong>${TURN}</strong> Sväng från lokets håll<br><strong>${LEAP}</strong> ${TOUCH ? 'Flyger' : 'Hoppa'} över tre rutor<br><strong>Guldbiljett</strong> +1 hopp och 20 poäng</p>
             <button>Kör igång <span>➜</span></button><footer></footer>`;
         this.result.className = 'rail-result';
         this.result.innerHTML = '<small></small><h2>Ur spår!</h2><b></b><p></p><button>Kör igen ➜</button>';
@@ -213,7 +217,7 @@ export class RailView {
                 this.puff(.65-2.8*f*f,1.67+f*1.72,.1*Math.sin(f*12),(.08+f*.42)*Math.min(1,(1-f)*6));
             }
             this.lobby.querySelector('footer')!.textContent=record;
-            this.status.textContent=paired ? 'Röd   ← → + mellanslag      /      Blå   A D + W' : link?.refused?'Solo · mot datorn':(link?.order.length || 1)+' / 4 förare   •   Mellanslag för start';
+            this.status.textContent=paired ? 'Röd   ← → + mellanslag      /      Blå   A D + W' : link?.refused?'Solo · mot datorn':(link?.order.length || 1)+' / 4 förare'+(TOUCH ? '' : '   •   Mellanslag för start');
         } else {
             const reset=this.previous==='ready' || (this.previous==='over' && !over) || this.round!==g.round;
             if(reset) {
@@ -284,12 +288,12 @@ export class RailView {
             if (t-this.pickup<.65 && !over && me.alive) this.marker.textContent='+20  ★';
             const label=g.riders.map((q,i)=>'<span style="--ink:'+LIVERY[i]+'">'+(i===g.view?(paired?'P1':'DU'):g.humans[i]?'P'+(i+1):'LOK '+(i+1))+' &nbsp;'+(q.alive?Number(g.scoreOf(i)):'×')+'</span>').join('');
             if(this.scores.dataset.value!==label) { this.scores.innerHTML=label; this.scores.dataset.value=label; }
-            this.status.textContent=over?'':paired?`Röd   ← →   Mellanslag   ×${me.charges}     /     Blå   A D   W   ×${g.riders[1]!.charges}`:`Omgång ${g.round}   •   ${me.charges} hopp   •   ← → sväng   /   Mellanslag hoppa`;
+            this.status.textContent=over?'':paired?`Röd   ← →   Mellanslag   ×${me.charges}     /     Blå   A D   W   ×${g.riders[1]!.charges}`:`Omgång ${g.round}   •   ${me.charges} hopp${TOUCH ? '' : '   •   ← → sväng   /   Mellanslag hoppa'}`;
             if(over) {
                 this.result.hidden=t-this.crashed<.8;
                 this.result.querySelector('small')!.textContent='OMGÅNG '+g.round;
                 this.result.querySelector('b')!.textContent=paired ? `Röd ${g.scoreOf(0)}   •   Blå ${g.scoreOf(1)}` : g.scoreOf(g.view)+' poäng';
-                this.result.querySelector('p')!.textContent=record || 'Mellanslag för revansch';
+                this.result.querySelector('p')!.textContent=record || (TOUCH ? '' : 'Mellanslag för revansch');
             }
         }
         this.previous=phase;
