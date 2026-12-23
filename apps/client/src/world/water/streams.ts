@@ -1,5 +1,6 @@
 // The far map has no centre lines. Follow narrow water one pixel at a time,
 // leaving the wider patch of damp grass as banks. Built once in the worker.
+import type { BufferGeometry } from 'three';
 import { sampleGrid } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 import { Geo, hex } from '../nature/geo.ts';
@@ -9,6 +10,15 @@ import { onTriangles, type Samples } from '../ground/cut.ts';
 import { strip, type XZ } from '../ground/strip.ts';
 
 export type Streams = { position: Float32Array; index: Uint32Array; phase: Float32Array; across: Float32Array };
+
+/** Each clipped piece has its own vertices. Its face normal would put a hard
+ * reflection edge over every change in bed slope. Keep the ripple normal
+ * relative to level water across the whole brook, including cell borders.
+ * waterQuads appends these vertices after the lakes. */
+export function levelBrookNormals(geometry: BufferGeometry, brook: Streams) {
+    const n = geometry.getAttribute('normal');
+    for (let i = n.count - brook.phase.length; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+}
 
 type Road = { pts: XZ[]; w: number };
 export type Brook = { water: Streams; cuts: XZ[][]; banks: { bed: XZ[]; start: number; end: number }[];
