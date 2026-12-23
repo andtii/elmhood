@@ -7,6 +7,7 @@ import { rng } from '../world/nature/rand.ts';
 import { facing } from './gather.ts';
 import type { Walk } from './plan.ts';
 import type { Sniff } from './sniffs.ts';
+import { byTracks, type Track } from './tracks.ts';
 
 /** So many of those who pass a shop stop at its window, and so many look at their phone once on a walk. */
 export const WINDOWS = 0.13, PHONES = 0.16;
@@ -26,11 +27,11 @@ function shopDoors(net: Net): { x: number; z: number }[] {
 /** Whether somebody on walk `w` has time and hands for it. */
 const free = (w: Walk) => !w.along && !w.bike && !w.bus && !w.post && !w.until && w.speed < 2.2;
 
-/** Where walk `w` stops along `path`, in order; null: nowhere. */
-export function pauses(w: Walk, path: Path, net: Net): Sniff[] | null {
+/** Where walk `w` stops along `path`, in order; null: nowhere. `tracks`: the level crossings on it. */
+export function pauses(w: Walk, path: Path, net: Net, tracks: readonly Track[] = []): Sniff[] | null {
     if (!free(w) || path.len < 2 * ENDS + 4) return null;
     const r = rng(hashString(`pause:${w.id}`)), reads = r() < PHONES && w.holds !== 'cup', at = r(), long = r(), out: Sniff[] = [], o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
-    const ok = (s: number) => s > ENDS && s < path.len - ENDS && !path.cross.some((c) => s > c.from - CLEAR && s < c.to + CLEAR) && !out.some((q) => Math.abs(q.s - s) < APART);
+    const ok = (s: number) => s > ENDS && s < path.len - ENDS && !byTracks(tracks, s) && !path.cross.some((c) => s > c.from - CLEAR && s < c.to + CLEAR) && !out.some((q) => Math.abs(q.s - s) < APART);
     for (const d of w.p.role === 'child' ? [] : shopDoors(net)) {
         if (rng(hashString(`window:${w.id}:${d.x.toFixed(1)}:${d.z.toFixed(1)}`))() > WINDOWS) continue;
         // where the way passes nearest its door

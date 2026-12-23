@@ -238,7 +238,7 @@ export class Town {
             const yaw = w.stand ? w.stand.yaw : w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
             pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
-        const tracks = tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), dog = post ? post.stops : w.along === 'dog' && !tracks.length ? sniffs(w.id, path) : pause ? null : pauses(w, path, this.net);
+        const tracks = tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), dog = post ? post.stops : w.along === 'dog' && !tracks.length ? sniffs(w.id, path) : pause ? null : pauses(w, path, this.net, tracks);
         const k: Walker = { w, path, pause: dog ? null : pause, sniffs: dog, lag: 0, side: 0, yaw: NaN, tracks, slow: slowness(w.id), shut: 0, s: NaN, aboard: 0, left: 0 };
         if (k.tracks.length && this.closings) k.lag = k.shut = heldBy(k, t, this.closings(t));
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);

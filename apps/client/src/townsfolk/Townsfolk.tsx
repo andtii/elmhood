@@ -27,6 +27,7 @@ import { childLook, lookOf } from './looks.ts';
 import { Pawns, stepOn, type Gait } from './pawns.ts';
 import { crowdDoes } from '../konsert/state.ts';
 import { meeting, NEAR } from './pauses.ts';
+import { byTracks } from './tracks.ts';
 import { followPlayer, gatherForEvents, loadTown, postRounds, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
@@ -235,8 +236,8 @@ export const Townsfolk = component((ctx) => {
             for (let j = i + 1; j < list.length; j++) {
                 const b = list[j]!;
                 if (Math.abs(a.x - b.x) > NEAR || Math.abs(a.z - b.z) > NEAR || b.speed === 0 || ms < b.until + 30_000 && b.until > 0) continue;
-                // (nobody stands in a street, nor by a closed crossing)
-                if ([a, b].some((e) => e.k.lag > 20_000 || e.rare >= 0 || e.k.path.cross.some((c) => e.s > c.from - 2 && e.s < c.to + 1))) continue;
+                // (nobody stands in a street, nor on or by a level crossing)
+                if ([a, b].some((e) => e.k.lag > 20_000 || e.rare >= 0 || byTracks(e.k.tracks, e.s) || e.k.path.cross.some((c) => e.s > c.from - 2 && e.s < c.to + 1))) continue;
                 const long = meeting({ w: a.k.w, x: a.x, z: a.z, yaw: a.k.yaw }, { w: b.k.w, x: b.x, z: b.z, yaw: b.k.yaw });
                 if (!long) continue;
                 a.meets = b.k.w.id; b.meets = a.k.w.id; a.until = b.until = ms + long;

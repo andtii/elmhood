@@ -5,7 +5,10 @@ import { layPath, pathAt, prepNet, Router, type Path, type Spot } from '@elmhood
 import { buildWalkNet, readTown } from '../../../../tools/scripts/walknet.ts';
 import { dayOf } from './clock.ts';
 import { LOOKS } from './looks.ts';
+import type { CrossingFile } from '@elmhood/protocol';
+import file from '../../../../town/crossings.json';
 import { meeting, pauses, TALK } from './pauses.ts';
+import { byTracks, tracksOn } from './tracks.ts';
 import { peopleMaker, walksMaker, type Walk } from './plan.ts';
 import { wayAt } from './town.ts';
 
@@ -48,6 +51,41 @@ describe('stops on the way', () => {
     it('are none for those with a dog, on a bicycle or for a bus', () => {
         const { w, path } = all.find((q) => pauses(q.w, q.path, net))!;
         for (const more of [{ along: 'dog' }, { bike: true }, { until: 1 }, { speed: 2.8 }] as Partial<Walk>[]) expect(pauses({ ...w, ...more }, path, net)).toBeNull();
+    });
+});
+
+describe('level crossings', () => {
+    const crossings = (file as unknown as CrossingFile).crossings, w = all.find((q) => q.w.p.role !== 'child' && !q.w.along && !q.w.holds)!.w;
+    it('nobody stops on one, nor right before or after it: at Virdavägen and all the others', () => {
+        expect(crossings.some((c) => c.id === 'virdavagen')).toBe(true);
+        for (const c of crossings) for (const way of [1, -1]) {
+            // 40 m along the road on either side of the tracks
+            const at = [-40, -20, 0, 20, 40].map((u) => u * way), n = at.length, [dx, dz] = c.dir as [number, number];
+            const path = layPath({ x: Float64Array.from(at, (u) => c.x + dx * u), z: Float64Array.from(at, (u) => c.z + dz * u), lift: new Float32Array(n), y: new Float32Array(n).fill(NaN) }, { crossing: () => false }, at.map((_, i) => i), 0.2);
+            const o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
+            let stops = 0, without = 0;
+            for (let i = 0; i < 600; i++) {
+                const one = { ...w, id: `${c.id}${way}.${i}` }, tracks = tracksOn(path, crossings, one.id);
+                expect(tracks.length).toBe(1);
+                const past = (s: number) => { pathAt(path, s, o); return Math.abs((o.x - c.x) * dx + (o.z - c.z) * dz); };
+                for (const q of pauses(one, path, net, tracks) ?? []) { stops++; expect(past(q.s), c.id).toBeGreaterThan(c.line + 2); }
+                for (const q of pauses(one, path, net) ?? []) if (past(q.s) < c.line) without++;
+                // (two who meet are asked the same)
+                for (let s = 0; s < path.len; s += 0.5) if (past(s) < c.line + 2) expect(byTracks(tracks, s)).toBe(true);
+            }
+            expect(stops, c.id).toBeGreaterThan(15);
+            expect(without, c.id).toBeGreaterThan(5);   // (it was so before)
+        }
+    });
+    it('nor on the walks over the tracks in town', () => {
+        const skane = crossings.filter((c) => c.area === '');
+        let over = 0;
+        for (const { w: q, path } of all) {
+            const tracks = tracksOn(path, skane, q.id);
+            over += tracks.length;
+            for (const s of pauses(q, path, net, tracks) ?? []) expect(byTracks(tracks, s.s)).toBe(false);
+        }
+        expect(over).toBeGreaterThan(0);
     });
 });
 
