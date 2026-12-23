@@ -6,7 +6,9 @@ import '../court/lobby.tsx';
 import { sendGame } from '../net/net.ts';
 import { closeLobby, GameLobby, openLobby } from './GameLobby.tsx';
 import { carryOut } from './flow.ts';
+import './hideLobby.tsx';
 import { hub } from './hub.ts';
+import { lobbyScreen } from './lobbyScreen.ts';
 import { play } from './state.ts';
 
 const FULL = 'Alla planer är upptagna just nu. Försök igen om en stund.';
@@ -51,4 +53,19 @@ it('a game\'s message clears the last answer, a find in kurragömma does not', (
     expect(play.note).toBe(FULL);
     sendGame('start');
     expect(play.note).toBe('');
+});
+
+it('gives the screen to the game when it begins: kurragömma while the seeker counts, or nobody runs to hide', async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 250));
+    openLobby('fotboll');
+    play.games = [{ ...room, phase: 'counting' }];                                         // the 3 s before a match
+    await tick();
+    expect(lobbyScreen.open).toBe(true);
+    openLobby('kurragomma');
+    play.games = [{ ...room, kind: 'kurragomma', board: '', players: [1, 2] }];
+    await tick();
+    expect(lobbyScreen.open).toBe(true);
+    play.games = [{ ...play.games[0]!, phase: 'counting', seeker: 2 }];
+    await tick();
+    expect(lobbyScreen.open).toBe(false);
 });
