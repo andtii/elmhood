@@ -88,7 +88,7 @@ export const TouchControls = component((ctx) => {
 
     // buttons: held ones set a flag while pressed, tap ones raise a one-shot
     const hold = (key: 'jump' | 'down') => ({
-        onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); touch[key] = true; },
+        onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); touch[key] = true; if (key === 'jump') touch.jumpPressed = true; },
         onPointerUp: () => { touch[key] = false; },
         onPointerCancel: () => { touch[key] = false; },
         onPointerLeave: () => { touch[key] = false; },
@@ -105,7 +105,7 @@ export const TouchControls = component((ctx) => {
         offAim.stop();
         document.removeEventListener('gesturestart', noGesture);
         document.removeEventListener('dblclick', noGesture);
-        Object.assign(touch, { moveX: 0, moveY: 0, lookX: 0, lookY: 0, jump: false, down: false });
+        Object.assign(touch, { moveX: 0, moveY: 0, lookX: 0, lookY: 0, jump: false, jumpPressed: false, down: false });
     });
 
     return () => (

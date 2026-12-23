@@ -3,13 +3,14 @@
 // player: drawn, solid, and a floor to land on. And the halls' pools (hall/types.ts), fetched and made as one comes near.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
-import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, RingGeometry } from 'three';
+import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, RingGeometry, SphereGeometry, MeshBasicMaterial } from 'three';
 import { MeshBuilder, standingBox } from '@elmhood/town-kit';
 import { useTimedFrame } from '../meter/timing.ts';
 import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { remotes } from '../net/net.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { environment } from '../sky/environment.ts';
+import { bed } from './bed.ts';
 import { shafts } from './shafts.ts';
 import { immersion } from './dive.ts';
 import { me } from '../state.ts';
@@ -67,9 +68,17 @@ export const Swim = component((ctx) => {
     for (const m of [rings, drops]) { m.count = 0; m.visible = false; m.frustumCulled = false; root.add(m); }
     rings.renderOrder = WATER_ORDER + 1;
     // A diver's exhaled bubbles reach the surface where others can follow them.
-    const bubbles = new InstancedMesh(drops.geometry, wet, 160);
+    const film = new MeshBasicMaterial({ color: '#dcffff', transparent: true, depthWrite: false });
+    film.onBeforeCompile = (sh) => {
+        sh.vertexShader = 'varying float rim;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            float grazing = 1.0 - abs((normalMatrix * normal).z);
+            rim = 0.08 + 0.85 * grazing * grazing;`);
+        sh.fragmentShader = 'varying float rim;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= rim;');
+    };
+    const bubbles = new InstancedMesh(new SphereGeometry(1, 10, 7), film, 160);
     bubbles.visible = bubbles.frustumCulled = false;
     root.add(bubbles);
+    let stones: ReturnType<typeof bed> | null = null;
     let rays: ReturnType<typeof shafts> | null = null;
     let bubbleCount = 0;
     const ringList: { x: number; y: number; z: number; t: number; r: number }[] = [], dropList: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number }[] = [];
@@ -103,7 +112,7 @@ export const Swim = component((ctx) => {
                 const time = environment.now / 1000;
                 for (let i = 0; i < 10 && bubbleCount < bubbles.instanceMatrix.count; i++) {
                     const u = (time * 0.62 + i * 0.1) % 1;
-                    const r = 0.018 + u * 0.024;
+                    const r = 0.012 + u * 0.019;
                     const a = i * 2.4 + u * 4;
                     bubbles.setMatrixAt(bubbleCount++, m4.makeScale(r, r, r).setPosition(
                         x + Math.sin(a) * (0.25 + 0.22 * u), y + 0.8 + (l - y - 0.7) * u, z + Math.cos(a) * 0.35,
@@ -184,6 +193,10 @@ export const Swim = component((ctx) => {
             const p = me.position;
             rays.frame(p.x, lake.level(p.x, p.z, p.y) ?? p.y, p.z);
         } else if (rays) rays.mesh.visible = false;
+        if (immersion.depth > 0 && !immersion.pool) {
+            if (!stones) { stones = bed(); root.add(stones.mesh); }
+            stones.frame(me.position.x, me.position.z);
+        } else if (stones) { stones.mesh.removeFromParent(); stones.dispose(); stones = null; }
         bubbleCount = 0;
         swimmer(-1, me.anim, me.position.x, me.position.y, me.position.z, 0, dt);
         for (const [id, r] of remotes) {
@@ -226,7 +239,8 @@ export const Swim = component((ctx) => {
 
     ctx.onUnmounted(() => {
         rays?.dispose();
-        bubbles.dispose();
+        stones?.dispose();
+        bubbles.geometry.dispose(); film.dispose(); bubbles.dispose();
         gone = true;
         for (const id of [...made.keys()]) drop(id);
         for (const id of [...pools.keys()]) empty(id);
