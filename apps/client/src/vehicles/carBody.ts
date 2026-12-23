@@ -3,7 +3,7 @@
 // on it. Built twice: in full, and in few triangles for far off.
 // `d` is metres back from the nose, so z = d - len / 2; the body is the same on both sides.
 import type { V3 } from '@elmhood/town-kit';
-import { GLASS, HEAD, LEFT_LAMP, PAINT, PLATE, RIGHT_LAMP, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
+import { GLASS, HEAD, LEFT_LAMP, PAINT, PLATE, RIGHT_LAMP, SEAM, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
 
 type Line = readonly (readonly [d: number, y: number])[];
 
@@ -27,18 +27,22 @@ export type CarSpec = {
     /** a van: no window in the tailgate but two small ones */
     van?: boolean;
     taxi?: boolean;
+    /** a dark mouth all the way down to the bumper, where others have a narrow grille over a painted one */
+    mouth?: boolean;
     /** a roof in a colour of its own */
     roof?: string;
 };
 
 const BODY = surface('#ffffff', 0.3, 0.2, PAINT);
+/** paint in the shade: a hollow, and lighter a crease */
+const SHADED = surface('#6a6a6a', 0.5, 0.1, PAINT), CREASE = surface('#b0b0b0', 0.5, 0.1, PAINT);
+const FOG = surface('#aab2b8', 0.15, 0.4), REFLECTOR = surface('#8a1512', 0.3);
 const WINDOW = surface('#12181c', 0.08, 0, GLASS);
 const GLOSS = surface('#0c0d0e', 0.25);
 const PLASTIC = surface('#2b2c2e', 0.8);
 const UNDER = surface('#111213', 0.95);
 const GRILLE = surface('#131416', 0.45, 0.3);
 const CHROME = surface('#c9ced1', 0.18, 0.9);
-const SEAM = surface('#15161a', 0.7);
 const HEADLAMP = surface('#dfe6ea', 0.12, 0.2, HEAD);
 const TAILLAMP = surface('#7c0f0d', 0.15, 0, TAIL);
 const AMBER = [surface('#d07a26', 0.2, 0, LEFT_LAMP), surface('#d07a26', 0.2, 0, RIGHT_LAMP)] as const;
@@ -112,7 +116,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             for (let c = 0; c + 1 < corners.length; c++) {
                 const k = corners[c]!, lo = q[k]!, hi = q[corners[c + 1]!]!;
                 const lamp = k === 2, inner = tail ? 0.6 : 0.5;
-                const centre = k === 0 ? PLASTIC : tail ? BODY : k === 1 || k === 2 ? GRILLE : BODY;
+                const centre = k === 0 ? PLASTIC : tail ? BODY : k === 2 || (k === 1 && (s.mouth || b.into === 'far')) ? GRILLE : BODY;
                 const front = z(tail ? L : 0), l1: V3 = [lo[0] * inner, lo[1], front], h1: V3 = [hi[0] * inner, hi[1], front];
                 b.quad([-l1[0], l1[1], l1[2]], l1, h1, [-h1[0], h1[1], h1[2]], centre, out);
                 sides((_, m) => {
@@ -125,7 +129,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
 
     // the lower body
     const [af, ar] = s.axles;
-    const arches = archEdge(s.sill, 0, L, s.axles, s.wheel.r, R, 8).slice(1, -1);
+    const arches = archEdge(s.sill, 0, L, s.axles, s.wheel.r, R, 10).slice(1, -1);
     const stations: [number, number][] = [0, 0.07, 0.2, 0.28, L - 0.17, L - 0.05, L, ...s.deck.map(([d]) => d), af + R + 0.14, ar - R - 0.14, ...(s.bed ?? [])].filter((d) => Math.abs(d - af) > R + 0.01 && Math.abs(d - ar) > R + 0.01).map((d): [number, number] => [d, ends(d)]);
     // an arch starts and ends square on the body's lower edge
     const edge = [...stations, ...arches].sort((p, q) => p[0] - q[0]).filter(([d], i, l) => i === 0 || d - l[i - 1]![0] > 1e-4);
@@ -148,8 +152,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             b.quad(m([deep, s.sill, z(d0)]), m([deep, s.sill, z(d1)]), m(i1), m(i0), UNDER, [sx, 0, 0]);
             if (s.cladding) {
                 // the dark edge of the arch
-                const rim = ([d, y]: [number, number]): V3 => [hw + 0.012, s.wheel.r + (y - s.wheel.r) * 1.16, z(axle + (d - axle) * 1.16)];
-                b.quad(m([hw + 0.012, y0, z(d0)]), m([hw + 0.012, y1, z(d1)]), m(rim([d1, y1])), m(rim([d0, y0])), PLASTIC, [sx, 0, 0]);
+                b.lip(sx * (hw + 0.012), [z(d0), y0], [z(d1), y1], [z(axle), s.wheel.r], 0.16, PLASTIC);
                 b.quad(m(a), m(c), m([hw + 0.012, y1, z(d1)]), m([hw + 0.012, y0, z(d0)]), PLASTIC, [0, s.wheel.r - (y0 + y1) / 2, axle - (d0 + d1) / 2]);
             }
         }
@@ -246,9 +249,41 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             }
         }
         for (const d of s.handles) {
-            const y = at(s.deck, d) - 0.15, x = width(d);
-            for (const [y0, y1, off, surf] of [[-0.03, 0.03, 0.002, SEAM], [-0.006, 0.02, 0.028, BODY]] as const)
-                b.quad(m([x + off, y + y0, z(d)]), m([x + off, y + y0, z(d) + 0.19]), m([x + off - 0.004, y + y1, z(d) + 0.19]), m([x + off - 0.004, y + y1, z(d)]), surf, [sx, 0.2, 0]);
+            // a hollow in the door, and the bar over it
+            const y = at(s.deck, d) - 0.15, x = width(d), z0 = z(d), z1 = z0 + 0.2, o = x + 0.03;
+            b.quad(m([x + 0.003, y - 0.035, z0 + 0.03]), m([x + 0.003, y - 0.035, z1 - 0.03]), m([x + 0.001, y + 0.03, z1 - 0.01]), m([x + 0.001, y + 0.03, z0 + 0.01]), SHADED, [sx, 0.2, 0]);
+            b.quad(m([o, y - 0.005, z0]), m([o, y - 0.005, z1]), m([o - 0.004, y + 0.022, z1]), m([o - 0.004, y + 0.022, z0]), BODY, [sx, 0.2, 0]);
+            b.quad(m([o - 0.004, y + 0.022, z0]), m([o - 0.004, y + 0.022, z1]), m([x, y + 0.024, z1]), m([x, y + 0.024, z0]), BODY, [0, 1, 0]);
+            for (const e of [z0, z1]) b.tri(m([o, y - 0.005, e]), m([o - 0.004, y + 0.022, e]), m([x, y + 0.02, e]), BODY, [0, 0, e === z0 ? -1 : 1]);
+        }
+        // a crease low along the doors, between the wheels
+        {
+            const d0 = af + R + 0.03, d1 = ar - R - 0.03, low = (d: number): V3 => { const q = ring(d, ends(d))[1]!; return m([q[0] + 0.004, q[1] + 0.05, z(d)]); };
+            b.seam(low(d0), low((d0 + d1) / 2), 0.02, [sx, 0, 0], CREASE); b.seam(low((d0 + d1) / 2), low(d1), 0.02, [sx, 0, 0], CREASE);
+        }
+        // the bonnet's side edges
+        // (over a wheel that comes up near it, on a low car, the body is lifted)
+        const low = (d: number) => Math.abs(d - af) < R ? Math.max(ends(d), s.wheel.r + Math.sqrt(R * R - (d - af) ** 2)) : ends(d);
+        const wing = low(af) + 0.06 > at(s.deck, af) - 0.03 ? arches.map(([d]) => d).filter((d) => d < af + R) : [];
+        const edge = [0.3, ...[...s.deck.map(([d]) => d), ...wing].filter((d) => d > 0.32 && d < c.foot - 0.05).sort((p, q) => p - q), c.foot - 0.02];
+        const lid = (d: number): V3 => { const q = ring(d, low(d)), p = mid(q[4]!, q[5]!, 0.12); return m([p[0], p[1] + 0.005, p[2]]); };
+        for (let i = 0; i + 1 < edge.length; i++) b.seam(lid(edge[i]!), lid(edge[i + 1]!), 0.012, [0, 1, 0]);
+        // ... and its front one, half of it a side, over the nose
+        { const q = ring(0.3, low(0.3)), on = (p: V3): V3 => m([p[0], p[1] + 0.005, p[2]]); b.seam(lid(0.3), on(q[5]!), 0.012, [0, 1, 0]); b.seam(on(q[5]!), on(q[6]!), 0.012, [0, 1, 0]); }
+        // the nose and the tail below the lamps: a fog lamp in a dark hollow; the lid's side edge, a reflector
+        {
+            const q = ring(0, ends(0)), p = (k: number, t: number, off: number): V3 => { const e = mid(q[1]!, q[2]!, k), v = mid([e[0] * 0.5, e[1], z(0)], e, t); return [v[0], v[1], v[2] - off]; };
+            if (!s.mouth) {
+                b.quad(m(p(0.12, 0.3, 0.005)), m(p(0.12, 0.8, 0.005)), m(p(0.75, 0.72, 0.005)), m(p(0.75, 0.38, 0.005)), GRILLE, [0, 0, -1]);
+                const high = q[2]![1] - q[1]![1], f = Math.min(0.036, high * 0.26), wide = q[2]![0] * 0.5;
+                const g = (n: number): V3 => m(p(0.42 + Math.sin(n / 3 * Math.PI) * f / high, 0.55 + Math.cos(n / 3 * Math.PI) * f / wide, 0.01));
+                for (let i = 1; i < 5; i++) b.tri(g(0), g(i), g(i + 1), FOG, [0, 0, -1]);
+            }
+            const t = ring(L, ends(L)), low = t[1]![1] + 0.02, x = t[2]![0] * 0.6 - 0.01, zt = z(L) + 0.006;
+            b.seam(m([x, low, zt]), m([x, t[3]![1], zt]), 0.012, [0, 0, 1]);
+            b.seam(m([0, low, zt]), m([x, low, zt]), 0.012, [0, 0, 1]);
+            const rx = t[1]![0], ry = t[1]![1], from = mid([rx * 0.6, ry, z(L)], t[1]!, 0.25), to = mid([rx * 0.6, ry, z(L)], t[1]!, 0.75);
+            b.quad(m([from[0], ry + 0.012, from[2] + 0.008]), m([to[0], ry + 0.012, to[2] + 0.008]), m([to[0], ry + 0.042, to[2] + 0.008]), m([from[0], ry + 0.042, from[2] + 0.008]), REFLECTOR, [0, 0, 1]);
         }
         // mirrors
         const dm = first - 0.02, ym = at(s.deck, dm) + 0.02, xm = width(dm) * 0.93, hi = s.van ? 0.24 : 0.14, z0 = z(dm), zb = z0 + 0.12;
@@ -282,6 +317,14 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     };
     plate(ends(0) + 0.13, z(0) - 0.02, -1);
     plate(s.van || c.end > L - 0.5 ? at(s.deck, L) - 0.3 : ends(L) + 0.28, z(L) + 0.012, 1);
+    // the grille's slats
+    {
+        const q = ring(0, ends(0)), y0 = q[s.mouth ? 1 : 2]![1], y1 = q[3]![1] - 0.03, n = s.mouth ? 4 : 2, x = q[2]![0] * 0.5;
+        for (let i = 1; i <= n; i++) { const y = y0 + (y1 - y0) * i / (n + 1); b.quad([-x, y - 0.005, z(0) - 0.006], [x, y - 0.005, z(0) - 0.006], [x, y + 0.006, z(0) - 0.006], [-x, y + 0.006, z(0) - 0.006], PLASTIC, [0, 0.4, -1]); }
+        // the fuel filler's flap, over the right rear wheel
+        const d = Math.min(ar + 0.1, L - 0.75), g = (e: number, up: number): V3 => [width(e) + 0.004, at(s.deck, e) - up, z(e)], a = [g(d, 0.27), g(d + 0.16, 0.27), g(d + 0.16, 0.12), g(d, 0.12)];
+        if (!s.bed) for (let i = 0; i < 4; i++) b.seam(a[i]!, a[(i + 1) % 4]!, 0.007, [1, 0, 0]);
+    }
     // the grille's bright strip
     const strip0 = ring(0, ends(0)), y3 = strip0[3]![1] - 0.03, x3 = strip0[3]![0] * 0.5;
     b.quad([-x3, y3, z(0) - 0.006], [x3, y3, z(0) - 0.006], [x3, y3 + 0.014, z(0) - 0.006], [-x3, y3 + 0.014, z(0) - 0.006], CHROME, [0, 0, -1]);

@@ -25,6 +25,7 @@ import { seeded } from './rng.ts';
 import { writeLines } from './lines.ts';
 import { withLandforms, landformsIn } from './landforms.ts';
 import { ROOFS_FILE, TILES, TOWN } from './paths.ts';
+import { houseOffsets } from './house-offsets.ts';
 import { withRoof, type Roof as MeasuredRoof } from './lm-roofs.ts';
 import { LINE_TOWNS } from './line.ts';
 import { buildAddressIndex } from './addresses.ts';
@@ -64,6 +65,8 @@ if (all) {
 
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
 const border = loadBorder();
+// how far the houses were moved to where they stand (loadOsm did it)
+const houseMoves = area.key ? [] : houseOffsets(), offsetOf = new Map(houseMoves.map((m) => [m.id, m.d]));
 checkRailBridges(osm.ways, (x, z) => inKommun(border, x, z));
 // the buildings OSM lacks here (build-lm-houses.ts), as if it had them
 const lacking = join(dirname(area.roadsFile), 'houses.gen.json');
@@ -107,13 +110,16 @@ const handMade = new Set(readdirSync(TILES).flatMap((t) => (existsSync(join(TILE
 const buildingsByTile = new Map<string, GenBuilding[]>();
 // their roofs as the laser measured them (build-lm-roofs.ts)
 const roofs = new Map(area.key || !existsSync(ROOFS_FILE) ? [] : (JSON.parse(readFileSync(ROOFS_FILE, 'utf8')).roofs as MeasuredRoof[]).map((r) => [r.id, r]));
+// (a main part's middle goes along with its house)
+for (const { id, d } of houseMoves) { const r = roofs.get(id); if (r?.main) roofs.set(id, { ...r, main: [r2(r.main[0] + d[0]), r2(r.main[1] + d[1])] }); }
 for (const a of osm.areas) {
   if (!a.tags.building) continue;
   const made = genBuilding(a, dem);
   if (!made) continue;
   const b = withRoof(made, roofs.get(made.id));
-  const [cx, cz] = centroid(b.footprint);
-  const t = tileOfWorld(cx, cz);
+  // the tile where the map has it, also when it was moved over the edge: its looks and what is made by hand lie there
+  const [cx, cz] = centroid(b.footprint), [dx, dz] = offsetOf.get(b.id) ?? [0, 0];
+  const t = tileOfWorld(cx - dx, cz - dz);
   const id = tileId(t.tx, t.ty);
   if (!buildingsByTile.has(id)) buildingsByTile.set(id, []);
   buildingsByTile.get(id)!.push(b);

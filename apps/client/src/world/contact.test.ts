@@ -36,6 +36,19 @@ describe('the patches where things meet the ground', () => {
         const xs = [0, 1].map((i) => { c.mesh.getMatrixAt(i, at); return at.elements[12]; }).sort();
         expect(xs).toEqual([1, 2]);
     });
+    it('are not written over by whoever pushes after the flush: those are the next picture\'s', () => {
+        const c = new Contacts(), hidden = new Group(), at = new Matrix4(), x = (i: number) => { c.mesh.getMatrixAt(i, at); return at.elements[12]; };
+        new Group().add(c.mesh, hidden);
+        hidden.visible = false;
+        const put = (n: number, who: Group | null = null) => c.push(new Matrix4().setPosition(n, 0, 0), 1, 1, 1, who);
+        put(1, hidden); put(2); put(3);
+        c.flush();
+        put(1, hidden); put(2);
+        expect([x(0), x(1)].sort()).toEqual([2, 3]);
+        put(4);
+        c.flush();
+        expect([x(0), x(1)].sort()).toEqual([2, 4]);
+    });
     it('never overflow', () => {
         const c = new Contacts(), m = new Matrix4();
         for (let i = 0; i < 1000; i++) c.push(m, 1, 1, 1);

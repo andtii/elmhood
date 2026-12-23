@@ -129,7 +129,7 @@ if ( uLampMap.w > 0.001 ) {
         vec3 wn = inverseTransformDirection( normal, viewMatrix );
         float facing = 0.25 + 0.75 * max( dot( wn, normalize( to ) ), 0.0 );
         vec2 e = abs( luv - 0.5 );
-        float k = lm.r * facing * smoothstep( -0.4, 0.6, to.y ) * smoothstep( 0.5, 0.42, max( e.x, e.y ) );
+        float k = lm.r * facing * smoothstep( -1.8, 1.0, to.y ) * smoothstep( 0.5, 0.42, max( e.x, e.y ) );
         wxLampLight = vec3( 2.6, 1.8, 0.95 ) * k * uLampMap.w;
         #ifdef STANDARD
         if ( wxShine > 0.01 ) {

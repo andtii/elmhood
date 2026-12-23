@@ -1,7 +1,7 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
-// here are the first course's that are left, their themes from Älmhult: Möckeln, a
-// football goal, Linné's flowers, the bridge, the moose, hide and seek, a windmill, a loop, winter ice,
+// here are the first course's that are left, their themes from Älmhult:
+// Linné's flowers, the bridge, the moose, hide and seek, a windmill, a loop, winter ice,
 // rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
 // every one of them through.
 import type { Hole, P2 } from './course.ts';
@@ -21,29 +21,6 @@ const bunSpiral = (): P2[] => {
 };
 
 const FIRST: Hole[] = [
-    {
-        n: 4, name: 'Ankans revir', theme: 'lake', par: 3,
-        rings: [rect(-1.3, 0, 1.3, 7.4)],
-        // the lake across the lane, a narrow jetty over it, and a duck that walks across
-        zones: [
-            { k: 'water', box: [-1.3, 2.6, -0.27, 4.6] },
-            { k: 'water', box: [0.27, 2.6, 1.3, 4.6] },
-            { k: 'water', box: [-1.3, 5.7, -0.35, 7.4] },
-        ],
-        movers: [{ k: 'sine', p0: [-0.75, 3.6], p1: [0.75, 3.6], len: 0, r: 0.1, period: 7, look: 'duck' }],
-        tee: [0, 0.6], cup: [0.6, 6.75], line: [[0, 0.6], [0, 5.0], [0.6, 6.75]],
-    },
-    {
-        n: 5, name: 'Straffen i krysset', theme: 'football', par: 3,
-        rings: [rect(-0.7, 0, 0.7, 7.4)],
-        // into the goal past two defenders and a keeper who slides across it: the crowd cheers
-        // and the ball comes out behind the net
-        walls: [[[-0.7, 3.62], [0.7, 3.62]]],
-        tunnels: [{ a: [0, 3.45], ar: 0.14, to: [{ b: [0, 4.15], dir: 0 }], keep: 0.8, look: 'goal' }],
-        posts: [[-0.45, 2.4, 0.1], [0.45, 2.4, 0.1]],
-        movers: [{ k: 'sine', p0: [-0.36, 3.24], p1: [0.36, 3.24], len: 0, r: 0.07, period: 3.2, look: 'keeper' }],
-        tee: [0, 0.6], cup: [-0.25, 6.6], line: [[0, 0.6], [0, 3.45], [0, 4.15], [-0.25, 6.6]],
-    },
     {
         n: 6, name: 'Linnés blomsterkaos', theme: 'garden', par: 3,
         rings: [rect(-1.3, 0, 1.3, 7.4)],

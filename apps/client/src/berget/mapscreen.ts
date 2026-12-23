@@ -1,8 +1,8 @@
 // The mountain's map: the mountain itself seen from over the valley, the runs drawn on it, and the places one
 // can set off from, in a list and on the mountain. What there is to win stands by each, with one's best.
 import type { Medal } from './race.ts';
-import { RUNS, TOWN } from './terrain.ts';
-import { STARTS, type Start } from './tricks.ts';
+import { RUNS, slideX, TOWN } from './terrain.ts';
+import { AVALANCHE, STARTS, type Start } from './tricks.ts';
 import type { MountainView } from './view/scene.ts';
 
 /** What one has done in a race or a contest: its name, the best so far, the medal for it. */
@@ -22,6 +22,7 @@ export function makeMapScreen(view: MountainView, into: HTMLElement, done: (id: 
     const draw = () => {
         view.mapCam(); svg.setAttribute('viewBox', `0 0 ${into.clientWidth} ${into.clientHeight}`);
         const runs = RUNS.map((r, i) => {
+            if (r.x === slideX && !AVALANCHE) return '';
             // what a ridge hides is dotted
             const seen: string[] = [], behind: string[] = []; let was: { x: number; y: number; hidden: boolean } | null = null;
             for (let z = r.z0; z <= r.z1; z += 14) { const p = view.onPage(r.x(z), z, 3); if (was) (p.hidden || was.hidden ? behind : seen).push(`M${was.x.toFixed(1)} ${was.y.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`); was = p; }

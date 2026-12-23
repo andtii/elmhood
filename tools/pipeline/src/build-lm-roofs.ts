@@ -7,16 +7,15 @@
 //   node src/build-lm-roofs.ts --mains    on tiles that have their roofs: only those that lie over another part of an L than its largest rectangle are measured anew, or for the first time
 //   node src/build-lm-roofs.ts --rest     on tiles that have their roofs: only the buildings without one, after a new square of the laser's (pnpm run fetch lm-laser)
 //   node src/build-lm-roofs.ts --apply    only put on what town/roofs.gen.json says (no raw data needed)
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Copc } from 'copc';
 import { loadGrid } from './proj.ts';
 import { writeLines } from './lines.ts';
 import { RAW, ROOFS_FILE, ROOT, TILES } from './paths.ts';
 import { almhultTileIds } from './town-tiles.ts';
-import { likeliestRoof, measureRoof, shiftOf, withRoof, withoutRoof, type Hit, type Roof } from './lm-roofs.ts';
+import { likeliestRoof, measureRoof, shiftOf, withRoof, withoutRoof, type Roof } from './lm-roofs.ts';
+import { laserHits } from './laser-hits.ts';
 import { isOutbuilding } from './lm-houses.ts';
 import type { GenBuilding } from './buildings.ts';
 import type { XZ } from './osm.ts';
@@ -46,38 +45,13 @@ for (const id of ids) {
   const { looks } = await import(pathToFileURL(f).href) as { looks: Record<string, { eaves?: number; roofHeight?: number; roofShape?: string }> };
   for (const [b, l] of Object.entries(looks)) if (l.eaves !== undefined && (l.roofHeight !== undefined || l.roofShape === 'flat')) seen.add(b);
 }
-const CELL = 10, key = (x: number, z: number) => Math.floor(x / CELL) * 100_000 + Math.floor(z / CELL);
 if (!process.argv.includes('--apply')) {
   const dir = process.env.LM_LASER ?? join(RAW, 'laserdata-skog'), had = new Set(before.map((r) => r.id));
   const theirs = (b: { id: string }) => b.id.startsWith('lm'), only = process.argv.includes('--theirs'), mains = process.argv.includes('--mains'), rest = process.argv.includes('--rest');
   const old = new Map(before.map((r) => [r.id, r]));
   if (mains) for (const t of tiles.values()) t.buildings = t.buildings.map((b) => { const r = old.get(b.id); return r && b.heightSource === 'laser' ? Object.assign(withoutRoof(b, r), { was: b }) : b; });
   const list = [...tiles].flatMap(([id, t]) => t.buildings.filter((b) => (!only || theirs(b)) && (had.has(b.id) && !mains || !madeByHand(id, b.id))));
-  // only the points round the buildings are kept
-  const cells = new Map<number, Hit[]>();
-  const cellsOf = (b: GenBuilding) => {
-    const out: number[] = [], R = Math.hypot(b.obb.len, b.obb.wid) / 2 + 10;
-    for (let x = Math.floor((b.obb.cx - R) / CELL); x <= (b.obb.cx + R) / CELL; x++) for (let z = Math.floor((b.obb.cz - R) / CELL); z <= (b.obb.cz + R) / CELL; z++) out.push(x * 100_000 + z);
-    return out;
-  };
-  for (const b of list) for (const k of cellsOf(b)) if (!cells.has(k)) cells.set(k, []);
-  for (const f of readdirSync(dir).filter((q) => q.endsWith('.copc.laz')).sort()) {
-    const fh = await open(join(dir, f));
-    const get = async (a: number, z: number) => { const u = new Uint8Array(z - a); await fh.read(u, 0, z - a, a); return u; };
-    const c = await Copc.create(get), { nodes } = await Copc.loadHierarchyPage(get, c.info.rootHierarchyPage);
-    for (const node of Object.values(nodes)) {
-      const v = await Copc.loadPointDataView(get, c, node!), X = v.getter('X'), Y = v.getter('Y'), Z = v.getter('Z'), C = v.getter('Classification');
-      for (let i = 0; i < v.pointCount; i++) {
-        const x = X(i) - e, z = n - Y(i), at = cells.get(key(x, z));
-        if (!at) continue;
-        const k = C(i);
-        if (k === 1 || k === 2) at.push({ x, z, y: Z(i), ground: k === 2 });
-      }
-    }
-    await fh.close();
-    console.log(`${f}: ${c.header.pointCount} points`);
-  }
-  const hits = new Map(list.map((b) => [b.id, cellsOf(b).flatMap((k) => cells.get(k)!)]));
+  const hits = await laserHits(list, dir, { e, n });
   // each outline's own shift, then the middle of its neighbours', and its own again near that: OSM's and Lantmäteriet's
   // (lm-houses.ts) apart, as only OSM's were drawn from pictures taken at a slant
   const own = list.map((b) => ({ b, s: b.area > 60 ? shiftOf(b, hits.get(b.id)!) : null })).filter((q): q is { b: GenBuilding; s: XZ } => !!q.s);

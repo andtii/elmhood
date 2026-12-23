@@ -50,7 +50,7 @@ const SPECS: CarSpec[] = [
         panes: [[1.5, 2.45], [2.53, 3.4], [3.48, 4.12]], doors: [1.28, 2.49, 3.42], handles: [2.25, 3.18],
     },
     { // an SUV
-        len: ESTATE, width: 1.9, sill: 0.26, axles: axles(ESTATE), wheel: { r: 0.365, w: 0.24, rim: 0.255, spokes: 5 }, cladding: true, rails: true,
+        len: ESTATE, width: 1.9, sill: 0.26, axles: axles(ESTATE), wheel: { r: 0.365, w: 0.24, rim: 0.255, spokes: 5 }, cladding: true, mouth: true, rails: true,
         deck: [[0, 0.74], [0.06, 0.9], [0.25, 0.98], [1.1, 1.07], [4.2, 1.13], [4.6, 1.1]],
         cabin: { foot: 1.0, front: [1.72, 1.58], top: [2.5, 1.67], rear: [4.1, 1.59], end: 4.5, inset: 0.21 },
         panes: [[1.45, 2.4], [2.48, 3.35], [3.43, 3.98]], doors: [1.22, 2.44, 3.38], handles: [2.2, 3.12],
@@ -58,13 +58,13 @@ const SPECS: CarSpec[] = [
     saloon,
     { ...saloon, taxi: true },
     { // a van
-        len: VAN, width: 1.98, sill: 0.24, axles: axles(VAN), wheel: { r: 0.345, w: 0.23, rim: 0.21, spokes: 9 }, van: true, tallLamps: true,
+        len: VAN, width: 1.98, sill: 0.24, axles: axles(VAN), wheel: { r: 0.345, w: 0.23, rim: 0.21, spokes: 9 }, van: true, mouth: true, tallLamps: true,
         deck: [[0, 0.74], [0.06, 0.96], [0.2, 1.05], [0.8, 1.18], [5.3, 1.2]],
         cabin: { foot: 0.72, front: [1.42, 2.06], top: [2.0, 2.22], rear: [5.12, 2.18], end: 5.24, inset: 0.13 },
         panes: [[1.15, 2.0]], doors: [1.0, 2.1, 3.4], handles: [1.85, 2.2],
     },
     { // a pickup
-        len: VAN, width: 1.9, sill: 0.3, axles: axles(VAN), wheel: { r: 0.385, w: 0.25, rim: 0.23, spokes: 5 }, cladding: true, bed: [3.5, 5.22],
+        len: VAN, width: 1.9, sill: 0.3, axles: axles(VAN), wheel: { r: 0.385, w: 0.25, rim: 0.23, spokes: 5 }, cladding: true, mouth: true, bed: [3.5, 5.22],
         deck: [[0, 0.78], [0.06, 0.94], [0.25, 1.02], [1.3, 1.1], [3.4, 1.12], [5.3, 1.12]],
         cabin: { foot: 1.2, front: [1.9, 1.67], top: [2.5, 1.76], rear: [3.22, 1.68], end: 3.42, inset: 0.22 },
         panes: [[1.65, 2.45], [2.53, 3.12]], doors: [1.45, 2.49, 3.3], handles: [2.25, 3.05],

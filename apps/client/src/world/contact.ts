@@ -70,6 +70,9 @@ export class Contacts {
     readonly mesh: InstancedMesh;
     private half: InstancedBufferAttribute;
     private n = 0;
+    /** what has been pushed since the last flush: apart from what is drawn, as some push after it (the player), and theirs are the next picture's */
+    private readonly at = new Float32Array(MOST * 16);
+    private readonly sizes = new Float32Array(MOST * 3);
     /** whose each is, where that may be hidden after it was pushed */
     private readonly whose: (Object3D | null)[] = new Array(MOST).fill(null);
     constructor() {
@@ -90,25 +93,29 @@ export class Contacts {
     push(m: Matrix4, wide: number, long: number, dark: number, whose: Object3D | null = null, fade = FADE) {
         const e = m.elements;
         if (OFF || this.n >= MOST || dark < 0.01 || !mayBeInView(e[12]!, e[13]!, e[14]!, wide + long)) return;
-        const at = this.mesh.instanceMatrix.array, o = this.n * 16;
+        const { at, sizes } = this, o = this.n * 16, h = this.n * 3;
         for (let k = 0; k < 16; k++) at[o + k] = e[k]!;
         // (a little up along its own upright, clear of the ground's small steps)
         for (let k = 0; k < 3; k++) at[o + 12 + k]! += e[4 + k]! * 0.03;
         this.whose[this.n] = whose;
-        this.half.setXYZ(this.n++, wide + fade, long + fade, dark);
+        sizes[h] = wide + fade; sizes[h + 1] = long + fade; sizes[h + 2] = dark;
+        this.n++;
     }
     flush() {
+        const { at, sizes } = this;
         for (let i = this.n - 1; i >= 0; i--) {
             const w = this.whose[i]!;
             this.whose[i] = null;
             if (!w || shownIn(w, this.mesh)) continue;
             // the last one in its place
-            const last = --this.n, at = this.mesh.instanceMatrix.array, h = this.half.array;
+            const last = --this.n;
             for (let k = 0; k < 16; k++) at[i * 16 + k] = at[last * 16 + k]!;
-            for (let k = 0; k < 3; k++) h[i * 3 + k] = h[last * 3 + k]!;
+            for (let k = 0; k < 3; k++) sizes[i * 3 + k] = sizes[last * 3 + k]!;
         }
         this.mesh.count = this.n;
         this.mesh.visible = this.n > 0;
+        for (let k = 0; k < this.n * 16; k++) this.mesh.instanceMatrix.array[k] = at[k]!;
+        for (let k = 0; k < this.n * 3; k++) this.half.array[k] = sizes[k]!;
         if (this.n) for (const a of [this.mesh.instanceMatrix, this.half]) {
             a.clearUpdateRanges();
             a.addUpdateRange(0, this.n * a.itemSize);

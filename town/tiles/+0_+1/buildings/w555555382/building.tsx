@@ -55,7 +55,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const back = wall(UN, VW, 0, 1, US - UN);      // a = 0 at the north end
     const south = wall(US, VW, 1, 0, VW - VE);     // a = 0 at the back corner
     for (const w of walls) { w.plain(0, w.len, y(0), top, C.render); w.plain(0, w.len, low, y(0), C.plinth); }
-    for (const w of [north, south]) body.tri(w.at(0, top), w.at(w.len, top), w.at(w.len / 2, ridge - T), C.render, w.n);
+    for (const w of [north, south]) w.plainGable(top, [[0, top], [w.len / 2, ridge - T], [w.len, top]], C.render);
 
     // street front: a narrower south column and a wider north column, basement windows, downpipes
     for (const [a, wd] of [[3.0, 1.15], [9.9, 1.45]] as const) {

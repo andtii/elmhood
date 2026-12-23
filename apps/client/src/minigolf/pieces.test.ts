@@ -4,7 +4,7 @@ import type { Deck, Hole } from './course.ts';
 import { HOLES } from './holes.ts';
 import example from './holes/example.ts';
 import { lane, rect } from './holes/shapes.ts';
-import { carriedFar, floorAt, lieHeight, pathAt, putting, ready, shoot, speedOf, V_MAX, wayAt, type Shot, type Way } from './sim.ts';
+import { moverAt, carriedFar, floorAt, lieHeight, pathAt, putting, ready, shoot, speedOf, V_MAX, wayAt, type Shot, type Way } from './sim.ts';
 import { setup } from './putting.ts';
 import { playing, tempo } from './tempo.ts';
 
@@ -138,6 +138,19 @@ describe('what happens', () => {
         const ids = (v: number) => shoot(h, 0, 0.5, 0, v, 0).events.map((e) => e.id).filter((id) => id?.startsWith('box'));
         expect(ids(1.6)[0]).toBe('box:soft'); expect(ids(1.6)).not.toContain('box');
         expect(ids(4)[0]).toBe('box');
+    });
+    it('something that rides round with a floor stands still on it, and is a switch when the ball hits it', () => {
+        const cup = { k: 'spin' as const, p0: [0, 3] as [number, number], len: 0, r: 0.12, orbit: 0.5, ang: 1, period: 8, look: 'cup', id: 'cup' };
+        const h = hole({ movers: [cup], zones: [{ k: 'turn', c: [0, 3, 0.9], period: 8 }] }), at = (t: number) => moverAt(cup, t)!;
+        for (const t of [0, 1.7, 6]) expect(Math.hypot(at(t)[0]!, at(t)[1]! - 3)).toBeCloseTo(0.5, 9);
+        expect(Math.atan2(at(2)[1]! - 3, at(2)[0]!)).toBeCloseTo(1 + Math.PI / 2, 9);   // a quarter of a round
+        // a ball that lies on the floor beside it goes round with it, never meeting it
+        const lies = shoot(h, 0, 2.5, 0, 0.12, 0);
+        expect(lies.events.some((e) => e.k === 'mover')).toBe(false);
+        // straight at where it is: hit, and switched on once
+        const hits = [0, 1, 2, 3, 4, 5, 6, 7].map((t) => shoot(h, 0, 0.5, 0, 3, t).events).filter((e) => e.some((q) => q.k === 'mover'));
+        expect(hits.length).toBeGreaterThan(0);
+        for (const e of hits) { expect(e.find((q) => q.k === 'mover')!.id).toBe('cup'); expect(e.filter((q) => q.k === 'on' && q.id === 'cup').length).toBe(1); }
     });
     it('a post that gives way: a hard ball goes on through it, slower, a soft one bounces', () => {
         const h = hole({ posts: [{ at: [0.05, 2], r: 0.1, id: 'tins', need: 2, through: 0.3 }], keeps: ['tins'] }, [beyond(3, 7.5)]);

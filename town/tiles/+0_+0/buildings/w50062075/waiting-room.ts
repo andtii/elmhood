@@ -1,7 +1,7 @@
 // The waiting hall as drawn (vänthallen, hall.ts): its walls, floor and ceiling and what stands in it, in the light of its
 // own lamps, worked out once per vertex: no light source, no shadows. All of the furnishing is guessed (refs.md).
 import { Color, type BufferGeometry } from 'three';
-import { bakeLamps, cornerCuts, frameBox, LocalFrame, MeshBuilder, PubFurniture, radiator, roomWall, shadeCorners, type GenBuilding, type RoomBox, type RoomHole, type RoomLamp } from '@elmhood/town-kit';
+import { bakeLamps, cornerCuts, frameBox, LocalFrame, MeshBuilder, PubFurniture, radiator, roomTiles, roomWall, shadeCorners, type GenBuilding, type RoomBox, type RoomHole, type RoomLamp } from '@elmhood/town-kit';
 import { GABLE_N, hallLayout, PILASTERS, TERRACE_H, townBays, WALL_T } from './hall.ts';
 
 const C = {
@@ -67,21 +67,13 @@ export function* waitingRoom(g: GenBuilding): Generator<void, { lit: BufferGeome
     frameBox(m, f, h.door - 0.85, h.door + 0.85, v0 + 0.12, v0 + 1.0, fy + 0.012, fy + 0.026, C.mat, { under: false });
 
     yield;
-    // floor tiles, a 0.6 m chequer: cut in four where something stands on them, for its shade
-    const T = 0.6, up = f.N(0, 0, 1), y = fy + 0.012;
-    for (let u = u0, i = 0; u < u1 - 1e-6; u += T, i++) for (let v = v0, j = 0; v < v1 - 1e-6; v += T, j++) {
-        const n = stands.some((s) => u < s.u1 + 0.4 && u + T > s.u0 - 0.4 && v < s.v1 + 0.4 && v + T > s.v0 - 0.4) ? 2 : 1;
-        const ue = Math.min(u + T, u1), ve = Math.min(v + T, v1), c = (i + j) % 2 ? C.floorA : C.floorB;
-        for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
-            const p = u + ((ue - u) * a) / n, q = u + ((ue - u) * (a + 1)) / n, r = v + ((ve - v) * b) / n, s = v + ((ve - v) * (b + 1)) / n;
-            m.quad(f.P(p, r, y), f.P(q, r, y), f.P(q, s, y), f.P(p, s, y), c, up);
-        }
-    }
+    // floor tiles, a 0.6 m chequer
+    const room: RoomBox = { u0, u1, v0, v1, y0: fy, y1: cy, stands };
+    roomTiles(m, f, { ...room, y0: fy + 0.012 }, { size: 0.6, colour: (i, j) => ((i + j) % 2 ? C.floorA : C.floorB) });
     const us = cornerCuts(u1 - u0, 1), vs = cornerCuts(v1 - v0, 1), down = f.N(0, 0, -1);
     for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++)
         m.quad(f.P(u0 + us[i]!, v0 + vs[j]!, cy), f.P(u0 + us[i + 1]!, v0 + vs[j]!, cy), f.P(u0 + us[i + 1]!, v0 + vs[j + 1]!, cy), f.P(u0 + us[i]!, v0 + vs[j + 1]!, cy), C.ceiling, down);
 
-    const room: RoomBox = { u0, u1, v0, v1, y0: fy, y1: cy, stands };
     yield;
     const lit = yield* m.geometryParts();
     bakeLamps(lit, lamps, [0.5, 0.49, 0.47]);

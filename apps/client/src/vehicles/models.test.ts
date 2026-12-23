@@ -16,6 +16,7 @@ describe('vehicles', () => {
             expect(geo.boundingBox!.min.y).toBeCloseTo(0, 2);   // on the road
         }
         cars.forEach((m, i) => {
+            expect(m.geo.userData.near[1] / 3).toBeLessThan(3200);   // (a car park holds dozens near by)
             expect(m.len).toBe(carLength((i >> 1) * 16));
             expect(m.geo.userData.far[1] / 3).toBeLessThan(220);
             expect(Math.abs(m.geo.boundingBox!.max.z - m.len / 2)).toBeLessThan(0.1);

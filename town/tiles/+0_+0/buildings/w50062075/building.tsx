@@ -13,8 +13,7 @@ import {
 import { lowestRound, footprintUV, MeshBuilder, canvasPicture, createBuildingMaterial, FacadeStyle, placeChance, rendered, type FacadeVertex, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import { GABLE_N, GABLE_S, GABLE_W, hallLayout, PILASTERS, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
 import { waitingRoom } from './waiting-room.ts';
-import { environment } from '../../../../../apps/client/src/sky/environment.ts';
-import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
+import { daylit } from '../../../../../apps/client/src/hall/daylit.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -47,7 +46,6 @@ export default component<BuildingDetailProps>((ctx) => {
     // By day what comes in through the windows counts too: paler and brighter then, warm in the evening
     const roomMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), lampMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     made.push(roomMat, lampMat);
-    useTimedFrame('hallar', () => { const d = environment.daylight; roomMat.color.setRGB(0.8 + 0.24 * d, 0.74 + 0.31 * d, 0.66 + 0.44 * d); });
     // built a part a frame (world/steps.ts): it is a lot for one
     void inParts(ctx, shown, (function* () {
         const g = ctx.props.gen;
@@ -390,6 +388,7 @@ export default component<BuildingDetailProps>((ctx) => {
         root.castShadow = root.receiveShadow = true;
         root.name = 'Älmhults station';
         const insideMesh = new Mesh(insideGeo, roomMat), lampMesh = new Mesh(lampGeo, lampMat);
+        daylit(insideMesh);
         root.add(insideMesh, lampMesh);
         const signMats: MeshStandardMaterial[] = [];
         for (const sg of signs) {

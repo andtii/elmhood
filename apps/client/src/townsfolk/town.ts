@@ -6,6 +6,7 @@ import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type
 import { mountAt, ridePath, type Mount } from '@elmhood/walk';
 import { comeFrom, detour, layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
 import { facing, look, type Pause } from './gather.ts';
+import { sniffs, type Sniff } from './sniffs.ts';
 import { hurry, sitsOut, staysIn } from './mood.ts';
 import type { Weather } from '../sky/weather.ts';
 import { LOOKS } from './looks.ts';
@@ -15,6 +16,8 @@ import { mayGo, slowness, tracksOn, type Track } from './tracks.ts';
 /** Somebody on their way. */
 export type Walker = {
     w: Walk; path: Path; pause: Pause | null;
+    /** where a dog stops on the way (sniffs.ts) */
+    sniffs: readonly Sniff[] | null;
     /** this client's own: ms behind the shared walk (held up by a car), m stepped aside to the right, where they face */
     lag: number; side: number; yaw: number;
     /** the level crossings on their way, how long after one opens they set off (ms), and how much of `lag` is the waiting there */
@@ -45,8 +48,16 @@ export function heldBy(k: Pick<Walker, 'w' | 'pause' | 'tracks' | 'slow'>, t: nu
 }
 
 /** How far (m) walker k is at moment t, without what this client holds them up (`lag`). */
-export function wayAt(k: Pick<Walker, 'w' | 'pause'>, t: number, lag = 0): number {
-    const v = (k.w.speed * k.w.hurry) / 1000, ms = t - k.w.start - lag, s = ms * v, p = k.pause;
+export function wayAt(k: Pick<Walker, 'w' | 'pause'> & { sniffs?: Walker['sniffs'] }, t: number, lag = 0): number {
+    const v = (k.w.speed * k.w.hurry) / 1000;
+    let ms = t - k.w.start - lag;
+    if (k.sniffs) for (const q of k.sniffs) {
+        const over = ms - q.s / v;
+        if (over <= 0) break;
+        if (over < q.ms) return q.s;
+        ms -= q.ms;
+    }
+    const s = ms * v, p = k.pause;
     return !p || s < p.s ? s : Math.max(p.s, (ms - p.ms) * v);
 }
 
@@ -209,7 +220,8 @@ export class Town {
             const yaw = w.stand ? w.stand.yaw : w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
             pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
-        const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN, tracks: tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), slow: slowness(w.id), shut: 0, s: NaN, aboard: 0, left: 0 };
+        const tracks = tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), dog = w.along === 'dog' && !tracks.length ? sniffs(w.id, path) : null;
+        const k: Walker = { w, path, pause: dog ? null : pause, sniffs: dog, lag: 0, side: 0, yaw: NaN, tracks, slow: slowness(w.id), shut: 0, s: NaN, aboard: 0, left: 0 };
         if (k.tracks.length && this.closings) k.lag = k.shut = heldBy(k, t, this.closings(t));
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
         else this.walkers.set(w.id, k);

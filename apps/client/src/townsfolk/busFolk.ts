@@ -6,11 +6,12 @@ import { BUSES_OFF, busDelays, busOffset, busPlan } from '../buses/store.ts';
 import { liveBuses, type BusView } from '../buses/Buses.tsx';
 import { OPEN } from '../buses/board.ts';
 import { tauOf } from '../buses/frame.ts';
+import { changeAt } from '../buses/passengers.ts';
 import { toWorld } from '../vehicles/cabin.ts';
 import { heightAt } from '../world/terrain.ts';
 import { openWay, roomToStand } from '../world/ground/groundRay.ts';
 import { standOn } from '../world/ground/standOn.ts';
-import { aboardAt, callsNear, comers, howMany, kerbVertex, leavers, paceTo, waitSpots, type Boarding, type BusTie, type Call } from './riders.ts';
+import { aboardAt, callsNear, comers, inTime, kerbVertex, leavers, paceTo, waitSpots, type Boarding, type BusTie, type Call } from './riders.ts';
 import type { Town, Walker } from './town.ts';
 
 /** The stops are looked over this often (ms). A bus nobody sees any more has left its stop after so long (s). */
@@ -21,10 +22,9 @@ const HOME = 15 * 60_000;
 const BEFORE = 0.6, WITHIN = -0.5;
 /** The kerb before a door, from the middle of the bus's way (m). */
 const KERB = 1.9;
-/** How far asphalt lies over the terrain (m; world/ground/roads.ts ROAD_LIFT). */
-const THIN = 0.06;
 
 let calls: Call[] = [], lookedAt = -Infinity, shift = NaN, of: Town | null = null, plan: unknown = null;
+const NOBODY = { on: [] as number[] };
 /** The kerb's vertex by stop, while the town is the same. */
 const kerbs = new Map<string, number>();
 const offAt = new Map<string, number>();
@@ -48,9 +48,7 @@ export function spotsAt(town: Town, c: Call, v: number, n: number) {
     const spots = waitSpots(c, n, (px, pz) => {
         const g = standOn(px, pz);
         if (!g?.sure) { sure = false; return null; }
-        // (asphalt, which lies a few centimetres over the terrain, isn't in the physics everywhere)
-        const y = Math.max(g.y, (heightAt(px, pz) ?? g.y) + (net.lift[v]! > 0.02 ? THIN : 0));
-        return roomToStand(px, g.y, pz) && openWay(px, g.y, pz, dx, dz) && openWay(px, g.y, pz, net.x[v]!, net.z[v]!) ? y : null;
+        return roomToStand(px, g.y, pz) && openWay(px, g.y, pz, dx, dz) && openWay(px, g.y, pz, net.x[v]!, net.z[v]!) ? g.y : null;
     });
     return sure ? spots : null;
 }
@@ -81,10 +79,10 @@ export function busFolk(town: Town, t: number, now: number, x: number, z: number
     // one stop's people at a time: whom to ask takes a millisecond or two
     for (const c of calls) {
         if (c.last || town.riders.has(c.id) || leftBy(c, tb)) continue;
-        const v = kerb(c), n = v < 0 ? 0 : howMany(p, c, false), spots = n === 0 ? [] : spotsAt(town, c, v, n);
+        const v = kerb(c), { on } = v < 0 ? NOBODY : changeAt(p, c.trip, c.key, c.k), n = inTime(p, c, on.length), spots = n === 0 ? [] : spotsAt(town, c, v, n);
         // (its ground isn't solid yet: at the next look)
         if (!spots) continue;
-        town.riders.set(c.id, spots.length ? comers(town.net, town.person, people, c, v, spots, shift) : []);
+        town.riders.set(c.id, spots.length ? comers(town.net, town.person, people, c, v, spots, shift, on) : []);
         if (spots.length) break;
     }
     for (const c of calls) {
@@ -96,7 +94,8 @@ export function busFolk(town: Town, t: number, now: number, x: number, z: number
             const s = v.model.spec, [a, b] = s.doors[1]!, door = toWorld(v.frame, s.width / 2 + WITHIN, 0, (a + b) / 2, { x: 0, y: 0, z: 0 });
             const kerbside = toWorld(v.frame, s.width / 2 + BEFORE, 0, (a + b) / 2, { x: 0, y: 0, z: 0 });
             door.y = standOn(kerbside.x, kerbside.z)?.y ?? kerbside.y;
-            return leavers(town.net, town.person, people, c, vert, howMany(p, c, true), door, t - into * 1000);
+            const { off } = changeAt(p, c.trip, c.key, c.k);
+            return leavers(town.net, town.person, people, c, vert, inTime(p, c, off.length), door, t - into * 1000, off);
         })();
         town.riders.set(`off ${c.id}`, list);
         offAt.set(`off ${c.id}`, t);

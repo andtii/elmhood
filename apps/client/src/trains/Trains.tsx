@@ -17,11 +17,12 @@ import { besideCar, bogieTurn, carFrame, currentPlans, newAt } from './carPose.t
 import { renderTime } from '../physics/loop.ts';
 import { buildingUniforms } from '@elmhood/town-kit';
 import { SEEN } from './inside/rooms.ts';
+import { TrainPeople } from './inside/people.ts';
 import { signText } from './inside/sign.ts';
 import { doorSide, type Side } from './doorSide.ts';
 import { doorSignal } from './doorSignal.ts';
 import { doorsOpen } from './ride.ts';
-import { trainRide } from './riding.ts';
+import { seatOf, trainRide } from './riding.ts';
 import { NEAR, TrainFleet, type Motion } from './fleet.ts';
 import { GLOW, TrainGlow, hasWindows } from './glow.ts';
 import { carModel } from './modelWorker.ts';
@@ -35,6 +36,7 @@ const AROUND = 60;      // cars this near the camera are drawn wherever it looks
 export const Trains = component((ctx) => {
     startTimetable();
     const fleet = new TrainFleet(), glow = new TrainGlow(fleet.root);
+    const people = new TrainPeople(fleet.root);
     const signalled = new Set<string>();
     const pose: Pose = { line: null!, head: 0, v: 0, flipped: false };
     const A = newAt(), B = newAt(), M = newAt();
@@ -107,14 +109,16 @@ export const Trains = component((ctx) => {
                     // (the displays inside say the next stop, the one outside where it goes)
                     const outside = o.row;
                     o.row = rowFor(sign ??= signText(pl, t), ''); room.push(m4, o); o.row = outside;
+                    people.push(pl, ci, car, k!.seed, m4, t, (seat) => seatOf(pl.call.id, ci, seat));
                 }
                 fleet.push(car.type, near, m4, o);
             });
         }
         fleet.flush();
         glow.flush(light.night);
+        people.flush();
     });
 
-    ctx.onUnmounted(() => { fleet.dispose(); glow.dispose(); });
+    ctx.onUnmounted(() => { people.dispose(); glow.dispose(); fleet.dispose(); });
     return () => <primitive object={fleet.root} />;
 });

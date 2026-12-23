@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import { fixLines } from './line-fixes.ts';
+import { houseOffsets, moveHouses } from './house-offsets.ts';
 import { inRing } from '../../../packages/protocol/src/ring.ts';
 
 export type XZ = [number, number];
@@ -22,7 +23,8 @@ export type OsmData = {
 type Raw = { type: string; id: number; tags?: Tags; lat?: number; lon?: number; nodes?: number[];
   members?: { type: string; ref: number; role: string }[] };
 
-export function loadOsm(toWorld: (lon: number, lat: number) => XZ, file = join(RAW, 'osm.json')): OsmData {
+/** `asMapped`: Älmhult's houses where the map has them, not moved to where they stand (house-offsets.ts). */
+export function loadOsm(toWorld: (lon: number, lat: number) => XZ, file = join(RAW, 'osm.json'), asMapped = false): OsmData {
   const raw: { elements: Raw[] } = JSON.parse(readFileSync(file, 'utf8'));
   const nodePos = new Map<number, XZ>();
   const rawWays = new Map<number, Raw>();
@@ -68,7 +70,9 @@ export function loadOsm(toWorld: (lon: number, lat: number) => XZ, file = join(R
   }
   const byId = <T extends { id: string }>(a: T, b: T) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   ways.sort(byId); areas.sort(byId); points.sort(byId);
-  return { ways, areas, points, nodePos };
+  const osm: OsmData = { ways, areas, points, nodePos };
+  if (!asMapped && file === join(RAW, 'osm.json')) moveHouses(osm, houseOffsets());
+  return osm;
 }
 
 /** Drops the duplicated closing point. */

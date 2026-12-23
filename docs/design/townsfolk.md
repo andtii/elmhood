@@ -118,6 +118,8 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
   nobody below −3 °C (`sitsOut`, from the forecast as the walk starts). A near figure steps from the
   front of the bench onto its place and sits (`townsfolk/bench.ts`); a player who sits on that place
   has it, and the townsperson stands in front of the bench instead. Far ones stand at the bench.
+- **Dogs.** Whoever is out with a dog stops every 22–60 m for 3–9 s while it sniffs (`sniffs.ts`), never in a street. Standing, the dog has its nose down
+  and looks up in turns, and sits after 9 s (`wildlife/dogs.ts`).
 - **Events.** When the town's calendar lists something that is on at a place the game knows (a named place, or Stortorget),
   7–12 people walk there from their homes shortly before it starts, stand outside until it ends, and walk home. Only from the real calendar,
   only with hours, and never a celebration.
@@ -126,15 +128,16 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
 
 People come to the bus stops, wait, get on, and get off (`townsfolk/riders.ts`, pure, tested; `busFolk.ts` runs it near the player).
 
-- **Who.** For each call of a bus a number is drawn from the call itself: up to 5, more in the rush hours, where more buses stop
-  and most at the station; a third at weekends, none at night, two at most where the bus stands only a few seconds. They come from a door within 420 m and are there 1–6 minutes
+- **Who.** Those who get on or off are the bus's own passengers (`buses/passengers.ts`): who sits on each seat between two stops follows from the run,
+  so the ones whose seat changes at a stop are the ones who step off there, and the ones who wait are those who sit down after. Fuller in the rush hours, a third as full at
+  weekends, least late. At most 5 at a stop, 12 at the ends of a trip, two where the bus stands only a few seconds. Those who wait come from a door within 420 m and are there 1–6 minutes
   before the timetable's time. All of it is a guess: no open data says who rides.
 - **Where they wait.** In two rows along the kerb from the bus's front door backwards, off what stands there (the physics is
   asked once: `roomToStand`, `openWay`), in the shelter where there is one. As the bus comes they turn to it.
 - **The real bus.** They go by the bus as it is drawn, late or early. With its doors open they step in one after the other by the front door;
   those who get off come out of the rear one and walk to a door near by. If it is cancelled, or goes without somebody, they walk home.
 - **The same for all:** who comes, when, and to which spot. Each page's own: the steps from the spot to the door, and that a page that comes when the bus has gone doesn't see those who got off.
-- **The passengers one sees** in the bus (`vehicles/sitters.ts`) change at the stops too: they are gone as the doors open, and the new ones sit down one after the other. They aren't the same people as those who step on and off.
+- **The passengers one sees** in the bus (`vehicles/sitters.ts`) change at the stops too: they are gone as the doors open, and the new ones sit down one after the other. They are those who step on and off, in the same clothes; where more change than there is time for at the door, the rest just come or go.
 - **Nobody** waits where the walking network has no way on the bus's side of the road (most stops in the country, a few in town).
 
 ## Weather and season

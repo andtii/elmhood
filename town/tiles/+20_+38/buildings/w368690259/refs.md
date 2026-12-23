@@ -25,7 +25,7 @@ Per-Inge Ohlssons isgata 4, Diö. The village's ice rink, home of Diö GoIF's ho
 - The players' way in (the hall layer's door, `../../halls.ts`, and the hockey board in `../../games.json`): a door
   in the south-east side with a ramp down to the ground. Kept where it was, so the game, the room and the board
   are unchanged.
-- Inside (drawn unlit, as under the hall's lamps, and only within 40 m): a 56 × 26 m rink with 7 m corners (the ice,
+- Inside (`inside.ts`; lit by its rows of lamps, worked out once per vertex, and drawn only within 40 m): a 56 × 26 m rink with 7 m corners (the ice,
   lines, boards and goals are the hockey court's), glass above the boards except along the benches, the players'
   benches with a gate onto the ice from each, five rows of stands along the far side with a rail, wooden panels on
   the walls to 2.4 m, steel trusses every 6 m with rows of lamps under the ceiling, the clock on the west end wall,
@@ -37,7 +37,8 @@ Per-Inge Ohlssons isgata 4, Diö. The village's ice rink, home of Diö GoIF's ho
 - The south-east side and its door: Street View has no picture of it (the flats on Svanströmsgatan stand before it).
 - Where along the north-west side the black doors are, and how many.
 - The low houses' sizes and heights, from how they look in Street View; the club's badge is only a plate.
-- The inside: no picture of it. The rink's size (a full 60 × 30 m rink does not fit with stands in a 67.5 × 38 m
+- The inside: no picture of it, so the mats for the skates, the seats with two ways up between them, the panels' joints
+  and the shut door to the visitors' entrance are guesses too. The rink's size (a full 60 × 30 m rink does not fit with stands in a 67.5 × 38 m
   hall), the stands' side and size.
 - The ramp's fall at the door, `DOOR_DROP` = 0.37 m, and the low houses' ground (`gnd` in `hall.ts`): the terrain
   sampled once from `tile.gen.json`, again on Lantmäteriet's ground (2026-12-15: the floor, the generated base,

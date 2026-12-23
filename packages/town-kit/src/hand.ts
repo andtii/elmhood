@@ -14,7 +14,7 @@ import { Color } from 'three';
 import { MeshBuilder, type FacadeVertex, type V3 } from './mesh-builder.ts';
 import { FacadeStyle } from './facade.ts';
 import type { GenBuilding } from './types.ts';
-import { recordDoor } from './doors.ts';
+import { PANE, recordDoor, recordPane } from './doors.ts';
 
 /** A 2D frame on the ground: P(u, v, y) -> world, origin (cx, cz) rotated by `angle`. */
 export class LocalFrame {
@@ -179,8 +179,18 @@ export class Wall {
   /** Boarded gable triangle over [a0, a1] from y0 to the apex (aApex, yApex). */
   gable(a0: number, a1: number, y0: number, aApex: number, yApex: number, col: Color, seed = 0.5) {
     const fv = (a: number, y: number): FacadeVertex => [a, y, -this.len, -1, FacadeStyle.Boards, 3, yApex, seed];
-    const top = (a: number) => a <= aApex ? y0 + ((yApex - y0) * (a - a0)) / (aApex - a0 || 1) : y0 + ((yApex - y0) * (a1 - a)) / (a1 - aApex || 1);
-    this.surfaces.push({ a0, a1, y0, top, breaks: [aApex], col, fv });
+    this.under(y0, [[a0, y0], [aApex, yApex], [a1, y0]], col, fv);
+  }
+  /** A gable rendered or painted, its coat one with the plain() wall's under it: from y0 up to the line through `top`'s points [a, y], from the left. */
+  plainGable(y0: number, top: readonly [number, number][], col: Color) {
+    this.under(y0, top, col, rendered(top[0]![0], top.at(-1)![0], y0, Math.max(...top.map((p) => p[1]))) ?? (() => NO_FV));
+  }
+  private under(y0: number, line: readonly [number, number][], col: Color, fv: (a: number, y: number) => FacadeVertex) {
+    const top = (a: number) => {
+      const i = Math.max(1, line.findIndex((p, k) => k > 0 && a <= p[0])), [pa, py] = line[i - 1]!, [qa, qy] = line[i]!;
+      return py + ((qy - py) * (a - pa)) / (qa - pa || 1);
+    };
+    this.surfaces.push({ a0: line[0]![0], a1: line.at(-1)![0], y0, top, breaks: line.slice(1, -1).map((p) => p[0]), col, fv });
   }
   /** Emit the wall surfaces with the openings cut out. Call once, after all windows and doors. */
   done() {
@@ -216,6 +226,7 @@ export class Wall {
   pane(a0: number, a1: number, y0: number, y1: number, out: number, seed = 0.5, home = false) {
     const fv = (a: number, y: number): FacadeVertex => [(a - a0) / (a1 - a0), (y - y0) / (y1 - y0), home ? a1 - a0 : 0, home ? y1 - y0 : 0, FacadeStyle.Glass, 0, 0, seed];
     this.rect(a0, a1, y0, y1, out, BLACK, fv);
+    if (!home && y0 < PANE.y && y1 - y0 >= PANE.h && a1 - a0 >= PANE.w) recordPane(this.at((a0 + a1) / 2, y0, out), this.n, a1 - a0);
   }
   /** Horizontal trim board (belt / frieze) with a small drip on top. */
   belt(a0: number, a1: number, y: number, h: number, col: Color, depth = 0.04) {

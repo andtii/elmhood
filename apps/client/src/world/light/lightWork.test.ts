@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
+import { MEADOW_CELL, MEADOW_N } from '../nature/meadowPlan.ts';
 import { onPlace } from './farms.ts';
 import { blockHeight, cellCorner, cellHeight, CLASS, classAt, COLOUR_N, graded, LIGHT, LIGHT_N, lightCell, nearestRail, pngIndices, railsNear } from './lightWork.ts';
 
@@ -110,6 +111,21 @@ describe('light ground', () => {
         expect(bare.under.filter((u) => onPlace([{ yard, way, bales: [] }], u.x, u.z, 2))).toEqual([]);
         expect(planted.trees.length).toBe(bare.trees.length + 3);
         expect(planted.under).toEqual(bare.under);
+    });
+
+    it('has tall grass on its fields, none in a farm\'s yard or on its way in', async () => {
+        const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        // a cell near the line that is mostly field
+        const cells = [-3, -2, -1, 1, 2, 3].flatMap((dx) => [-2, -1, 0, 1, 2].map((dz) => tileOf(P[0] + dx * LIGHT, P[2] + dz * LIGHT))).map(({ tx, ty }) => ({ tx, ty, rails: railsNear(line.edges, tx, ty) }));
+        const grown = (m: Uint8Array | null) => (m ? m.reduce((n, v) => n + (v ? 1 : 0), 0) : 0);
+        const best = cells.map((c) => ({ c, m: lightCell(b, px, c.tx, c.ty, c.rails).meadow })).sort((p, q) => grown(q.m) - grown(p.m))[0]!;
+        expect(grown(best.m)).toBeGreaterThan(500);
+        const o = cellCorner(best.c.tx, best.c.ty), spot = (k: number) => [o.x + ((k % MEADOW_N) + 0.5) * MEADOW_CELL, o.z + (Math.floor(k / MEADOW_N) + 0.5) * MEADOW_CELL] as const;
+        const [gx, gz] = spot(best.m!.findIndex((v, k) => v > 0 && k % MEADOW_N > 20 && k > MEADOW_N * 20));
+        const place = { yard: [[-20, -20], [20, -20], [20, 20], [-20, 20]].map(([x, z]) => [gx + x!, gz + z!] as [number, number]), way: { pts: [[gx + 20, gz], [gx + 60, gz]] as [number, number][], w: 3 }, bales: [] };
+        const farm = lightCell(b, px, best.c.tx, best.c.ty, best.c.rails, {}, {}, undefined, [], [], [], [], [place]).meadow!;
+        expect(grown(farm)).toBeLessThan(grown(best.m));
+        expect([...farm].flatMap((v, k) => (v && onPlace([place], ...spot(k), 1.5) ? [k] : []))).toEqual([]);
     });
 
     it('is the same on every client, and every tree stands on land the far block calls forest, clear of the rail', async () => {

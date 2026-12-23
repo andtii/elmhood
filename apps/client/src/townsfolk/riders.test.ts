@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BusTimetable } from '@elmhood/protocol';
 import timetable from '../../../../town/buses.json';
-import { prepare, schedOf, serviceBase, type Live } from '@elmhood/buses';
+import { prepare, serviceBase, type Live } from '@elmhood/buses';
 import { comeFrom, detour, layPath, pathAt, prepNet, Router, type NetJson, type Spot } from '@elmhood/walk';
-import { aboardAt, AHEAD, busy, callsNear, comers, howMany, kerbVertex, leavers, MOST, paceTo, TURN, waitSpots, type Boarding, type Call } from './riders.ts';
+import { aboardAt, AHEAD, AT_ENDS, callsNear, comers, inTime, kerbVertex, leavers, MOST, paceTo, TURN, waitSpots, type Boarding, type Call } from './riders.ts';
 import { peopleMaker } from './plan.ts';
 import { wayAt } from './town.ts';
 
@@ -31,16 +31,11 @@ describe('who takes the bus', () => {
         expect(ids({ ...live, delay: new Map([[c.key, 300]]) })).toContain(c.id);
         expect(ids({ delay: new Map([[c.key, 300]]), canceled: new Set([c.key]) })).not.toContain(c.id);
     });
-    it('is a few, most in the rush hours and at the station, none at night', () => {
-        const mean = (h: number, off: boolean) => { const l = all(h); return l.reduce((n, c) => n + howMany(p, c, off), 0) / l.length; };
-        for (const c of all(7.5)) expect(howMany(p, c, false)).toBeLessThanOrEqual(MOST);
-        expect(mean(7.5, false)).toBeGreaterThan(0.4);
-        expect(mean(7.5, false)).toBeLessThan(2.5);
-        expect(mean(7.5, false)).toBeGreaterThan(mean(11, false));
-        expect(busy(at(2))).toBe(0);
-        const calls = [7, 7.5, 8, 15, 16].flatMap((h) => all(h)), name = (c: Call) => p.tt.stops[schedOf(p, c.trip).stop[c.k]!]!.name;
-        const of = (l: Call[]) => l.reduce((n, c) => n + howMany(p, c, false), 0) / l.length;
-        expect(of(calls.filter((c) => name(c).includes('station')))).toBeGreaterThan(1.5 * of(calls.filter((c) => !name(c).includes('station'))));
+    it('is as many as there is time for', () => {
+        for (const c of all(7.5)) {
+            expect(inTime(p, c, 1)).toBe(1);
+            expect(inTime(p, c, 30)).toBeLessThanOrEqual(c.first || c.last ? AT_ENDS : MOST);
+        }
     });
     it('is through the door before it shuts', () => {
         // the last one, from the farthest spot
