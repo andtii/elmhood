@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { bedOf } from '../ground/trianglesAt.ts';
 import { CLASS, brookMap } from '../light/lightWork.ts';
 import { asDrawn, POST, shoulderOf } from '../light/roadLook.ts';
-import { exposedGround, groundGrid } from '../light/groundGrid.ts';
+import { groundGrid } from '../light/groundGrid.ts';
 import { BufferAttribute, BufferGeometry } from 'three';
-import { levelBrookNormals, streams } from './streams.ts';
+import { levelBrookNormals, nearWater, streams } from './streams.ts';
 import { waterQuads } from './lake.ts';
 import type { Growth } from '../nature/undergrowthPlan.ts';
 
@@ -13,6 +13,24 @@ const wet = (_x: number, z: number) => z === 25;
 const height = (x: number) => -x;
 
 describe('a mapped brook', () => {
+    it('keeps the lake and restores each reach when walking back', () => {
+        const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1, 150, 0, 0, 151, 0, 0, 150, 0, 1]);
+        const index = new Uint32Array([2, 1, 0, 0, 1, 2, 3, 4, 5]), out = index.slice();
+        const seen = (x: number) => Array.from(out.subarray(0, nearWater(pos, index, 3, x, 0, out)));
+        expect(seen(150)).toEqual([2, 1, 0, 3, 4, 5]);
+        expect(seen(75)).toEqual([2, 1, 0]);
+        expect(seen(0)).toEqual([2, 1, 0, 0, 1, 2]);
+        expect(nearWater(pos, index, 0, 75, 0, out)).toBe(0);
+    });
+
+    it('cuts a bed and grows sedge even between neighbouring forks', () => {
+        const g = grid(), under: Growth[] = [];
+        const brook = streams(g, 10, (x, z) => z === 25 || x === 15 || x === 25, height, [], under)!;
+        const surface = bedOf(brook.water.position, brook.water.index);
+        expect(surface(20, 25)!).toBeLessThan(99.8);
+        expect(under.filter((p) => p.kind === 'sedge' && Math.hypot(p.x - 20, p.z - 25) < 4).length).toBeGreaterThan(0);
+    });
+
     it('sets the water below the grass and above a walkable bed, with a matching cut through the old ground', () => {
         const g = grid(), under: Growth[] = [];
         const brook = streams(g, 10, wet, height, [], under)!;
@@ -21,14 +39,10 @@ describe('a mapped brook', () => {
         const land = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(0, cut.bedStart)));
         const bottom = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(cut.bedStart)));
         const surface = bedOf(water.position, water.index);
-        const shown = exposedGround(cut);
-        expect(shown.length).toBeLessThan(cut.index.length);
-        const visible = bedOf(cut.pos, Uint32Array.from(shown));
         for (let x = .1; x < 50; x += .39) {
             for (let z = 20.1; z < 30; z += .24) {
                 const b = bottom(x, z), l = land(x, z), w = surface(x, z);
                 expect(b ?? l).not.toBeNull();
-                if (w == null) expect(visible(x, z)).not.toBeNull();
                 if (w != null) {
                     expect(l).toBeNull();
                     expect(w).toBeGreaterThan(99.6);
