@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { curtainOf } from './curtain.ts';
+import { Color, Texture, Vector2 } from 'three';
+import { curtainOf, makeCurtain } from './curtain.ts';
 import type { WeatherReply } from '@elmhood/protocol';
 import { showerWay, weatherFrom } from './weather.ts';
 
@@ -43,5 +44,14 @@ describe('a shower seen from afar', () => {
         expect(seen(12)!.min).toBeCloseTo(seen(0)!.min - 12, 0);
         expect(seen(28)).toBeNull();
         expect(seen(48)!.min).toBeLessThan(0);
+    });
+    it('has a cloud that is gone where its mesh ends, however white the picture is there, and a mesh no larger than that', () => {
+        const { mesh, dispose } = makeCurtain({ uCloudLit: { value: new Color() }, uDrift: { value: new Vector2() }, uNoise: { value: new Texture() as never } });
+        const p = mesh.geometry.getAttribute('position'), tops = new Map<number, number>();
+        for (let i = 0; i < p.count; i++) tops.set(p.getX(i), Math.max(tops.get(p.getX(i)) ?? 0, p.getY(i)));
+        const [, lean, round, sides] = (mesh.material as { fragmentShader: string } & typeof mesh.material).fragmentShader.match(/ragged - 0\.12 - up \* \(([\d.]+) \+ ([\d.]+) \* up\) - ([\d.]+) \* side \* side/)!.map(Number);
+        for (const [x, y] of tops) expect(1.35 - 0.12 - (y - 1) * (lean! + round! * (y - 1)) - sides! * x ** 4, `${x}`).toBeCloseTo(0, 5);
+        expect(tops.get(0)).toBeLessThan(2.8);
+        dispose();
     });
 });

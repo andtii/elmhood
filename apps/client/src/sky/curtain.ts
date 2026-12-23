@@ -20,8 +20,11 @@ export function curtainOf(s: SeenShower | null, from: number, sky: { fog: number
 }
 
 const STEPS = 40, UP = 12;
-/** How high its cloud can reach at `x` (-1..1) across it: nothing is drawn beyond, not even clear pixels (the picture's white is 0.85 and 0.35 of that at most). */
-const top = (x: number) => Math.min(3, 1 + (1.1 - 0.75 * x ** 4) / 0.34);
+/** Its cloud thins upwards, by so much for the height over its base and for that squared: white as the picture may be, it is gone at `top`. (One that
+ *  went on to the end of the mesh was cut off flat.) */
+const LEAN = 0.34, ROUND = 0.23, SIDES = 0.75;
+/** How high it can reach at `x` (-1..1) across it: nothing is drawn beyond, not even clear pixels. */
+const top = (x: number) => 1 + (Math.sqrt(LEAN * LEAN + 4 * ROUND * (1.23 - SIDES * x ** 4)) - LEAN) / (2 * ROUND);
 // What is slow over the sky (the swell in the rain, how it thins towards its sides) is worked out at the corners of the mesh: it covers half the
 // sky, so every step in a pixel of it is dear
 const VERT = /* glsl */`
@@ -62,10 +65,10 @@ void main() {
         // (textureLod: a look that only some of four pixels take is blurred wrongly)
         float x = vVeil.x;
         float ragged = textureLod(uNoise, vec2(x * 0.16, vAt.y * uHalf * 0.13) + uDrift * 0.5, 0.0).r + 0.35 * textureLod(uNoise, vec2(x * 0.6, vAt.y * uHalf * 0.5) + uDrift, 0.0).b;
-        float side = vAt.x * vAt.x;
-        cloud = 1.25 * smoothstep(0.0, 0.14, ragged - 0.12 - 0.34 * max(vAt.y - 1.0, 0.0) - 0.75 * side * side);
+        float side = vAt.x * vAt.x, up = max(vAt.y - 1.0, 0.0);
+        cloud = 1.25 * smoothstep(0.0, 0.14, ragged - 0.12 - up * (${LEAN} + ${ROUND} * up) - ${SIDES} * side * side);
         over = smoothstep(0.82, 1.12, vAt.y);
-        colour = mix(colour, uCloudLit, 0.85 * smoothstep(1.1, 2.3, vAt.y + 0.5 * (ragged - 0.6)));
+        colour = mix(colour, uCloudLit, 0.85 * smoothstep(1.1, 2.1, vAt.y + 0.5 * (ragged - 0.6)));
     }
     gl_FragColor = vec4(colour, min(uK * mix(rain, cloud, over), 1.0));
     #include <colorspace_fragment>
