@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bedOf } from '../ground/trianglesAt.ts';
 import { CLASS, brookMap } from '../light/lightWork.ts';
+import { asDrawn, POST, shoulderOf } from '../light/roadLook.ts';
 import { groundGrid } from '../light/groundGrid.ts';
 import { BufferAttribute, BufferGeometry } from 'three';
 import { levelBrookNormals, streams } from './streams.ts';
@@ -102,9 +103,17 @@ describe('a mapped brook', () => {
 
     it('ends in a culvert short of the road, without cutting the carriageway', () => {
         const g = grid();
-        const b = streams(g, 10, (x, z) => wet(x, z) && x < 30, height, [{ pts: [[35, 0], [35, 50]], w: 4 }])!;
-        expect(b.culverts).toBe(1);
-        expect(b.cuts.flat().every(([x]) => x < 33)).toBe(true);
+        for (const r of asDrawn([
+            { k: 'primary', l: 2, w: 7, p: [] },
+            { k: 'unclassified', l: 2, w: 6.5, p: [] },
+            { k: 'unclassified', l: 2, w: 6.5, g: 1, p: [] },
+        ])) {
+            const b = streams(g, 10, (x, z) => wet(x, z) && x < 30, height, [{ pts: [[35, 0], [35, 50]], w: r.w }])!;
+            const edge = 35 - r.w / 2;
+            expect(b.culverts).toBe(1);
+            expect(b.cuts.flat().every(([x]) => x < edge - shoulderOf(r))).toBe(true);
+            expect(b.details.pos.every((v, i) => i % 3 !== 0 || v < edge - POST.out)).toBe(true);
+        }
         expect(streams(g, 10, wet, height, [{ pts: [[0, 35], [50, 35]], w: 4 }])!.culverts).toBe(0);
     });
 });

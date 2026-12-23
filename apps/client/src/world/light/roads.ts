@@ -8,19 +8,24 @@
 import { MAIN_ROAD } from '../ground/asphalt.ts';
 import { gridHeight } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { lineDist, segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { onTriangles } from '../ground/cut.ts';
 import { strip, type V, type XZ } from '../ground/strip.ts';
-import type { Laid } from './roadEnds.ts';
+import { besideAt, shaped, type Beside, type Laid, type Shaped } from './roadEnds.ts';
+import { across, GRAVEL as LOOSE } from '../ground/wheelTracks.ts';
+import { GRAVEL as SNOWY, lying } from '../ground/plough.ts';
+import { EDGE, POST, SHOULDER, edgeLined, edgePost, hasPosts, lin, shoulderOf } from './roadLook.ts';
 import { NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from '../ground/mends.ts';
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
 import { Geo } from '../nature/geo.ts';
 import type { Place } from './farms.ts';
+import { thingModel } from '../gardens/models.ts';
 
 /** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. A bridge's
  *  `b` is its verdict on the light ground (tools/pipeline/src/far-bridges.ts): 'ground', its road lies on the ground;
  *  anything else (or 1, not judged), it keeps its gap. */
-export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; b?: 1 | 'ground' | 'rail' | 'over' | 'dip' | 'ramp' | 'long'; p: number[];
+export type FarRoad = { k: string; w: number; l: number; o?: 1; g?: 1; /** how wide the file has it, where it is drawn narrower (roadLook.ts) */ full?: number; b?: 1 | 'ground' | 'rail' | 'over' | 'dip' | 'ramp' | 'long'; p: number[];
     /** 'over' (a bridge over the line with ramps, banks.ts): its road's height (cm) and the roads down from it;
      *  'dip' (over a lake or a hollow): its road's height at its two ends (cm), the deck sloping between */
     y?: number; s?: { w: number; p: number[] }[]; d?: number[] };
@@ -34,6 +39,8 @@ export type RoadMesh = RoadParts & {
 
 /** Heights above the ground (m), as the tiles' (ground/roads.ts ROAD_LIFT); the paint a little above. */
 export const ROAD_LIFT = 0.06, PAINT_LIFT = 0.075;
+/** Gravel lies so much under the asphalt it comes out on, and the gravel along a road's edge just over the grass (m). */
+export const UNDER_ASPHALT = 0.012, SHOULDER_LIFT = 0.04;
 /** What has been mended lies as high as the paint, which it keeps clear of: lower it would flicker from high up, as it is
  *  all one mesh. And how rough the road's own asphalt is, which tells the two apart. */
 export const MEND_LIFT = PAINT_LIFT, ROAD_ROUGH = 0.92;
@@ -47,8 +54,10 @@ const YARD_LIFT = 0.04, RIM = 1.6;
  *  stop (buses/stopPlace.ts). */
 export const TREE_ROOM = 2.8;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
-const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
-const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), YARD = lin('#8b8069'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196'), TARRED = lin(TAR), FRESH = lin(NEW);
+const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), YARD = lin('#8b8069'), YARD_RIM = lin('#737a50'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196'), TARRED = lin(TAR), FRESH = lin(NEW);
+type RGB = [number, number, number];
+/** A corner with a colour of its own, and how much snow may lie on it (plough.ts). */
+type Look = V & { c?: RGB; snow?: number };
 // ground/surf.ts SURF
 const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
 /** A deck over the line: its slab under the road, the edge beam beyond the road, the kerb on it, the railing's top
@@ -60,8 +69,8 @@ export const SLAB = 0.8, BEAM = 0.45, KERB = 0.2, RAIL_TOP = 1.1, POSTS = 2, PIE
 /** A road's points in metres. */
 export const pointsOf = (r: FarRoad): XZ[] => { const o: XZ[] = []; for (let k = 0; k + 1 < r.p.length; k += 2) o.push([r.p[k]! / 10, r.p[k + 1]! / 10]); return o; };
 
-/** Does the road draw a middle line? Two lanes or more both ways, paved, not a service road or a track. */
-export const middleLine = (r: FarRoad) => r.l >= 2 && !r.o && !r.g && r.k !== 'service' && r.k !== 'track';
+/** Does the road draw a middle line? Two lanes or more both ways, paved, not a small one (roadLook.ts), a service road or a track. */
+export const middleLine = (r: FarRoad) => r.l >= 2 && !r.o && !r.g && !r.full && r.k !== 'service' && r.k !== 'track';
 
 /** The parts of a road's line `pts` left once `gaps` ([from, to] m along it) are taken out. */
 export function withoutGaps(pts: XZ[], gaps: [number, number][]): { pts: XZ[]; s0: number }[] {
@@ -90,23 +99,23 @@ export function withoutGaps(pts: XZ[], gaps: [number, number][]): { pts: XZ[]; s
     });
 }
 
-/** The dashes of a middle line along a line, as quads. */
-function dashes(pts: XZ[], s0: number): V[][] {
+/** Dashes along a line as quads: `off` m to its left, `w` wide, `dash` long and `gap` apart. The middle line's when none is said. */
+function dashes(pts: readonly XZ[], s0: number, off = 0, w = LINE_W, dash = DASH, gap = GAP): V[][] {
     const out: V[][] = [];
     let s = s0;
     for (let i = 0; i + 1 < pts.length; i++) {
         const a = pts[i]!, b = pts[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (l < 1e-6) continue;
-        const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, nx = -uz * LINE_W / 2, nz = ux * LINE_W / 2;
+        const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, nx = -uz * w / 2, nz = ux * w / 2;
         // the dashes that fall on this segment: from where each starts on the road's own count
-        let d = Math.floor(s / (DASH + GAP)) * (DASH + GAP);
-        for (; d < s + l; d += DASH + GAP) {
-            const p = Math.max(d, s), q = Math.min(d + DASH, s + l);
+        let d = Math.floor(s / (dash + gap)) * (dash + gap);
+        for (; d < s + l; d += dash + gap) {
+            const p = Math.max(d, s), q = Math.min(d + dash, s + l);
             if (q - p < 0.05) continue;
-            const pa: XZ = [a[0] + ux * (p - s), a[1] + uz * (p - s)], pb: XZ = [a[0] + ux * (q - s), a[1] + uz * (q - s)];
+            const pa: XZ = [a[0] + ux * (p - s) - uz * off, a[1] + uz * (p - s) + ux * off], pb: XZ = [a[0] + ux * (q - s) - uz * off, a[1] + uz * (q - s) + ux * off];
             out.push([
-                { x: pa[0] + nx, z: pa[1] + nz, s: p, t: LINE_W / 2 }, { x: pb[0] + nx, z: pb[1] + nz, s: q, t: LINE_W / 2 },
-                { x: pb[0] - nx, z: pb[1] - nz, s: q, t: -LINE_W / 2 }, { x: pa[0] - nx, z: pa[1] - nz, s: p, t: -LINE_W / 2 },
+                { x: pa[0] + nx, z: pa[1] + nz, s: p, t: w / 2 }, { x: pb[0] + nx, z: pb[1] + nz, s: q, t: w / 2 },
+                { x: pb[0] - nx, z: pb[1] - nz, s: q, t: -w / 2 }, { x: pa[0] - nx, z: pa[1] - nz, s: p, t: -w / 2 },
             ]);
         }
         s += l;
@@ -126,22 +135,49 @@ function appendGeo(d: Out, o: Geo, roughness: number) {
     for (const k of o.idx) d.idx.push(at + k);
 }
 
+/** `l` as far as to where it first comes in (`inside`: on the yard), a metre in on it, with a point 4 m before; `stop`: how far along it comes in. */
+function withPoint(l: Shaped, inside: (p: XZ) => boolean): Shaped & { stop: number } {
+    const pts: XZ[] = [], w: number[] = [];
+    let s = l.s0;
+    for (let i = 0; i < l.pts.length; i++) {
+        const a = l.pts[i]!, b = l.pts[i + 1];
+        pts.push(a); w.push(l.w[i]!);
+        if (!b) break;
+        const n = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (u: number): XZ => [a[0] + ((b[0] - a[0]) * u) / n, a[1] + ((b[1] - a[1]) * u) / n];
+        for (let u = 0; u < n; u += 0.5) if (inside(at(u))) {
+            const stop = s + u;
+            for (const q of [u - 4, u, u + 1]) if (q > 0.1) { pts.push(at(q)); w.push(l.w[i]! + ((l.w[i + 1]! - l.w[i]!) * q) / n); }
+            return { ...l, pts, w, stop, after: undefined, last: undefined };
+        }
+        s += n;
+    }
+    return { ...l, pts, w, stop: Infinity };
+}
+
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
 export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
     rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], details?: Geo): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
+    const all: Out = { pos, nrm, col, tuv, srf, idx }, size = (g.n - 1) * g.step, inCell = (x: number, z: number) => x >= g.x0 && x < g.x0 + size && z >= g.z0 && z < g.z0 + size;
+    /** Stands `o` on the ground at (x, z), its front turned to `yaw`. */
+    const stand = (to: Out, o: Geo, x: number, z: number, yaw: number) => {
+        const m = new Geo(), y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z);
+        m.append(o, [x, y, z], yaw);
+        appendGeo(to, m, .6);
+        return y;
+    };
     const samples = { step: g.step, n: g.n, origin: [g.x0, g.z0] as const, heights: g.heights };
     /** Lays convex polygon `q` on the ground, `lift` above it, cut at the ground's triangles. */
-    const lay = (q: V[], lift: number, c: [number, number, number], type: number, half: number, rough = type === S_GRAVEL ? 1 : ROAD_ROUGH, edge?: (x: number, z: number) => number) => {
-        onTriangles(samples, q.map((v) => [v.x, 0, v.z, v.t]), (poly, gx, gz) => {
+    const lay = (q: Look[], lift: number, c: [number, number, number], type: number, half: number, rough = type === S_GRAVEL ? 1 : ROAD_ROUGH, edge?: (x: number, z: number) => number) => {
+        onTriangles(samples, q.map((v) => [v.x, 0, v.z, v.t, ...(v.c ?? c), v.snow ?? -1]), (poly, gx, gz) => {
             const base = pos.length / 3, nl = Math.hypot(gx, 1, gz);
-            for (const [x, y, z, t] of poly as [number, number, number, number][]) {
+            for (const [x, y, z, t, cr, cg, cb, snow] of poly as [number, number, number, number, number, number, number, number][]) {
                 pos.push(x, y + lift, z);
                 nrm.push(-gx / nl, 1 / nl, -gz / nl);
-                col.push(c[0], c[1], c[2]);
+                col.push(cr, cg, cb);
                 tuv.push(x, z);
-                // type, roughness, distance from the road's edge (its rim shows dirt, snow)
-                srf.push(type, rough, Math.max(0, half - (edge ? edge(x, z) : Math.abs(t))));
+                // type, roughness, distance from the road's edge (its rim shows dirt, snow), or how much snow may lie there
+                srf.push(type, rough, snow! >= 0 ? lying(snow!) : Math.max(0, half - (edge ? edge(x, z) : Math.abs(t))));
             }
             // a fan, wound to face up
             for (let k = 1; k + 1 < poly.length; k++) {
@@ -161,26 +197,92 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
         for (const p of mends.flatMap(mendPieces)) lay(flat(p.poly), MEND_LIFT, p.new === undefined ? TARRED : ASPHALT.map((c, k) => c + (FRESH[k]! - c) * p.new!) as [number, number, number], S_ASPHALT, half, p.new === undefined ? TAR_ROUGH : NEW_ROUGH, off);
         for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, TARRED, S_ASPHALT, half, TAR_ROUGH, off);
     };
-    for (const { r, pts, s0, before, after } of parts) {
+    /** A way of gravel, `w` wide, with what cars have made of it across it (ground/wheelTracks.ts), `worn` 0..1 so far along it. */
+    const gravel = (quads: V[][], w: number, lift: number, worn: (s: number) => number) => {
+        const lanes = across(w), half = lanes[lanes.length - 1]![0], mix = (a: number, b: number, k: number) => a + (b - a) * k;
+        for (const [i, q] of quads.entries()) {
+            const [o0, o1, c1, c0] = i % 2 ? [q[3]!, q[2]!, q[1]!, q[0]!] : [q[0]!, q[1]!, q[2]!, q[3]!];
+            const at = (c: V, o: V, k: number): Look => {
+                const [m, tone, snow] = lanes[k]!, f = m / half, how = k === lanes.length - 1 ? 1 : worn(c.s);
+                return { x: c.x + (o.x - c.x) * f, z: c.z + (o.z - c.z) * f, s: c.s, t: o.t * f, c: [mix(LOOSE.r, tone.r, how), mix(LOOSE.g, tone.g, how), mix(LOOSE.b, tone.b, how)], snow: mix(SNOWY.open, snow, how) };
+            };
+            for (let k = 0; k + 1 < lanes.length; k++) lay([at(c0, o0, k), at(c1, o1, k), at(c1, o1, k + 1), at(c0, o0, k + 1)], lift, YARD, S_GRAVEL, half);
+        }
+    };
+    /** The strip of a line shaped at its ends (roadEnds.ts), as far as the cell sees it. */
+    const laid = (l: Shaped): V[][] => {
+        const q = strip(l.pts, l.w, l.s0, l.before, l.after), n = q.length, to = (v: V, c: XZ): V => ({ ...v, x: c[0], z: c[1] });
+        if (l.first) { q[0]![0] = to(q[0]![0]!, l.first[0]); q[1]![3] = to(q[1]![3]!, l.first[1]); }
+        if (l.last) { q[n - 2]![1] = to(q[n - 2]![1]!, l.last[0]); q[n - 1]![2] = to(q[n - 1]![2]!, l.last[1]); }
+        return q;
+    };
+    /** The points of a line that are in the cell or just outside it. */
+    const nearby = (pts: XZ[], s0: number): { pts: XZ[]; s0: number } | null => {
+        let i0 = -1, i1 = -1, s = s0, from = s0;
+        for (let i = 0; i + 1 < pts.length; i++) {
+            const a = pts[i]!, b = pts[i + 1]!;
+            if (Math.max(a[0], b[0]) > g.x0 - 12 && Math.min(a[0], b[0]) < g.x0 + size + 12 && Math.max(a[1], b[1]) > g.z0 - 12 && Math.min(a[1], b[1]) < g.z0 + size + 12) { if (i0 < 0) { i0 = i; from = s; } i1 = i + 1; }
+            s += Math.hypot(b[0] - a[0], b[1] - a[1]);
+        }
+        return i0 < 0 ? null : { pts: pts.slice(i0, i1 + 1), s0: from };
+    };
+    const ways = places.flatMap((p) => (p.way?.on ? [p.way as Place['way'] & { on: NonNullable<NonNullable<Place['way']>['on']> }] : []));
+    for (const part of parts) {
+        const { r, pts } = part;
         if (pts.length < 2) continue;
-        const c = r.g ? (r.k === 'track' ? TRACK : GRAVEL) : ASPHALT, type = r.g ? S_GRAVEL : S_ASPHALT;
-        for (const q of strip(pts, r.w, s0, before, after)) lay(q, ROAD_LIFT, c, type, r.w / 2);
-        if (middleLine(r)) for (const q of dashes(pts, s0)) {
+        const line = shaped(part, r.w), quads = laid(line), half = r.w / 2, end = line.s0 + line.pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line.pts[i]![0], p[1] - line.pts[i]![1]), 0);
+        if (r.g) gravel(quads, r.w, ROAD_LIFT - UNDER_ASPHALT, (s) => Math.min(1, line.first ? (s - line.s0) / 6 : 1, line.last ? (end - s) / 6 : 1));
+        else for (const q of quads) lay(q, ROAD_LIFT, ASPHALT, S_ASPHALT, half);
+        const near = nearby(line.pts, line.s0);
+        if (!near) continue;
+        if (middleLine(r)) for (const q of dashes(near.pts, near.s0)) {
             if (crossings.length && onPanel(crossings, (q[0]!.x + q[2]!.x) / 2, (q[0]!.z + q[2]!.z) / 2)) continue;
             lay(q, PAINT_LIFT, PAINT, S_PAINT, LINE_W / 2);
         }
-        if (!r.g && r.w >= 4) mended(r, pts);
+        if (r.g) continue;
+        if (r.w >= 4) mended(r, pts);
+        // along its edges, but where another road or a way in comes out on it (its own mouth has none either)
+        const beside: Beside[] = [...part.beside ?? [], ...ways.filter((w) => w.on.r === r).map((w) => besideAt(w.on.s, w.on.u, w.on.d, half, w.w))], wide = shoulderOf(r);
+        for (const side of [1, -1] as const) {
+            const gaps = [...beside.filter((b) => b.side !== -side).map((b): [number, number] => [b.s - b.half, b.s + b.half]), ...(line.first ? [[line.s0 - 1, line.s0 + 7] as [number, number]] : []), ...(line.last ? [[end - 7, end + 1] as [number, number]] : [])], open = (s: number) => !gaps.some(([a, b]) => s > a && s < b);
+            if (wide) for (const piece of withoutGaps(near.pts, gaps.map(([a, b]): [number, number] => [a - near.s0, b - near.s0]).filter(([, b]) => b > 0))) {
+                const before = piece.s0 < 0.01 && near.s0 === line.s0 ? line.before : undefined, last = piece.pts[piece.pts.length - 1]!, to = line.pts[line.pts.length - 1]!, after = last[0] === to[0] && last[1] === to[1] ? line.after : undefined;
+                const inner = strip(piece.pts, r.w, 0, before, after), outer = strip(piece.pts, r.w + 2 * wide, 0, before, after);
+                for (let i = side > 0 ? 0 : 1; i < inner.length; i += 2) {
+                    const [a, b] = side > 0 ? [0, 1] : [3, 2], v = (q: V[], k: number, o: 0 | 1) => ({ ...q[k]!, t: o * wide, c: SHOULDER[o] });
+                    lay([v(inner[i]!, a!, 0), v(inner[i]!, b!, 0), v(outer[i]!, b!, 1), v(outer[i]!, a!, 1)], SHOULDER_LIFT, SHOULDER[0], S_GRAVEL, wide);
+                }
+            }
+            if (edgeLined(r)) for (const q of dashes(near.pts, near.s0, side * (half - EDGE.in), EDGE.w, EDGE.dash, EDGE.gap)) {
+                if (open(q[0]!.s) && open(q[1]!.s) && !onPanel(crossings, q[0]!.x, q[0]!.z)) lay(q, PAINT_LIFT, PAINT, S_PAINT, EDGE.w / 2);
+            }
+            if (hasPosts(r)) for (let i = 0, s = near.s0; i + 1 < near.pts.length; i++) {
+                const a = near.pts[i]!, b = near.pts[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, o = side * (half + POST.out);
+                for (let k = Math.ceil(s / POST.every) * POST.every; k < s + l; k += POST.every) {
+                    const x = a[0] + ux * (k - s) - uz * o, z = a[1] + uz * (k - s) + ux * o;
+                    if (open(k) && inCell(x, z) && !parts.some((q) => q.r !== r && q.pts.length > 1 && lineDist(q.pts, x, z) < q.r.w / 2 + 1)) stand(all, edgePost(), x, z, Math.atan2(ux, uz));
+                }
+                s += l;
+            }
+        }
     }
     // the yards and the ways in to them (farms.ts), under the roads they come from; a yard's rim, where grass comes into the gravel, is RIM wide
-    for (const { yard, way } of places) {
+    for (const { yard, way, post: box } of places) {
+        if (box && inCell(box.x, box.z)) stand(all, thingModel('mailbox', box.v).rest, box.x, box.z, box.yaw);
         if (yard) {
             const c = yard.reduce(([x, z], p) => [x + p[0] / yard.length, z + p[1] / yard.length] as const, [0, 0] as readonly [number, number]);
             const inner = yard.map((p): XZ => { const l = Math.hypot(c[0] - p[0], c[1] - p[1]) || 1, k = Math.min(0.6, RIM / l); return [p[0] + (c[0] - p[0]) * k, p[1] + (c[1] - p[1]) * k]; });
-            const v = (p: XZ, edge: number): V => ({ x: p[0], z: p[1], s: 0, t: RIM - edge });
+            const v = (p: XZ, edge: number) => ({ x: p[0], z: p[1], s: 0, t: RIM - edge, c: edge ? YARD : YARD_RIM, snow: edge ? SNOWY.open : SNOWY.side });
             lay(inner.map((p) => v(p, RIM)), YARD_LIFT, YARD, S_GRAVEL, RIM);
             yard.forEach((p, i) => { const j = (i + 1) % yard.length; lay([v(p, 0), v(yard[j]!, 0), v(inner[j]!, RIM), v(inner[i]!, RIM)], YARD_LIFT, YARD, S_GRAVEL, RIM); });
         }
-        if (way) for (const q of strip(way.pts, way.w)) lay(q, YARD_LIFT + 0.008, YARD, S_GRAVEL, way.w / 2);
+        if (way) {
+            // from the road in: its mouth, two wheel tracks with grass between them, all gravel again on the yard
+            const out = way.pts.slice().reverse(), at = (p: XZ) => !!yard && inRing(yard, ...p);
+            const part: Laid = { pts: way.on ? [way.on.q, ...out] : out, s0: 0, ...(way.on ? { start: { mouth: { arms: [way.on.u, [-way.on.u[0], -way.on.u[1]]] as XZ[], half: way.on.r.w / 2, of: [way.on.r] } } } : {}) };
+            const line = withPoint(shaped(part, way.w), at), first = line.s0, stop = line.stop;
+            gravel(laid(line), way.w, YARD_LIFT + 0.008, (s) => Math.max(0, Math.min(1, (s - first) / 5, (stop - s) / 4)));
+        }
     }
     // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)
     for (const q of cones) lay(q.map(([x, z]) => ({ x, z, s: 0, t: 0 })), CONE_LIFT, STONE, S_GRANITE, 99);
@@ -188,18 +290,15 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
     const solid = deckMesh(decks, rails, ground, d);
     // level crossings (crossings.ts): the concrete panels in the track, level with the rails, each track's drawn by the
     // cell its crossing point is in; the crosses by the cell they stand in, on that cell's ground
-    const size = (g.n - 1) * g.step, inCell = (x: number, z: number) => x >= g.x0 && x < g.x0 + size && z >= g.z0 && z < g.z0 + size;
     for (const cr of crossings) panelMesh(d, cr, (k) => inCell(cr.tracks[k]!.x, cr.tracks[k]!.z), solid);
     for (const cr of crossings) for (const c of crossesOf(cr, listed)) if (inCell(c.x, c.z)) {
-        const o = new Geo(), y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, c.x, c.z);
-        o.append(post(false, cr.tracks.length), [c.x, y, c.z], Math.atan2(c.fx, c.fz));
-        appendGeo(d, o, .6);
+        const y = stand(d, post(false, cr.tracks.length), c.x, c.z, Math.atan2(c.fx, c.fz));
         const stem = new Geo(), n = solid.v.length / 3;
         stem.box([c.x - POST_R, y - 0.3, c.z - POST_R], [c.x + POST_R, y + 3, c.z + POST_R], GREY);
         for (const v of stem.pos) solid.v.push(v);
         for (const k of stem.idx) solid.i.push(n + k);
     }
-    if (details?.count) appendGeo({ pos, nrm, col, tuv, srf, idx }, details, .95);
+    if (details?.count) appendGeo(all, details, .95);
     if (!idx.length && !d.idx.length) return null;
     const asParts = (o: Out): RoadParts => ({ pos: Float32Array.from(o.pos), nrm: Float32Array.from(o.nrm), col: Float32Array.from(o.col), tuv: Float32Array.from(o.tuv), srf: Float32Array.from(o.srf), idx: Uint32Array.from(o.idx) });
     return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null,

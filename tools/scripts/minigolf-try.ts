@@ -6,6 +6,7 @@
 // `--t 0,12` the clock from..to (0 to 12), `--aim=-40,40` degrees, `--v 0.5,6.5`, `--fine` four times as many putts. It takes a quarter of a minute or so.
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Hole } from '../../apps/client/src/minigolf/course.ts';
 import { shoot, V_MAX, type Shot } from '../../apps/client/src/minigolf/sim.ts';
@@ -14,7 +15,7 @@ import { remaining } from '../../apps/client/src/minigolf/solve.ts';
 const { values: o } = parseArgs({ options: { hole: { type: 'string' }, want: { type: 'string' }, from: { type: 'string' }, t: { type: 'string', default: '0,12' }, aim: { type: 'string', default: '-180,180' }, v: { type: 'string', default: '0.4,6.5' }, fine: { type: 'boolean' }, play: { type: 'boolean' } } });
 const n = Number(o.hole ?? 0), file = resolve(import.meta.dirname, '../../apps/client/src/minigolf/holes', n ? `h${String(n).padStart(2, '0')}.ts` : 'example.ts');
 if (!existsSync(file)) throw new Error(`--hole ${n}: there is no ${file}`);
-const h = ((await import(file)) as { default: Hole }).default;
+const h = ((await import(pathToFileURL(file).href)) as { default: Hole }).default;
 const pair = (s: string) => s.split(',').map(Number) as [number, number];
 const [x, y, s] = o.from ? o.from.split(',').map(Number) as [number, number, number?] : [...h.tee, 0];
 const deg = (a: number) => `${((a * 180) / Math.PI).toFixed(1)}°`;

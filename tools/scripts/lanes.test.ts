@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  claimBody, claimOwner, lostRace, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor, pushHint, withClaimFor, type Lane,
+  claimBody, claimOwner, cwdsOf, doneLines, holdsBack, lostRace, parseClaimFor, parseLane, parseWorktreeInfo, parseWorktreeList, pickSlot, portsFor, pushHint, withClaimFor, type DoneWorktree, type Lane,
 } from './lanes.ts';
 
 const lane = (arg: string): Lane => {
@@ -157,4 +157,37 @@ test('parseLane: a site between the towns', () => {
     });
   }
   assert.equal(typeof parseLane('site:Bad Name'), 'string');
+});
+
+const done = (o: Partial<DoneWorktree>): DoneWorktree =>
+  ({ path: '/dev/core-a', branch: 'core/a', pr: 7, agent: 'ann', kb: 1048576, uncommitted: 0, inPr: true, busy: false, raw: false, ...o });
+
+test('doneLines: merged worktrees, the largest first, each with its command', () => {
+  assert.deepEqual(doneLines([]), []);
+  const lines = doneLines([done({}), done({ path: '/dev/tile-+0_+0', branch: 'tile/+0_+0', pr: 8, agent: null, kb: 2 * 1048576 })]);
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1], '  2.0 GB  /dev/tile-+0_+0  #8  pnpm wt remove tile/+0_+0');
+  assert.equal(lines[2], '  1.0 GB  /dev/core-a  #7  ann  pnpm wt remove core/a');
+});
+
+test('doneLines: one that holds something gets the reason, never a command', () => {
+  for (const [o, why] of [
+    [{ uncommitted: 2 }, '2 uncommitted'], [{ inPr: false }, 'commits that are not in #7'],
+    [{ busy: true }, 'a program runs in it'], [{ raw: true }, 'data/raw lies in it'],
+  ] as [Partial<DoneWorktree>, string][]) {
+    assert.equal(holdsBack(done(o)), why);
+    const lines = doneLines([done(o)]);
+    assert.equal(lines.length, 2);
+    assert.ok(lines[1].endsWith(why) && !lines.join().includes('pnpm wt remove'), lines[1]);
+  }
+});
+
+test('doneLines: where programs and sizes can\'t be seen it says so, and still lists', () => {
+  const lines = doneLines([done({ busy: null, kb: null })]);
+  assert.match(lines[0], /can't be seen here/);
+  assert.equal(lines[1], '  /dev/core-a  #7  ann  pnpm wt remove core/a');
+});
+
+test('cwdsOf: the folders in lsof\'s output', () => {
+  assert.deepEqual(cwdsOf('p12\nfcwd\nn/dev/core-a/server\np13\nfcwd\nn/\n'), ['/dev/core-a/server', '/']);
 });

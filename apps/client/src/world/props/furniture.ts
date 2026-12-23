@@ -12,7 +12,7 @@ import { CLOCK } from '../platformThings.ts';
 import { buildSigns, type Sign } from './signs.ts';
 import { THING_SOLID, glass, thingModels, type Thing } from './streetThings.ts';
 import type { Stand } from '../../bikes/stands.ts';
-import { ARM_OUT, ARM_R, armAt } from './lampArm.ts';
+import { lampModel, postOf } from './lampArm.ts';
 import { addLamps, bulb, lampHalos, removeLamps, type Lamp } from '../../sky/lamps.ts';
 
 /** Camera distance from the tile centre beyond which street furniture is not drawn. */
@@ -30,28 +30,12 @@ const disc = (g: Geo, c: V3, r: number, n: number, col: Color, rot = 0, back = f
     g.fan(pts, [0, 0, back ? -1 : 1], col);
 };
 
+/** A lamp's glass goes by its post's name after this. */
+const GLASS = 'glass of ';
+
 let models: Record<string, BufferGeometry> | undefined;
 function getModels() {
     if (models) return models;
-    // street lamp pole: unit height (instanced with scale y = h), slim tapered galvanised steel
-    const pole = new Geo();
-    pole.tube([0, -0.3, 0], [0, 1, 0], 0.085, 0.05, 8, GALV);
-    // one that stands on a bridge's edge has no foot in the ground
-    const short = new Geo();
-    short.tube([0, 0, 0], [0, 1, 0], 0.085, 0.05, 8, GALV);
-    // arm + luminaire, origin = pole top; arm curves up and out over the road (+z)
-    const head = new Geo();
-    let prev: V3 = [0, -0.02, 0];
-    for (let i = 1; i <= 6; i++) {
-        const t = i / 6, p: V3 = [0, armAt(t), t * ARM_OUT];
-        head.tube(prev, p, ARM_R, 0.035, 6, GALV);
-        prev = p;
-    }
-    head.box([-0.16, prev[1] - 0.09, prev[2] - 0.15], [0.16, prev[1] + 0.03, prev[2] + 0.5], hsl(0.58, 0.05, 0.5));
-    // the diffuser, which glows at night: unlit, drawn slightly proud of the housing
-    const glass = new Geo();
-    glass.box([-0.13, prev[1] - 0.13, prev[2] - 0.08], [0.13, prev[1] - 0.06, prev[2] + 0.45], hsl(0, 0, 1));
-
     // park bench, seat front towards +z
     const bench = new Geo();
     for (const x of [-0.75, 0.75]) {
@@ -110,7 +94,7 @@ function getModels() {
     }
 
     return models = {
-        lampPole: pole.geometry(), lampPoleShort: short.geometry(), lampHead: head.geometry(), lampGlass: glass.geometry(), bench: bench.geometry(), waste_basket: bin.geometry(),
+        bench: bench.geometry(), waste_basket: bin.geometry(),
         bicycle_parking: rack.geometry(), signals: signals.geometry(), clock: clock.geometry(),
         ...thingModels(),
     };
@@ -126,7 +110,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     if (!t.props.length && !signs.length && !things.length && !stands.length) return null;
     const g = t.terrain[0];
     const M = getModels();
-    type I = { x: number; y: number; z: number; a: number; sy: number };
+    type I = { x: number; y: number; z: number; a: number };
     const per = new Map<string, I[]>();
     const add = (k: string, i: I) => { if (!per.has(k)) per.set(k, []); per.get(k)!.push(i); };
     const lamps: Lamp[] = [];
@@ -140,7 +124,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     };
     // bicycle stands (the bicycles in them: bikes/Bikes.tsx)
     for (const s of stands) {
-        add('bicycle_parking', { ...s, sy: 1 });
+        add('bicycle_parking', s);
         box(s.x, s.y, s.z, s.a, ...COLLIDE.bicycle_parking);
     }
     for (const p of t.props) {
@@ -148,14 +132,16 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         const [x, z] = p.p, a = p.a ?? 0, y = p.y ?? p.top ?? sampleGrid(g, x, z);
         if (p.kind === 'lamp') {
             const h = p.h ?? 7;
-            add(p.y === undefined ? 'lampPole' : 'lampPoleShort', { x, y, z, a, sy: h });
-            add('lampHead', { x, y: y + h, z, a, sy: 1 });
-            add('lampGlass', { x, y: y + h, z, a, sy: 1 });
+            // (one on a bridge's edge has no foot in the ground)
+            const k = `lamp ${h}${p.y === undefined ? '' : ' short'}`, { light } = postOf(h);
+            if (!M[k]) { const m = lampModel(h, p.y === undefined); M[k] = m.post; M[`${GLASS}${k}`] = m.glass; }
+            add(k, { x, y, z, a });
+            add(`${GLASS}${k}`, { x, y, z, a });
             // its light comes from the head, out over the road; a taller lamp reaches further
-            lamps.push({ x: x + Math.sin(a) * 1.75, y: y + h + 0.15, z: z + Math.cos(a) * 1.75, r: 7 + h * 1.9, k: 1 });
+            lamps.push({ x: x + Math.sin(a) * light.out, y: y + h + light.up, z: z + Math.cos(a) * light.out, r: 7 + h * 1.9, k: 1 });
             box(x, y, z, a, 0.1, 0.1, h);
         } else if (M[p.kind] && p.kind !== 'bicycle_parking') {
-            add(p.kind, { x, y, z, a, sy: 1 });
+            add(p.kind, { x, y, z, a });
             const c = COLLIDE[p.kind];
             if (c) box(x, y, z, a, c[0], c[1], c[2]);
         }
@@ -164,8 +150,8 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         if (k === 'rack') continue;
         // on the street surface where that is over the terrain (an island on the carriageway, a shelter on the pavement)
         const on = tops?.things[i], y = own ?? (on === undefined || Number.isNaN(on) ? sampleGrid(g, x, z) : on);
-        add(k, { x, y, z, a, sy: 1 });
-        if (k === 'shelter') add('shelterPanes', { x, y, z, a, sy: 1 });
+        add(k, { x, y, z, a });
+        if (k === 'shelter') add('shelterPanes', { x, y, z, a });
         const cs = Math.cos(a), sn = Math.sin(a);
         for (const [bx, bz, hx, hz, h] of THING_SOLID[k]) box(x + bx * cs + bz * sn, y, z - bx * sn + bz * cs, a, hx, hz, h);
     }
@@ -176,11 +162,11 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     const near = new Group();
     near.position.set(-cx, 0, -cz);
     const meshes: InstancedMesh[] = [], stops: (() => void)[] = [];
-    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pv = new Vector3(), sv = new Vector3();
+    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pv = new Vector3(), ONE = new Vector3(1, 1, 1);
     for (const [k, list] of per) {
-        const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : k === 'shelterPanes' ? glass : mat, list.length);
-        list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), sv.set(1, it.sy, 1))));
-        im.castShadow = im.receiveShadow = k !== 'lampGlass' && k !== 'shelterPanes';
+        const im = new InstancedMesh(M[k], k.startsWith(GLASS) ? glassMat : k === 'shelterPanes' ? glass : mat, list.length);
+        list.forEach((it, i) => im.setMatrixAt(i, m.compose(pv.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), ONE)));
+        im.castShadow = im.receiveShadow = !k.startsWith(GLASS) && k !== 'shelterPanes';
         im.computeBoundingSphere();
         im.name = k;
         near.add(im);
