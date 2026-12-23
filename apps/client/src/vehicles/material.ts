@@ -107,8 +107,8 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
 // Behind a lamp's glass at q (builder.ts lens): what is there, and how much of its light comes out there.
 // In front two round lamps in a dark housing with a strip of light under them; behind, red over all with
 // the lamp that is always lit as a bar, and the white one for backing.
-vec3 lampAt( vec2 q, bool front, out float lit ) {
-    float soft = max( fwidth( q.y ), 0.02 ), edge = smoothstep( 0.0, 0.05 + soft, min( q.y, 1.0 - q.y ) );
+vec3 lampAt( vec2 q, float soft, bool front, out float lit ) {
+    float edge = smoothstep( 0.0, 0.05 + soft, min( q.y, 1.0 - q.y ) );
     if ( front ) {
         vec2 c = vec2( q.x < 0.52 ? 0.29 : 0.74, 0.58 );
         float d = length( ( q - c ) * vec2( 2.5, 1.0 ) ), lens = 1.0 - smoothstep( 0.33 - soft, 0.33 + soft, d );
@@ -170,9 +170,12 @@ if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vS
 wxSnow = vSnow;
 #endif
 float lampLit = 1.0;
-if ( vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) diffuseColor.rgb = lampAt( vSheet, vSurf.x == ${HEAD}.0, lampLit );
+#ifdef COAT
+float soft = max( fwidth( vSheet.y ), 0.02 );   // (before the branch: neighbouring pixels may take the other way)
+if ( vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) diffuseColor.rgb = lampAt( vSheet, soft, vSurf.x == ${HEAD}.0, lampLit );
 // less of the sky's light the nearer the ground
 else if ( vSurf.x < ${GLASS}.0 ) diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.12, 0.75, vSpot.y );
+#endif
 if ( vSurf.x == ${PLATE}.0 ) {
     float ink = 0.0, t = ( vSheet.x - 0.14 ) / 0.82 * 6.6, i = floor( t < 3.0 ? t : t - 0.6 );
     bool gap = t > 3.0 && t < 3.6;
@@ -198,7 +201,12 @@ if ( vSurf.x == ${SALOON}.0 ) {
     diffuseColor.rgb = vec3( 0.02 );
     totalEmissiveRadiance += cabin( vSpot, normalize( vRay ), uSkyHorizon * uGlassLight, vSurf.w ) * ( 0.04 + 0.5 * uGlassLight );
 } else totalEmissiveRadiance += vGlow * lampLit;
-if ( vSurf.x > 0.5 && vSurf.x < 4.5 || vSurf.x == ${SALOON}.0 ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts), in the lamps' glass and the clear coat
+#ifdef COAT
+#define SKY_IN ( vSurf.x > 0.5 && vSurf.x < 4.5 || vSurf.x == ${SALOON}.0 )
+#else
+#define SKY_IN ( vSurf.x == ${GLASS}.0 || vSurf.x == ${SALOON}.0 )
+#endif
+if ( SKY_IN ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts), in the lamps' glass and the clear coat
     vec3 gv = normalize( vViewPosition );
     vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
     float gf = 0.04 + 0.96 * pow( 1.0 - saturate( dot( normal, gv ) ), 5.0 );
@@ -214,6 +222,9 @@ if ( vSurf.x > 0.5 && vSurf.x < 4.5 || vSurf.x == ${SALOON}.0 ) {   // the sky i
 
 /** x: how far round the wipers' swing is (radians), y: whether they go (vehicles drive in the rain). */
 export const uWipe = { value: new Vector2() };
+
+/** ?coat=off: the paint and the lamps plain, for comparing and pricing. */
+const PLAIN_CARS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('coat') === 'off';
 
 let letters: CanvasTexture | null = null;
 export const vehicleMaterial = new MeshStandardMaterial({ vertexColors: true });
@@ -240,7 +251,7 @@ vSpot = transformed;
 vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
 #endif`);
     s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${FRAG}`)
+        .replace('#include <common>', `#include <common>\n${PLAIN_CARS ? '' : '#define COAT\n'}${FRAG}`)
         .replace('#include <color_fragment>', COLOUR_OF)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.y;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
