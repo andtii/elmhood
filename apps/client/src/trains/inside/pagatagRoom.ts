@@ -6,6 +6,7 @@ import { ROW } from '../cars/atlas.ts';
 import { END, LEAF_WINDOW, MID, SECTION } from '../cars/pagatag.ts';
 import { ARROWS, FOLDS, FROST, LAMP, SIGN, WOOD } from './textures.ts';
 import { across, boxAt, cushion, gangway, room, seatFrame, shell, spans, topAt, type Shell } from './draw.ts';
+import { shadeInside } from './shade.ts';
 import { endInside, lowInside, midInside } from './pagatag.ts';
 import { floorAt, type Box, type Inside, type Seat } from './plan.ts';
 
@@ -132,7 +133,7 @@ function build(plan: Inside, len: number) {
     // blue light along the steps' edges
     const flat = plan.floors.filter((f) => f.z0 === undefined);
     for (let i = 1; i < flat.length; i++) { const f = flat[i]!, x = f.x0 - 0.004; b.quad([x, f.y - 0.025, -0.48], [x, f.y - 0.025, 0.48], [x, f.y - 0.008, 0.48], [x, f.y - 0.008, -0.48], glow, [-1, 0, 0]); }
-    return b.geometry();
+    return shadeInside(b.geometry(), plan);
 }
 
 export const pagatagRoom = { end: () => build(endInside, END), mid: () => build(midInside, MID), low: () => build(lowInside, MID) };
