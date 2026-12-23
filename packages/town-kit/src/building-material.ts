@@ -322,7 +322,9 @@ float fRough = -1.0;
       if (brick && (!gable || masonry)) {
         col = fBricks(wall, u, v, fw, seed, laid ? smoothstep(0.15, 0.4, luma) : 0.0);
       } else {
-        col *= 0.94 + 0.12 * fNoise(vec2(u, v) * 1.1) + 0.04 * (fNoise(vec2(u, v) * 9.0) - 0.5) * fine;
+        // clouded, and in faint streaks where the rain runs down; near by the grain is seen in the shade too, where no light tells it
+        col *= 0.945 + 0.12 * fNoise(vec2(u, v) * 1.1) - 0.05 * smoothstep(0.42, 0.95, fNoise(vec2(u * 4.3, v * 0.32 + seed * 40.0)));
+        if (fNear > 0.0) col *= 1.0 + 0.12 * (fNoise(mat2(0.8, 0.6, -0.6, 0.8) * vec2(u, v) * 62.0) - 0.5) * fNear;
         if (fNear > 0.0) fLean = (fLumps(vec2(u, v) * 62.0) * 0.085 + fLumps(vec2(u, v) * 2.3) * 0.02) * fNear; // render: a rough coat, not quite even
       }
     }
@@ -418,7 +420,8 @@ float fRough = -1.0;
         float pk = fract(seed * 17.9);
         vec3 pc = pk < 0.5 ? vec3(0.4, 0.39, 0.36) : pk < 0.82 ? vec3(0.27, 0.275, 0.28) : pk < 0.88 ? vec3(0.6, 0.58, 0.53) : vec3(0.21, 0.235, 0.265);
         if (luma > 0.3 && pc.r > 0.35) pc = vec3(0.29, 0.285, 0.27); // (a pale wall's shows against it)
-        pc *= (0.93 + 0.14 * fNoise(vec2(u, v) * 1.3)) * (0.96 + 0.08 * fNoise(vec2(u, v) * 14.0) * fine);
+        pc *= (0.93 + 0.14 * fNoise(vec2(u, v) * 1.3)) * (0.93 + 0.14 * fNoise(mat2(0.8, 0.6, -0.6, 0.8) * vec2(u, v) * 14.0) * fine);
+        if (fNear > 0.0) pc *= 1.0 + 0.24 * (fNoise(mat2(0.6, 0.8, -0.8, 0.6) * vec2(u, v) * 70.0) - 0.5) * fNear;
         pc *= mix(0.8, 1.0, smoothstep(-0.6, 0.1, v));
         if (fStyle == 5.0) pc = vec3(0.3, 0.29, 0.27) * (0.8 + 0.4 * fNoise(vec2(u * 1.5, v * 3.0)));
         col = mix(col, pc, fBox(v, -5.0, plinth, fw.y));
@@ -643,6 +646,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-17';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-18';
   return mat;
 }
