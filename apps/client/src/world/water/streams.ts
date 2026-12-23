@@ -11,7 +11,7 @@ import { strip, type XZ } from '../ground/strip.ts';
 export type Streams = { position: Float32Array; index: Uint32Array; phase: Float32Array; across: Float32Array };
 
 type Road = { pts: XZ[]; w: number };
-export type Brook = { water: Streams; cuts: XZ[][]; banks: { pos: number[]; nor: number[]; shore: number[]; idx: number[] };
+export type Brook = { water: Streams; cuts: XZ[][]; banks: { bed: XZ[]; start: number; end: number }[];
     details: Geo; culverts: number };
 const gravel = hex('#45362b');
 const rim = hex('#a29a85'), pipe = hex('#746e60'), dark = hex('#1d1b14');
@@ -91,7 +91,7 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             (2 * z + a[1] + b[1]) / 4 + .95 * Math.sin(x * .15)];
     };
     if (!lines.length) return;
-    const banks: Brook['banks'] = { pos: [], nor: [], shore: [], idx: [] }, cuts: XZ[][] = [], details = new Geo();
+    const banks: Brook['banks'] = [], cuts: XZ[][] = [], details = new Geo();
     const owns = (x: number, z: number) => x >= x0 && x < x0 + size && z >= z0 && z < z0 + size;
     let culverts = 0, tufts = 0;
     // Signed curvature, measured from the incoming to the outgoing tangent.
@@ -158,8 +158,19 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
                     }
                 }
             }
-            return { at, depth, half, width, bend };
+            return { at, depth, half, width };
         });
+        // The channel closes inside the collar, where the bed climbs back to
+        // the uncut verge. Without this last face the end is open below grade.
+        const endRow = (row: typeof rows[number], shift: number) => ({
+            ...row, depth: 0,
+            at(off: number): XZ {
+                const [x, z] = row.at(off);
+                return [x + shift * (b[0] - a[0]) / length, z + shift * (b[1] - a[1]) / length];
+            },
+        });
+        if (mouthA) rows.unshift(endRow(rows[0]!, -.25));
+        if (mouthB) rows.push(endRow(rows[rows.length - 1]!, .25));
         for (let i = 1; i < rows.length; i++) {
             const l = rows[i - 1]!, r = rows[i]!;
             const section = (p: typeof l, k: number) => {
@@ -171,40 +182,22 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             if (ring.every(([x]) => x < x0) || ring.every(([x]) => x > x0 + size) ||
                 ring.every(([, z]) => z < z0) || ring.every(([, z]) => z > z0 + size)) continue;
             cuts.push(ring);
-            // The bed, water and both slopes are cut at precisely the same ground triangles.
-            const lay = (high: number, low: number, surface = false) => {
-                const point = (p: typeof l, k: number) => {
-                    const [x, z] = surface ? p.at(k * (p.half + .32 * p.width(k))) : section(p, k), d = Math.abs(k);
-                    const drop = surface ? p.depth : d === 1 ? 1.39 * p.depth : 0;
-                    const shore = d === 1 ? .89 + .11 * Math.abs(p.bend) : 0;
-                    return [x, 0, z, drop, p.depth, k, shore];
-                };
-                const q = [point(l, high), point(r, high), point(r, low), point(l, low)];
-                // Tip the lighting normal across the bank as well as along the grade.
-                const dx = q[0]![0]! - q[3]![0]!, dz = q[0]![2]! - q[3]![2]!;
-                const tilt = (q[0]![3]! - q[3]![3]!) / Math.max(.001, dx * dx + dz * dz);
-                onTriangles(g, q, (piece, gx, gz) => {
-                    const start = surface ? pos.length / 3 : banks.pos.length / 3;
-                    for (const p of piece) {
-                        const [x, y, z, drop, depth, k, shore] = p as [number, number, number, number, number, number, number];
-                        if (surface) {
-                            // Projection stays affine even where the two cells clip a trapezoid in different orders.
-                            const t = ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (length * length);
-                            pos.push(x, y - drop, z);
-                            phase.push(12 + sign * 8 * Math.min(1, Math.max(0, t)));
-                            across.push(k);
-                        } else {
-                            banks.pos.push(x, y - drop, z);
-                            const slope = tilt * Math.min(1, 3 - Math.abs(k));
-                            banks.nor.push(dx * slope - gx, 1, dz * slope - gz);
-                            banks.shore.push((y - depth) * shore, shore);
-                        }
-                    }
-                    for (let j = 2; j < piece.length; j++) (surface ? idx : banks.idx).push(start, start + j - 1, start + j);
-                });
+            banks.push({ bed: [section(l, 1), section(r, 1), section(r, -1), section(l, -1)], start: l.depth, end: r.depth });
+            const point = (p: typeof l, k: number) => {
+                const [x, z] = p.at(k * (p.half + .32 * p.width(k)));
+                return [x, 0, z, p.depth, k];
             };
-            lay(3, 1); lay(1, -1); lay(-1, -3);
-            lay(1, -1, true);
+            onTriangles(g, [point(l, 1), point(r, 1), point(r, -1), point(l, -1)], (piece) => {
+                const start = pos.length / 3;
+                for (const [x, y, z, drop, k] of piece as [number, number, number, number, number][]) {
+                    // Projection stays affine even where cells clip in different orders.
+                    const t = ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (length * length);
+                    pos.push(x, y - drop, z);
+                    phase.push(12 + sign * 8 * Math.min(1, Math.max(0, t)));
+                    across.push(k);
+                }
+                for (let j = 2; j < piece.length; j++) idx.push(start, start + j - 1, start + j);
+            });
         }
     }
     if (!idx.length) return;
