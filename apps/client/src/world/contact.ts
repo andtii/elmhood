@@ -57,6 +57,14 @@ void main() {
 }`,
 });
 
+/** Whether `o` and all it hangs on is visible, in the same scene as `mesh`: not a figure in a game's own room, a lobby or the wardrobe. */
+function shownIn(o: Object3D, mesh: Object3D): boolean {
+    let top = o, town = mesh;
+    for (;;) { if (!top.visible) return false; if (!top.parent) break; top = top.parent; }
+    while (town.parent) town = town.parent;
+    return top === town;
+}
+
 export class Contacts {
     readonly mesh: InstancedMesh;
     private half: InstancedBufferAttribute;
@@ -76,7 +84,7 @@ export class Contacts {
         m.visible = false;
     }
     /** Something `wide` and `long` (m, half of each) standing at `m`, facing −z there; `dark` in the middle. `whose`: none is
-     *  drawn if that is hidden by the time the picture is (one's own figure, when a camera has come too near). */
+     *  drawn if that is hidden by the time the picture is (one's own figure, when a camera has come too near) or in another scene. */
     push(m: Matrix4, wide: number, long: number, dark: number, whose: Object3D | null = null) {
         const e = m.elements;
         if (OFF || this.n >= MOST || dark < 0.01 || !mayBeInView(e[12]!, e[13]!, e[14]!, wide + long)) return;
@@ -91,7 +99,7 @@ export class Contacts {
         for (let i = this.n - 1; i >= 0; i--) {
             const w = this.whose[i]!;
             this.whose[i] = null;
-            if (!w || w.visible) continue;
+            if (!w || shownIn(w, this.mesh)) continue;
             // the last one in its place
             const last = --this.n, at = this.mesh.instanceMatrix.array, h = this.half.array;
             for (let k = 0; k < 16; k++) at[i * 16 + k] = at[last * 16 + k]!;
