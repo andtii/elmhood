@@ -8,6 +8,8 @@ import type { Joined } from './net/join.ts';
 import { Trouble } from './mobile/Trouble.tsx';
 import { LITE } from './device.ts';
 import { view } from './hud/view.ts';
+import { Stopped } from './start/Stopped.tsx';
+import { before, TRIES } from './start/trace.ts';
 import { game, gameModule, walkInWith } from './start/load.ts';
 import { reached } from './start/times.ts';
 import './title/gate.css';
@@ -30,6 +32,7 @@ const Failed = component(() => () => (
 ));
 
 export const App = component(() => () => {
+    if (before.tries >= TRIES) return <div class="app"><Stopped /></div>;
     const Game = game.ready && hud.joined ? gameModule()!.Game : null;
     return (
         <div class={view.photo ? 'app photo' : 'app'}>

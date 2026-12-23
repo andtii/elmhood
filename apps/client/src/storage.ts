@@ -42,6 +42,11 @@ export function keepHere(key: string, value: string) {
     try { sessionStorage.setItem(key, value); } catch { /* refused: forgotten */ }
 }
 
+/** What keepHere kept, and it stays; '' when there is nothing. */
+export function seeHere(key: string): string {
+    try { return sessionStorage.getItem(key) ?? ''; } catch { return ''; }
+}
+
 /** What keepHere kept, once; '' when there is nothing. */
 export function takeHere(key: string): string {
     try {

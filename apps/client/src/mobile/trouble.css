@@ -8,7 +8,10 @@
   font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
 /* (large enough to read in a photo of a television) */
 .trouble .trouble-who { margin: 0 0 12px; font-size: 13px; line-height: 1.35; opacity: .8; word-break: break-word; }
+.trouble button.link { padding: 6px 4px; border: 0; background: none; color: #C9503A; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .trouble-btns { display: flex; gap: 8px; }
 .trouble-btns button { flex: 1; min-height: 46px; border: 0; border-radius: 14px; background: #F2C14E; color: #2E3A5C; font: 600 16px Fredoka, Nunito, sans-serif; }
 .trouble-btns button.go { background: #C9503A; color: #F6EFE4; }
 .trouble-btns button.x { flex: 0 0 46px; background: #2E3A5C1f; }
+/* the plain page after a start that died twice (start/Stopped.tsx) */
+.stopped { padding: 10px 12px; border-radius: 10px; background: #2E3A5C14; font: 14px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
