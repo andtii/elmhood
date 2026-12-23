@@ -1,5 +1,5 @@
 // A town tile's lakes as it loads (tileIndex.ts loadTile): only a tile whose water has a level
-// (town/lakes.gen.json) asks the light worker for the lake field (the far blocks are there), waits for it at
+// (town/lakes.gen.json or a complete pond bank) asks the light worker for the lake field (the far blocks are there), waits for it at
 // most WAIT_MS, and then has its ground lowered (townLakes.ts) before anything reads it; without the field in
 // time it is made as today. Its water's polygons and levels go to waterAt (light/state.ts).
 import { tileId, inRing } from '@elmhood/protocol';
@@ -8,7 +8,7 @@ import { cellCorner } from '../light/lightWork.ts';
 import { lakeHeights } from '../light/lightWorker.ts';
 import { light, townWater } from '../light/state.ts';
 import type { LakeTile, Sides } from './townLakes.ts';
-import { tileLevels } from './tileLevels.ts';
+import { tileLevels, withPonds } from './tileLevels.ts';
 
 /** The longest a tile waits for its lake field (ms). */
 export const WAIT_MS = 1500;
@@ -30,9 +30,10 @@ const AGAIN_MS = [2000, 5000, 10_000, 20_000];
 async function heightsOf(t: GenTile, tx: number, ty: number, levels: (number | null)[], hand: Set<string> | undefined, shared: Sides): Promise<{ heights: { heights: Float32Array; shore: Float32Array } | null } | null> {
     const started = performance.now(), late = () => performance.now() - started > LATE_MS;
     // the far blocks' index (its version) comes with the light ground's start
-    while (!light.farVersion) { if (late()) return null; await sleep(50); }
+    const mapped = tileLevels(t.id);
+    while (mapped && !light.farVersion) { if (late()) return null; await sleep(50); }
     const c = cellCorner(tx, ty), bx = Math.floor((c.x + 1) / 5000), by = Math.floor(-(c.z + 1) / 5000);
-    const url = new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${light.farVersion}`, globalThis.location?.href ?? 'http://localhost/').href;
+    const url = mapped ? new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${light.farVersion}`, globalThis.location?.href ?? 'http://localhost/').href : null;
     const began = performance.now();
     // only what the worker needs of the tile (its water areas in their order, which the levels follow)
     const tile: LakeTile = {
@@ -55,7 +56,7 @@ async function heightsOf(t: GenTile, tx: number, ty: number, levels: (number | n
 /** `t` with its lakes (a copy of its ground), or `t` as it is. `hand`: its hand-made buildings' ids. A tile whose
  *  lakes don't come within WAIT_MS is made as it is, and `lateLakes` is told when they do come. */
 export async function withLakes(t: GenTile, tx: number, ty: number, hand: Set<string> | undefined, shared?: Sides): Promise<GenTile> {
-    const id = tileId(tx, ty), levels = tileLevels(id);
+    const id = tileId(tx, ty), levels = withPonds(t);
     // (made anew: what it had before goes, and comes back only with lowered ground)
     waters.delete(id); shores.delete(id);
     if (!levels) return t;

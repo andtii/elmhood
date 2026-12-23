@@ -121,3 +121,11 @@ The tow length and the skier's existing cross-section set the ridge the
 skier meets. Foam and spray share the same buffers. `surfaceAt` adds the
 passing crests to the wind surface for swimmers. The hull samples only
 the wind so it cannot lift itself on its own wake.
+
+### Small ponds
+
+A small pond in town can have a complete outline but no entry in the lake
+table. Follow its bank and any islands across the ground triangles. Set
+the surface two centimetres below the lowest crossing and use the lake
+bed and material already drawn in town. Leave incomplete outlines and
+crossing paths alone.

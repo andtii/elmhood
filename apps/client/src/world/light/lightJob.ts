@@ -87,11 +87,13 @@ export async function lakeWindow(url: string, tx: number, ty: number): Promise<F
 
 /** A town tile's ground under its lakes and at their banks (water/townLakes.ts), worked out where the far blocks are:
  *  the parts of the tile it needs, its water areas' levels, its hand-made buildings' footprints. */
-export type LakeJob = { url: string; tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][]; shared?: Sides };
+export type LakeJob = { url: string | null; tx: number; ty: number; tile: LakeTile; levels: (number | null)[]; hand: [number, number][][]; shared?: Sides };
 /** Its ground's heights with its lakes and its vertices' shore band, or null: none of them changes it. */
 export async function workLakes({ url, tx, ty, tile, levels, hand, shared }: LakeJob): Promise<{ heights: Float32Array; shore: Float32Array } | null> {
-    const win = await lakeWindow(url, tx, ty), c = cellCorner(tx, ty);
-    const r = lakeGround(tile, levels, lakesOf(null, null, c.x, c.z, win).at, hand, shared);
+    // A tile with only small ponds needs no far block or changes beyond the bank.
+    const c = cellCorner(tx, ty);
+    const field = url ? lakesOf(null, null, c.x, c.z, await lakeWindow(url, tx, ty)).at : () => null;
+    const r = lakeGround(tile, levels, field, hand, shared);
     return r ? { heights: r.heights, shore: r.shore } : null;
 }
 
