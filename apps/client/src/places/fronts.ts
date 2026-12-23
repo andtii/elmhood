@@ -122,3 +122,7 @@ export function inHouse(p: TownPlace, x: number, z: number, buildings: readonly 
     const b = p.b && buildings.find((q) => q.id === p.b);
     return !!b && inRing(b.footprint, x, z);
 }
+
+/** What one sees behind a place's panes: goods on shelves (a library's books too), tables and lamps, or a plain room. */
+export const behindGlass = (kind: PlaceKind): 'goods' | 'tables' | 'plain' =>
+    ['grocery', 'shop', 'pharmacy', 'library'].includes(kind) ? 'goods' : ['cafe', 'restaurant', 'fastfood'].includes(kind) ? 'tables' : 'plain';

@@ -28,11 +28,12 @@ export function recordDoor(at: V3, n: V3, w: number, h: number, double: boolean,
 }
 
 /** A large pane at the ground of a hand-detailed building, no home's: a shop's window, as a rule. Its middle at its lower edge, the way it
- *  faces, and how wide it is: where the light of an open shop falls out (apps/client/src/places/shopLamps.ts). */
-export type HandPane = { x: number; y: number; z: number; nx: number; nz: number; w: number };
+ *  faces, and how wide and high it is: where the light of an open shop falls out (apps/client/src/places/shopLamps.ts), and what one sees
+ *  the shop through (paneRooms.ts there). */
+export type HandPane = { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number };
 export const handPanes = new Map<string, HandPane>();
 /** So wide and high a pane is one, with its lower edge no higher than this over the building's base (m). */
-export const PANE = { w: 0.7, h: 1, y: 1.6 };
-export function recordPane(at: V3, n: V3, w: number) {
-  handPanes.set(`${at[0].toFixed(2)},${at[1].toFixed(2)},${at[2].toFixed(2)}`, { x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], w });
+export const PANE = { w: 0.5, h: 1, y: 1.6 };
+export function recordPane(at: V3, n: V3, w: number, h: number) {
+  handPanes.set(`${at[0].toFixed(2)},${at[1].toFixed(2)},${at[2].toFixed(2)}`, { x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], w, h });
 }
