@@ -77,7 +77,7 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPic
         for (const h of a.holes ?? []) path(h);
         g.fillStyle = colour;
         g.fill('evenodd');
-        if (!open[a.kind as OpenKind]) return;
+        if (a.mown || !open[a.kind as OpenKind]) return;
         g.save();
         g.clip('evenodd');
         fields(a.kind);

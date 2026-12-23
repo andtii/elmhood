@@ -5,6 +5,8 @@
 // rail.ts), its land at 10 m a pixel for the ground's colour, and trees where it is forest. Pure, no
 // DOM and no three: it runs in the light worker (light.worker.ts) and in the tests.
 import { grassAt, homeOf, type Homes, type OpenKind } from '../../../../../packages/town-kit/src/open-ground.ts';
+import { fairwaysNear, mownBeyond } from '../mown.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { MidBlock } from '../mid/format.ts';
 import { cleared, padded, padLevel, type Site } from './sites.ts';
 import { onHouse, type FarHouse, type Keep } from './houses.ts';
@@ -220,7 +222,7 @@ export function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): 
 /** What the classes of open ground are called where its fields are painted (town-kit's open-ground.ts). */
 const OPEN_CLASS: Partial<Record<number, OpenKind>> = { [CLASS.open]: 'base', [CLASS.grass]: 'grass', [CLASS.farmland]: 'farmland' };
 
-function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes): number[] {
+function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes, mown: readonly [number, number][][]): number[] {
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
     const k = classAt(b, classes, x, z);
     if (k === CLASS.water) {
@@ -229,7 +231,7 @@ function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z
         if (n < LAKE_PX) return STREAM_RGB;
     }
     const open = OPEN_CLASS[k];
-    return open ? grassAt(open, x, z, homes) : RGB[k] ?? RGB[0]!;
+    return open && !mown.some((r) => inRing(r, x, z)) ? grassAt(open, x, z, homes) : RGB[k] ?? RGB[0]!;
 }
 
 /** Forest trees: a point every 7 m, jittered, where the land is forest, clear of water, roads and the rail (9 m). */
@@ -352,13 +354,14 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     stitchEdges(heights, edges);
     // the colour at every vertex (a texel each, so neighbouring cells meet in the same colours), soft:
     // the land round it within SOFT metres, weighted to the middle, so a border between two classes is a blend
-    const colour = new Uint8Array(COLOUR_N * COLOUR_N * 4), homes = houses.flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } }));
+    const colour = new Uint8Array(COLOUR_N * COLOUR_N * 4), homes = houses.flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), box = { minX: c.x - SOFT, maxX: c.x + LIGHT + SOFT, minZ: c.z - SOFT, maxZ: c.z + LIGHT + SOFT }, mown = mownBeyond(box);
+    homes.push(...fairwaysNear(box));
     for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
         const x = c.x + i * COLOUR_STEP, z = c.z + j * COLOUR_STEP;
         let r = 0, g = 0, bl = 0, w = 0;
         const line = nearestRail(rails, x, z, BED_LAND + SOFT * Math.SQRT2) ? rails : NO_RAILS;
         for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) {
-            const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2, homes);
+            const wk = (3 - Math.abs(u)) * (3 - Math.abs(v)), rgb = landRgb(b, classes, line, x + u * SOFT / 2, z + v * SOFT / 2, homes, mown);
             r += rgb[0]! * wk; g += rgb[1]! * wk; bl += rgb[2]! * wk; w += wk;
         }
         const o = (j * COLOUR_N + i) * 4;

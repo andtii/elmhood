@@ -15,6 +15,7 @@ import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { buildingsAsLoaded } from '../../apps/client/src/world/asLoaded.ts';
+import { fairwaysNear, isMown } from '../../apps/client/src/world/mown.ts';
 import { knownOf } from './loadedTiles.ts';
 import { GROUND, coloursOf, homesIn, meanOpen, openColour, openShare, type GenTile, type OpenKind } from '../../packages/town-kit/src/index.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, roofTint, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
@@ -70,12 +71,12 @@ const OPEN: Partial<Record<number, { kind: OpenKind; lawn: number }>> = { 0: { k
 const SHADES: [number, number, number][] = [[0x72, 0x92, 0x4a], ...['#9d9a55', '#949552', '#8a904f', '#80904c', '#768f49', '#6b8a46'].map((c) => afar([1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))))];
 const TOWN_PALETTE = [...MID_PALETTE, ...SHADES];
 /** Paints the fields of a town's block, by the same rule as the tiles (town-kit's open-ground.ts). */
-function fields(r: Raster, homes: readonly number[]) {
+function fields(r: Raster, homes: readonly number[], mown: Raster) {
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
         const o = OPEN[r.px[y * r.w + x]!];
         if (!o) continue;
         const wx = r.b.minX + (x + 0.5) * r.mpp, wz = r.b.minZ + (y + 0.5) * r.mpp;
-        if (openShare(wx, wz, homes) < 0.5) { r.px[y * r.w + x] = o.lawn; continue; }
+        if (openShare(wx, wz, homes) < 0.5 || o.kind === 'grass' && mown.px[y * r.w + x]) { r.px[y * r.w + x] = o.lawn; continue; }
         const c = afar(openColour(o.kind, wx, wz));
         let best = 1, bd = Infinity;
         for (let k = 1; k < SHADES.length; k++) { const s = SHADES[k]!, d = (s[0] - c[0]) ** 2 + (s[1] - c[1]) ** 2 + (s[2] - c[2]) ** 2; if (d < bd) { bd = d; best = k; } }
@@ -137,7 +138,9 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
     // the ground's colours, and the forest's share of each cell
     const r = new Raster({ minX: c.x, minZ: c.z, maxX: c.x + MID, maxZ: c.z + MID }, MID_MPP);
     draw(r, tiles);
-    fields(r, homesIn(tiles.flatMap((t) => t.buildings).filter((b) => (b as { obb?: object }).obb) as unknown as Parameters<typeof homesIn>[0]));
+    const lawns = new Raster(r.b, MID_MPP);
+    for (const t of tiles) for (const a of t.areas as ((typeof t.areas)[0] & { id?: string })[]) if (a.kind === 'grass' && a.id && isMown(a.id)) lawns.fill([a.ring, ...(a.holes ?? [])], 1);
+    fields(r, [...homesIn(tiles.flatMap((t) => t.buildings).filter((b) => (b as { obb?: object }).obb) as unknown as Parameters<typeof homesIn>[0]), ...fairwaysNear(r.b)], lawns);
     const forest = new Uint8Array((n - 1) * (n - 1)), per = step / MID_MPP;
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
         let f = 0;

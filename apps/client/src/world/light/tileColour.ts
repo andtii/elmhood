@@ -17,7 +17,7 @@ export function groundColourAt(t: Painted, x: number, z: number): [number, numbe
     for (const a of t.areas) {
         let n = inRing(a.ring, x, z) ? 1 : 0;
         for (const h of a.holes ?? []) if (inRing(h, x, z)) n++;
-        if (n % 2 === 1) { c = GROUND[a.kind] ?? GROUND.base!; kind = a.kind; }
+        if (n % 2 === 1) { c = GROUND[a.kind] ?? GROUND.base!; kind = a.mown ? '' : a.kind; }
     }
     for (const r of t.rails) if (lineDist(r.pts, x, z) < 2.25) { c = '#77706a'; kind = ''; }
     for (const r of t.roads) {

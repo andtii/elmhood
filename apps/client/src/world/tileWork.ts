@@ -143,7 +143,7 @@ export type OpenPictures = Partial<Record<OpenKind, Uint8ClampedArray<ArrayBuffe
 /** Its fields, of the kinds it has. */
 function openOf(t: GenTile): OpenPictures {
     const out: OpenPictures = {}, homes = t.homes ?? homesIn(t.buildings);
-    for (const k of OPEN_KINDS) { const p = k === 'base' || t.areas.some((a) => a.kind === k) ? openPicture(k, t.bounds.minX, t.bounds.minZ, 250, homes) : null; if (p) out[k] = p; }
+    for (const k of OPEN_KINDS) { const p = k === 'base' || t.areas.some((a) => a.kind === k && !a.mown) ? openPicture(k, t.bounds.minX, t.bounds.minZ, 250, homes) : null; if (p) out[k] = p; }
     return out;
 }
 

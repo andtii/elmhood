@@ -3,6 +3,7 @@
 // on, and the next one lays the rest of it. A garden that was seen (looks.ts) and reaches over an edge is laid out whole there, by the
 // houses and streets on both sides of it, and each tile has the part that lies in it. Pure.
 import { homesIn, type GenTile, type XZ } from '@elmhood/town-kit';
+import { fairwaysNear } from '../mown.ts';
 import { unpackPast, type Runs } from '../pastEdge.ts';
 import type { Garden, Strip } from './plan.ts';
 import type { Beyond } from './ways.ts';
@@ -22,8 +23,8 @@ export function withPast(t: GenTile, e: Edges | undefined): GenTile {
     return past ? { ...t, terrain: [{ ...t.terrain[0], past } as GenTile['terrain'][0], ...t.terrain.slice(1)] as GenTile['terrain'] } : t;
 }
 
-/** The tile with the houses its lawns go by, its own and those past its edges. */
-export const withHomes = (t: GenTile, e: Edges | undefined): GenTile => ({ ...t, homes: [...homesIn(t.buildings), ...(e?.homes ?? []).map((v, i) => v + (i % 3 === 0 ? t.bounds.minX : i % 3 === 1 ? t.bounds.minZ : 0))] });
+/** The tile with what its lawns go by: its own houses and those past its edges, and fairways. */
+export const withHomes = (t: GenTile, e: Edges | undefined): GenTile => ({ ...t, homes: [...homesIn(t.buildings), ...(e?.homes ?? []).map((v, i) => v + (i % 3 === 0 ? t.bounds.minX : i % 3 === 1 ? t.bounds.minZ : 0)), ...fairwaysNear(t.bounds)] });
 
 export const outAt = ([x, z]: XZ): XZ => [Math.round(x * 10), Math.round(z * 10)];
 

@@ -1,10 +1,17 @@
 // Field, meadow and lawn (town-kit's open-ground.ts): lawn by the houses, fields beyond, the same in every tile and from afar.
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { GROUND, OPEN_KINDS, OPEN_STEP, grassAt, meanOpen, openColour, openPicture, openShare, openSide } from '@elmhood/town-kit';
 import { edgeWays } from '../../../../tools/scripts/edgeWays.ts';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { withHomes } from './gardens/overEdges.ts';
+import { CLASS, COLOUR_N, COLOUR_STEP, cellCorner, classAt, lightCell, pngIndices } from './light/lightWork.ts';
+import { groundColourAt } from './light/tileColour.ts';
+import { decodeMid } from './mid/format.ts';
+import { mownBeyond } from './mown.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
 const pixel = (p: Uint8ClampedArray, side: number, i: number, j: number) => [...p.subarray((j * side + i) * 4, (j * side + i) * 4 + 4)];
@@ -40,5 +47,33 @@ describe('open ground', () => {
         }
         expect(seen).toBeGreaterThan(side / 2);
         expect(OPEN_STEP * (side - 2)).toBe(250);
+    });
+    it('stays a lawn in a park and on a fairway, however far the houses are', () => {
+        const LAWN = [0x6a, 0xa2, 0x4c], of = (id: string) => withHomes(loadedTile(ROOT, id)!.t, undefined);
+        // the largest park in Älmhult
+        const t = of('+0_-3'), park = t.areas.filter((a) => a.mown);
+        let far = 0;
+        for (let x = t.bounds.minX + 5; x < t.bounds.maxX; x += 10) for (let z = t.bounds.minZ + 5; z < t.bounds.maxZ; z += 10) {
+            if (!park.some((a) => inRing(a.ring, x, z)) || openShare(x, z, t.homes!) < 1) continue;
+            const c = groundColourAt({ ...t, roads: [], rails: [] }, x, z), last = t.areas.filter((a) => inRing(a.ring, x, z)).pop()!;
+            if (last.mown) { far++; expect(c).toEqual(LAWN); }
+        }
+        expect(far).toBeGreaterThan(5);
+        // the discs' ground: along the first hole of the 18
+        const d = of('+2_-3');
+        for (const [x, z] of [[551, 662.5], [595.5, 664], [628.9, 659], [659.3, 649.9]] as const) expect(openShare(x, z, d.homes!)).toBe(0);
+    });
+    it('is a lawn on the golf course in the light ground too, and a field beyond it', async () => {
+        const [tx, ty] = [10, 6], c = cellCorner(tx, ty), box = { minX: c.x, maxX: c.x + 250, minZ: c.z, maxZ: c.z + 250 }, golf = mownBeyond(box);
+        const b = decodeMid(new Uint8Array(readFileSync(`${ROOT}/town/far/f${Math.floor(c.x / 5000)}_${Math.floor(-(c.z + 1) / 5000)}.bin`))), { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        const { colour } = lightCell(b, px, tx, ty, new Float32Array(0));
+        let lawn = 0;
+        for (let j = 0; j < COLOUR_N; j++) for (let i = 0; i < COLOUR_N; i++) {
+            const x = c.x + i * COLOUR_STEP, z = c.z + j * COLOUR_STEP, round = [-10, -5, 0, 5, 10].flatMap((u) => [-10, -5, 0, 5, 10].map((v) => [x + u, z + v] as const));
+            if (!round.every(([p, q]) => classAt(b, px, p, q) === CLASS.grass && golf.some((r) => inRing(r, p, q)))) continue;
+            lawn++;
+            expect([...colour.subarray((j * COLOUR_N + i) * 4, (j * COLOUR_N + i) * 4 + 3)]).toEqual([0x6a, 0xa2, 0x4c]);
+        }
+        expect(lawn).toBeGreaterThan(50);
     });
 });
