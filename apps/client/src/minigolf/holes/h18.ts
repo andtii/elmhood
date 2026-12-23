@@ -42,7 +42,7 @@ const hole: Hole = {
             { k: 'funnel', c: [0, 6.16, 0.58], h: 0.069 },
             { k: 'sand', box: [-2.1, 6.94, 2.1, 7.6] },
         ] },
-        { id: 'roof', ring: arc(-1.12, 6.72, 0.244, 0, Math.PI * 2 * 15 / 16, 15), h: 0.66 },
+        { id: 'roof', open: [0, 15], ring: arc(-1.12, 6.72, 0.244, 0, Math.PI * 2 * 15 / 16, 15), h: 0.66 },
     ],
     pads: [{ id: 'pond', c: [-1.42, 5.56, 0.175], deck: 'town', throw: { to: [-1.42, 5.84, 0], top: 0.31 } }],
     rides: [
