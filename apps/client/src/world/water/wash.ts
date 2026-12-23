@@ -7,6 +7,12 @@ export function wakeAt(d: number, ridge = RIDGE, width = RIDGE_W, height = RIDGE
     return height * (Math.exp(-(((d - ridge) / width) ** 2)) + Math.exp(-(((d + ridge) / width) ** 2)));
 }
 
+/** Bubbles disperse before the underlying wave reaches the bank. */
+export function foamLeft(age: number) {
+    const f = Math.max(0, 1 - age / 3.8);
+    return f * f;
+}
+
 export type Section = { x: number; z: number; s: number; c: number; ridge: number; width: number; height: number; foam: number };
 export const section = (): Section => ({ x: 0, z: 0, s: 0, c: 1, ridge: 0, width: 0, height: 0, foam: 0 });
 export type Source = { x: number; z: number; yaw: number; v: number };
@@ -27,7 +33,7 @@ export function spread(out: Section, boat: Source, beam: number, stern: number, 
         : beam + age * 2.8;
     out.width = RIDGE_W + behind * 0.16;
     out.height = RIDGE_H * energy * remaining * remaining / Math.max(0.01, (1 - (age - behind) / LIFETIME) ** 2);
-    out.foam = energy * remaining * remaining;
+    out.foam = energy * foamLeft(age);
 }
 
 /** Find the transverse section through this point in the curved trail.

@@ -7,7 +7,7 @@ import { WATER_ORDER } from '../world/water/material.ts';
 import { LIFETIME, registerTrail, section, spread, sprayHeight, wakeAt, type Section, type Source } from '../world/water/wash.ts';
 import { half, type HullSize } from './hull.ts';
 
-const ROWS = 72, BOW = 13, WIDTH = 9, DROPS = 56;
+const ROWS = 72, BOW = 21, WIDTH = 9, DROPS = 56;
 const STATIONS = ROWS + BOW, STRIP = STATIONS * WIDTH, VERTICES = STRIP * 3 + DROPS * 3;
 
 /** What it is drawn with: lit by the scene, so it doesn't glow at night. */
@@ -72,7 +72,7 @@ export class Wake {
             const age = LIFETIME * (i / (ROWS - 1)) ** 1.5;
             const row = this.rows[i]!;
             spread(row, i ? past(age) : boat, h.w, h.l, age, this.tow);
-            energy = Math.max(energy, row.foam);
+            energy = Math.max(energy, row.height);
         }
         if (energy < 0.006) { this.hide(); return; }
         this.mesh.visible = this.active = true;
@@ -80,6 +80,9 @@ export class Wake {
         for (let i = 0; i < BOW; i++) {
             const u = i / BOW, z = (2 * u - 1) * h.l, row = this.bow;
             spread(row, boat, half(h, z), z, 0);
+            // The bow pushes a sheet outwards, then it folds back into the
+            // shoulder of the stern wave. Meet the first aft row exactly.
+            row.ridge += 0.48 * Math.sin(Math.PI * u) * (1.4 - u);
             row.width *= 0.55 + 0.45 * u;
             row.foam *= Math.min(1, u * 8);
             row.height *= Math.min(1, u * 8);
@@ -101,6 +104,13 @@ export class Wake {
             const span = centre ? this.hull.w + (i - BOW) * 0.044 : 2 * width;
             const px = x + mid * c, pz = z - mid * s;
             const base = this.level + 0.015;
+            // Each lip rolls over in short, staggered arcs. Keep the centre
+            // of the load-bearing ridge in place for the skis and swimmers.
+            const along = x * s + z * c;
+            const roll = Math.sin(along * 1.63 + side * 2.4 - t * 3.141593);
+            const breaker = Math.max(0, 0.48 + 0.48 * roll + 0.24 * Math.sin(along * 3.9 - t * 5.105088));
+            const curl = centre ? 0 : side * width * (0.32 + 0.56 * roll);
+            const froth = centre ? foam : foam * (0.18 + 0.82 * breaker);
             for (let j = 0; j < WIDTH; j++) {
                 const index = k * STRIP + i * WIDTH + j;
                 const u = 2 * j / (WIDTH - 1) - 1, d = u * span;
@@ -108,10 +118,11 @@ export class Wake {
                 const boil = Math.sin(wx * 4.7 + wz * 3.2 - t * 5.105088) * Math.sin(wz * 6.2 - wx * 2.4 + t * 3.926991);
                 const lift = centre ? 0.065 * foam * (1 + boil) : wakeAt(mid + d, ridge, width, height);
                 const slope = centre ? 0.18 * boil : 2 * d * lift / (width * width);
-                const lip = centre ? 1 - u * u : Math.max(0, 1 - Math.abs(u) * 2.5);
-                const white = lip * (0.62 + 0.38 * boil);
-                const alpha = foam * (1 - u * u) * (0.15 + 0.85 * white);
-                this.pos.setXYZ(index, wx, base + lift, wz);
+                const lip = centre ? 1 - u * u : Math.max(0, 1 - Math.abs(u - side * (0.11 + 0.1 * boil)) * 2.9);
+                const white = Math.min(1, lip * Math.max(0, 0.82 + 0.96 * boil));
+                const alpha = Math.min(1, (1 - u * u) * (height * 0.27 + froth * white * 1.38));
+                const fold = curl * lip * foam;
+                this.pos.setXYZ(index, wx + c * fold, base + lift + 0.09 * white * froth, wz - s * fold);
                 this.normal.setXYZ(index, c * slope, 1, -s * slope);
                 this.colour.setXYZW(index, 0.06 + 0.9 * white, 0.2 + 0.8 * white, 0.22 + 0.78 * white, alpha);
             }

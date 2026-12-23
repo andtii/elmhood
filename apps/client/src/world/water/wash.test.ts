@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ROPE, TIED } from '../../waterski/track.ts';
-import { LIFETIME, passingWash, registerTrail, RIDGE, RIDGE_H, RIDGE_W, section, spread, sprayHeight, wakeAt, washAt } from './wash.ts';
+import { foamLeft, LIFETIME, passingWash, registerTrail, RIDGE, RIDGE_H, RIDGE_W, section, spread, sprayHeight, wakeAt, washAt } from './wash.ts';
 
 it('puts the same two ridges under the skier at cruise and at full speed', () => {
     const row = section();
@@ -64,4 +64,13 @@ it('only passes through water at this lake level and stops with the trail', () =
         trail.active = true;
     } finally { release(); }
     expect(passingWash(3, 11, 2, trail.level)).toBe(0);
+});
+
+it('disperses the foam well before the wave dies out', () => {
+    const row = section();
+    expect(foamLeft(0)).toBe(1);
+    expect(foamLeft(2)).toBeLessThan(0.25);
+    spread(row, { x: 0, z: 0, yaw: 0, v: 12 }, 1.8, 6, 4);
+    expect(row.foam).toBe(0);
+    expect(row.height).toBeGreaterThan(0.04);
 });
