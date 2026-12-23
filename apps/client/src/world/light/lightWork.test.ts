@@ -72,6 +72,14 @@ describe('light ground', () => {
         for (let z = -8756; z < -8356; z += 10) for (let x = 4234; x < 4534; x += 10) if (classAt(sb, px, x, z) === CLASS.water) streamPx++;
         expect(streamPx).toBeGreaterThan(10);
         const a = lightCell(sb, px, tx, ty, railsNear(line.edges, tx, ty)), e = lightCell(sb, px, tx + 1, ty, railsNear(line.edges, tx + 1, ty));
+        const phone = lightCell(sb, px, tx, ty, railsNear(line.edges, tx, ty), {}, {}, undefined, [], [], [], [], [], [], null);
+        expect(a.cut).toBeDefined();
+        expect(phone.cut).toBeUndefined();
+        expect(phone.streams).toBeUndefined();
+        expect(phone.under.some((g) => g.kind === 'sedge' || g.kind === 'pebble')).toBe(false);
+        expect(phone.heights).toEqual(a.heights);
+        expect(phone.water).toEqual(a.water);
+        expect(phone.colour).not.toEqual(a.colour);
         for (const cell of [a, e]) for (let o = 0; o < cell.colour.length; o += 4) {
             const r = cell.colour[o]!, g = cell.colour[o + 1]!, bl = cell.colour[o + 2]!;
             expect(bl > g && bl > r, `blue at texel ${o / 4}`).toBe(false);
