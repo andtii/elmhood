@@ -56,15 +56,15 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
     const pos: number[] = [], idx: number[] = [], phase: number[] = [], across: number[] = [];
     // Overlap past the bend: both cells clip the same segment at their common edge.
     const paths = new Map<number, XZ[]>();
-    const key = ([x, z]: XZ) => (z - z0) * (size + 9 * px) + x - x0;
+    const key = ([x, z]: XZ) => (z - z0) * (size + 14 * px) + x - x0;
     const link = (a: XZ, b: XZ) => {
         const k = key(a);
         if (!paths.has(k)) paths.set(k, []);
         paths.get(k)!.push(b);
     };
     const lines: [XZ, XZ][] = [];
-    for (let z = z0 - 2.5 * px; z <= z0 + size + 2.5 * px; z += px) {
-        for (let x = x0 - 2.5 * px; x <= x0 + size + 2.5 * px; x += px) {
+    for (let z = z0 - 5.5 * px; z <= z0 + size + 5.5 * px; z += px) {
+        for (let x = x0 - 5.5 * px; x <= x0 + size + 5.5 * px; x += px) {
             if (!wet(x, z)) continue;
             for (const [u, v] of [[px, 0], [0, px], [px, px], [-px, px]] as const) {
                 if (!wet(x + u, z + v)) continue;
@@ -179,8 +179,8 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
                 return p.at(Math.sign(k) * off);
             };
             const ring = [section(l, 3), section(r, 3), section(r, -3), section(l, -3)];
-            if (ring.every(([x]) => x < x0) || ring.every(([x]) => x > x0 + size) ||
-                ring.every(([, z]) => z < z0) || ring.every(([, z]) => z > z0 + size)) continue;
+            if (ring.every(([x]) => x < x0 - g.step) || ring.every(([x]) => x > x0 + size + g.step) ||
+                ring.every(([, z]) => z < z0 - g.step) || ring.every(([, z]) => z > z0 + size + g.step)) continue;
             cuts.push(ring);
             banks.push({ bed: [section(l, 1), section(r, 1), section(r, -1), section(l, -1)], start: l.depth, end: r.depth });
             const point = (p: typeof l, k: number) => {
