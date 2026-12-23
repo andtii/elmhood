@@ -154,7 +154,8 @@ const TERRAIN_FRAG = /* glsl */`
 // the lake's level, which the vertices carry with how near a lake they are (water/lake.ts setShore)
 const SHORE_FRAG = /* glsl */`
 if (vShore.y > 0.02) {
-    float above = vWy - vShore.x / vShore.y;
+    float lakeLevel = vShore.x / vShore.y;
+    float above = vWy - lakeLevel;
     float band = (1.0 - smoothstep(0.2, 0.45, above)) * smoothstep(0.2, 0.7, vShore.y);
     // pebbles: in each 0.3 m cell one round stone or none, of its own size and grey
     vec2 q = vWxz / 0.3, cell = floor(q), f = fract(q);
@@ -170,7 +171,7 @@ if (vShore.y > 0.02) {
     // bank is about 15 cm above the lake where the bed gives way to it.
     float lap = lapAt(vWxz);
     float wet = 1. - smoothstep(.02, .22, above + lap * .055 * uLakeWeather.y + .05 * (d.r - .5));
-    if (above < -0.15) {
+    if (cameraPosition.y < lakeLevel && above < -0.15) {
         // Silt collects in patches between low ridges of sand.
         float silt = texture2D(uDetail, vWxz * 0.048).r;
         float ripple = sin(vWxz.x * 17.0 + vWxz.y * 6.0 + 8.0 * silt + d.r);
