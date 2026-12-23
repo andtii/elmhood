@@ -3,7 +3,7 @@
 // goes where the street lamps' does (the client's sky/lamps.ts), so none of them is a light source.
 import { Color } from 'three';
 import { FacadeStyle } from './facade.ts';
-import { stairDoors } from './block-details.ts';
+import { gateLamps, stairDoors } from './block-details.ts';
 import { frontDoor, type HouseSite } from './house-details.ts';
 import { chance, isHouse } from './house-look.ts';
 import { LocalFrame, frameBox } from './hand.ts';
@@ -31,6 +31,8 @@ export function doorLamps(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions,
     frameBox(m, d, -0.16, 0.16, OUT - 0.16, OUT + 0.16, roof - 0.04, roof + 0.08, GLASS);
     return [d.P(0, OUT, roof - 0.08)];
   });
+  // (a works' are drawn with its gates, works-details.ts)
+  if (plainStyle(f.style) === FacadeStyle.Industrial) return gateLamps(b, f, site);
   const h = chance(b.id, 'door lamp') < HAVE ? byDoor(b, f) : null;
   if (!h) return [];
   const { d, sill } = h, a = lampSide(b, h);

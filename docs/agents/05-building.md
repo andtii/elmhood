@@ -41,7 +41,7 @@ export default component<BuildingDetailProps>((ctx) => {
 
 **A wooden porch and its steps** are laid of boards, each its own shade with a gap to the next (`boardTop`, `packages/town-kit/src/boards.ts`): real strips, for any wooden floor one draws in a `MeshBuilder`.
 
-**At a home's front door** (`packages/town-kit/src/door-step.ts`, tested in `world/doorStep.test.ts`) lies a mat or a grate, if it has a landing, and its number hangs on the wall where the tile's data has its `address`: none is made up. A stairwell door of flats has a grate and an entry phone, and a number only where the block has one door and one number. What hangs beside a door asks `byDoor` or `byStairs` (`door-lamps.ts`) whether the wall is free there.
+**At a home's front door** (`packages/town-kit/src/door-step.ts`, tested in `world/doorStep.test.ts`) lies a mat or a grate, if it has a landing, and its number hangs on the wall where the tile's data has its `address`: none is made up. A stairwell door of flats has a grate and an entry phone, and a number only where the block has one door and one number. What hangs beside a door asks `byDoor` or `byStairs` (`door-lamps.ts`) whether the wall is free there. **At a works' gates** (`works-details.ts`) hang a lamp and, where there are several, a number (`number-plate.ts`), and two posts stand before one on the ground; which lamps are on is `worksLamps`.
 
 **Their floor** lies over the ground as it is drawn: the pipeline lays it by the measured ground, and where the drawn one (straight lines between points 5 m apart) runs more than 0.3 m over that, `floorsUp` (`floors.ts`, tested) raises it as the tile loads, the measured eaves staying where they are. Not a hand-made house's, nor one whose floor was seen.
 

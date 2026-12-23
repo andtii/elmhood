@@ -2,7 +2,7 @@
 // doors on industry, an entrance canopy on schools, offices and shops, and on every flat roof an
 // edge with vents and plant on it. All from the building's id. `solid` gets what you can bump into.
 import { Color } from 'three';
-import { MeshBuilder } from './mesh-builder.ts';
+import { MeshBuilder, type V3 } from './mesh-builder.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { HouseSite } from './house-details.ts';
@@ -15,7 +15,7 @@ import { steps } from './parts/steps.ts';
 import { downpipe } from './parts/downpipe.ts';
 import type { RoofPart } from './wings.ts';
 import { addBlockOpenings, mainDoor, namedWalls, onWall, placeOpenings, type DoorFace } from './seen-walls.ts';
-import { officesOf, worksDetails, worksDoors, worksGates, type Gate } from './works-details.ts';
+import { officesOf, worksDetails, worksDoors, worksGates, worksLamps, type Gate } from './works-details.ts';
 import { plate, raisedOf } from './hall-roof.ts';
 import { backDoors } from './back-doors.ts';
 import { barnGate, barnGates } from './barn-details.ts';
@@ -133,6 +133,12 @@ export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): WayOut[
   const offices = own && officesOf(b, own.e, own.a), before = offices ? Array.from({ length: Math.ceil((offices[1] - offices[0]) / 3) }, (_, i) => ({ e: own.e, a: Math.min(offices[1], offices[0] + 1.5 + 3 * i) })) : [];
   const out = (deep: number, wide: number) => ({ e, a, dock }: Pick<Gate, 'e' | 'a'> & { dock?: boolean }): WayOut => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2], deep, wide, ...(dock && { dock }) }; };
   return [...[...(own ? [own] : []), ...worksGates(b, walls, door, around)].map(out(LORRY, 3)), ...before.map(out(6, 2)), ...worksDoors(b, walls, door, own?.a ?? 0, around).map(out(2.6, 1.2))];
+}
+
+/** Where the lamps over a works' gates and steel doors shine from, those that are on (world). */
+export function gateLamps(b: GenBuilding, f: WallFacade, site: HouseSite): V3[] {
+  const walls = wallsOf(new MeshBuilder(), b), door = walls.find((e) => e.i === f.doorEdge), mid = door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(plainStyle(f.style))) : 0;
+  return worksLamps(b, walls, door, mid, aroundOf(b, site)).map(({ e, a, y, out }) => e.w.at(a, y, out) as V3);
 }
 
 /** Where the stairwell doors of a block of flats stand along wall `door`, the shader's own (`main`) among them. */
@@ -307,7 +313,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
         if (free(e, a, 0.3) && !stacks.some((q) => q.e === e && Math.abs(q.a - a) < q.hw + 0.15) && !(e === door && at.some((q) => Math.abs(q - a) < 1.5))) downpipe(e.w, a, Math.min(0, rise(e, a)) - 0.1, top - 0.05, pipe);
     }
   } else if (style === FacadeStyle.Industrial) {
-    worksDetails(m, b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise }, up);
+    worksDetails(m, b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise }, up, solid);
   } else if (b.kind === 'barn' && !b.openings && !b.garageDoor) {
     for (const g of barnGates(b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise })) {
       const low = rise(g.e, g.a);
