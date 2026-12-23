@@ -12,6 +12,8 @@ test('opening lies face the lane with room to add weight', () => {
     const h = HOLES[0]!, leans = { ...h, teeV: 3.7 }, [x, y] = h.tee;
     assert.ok(Math.abs(speedOf(setup(leans, x, y).power) - 3.7) < 0.1);
     assert.deepEqual(setup(leans, x, y + 0.5), setup(h, x, y + 0.5));
+    const [ax, ay] = h.line[1]!;
+    assert.equal(setup({ ...leans, winds: true }, x, y).aim, Math.atan2(ax - x, ay - y));
     // past the cup: straight back at it
     const first = HOLES[0]!;
     assert.equal(setup(first, first.cup[0], first.cup[1] + 0.3).aim, Math.PI);

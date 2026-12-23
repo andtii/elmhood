@@ -172,7 +172,8 @@ export type Hole = {
     cup: P2;
     /** a lane that winds: a lie is pointed along the line of play, as far as one sees, not at the flag, with strength for the whole way and its climb */
     winds?: boolean;
-    /** the strength (m/s) a putt from the tee is set to at first, where the whole lane leans against one and the usual one only rolls back */
+    /** the strength (m/s) a putt from the tee is set to at first, where the whole lane leans against one and the usual one only rolls back;
+     *  it is then pointed at `line`'s second point, on a lane that `winds` too */
     teeV?: number;
     /** the line of play from the tee to the cup (the sign's length, and what the solver follows) */
     line: P2[];
