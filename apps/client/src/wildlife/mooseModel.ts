@@ -6,7 +6,7 @@
 // Standing on y = 0, facing -z, about 1.8 m at the shoulder.
 import { BufferGeometry, Color, MeshStandardMaterial } from 'three';
 import { painted } from '../world/painted.ts';
-import { body, ell, taper } from './shapes.ts';
+import { body, ell, melted, taper } from './shapes.ts';
 import type { Rig } from './Animals.tsx';
 
 const LEG = 1.08;
@@ -26,11 +26,13 @@ export const CALF_TINT = new Color(1.55, 1.2, 0.95);
 
 export function mooseBody(): BufferGeometry {
     return body([
-        ell(0.36, 0.42, 0.88, 0, 1.38, 0.05, COAT, 14, 10),    // barrel
-        ell(0.37, 0.5, 0.42, 0, 1.5, -0.45, COAT, 14, 10),     // deep chest
-        ell(0.27, 0.3, 0.38, 0, 1.78, -0.4, DARK, 12, 8),      // the hump over the shoulders
-        ell(0.31, 0.36, 0.34, 0, 1.4, 0.6, COAT),              // haunch, lower than the shoulders
-        ell(0.26, 0.16, 0.7, 0, 1.08, 0.0, DARK),              // belly
+        ...melted([
+            [0.36, 0.42, 0.88, 0, 1.38, 0.05, COAT, 14, 10],    // barrel
+            [0.37, 0.5, 0.42, 0, 1.5, -0.45, COAT, 14, 10],     // deep chest
+            [0.27, 0.3, 0.38, 0, 1.78, -0.4, DARK, 12, 8],      // the hump over the shoulders
+            [0.31, 0.36, 0.34, 0, 1.4, 0.6, COAT],              // haunch, lower than the shoulders
+            [0.26, 0.16, 0.7, 0, 1.08, 0.0, DARK],              // belly
+        ], 0.08),
         ell(0.06, 0.08, 0.06, 0, 1.5, 0.93, DARK, 6, 4),       // stub of a tail
     ]);
 }
@@ -49,9 +51,11 @@ export function mooseHead(): BufferGeometry {
         return e;
     };
     return body([
-        ell(0.2, 0.26, 0.32, 0, 0.06, -0.12, COAT),                       // neck
+        ...melted([
+            [0.2, 0.26, 0.32, 0, 0.06, -0.12, COAT],                      // neck
+            [0.17, 0.17, 0.2, 0, 0.24, -0.34, COAT],                      // skull
+        ], 0.06),
         ell(0.07, 0.18, 0.3, 0, 0.24, -0.1, DARK, 8, 6),                  // mane along the neck
-        ell(0.17, 0.17, 0.2, 0, 0.24, -0.34, COAT),                       // skull
         snout,
         ell(0.16, 0.15, 0.17, 0, my - 0.02, mz + 0.02, MUZZLE, 10, 8),    // the heavy overhanging muzzle
         ell(0.03, 0.025, 0.03, 0.07, my - 0.06, mz - 0.11, BLACK, 5, 4),  // nostrils

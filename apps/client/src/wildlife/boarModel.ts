@@ -6,7 +6,7 @@
 // the shoulder.
 import { BufferGeometry, Color, MeshStandardMaterial } from 'three';
 import { painted } from '../world/painted.ts';
-import { body, ell, taper } from './shapes.ts';
+import { body, ell, melted, taper } from './shapes.ts';
 import type { Rig } from './Animals.tsx';
 
 const LEG = 0.42;
@@ -15,9 +15,9 @@ export const BOAR_RIG: Rig = {
     legs: [[-0.11, LEG, -0.28], [0.11, LEG, -0.28], [-0.1, LEG, 0.33], [0.1, LEG, 0.33]],
 };
 
-const COAT = new Color('#4a3f37');
-const BELLY = new Color('#3a322c');
-const CREST = new Color('#2a2420');
+const COAT = new Color('#66574a');
+const BELLY = new Color('#4f443a');
+const CREST = new Color('#38302a');
 const SNOUT = new Color('#6a5550');
 const BLACK = new Color('#120f0d');
 /** multiplied onto the coat for piglets: red-brown */
@@ -25,15 +25,18 @@ export const PIGLET_TINT = new Color(1.55, 1.12, 0.92);
 
 export function boarBody(): BufferGeometry {
     const tail = painted(taper(0.022, 0.012, 0.24, 5), COAT);
-    tail.rotateX(0.25).translate(0, 0.66, 0.52);
+    tail.rotateX(-0.2).translate(0, 0.64, 0.5);
     return body([
-        ell(0.21, 0.24, 0.5, 0, 0.55, 0.04, COAT, 14, 10),     // barrel
-        ell(0.23, 0.29, 0.28, 0, 0.6, -0.2, COAT, 14, 10),     // high shoulders
-        ell(0.18, 0.21, 0.22, 0, 0.53, 0.32, COAT),            // slim haunch
-        ell(0.16, 0.1, 0.42, 0, 0.4, -0.02, BELLY),            // belly
-        ell(0.05, 0.09, 0.42, 0, 0.82, -0.12, CREST, 8, 6),    // bristly crest along the back
+        ...melted([
+            [0.21, 0.24, 0.5, 0, 0.55, 0.04, COAT, 14, 10],     // barrel
+            [0.23, 0.29, 0.28, 0, 0.6, -0.2, COAT, 14, 10],     // high shoulders
+            [0.18, 0.21, 0.22, 0, 0.53, 0.32, COAT],            // slim haunch
+            [0.16, 0.1, 0.42, 0, 0.4, -0.02, BELLY],            // belly
+        ], 0.05),
+        ell(0.055, 0.09, 0.25, 0, 0.835, -0.2, CREST, 8, 6),   // bristly crest, high over the shoulders
+        ell(0.05, 0.07, 0.27, 0, 0.745, 0.12, CREST, 8, 6),    // and on down the back
         tail,
-        ell(0.03, 0.05, 0.03, 0, 0.42, 0.58, CREST, 6, 4),     // tail tuft
+        ell(0.03, 0.05, 0.03, 0, 0.39, 0.55, CREST, 6, 4),     // tail tuft
     ]);
 }
 
@@ -57,8 +60,8 @@ export function boarHead(): BufferGeometry {
         disc,
         ell(0.016, 0.016, 0.016, 0.022, ty + 0.01, tz - 0.022, BLACK, 5, 4), // nostrils
         ell(0.016, 0.016, 0.016, -0.022, ty + 0.01, tz - 0.022, BLACK, 5, 4),
-        ell(0.017, 0.017, 0.017, 0.1, ey + 0.06, ez, BLACK, 6, 4),           // eyes
-        ell(0.017, 0.017, 0.017, -0.1, ey + 0.06, ez, BLACK, 6, 4),
+        ell(0.02, 0.026, 0.02, 0.105, ey + 0.065, ez, BLACK, 6, 5),           // eyes
+        ell(0.02, 0.026, 0.02, -0.105, ey + 0.065, ez, BLACK, 6, 5),
         ear(1), ear(-1),
     ]);
 }

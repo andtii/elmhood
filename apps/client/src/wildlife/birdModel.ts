@@ -35,6 +35,7 @@ export const SIZE: Record<BirdKind, number> = { jackdaw: 1.6, sparrow: 1.0 };
 function bend(g: BufferGeometry, f: (x: number, y: number, z: number) => [number, number, number]) {
     const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) p.setXYZ(i, ...f(p.getX(i), p.getY(i), p.getZ(i)));
+    g.computeVertexNormals();
     return g;
 }
 

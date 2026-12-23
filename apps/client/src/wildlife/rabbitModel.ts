@@ -3,7 +3,7 @@
 // one short leg used four times. Built standing on y = 0, facing -z; about 0.4 m long.
 import { BufferGeometry, Color, MeshStandardMaterial, SphereGeometry } from 'three';
 import { painted } from '../world/painted.ts';
-import { body, ell } from './shapes.ts';
+import { body, ell, melted } from './shapes.ts';
 
 export const RABBIT_RIG = {
     neck: { y: 0.17, z: -0.12 },
@@ -23,9 +23,11 @@ export const KIT_TINT = new Color(1.08, 1.06, 1.08);
 
 export function rabbitBody(): BufferGeometry {
     return body([
-        ell(0.075, 0.075, 0.13, 0, 0.13, 0.0, COAT, 12, 8),     // body, rounded and low
-        ell(0.085, 0.085, 0.085, 0, 0.12, 0.07, COAT, 10, 7),          // hind haunches
-        ell(0.06, 0.04, 0.1, 0, 0.08, -0.01, BELLY, 10, 7),            // belly
+        ...melted([
+            [0.075, 0.075, 0.13, 0, 0.13, 0.0, COAT, 12, 8],     // body, rounded and low
+            [0.085, 0.085, 0.085, 0, 0.12, 0.07, COAT, 10, 7],          // hind haunches
+            [0.06, 0.04, 0.1, 0, 0.08, -0.01, BELLY, 10, 7],            // belly
+        ], 0.015),
         ell(0.035, 0.035, 0.03, 0, 0.16, 0.15, WHITE, 6, 5),    // the white scut
         ell(0.03, 0.02, 0.07, -0.06, 0.04, 0.09, COAT, 6, 4),   // hind feet, folded under
         ell(0.03, 0.02, 0.07, 0.06, 0.04, 0.09, COAT, 6, 4),
@@ -42,8 +44,10 @@ export function rabbitHead(): BufferGeometry {
         return [e, inner];
     };
     return body([
-        ell(0.045, 0.045, 0.06, 0, 0.03, -0.03, COAT, 10, 7),          // head
-        ell(0.03, 0.028, 0.03, 0, 0.018, -0.08, BELLY, 6, 5),   // muzzle
+        ...melted([
+            [0.045, 0.045, 0.06, 0, 0.03, -0.03, COAT, 10, 7],          // head
+            [0.03, 0.028, 0.03, 0, 0.018, -0.08, BELLY, 6, 5],   // muzzle
+        ], 0.012),
         ell(0.008, 0.007, 0.006, 0, 0.026, -0.108, PINK, 5, 4), // nose
         ell(0.01, 0.012, 0.01, 0.036, 0.042, -0.05, BLACK, 5, 4),
         ell(0.01, 0.012, 0.01, -0.036, 0.042, -0.05, BLACK, 5, 4),
