@@ -3,6 +3,7 @@
 // passkey session; no: not staff; '': no answer, `text` says why, or still asking).
 import { component } from 'sigx';
 import { passkeySignIn } from './api.ts';
+import { ON_OTHER } from '../account/passkey.ts';
 import { Setup } from './Setup.tsx';
 
 export type GateState = { gate: '' | 'sign-in' | 'no'; text: string };
@@ -28,7 +29,10 @@ export const Gate = component<{ title: string; who: string; state: GateState; lo
                     {ui.note && <p class="ad-note" role="status">{ui.note}</p>}
                     {!ui.setup && <button class="ad-btn main" disabled={ui.busy} onClick={() => void signIn()}>Logga in med passkey</button>}
                     {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
-                    {ui.missed && !ui.setup && <p>Visades en QR-kod? Då finns ingen passkey på den här enheten. Läs av koden med enheten som har den, eller skapa en här.</p>}
+                    {ui.missed && !ui.setup && <>
+                        <p>Visades en QR-kod? Då finns ingen passkey på den här enheten. Läs av koden med telefonen som har den, eller skapa en här.</p>
+                        <p>Är du moderator eller admin? {ON_OTHER}</p>
+                    </>}
                     {ui.setup ? <><Setup done={made} /><button class="ad-btn" onClick={() => { ui.setup = false; }}>Jag har redan en passkey</button></> : <button class="ad-btn" onClick={() => { ui.setup = true; ui.error = ''; ui.note = ''; }}>Ingen passkey än? Skapa en</button>}
                 </>}
                 {gate === 'no' && <p>{text}</p>}

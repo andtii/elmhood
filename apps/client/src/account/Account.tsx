@@ -9,7 +9,7 @@ import { saveProfileName } from '../net/profile.ts';
 import { SignIn } from './SignIn.tsx';
 import { Perks } from './Perks.tsx';
 import { members, WHY } from './members.ts';
-import { passkeyHelp } from './passkey.ts';
+import { OTHER_DEVICE, OTHER_HOW, passkeyHelp } from './passkey.ts';
 import './account.css';
 
 const KIND: Record<SignInMethod['type'], string> = { email: 'E-post', google: 'Google', passkey: 'Passkey' };
@@ -24,7 +24,7 @@ export const AccountPanel = component((ctx) => {
         ui.error = '';
         account.note = '';
         account.then = '';
-        account.refused = false;
+        account.refused = '';
         const error = await fn();
         ui.busy = false;
         // asked to confirm who it is: the form says so itself
@@ -51,13 +51,14 @@ export const AccountPanel = component((ctx) => {
             <section class="panel hud-menu account-panel" aria-label="Konto" onPointerDown={(e: Event) => e.stopPropagation()}>
                 <header class="menu-head">
                     <b>{isAccount() ? a.name : members.why ? WHY[members.why] : 'Bli medlem'}</b>
-                    <button class="x" aria-label="Stäng" onClick={() => { account.confirm = false; account.then = ''; account.note = ''; account.refused = false; ui.error = ''; closePanel('account'); }}><Icon name="close" size={18} /></button>
+                    <button class="x" aria-label="Stäng" onClick={() => { account.confirm = false; account.then = ''; account.note = ''; account.refused = ''; ui.error = ''; closePanel('account'); }}><Icon name="close" size={18} /></button>
                 </header>
                 {account.note && <p class="account-note" role="status">{account.note}</p>}
                 {ui.error && <p class="sign-error" role="alert">{ui.error}</p>}
                 {account.refused && <>
-                    {passkeyHelp() && <p class="account-what">{passkeyHelp()}</p>}
-                    <button class="sign-link" disabled={ui.busy} onClick={() => run(() => addPasskey(true))}>Spara den på en annan enhet i stället</button>
+                    {account.refused === 'none' && passkeyHelp() && <p class="account-what">{passkeyHelp()}</p>}
+                    <button class="sign-link" disabled={ui.busy} onClick={() => run(() => addPasskey(true))}>{account.refused === 'had' ? OTHER_DEVICE : 'Spara den på en annan enhet i stället'}</button>
+                    <small>{OTHER_HOW}</small>
                 </>}
                 {!isAccount() && <>
                     <p class="account-what">{members.why ? 'Skapa ett konto, det är gratis. ' : ''}Med ett konto kan du:</p>
@@ -66,7 +67,7 @@ export const AccountPanel = component((ctx) => {
                     <SignIn />
                 </>}
                 {isAccount() && account.confirm && <>
-                    <p class="account-what">{account.then === 'passkey' ? 'Det var ett tag sedan du loggade in. Bekräfta först att det är du, sedan skapar du din passkey.' : 'Det var ett tag sedan du loggade in. Bekräfta att det är du, så kan du fortsätta.'}</p>
+                    <p class="account-what">{account.then === 'other-device' ? 'Det var ett tag sedan du loggade in. Bekräfta först att det är du, sedan får du koden till den andra enheten.' : account.then === 'passkey' ? 'Det var ett tag sedan du loggade in. Bekräfta först att det är du, sedan skapar du din passkey.' : 'Det var ett tag sedan du loggade in. Bekräfta att det är du, så kan du fortsätta.'}</p>
                     <SignIn confirm />
                     <button class="sign-link" onClick={() => { account.confirm = false; account.then = ''; }}>Avbryt</button>
                 </>}
@@ -74,6 +75,11 @@ export const AccountPanel = component((ctx) => {
                 {isAccount() && !account.confirm && account.then === 'passkey' && <>
                     <p class="account-what">Tack! Nu kan du skapa din passkey.</p>
                     <button class="sign-go" disabled={ui.busy} onClick={() => run(() => addPasskey())}>Skapa passkey</button>
+                    <button class="sign-link" onClick={() => { account.then = ''; }}>Inte nu</button>
+                </>}
+                {isAccount() && !account.confirm && account.then === 'other-device' && <>
+                    <p class="account-what">Tack! {OTHER_HOW}</p>
+                    <button class="sign-go" disabled={ui.busy} onClick={() => run(() => addPasskey(true))}>Visa QR-koden</button>
                     <button class="sign-link" onClick={() => { account.then = ''; }}>Inte nu</button>
                 </>}
                 {isAccount() && !account.confirm && !account.then && <>
@@ -99,6 +105,7 @@ export const AccountPanel = component((ctx) => {
                             </div>
                         ))}
                         {passkeysHere() && has('passkey') && <button class="menu-row" disabled={ui.busy} onClick={() => run(() => addPasskey())}><span>Skapa en passkey på den här enheten</span></button>}
+                        {passkeysHere() && has('passkey') && <button class="menu-row account-other" disabled={ui.busy} onClick={() => run(() => addPasskey(true))}><span>{OTHER_DEVICE}<small>{OTHER_HOW}</small></span></button>}
                         {a.can.google && !has('google') && <button class="menu-row" disabled={ui.busy} onClick={() => run(() => googleSignIn(true))}><span>Lägg till Google</span></button>}
                         <button class="menu-row" disabled={ui.busy} onClick={() => run(logout)}><span>Logga ut</span></button>
                     </div>

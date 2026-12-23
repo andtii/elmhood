@@ -31,6 +31,9 @@ Three fixed roles, no settings per person. The owner is an admin.
   with a passkey, 12 hours old at most, 15 minutes for banning for good and for roles. The same
   goes for changing how a moderator's account signs in, or whoever reads their mail could add a
   passkey of their own. Their last passkey can't be removed while they have the role.
+- **A new phone** gets its passkey from a device that has one: "Lägg till en annan enhet" in the
+  account panel, or in the menu of `/admin/`, shows a QR code that the phone reads. On the phone
+  `/admin/` says so as soon as it knows who it is, and offers staff none by mail.
 - **Admins give and take every role on the page**, the admin role too (December 2026, the owner's
   wish), with the passkey shown in the last 15 minutes, and in the log. The first admin is made by
   `set-admin.sh`.
