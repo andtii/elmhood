@@ -4,12 +4,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
 import { placeTrees } from '../world/nature/placement.ts';
-import { birdPose, flightTime, makeFlocks, treeAt, type BirdPose, type Flock } from './birds.ts';
+import { birdPose, flightTime, makeFlocks, newPose, perchAt, treeAt, type Flock } from './birds.ts';
+import { feeding, forage, openGround, PATCH } from './forage.ts';
+import { siteOf } from '../world/site.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles') + '/';
 const load = (id: string) => JSON.parse(readFileSync(`${TILES}${id}/tile.gen.json`, 'utf8')) as GenTile;
 const centre = ['-1_-1', '-1_+0', '+0_-1', '+0_+0', '+1_+0', '+0_+1', '-1_+1', '+1_-1', '+1_+1'].filter((id) => readdirSync(TILES).includes(id));
-const pose = (): BirdPose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flying: false, k: 0 });
+const pose = newPose, other = newPose();
 
 function someFlock(): { t: GenTile; f: Flock } {
     for (const id of centre) { const t = load(id); const fs = makeFlocks(t); if (fs.length) return { t, f: fs[0] }; }
@@ -66,5 +68,58 @@ describe('birds', () => {
         birdPose(f, 0, at + flightTime(f, f.trees[treeAt(f, k)], B) + 1.5, p, scare);
         expect(p.flying).toBe(false);
         expect(Math.hypot(p.x - B.x, p.z - B.z)).toBeLessThanOrEqual(B.r + 0.01);
+    });
+
+    /** A move of this flock on the ground, on a summer noon, and when it begins (s). */
+    const NOON = Date.UTC(2026, 5, 10, 10) / 1000;
+    const down = (f: Flock) => { let k = Math.floor((NOON + f.shift) / f.period); if ((k & 1) === 0) k++; return { k, t0: k * f.period - f.shift }; };
+    const flocks = centre.flatMap((id) => makeFlocks(load(id)).filter((f) => f.ground.length));
+
+    it('come down every other time by day, never at night', () => {
+        expect(flocks.length).toBeGreaterThanOrEqual(5);
+        for (const f of flocks) {
+            const { k } = down(f), late = Math.floor((NOON + 13 * 3600 + f.shift) / f.period) | 1;
+            expect([perchAt(f, k).ground, perchAt(f, k + 1).ground, perchAt(f, late).ground]).toEqual([true, undefined, undefined]);
+        }
+        expect([feeding(NOON), feeding(NOON + 13 * 3600)]).toEqual([true, false]);
+    });
+
+    it('come down clear of streets, houses, trees and things', () => {
+        for (const id of centre) {
+            const t = load(id), site = siteOf(t);
+            const bad = openGround(t).filter(([x, z]) => site.onRoad(x, z, PATCH) || site.inHouse(x, z) || site.atPoint(x, z, PATCH) || site.atBarrier(x, z, PATCH));
+            expect(bad, id).toEqual([]);
+        }
+    });
+
+    it('keep to their patch, apart from each other, and never jump', () => {
+        const p = pose(), q = pose();
+        let far = 0, near = Infinity, step = 0;
+        for (const f of flocks.slice(0, 6)) for (let i = 0; i < f.birds.length; i++) {
+            const g = f.ground[0]!;
+            forage(f, i, g, NOON, q);
+            for (let t = NOON; t < NOON + 20; t += 1 / 30) {
+                forage(f, i, g, t, p);
+                far = Math.max(far, Math.hypot(p.x - g.x, p.z - g.z));
+                step = Math.max(step, Math.hypot(p.x - q.x, p.z - q.z) * 30, Math.abs(p.hop - q.hop) * 30);
+                q.x = p.x; q.z = p.z; q.hop = p.hop;
+                if (i > 0) { forage(f, i - 1, g, t, other); near = Math.min(near, Math.hypot(other.x - p.x, other.z - p.z)); }
+            }
+        }
+        expect(far).toBeLessThanOrEqual(PATCH + 0.01);
+        expect(near).toBeGreaterThan(0.1);
+        expect(step).toBeLessThan(4);   // m/s: a sparrow's quickest hop
+    });
+
+    it('fly up when scared on the ground, and are in a tree after', () => {
+        for (const f of flocks) {
+            const p = pose(), { k, t0 } = down(f), at = t0 + 5, scare = { k, at };
+            birdPose(f, 0, at - 0.1, p, scare);
+            expect([p.ground, p.flying]).toEqual([true, false]);
+            birdPose(f, 0, at + 0.6, p, scare);
+            expect(p.flying).toBe(true);
+            birdPose(f, 0, Math.min(t0 + f.period - 0.01, at + flightTime(f, perchAt(f, k), perchAt(f, k + 1)) + 0.5), p, scare);
+            expect([p.ground, p.flying]).toEqual([false, false]);
+        }
     });
 });

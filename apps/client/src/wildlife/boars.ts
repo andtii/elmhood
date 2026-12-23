@@ -21,15 +21,15 @@ function ringArea(ring: XZ[]) {
 
 /** Candidate spots on a grid inside the tile's larger green areas (and by its park trees); another
  *  species may ask for other kinds of area, larger ones and no park trees (the moose: fields). */
-export function greenSpots(t: GenTile, kinds: ReadonlySet<string> = GREEN, minArea = MIN_AREA, parkTrees = true): XZ[] {
+export function greenSpots(t: GenTile, kinds: ReadonlySet<string> = GREEN, minArea = MIN_AREA, parkTrees = true, step = STEP): XZ[] {
     const out: XZ[] = [];
     for (const a of t.areas) {
         if (!kinds.has(a.kind) || ringArea(a.ring) < minArea) continue;
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
         // grid aligned to the world, so a lawn split across tiles gets the same points
-        for (let x = Math.ceil(minX / STEP) * STEP; x <= maxX; x += STEP) {
-            for (let z = Math.ceil(minZ / STEP) * STEP; z <= maxZ; z += STEP) {
+        for (let x = Math.ceil(minX / step) * step; x <= maxX; x += step) {
+            for (let z = Math.ceil(minZ / step) * step; z <= maxZ; z += step) {
                 const p: XZ = [x, z];
                 if (x < t.bounds.minX || x >= t.bounds.maxX || z < t.bounds.minZ || z > t.bounds.maxZ) continue;
                 if (inRing(a.ring, p[0], p[1]) && !(a.holes ?? []).some((h) => inRing(h, p[0], p[1]))) out.push(p);
