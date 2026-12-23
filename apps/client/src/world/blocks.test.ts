@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MeshBuilder, addBuilding, isHouse, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, buildingFacade, isHouse, patios, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 
 vi.setConfig({ testTimeout: 30_000 }); // every building in town
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -48,5 +48,26 @@ describe('blocks', () => {
         expect(extra.filter((n) => n > 300).length).toBeGreaterThan(10);
         extra.forEach((n, i) => expect(blocked[i]).toBeLessThan(n));
         expect(draw(ids[0], true).solid.triangles).toBeGreaterThan(0); // the steps
+    });
+    it('flats nobody has looked at keep their stacks, patios and downpipes, those with seen balconies their downpipes', () => {
+        const low = { ...flats, ground: 9.9, front: 0 }, count = (b: GenBuilding) => draw(b, true).m.triangles;
+        // (w3 has no balconies; so many triangles each before seen balconies came, #1292)
+        expect(['w1', 'w2', 'w3', 'w4'].map((id) => count({ ...low, id }))).toEqual([804, 854, 212, 864]);
+        const spots = (b: GenBuilding) => patios(b, buildingFacade(b, {})!, {}).length;
+        expect(spots({ ...low, id: 'w1' })).toBeGreaterThan(0);
+        expect(spots({ ...low, id: 'w1', balconies: [] })).toBe(0);
+        // no balconies: the same as the block that has none by chance, its downpipes and all
+        expect(count({ ...low, id: 'w3', balconies: [] })).toBe(212);
+        expect(count({ ...low, id: 'w1', balconies: [] })).toBeGreaterThan(draw({ ...low, id: 'w1' }, false).m.triangles + 100);
+    });
+    it('flats have the balconies that were seen, and no made-up ones', () => {
+        const at = (balconies: GenBuilding['balconies']) => draw({ ...flats, front: 0, balconies }, true).m.triangles, none = at([]);
+        const one = at([{ wall: 'back', at: 5, y: 3, colour: '#b5665a' }]) - none;
+        expect(one).toBeGreaterThan(20);
+        expect(at([{ wall: 'back', at: 5, y: 3, colour: '#b5665a' }, { wall: 'back', at: -5, y: 0.5, colour: '#b5665a' }]) - none).toBe(2 * one);
+        // no height said: one at every storey over the ground's
+        const stack = at([{ wall: 'back', at: 5, colour: '#b5665a' }]) - none;
+        expect(stack % one).toBe(0);
+        expect(stack).toBeGreaterThan(one);
     });
 });
