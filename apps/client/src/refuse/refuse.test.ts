@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { placeBus, poseOf, prepare, schedOf, tailFirst, type BusPose, type Place, type Prepared } from '@elmhood/buses';
 import { TRUCK, TRUCK_WIDTH, refuseTimetable, type RefuseWay } from '@elmhood/protocol';
 import { refuseModel } from './model.ts';
+import { planOf } from './plan.ts';
 import { dayAt, inside, solidTo } from './rules.ts';
 
 const plan = (name: string) => prepare(refuseTimetable(JSON.parse(readFileSync(resolve(process.cwd(), '../../town/refuse', `${name}.json`), 'utf8')) as RefuseWay, name, '20260105'));
@@ -88,4 +89,13 @@ describe('the refuse truck', () => {
         // (its mirrors reach out over that)
         expect(b.max.x).toBeLessThan(TRUCK_WIDTH / 2 + 0.25);
     });
+});
+
+it('comes out of its worker as it was made there', () => {
+    const way = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/refuse/almhult-3.json'), 'utf8')) as RefuseWay;
+    const p = structuredClone(planOf({ way, town: 'almhult', date: '20261223' })), sc = schedOf(p, 0);
+    // (what was worked out there isn't worked out again here)
+    expect(sc.line).toBe(p.lines[0]);
+    expect(sc.gates).not.toBeNull();
+    expect(where(p, sc.from + 3000)).toEqual(where(plan('almhult-3'), sc.from + 3000));
 });

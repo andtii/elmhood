@@ -397,6 +397,7 @@ them (section 39).
 | `node src/build-house-offsets.ts <id>...` in `tools/pipeline` | How far the houses of these tiles lie from where the laser saw their roofs, into `town/house-offsets.gen.json`; every build of the pipeline then has them moved. Then `build-tile` and `build-streets`. `docs/design/lm-houses.md` |
 | `pnpm build-places` | Regenerate `town/places.gen.json` (section 25) |
 | `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
+| `pnpm refuse [--town dio] [--why]` | The refuse truck's ways, `town/refuse/*.json` (section 77); some ten minutes for Älmhult |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
 | `pnpm apply-landforms [<id>...]` | Put new landforms (section 54) on the tiles already built, without the raw data |
 | `pnpm test` | All tests: the client's (`pnpm test:client`), then the other packages' and `tools/scripts/*.test.ts` (`pnpm test:rest`). CI runs them side by side, the client's in three shares dealt by how long they take (`--shard 1/3`, `apps/client/testShares.ts`; the last one after the other tests, in their job), the server's in one (`tools/scripts/server-tests.ts`: many files in one program, so a test may not count on being the first; one about what the whole program keeps goes in `ALONE`). A test that needs the ground of every tile as it is drawn goes in `world/ground/everyTile.test.ts`, which makes it once for all of them (it takes a quarter of a minute); in a loop over the town count the faults and call `expect` once, not once an item. |
@@ -2294,3 +2295,21 @@ Every Friday at 19:00 a made-up band plays some twenty minutes of the radio's ow
 - Only an admin, signed in with a passkey, writes, and only for today or a later day (at most 400 days ahead).
 - **The one exception to "no celebrations"** (the owner's choice, 2026-12-23): a greeting an admin puts up here for one day, fireworks and planes included. Nothing else in town celebrates anything.
 - Everybody gets a greeting without who wrote it or when (`shown`); the game reads only `greetingTypes.ts`, and the billboard is made only while there is a greeting and the player is near (it is in `LATER` in `Game.tsx`).
+
+## 77. The refuse truck (core area `refuse-truck`)
+
+One in each town on weekdays, along the streets whose bins are out that day (`places/routine.ts`): Älmhult's from seven, the others' from eleven. Design: `docs/design/refuse-truck.md`. The server's cars don't see it yet, and it doesn't empty the bins yet.
+
+| What | Where |
+|---|---|
+| Finding its way through a town (pure); what stands by the streets; running it, `pnpm refuse` | `tools/scripts/refuseWay.ts`; `refuseRoom.ts`; `refuse.ts`; what it wrote, held to the town as it is, in `refuse.test.ts` |
+| A day's way as it is kept, and as a bus's timetable of one trip; how big the truck is | `packages/protocol/src/refuse.ts` |
+| Where it is at a moment, tail first too: the buses' plan (`BusShape.back`, `tailFirst`) | `packages/buses/src/plan.ts` |
+| Which truck the player sees, fetched for that town and day; the day made ready in a worker; when it is solid (pure, tested) | `apps/client/src/refuse/state.ts`; `plan.ts`; `rules.ts` |
+| Its model; drawing it; its body; its engine and beeps | `apps/client/src/refuse/model.ts`; `RefuseTruck.tsx`; `RefuseBody.tsx`; `refuse` in `ambience/townSounds.ts` |
+
+- **By the shared clock**, as the buses: nothing about it is sent, and it brakes for nobody.
+- **While it backs it is not solid**, and it becomes solid again only once the player is out of it: a blind street has a fence at its end. Keep it so.
+- **The test lets a few be** (a house, a garden or a parked car come in its way, a new home missed), so that nobody who mends a garden has to run `pnpm refuse`. When it fails: run it, and commit what it wrote.
+- No firm's name, colours or marks on it.
+- Dev, in any build: `?refuse=8.5` has it always half past eight on a weekday, `?refuse=off` leaves it out. `?probe=1` adds `__elmhood.refuse()`. Try `?refuse=8.49&pos=-1323,-85` on a Wednesday.

@@ -5,14 +5,14 @@
 //
 // Dev, in any build: ?refuse=9.5 has it always half past nine on a weekday; ?refuse=off leaves it out.
 import { BusWaits, runsAt, serviceBase, tailFirst, type Live, type Prepared, type Run } from '@elmhood/buses';
-import { TRUCK, refuseTimetable, swedishDay, type Closing, type RefuseWay } from '@elmhood/protocol';
+import { TRUCK, swedishDay, type Closing, type RefuseWay } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { frameAt, type BusFrame, type BusRun } from '../buses/frame.ts';
-import { ready } from '../buses/ready.ts';
 import { CROSSINGS, closings } from '../crossings/store.ts';
 import { timed } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { LEAVE, areaKey, boxDistance, nearTown, type TownBox } from '../world/stream/towns.ts';
+import { planOf, type Ask } from './plan.ts';
 import { dayAt } from './rules.ts';
 
 const files = import.meta.glob<{ default: unknown }>('../../../../town/refuse/*.json');
@@ -55,8 +55,21 @@ export function followTruck(x: number, z: number) {
     of = want; plan = null;
     if (!want) return;
     void files[`../../../../town/refuse/${name}.json`]!().then(
-        (m) => { if (of === want) plan = timed('sopbilen', () => ready(refuseTimetable(m.default as RefuseWay, town, date))); },
+        async (m) => { const p = await made({ way: m.default as RefuseWay, town, date }); if (of === want) plan = p; },
         () => { if (of === want) of = ''; failed = performance.now() + 30_000; });
+}
+
+/** That day made ready, in a worker; on the spot where there is none. */
+function made(ask: Ask): Promise<Prepared> {
+    const here = () => timed('sopbilen', () => planOf(ask));
+    return new Promise((done) => {
+        try {
+            const w = new Worker(new URL('./plan.worker.ts', import.meta.url), { type: 'module', name: 'sopbilen' });
+            w.onmessage = (e: MessageEvent<Prepared>) => { w.terminate(); done(e.data); };
+            w.onerror = () => { w.terminate(); done(here()); };
+            w.postMessage(ask);
+        } catch { done(here()); }
+    });
 }
 
 const runs: Run[] = [];
