@@ -30,6 +30,8 @@ import { OVER } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { frontsOf, withPast, withoutFelled } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { stepsUp } from '../../apps/client/src/world/handSteps.ts';
+import { drawnFronts } from '../../apps/client/src/places/fronts.ts';
+import type { TownPlace } from '../../packages/protocol/src/places.ts';
 import { RIGHT, isRight } from './auditRight.ts';
 import { Heights } from '../../apps/client/src/world/triangles.ts';
 import { YARD } from '../../apps/client/src/world/gardens/ways.ts';
@@ -85,11 +87,11 @@ const ofTown = <T>(key: string, file: string) => json<T>(join(ROOT, 'town', key 
 const NAMES = new Map(json<{ towns: { name: string }[] }>(join(ROOT, 'town/region.json'))!.towns.map((t) => [areaKey(t.name), t.name]));
 const townOf = new Map([...TOWNS].flatMap(([key, ids]) => ids.map((id) => [id, key] as const)));
 
-/** The shops' own doors, by building: their fronts (places/Shops.tsx) have one on the ground there. */
-const shops = Map.groupBy([...TOWNS.keys()].flatMap((key) => ofTown<{ places: { b?: string; door?: { x: number; z: number } }[] }>(key, 'places.gen.json').places).filter((p) => p.b && p.door), (p) => p.b!);
-const fronts = (b: string): XZ[] => (shops.get(b) ?? []).map((p) => [p.door!.x, p.door!.z]);
+/** The places, by building, and the doors of those that have a front drawn (places/Shops.tsx), on the ground there. */
+const inBuilding = Map.groupBy([...TOWNS.keys()].flatMap((key) => ofTown<{ places: TownPlace[] }>(key, 'places.gen.json').places).filter((p) => p.b && p.door), (p) => p.b!);
+const fronts = (b: GenBuilding): XZ[] => drawnFronts(inBuilding.get(b.id) ?? [], [b]);
 
-const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true, edges: over?.[id] }); };
+const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap(fronts), doors: t.buildings.flatMap((b) => (inBuilding.get(b.id) ?? []).map((p): XZ => [p.door!.x, p.door!.z])), gardens: true, edges: over?.[id] }); };
 /** What in a tile's gardens can't be so: on its streets as auditTile has it, and by itself (gardenRules.ts). */
 function auditGardens(id: string): Fault[] {
     const { t } = tileOf(id)!, parks = t.areas.filter((a) => a.kind === 'parking'), seenOnes = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id)), work = made(id);
@@ -216,7 +218,7 @@ function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at:
     if (!f || b.area < 45 || /shed|garage|carport|roof|hut|greenhouse|silo|tank|barn|farm_auxiliary|transformer|service/.test(b.kind)) return [];
     const d = frontDoor(b, f);
     if (!d) return doorFaults(id, b, [cx, cz], null, { sill: 0, before: 0 });
-    if (fronts(b.id).some((p) => Math.hypot(p[0] - d.x, p[1] - d.z) < FRONT)) return [];
+    if (fronts(b).some((p) => Math.hypot(p[0] - d.x, p[1] - d.z) < FRONT)) return [];
     const out = (m: number): XZ => [d.x + d.nx * m, d.z + d.nz * m], [x, z] = out(0.5), sill = b.base + (house ? f.doorY ?? SILL : 0);
     let before = at(x, z);
     // steps, if it has any: the house's own, as drawn

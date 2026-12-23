@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import town from '../../../../town/places.gen.json';
 import type { TownPlace } from '@elmhood/protocol';
-import { frontsOf, isFront, lookedAt, nearFronts, shopSize, wallRoom, type Front } from './fronts.ts';
+import { drawnFronts, frontsOf, isFront, lookedAt, nearFronts, shopSize, wallRoom, type Front } from './fronts.ts';
 
 const shop = (id: string, x: number, z = 0, over: Partial<TownPlace> = {}): TownPlace =>
     ({ id, name: id, kind: 'shop', type: 'clothes', x, z, tile: '+0_+0', hours: '24/7', b: 'w1', door: { x, z, nx: 0, nz: 1 }, ...over });
@@ -21,6 +21,16 @@ test('the nearest ones, nearest first, at most so many', () => {
     assert.deepEqual(nearFronts(all, 0, 0, 50, 10, out).map((p) => p.id), ['a', 'b', 'c', 'd']);
     assert.deepEqual(nearFronts(all, 0, 0, 50, 2, out).map((p) => p.id), ['a', 'b']);
     assert.deepEqual(nearFronts(all, 1000, 0, 50, 2, out), []);
+});
+
+test('a building goes without steps of its own only where a front is drawn: not at an office, a school or a tight wall', () => {
+    const b = (id: string, wide = 12, height = 4) => ({ id, footprint: [[-wide / 2, 0], [wide / 2, 0], [wide / 2, -8], [-wide / 2, -8]] as [number, number][], base: 100, height });
+    assert.deepEqual(drawnFronts([shop('a', 0)], [b('w1')]), [[0, 0]]);
+    assert.deepEqual(drawnFronts([shop('a', 0)], [b('w2')]), []);                                             // in another building
+    assert.deepEqual(drawnFronts([shop('a', 0, 0, { kind: 'office', type: 'yes' })], [b('w1')]), []);        // (IKANO Bank)
+    assert.deepEqual(drawnFronts([shop('a', 0, 0, { kind: 'preschool', type: 'kindergarten' })], [b('w1')]), []);
+    assert.deepEqual(drawnFronts([shop('a', 0)], [b('w1', 1.2)]), []);                                        // no room for one
+    assert.deepEqual(drawnFronts([shop('a', 0)], [b('w1', 12, 2.2)]), []);                                    // too low for one
 });
 
 test('the town centre has a good many fronts', () => {
