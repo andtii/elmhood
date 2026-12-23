@@ -105,8 +105,8 @@ vec3 fPanels(vec3 wall, float u, float v, float pw, float ph, vec2 fw, float see
   vec2 t = abs(fract(q) - 0.5);
   vec2 l = clamp((t - (0.5 - hw)) / w + 0.5, 0.0, 1.0) * min(vec2(1.0), 2.0 * hw / w + 0.35);
   vec2 id = floor(q) + seed;
-  vec3 col = wall * (1.0 + (fH2(id) - 0.5) * (poured ? 0.13 : 0.07));
-  if (poured) col *= 0.9 + 0.12 * fNoise(vec2(u, v) * 0.8 + id * 7.0) + 0.08 * fNoise(vec2(u * 2.6, v * 0.35) + 3.0); // clouds in the casting, and where the rain runs
+  vec3 col = wall * (1.0 + (fH2(id) - 0.5) * (poured ? 0.3 : 0.07));
+  if (poured) col *= 0.82 + 0.16 * fNoise(vec2(u, v) * 0.8 + id * 7.0) + 0.2 * fNoise(vec2(u * 4.6, v * 0.3) + id.x); // clouds in the casting, and where the rain runs
   if (fNear > 0.0) {
     vec2 m = fract(q) * vec2(pw, ph);
     fLean = vec2(fRaised(m.x, gap, pw - gap, gap * 1.5, fw.x), fRaised(m.y, gap, ph - gap, gap * 1.5, fw.y)) * 0.7;
@@ -646,6 +646,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-18';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-19';
   return mat;
 }
