@@ -474,10 +474,12 @@ if (fRough >= 0.0) roughnessFactor = fRough;
 // The light falls on the joints, the battens and the grain as they lean, near by.
 const FRAG_RELIEF = /* glsl */ `
 #include <normal_fragment_begin>
+// (which way u runs, seen from the camera; out here, where every pixel asks: asked in the branch it isn't known at a joint's edge)
+vec3 fAlong = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vViewPosition) * dFdy(vFUV.x);
 if (fLean != vec2(0.0)) {
   // u and v on the wall (or up a roof's slope), as the camera has them
   vec3 fUp = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, fT = normalize(cross(fUp, normal)), fB = cross(normal, fT);
-  if (dot(dFdx(vViewPosition), fT) * dFdx(vFUV.x) + dot(dFdy(vViewPosition), fT) * dFdy(vFUV.x) > 0.0) fT = -fT;
+  if (dot(fAlong, fT) > 0.0) fT = -fT;
   normal = normalize(normal - fT * fLean.x - fB * fLean.y);
 }
 `;
