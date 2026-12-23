@@ -32,10 +32,9 @@ function model(): BufferGeometry {
     for (let i = 1; i < 11; i++) { const y = 0.1 + i * 0.36, z = -0.32 + (0.12 * (y - 0.1)) / (top - 0.6); g.tube([-0.16, y, z], [0.16, y, z], 0.012, 0.012, 4, steel); }
     // ... held to the post, and to its foot
     for (const y of [1.2, 2.8, top - 0.6]) { const z = -0.32 + (0.12 * (y - 0.1)) / (top - 0.6); g.box([-0.17, y - 0.02, z - 0.01], [0.17, y + 0.02, z + 0.01], steel); g.box([-0.02, y - 0.02, z], [0.02, y + 0.02, 0], steel); }
-    // the box its lamps sit in, and under it the plate with its name: two rows
+    // the box its lamps sit in, and under it a small plate
     g.box([-0.2, mid - 0.42, -0.14], [0.2, mid + 0.42, 0.045], black);
-    g.box([-0.2, mid - 0.98, 0.055], [0.2, mid - 0.66, 0.07], white);
-    for (const [y, h] of [[mid - 0.76, 0.13], [mid - 0.89, 0.08]] as const) g.box([-h, y - 0.03, 0.068], [h, y + 0.03, 0.074], black);
+    g.box([-0.11, mid - 0.78, 0.055], [0.11, mid - 0.64, 0.066], white);
     // the black screen with its white edge, and a hood over each lamp
     g.box([-0.28, mid - 0.56, 0.05], [0.28, mid + 0.56, 0.075], white);
     g.box([-0.24, mid - 0.52, 0.045], [0.24, mid + 0.52, 0.1], black);
