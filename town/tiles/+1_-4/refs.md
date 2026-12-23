@@ -64,8 +64,8 @@ from the left as seen from the street.
 - `w1409241344` is cut into six pieces where its back steps, about 5 m north of the walls between its five homes, so windows,
   doors and gardens stand where they were seen (each piece's street begins with the end of the home to the south) but roof windows are a little off. The sixth piece is the lower roof at the north end.
 - The carports before the terrace have their long board wall to the neighbour, no more; the third home's (`lm3959_8292`) has its colours by the fourth's, which it was like. The fourth home's solar panels stand in two groups round its roof windows, how many wasn't counted: here one field of eight beside them. The one under the roof at the south end is a dark leaf.
-- `w1409339861`'s front is white in its southern half.
-- `w1409242432`'s black shutters are left out. The sun rooms on the south gables of `w1409339857` (green boards to 1.2 m, glass over them) and `…850` (white frames, a dark flat roof) come 3 m out, as seen from
+- `w1409339861`'s front is white and set back under the roof in its southern half: here it is white in the same plane, as render, a guess.
+- The sun rooms on the south gables of `w1409339857` (green boards to 1.2 m, glass over them) and `…850` (white frames, a dark flat roof) come 3 m out, as seen from
   the street; how long they are and where along the wall they stand is the game's own.
 - `w1409339859`'s two windows and round window in the dormer are the generator's own.
 - The southern terrace's drives slope less, so the garage doors stand a little higher.
@@ -181,8 +181,6 @@ The west side's southern eight, as north of here (tile +1_-3): houses with rooms
 - `w1409231336`'s ridge is 3.3 m higher than the laser has it: a steep roof was seen with a window in its gable some 4.2 to 5.6 m up, over where the
   laser puts the ridge, so walls and roof go by eye.
 - `w1409347775`'s balcony is set into its gable, here it stands out from it; the glazed roof over `w1409231336`'s is left out.
-- `w1409527513`'s wing yellow boards and `w1409527509`'s wing blue-grey boards: here all
-  walls are as the front.
 - `w1409527509`'s picket fence before its hedge, and the block piers at the drives are left out.
 - The garage door in `w1409231335`'s cellar is drawn as a wide door, or the drive would go to it.
 - `w1409527513`'s drive lies in the next tile and isn't laid: a slab path goes from the street to its steps instead.
@@ -209,7 +207,7 @@ The west side's southern eight, as north of here (tile +1_-3): houses with rooms
   north under a small roof, a grey concrete wall along the street, the drive south of the house; the carport of cream boards, open.
 - `w1409192413`: one low storey, white brick and boards, near-black tiles with deep black boards at the eaves, an angled plan with a wide
   open carport to the south-west and a round window in the wing beside it; a hedge, open lawn, a very large tree.
-- Different from life: the round window is square, the carport's arches straight and its roof the house's own, not flat; the flagpole and the
+- Different from life: the carport's arches straight and its roof the house's own, not flat; the flagpole and the
   white pergola are left out.
 - `w1409192415`'s eaves and ridge go by eye, not by the laser: it took the walls 1.6 m higher than they are seen (its dormer, likely).
 - Guessed: that the carport `w1409192416` has boards on all sides but the front, where `w1409192415`'s door is in its wall, `w1409192413`'s front door (a glazed one in the wing stands for it), how deep
