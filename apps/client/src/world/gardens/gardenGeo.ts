@@ -7,21 +7,22 @@ import { sampleGrid } from '../terrain.ts';
 import { inParts } from '../inView.ts';
 import { pack, type Packed, type Trimesh } from '../packed.ts';
 import { addDeck } from './deck.ts';
+import type { BushAt } from '../nature/bush.ts';
 import type { Garden } from './plan.ts';
 import { SOLID, TRAMPOLINE_MAT, thingModel } from './models.ts';
 import { driveway, type Stall } from '../../parking/parked.ts';
 
-/** The bushes among the hedges' triangles, after the hedges' own: where each stands (x, z), how many times as large
+/** The thujas among the hedges' triangles, after the hedges' own: where each stands (x, z), how many times as large
  *  as its model it is, and where in the index its leaves in full begin and where those for far off (two each; then where
  *  the last ones end). */
 export type Bushes = { at: number[]; size: number[]; from: number[] };
 
 /** A tile's gardens made: everything but what has leaves (`things`), the hedges and bushes, what is solid of them,
  *  the cars in their drives (drawn with the parked cars), the trampolines' mats (trampoline/ draws them); about the tile's middle (`at`). */
-export type GardenGeo = { at: [number, number]; things: Packed | null; hedges: Packed | null; bushes: Bushes; collider: Trimesh | null; cars: Stall[]; mats: TrampolineMat[] };
+export type GardenGeo = { at: [number, number]; things: Packed | null; hedges: Packed | null; bushes: Bushes; /** the garden's bushes, drawn as the trees are (nature/trees.ts `buildBushes`) */ shrubs: BushAt[]; collider: Trimesh | null; cars: Stall[]; mats: TrampolineMat[] };
 
 export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
-    const g = new Geo(), hedge = new Geo(), bushes: Bushes = { at: [], size: [], from: [] }, v: number[] = [], idx: number[] = [], cars: Stall[] = [], mats: TrampolineMat[] = [];
+    const shrubs: BushAt[] = [], g = new Geo(), hedge = new Geo(), bushes: Bushes = { at: [], size: [], from: [] }, v: number[] = [], idx: number[] = [], cars: Stall[] = [], mats: TrampolineMat[] = [];
     const grid = t.terrain[0];
     const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;
     const fences = gardens.flatMap((q) => q.fences.map((f): Barrier => ({ id: q.id, seed: q.id, kind: f.kind, h: f.h, pts: f.pts, colour: f.colour, type: f.type, on: f.on, pillars: f.pillars, y: f.y })).concat((q.gates ?? []).map((f): Barrier => ({ id: q.id, seed: q.id, kind: 'fence', h: f.h, pts: f.pts, colour: f.colour, type: f.iron ? 'iron' : undefined, gate: true }))));
@@ -32,6 +33,7 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
         if (it.kind === 'tree') continue;
         const y = sampleGrid(grid, it.x, it.z);
         if (it.kind === 'car') cars.push(driveway(it));   // (drawn with the parked cars)
+        else if (it.kind === 'bush') shrubs.push({ x: it.x, y, z: it.z, yaw: it.yaw, s: it.s, v: it.v });
         else {
             const m = thingModel(it.kind, it.v, it.s), to: [number, number, number] = [it.x - cx, y, it.z - cz];
             g.append(m.rest, to, it.yaw);
@@ -49,12 +51,12 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
         for (const [p, q, r, u] of [[4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]) idx.push(k + p, k + q, k + r, k + p, k + r, k + u);
     }
     bushes.from.push(hedge.idx.length);
-    if (!g.count && !hedge.count && !cars.length) return null;
+    if (!g.count && !hedge.count && !cars.length && !shrubs.length) return null;
     return {
         at: [cx, cz],
         things: g.count ? pack(inParts(smallNormals(g.geometry()))) : null,
         hedges: hedge.count ? pack(smallNormals(hedge.geometry())) : null,
-        bushes,
+        bushes, shrubs,
         collider: idx.length ? { vertices: Float32Array.from(v), indices: Uint32Array.from(idx) } : null,
         cars, mats,
     };

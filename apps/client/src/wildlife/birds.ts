@@ -7,7 +7,7 @@
 import { hashString, wrapAngle } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
-import { placeTrees, type TreeInst } from '../world/nature/placement.ts';
+import { isYoung, placeTrees, type TreeInst } from '../world/nature/placement.ts';
 import { feeding, forage, groundOf, openGround } from './forage.ts';
 import { inRow, onLamps, onRoofs } from './rows.ts';
 
@@ -84,7 +84,7 @@ export function makeFlocks(t: GenTile, hand?: { has(id: string): boolean }): Flo
 export function* flocksIn(t: GenTile, hand?: { has(id: string): boolean }): Generator<void, Flock[]> {
     const r = rng(hashString(`birds:${t.id}`));
     const all = placeTrees(t);
-    const town = all.filter((_, i) => (t.trees[i][3] ?? 'g')[0] !== 'f');
+    const town = all.filter((_, i) => (t.trees[i][3] ?? 'g')[0] !== 'f' && !isYoung(t.trees[i][3]));
     const woods = all.filter((_, i) => (t.trees[i][3] ?? 'g')[0] === 'f');
     const out: Flock[] = [];
     const add = (kind: BirdKind, pool: TreeInst[]) => { const f = buildFlock(r, `${t.id}*${out.length}`, kind, pool); if (f) out.push(f); };

@@ -19,7 +19,8 @@ export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where
     /** what its own pieces of the streets that go on past the edge would get wrong of their pavements (tools/scripts/wholeStreets.ts) */ whole?: WholeStreets;
     /** its homes that would look the same as one over the edge, and which look each takes instead (tools/scripts/lookAgain.ts) */ again?: Again;
     /** what lies in it of the works' yards and on its platforms (loadedTiles.ts landOf) */ land?: Land;
-    /** the stone walls and fences along its fields (fieldWalls.ts) */ walls?: PackedWall[] };
+    /** the stone walls and fences along its fields (fieldWalls.ts) */ walls?: PackedWall[];
+    /** the young trees at its woods' edges (light/woodEdge.ts) */ edge?: number[] };
 
 /** What the next tile says of the strips (villaFronts.ts `over`). */
 export const frontsOf = (e: Edges | undefined) => e?.fronts && ((strip: string, i: number): boolean | undefined => ({ 1: true, 0: false } as Record<string, boolean>)[e.fronts![strip]?.[i] ?? '']);

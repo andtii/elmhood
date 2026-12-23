@@ -14,7 +14,8 @@ import { BARS_GAP, BARS_U, BLOCK_U, BOARD, BRICK_U, COPING_U, STONE_U, BOARDS_U,
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
     /** its panes of iron bars and wire netting (barrierGeo.ts) are cut away between them */ bars?: boolean;
-    /** follows the season: a crown of the leaf atlas (its conifers don't), or the solid far model of a leafy tree */ season?: 'cards' | 'far' };
+    /** follows the season: a crown of the leaf atlas (its conifers don't), or the solid far model of a leafy tree */ season?: 'cards' | 'far';
+    /** a bush: bare it has boughs of its own (bush.ts), so its leaf cards go to nothing instead of turning into twigs; and one in five stays green */ bush?: boolean };
 
 export function vegetationMaterial(o: Opts = {}) {
     const m = new MeshLambertMaterial({
@@ -29,7 +30,7 @@ export function vegetationMaterial(o: Opts = {}) {
         s.uniforms.uAmbient = { value: AMBIENT_SKY.clone().multiplyScalar(ambient) };
         s.uniforms.uPlantLight = plantLight;
         s.uniforms.uTrans = { value: trans };
-        if (o.season) seasonal(s, o.season);
+        if (o.season) seasonal(s, o.season, !!o.bush);
         if (o.see) seeThrough(s, o.see);
         if (o.bars) barsOnly(s);
         if (o.sway) {
@@ -64,14 +65,14 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg5:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
+    m.customProgramCacheKey = () => `veg5:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
     return m;
 }
 
 /** A broad-leaved crown through the year: each tree turns and sheds in its own time, its leaves
  *  turning into bare twigs on the same cards. A far one has its leaves and its bare boughs both (species.ts), and only the
  *  one or the other has any size: nothing is thrown away (`discard`) in its pixels. */
-function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far') {
+function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far', bush: boolean) {
     const cards = kind === 'cards';
     s.uniforms.uSeason = seasonLook;
     if (cards) s.uniforms.uTwigs = { value: twigTexture };
@@ -85,10 +86,11 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far') 
                 at = instanceMatrix[3].xz;
             #endif
             float h1 = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.37), h3 = fract(h1 * 337.1);
-            float bare = step(uSeason.x, h1 * 0.98 + 0.01);
-            vTree = broad * vec3(bare, smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), h3);
+            float bare = step(uSeason.x, h1 * 0.98 + 0.01), sheds = ${bush ? 'step(0.2, fract(h1 * 173.3))' : '1.0'};
+            bare *= sheds;
+            vTree = broad * vec3(bare, sheds * smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), ${bush ? 'mix(-1.0, h3, sheds)' : 'h3'});
             ${cards ? `// the solid core that fills a leafy crown would be a ball in a bare one
-            if (vTree.x > 0.5 && uv.y > 0.1 && uv.y < 0.9) transformed = vec3(0.0, transformed.y, 0.0);`
+            if (vTree.x > 0.5${bush ? '' : ' && uv.y > 0.1 && uv.y < 0.9'}) transformed = vec3(0.0, transformed.y, 0.0);`
                 : 'if (uv.x > 0.5 && (uv.x > 1.5) != (bare > 0.5)) transformed = vec3(0.0, transformed.y, 0.0);'}
         }`);
     s.fragmentShader = s.fragmentShader
@@ -99,7 +101,8 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far') 
             vec3 turned = vTree.z < 0.45 ? vec3(1.9, 1.35, 0.22) : vTree.z < 0.75 ? vec3(2.0, 0.95, 0.2) : vTree.z < 0.9 ? vec3(1.7, 0.5, 0.18) : vec3(1.2, 1.05, 0.5);
             diffuseColor.rgb = mix(diffuseColor.rgb, l * turned * 1.25, vTree.y * 0.9);
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * step(0.001, vTree.z) * (1.0 - vTree.y));
-            ${cards ? `if (vTree.x > 0.5) {
+            ${bush ? 'if (vTree.z < 0.0) diffuseColor.rgb *= vec3(0.6, 0.66, 0.62);   // (an evergreen is darker)' : ''}
+            ${cards && !bush ? `if (vTree.x > 0.5) {
                 vec4 tw = texture2D(uTwigs, vec2(vMapUv.x * 4.0, vMapUv.y));
                 diffuseColor = vec4(tw.rgb, smoothstep(0.05, 0.4, tw.a));
             }` : ''}

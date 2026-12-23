@@ -1,0 +1,11 @@
+{
+  "title": "Tågen lyser upp perrongen",
+  "text": "När det är mörkt faller ljuset från tågets fönster ut på perrongen, och strålkastarna lyser upp spåret framför.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 0,
+    "z": 40,
+    "yaw": 0.3
+  },
+  "kind": "vehicle"
+}
