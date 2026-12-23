@@ -149,6 +149,16 @@ const SLOW_STEP = 2;         // m
 const FREE = 12;             // m/s: slower bends than this cost time
 const EASE = 5;              // steps: it slows down this long before a bend
 
+/** Is `s` on a stretch driven tail first, or right by where one begins or ends? */
+function crawls(l: Line, s: number): boolean {
+    for (let i = 0; i + 1 < l.back.length; i += 2) {
+        if (s > l.back[i] - 5 && s < l.back[i + 1] + 5) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Fills in how the bends slow a bus down. */
 function withBends(l: Line): Line {
     const n = Math.max(2, Math.ceil(l.len / SLOW_STEP) + 1);
@@ -157,7 +167,8 @@ function withBends(l: Line): Line {
     for (let i = 0; i < n; i++) {
         pointAt(l, i * SLOW_STEP - 4, a); pointAt(l, i * SLOW_STEP + 4, b);
         const turn = acos(a.dx * b.dx + a.dz * b.dz) / 8;     // per metre
-        cost[i] = Math.max(1, FREE / Math.sqrt(SIDEWAYS / Math.max(turn, 1e-6)));
+        // (tail first it goes no faster than that anyway, and where the way folds it doesn't bend)
+        cost[i] = crawls(l, i * SLOW_STEP) ? 1 : Math.max(1, FREE / Math.sqrt(SIDEWAYS / Math.max(turn, 1e-6)));
     }
     l.slow = zeros(n);
     for (let i = 1; i < n; i++) {

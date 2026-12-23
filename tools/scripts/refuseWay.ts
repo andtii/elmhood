@@ -4,7 +4,7 @@
 // It drives in the lanes as the buses do (busroads.ts), one pass a street, the nearest street not done yet next. A street one can't drive
 // through is backed into: past its mouth, tail first to its last home, and out again nose first, emptying. The same is how it turns round.
 import { TRUCK, type RefuseWay } from '../../packages/protocol/src/refuse.ts';
-import { DOOR, lineOf, slowAt } from '../../packages/buses/src/plan.ts';
+import { DOOR } from '../../packages/buses/src/plan.ts';
 import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Heap } from '../../packages/walk/src/heap.ts';
 import { at as along, bend, nearest, poly, reference, thin, type Depth, type Net, type XZ } from './busroads.ts';
@@ -215,12 +215,10 @@ export function fileOf(way: Way, begins: number): RefuseWay {
     // (two in one place are one)
     const at = stops.reduce<typeof stops>((l, x) => { const p = l[l.length - 1]; if (p && x.s - p.s < 3) { p.stand += x.stand; if (way.back.includes(x.s)) p.s = x.s; } else l.push({ ...x }); return l; }, []);
     const round = (v: number) => Math.round(v * 10) / 10, out: number[] = [];
-    const bends = lineOf({ pts: way.pts.flat() });
     let t = begins, s = 0, backs = 0;
     for (const x of at) {
         while (backs < way.back.length && way.back[backs]! <= s + 0.01) backs++;
-        // (tail first by the length its bends count for, as it is driven: plan.ts)
-        t += (backs % 2 ? (slowAt(bends, x.s) - slowAt(bends, s)) / BACKS : (x.s - s) / PACE) + 4;
+        t += (x.s - s) / (backs % 2 ? BACKS : PACE) + 4;
         out.push(round(t), round(t + x.stand), round(x.s + FRONT));
         t += x.stand; s = x.s;
     }
