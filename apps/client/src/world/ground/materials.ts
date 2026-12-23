@@ -3,7 +3,7 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast; 5.3: a kerb's), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { lakeWeather, LAP } from '../water/material.ts';
 import { PLOUGH_GLSL } from './plough.ts';
@@ -93,6 +93,11 @@ const FRAG_COLOUR = /* glsl */`
         tone *= 1.0 + (0.1 * (1.0 - smoothstep(0.15, 0.55, abs(lane - 0.76))) - 0.07 * (1.0 - smoothstep(0.1, 0.5, lane))) * step(vSurf.z, 7.0);
     } else if (t > 3.5 && t < 4.5) {
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
+    } else if (t > 5.1 && t < 5.5) {
+        // a kerb of stones a metre long: each a little lighter or darker, a joint between them that is gone before it is too thin to be drawn steadily
+        float w = max(fwidth(vTuv.x), 1e-4), at = abs(fract(vTuv.x + 0.5) - 0.5);
+        tone *= 1.0 + 0.17 * (fract(sin(floor(vTuv.x) * 12.9898) * 43758.5453) - 0.5) * (1.0 - smoothstep(0.15, 0.45, w));
+        tone *= 1.0 - 0.55 * clamp((0.009 - at) / w + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.07, w));
     } else if (t > 6.5) {
         diffuseColor.rgb *= mix(vec3(0.95, 0.91, 0.84), vec3(1.03), smoothstep(0.3, 0.65, texture2D(uMacro, vWxz * 0.14).b)); // earth between the stones
     }
@@ -125,7 +130,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-12';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-13';
     return m;
 }
 

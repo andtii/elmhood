@@ -1,0 +1,11 @@
+{
+  "title": "Kantsten längs gatorna",
+  "text": "Gatornas kanter är lagda av kantsten, sten för sten, i stället för en slät grå rand.",
+  "date": "2026-12-23",
+  "at": {
+    "x": -802,
+    "z": 344,
+    "yaw": -1.0
+  },
+  "kind": "life"
+}
