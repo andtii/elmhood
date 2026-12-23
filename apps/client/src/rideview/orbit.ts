@@ -96,3 +96,27 @@ export function towards(now: number, want: number, free: number, dt: number): nu
 /** Whether a third-person camera `now` m out is so near that one's own figure isn't drawn; `was`: it was so last frame.
  *  Out again only from a good bit farther, so a camera that moves to and fro at a wall doesn't have the figure come and go. */
 export const tooClose = (now: number, was: boolean) => now < (was ? 1.7 : 1.2);
+
+/** So far to either side of the player's middle the third-person camera looks for them too (m): with a corner before a shoulder half of
+ *  them is hidden, though the way to their middle is free. The two looks run together at the camera, so a wall one walks beside meets neither. */
+export const SHOULDER = 0.3;
+/** Standing half hidden so long (s), the camera swings a little round the player to see them whole: at most so far (radians), a step at a time.
+ *  With nothing better there it looks again after a while (s). */
+export const HALF_HID = 0.35, SWING = 0.36, SWING_STEP = 0.06, AGAIN = 2;
+/** 1/s: how softly it swings, there and back. */
+const SWINGS = 3;
+export type Aside = { t: number; to: number; now: number };
+/** How far round the camera is this frame (radians). `still`: standing, and not looking round: on the move it goes back and stays. `whole`: whether
+ *  one is seen whole from so far round. (Only then, and never nearer instead: measured along the town's streets and round its houses, a camera
+ *  that came in for a corner too went to and fro more, and hardly showed more.) */
+export function swing(s: Aside, still: boolean, whole: (round: number) => boolean, dt: number): number {
+    if (!still) s.t = s.to = 0;
+    else if ((s.t = whole(s.to) ? 0 : s.t + dt) > HALF_HID) {
+        // (from where it has swung too: the camera may have gone farther out since, on a bicycle just taken)
+        s.t = -AGAIN;
+        for (let a = SWING_STEP; a < SWING + 0.01; a += SWING_STEP) { const to = whole(a) ? a : whole(-a) ? -a : 0; if (to) { s.to = to; break; } }
+    }
+    s.now += (s.to - s.now) * (1 - Math.exp(-SWINGS * dt));
+    if (Math.abs(s.to - s.now) < 0.001) s.now = s.to;
+    return s.now;
+}
