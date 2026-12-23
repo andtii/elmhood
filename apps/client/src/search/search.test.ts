@@ -49,6 +49,13 @@ describe('search', () => {
         const b = { ...hit('Blackbird', 'place'), detail: 'Biljard', x: 3 };
         expect(search([hit('Blackbird', 'place'), b, { ...b, x: 900 }], 'blackbird')).toHaveLength(2);
     });
+    it('one letter that thousands have is compared only among the hits shown', () => {
+        let read = 0;
+        const many: Hit[] = Array.from({ length: 5000 }, (_, i) => { const h = hit(`Stigen ${i}`, 'address'), label = h.label; return Object.defineProperty(h, 'label', { get: () => { read++; return label; } }); });
+        const found = search(many, 's');
+        expect(read).toBeLessThan(200);
+        expect(found).toHaveLength(8);
+    });
     it('finds places', () => {
         expect(search(all, 'station')[0].label).toBe('Älmhults station');
     });
