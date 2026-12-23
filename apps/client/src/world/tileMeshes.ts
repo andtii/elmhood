@@ -132,7 +132,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
         // its lakes' water (water/townMesh.ts)
-        part(() => buildTownWater(t.id)),
+        part(() => buildTownWater(t.id, t.terrain[0]!)),
         part(() => buildBarriers(t, open)),
         part(() => buildProps(setAside(t, work.lamps), streets?.signs, streets?.things, work.stands, work.tops)),
         byPiece(function* () { const tracks = tracksOf(t.id, t.tx, t.ty); return tracks && (yield* railTile(t, tracks)); }),

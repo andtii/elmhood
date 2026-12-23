@@ -25,8 +25,8 @@ import { cellCorner, cellHeight, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, 
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
 import { waterQuads } from '../water/lake.ts';
-import { tickWater, WATER_ORDER, waterMaterial } from '../water/material.ts';
-import { environment } from '../../sky/environment.ts';
+import { detailWater, waterSheet } from '../water/sheet.ts';
+import { tickWater } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
 import { edgeSigs, landingOf, lightCap, remakeDue, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
@@ -117,13 +117,8 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             // its lakes' water (world/water/): one mesh, the game's one water material
             const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
             if (wq.index.length) {
-                const wg = new BufferGeometry();
-                wg.setAttribute('position', new BufferAttribute(wq.position, 3));
-                wg.setIndex(new BufferAttribute(wq.index, 1));
-                wg.computeVertexNormals(); wg.computeBoundingSphere();
-                const wm = new Mesh(wg, waterMaterial());
-                wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
-                group.add(wm); parts.push(wg);
+                const sheet = waterSheet(wq.position, wq.index, { origin: [c.x, c.z], step: LIGHT_STEP, n, heights: cell.heights }, `light water ${cell.tx}_${cell.ty}`);
+                group.add(sheet.object); parts.push(sheet);
             }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
@@ -277,7 +272,8 @@ export const LightGround = component((ctx) => {
     };
 
     useTimedFrame('mark', (_, dt) => {
-        tickWater(performance.now() / 1000, environment.wind);
+        tickWater();
+        if (three.camera) detailWater(three.camera.position.x, three.camera.position.z);
         roads.update();
         houses.update();
         acc += dt;

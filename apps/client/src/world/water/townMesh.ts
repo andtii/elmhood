@@ -1,10 +1,10 @@
 // A town tile's water surface: its lakes' polygons (townWater.ts) triangulated at their level, one mesh in
 // the game's one water material. The ground under the water is lowered (townLakes.ts), so it shows.
-import { BufferAttribute, BufferGeometry, Mesh, ShapeUtils, Vector2 } from 'three';
+import { type Mesh, ShapeUtils, Vector2 } from 'three';
 import { lakesOfTile } from './townWater.ts';
-import { WATER_ORDER, waterMaterial } from './material.ts';
+import { waterSheet } from './sheet.ts';
 
-export function buildTownWater(id: string): { object: Mesh; dispose(): void } | null {
+export function buildTownWater(id: string, grid: Parameters<typeof waterSheet>[2]): { object: Mesh; dispose(): void } | null {
     const lakes = lakesOfTile(id);
     if (!lakes?.length) return null;
     const pos: number[] = [], idx: number[] = [];
@@ -19,13 +19,8 @@ export function buildTownWater(id: string): { object: Mesh; dispose(): void } | 
         }
     }
     if (!idx.length) return null;
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3));
-    g.setIndex(idx);
-    g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new Mesh(g, waterMaterial());
-    m.renderOrder = WATER_ORDER; m.receiveShadow = true; m.name = `water ${id}`;
-    return { object: m, dispose() { g.dispose(); } };
+    return waterSheet(pos, idx, grid, `water ${id}`);
+
 }
 
 /** The shore band (water/lake.ts setShore) of each vertex of a tile's ground mesh, from its grid's (`shore`): the
