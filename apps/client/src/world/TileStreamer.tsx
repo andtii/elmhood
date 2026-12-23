@@ -76,7 +76,7 @@ export const TileStreamer = component((ctx) => {
         hud.tile = tileId(c.tx, c.ty);
         hud.tilesLoaded = state.ids.length;
         // (not at a train's or a car's speed, where new ones come all the time)
-        round = Math.hypot(me.velocity.x, me.velocity.z) < FAST && ROUND.some(([dx, dy]) => { const id = tileId(c.tx + dx, c.ty + dy); return hasTile(id) === true && !state.ids.includes(id); });
+        round = new URLSearchParams(location.search).get('share') !== 'old' /* FOR TIMING ONLY */ && Math.hypot(me.velocity.x, me.velocity.z) < FAST && ROUND.some(([dx, dy]) => { const id = tileId(c.tx + dx, c.ty + dy); return hasTile(id) === true && !state.ids.includes(id); });
     };
 
     // a tile made before its lake field (water/townWater.ts) or its town's tracks (rail/towns.ts) came: made again with them, the new one shown in the
