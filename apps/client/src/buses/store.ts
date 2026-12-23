@@ -14,7 +14,7 @@ import { gameUrl, poll } from '../net/poll.ts';
 import { timed } from '../meter/timing.ts';
 import { startTimetable } from '../trains/timetable.ts';
 import { CROSSINGS, closings } from '../crossings/store.ts';
-import { BusWaits, liveDelays, serviceBase, type Live, type Prepared } from '@elmhood/buses';
+import { BusWaits, liveDelays, ordinaryDay, serviceBase, type Live, type Prepared } from '@elmhood/buses';
 import region from '../../../../town/region.json';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
 import { BusTowns, RETRY_MS, Together } from './towns.ts';
@@ -129,8 +129,8 @@ export function busNow(): number {
     const prepared = homePlan();
     if (fakeHour == null || !prepared) return t;
     if (!fakeBase) {
-        // the next Tuesday-Thursday in the timetable, at that hour, running on in real time
-        const d = prepared.tt.dates.find((x) => x >= swedishDay(t) && [2, 3, 4].includes(new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay()));
+        // the next Tuesday-Thursday with town buses (ordinaryDay), at that hour, running on in real time
+        const d = ordinaryDay(prepared.tt, swedishDay(t));
         fakeDay = d ? serviceBase(d) : t - fakeHour * 3600000;
         fakeBase = fakeDay + fakeHour * 3600000 - t;
     }
