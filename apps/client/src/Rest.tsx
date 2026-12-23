@@ -19,6 +19,7 @@ export { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx
 export { Trains } from './trains/Trains.tsx';
 export { Planes } from './planes/Planes.tsx';
 export { TrainBoard } from './trains/TrainBoard.tsx';
+import { WetLamps } from './vehicles/WetLamps.tsx';
 import { Buses } from './buses/Buses.tsx';
 import { BusStops } from './buses/BusStops.tsx';
 export { BusBoard } from './buses/BusBoard.tsx';
@@ -160,6 +161,7 @@ const LATER = [
     () => <Cars key="Cars" />,
     () => <Trips key="Trips" />,
     () => <Buses key="Buses" />,
+    () => <WetLamps key="WetLamps" />,
     () => <BusStops key="BusStops" />,
     () => <Crossings key="Crossings" />,
     () => <PlatformSign key="PlatformSign" />,

@@ -21,6 +21,7 @@ import { sightings } from '../sightings.ts';
 import { MID, levelAt } from '../vehicles/fleet.ts';
 import { LITE } from '../device.ts';
 import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
+import { BRAKE_LAMP, RED_LAMP, WHITE_LAMP, mirrored, streaks } from '../sky/streaks.ts';
 import { BRAKING, DRIVING, FARE, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
@@ -92,8 +93,10 @@ export const Cars = component((ctx) => {
         // faster the harder it rains
         uWipe.value.y = wet > 0.05 ? 1 : 0;
         uWipe.value.x = (uWipe.value.x + dt * (3 + 3 * wet)) % (2000 * Math.PI);
-        const cam = three.camera.position;
+        const cam = three.camera.position, roadWet = Math.max(environment.wetness, environment.rain * 0.9);
         const px = me.position.x, pz = me.position.z;
+        const inRoad = streaks();
+        inRoad.now(light.night, roadWet, environment.snowCover);
         /** Car `id` as `pose` and `ground` have it: `lit` its signals, `driven`: somebody is in it, `fare`: and in the back seat. */
         const draw = (id: number, rare: number, type: number, paint: Color, seed: number, lit: number, driven: boolean, fare = false) => {
             const dx = pose.x - px, dz = pose.z - pz, model = rare < 0 ? models[type]! : rareModel(rare);
@@ -118,6 +121,10 @@ export const Cars = component((ctx) => {
             if (cold && (rare < 0 || RARE[rare]!.exhaust) && d2 < SEEN * SEEN) {
                 v.set(model.width * -0.3, 0.3, model.len / 2).applyMatrix4(m);
                 exhaust.add(v.x, v.y, v.z, pose.yaw, pose.v, t, id);
+            }
+            if (dark && d2 < BEAM * BEAM) {
+                mirrored(inRoad, m, model.headlamp[0], model.headlamp[1], -model.len / 2, cam, WHITE_LAMP);
+                mirrored(inRoad, m, model.width * 0.36, model.headlamp[1] + 0.08, model.len / 2, cam, lit & BRAKE ? BRAKE_LAMP : RED_LAMP);
             }
             if (dark) {
                 if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
