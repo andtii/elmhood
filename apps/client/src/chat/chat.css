@@ -8,6 +8,8 @@
   .hud:has(> .panel) { --left-of-panel: calc(100vw - 380px); }
   .hud:has(> .trains) { --left-of-panel: calc(100vw - 490px); }
   .hud:has(> .panel) > :is(.chat-prompt, .bus-prompt, .board-prompts, .lk-join, .adv-offer) { left: calc(var(--left-of-panel) / 2); max-width: calc(var(--left-of-panel) - 20px); }
+  /* (the graffiti wall's is wide: no room beside it) */
+  .hud:has(> .gr-panel) > :is(.chat-prompt, .bus-prompt, .board-prompts, .lk-join, .adv-offer) { display: none; }
 }
 /* over a seat's too, which stands over the one with X */
 .hud:has(.seat-prompt.up) > .chat-prompt.up { bottom: calc(var(--prompt-bottom) + 120px); }
@@ -51,3 +53,5 @@
   .app:has(.touch-ui .chat-panel) .tprompt,
   .touch-ui:has(.chat-panel) :is(.ev-prompt, .lk-join, .hall-hint, .hall-write-btn) { left: calc((100% - 472px - env(safe-area-inset-right)) / 2); }
 }
+/* a finger's size on a touch screen */
+@media (pointer: coarse) { .chat-who > button { min-height: 40px; padding: 0 14px; } }
