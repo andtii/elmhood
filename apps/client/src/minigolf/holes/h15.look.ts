@@ -293,6 +293,11 @@ function danceFloor(k: Kit) {
             k.sound.tone(138, 0.14, 0.28, 'sine', 0, 0.36);
             k.sound.tone([65, 65, 98, 82][last % 4]!, 0.28, 0.23, 'triangle');
             if (last % 2) for (const delay of [0, 0.022, 0.039]) k.sound.hiss(0.083, 0.138, 1850, 1.4, delay);
+            // the tune, high enough for a phone; the vacuum cleaner beeps it after the others, half a beat late as it dances
+            const hz = [440, 523, 587, 659, 587, 784, 880][last % 7]!;
+            k.sound.tone(hz, 0.2, 0.13, 'triangle');
+            k.sound.tone(hz, 0.09, 0.075, 'triangle', beat / 4);
+            k.sound.tone(hz * 2, 0.085, 0.035, 'square', beat / 2, 1.06);
         }
     });
 }
