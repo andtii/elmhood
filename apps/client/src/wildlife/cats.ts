@@ -97,7 +97,7 @@ export class Cat implements Doing {
         this.x = pose.x; this.z = pose.z;
         this.yaw = a === b ? h.members[0]!.phase : Math.atan2(a[0] - b[0], a[1] - b[1]);
         if (door) { const d = h.spots[0]!; this.own = { a: d, b: d }; this.x = d[0]; this.z = d[1]; }
-        if (door || !pose.moving) this.sit = 1, this.still = 9;
+        if (door || !pose.moving) { this.sit = 1; this.still = 9; }
     }
 
     /** `dt` s on; `t`: the shared clock (s); `door`: it keeps by the door (`whereabouts`). */
