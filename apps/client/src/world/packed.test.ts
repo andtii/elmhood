@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BufferGeometry, Float16BufferAttribute, Float32BufferAttribute } from 'three';
 import { MeshBuilder } from '@elmhood/town-kit';
 import { Color } from 'three';
-import { buffersOf, inPieces, pack, unpack, type Trimesh } from './packed.ts';
+import { buffersOf, inOrder, inPieces, pack, unpack, type Trimesh } from './packed.ts';
 
 describe('pack and unpack', () => {
     it('gives back a building\'s geometry as it was', () => {
@@ -41,4 +41,13 @@ describe('inPieces', () => {
         expect(parts.flatMap(corners).sort()).toEqual(corners(whole).sort());
     });
     it('leaves a small one whole', () => expect(inPieces(whole, 1000)).toEqual([whole]));
+});
+
+describe('inOrder', () => {
+    it('puts numbers as a sort that compares them does, those alike in the order they stood', () => {
+        const some = [0, -0, 1e-40, -1e-40, 3.5, -3.5, 1e30, -1e30, 3.5, 0, -7, -7.000001];
+        const v = Float32Array.from({ length: 3000 }, (_, k) => (k < some.length ? some[k]! : Math.round(Math.sin(k * 12.9898) * 400) / 8));
+        const plainly = Uint32Array.from({ length: v.length }, (_, k) => k).sort((a, b) => v[a]! - v[b]!);
+        expect([...inOrder(v)]).toEqual([...plainly]);
+    });
 });
