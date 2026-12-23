@@ -108,7 +108,8 @@ export function lightAt(q: LightIn, out: Light): Light {
     out.fogFar = 900 * Math.pow(0.07, haze);
 
     // the sun until it has set, then the moon: whichever it is has no light at the change
-    const through = (1 - 0.94 * out.grey) * (1 - 0.35 * smooth(q.cloud, 0.2, 0.7));
+    // (none at all through a closed sky: the little that did glittered on the lake in the rain)
+    const through = (1 - 0.94 * out.grey) * (1 - smooth(out.grey, 0.7, 1)) * (1 - 0.35 * smooth(q.cloud, 0.2, 0.7));
     const sunK = smooth(q.sun, -0.8, 13);
     out.moonlight = q.sun < -1;
     if (!out.moonlight) {
