@@ -10,6 +10,7 @@
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
+    FacadeStyle,
     lowestRound, LocalFrame, MeshBuilder, Signs, archWindow, createBuildingMaterial, footprintUV, frameBox, gableRoof, ringWalls, windowWithSill, type WindowOptions,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
@@ -96,7 +97,7 @@ export default component<BuildingDetailProps>((ctx) => {
     windowWithSill(south, south.len * 0.7, y(PL + 0.8), 1.2, 1.5, win(2), C.cream);
 
     // ---- the roof and chimneys ----
-    gableRoof(body, f.sub((UN + US) / 2, (VE + VW) / 2, 0), { u0: -(US - UN) / 2, u1: (US - UN) / 2, W, eave: e, ridge, over: 0.4, gableOver: [0.3, 0.3], thick: 0.15, colour: C.roof, under: C.cream, fascia: C.cream });
+    gableRoof(body, f.sub((UN + US) / 2, (VE + VW) / 2, 0), { u0: -(US - UN) / 2, u1: (US - UN) / 2, W, eave: e, ridge, over: 0.4, gableOver: [0.3, 0.3], thick: 0.15, colour: C.roof, cover: FacadeStyle.Sheet, under: C.cream, fascia: C.cream });
     for (const u of [-3.4, -2.2]) {
         frameBox(body, f, u - 0.35, u + 0.35, -0.3, 0.4, ridge - 0.6, ridge + 0.85, C.chimney);
         frameBox(body, f, u - 0.42, u + 0.42, -0.37, 0.47, ridge + 0.85, ridge + 0.97, C.black);
