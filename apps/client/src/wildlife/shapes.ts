@@ -42,3 +42,19 @@ export function melted(balls: readonly Parameters<typeof ell>[], reach = 0.04): 
         return g;
     });
 }
+
+/** A limb (a snout, a neck) where it comes out of `balls`: it takes their light and colour there, and goes over into its own within some `reach` metres. */
+export function growing(limb: BufferGeometry, balls: readonly Parameters<typeof ell>[], reach = 0.04): BufferGeometry {
+    const p = limb.attributes.position!, n = limb.attributes.normal!, c = limb.attributes.color!, q = new Vector3(), sum = new Vector3();
+    for (let i = 0; i < p.count; i++) {
+        for (const [rx, ry, rz, x, y, z, own] of balls) {
+            q.set((p.getX(i) - x) / rx, (p.getY(i) - y) / ry, (p.getZ(i) - z) / rz);
+            const far = q.length(), slope = Math.hypot(q.x / rx, q.y / ry, q.z / rz) / (far || 1), w = Math.exp(-((Math.max(0, (far - 1) / (slope || 1)) / reach) ** 2));
+            if (w < 1e-3) continue;
+            sum.set(n.getX(i), n.getY(i), n.getZ(i)).multiplyScalar(1 - w).addScaledVector(q.set(q.x / rx, q.y / ry, q.z / rz).normalize(), w).normalize();
+            n.setXYZ(i, sum.x, sum.y, sum.z);
+            c.setXYZ(i, c.getX(i) + (own.r - c.getX(i)) * w, c.getY(i) + (own.g - c.getY(i)) * w, c.getZ(i) + (own.b - c.getZ(i)) * w);
+        }
+    }
+    return limb;
+}
