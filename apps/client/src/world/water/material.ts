@@ -2,7 +2,6 @@
 // active wave fronts tilt the reflected sky and carry the boats.
 import { BufferAttribute, Color, DoubleSide, MeshStandardMaterial, Vector4, type BufferGeometry } from 'three';
 import { LITEST } from '../../device.ts';
-import { farWater, plantLight } from '../../sky/materials.ts';
 import { PEBBLES } from '../ground/stone.ts';
 import type { Streams } from './streams.ts';
 import { lakeRoom } from './surface.ts';
@@ -51,46 +50,10 @@ export function setLakeRoom(geometry: BufferGeometry, brook?: Streams) {
 
 const shared = `
 varying vec3 vWaterPos;
-varying float vRoom, vFlow, vAcross;
+varying float vRoom;
+${LITEST ? 'const float vFlow = 0., vAcross = 0.;' : 'varying float vFlow, vAcross;'}
 uniform vec4 uLakeWeather;
 uniform vec4 uFronts[${active}];
-`;
-
-// Both pictures use the same flow phase and the same peat colours.
-const current = /* glsl */`
-float brookRun(float drift) {
-    return cos(6.2831853 * (vFlow - .625 * uLakeWeather.x) + drift);
-}
-vec3 brookColour(float edge, float grit) {
-    return mix(vec3(.032,.050,.036), mix(vec3(.096,.085,.064), vec3(.053,.051,.046), grit), edge);
-}
-`;
-
-// On phones the narrow channel takes its light from the shared sky colours.
-// Keep the lake path intact even where both share one draw.
-const phoneBrook = /* glsl */`
-if (vFlow > 0.) {
-    float wave = sin(dot(vWaterPos.xz, vec2(4.9, 3.8)) + uLakeWeather.x * 2.159845);
-    float chop = cos(dot(vWaterPos.xz, vec2(-3.3, 5.7)) - uLakeWeather.x * 2.945243 + wave);
-    float run = brookRun(1.7 * wave + chop);
-    float edge = smoothstep(.77,.97, abs(vAcross) + .032 * wave);
-    vec3 bed = brookColour(edge, .17 + .13 * wave) * uBankLight;
-    vec3 view = normalize(cameraPosition - vWaterPos);
-    // farWater already includes the lake's low-angle reflection weight.
-    float sky = clamp(1. - abs(view.y) + .043 * run + .038 * wave + .039 * chop, 0., 1.);
-    vec3 reflection = uFarWater * sky * sky * (1.55 - .92 * vRoom) * (1. - edge);
-    vec3 stream = bed * (1.22 + .10 * run) + reflection;
-    #ifdef WORLD_SHADING
-        // The outer few centimetres meet the snowy slope across a wet rim.
-        float lip = smoothstep(.91, .995, abs(vAcross) + .022 * wave);
-        stream = mix(stream, .82 * uBankLight, lip * uGround.x);
-    #endif
-    gl_FragColor = vec4(stream, 1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
-    return;
-}
 `;
 
 export function waterMaterial(): MeshStandardMaterial {
@@ -102,22 +65,16 @@ export function waterMaterial(): MeshStandardMaterial {
         sh.uniforms.uFronts = fronts;
         sh.uniforms.uLakeWeather = lakeWeather;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\n' + shared + 'attribute vec3 aRoom;')
+            .replace('#include <common>', '#include <common>\n' + shared + (LITEST ? 'attribute float aRoom;' : 'attribute vec3 aRoom;'))
             .replace('#include <begin_vertex>', `#include <begin_vertex>
+                ${LITEST ? 'vRoom = aRoom;' : `
                 // On a brook the spare swell weight carries tree cover.
                 vRoom = aRoom.y > 0. ? aRoom.z : aRoom.x;
                 vAcross = aRoom.x;
-                vFlow = aRoom.y;
+                vFlow = aRoom.y;`}
                 vWaterPos = transformed;`);
-        if (LITEST) {
-            sh.uniforms.uFarWater = farWater;
-            sh.uniforms.uBankLight = plantLight;
-            sh.fragmentShader = sh.fragmentShader
-                .replace('#include <common>', '#include <common>\nuniform vec3 uFarWater, uBankLight;')
-                .replace('#include <normal_fragment_begin>', phoneBrook + '#include <normal_fragment_begin>');
-        }
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\n' + shared + current + PEBBLES + 'float darkBand = 0., shelf = 0.;')
+            .replace('#include <common>', '#include <common>\n' + shared + PEBBLES + 'float darkBand = 0., shelf = 0.;')
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
                 vec2 p = vWaterPos.xz;
@@ -133,7 +90,7 @@ export function waterMaterial(): MeshStandardMaterial {
                 vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477+crossWind),
                                  cos(dot(p,vec2(-4.9,8.2))+t*9.621128-1.6*crossWind));
                 if (vFlow > 0.) {
-                    float run = brookRun(1.4*crossWind + .55*fine.x);
+                    float run = cos(6.2831853 * (vFlow - .625*t) + 1.4*crossWind + .55*fine.x);
                     g = vec2(.024,-.032) * run + .024 * fine;
                 } else {
                     for (int i=0; i<${active}; ++i) {
@@ -159,7 +116,7 @@ export function waterMaterial(): MeshStandardMaterial {
                     // Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
                     shelf = smoothstep(.49,.94,abs(vAcross) + .088*fine.y + .068*crossWind);
                     float grit = pebbles(p + fine * .012);
-                    diffuseColor.rgb = brookColour(shelf, grit);
+                    diffuseColor.rgb = mix(vec3(.032,.050,.036),mix(vec3(.096,.085,.064),vec3(.053,.051,.046),grit),shelf);
                 } else diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
                 roughnessFactor = vFlow > 0. ? .155 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
             }

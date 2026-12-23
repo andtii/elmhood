@@ -244,7 +244,7 @@ export const LightGround = component((ctx) => {
                 if (old) { root.remove(old.group); old.dispose(); }
                 else if (replace) { m.dispose(); return; }     // let go meanwhile
                 made.set(id, m); root.add(m.group); roads.set(id, m.roads); houses.set(id, m.houses?.mesh ?? null);
-                if (m.ground) registerTerrain(m.ground, m.bed);
+                if (m.ground) registerTerrain(m.ground, LITEST ? null : m.bed);
                 setLake(id, m.water);
                 lightLanding.set(id, landingOf(tx, ty, m.lake, railsNear(line.edges, tx, ty, 0)));
                 light.shown.add(id); light.version++;

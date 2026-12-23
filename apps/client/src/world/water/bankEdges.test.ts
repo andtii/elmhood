@@ -29,13 +29,13 @@ function boundary(mesh: GroundGrid, x0: number, z0: number) {
 }
 
 it('shares every inner edge, including the end at a pipe and the crossing into the next cell', () => {
-    const make = (x0: number, litest: boolean) => {
+    const make = (x0: number) => {
         const heights = Float32Array.from({ length: 51 * 51 }, (_, i) => 100 + .5 * Math.sin(x0 / 5 + i % 51) + .21 * Math.cos(Math.floor(i / 51)));
         const g = { n: 51, step: 5, heights, origin: [x0, 0] as const };
-        const brook = streams(g, 10, (x, z) => z === 125 && x < 385, (x) => -x, [{ pts: [[390, 0], [390, 250]], w: 5 }], [], undefined, litest)!;
+        const brook = streams(g, 10, (x, z) => z === 125 && x < 385, (x) => -x, [{ pts: [[390, 0], [390, 250]], w: 5 }])!;
         expect(brook.culverts).toBe(x0 ? 1 : 0);
         const mesh = groundGrid({ x: x0, z: 0 }, { heights, normals: new Float32Array(7803), shore: new Float32Array(5202) }, 51, 5, 10, 26, brook);
         return boundary(mesh, x0, 0);
     };
-    for (const litest of [false, true]) expect(make(0, litest)[1]).toEqual(make(250, litest)[0]);
+    expect(make(0)[1]).toEqual(make(250)[0]);
 });
