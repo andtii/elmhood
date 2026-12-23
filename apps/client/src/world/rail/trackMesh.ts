@@ -18,6 +18,7 @@ import type { Trimesh } from '../tileMeshes.ts';
 import { inRing, segDist, tileId, type XZ } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { drawInView, inParts } from '../inView.ts';
+import { atCrossing, streetsOver } from '../ground/atTracks.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
@@ -257,7 +258,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
     const g = t.terrain[0];
     const ballast = new SurfaceBuilder(), mapped = mappedAt(t), walls = t.areas.filter((a) => a.kind === 'platform'), walled = (x: number, z: number) => walls.some((a) => inRing(a.ring, x, z));
-    const rails = new Rails();
+    const rails = new Rails(), street = streetsOver(t);
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
     let made = 0;
@@ -266,9 +267,9 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         let hit = false;
         for (const p of e.pts) if (p[0] >= minX - 30 && p[0] < maxX + 30 && p[2] > minZ - 30 && p[2] <= maxZ + 30) { hit = true; break; }
         if (!hit) continue;
-        const S = edgeSections(e);
+        const S = finer(edgeSections(e));
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
-        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides) }; } return rows[i]!; };
+        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined) }; } return rows[i]!; };
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
@@ -277,7 +278,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
             rails.track(a, b);
             if (++made % PART === 0) yield;
         }
-        placeSleepers(e, S, inTile, sleepers, data);
+        placeSleepers(e, S, inTile, sleepers, data, false, street);
     }
     yield;
 
@@ -361,6 +362,8 @@ const BETWEEN = 14, PIECE = 1.7, HEAPED = 0.04;
 const LAID = 0.03;
 /** ... and at a fold up to this much more. */
 const FOLD = 0.12;
+/** In a street that goes over the track its bed is no higher over the ground than this (m): under the street's own surface (roads.ts ROAD_LIFT). */
+const UNDER = 0.03;
 /** Land somebody has mapped as something of its own: no ballast is laid over it. */
 const OWN = new Set(['platform', 'grass', 'verge', 'pitch', 'parking', 'bus_station', 'paved', 'water', 'cemetery']);
 
@@ -436,8 +439,17 @@ function topOf({ e, x, z }: { e: RailEdge; x: number; z: number }): number {
     return y;
 }
 
-/** Across the track at S, from left to right: how far from its middle and how high the ballast is. */
-export function bedRow(g: Grid, S: Section, drop: number, sides: Side[]): { o: number; y: number }[] {
+/** Cross-sections FINE metres apart where a street may go over the track, so its bed goes down under it just there. */
+const FINE = STEP / 4;
+const finer = (S: Section[]) => S.flatMap((a, i) => {
+    const b = S[i + 1];
+    if (!b || !atCrossing((a.x + b.x) / 2, (a.z + b.z) / 2)) return [a];
+    const mix = (f: number, p: number, q: number) => p + (q - p) * f;
+    return [0, 0.25, 0.5, 0.75].map((f): Section => ({ x: mix(f, a.x, b.x), y: mix(f, a.y, b.y), z: mix(f, a.z, b.z), tx: mix(f, a.tx, b.tx), tz: mix(f, a.tz, b.tz), s: mix(f, a.s, b.s) }));
+});
+
+/** Across the track at S, from left to right: how far from its middle and how high the ballast is; `street`: where one goes over the track, the bed lies under it. */
+export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?: (x: number, z: number) => boolean): { o: number; y: number }[] {
     const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid, wall }: Side) => {
         const land = (o: number, along = 0) => sampleGrid(g, S.x - S.tz * sg * o + S.tx * along, S.z + S.tx * sg * o + S.tz * along);
         // (over the ground where that is higher: it rises towards the platform here and there)
@@ -449,7 +461,12 @@ export function bedRow(g: Grid, S: Section, drop: number, sides: Side[]): { o: n
         const fold = Math.max(here, land(w, STEP / 2), land(w, -STEP / 2), ...[-1, 0, 1].map((k) => 2 * land((w + CROWN_W) / 2, (k * STEP) / 2) - crown));
         return { o: sg * w, y: Math.min(fold, here + FOLD) + LAID };
     };
-    return [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
+    const row = [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
+    if (!street) return row;
+    return row.map(({ o, y }) => {
+        const near = [-FINE, 0, FINE].flatMap((s) => [-FINE, 0, FINE].map((c): XZ => [S.x - S.tz * (o + c) + S.tx * s, S.z + S.tx * (o + c) + S.tz * s]));
+        return near.some((p) => street(...p)) ? { o, y: Math.min(y, ...near.map((p) => sampleGrid(g, ...p) + UNDER)) } : { o, y };
+    });
 }
 
 type Row = { S: Section; at: { o: number; y: number }[]; sides: Side[] };
@@ -506,8 +523,8 @@ function goesOn(e: RailEdge, data: RailData): Set<RailEdge> {
     return out;
 }
 
-/** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests). */
-export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false) {
+/** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests); `street`: where one goes over the track: none there. */
+export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false, street?: (x: number, z: number) => boolean) {
     const total = S[S.length - 1].s;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
     const r = rank(e), on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
@@ -547,6 +564,7 @@ export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: 
         q.setFromAxisAngle(up, yaw);
         const nx = tz, nz = -tx;
         const ox = shift ? nx * shift : 0, oz = shift ? nz * shift : 0;
+        if (street && [-1.3, 0, 1.3].some((o) => street(x + nx * o, z + nz * o))) continue;
         out.push(m.compose(p.set(x + ox, y, z + oz), q, sc.set(len, 1, 1)).clone());
     }
 }

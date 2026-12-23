@@ -21,12 +21,17 @@ export const FILLET = STREET.fillet;
 type Paved = GenTile['areas'][0] & { road?: string; level?: string; surface?: string; kerb?: boolean };
 type Apron = { ring: XZ[]; holes?: XZ[][] };
 
+/** Whether a point of tile `t` is on built-up land, which says what kerbs and pavements a street has. */
+export function builtUpIn(t: Pick<GenTile, 'areas'>): (p: XZ) => boolean {
+    const built = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind));
+    return (p) => built.some((a) => inRing(p, a.ring) && !(a.holes ?? []).some((h) => inRing(p, h)));
+}
+
 export function carriageway(t: GenTile, aprons: Apron[] = []) {
     const size = t.bounds.maxX - t.bounds.minX;
     // pieces with h (bridges, tunnels, ramps) are built by graded.ts
     const roads = (t.roads as Road[]).filter((r) => !r.tunnel && !r.h && r.pts.length > 1);
-    const builtUpAreas = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind));
-    const inBuiltUp = (p: XZ) => builtUpAreas.some((a) => inRing(p, a.ring) && !(a.holes ?? []).some((h) => inRing(p, h)));
+    const inBuiltUp = builtUpIn(t);
 
     // --- classify drivable pieces
     const drive: Info[] = [];
