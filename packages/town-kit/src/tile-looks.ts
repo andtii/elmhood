@@ -115,7 +115,8 @@ export type TileLook = {
   battens?: string;
   /** (or one or more at a height of their own: between the storeys) */
   band?: string | SeenBand | readonly SeenBand[];
-  /** so many metres of the house at that end, as seen from the street, have a flat roof (a garage, a carport beside the gable); a list: at both ends */
+  /** so many metres of the house at that end, as seen from the street, have a flat roof (a garage, a carport beside the gable); a list: at both ends. Along the
+   *  `'front'`, with `h` and `rise`: a long roof that comes down low to the street */
   flat?: FlatEnd | readonly FlatEnd[];
   /** how high the gutter hangs over the ground in front (m), as one sees it; the ridge stays where the laser measured it. Give `roofHeight`,
    *  from the gutter to the ridge, too where it measured nothing, or is known to be wrong */

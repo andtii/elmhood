@@ -146,7 +146,7 @@ export function cutRects(ring: XZ[], body?: { v0: number; v1: number }, main?: X
  *  is a degree or two off (the gable over a low end stands along them). */
 export function endWay(b: Pick<GenBuilding, 'front' | 'obb'>, side: FlatEnd['side']): XZ {
   const { nx, nz } = towards(b.front ?? 0, { nx: Math.cos(b.obb.angle), nz: Math.sin(b.obb.angle) });
-  return side === 'right' ? [nz, -nx] : side === 'left' ? [-nz, nx] : [-nx, -nz];
+  return side === 'right' ? [nz, -nx] : side === 'left' ? [-nz, nx] : side === 'front' ? [nx, nz] : [-nx, -nz];
 }
 /** Its flat-roofed ends. */
 export const flatEnds = ({ flatEnd: e }: Pick<GenBuilding, 'flatEnd'>): readonly FlatEnd[] => (!e ? [] : 'side' in e ? [e] : e);
