@@ -20,6 +20,6 @@ export const PARADIS_PLACES: FootPlace[] = (() => {
         out.push({ id: 'paradis-pulkor', name: 'Pulkor & linbana', icon: '🛷', note: 'Åk upp och susa ner', x: p.x, z: p.z, yaw: l.yaw, season: 'snow' });
         out.push({ id: 'paradis-linbana', name: 'Linbanan', icon: '🚡', note: 'Upp till toppen med cykeln', x: p.x, z: p.z, yaw: l.yaw, season: 'bare' });
     }
-    out.push({ id: 'paradis-fjallet', name: 'Paradisfjället', icon: '🏂', note: 'Snowboard och skidor', x: BACK.x, z: BACK.z, yaw: BACK.yaw });
+    out.push({ id: 'paradis-fjallet', name: 'Paradisfjället', icon: '🏂', note: 'Snowboard och skidor', x: BACK.x, z: BACK.z, yaw: BACK.yaw + Math.PI });
     return out;
 })();

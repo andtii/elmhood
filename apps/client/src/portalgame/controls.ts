@@ -1,5 +1,6 @@
 // What the games behind a portal hear: keys held and keys pressed (caught before the town hears them), a gamepad, and a
 // stick and buttons on a touch screen. Each game says which keys and buttons it has, and makes them into its own steering.
+// A key let go is heard by the town too: one walks in with W down, and else the town would think it still is on coming back.
 import { typingIn } from '../hud/typing.ts';
 
 const connected = () => navigator.getGamepads?.().find((g) => g?.connected) ?? null;
@@ -28,7 +29,7 @@ export function listen<A extends string, P extends string>({ hold, press, pad, o
         const a = hold[e.code], p = press[e.code];
         if (a) { held.add(a); if (!onButton(e)) e.preventDefault(); } else if (p && !e.repeat && !onButton(e)) { e.preventDefault(); on(p); }
     };
-    const up = (e: KeyboardEvent) => { e.stopPropagation(); const a = hold[e.code]; if (a) held.delete(a); };
+    const up = (e: KeyboardEvent) => { const a = hold[e.code]; if (a) held.delete(a); };
     const clear = () => { held.clear(); touch.x = touch.y = 0; cleared?.(); };
     addEventListener('keydown', down, true); addEventListener('keyup', up, true); addEventListener('blur', clear);
     return {
