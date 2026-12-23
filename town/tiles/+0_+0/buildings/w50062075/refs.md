@@ -14,6 +14,13 @@ everything visual is in `building.tsx`. The footbridge and stair are in `../../t
   - https://commons.wikimedia.org/wiki/File:%C3%84lmhult_station,_20220507.jpg (platform side, 2022)
 - OSM: steps w1446699181 / w1446699184 (terrace steps -> door positions), footbridge w437879988.
 
+## How it is drawn
+- Walls, plinth and terrace have the houses' material (town-kit's `createBuildingMaterial`), with a coat of render
+  (`rendered`) on every upright face of 0.4 m or more. That the terrace wall is smooth render and not blocks is a guess.
+- The walls aren't cut open: glass, bars and door leaves lie on them, 0.6 to 3.4 cm out, inside surrounds that stand 5 cm
+  out. (Until December 2026 they lay behind the wall's face, and no window or door was seen.) Which windows are lit in the
+  evening is made up.
+
 ## Known gaps / next steps
 - Track-side facade is a guess (only the north cross gable is mirrored); check Street View from the platform.
 - Window counts/positions per bay are approximate; verify bay by bay against Street View.
