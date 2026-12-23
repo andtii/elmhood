@@ -18,6 +18,9 @@ export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
  *  something else to pose it (a bicycle, a board, a guitar), so it neither shifts its weight nor looks round. */
 export type FigureAnim = 'idle' | 'still' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled' | 'selfie';
 
+/** How far open the mouth of somebody who speaks is at `t` s (0..1): syllables, some four or five a second and never quite alike; −1: shut, for breath, now and then. */
+export const mouthOpen = (t: number) => (Math.sin(t * 1.9 + Math.sin(t * 0.7)) < -0.8 ? -1 : smooth(-0.5, 0.9, Math.sin(t * 27 + 2.2 * Math.sin(t * 4.7))) * (0.6 + 0.4 * Math.sin(t * 7.9)));
+
 /** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
 export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
 
@@ -68,11 +71,13 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let dice = Math.floor(seed * 9973) + 1;
     /** 0..1, its own row of them */
     const chance = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
+    let talks = false, vW = 0;                    // speaking, and how much
     let expr: Expression = 'glad';
     const ex = { smile: 1, oh: 0, flat: 0, lids: 0, brow: 0, browTilt: 0, eyes: 1, bounce: 1, shiver: 0 };
     const v3 = new Vector3();
 
     function setExpression(e: Expression) { expr = e; }
+    function talk(on: boolean) { talks = on; }
 
     /** `rise`: how fast the figure goes up (m/s), for the arms on a trampoline. */
     function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0) {
@@ -103,6 +108,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         iW = approach(iW, anim === 'iron' || anim === 'give' ? 1 : 0, 6, dt);
         hW = approach(hW, anim === 'selfie' ? 1 : 0, 6, dt);
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
+        vW = approach(vW, talks ? 1 : 0, talks ? 9 : 14, dt);
+        const said = vW > 0.4 ? mouthOpen(t + seed * 9) : -1;
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
         lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
         rW = approach(rW, isWaterski(anim) ? 1 : 0, 7, dt);
@@ -183,7 +190,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         const lean = -(0.05 + 0.24 * run * (1 - kW)) * mov - 0.3 * kW * (0.4 + 0.6 * mov) - 0.34 * tW * (0.3 + 0.7 * mov) - 0.5 * (fW - gW) - 0.32 * squeeze - 0.12 * fan + 0.14 * sip + 0.08 * cW + 0.2 * rW * (1 - tuck)
             - 0.085 * push * (1 - glide) * (1 - sW) * (1 - wet) * (1 - rW) * (1 - fW) * (1 - aW);
         body.rotation.set(
-            lean - 0.04 * wW + 0.06 * bW,
+            lean - 0.04 * wW + 0.06 * bW - vW * 0.022 * (1 + Math.sin(t * 5.1)),
             look - 0.07 * Math.cos(TAU * step) * feet * (1 - 0.4 * run) + 0.08 * c * mov * glide + dW * 0.3 * Math.sin(beat / 2),
             0.04 * c * mov * glide - 0.03 * over1 + 0.05 * weight + bank * mov + dW * 0.14 * Math.sin(beat / 2 + 0.6),
         );
@@ -226,6 +233,11 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             if (kW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.05 * k), r.y + 0.07 * k, -0.05 * k + 0.3 * k * mov * sg * s), kW);
             // skating: the arms swing wide across the stride, and rest behind the back when gliding slowly
             if (tW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.04 * k + 0.1 * k * mov * Math.max(0, -sg * s)), r.y + 0.03 * k, lerp(0.16 * k, -0.22 * k * sg * s, mov)), tW);
+            // speaking: one hand after the other comes up and says it too, less the faster it goes
+            if (vW > 0.001) {
+                const up = vW * smooth(0.15, 0.75, Math.sin(t * 1.5 + seed * 20 + i * Math.PI)) * (1 - 0.8 * run) * (1 - sW);
+                if (up > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.03 * k), r.y + (0.2 + 0.035 * Math.sin(t * 7.3)) * k, front - (0.1 + 0.05 * Math.sin(t * 4.1 + i)) * k), up);
+            }
             // wave: the right hand high beside the face, waving to and fro
             if (i === 0 && wW > 0.001) {
                 const wx = sg * (dims.R + 0.13 * k) + 0.05 * k * Math.sin(t * 13), wy = dims.top - 0.12 * k + 0.015 * k * Math.cos(t * 13);
@@ -289,6 +301,12 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bones[FB.smile].scale.setScalar(glad);
         bones[FB.oh].scale.setScalar(oh * (1 - wW));
         bones[FB.flat].scale.setScalar(ex.flat * (1 - Math.max(happy, oh)));
+        // speaking: one mouth, wide when it is nearly shut and rounder the more it opens
+        if (said >= 0) {
+            bones[FB.oh].scale.set(1.5 - 0.35 * said, 0.35 + 0.95 * said, 1);
+            bones[FB.smile].scale.setScalar(0);
+            bones[FB.flat].scale.setScalar(0);
+        }
         for (let i = 0; i < 2; i++) {
             const sg = i === 0 ? 1 : -1, b = bones[i === 0 ? FB.browR : FB.browL];
             b.position.set(restBrow[i].x, restBrow[i].y + ex.brow * k + 0.008 * k * wW, restBrow[i].z);
@@ -309,7 +327,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     }
 
     return {
-        update, setExpression,
+        update, setExpression, talk,
         get expression() { return expr; },
         /** The mug: how much it is out (0..1) and how far it is lifted to the mouth (0..1). */
         get beer() { return { out: mW, sip }; },

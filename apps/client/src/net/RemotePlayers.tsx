@@ -160,7 +160,9 @@ export const RemotePlayers = component((ctx) => {
             if (e.glow) { e.glow.group.visible = glowing; e.glow.group.position.copy(e.a.group.position); if (glowing) e.glow.update(dt); }
             const hide = hiding.has(id) || selfie.on;
             e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
-            showTalking(e.a.group, showBubble(speaking.has(id), stateTalks(r), hide || silencedId(id))); // after the line above, which shows every Sprite
+            const talks = showBubble(speaking.has(id), stateTalks(r), hide || silencedId(id));
+            e.a.talk(talks);
+            showTalking(e.a.group, talks); // after the line above, which shows every Sprite
             showSpeech(e.a.group, hide ? '' : speechOf(id, now));
             const veiled = tableSight.now ? inTheWay(tableSight.now, pose.x, pose.y, pose.z, e.veiled) : '';
             veil(e.a.group, veiled, e.veiled);

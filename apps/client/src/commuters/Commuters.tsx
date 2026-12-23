@@ -14,6 +14,7 @@ import type { Avatar } from '../player/avatar.ts';
 import { rng } from '../world/nature/rand.ts';
 import { prepRoute, tripPose, tripsAt, type Pose, type Route, type Trip } from './schedule.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
+import { says } from '../folksound/near.ts';
 import { RADIUS, HEIGHT } from '../physics/playerBody.ts';
 import { routesFrom, worthRetry, type RoutesModule } from './routes.ts';
 
@@ -101,6 +102,7 @@ export const Commuters = component((ctx) => {
             if (Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < FEED_RANGE) feedPush(solid, e.trip.id, pose.x, pose.y, pose.z, RADIUS, HEIGHT);
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
+            e.a.talk(says(e.trip.id, solid.t));
             e.a.update(dt, pose.speed, pose.speed > 0 ? 'walk' : 'idle', 0);
         }
     });
