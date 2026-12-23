@@ -3,6 +3,7 @@ import { barnGates } from '../../../../packages/town-kit/src/barn-details.ts';
 import { wallsOf } from '../../../../packages/town-kit/src/block-details.ts';
 import { FacadeStyle, facadeStyle } from '../../../../packages/town-kit/src/facade.ts';
 import { heightOf, largeBuildings, lowerOf, purposeOf } from '../../../../packages/town-kit/src/large-buildings.ts';
+import { officesOf, worksGates } from '../../../../packages/town-kit/src/works-details.ts';
 import { MeshBuilder } from '../../../../packages/town-kit/src/mesh-builder.ts';
 import type { GenBuilding, GenTile, XZ } from '../../../../packages/town-kit/src/types.ts';
 
@@ -55,5 +56,18 @@ describe('large buildings', () => {
     for (const g of gates) { expect(g.h).toBeLessThan(b.height); expect(g.a - g.hw).toBeGreaterThan(0); expect(g.a + g.hw).toBeLessThan(g.e.L); if (g.e === door) expect(Math.abs(g.a - 20)).toBeGreaterThan(g.hw + 0.5); }
     expect(barnGates(b, walls, door, 20, { ...open, free: () => false })).toEqual([]);
     expect(barnGates(b, walls, door, 20, { ...open, rise: () => -3 })).toEqual([]);
+  });
+  it('a large store has its docks in a row, on their wall and clear of each other, a low one none', () => {
+    const open = { free: () => true, rise: () => 0 }, all = Array.from({ length: 40 }, (_, i) => box(`w${i}`, 0, 0, 110, 40, { kind: 'warehouse', height: 8 }));
+    let rows = 0;
+    for (const b of all) {
+      const walls = wallsOf(new MeshBuilder(), b), gates = worksGates(b, walls, walls[0], open);
+      if (gates.filter((g) => g.dock).length > 6) rows++;
+      for (const g of gates) { expect(g.a - g.hw).toBeGreaterThan(0); expect(g.a + g.hw).toBeLessThan(g.e.L); expect(g.y + g.h).toBeLessThan(b.height); for (const o of gates) if (o !== g && o.e === g.e) expect(Math.abs(o.a - g.a)).toBeGreaterThan(g.hw + o.hw); }
+      const at = officesOf(b, walls[0]!, 55);
+      expect(at).not.toBeNull(); expect(at![0] > 57 || at![1] < 53).toBe(true);
+      expect(worksGates({ ...b, height: 2.6 }, walls, walls[0], open).every((g) => !g.dock)).toBe(true);
+    }
+    expect(rows).toBeGreaterThan(15);
   });
 });

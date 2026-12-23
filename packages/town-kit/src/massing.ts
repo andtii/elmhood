@@ -404,7 +404,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   if (!house && fac && isOutbuilding(fac.style)) addGarageOpenings(m, b, fac.doorEdge ?? -1, new Color(b.trimColour ?? WHITE));
   if (opts.noRoof) return;
   const at = opts.details?.bare && fac && frontDoor(b, fac), bare = !!at && !!opts.details?.bare?.(at.x, at.z);
-  if (opts.details && !house && fac) addBlockDetails(m, opts.details.solid, b, fac, wall, opts.details.site, bare);
+  if (opts.details && !house && fac) addBlockDetails(m, opts.details.solid, b, fac, wall, opts.details.site, bare, opts.details.bare);
   const shape = b.roof.shape;
   /** the flat roof over the walls, or the ceiling under a pitched one; a low part has its own, and the house's wall over it */
   const lid = (colour: Color) => {
