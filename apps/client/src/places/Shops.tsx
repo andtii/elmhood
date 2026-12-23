@@ -17,13 +17,13 @@ import {
     MeshStandardMaterial, Raycaster, Vector3, type Intersection,
 } from 'three';
 import { hashString, isOpen } from '@elmhood/protocol';
-import { handDoors, handPanes, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
+import { handDoors, handPanes, MeshBuilder, MAX_SHOPS, SHOP_ROOM, shopReach, shopUniforms, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { detailLoaders, tileData, tileLayerLoaders } from '../world/tileIndex.ts';
 import { environment } from '../sky/environment.ts';
 import { onPlaces, placeTime, PLACES_OFF } from './store.ts';
-import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
+import { behindGlass, frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
 import { doorFor, wayOpen } from './doors.ts';
 import { DoorSet, type Doorway } from './DoorSet.ts';
@@ -37,9 +37,6 @@ const REACH = 4;                         // metres: a hand-made shop's windows e
 const QUADS = MAX * 5;                   // a name, two windows, the door's glass, a plate
 const BOARD = ['#23404f', '#5a2a2c', '#2e4632', '#3b3350', '#5a4620', '#2b2d30'];
 const FRAME = ['#2d3133', '#3a2c22', '#e6e2d6', '#26332b'];
-
-/** Kinds you sit down in: lamps and tables behind the glass instead of shelves. */
-const ROOM = new Set(['cafe', 'restaurant', 'fastfood', 'hair', 'bank', 'office']);
 
 const frameOf = (p: Front) => FRAME[(hashString(p.id) >>> 8) % FRAME.length];
 
@@ -225,7 +222,7 @@ export const Shops = component((ctx) => {
             shopProbe.near.push({ id: p.id, name: p.name, open });
             const pic = (r0: number, r1: number, h0: number, h1: number, o: number, uv: Uv, k: number) =>
                 put(geo, q++, at(p, s, r0, h0, o), at(p, s, r1, h0, o), at(p, s, r1, h1, o), at(p, s, r0, h1, o), uv, k, k, k);
-            const glass = open ? 0.42 + 0.5 * dark : 0.5 * day, inside = !open ? UV.blind : ROOM.has(p.kind) ? UV.room : UV.inside;
+            const glass = open ? 0.42 + 0.5 * dark : 0.5 * day, inside = !open ? UV.blind : behindGlass(p.kind) === 'goods' ? UV.inside : UV.room;
             doorway(p, s, open, inside, glass);
             const plateK = Math.max(day, open ? 0.75 : 0.3), plate = open ? UV.open : UV.closed;
             if (s.shop) {
@@ -240,7 +237,7 @@ export const Shops = component((ctx) => {
                 pic(-PLATE_W / 2, PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, THICK + 0.03, plate, plateK);
             } else {
                 // a hand-made building's own windows (the building material lights them)
-                if (lights < MAX_SHOPS) shopUniforms.uShops.value[lights++].set(s.x, s.y, s.z, open ? REACH : -REACH);
+                if (lights < MAX_SHOPS) shopUniforms.uShops.value[lights++].set(s.x, s.y, s.z, shopReach(REACH, open, SHOP_ROOM[behindGlass(p.kind)]));
                 const way = doorFor(handDoors.values(), s.x, s.y, s.z, p.door.nx, p.door.nz);
                 if (way?.way) {
                     // over a door one can walk in through (windows and other doors beside it)

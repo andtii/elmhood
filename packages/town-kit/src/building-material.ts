@@ -224,7 +224,7 @@ float fRough = -1.0;
     if (uNight > 0.01) fRoom(seed, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
     if (vFC.x < 0.0) { // (pane-room.ts)
       fShops();
-      fInside = fPaneRoom(normalize(vNormal * mat3(viewMatrix)), gp, vec2(-vFC.x, vFC.y), fShop.x);
+      fInside = fPaneRoom(normalize(vNormal * mat3(viewMatrix)), gp, vec2(-vFC.x, vFC.y), fShop.z);
       diffuseColor.rgb = vec3(0.012);
     }
   } else if (fStyle == 11.0 || fStyle == 12.0) {
@@ -656,6 +656,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-19';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-20';
   return mat;
 }

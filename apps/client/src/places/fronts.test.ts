@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import town from '../../../../town/places.gen.json';
 import type { TownPlace } from '@elmhood/protocol';
-import { frontsOf, isFront, lookedAt, nearFronts, shopSize, wallRoom, type Front } from './fronts.ts';
+import { behindGlass, frontsOf, isFront, lookedAt, nearFronts, shopSize, wallRoom, type Front } from './fronts.ts';
+import { SHOP_ROOM, shopReach } from '@elmhood/town-kit';
 
 const shop = (id: string, x: number, z = 0, over: Partial<TownPlace> = {}): TownPlace =>
     ({ id, name: id, kind: 'shop', type: 'clothes', x, z, tile: '+0_+0', hours: '24/7', b: 'w1', door: { x, z, nx: 0, nz: 1 }, ...over });
@@ -60,4 +61,12 @@ test('the place you look at: near, ahead, from the street side', () => {
     assert.equal(lookedAt(list, 0, 6, 0, 9, 0, 1), null);        // looking away
     assert.equal(lookedAt(list, 0, -6, 0, -9, 0, 1), null);      // from behind the wall
     assert.equal(lookedAt(list, 0, 30, 0, 33, 0, -1), null);     // too far
+});
+
+test('behind the panes: goods in a shop, tables in a café, neither at the hairdresser; the shader reads it back', () => {
+    assert.deepEqual((['shop', 'library', 'cafe', 'restaurant', 'hair', 'bank'] as const).map(behindGlass), ['goods', 'goods', 'tables', 'tables', 'plain', 'plain']);
+    for (const room of Object.values(SHOP_ROOM)) for (const open of [true, false]) {
+        const w = shopReach(4, open, room);
+        assert.deepEqual([w > 0, Math.abs(w) % 50, Math.floor(Math.abs(w) / 50)], [open, 4, room]);   // as SHOPS_GLSL does
+    }
 });

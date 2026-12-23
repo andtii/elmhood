@@ -7,32 +7,41 @@ import { Vector4 } from 'three';
 export const MAX_SHOPS = 22;
 
 export const shopUniforms = {
-  /** door x, ground y, door z, and how far its windows reach along the wall: + open, - closed */
+  /** door x, ground y, door z, and how far its windows reach along the wall (shopReach): + open, - closed */
   uShops: { value: Array.from({ length: MAX_SHOPS }, () => new Vector4()) },
   uShopCount: { value: 0 },
 };
 
-/** Declares fShops(): sets fLit and fLitCol for the glass at vFW, and fShop: how much it is a shop's (below 0: not asked yet), and
- *  whether that is open. Call it for glass only. */
+/** What one sees behind a shop's panes (pane-room.ts): nothing of its own, goods on shelves, or tables. */
+export const SHOP_ROOM = { plain: 0, goods: 1, tables: 2 } as const;
+/** The fourth number of a shop in `uShops`: how far its windows reach (m, under 50), its room, whether it is open. */
+export const shopReach = (reach: number, open: boolean, room: number) => (reach + 50 * room) * (open ? 1 : -1);
+/** Its room goes on so many times as far as its light, where no other shop's door is nearer. */
+const ROOM_ON = 2.2;
+
+/** Declares fShops(): sets fLit and fLitCol for the glass at vFW, and fShop: how much it is a shop's (below 0: not asked yet),
+ *  whether that is open, and its room. Call it for glass only. */
 export const SHOPS_GLSL = /* glsl */ `
 uniform vec4 uShops[${MAX_SHOPS}];
 uniform int uShopCount;
-vec2 fShop = vec2(-1.0, 0.0);
+vec3 fShop = vec3(-1.0, 0.0, 0.0);
 void fShops() {
-  float best = 1e6, near = 0.0, lit = 0.0;
+  float best = 1e6, near = 0.0, lit = 0.0, nearest = 1e6, room = 0.0;
   for (int i = 0; i < ${MAX_SHOPS}; i++) {
     if (i >= uShopCount) break;
     vec4 s = uShops[i];
     float up = vFW.y - s.y;
     if (up < -0.2 || up > 3.2) continue;
     float d = distance(vFW.xz, s.xz);
-    if (d > abs(s.w) || d > best) continue;
+    float reach = mod(abs(s.w), 50.0);
+    if (d < nearest && d < reach * ${ROOM_ON.toFixed(1)}) { nearest = d; room = floor(abs(s.w) / 50.0); }
+    if (d > reach || d > best) continue;
     best = d;
-    near = 1.0 - smoothstep(abs(s.w) - 1.2, abs(s.w), d); // no hard edge across a window
+    near = 1.0 - smoothstep(reach - 1.2, reach, d); // no hard edge across a window
     lit = s.w > 0.0 ? 0.55 + 0.3 * smoothstep(0.0, 2.6, up) : 0.0;
   }
   if (lit > 0.0) fLitCol = mix(fLitCol, vec3(1.0, 0.76, 0.46), near);
   fLit = mix(fLit, lit, near);
-  fShop = vec2(near, step(0.01, lit));
+  fShop = vec3(near, step(0.01, lit), room);
 }
 `;
