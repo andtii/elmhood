@@ -3,7 +3,7 @@
 // SECTIONS, and what it shows in Admin.tsx.
 import type { IconName } from './icons.tsx';
 
-export type Page = 'home' | 'online' | 'search' | 'banned' | 'reports' | 'notes' | 'tags' | 'server' | 'load' | 'dev' | 'epics' | 'pulls' | 'staff' | 'log';
+export type Page = 'home' | 'online' | 'search' | 'banned' | 'reports' | 'notes' | 'tags' | 'server' | 'load' | 'dev' | 'epics' | 'pulls' | 'halsning' | 'staff' | 'log';
 /** `admin`: only admins have it */
 export const PAGES: Record<Page, { title: string; hash: string; admin?: true }> = {
     home: { title: 'Översikt', hash: '#oversikt' },
@@ -19,6 +19,7 @@ export const PAGES: Record<Page, { title: string; hash: string; admin?: true }> 
     dev: { title: 'Tavlan', hash: '#dev', admin: true },
     epics: { title: 'Epics', hash: '#epics', admin: true },
     pulls: { title: 'Pull requests', hash: '#pull-requests', admin: true },
+    halsning: { title: 'Hälsningstavlan', hash: '#halsning', admin: true },
     staff: { title: 'Personal', hash: '#personal', admin: true },
     log: { title: 'Logg', hash: '#logg', admin: true },
 };
@@ -30,6 +31,7 @@ const SECTIONS: Section[] = [
     { id: 'order', title: 'Ordning', icon: 'flag', pages: ['reports', 'notes', 'tags'] },
     { id: 'server', title: 'Servern', icon: 'server', pages: ['server', 'load'] },
     { id: 'dev', title: 'Dev', icon: 'board', pages: ['dev', 'epics', 'pulls'] },
+    { id: 'town', title: 'Stan', icon: 'camera', pages: ['halsning'] },
     { id: 'team', title: 'Team', icon: 'shield', pages: ['staff', 'log'] },
 ];
 

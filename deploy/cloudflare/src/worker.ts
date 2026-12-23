@@ -35,6 +35,8 @@
 //     player would be two (cookies and passkeys belong to an address).
 //   - /api/turn (the ICE servers for voice calls) too: with the secrets TURN_KEY_ID and
 //     TURN_KEY_API_TOKEN it gets a player credentials for Cloudflare's TURN relay.
+//   - /api/greeting/* (Hälsningstavlan, packages/protocol/src/greeting.ts) too, from D1 and the
+//     photo jobs' bucket (deploy/cloudflare/src/greeting.ts).
 //   - /api/photos/* (photo jobs: builders' photos of the real town, AGENTS.md section 34) too, from
 //     D1 and the private R2 bucket `elmhood-photos` (photos.ts, set-up-photos.sh).
 //   - /api/scores (the arcade's shared top list, packages/protocol/src/scores.ts) too: who posts
@@ -71,6 +73,8 @@ import { GRAFFITI_PATH, handleGraffiti } from '../../../packages/protocol/src/gr
 import { d1TagStore, ensureGraffitiSchema, forgetTags } from './graffiti.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
+import { greetingAdmin, GREETING_PATH, handleGreeting } from '../../../packages/protocol/src/greeting.ts';
+import { d1GreetingStore, ensureGreetingSchema } from './greeting.ts';
 import { d1AccountStore, d1AdminStore, d1PlayerStore, d1ReportStore, ensureSchema, forgetOld, newGuestToday } from './players.ts';
 import { handleReport, handleReportList } from '../../../packages/protocol/src/report.ts';
 import { REPORT_PATH, REPORTS_ADMIN_PATH } from '../../../packages/protocol/src/reportTypes.ts';
@@ -298,6 +302,20 @@ async function photos(request: Request, env: Env): Promise<Response> {
     }
 }
 
+/** /api/greeting/* (Hälsningstavlan): the database and the photo jobs' bucket; admins write with accounts on. */
+async function greeting(request: Request, env: Env): Promise<Response> {
+    if (!env.DB || !env.PHOTOS) return handleGreeting(request, null);
+    try {
+        await ensureGreetingSchema(env.DB);
+        const on = accountsOn(env);
+        if (on) await ensureSchema(env.DB);
+        return await handleGreeting(request, d1GreetingStore(env.DB, env.PHOTOS), Date.now(), on ? greetingAdmin(d1AdminStore(env.DB)) : undefined);
+    } catch (e) {
+        console.error(`greeting failed: ${(e as Error).message}`);
+        return apiError('Det gick inte just nu. Försök igen.', 503);
+    }
+}
+
 const controller = (env: Env) => (env.CONTROLLER_NAME && env.CONTROLLER_CONTACT ? { name: env.CONTROLLER_NAME, contact: env.CONTROLLER_CONTACT } : null);
 const google = (env: Env) => (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : undefined);
 
@@ -318,6 +336,7 @@ async function api(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === TURN_PATH) return turn(request, env);
     if (path.startsWith(`${PHOTOS_PATH}/`)) return photos(request, env);
+    if (path === GREETING_PATH || path.startsWith(`${GREETING_PATH}/`)) return greeting(request, env);
     const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
     const friends = path === FRIENDS_PATH || path === GROUPS_PATH, dots = path === DOTS_PATH, graffiti = path === GRAFFITI_PATH;
