@@ -99,7 +99,7 @@ if ( uLampMap.w > 0.001 ) {
             // the lamp in a wet street: a streak from its foot towards whoever looks, as the film of water is uneven;
             // it ends where a mirror would show the lamp itself, and it does not fade as the light on the ground does
             vec3 look = normalize( wp - cameraPosition );
-            vec2 ahead = normalize( look.xz );
+            vec2 ahead = normalize( look.xz + 1e-5 );   // (straight down there is no way ahead)
             float across = to.x * ahead.y - to.z * ahead.x, rise = - look.y - normalize( to ).y, flat4 = 1.0 - clamp( - look.y, 0.0, 1.0 );
             float wide = across * across;
             float streak = ( exp( - wide * 2.5 ) + 0.4 * exp( - wide * 0.12 ) ) * exp( - rise * rise * ( rise > 0.0 ? 40.0 : 1.6 ) ) * smoothstep( -0.5, 3.5, dot( to.xz, ahead ) );
