@@ -1,0 +1,4 @@
+.glide-line.swim-suit { padding: 0; pointer-events: auto; }
+.swim-suit .chat-prompt { position: static; transform: none; }
+.swim-air { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.swim-air progress { width: min(36vw, 150px); height: 12px; accent-color: #81e3df; }

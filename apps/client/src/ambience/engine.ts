@@ -1,3 +1,4 @@
+import { immersion } from '../swim/dive.ts';
 // The sound itself: the looped layers (mix.ts says how loud each is) and the one-shots, made with
 // Web Audio from noise and oscillators, no sound files. A layer's nodes exist only while it can be
 // heard, and everything that moves by itself (gusts, lapping water) is driven by slow noise on the
@@ -138,7 +139,7 @@ export class AmbienceEngine {
     set(l: Levels, waterPan: number, hush: number, off: boolean) {
         if (!this.alive) return;
         const t = this.ac.currentTime;
-        this.muffle(brightness(l.room, hush));
+        this.muffle(immersion.depth > 0 ? 420 : brightness(l.room, hush));
         for (const k of LAYERS) {
             const v = off ? 0 : l[k];
             this.levels[k] = v;
