@@ -10,11 +10,10 @@ import { component } from 'sigx';
 import {
     Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry, type CanvasTexture,
 } from 'three';
-import { lowestRound, footprintUV, MeshBuilder, canvasPicture, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import { lowestRound, footprintUV, MeshBuilder, canvasPicture, createBuildingMaterial, FacadeStyle, placeChance, rendered, type FacadeVertex, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import { GABLE_N, GABLE_S, GABLE_W, hallLayout, PILASTERS, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
 import { waitingRoom } from './waiting-room.ts';
-import { environment } from '../../../../../apps/client/src/sky/environment.ts';
-import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
+import { daylit } from '../../../../../apps/client/src/hall/daylit.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -33,6 +32,8 @@ const C = {
 
 const ROOF_H = 4.3;
 const OVER = 0.5;
+/** How far out from the wall a door's leaf lies, a window's glass and its bars (m): behind the surround, which stands 5 cm out. */
+const LEAF = 0.006, GLASS = 0.02, BARS = 0.034;
 
 // u positions (metres along the ridge, + = south) read off the photos and the OSM steps
 const STEPS = [11.7, -5.7, -21];
@@ -45,7 +46,6 @@ export default component<BuildingDetailProps>((ctx) => {
     // By day what comes in through the windows counts too: paler and brighter then, warm in the evening
     const roomMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), lampMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     made.push(roomMat, lampMat);
-    useTimedFrame('hallar', () => { const d = environment.daylight; roomMat.color.setRGB(0.8 + 0.24 * d, 0.74 + 0.31 * d, 0.66 + 0.44 * d); });
     // built a part a frame (world/steps.ts): it is a lot for one
     void inParts(ctx, shown, (function* () {
         const g = ctx.props.gen;
@@ -60,25 +60,40 @@ export default component<BuildingDetailProps>((ctx) => {
         const stairs = [...STEPS, hall.door]; // steps up to the terrace (and breaks in its railing)
 
         const body = new MeshBuilder();
-        const glass = new MeshBuilder();
         const signs: { geo: BufferGeometry; tex: CanvasTexture }[] = [];
 
+        /** An upright face from `from` to `to` along (u or v) and `a` to `b` high: a wall's coat of render, seen by the houses' material, or plain when it is a trim. */
+        const upright = (m: MeshBuilder, at: (k: number, y: number) => V3, from: number, to: number, a: number, b: number, col: Color, n: V3) => {
+            const fv = rendered(from, to, a, b);
+            m.quad(at(from, a), at(to, a), at(to, b), at(from, b), col, n, fv?.(from, a), fv?.(to, a), fv?.(to, b), fv?.(from, b));
+        };
+        /** The four sides of a box; `town`: also the one towards the square (v = v0). */
+        const sides = (m: MeshBuilder, u0: number, u1: number, v0: number, v1: number, a: number, b: number, col: Color, town = true) => {
+            if (town) upright(m, (k, y) => P(k, v0, y), u0, u1, a, b, col, N(0, -1, 0));
+            upright(m, (k, y) => P(k, v1, y), u0, u1, a, b, col, N(0, 1, 0));
+            upright(m, (k, y) => P(u0, k, y), v0, v1, a, b, col, N(-1, 0, 0));
+            upright(m, (k, y) => P(u1, k, y), v0, v1, a, b, col, N(1, 0, 0));
+        };
         const box = (m: MeshBuilder, u0: number, u1: number, v0: number, v1: number, a: number, b: number, col: Color) => {
             const p = P;
             m.quad(p(u0, v0, b), p(u1, v0, b), p(u1, v1, b), p(u0, v1, b), col, N(0, 0, 1));
             m.quad(p(u0, v0, a), p(u1, v0, a), p(u1, v1, a), p(u0, v1, a), col, N(0, 0, -1));
-            m.quad(p(u0, v0, a), p(u1, v0, a), p(u1, v0, b), p(u0, v0, b), col, N(0, -1, 0));
-            m.quad(p(u0, v1, a), p(u1, v1, a), p(u1, v1, b), p(u0, v1, b), col, N(0, 1, 0));
-            m.quad(p(u0, v0, a), p(u0, v1, a), p(u0, v1, b), p(u0, v0, b), col, N(-1, 0, 0));
-            m.quad(p(u1, v0, a), p(u1, v1, a), p(u1, v1, b), p(u1, v0, b), col, N(1, 0, 0));
+            sides(m, u0, u1, v0, v1, a, b, col);
         };
 
         /** A wall plane through (ou, ov), running along (tu, tv), facing (nu, nv). */
         const facade = (ou: number, ov: number, tu: number, tv: number, nu: number, nv: number) => {
             const at = (a: number, y: number, out: number) => P(ou + tu * a + nu * out, ov + tv * a + nv * out, y);
             const n = N(nu, nv, 0);
-            const rect = (m: MeshBuilder, a0: number, a1: number, ya: number, yb: number, out: number, col: Color) =>
-                m.quad(at(a0, ya, out), at(a1, ya, out), at(a1, yb, out), at(a0, yb, out), col, n);
+            /** What a corner is of the houses' material (none: plain). */
+            type Of = (a: number, y: number) => FacadeVertex;
+            const rect = (m: MeshBuilder, a0: number, a1: number, ya: number, yb: number, out: number, col: Color, of?: Of) =>
+                m.quad(at(a0, ya, out), at(a1, ya, out), at(a1, yb, out), at(a0, yb, out), col, n, of?.(a0, ya), of?.(a1, ya), of?.(a1, yb), of?.(a0, yb));
+            /** The glass of a window from a0 to a1 and ya to yb: dark, with the sky in it, the light on behind it some evenings. */
+            const pane = (a0: number, a1: number, ya: number, yb: number): Of => {
+                const seed = placeChance(ou + tu * a0, ov + tv * a0, Math.round(ya * 10));
+                return (a, y) => [(a - a0) / (a1 - a0), (y - ya) / (yb - ya), 0, 0, FacadeStyle.Glass, 0, 0, seed];
+            };
             const block = (a0: number, a1: number, ya: number, yb: number, depth: number, col: Color) => {
                 rect(body, a0, a1, ya, yb, depth, col);
                 body.quad(at(a0, yb, 0), at(a1, yb, 0), at(a1, yb, depth), at(a0, yb, depth), col, N(0, 0, 1));
@@ -87,11 +102,11 @@ export default component<BuildingDetailProps>((ctx) => {
                 body.quad(at(a1, ya, 0), at(a1, yb, 0), at(a1, yb, depth), at(a1, ya, depth), col, N(tu, tv, 0));
             };
             /** Arc band (for arched heads): from radius r0 to r1 around (a, y), angles t0..t1. */
-            const arc = (m: MeshBuilder, a: number, y: number, r0: number, r1: number, t0: number, t1: number, out: number, col: Color, segs = 12) => {
+            const arc = (m: MeshBuilder, a: number, y: number, r0: number, r1: number, t0: number, t1: number, out: number, col: Color, segs = 12, of?: Of) => {
                 for (let i = 0; i < segs; i++) {
                     const p0 = t0 + ((t1 - t0) * i) / segs, p1 = t0 + ((t1 - t0) * (i + 1)) / segs;
-                    const q = (r: number, t: number) => at(a + r * Math.cos(t), y + r * Math.sin(t), out);
-                    if (r0 === 0) m.tri(at(a, y, out), q(r1, p0), q(r1, p1), col, n);
+                    const q = (r: number, t: number) => at(a + r * Math.cos(t), y + r * Math.sin(t), out), f = (t: number) => of?.(a + r1 * Math.cos(t), y + r1 * Math.sin(t));
+                    if (r0 === 0) m.tri(at(a, y, out), q(r1, p0), q(r1, p1), col, n, of?.(a, y), f(p0), f(p1));
                     else m.quad(q(r0, p0), q(r0, p1), q(r1, p1), q(r1, p0), col, n);
                 }
             };
@@ -103,11 +118,9 @@ export default component<BuildingDetailProps>((ctx) => {
             const window = (a: number, sill: number, w: number, h: number, head: Head = 'flat', bars = 2) => {
                 const a0 = a - w / 2, a1 = a + w / 2, top = sill + h;
                 const sw = 0.16; // surround width
-                rect(glass, a0, a1, sill, top, -0.08, C.frame);
-                // reveal (window set into the wall)
-                body.quad(at(a0, sill, 0), at(a0, top, 0), at(a0, top, -0.08), at(a0, sill, -0.08), C.cream, N(tu, tv, 0));
-                body.quad(at(a1, sill, 0), at(a1, top, 0), at(a1, top, -0.08), at(a1, sill, -0.08), C.cream, N(-tu, -tv, 0));
-                body.quad(at(a0, sill, 0), at(a1, sill, 0), at(a1, sill, -0.08), at(a0, sill, -0.08), C.cream, N(0, 0, 1));
+                // (the wall isn't cut open: the glass lies on it, set in behind the surround)
+                const up = head === 'round' ? w / 2 : head === 'segment' ? w * 0.175 : 0, of = pane(a0, a1, sill, top + up);
+                rect(body, a0, a1, sill, top, GLASS, C.frame, of);
                 // surround
                 block(a0 - sw, a0, sill, top, 0.05, C.cream);
                 block(a1, a1 + sw, sill, top, 0.05, C.cream);
@@ -119,22 +132,21 @@ export default component<BuildingDetailProps>((ctx) => {
                     const R = head === 'round' ? r : (r * r + rise * rise) / (2 * rise); // circle through the corners + apex
                     const yc = top + rise - R, half = Math.asin(Math.min(1, r / R));
                     const t0 = Math.PI / 2 - half, t1 = Math.PI / 2 + half;
-                    arc(glass, a, yc, 0, R, t0, t1, -0.08, C.frame);
-                    if (head !== 'round') glass.quad(at(a0, top, -0.08), at(a1, top, -0.08), at(a1, yc + R * Math.sin(t0), -0.08), at(a0, yc + R * Math.sin(t1), -0.08), C.frame, n);
+                    arc(body, a, yc, 0, R, t0, t1, GLASS, C.frame, 12, of);
                     arc(body, a, yc, R, R + sw, t0 - 0.12, t1 + 0.12, 0.05, C.cream);
                 }
                 // glazing bars (dark), drawn just in front of the glass
-                for (let i = 1; i < bars; i++) { const x = a0 + (w * i) / bars; rect(body, x - 0.025, x + 0.025, sill, top, -0.06, C.frame); }
-                rect(body, a0, a1, sill + h * 0.66, sill + h * 0.66 + 0.05, -0.06, C.frame);
+                for (let i = 1; i < bars; i++) { const x = a0 + (w * i) / bars; rect(body, x - 0.025, x + 0.025, sill, top, BARS, C.frame); }
+                rect(body, a0, a1, sill + h * 0.66, sill + h * 0.66 + 0.05, BARS, C.frame);
             };
             const door = (a: number, base: number, w: number, h: number, arched = false) => {
-                rect(body, a - w / 2, a + w / 2, base, base + h, -0.1, C.door);
-                rect(glass, a - w / 2 + 0.12, a + w / 2 - 0.12, base + h * 0.45, base + h - 0.15, -0.09, C.frame);
-                rect(body, a - 0.025, a + 0.025, base, base + h, -0.08, C.frame);
+                rect(body, a - w / 2, a + w / 2, base, base + h, LEAF, C.door);
+                rect(body, a - w / 2 + 0.12, a + w / 2 - 0.12, base + h * 0.45, base + h - 0.15, GLASS, C.frame, pane(a - w / 2 + 0.12, a + w / 2 - 0.12, base + h * 0.45, base + h - 0.15));
+                rect(body, a - 0.025, a + 0.025, base, base + h, BARS, C.frame);
                 block(a - w / 2 - 0.18, a - w / 2, base, base + h, 0.06, C.cream);
                 block(a + w / 2, a + w / 2 + 0.18, base, base + h, 0.06, C.cream);
                 if (arched) {
-                    arc(body, a, base + h, 0, w / 2, 0, Math.PI, -0.1, C.door);
+                    arc(body, a, base + h, 0, w / 2, 0, Math.PI, LEAF, C.door);
                     arc(body, a, base + h, w / 2, w / 2 + 0.2, -0.1, Math.PI + 0.1, 0.06, C.cream);
                 } else block(a - w / 2 - 0.18, a + w / 2 + 0.18, base + h, base + h + 0.22, 0.06, C.cream);
             };
@@ -166,10 +178,9 @@ export default component<BuildingDetailProps>((ctx) => {
         // ---- walls, plinth, cornice ---------------------------------------------------------
         /** A box whose town-side face (v = v0) has the hall's doorway cut out of it. */
         const boxDoor = (u0: number, u1: number, v0: number, v1: number, a: number, b: number, col: Color) => {
-            const p = P;
             m4(body, u0, u1, v0, v1, a, b, col);
             const y0 = Math.max(a, hall.floor), y1 = Math.min(b, HDT);
-            const face = (fu0: number, fu1: number, fa: number, fb: number) => { if (fu1 > fu0 && fb > fa) body.quad(p(fu0, v0, fa), p(fu1, v0, fa), p(fu1, v0, fb), p(fu0, v0, fb), col, N(0, -1, 0)); };
+            const face = (fu0: number, fu1: number, fa: number, fb: number) => { if (fu1 > fu0 && fb > fa) upright(body, (k, y) => P(k, v0, y), fu0, fu1, fa, fb, col, N(0, -1, 0)); };
             if (y1 <= y0) { face(u0, u1, a, b); return; }
             face(u0, HD0, a, b); face(HD1, u1, a, b); face(HD0, HD1, a, y0); face(HD0, HD1, y1, b);
         };
@@ -178,9 +189,7 @@ export default component<BuildingDetailProps>((ctx) => {
             const p = P;
             m.quad(p(u0, v0, b), p(u1, v0, b), p(u1, v1, b), p(u0, v1, b), col, N(0, 0, 1));
             m.quad(p(u0, v0, a), p(u1, v0, a), p(u1, v1, a), p(u0, v1, a), col, N(0, 0, -1));
-            m.quad(p(u0, v1, a), p(u1, v1, a), p(u1, v1, b), p(u0, v1, b), col, N(0, 1, 0));
-            m.quad(p(u0, v0, a), p(u0, v1, a), p(u0, v1, b), p(u0, v0, b), col, N(-1, 0, 0));
-            m.quad(p(u1, v0, a), p(u1, v1, a), p(u1, v1, b), p(u1, v0, b), col, N(1, 0, 0));
+            sides(m, u0, u1, v0, v1, a, b, col, false);
         };
         /**
          * A band round the building (plinth, sill band, cornice): four strips set into the walls, not a
@@ -232,7 +241,8 @@ export default component<BuildingDetailProps>((ctx) => {
         }
         box(body, -RL, RL, -0.08, 0.08, ridgeY - 0.02, ridgeY + 0.1, C.seam);
         for (const end of [-1, 1]) {
-            body.tri(P(end * L, -W, WALL_H - 0.1), P(end * L, W, WALL_H - 0.1), P(end * L, 0, ridgeY), C.render, N(end, 0, 0));
+            const coat = rendered(-W, W, WALL_H - 0.1, ridgeY)!;
+            body.tri(P(end * L, -W, WALL_H - 0.1), P(end * L, W, WALL_H - 0.1), P(end * L, 0, ridgeY), C.render, N(end, 0, 0), coat(-W, WALL_H - 0.1), coat(W, WALL_H - 0.1), coat(0, ridgeY));
             // cream barge boards along the verge
             for (const sv of [-1, 1]) {
                 const a = P(end * (RL + 0.02), sv * (W + OVER), ye), b = P(end * (RL + 0.02), 0, ridgeY);
@@ -250,7 +260,8 @@ export default component<BuildingDetailProps>((ctx) => {
         const crossGable = (u: number, side: number, kind: 'segment' | 'round') => {
             const gw = GABLE_W / 2, v0 = side * W, v1 = side * (W + 0.45), apex = WALL_H + 4.3;
             box(body, u - gw, u + gw, Math.min(v0, v1), Math.max(v0, v1), foot, WALL_H, C.render);
-            body.tri(P(u - gw, v1, WALL_H - 0.1), P(u + gw, v1, WALL_H - 0.1), P(u, v1, apex), C.render, N(0, side, 0));
+            const coat = rendered(u - gw, u + gw, WALL_H - 0.1, apex)!;
+            body.tri(P(u - gw, v1, WALL_H - 0.1), P(u + gw, v1, WALL_H - 0.1), P(u, v1, apex), C.render, N(0, side, 0), coat(u - gw, WALL_H - 0.1), coat(u + gw, WALL_H - 0.1), coat(u, apex));
             const back = side * W * 0.15;
             for (const k of [-1, 1]) {
                 const e = P(u + k * (gw + 0.45), v1 + side * 0.4, WALL_H - 0.35), ea = P(u, v1 + side * 0.4, apex + 0.12);
@@ -371,14 +382,13 @@ export default component<BuildingDetailProps>((ctx) => {
 
         yield;
         // ---- assemble ------------------------------------------------------------------------
-        const bodyGeo = body.geometry(), glassGeo = glass.geometry(), insideGeo = room.lit, lampGeo = room.glow;
-        const bodyMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
-        const glassMat = new MeshStandardMaterial({ color: '#2b3740', roughness: 0.06, metalness: 0.85, envMapIntensity: 1.4 });
+        const bodyGeo = body.geometry(), insideGeo = room.lit, lampGeo = room.glow;
+        const bodyMat = createBuildingMaterial();
         const root = new Mesh(bodyGeo, bodyMat);
         root.castShadow = root.receiveShadow = true;
         root.name = 'Älmhults station';
-        root.add(new Mesh(glassGeo, glassMat));
         const insideMesh = new Mesh(insideGeo, roomMat), lampMesh = new Mesh(lampGeo, lampMat);
+        daylit(insideMesh);
         root.add(insideMesh, lampMesh);
         const signMats: MeshStandardMaterial[] = [];
         for (const sg of signs) {
@@ -388,7 +398,7 @@ export default component<BuildingDetailProps>((ctx) => {
         }
 
         made.push({ dispose: () => {
-            for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, insideGeo, lampGeo, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
+            for (const d of [bodyGeo, bodyMat, insideGeo, lampGeo, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
         } });
 
         shown.add(root);

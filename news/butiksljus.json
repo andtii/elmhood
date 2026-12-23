@@ -1,0 +1,11 @@
+{
+  "title": "Ljuset från butikerna faller ut på gatan",
+  "text": "När det är mörkt lyser öppna butiker och kaféer upp trottoaren utanför: snön, väggen och den som går förbi. När de stänger släcks ljuset.",
+  "date": "2026-12-23",
+  "at": {
+    "x": -49,
+    "z": -233,
+    "yaw": 0.35
+  },
+  "kind": "sky"
+}

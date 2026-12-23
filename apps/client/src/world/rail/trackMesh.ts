@@ -390,7 +390,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     const { minX, maxX, minZ, maxZ } = t.bounds;
     const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
     const g = t.terrain[0];
-    const ballast = new SurfaceBuilder(), mapped = mappedAt(t);
+    const ballast = new SurfaceBuilder(), mapped = mappedAt(t), walls = t.areas.filter((a) => a.kind === 'platform'), walled = (x: number, z: number) => walls.some((a) => inRing(a.ring, x, z));
     const rails = new Rails();
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
@@ -402,7 +402,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         if (!hit) continue;
         const S = edgeSections(e);
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
-        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!)); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides) }; } return rows[i]!; };
+        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides) }; } return rows[i]!; };
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
@@ -523,7 +523,7 @@ export function mappedAt(t: GenTile): (x: number, z: number) => boolean {
 
 /** A side of a track's bed: how far out the ballast goes, and whether it is laid on the ground there or falls away
  *  under what is there; `out`: how far it then goes on over the ground, towards a track farther off. */
-type Side = { w: number; laid: boolean; out?: number };
+type Side = { w: number; laid: boolean; out?: number; /** it goes level in under a platform there */ wall?: boolean };
 
 /** Whether no other track is within BETWEEN of a track, asked for one cross-section after the other. A look farther out
  *  holds for as far along as it found nothing (as `placeSleepers` does), so a lone track hardly asks. */
@@ -540,7 +540,7 @@ export function aloneAlong(skip: (e: RailEdge) => boolean, data: RailData): (S: 
 }
 
 /** Both sides of the track at S, left first; `alone`: nothing else is near, no need to look. */
-export function bedSides(S: Section, skip: (e: RailEdge) => boolean, data: RailData, mapped: (x: number, z: number) => boolean, alone = false): Side[] {
+export function bedSides(S: Section, skip: (e: RailEdge) => boolean, data: RailData, mapped: (x: number, z: number) => boolean, alone = false, walled?: (x: number, z: number) => boolean): Side[] {
     return [-1, 1].map((side) => {
         const nx = -S.tz * side, nz = S.tx * side, n = alone ? null : nearestTrack(S.x + nx * 2.6, S.z + nz * 2.6, YARD - 2.6, skip, data);
         const o = n ? (n.x - S.x) * nx + (n.z - S.z) * nz : Infinity, free = (w: number) => !mapped(S.x + nx * w, S.z + nz * w);
@@ -550,10 +550,15 @@ export function bedSides(S: Section, skip: (e: RailEdge) => boolean, data: RailD
         // one farther off: the nearest from the middle of where it may be
         const far = alone ? null : nearestTrack(S.x + nx * FAR, S.z + nz * FAR, BETWEEN - FAR, skip, data), out = far ? ((far.x - S.x) * nx + (far.z - S.z) * nz) / 2 + 0.05 : 0;
         if (out > YARD / 2 && Math.abs(topOf(far!) - S.y) < LEVEL && [0, 0.25, 0.5, 0.75, 1].every((k) => free(BED_W + (out - BED_W) * k))) return { w: YARD / 2, laid: true, out: Math.max(out, YARD / 2 + 0.01) };
+        // beside a platform it goes on, level, to the wall and in under it
+        const to = walled && WALL.find((w) => walled(S.x + nx * w, S.z + nz * w));
+        if (to) return { w: to, laid: false, wall: true };
         // (its edge isn't drawn with a ruler)
         return { w: BED_W + ragged(S.x + nx * BED_W, S.z + nz * BED_W), laid: free(BED_W) };
     });
 }
+/** How far out one looks for a platform's wall (m). */
+const WALL = [1.9, 2.2, BED_W, 2.8, 3.1, 3.4, 3.7];
 /** From where one looks for a track farther off than YARD (m). */
 const FAR = (YARD + BETWEEN) / 2 - 2;
 /** How much farther out, or less, a lone track's ballast reaches at a place (m). */
@@ -567,8 +572,10 @@ function topOf({ e, x, z }: { e: RailEdge; x: number; z: number }): number {
 
 /** Across the track at S, from left to right: how far from its middle and how high the ballast is. */
 export function bedRow(g: Grid, S: Section, drop: number, sides: Side[]): { o: number; y: number }[] {
-    const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid }: Side) => {
+    const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid, wall }: Side) => {
         const land = (o: number, along = 0) => sampleGrid(g, S.x - S.tz * sg * o + S.tx * along, S.z + S.tx * sg * o + S.tz * along);
+        // (over the ground where that is higher: it rises towards the platform here and there)
+        if (wall) return { o: sg * w, y: Math.min(crown + 0.4, Math.max(crown - 0.03, ...[-STEP / 2, 0, STEP / 2].flatMap((s) => [0.3, 0.6, 1].map((f) => crown + (land(CROWN_W + (w - CROWN_W) * f, s) + LAID - crown) / f)))) };
         const here = land(w), floor = trackFloor(S.x - S.tz * sg * w, S.z + S.tx * sg * w, S.y, here);
         // on a bridge, at a level crossing and on a steep bank it falls away too
         if (!laid || floor !== here || here > crown + 0.06 || here < crown - 1.1) return { o: sg * w, y: Math.min(crown - 0.25, Math.max(crown - 1.1, floor - 0.08)) };

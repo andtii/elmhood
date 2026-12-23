@@ -6,11 +6,11 @@
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { FOOT } from '../physics/playerBody.ts';
 import { seatNear, sitFeet, upSpot, upSpots } from './pick.ts';
-import { busyByOthers, seatPress, seatsOnOffer, seatUi } from './state.ts';
-import { SIT_TOP, type NamedSeat } from './types.ts';
+import { busyByOthers, seatNote, seatPress, seatsOnOffer, seatUi } from './state.ts';
+import { SIT_TOP, type NamedSeat, type SeatRide } from './types.ts';
 
 /** The local player's seat: null when standing, and where they stood when they sat down. */
-export const sitting = { seat: null as NamedSeat | null, from: [0, 0] as [number, number], refused: false, near: '', why: '' };
+export const sitting = { seat: null as NamedSeat | null, /** when it is one that moves */ ride: null as SeatRide | null, from: [0, 0] as [number, number], refused: false, near: '', why: '' };
 
 /** The seat key our state says ('' when standing): what the server's seat table goes by. */
 export const mySeatKey = () => sitting.seat?.key ?? '';
@@ -22,6 +22,8 @@ export type SeatWorld = {
     offer: boolean;
     /** the forward push: walking gets one up */
     walk: number;
+    /** a jump: off a seat, and in a leap off one that moves */
+    jump?: boolean;
     /** another player sits on it */
     taken: (key: string) => boolean;
 };
@@ -35,6 +37,13 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
     if (s) {
         // still offered (its room is near), still ours, nothing in the way, not walking off?
         const here = seatsOnOffer().some((o) => o.key === s.key);
+        if (sitting.ride && here && !sitting.refused && (w.can || w.jump)) {
+            const how = sitting.ride.tick(b, w.walk, w.jump ? 'jump' : seatPress.pressed && seatUi.act === 'up' ? 'up' : '', dt);
+            seatPress.pressed = false;
+            if (how === 'up') getUp(b); else if (how === 'off') leaveSeat();
+            if (!how && seatUi.act !== 'up') seatUi.act = 'up';
+            return !how;
+        }
         const up = !w.can || !here || sitting.refused || Math.abs(w.walk) > 0.5 || (seatPress.pressed && seatUi.act === 'up');
         seatPress.pressed = false;
         if (up) { getUp(b); return false; }
@@ -51,7 +60,7 @@ export function seatStep(b: PlayerBody, w: SeatWorld, dt: number, yaw: { set: nu
     const act = near ? 'sit' : '';
     if (seatUi.act !== act) seatUi.act = act;
     if (near && seatPress.pressed) {
-        sitting.seat = near; sitting.from = [b.curr.x, b.curr.z]; sitting.refused = false;
+        sitting.seat = near; sitting.ride = near.ride?.() ?? null; sitting.from = [b.curr.x, b.curr.z]; sitting.refused = false;
         yaw.set = near.yaw;
         b.reset();
         b.moveTo(near.x, sitFeet(near, SIT_TOP) + FOOT + 0.02, near.z, dt);
@@ -79,21 +88,19 @@ function standable(b: PlayerBody, s: NamedSeat): boolean {
 export function getUp(b: PlayerBody) {
     const s = sitting.seat;
     if (!s) return;
-    sitting.seat = null; sitting.refused = false;
+    leaveSeat();
     const why: string[] = [];
     const [x, z] = upSpot(s, (px, pz) => { const c = b.clearAt(px, s.y, pz); why.push(c ? 'ok' : 'no'); return c; }, sitting.from);
     sitting.why = why.join(' ');
     b.place(x, s.y, z);
-    seatUi.act = '';
 }
+
+function leaveSeat() { sitting.seat = null; sitting.ride = null; sitting.refused = false; seatUi.act = ''; }
 
 /** The server gave our seat to somebody who was there first (or keeps it a while for one whose
  *  connection was lost): up, with a word. */
 export function seatRefused() {
     if (!sitting.seat) return;
     sitting.refused = true;
-    seatUi.note = 'Någon annan sitter där';
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => { seatUi.note = ''; }, 4000);
+    seatNote('Någon annan sitter där');
 }
-let noteTimer: ReturnType<typeof setTimeout> | undefined;

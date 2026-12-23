@@ -1,15 +1,17 @@
 // The people at the bus stops near the player: who is on their way to one, who has got off, and stepping aboard
 // (riders.ts has the rules; the walks are the townsfolk's own: town.ts, drawn by Townsfolk.tsx). A bus is where
 // buses/Buses.tsx draws it, late or early as it is, so nobody waits at a door that isn't there.
-import { delayAt, going, schedOf, type Going } from '@elmhood/buses';
+import { delayAt, schedOf } from '@elmhood/buses';
 import { BUSES_OFF, busDelays, busOffset, busPlan } from '../buses/store.ts';
 import { liveBuses, type BusView } from '../buses/Buses.tsx';
 import { OPEN } from '../buses/board.ts';
+import { tauOf } from '../buses/frame.ts';
+import { changeAt } from '../buses/passengers.ts';
 import { toWorld } from '../vehicles/cabin.ts';
 import { heightAt } from '../world/terrain.ts';
 import { openWay, roomToStand } from '../world/ground/groundRay.ts';
 import { standOn } from '../world/ground/standOn.ts';
-import { aboardAt, callsNear, comers, howMany, kerbVertex, leavers, paceTo, waitSpots, type Boarding, type BusTie, type Call } from './riders.ts';
+import { aboardAt, callsNear, comers, inTime, kerbVertex, leavers, paceTo, waitSpots, type Boarding, type BusTie, type Call } from './riders.ts';
 import type { Town, Walker } from './town.ts';
 
 /** The stops are looked over this often (ms). A bus nobody sees any more has left its stop after so long (s). */
@@ -20,14 +22,12 @@ const HOME = 15 * 60_000;
 const BEFORE = 0.6, WITHIN = -0.5;
 /** The kerb before a door, from the middle of the bus's way (m). */
 const KERB = 1.9;
-/** How far asphalt lies over the terrain (m; world/ground/roads.ts ROAD_LIFT). */
-const THIN = 0.06;
 
 let calls: Call[] = [], lookedAt = -Infinity, shift = NaN, of: Town | null = null, plan: unknown = null;
+const NOBODY = { on: [] as number[] };
 /** The kerb's vertex by stop, while the town is the same. */
 const kerbs = new Map<string, number>();
 const offAt = new Map<string, number>();
-const G: Going = { tau: 0, rate: 1 };
 
 function forget(town: Town | null) {
     if (town) { town.riders.clear(); for (const [id, k] of town.walkers) if (k.w.bus) town.walkers.delete(id); }
@@ -48,9 +48,7 @@ export function spotsAt(town: Town, c: Call, v: number, n: number) {
     const spots = waitSpots(c, n, (px, pz) => {
         const g = standOn(px, pz);
         if (!g?.sure) { sure = false; return null; }
-        // (asphalt, which lies a few centimetres over the terrain, isn't in the physics everywhere)
-        const y = Math.max(g.y, (heightAt(px, pz) ?? g.y) + (net.lift[v]! > 0.02 ? THIN : 0));
-        return roomToStand(px, g.y, pz) && openWay(px, g.y, pz, dx, dz) && openWay(px, g.y, pz, net.x[v]!, net.z[v]!) ? y : null;
+        return roomToStand(px, g.y, pz) && openWay(px, g.y, pz, dx, dz) && openWay(px, g.y, pz, net.x[v]!, net.z[v]!) ? g.y : null;
     });
     return sure ? spots : null;
 }
@@ -81,30 +79,28 @@ export function busFolk(town: Town, t: number, now: number, x: number, z: number
     // one stop's people at a time: whom to ask takes a millisecond or two
     for (const c of calls) {
         if (c.last || town.riders.has(c.id) || leftBy(c, tb)) continue;
-        const v = kerb(c), n = v < 0 ? 0 : howMany(p, c, false), spots = n === 0 ? [] : spotsAt(town, c, v, n);
+        const v = kerb(c), { on } = v < 0 ? NOBODY : changeAt(p, c.trip, c.key, c.k), n = inTime(p, c, on.length), spots = n === 0 ? [] : spotsAt(town, c, v, n);
         // (its ground isn't solid yet: at the next look)
         if (!spots) continue;
-        town.riders.set(c.id, spots.length ? comers(town.net, town.person, people, c, v, spots, shift) : []);
+        town.riders.set(c.id, spots.length ? comers(town.net, town.person, people, c, v, spots, shift, on) : []);
         if (spots.length) break;
     }
     for (const c of calls) {
         if (c.first || town.riders.has(`off ${c.id}`)) continue;
         const v = liveBuses.get(c.key), sc = schedOf(p, c.trip);
         if (!v || callAt(v, sc.s) !== c.k) continue;
-        const into = tauOf(v, tb) - sc.arr[c.k]!, vert = into < 4 ? kerb(c) : -1;
+        const into = tauOf(v.run, tb) - sc.arr[c.k]!, vert = into < 4 ? kerb(c) : -1;
         const list = vert < 0 ? [] : (() => {
             const s = v.model.spec, [a, b] = s.doors[1]!, door = toWorld(v.frame, s.width / 2 + WITHIN, 0, (a + b) / 2, { x: 0, y: 0, z: 0 });
             const kerbside = toWorld(v.frame, s.width / 2 + BEFORE, 0, (a + b) / 2, { x: 0, y: 0, z: 0 });
             door.y = standOn(kerbside.x, kerbside.z)?.y ?? kerbside.y;
-            return leavers(town.net, town.person, people, c, vert, howMany(p, c, true), door, t - into * 1000);
+            const { off } = changeAt(p, c.trip, c.key, c.k);
+            return leavers(town.net, town.person, people, c, vert, inTime(p, c, off.length), door, t - into * 1000, off);
         })();
         town.riders.set(`off ${c.id}`, list);
         offAt.set(`off ${c.id}`, t);
     }
 }
-
-/** Where a bus is in its timetable (s). */
-const tauOf = (v: BusView, tb: number) => going(v.run.waits, (tb - v.run.base) / 1000 - v.run.shown, tb, G).tau;
 
 /** Has the bus of a call left it, or isn't it coming at all? */
 function leftBy({ key, base, k }: Pick<BusTie, 'key' | 'base' | 'k'>, tb: number): boolean {
@@ -134,7 +130,7 @@ export function waits(town: Town, k: Walker, bus: BusTie, t: number, now: number
     if (v) {
         const sc = schedOf(p, v.run.trip), f = v.frame;
         if (callAt(v, sc.s) === bus.k && v.open > OPEN) {
-            const tau = tauOf(v, tb);
+            const tau = tauOf(v.run, tb);
             let was = opened.get(v);
             if (!was || was.k !== bus.k) opened.set(v, was = { k: bus.k, tau });
             const time = sc.dep[bus.k]! - tau;

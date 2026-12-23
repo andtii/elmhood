@@ -13,20 +13,22 @@ import { environment } from '../sky/environment.ts';
 import { beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
-import { hashString, toSwedish } from '@elmhood/protocol';
+import { toSwedish } from '@elmhood/protocol';
 import { underCar } from '../world/contact.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { TOUCH } from '../device.ts';
 import { Interior, cabinLight } from './interior.ts';
+import { seedOf, sitting } from './passengers.ts';
 import { displayText, nextCall } from './next.ts';
+import { OPEN } from './board.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
 import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { ride as myRide } from './riding.ts';
-import { headAt, schedOf, seenAt } from '@elmhood/buses';
-import { frameAt, newFrame, type BusRun } from './frame.ts';
+import { headAt, schedOf, seenAt, type Prepared } from '@elmhood/buses';
+import { frameAt, newFrame, tauOf, type BusRun } from './frame.ts';
 import { renderTime } from '../physics/loop.ts';
 import { serverNow } from '../net/clock.ts';
 
@@ -165,6 +167,18 @@ function pickInsides(views: Map<string, BusView>, frame: number) {
     for (const v of views.values()) v.showInside(keep.has(v));
 }
 
+/** Who sits in a bus with an inside now: they get on and off at its stops. The player's seat is theirs. */
+function passengers(p: Prepared, v: BusView, t: number) {
+    const sc = schedOf(p, v.run.trip), s = v.frame.s, n = sc.s.length;
+    let k = 0;
+    // (as soon as it sets off the stop is behind it)
+    while (k < n && (v.frame.standing ? sc.s[k]! < s - 0.5 : sc.s[k]! <= s)) k++;
+    const from = k === 0 ? sc.from : sc.arr[k]!;
+    const stay = v.frame.standing && k < n && v.open > OPEN ? Math.max(0, Math.min(1, (tauOf(v.run, t) - from) / ((k === n - 1 ? sc.to : sc.dep[k]!) - from))) : -1;
+    const own = myRide.key === v.key ? myRide.seat : -1;
+    v.inside!.seat(sitting(p, v.run.trip, v.key, k, stay).filter(([i]) => i !== own));
+}
+
 /** The buses being drawn, by run (the sounds they make: ambience/townSounds.ts). */
 export const liveBuses = new Map<string, BusView>();
 
@@ -223,7 +237,7 @@ export const Buses = component((ctx) => {
                 let k = 0;
                 const sc0 = schedOf(p, run.trip);
                 while (k < sc0.s.length - 1 && sc0.s[k] < fr.s - 1) k++;
-                v = new BusView(m, route.short, headAt(p, trip, k), hashString(run.key) % 1000 / 1000, run.key);
+                v = new BusView(m, route.short, headAt(p, trip, k), seedOf(run.key), run.key);
                 v.shown = target;
                 views.set(run.key, v);
                 root.add(v.group);
@@ -238,6 +252,7 @@ export const Buses = component((ctx) => {
                 const k = nextCall(p, run.trip, fr.s, false);
                 v.stopping = v.asked || (!fr.standing && k >= 0 && trip.c[4 * k + 3]! - fr.s < 150);
                 v.next = displayText(p, run.trip, fr.s, fr.standing);
+                passengers(p, v, t);
                 v.inside.show({ line: route.short, next: v.next, stopping: v.stopping, clock });
             }
             v.group.position.set(fr.x, fr.y, fr.z);

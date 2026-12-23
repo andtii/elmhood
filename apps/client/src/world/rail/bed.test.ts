@@ -36,6 +36,13 @@ describe('a track\'s ballast', () => {
         expect(sides((x) => Math.abs(x) > 2, edge('n', 5.9)).plus.laid).toBe(false);
     });
 
+    it('goes in level under a platform beside it, over the ground where that rises', () => {
+        const me = edge('me', 0), wall = (x: number) => Math.abs(x) > 2.1, flat = (y: number) => ({ step: 100, n: 2, origin: [-50, -20] as [number, number], heights: Array(4).fill(y) });
+        const s = bedSides(S, (e) => e === me, graph(me), (x) => wall(x), false, (x) => wall(x));
+        for (const q of s) { expect(q.wall).toBe(true); expect(q.w).toBeGreaterThan(2.1); }
+        for (const [land, y] of [[98, 99.76], [99.85, 99.88]] as const) for (const p of [bedRow(flat(land), S, 0, s)[0]!, bedRow(flat(land), S, 0, s)[5]!]) { expect(p.y).toBeGreaterThanOrEqual(y - 1e-6); expect(p.y).toBeLessThan(100.2); }
+    });
+
     it('goes on over the ground to one farther off, from either side and with no strip of lawn left', () => {
         for (const d of [6.1, 7, 9, 11.5, 13.8]) {
             const q = sides(free, edge('n', d));

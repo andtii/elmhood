@@ -81,6 +81,7 @@ import { VehiclePrompt } from './vehicles/VehiclePrompt.tsx';
 import { SeatPrompt } from './seats/SeatPrompt.tsx';
 import { NextStop } from './rideview/NextStop.tsx';
 import { HallSeats } from './seats/HallSeats.tsx';
+import { Swings } from './swings/Swings.tsx';
 import { RidePrompt } from './trains/RidePrompt.tsx';
 import { BusBodies } from './buses/BusBodies.tsx';
 import { GlideHud } from './glide/GlideHud.tsx';
@@ -182,6 +183,7 @@ import { ScreenHud } from './hall/ScreenHud.tsx';
 import { History } from './hall/History.tsx';
 import { HistoryView } from './hall/HistoryView.tsx';
 import { Billboard } from './events/Billboard.tsx';
+import { Brollopsdag } from './brollopsdag/Brollopsdag.tsx';
 import { EventsView } from './events/EventsView.tsx';
 import { Corner } from './hud/Corner.tsx';
 import { Dock } from './hud/Dock.tsx';
@@ -374,6 +376,7 @@ const LATER = [
     () => <Shops key="Shops" />,
     () => <Routine key="Routine" />,
     () => <PlaceTag key="PlaceTag" />,
+    () => <Swings key="Swings" />,
     () => <Deer key="Deer" />,
     () => <Boars key="Boars" />,
     () => <Rabbits key="Rabbits" />,
@@ -479,6 +482,7 @@ export const Game = component((ctx) => {
                     <Bikes />
                     <Commuters />
                     <Heroes />
+                    <Brollopsdag />
                     <AdventureWorld />
                     <Snags />
                     <Townsfolk />

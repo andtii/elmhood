@@ -1,22 +1,23 @@
 // What somebody has along: a dog on a lead, a pram, a small child. Built round the walker's own
 // origin, facing -z, and hung on their figure; on their left or in front, so it stays on the pavement.
-import { Bone, BoxGeometry, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, SkinnedMesh, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
+import { Bone, BoxGeometry, BufferGeometry, Color, Group, Mesh, SkinnedMesh, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';
-import { DOG_LEG, dogLeg, dogParts } from '../wildlife/dogModel.ts';
+import { dogGoes, newDog, type Dog } from '../wildlife/dogs.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { BACK, CRANK_Y, CRANK_Z, crankGeo, onPedals, SADDLE } from '../bikes/pedal.ts';
 import { FB } from '../kuller/figure.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { childLook } from './looks.ts';
-import { stepAt } from '../wildlife/gait.ts';
 import type { Along } from './plan.ts';
 
 export type Company = {
     group: Object3D;
     /** where it stands beside or before the walker, and half its width and length: dark under it (world/contact.ts) */
     under?: { x: number; z: number; wide: number; long: number };
+    /** a dog, standing at `under` */
+    dog?: Dog;
     update(dt: number, speed: number): void; dispose(): void };
 
 function mesh(parts: BufferGeometry[]): Mesh {
@@ -25,42 +26,15 @@ function mesh(parts: BufferGeometry[]): Mesh {
     return m;
 }
 
-const COATS = ['#8a5a3b', '#e2c9a0', '#3a322e', '#c98b4a', '#d9d4cc'];
-
+/** A dog on its lead: the lead alone hangs on the walker, the dogs are drawn together (wildlife/dogs.ts). */
 function makeDog(seed: number): Company {
-    const fur = new Color(COATS[seed % COATS.length]), dark = fur.clone().multiplyScalar(0.65), size = 0.75 + ((seed >> 3) % 5) * 0.12;
-    const { body: trunk, head, tail } = dogParts(fur, dark, fur.clone().lerp(new Color('#F6EFE4'), 0.4));
-    const body = mesh([...trunk, ...head, ...tail]);
-    const legs = new InstancedMesh(joined([dogLeg(dark)]), figureMaterial, 4), at = new Matrix4(), leg = { turn: 0, up: 0 };
-    legs.castShadow = true;
-    legs.frustumCulled = false;
-    const dog = new Group();
-    dog.add(body, legs);
-    dog.scale.setScalar(size);
-    dog.position.set(-0.45, 0, -0.75);
-    // the lead: from the left hand to the collar
-    const lead = mesh([painted(rod(new Vector3(-0.34, 0.72, -0.03), new Vector3(-0.45, 0.42 * size, -0.75 - 0.2 * size), 0.008), '#7a2f2a')]);
-    const group = new Group();
-    group.add(dog, lead);
-    const stride = 0.52 * size;
-    let t = seed % 7, v = 0, gone = (seed % 10) / 10;
+    const dog = newDog(seed), { size } = dog, x = -0.45, z = -0.75;
+    // from the left hand to the collar
+    const group = mesh([painted(rod(new Vector3(-0.34, 0.72, -0.03), new Vector3(x, 0.42 * size, z - 0.2 * size), 0.008), '#7a2f2a')]);
     return {
-        group,
-        under: { x: dog.position.x, z: dog.position.z, wide: 0.08 * size, long: 0.24 * size },
-        update(dt, speed) {
-            v += (speed - v) * Math.min(1, dt * 6);
-            t += dt * 3;
-            gone += (v * dt) / stride;
-            const much = Math.min(1, v / 0.2), bob = 0.012 * Math.abs(Math.sin(gone * 2 * Math.PI)) * much;
-            for (let i = 0; i < 4; i++) {
-                stepAt('trot', i, gone, DOG_LEG.y, 0.52, much, leg);
-                legs.setMatrixAt(i, at.makeRotationX(leg.turn).setPosition(i % 2 ? DOG_LEG.x : -DOG_LEG.x, DOG_LEG.y + leg.up, i < 2 ? -DOG_LEG.z : DOG_LEG.z));
-            }
-            legs.instanceMatrix.needsUpdate = true;
-            body.position.y = bob;
-            body.rotation.y = v < 0.2 ? Math.sin(t * 0.4) * 0.12 : 0;
-        },
-        dispose() { for (const m of [body, legs, lead]) m.geometry.dispose(); legs.dispose(); },
+        group, dog, under: { x, z, wide: 0.08 * size, long: 0.24 * size },
+        update: (dt, speed) => dogGoes(dog, dt, speed),
+        dispose() { group.geometry.dispose(); },
     };
 }
 

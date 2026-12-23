@@ -68,8 +68,9 @@ export type Deck = {
 };
 
 /** A round post, `tall` m high. `kick`: throws the ball off at so many m/s at least. `id`: a switch too;
- *  with `need` only for a ball that hits it at so many m/s, a softer one is told as `<id>:soft`. */
-export type Post = { at: P2; r: number; tall?: number; deck?: string; kick?: number; id?: string; need?: number; when?: When };
+ *  with `need` only for a ball that hits it at so many m/s, a softer one is told as `<id>:soft`. `through` (with an `id`): hit so, it gives way
+ *  and is gone for that ball, which goes straight on with this share (0..1) of its speed; a softer one bounces. For the next putts too when its id is in `keeps`. */
+export type Post = { at: P2; r: number; tall?: number; deck?: string; kick?: number; id?: string; need?: number; through?: number; when?: When };
 
 /** A place that throws the ball up as it rolls over it, always or while its clock is on. A switch by its id. */
 export type Pad = { id: string; c: Circle; deck?: string; clock?: Clock; throw: Throw; when?: When };
@@ -83,17 +84,18 @@ export type Plate = { id: string; c: Circle; deck?: string };
  * - `sine`: back and forth between p0 and p1 every `period`;
  * - `run`: from p0 to p1 during the first `on` seconds of each period, gone the rest of it (a train);
  * - `gate`: at p0 during the first `on` seconds of each period, gone the rest (a barrier down, a rabbit up);
- * - `spin`: turning about p0 once a period, with `arms` arms through the middle;
+ * - `spin`: turning about p0 once a period, with `arms` arms through the middle; with an `orbit`, riding round p0 so many metres from it,
+ *   as what stands on a carousel (`ang`: where on its round it begins);
  * - `swing`: about p0, `amp` radians to either side of `ang` and back every period (a pendulum, a bat).
  * It stands on `deck` (else on the first), `tall` m high: a ball in the air passes over it.
- * `look` says what it is drawn as.
+ * `id`: a switch, set off when the ball hits it. `look` says what it is drawn as.
  */
 export type Mover = {
     k: 'sine' | 'run' | 'gate' | 'spin' | 'swing';
     p0: P2; p1?: P2;
     len: number; r: number; ang?: number; amp?: number;
-    period: number; phase?: number; on?: number; arms?: number;
-    deck?: string; tall?: number; when?: When;
+    period: number; phase?: number; on?: number; arms?: number; orbit?: number;
+    deck?: string; tall?: number; when?: When; id?: string;
     look: string;
 };
 

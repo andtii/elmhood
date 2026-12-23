@@ -148,7 +148,7 @@ export function floorOf(zones: readonly Zone[], x: number, y: number): Surface {
 
 /** A deck with its walls [x0, y0, x1, y1, open 0/1], what it covers, and its number. */
 export type Floor = { i: number; id: string; deck: Deck; rings: P2[][]; zones: Zone[]; walls: number[][]; box: [number, number, number, number] };
-type Peg = { x: number; y: number; r: number; lo: number; hi: number; kick: number; id?: string; need?: number; when?: When };
+type Peg = { x: number; y: number; r: number; lo: number; hi: number; kick: number; id?: string; need?: number; through?: number; when?: When };
 type Thing = { m: Mover; floor: Floor; tall: number };
 /** A ride's way in short steps, with how far along each point is. */
 export type Way = { p: P3[]; at: number[]; len: number };
@@ -213,7 +213,7 @@ export function ready(h: Hole): Ready {
         if (!f) throw new Error(`hole ${h.n}: no deck called ${id}`);
         return f;
     };
-    const pegs = postsOf(h).map((p): Peg => { const f = on(p.deck), z = deckHeight({ h: f.deck.h, zones: f.zones }, p.at[0], p.at[1]); return { x: p.at[0], y: p.at[1], r: p.r, lo: z, hi: old ? 9 : z + (p.tall ?? POST_H), kick: p.kick ?? 0, id: p.id, need: p.need, when: p.when }; });
+    const pegs = postsOf(h).map((p): Peg => { const f = on(p.deck), z = deckHeight({ h: f.deck.h, zones: f.zones }, p.at[0], p.at[1]); return { x: p.at[0], y: p.at[1], r: p.r, lo: z, hi: old ? 9 : z + (p.tall ?? POST_H), kick: p.kick ?? 0, id: p.id, need: p.need, through: p.through, when: p.when }; });
     for (const f of floors) for (const [x, y] of legsOf(f)) pegs.push({ x, y, r: LEG_R, lo: -9, hi: heightOn(f, x, y) - SLAB, kick: 0 });
     const things = (h.movers ?? []).map((m): Thing => ({ m, floor: on(m.deck), tall: old ? 9 : m.tall ?? MOVER_H }));
     const rides = (h.rides ?? []).map((q): Going => ({ r: q, ways: q.ways.map(smooth), floor: on(q.deck) }));
@@ -321,6 +321,7 @@ export function moverAt(m: Mover, t: number, out: number[] = [0, 0, 0, 0]): numb
         a += (m.amp ?? 0.6) * Math.sin((2 * Math.PI * ph) / m.period);
     } else {
         a += (2 * Math.PI * ph) / m.period;
+        if (m.orbit) { cx += m.orbit * Math.cos(a); cy += m.orbit * Math.sin(a); }
     }
     const ex = Math.cos(a) * m.len, ey = Math.sin(a) * m.len;
     out[0] = cx - ex; out[1] = cy - ey; out[2] = cx + ex; out[3] = cy + ey;
@@ -516,6 +517,12 @@ function* roll(shot: Shot, h: Hole, x: number, y: number, aim: number, v: number
         for (let i = 0; i < R.pegs.length; i++) {
             const p = R.pegs[i]!, dx = x - p.x, dy = y - p.y, r = p.r + BALL_R, d2 = dx * dx + dy * dy;
             if (d2 >= r * r || z > p.hi || ballTop < p.lo || !there(p.when, on, t)) continue;
+            // (what gives way when it is hit hard enough: gone for this ball, which goes on through it, slower)
+            if (p.through !== undefined && p.id !== undefined) {
+                if (on.has(p.id)) continue;
+                const l = Math.sqrt(d2) || 1e-6, hit = -(vx * dx + vy * dy) / l;
+                if (hit > 0 && hit >= (p.need ?? 0)) { ev(h.notes ? 'note' : 'post', i, hit, p.id); set(p.id); vx *= p.through; vy *= p.through; continue; }
+            }
             const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
             x = p.x + nx * r; y = p.y + ny * r;
             const hard = bounce(nx, ny, POST_E);
@@ -539,7 +546,7 @@ function* roll(shot: Shot, h: Hole, x: number, y: number, aim: number, v: number
                 if (nxt) { q2[0] = nxt[0]! + (nxt[2]! - nxt[0]!) * u; q2[1] = nxt[1]! + (nxt[3]! - nxt[1]!) * u; mx = (q2[0] - q[0]!) / DT; my = (q2[1] - q[1]!) / DT; }
                 x = q[0]! + nx * r; y = q[1]! + ny * r;
                 const rx = vx - mx, ry = vy - my, vn = rx * nx + ry * ny;
-                if (vn < 0) { vx = mx + rx - (1 + MOVER_E) * vn * nx; vy = my + ry - (1 + MOVER_E) * vn * ny; if (-vn > 0.15) ev('mover', i, -vn); }
+                if (vn < 0) { vx = mx + rx - (1 + MOVER_E) * vn * nx; vy = my + ry - (1 + MOVER_E) * vn * ny; if (-vn > 0.15) { ev('mover', i, -vn, m.id); set(m.id); } }
                 const cap = V_MAX * 1.1, s2 = Math.hypot(vx, vy);
                 if (s2 > cap) { vx *= cap / s2; vy *= cap / s2; }
             }

@@ -4,7 +4,7 @@
 //
 // Anyone can add a lamp: `addLamps(key, list)` when it appears, `removeLamps(key)` when it goes
 // (a tile's street lamps, a hall's ceiling light, a shop front).
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DataUtils, Float32BufferAttribute, Points, PointsMaterial } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Points, PointsMaterial } from 'three';
 import { outsideDist } from '../../../../packages/protocol/src/segment.ts';
 import { LAMP_SPAN, LAMP_TEXELS, LAMP_Y0, lampMap, lampTexture } from './worldShading.ts';
 
@@ -65,9 +65,22 @@ let cx = NaN, cz = NaN;
 
 /** Light on the ground `d` metres from below a lamp that reaches `r`: 1 right under it, 0 at `r`. */
 export function lampFalloff(d: number, r: number): number {
-    if (d >= r) return 0;
-    const t = d / r, edge = 1 - t * t;
-    return (edge * edge) / (1 + 6 * t * t);
+    return d >= r ? 0 : falloff2((d / r) ** 2);
+}
+/** The same by the square of the share of its reach (below 1). */
+function falloff2(t2: number): number {
+    const edge = 1 - t2;
+    return (edge * edge) / (1 + 6 * t2);
+}
+
+const f32 = new Float32Array(1), bits = new Uint32Array(f32.buffer);
+/** A number as a half float, for what the map holds: small ones are 0, none is past 65504. (three's own asks and looks up
+ *  for each: with a town's lamps that was most of a redraw.) */
+export function half(v: number): number {
+    f32[0] = v;
+    const b = bits[0]!, e = (b >>> 23 & 255) - 112;
+    if (e <= 0) return 0;
+    return (b >>> 16 & 0x8000) | (e > 30 ? 0x7bff : e << 10 | b >>> 13 & 0x3ff);
 }
 
 /** Draws the lamps near (x, z) into `out` (N × N × 4 floats), the map's corner at (x0, z0). A hall's own (`within`) go
@@ -77,14 +90,16 @@ export function splat(lamps: Iterable<Lamp>, x0: number, z0: number, out: Float3
     for (const l of lamps) {
         const i0 = Math.max(0, Math.ceil((l.x - l.r - x0) / m - 0.5)), i1 = Math.min(n - 1, Math.floor((l.x + l.r - x0) / m - 0.5));
         const j0 = Math.max(0, Math.ceil((l.z - l.r - z0) / m - 0.5)), j1 = Math.min(n - 1, Math.floor((l.z + l.r - z0) / m - 0.5));
+        const r2 = l.r * l.r, up = l.y - LAMP_Y0;
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-            const dx = l.x - (x0 + (i + 0.5) * m), dz = l.z - (z0 + (j + 0.5) * m);
-            let v = l.k * lampFalloff(Math.hypot(dx, dz), l.r);
+            const dx = l.x - (x0 + (i + 0.5) * m), dz = l.z - (z0 + (j + 0.5) * m), d2 = dx * dx + dz * dz;
+            if (d2 >= r2) continue;
+            let v = l.k * falloff2(d2 / r2);
             // (over two texels, or its walls are striped)
             if (v > 0 && l.within) v *= Math.max(0, 1 - outsideDist(l.within, l.x - dx, l.z - dz) / (2 * m));
             if (v <= 0) continue;
             const o = (j * n + i) * 4;
-            out[o] += v; out[o + 1] += v * (l.y - LAMP_Y0);
+            out[o] += v; out[o + 1] += v * up;
             if (l.within) out[o + 1] += (out[o]! * (l.y - LAMP_Y0) - out[o + 1]!) * Math.min(1, v / 0.1);
             out[o + 2] += v * dx; out[o + 3] += v * dz;
         }
@@ -98,7 +113,7 @@ function redraw() {
     splat(all.filter((l) => !l.within), x0, z0, acc);
     splat(all.filter((l) => l.within), x0, z0, acc);
     const data = lampTexture.image.data as unknown as Uint16Array;
-    for (let i = 0; i < acc.length; i++) data[i] = acc[i] === 0 ? 0 : DataUtils.toHalfFloat(acc[i]);
+    for (let i = 0; i < acc.length; i++) data[i] = acc[i] === 0 ? 0 : half(acc[i]!);
     lampTexture.needsUpdate = true;
     lampMap.x = x0; lampMap.y = z0;
     glow();

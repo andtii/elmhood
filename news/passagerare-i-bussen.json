@@ -1,0 +1,11 @@
+{
+  "title": "Riktiga passagerare i bussen",
+  "text": "De som sitter i bussen ser nu ut som alla andra i stan. Några kliver av vid hållplatserna och nya sätter sig.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 69,
+    "z": 9,
+    "yaw": 2.1
+  },
+  "kind": "life"
+}

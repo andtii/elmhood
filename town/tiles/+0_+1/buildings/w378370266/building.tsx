@@ -65,7 +65,7 @@ export default component<BuildingDetailProps>((ctx) => {
         w.plain(0, w.len, y(PL), top, C.render);
         w.plain(0, w.len, low, y(PL), C.plinth);
     }
-    for (const w of [north, south]) body.tri(w.at(0, top), w.at(w.len, top), w.at(w.len / 2, ridge - T), C.render, w.n);
+    for (const w of [north, south]) w.plainGable(top, [[0, top], [w.len / 2, ridge - T], [w.len, top]], C.render);
 
     // ---- street front: window columns about every 3 m, the passage, basement windows ----
     const L = street.len;

@@ -3,11 +3,14 @@
 // size, is a guess; where it lies and its game are the map's. Pure.
 import { footballGoal, hoopStand, tennisNet, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
 import type { Clearing } from './nature/clearings.ts';
-import type { SurfaceBuilder } from './ground/builder.ts';
+import { ASPHALT } from './ground/asphalt.ts';
+import { tint, type SurfaceBuilder } from './ground/builder.ts';
+import { layPoly } from './ground/layPoly.ts';
+import { SURF } from './ground/surf.ts';
 import { WHITE, bar } from './ground/streetPaint.ts';
 import file from '../../../../town/play.gen.json' with { type: 'json' };
 
-type Box = { id: string; s: string; at: number[] };
+type Box = { id: string; s: string; on?: string; at: number[] };
 type Bounds = GenTile['bounds'];
 /** A thing on a pitch: its place, the way it runs (u, radians from east towards south); its open side is to -v. */
 export type PitchThing = { kind: 'goal' | 'hoop' | 'net'; x: number; z: number; angle: number; w?: number; h?: number };
@@ -61,7 +64,8 @@ export function layPitch({ s, at }: Box): { things: PitchThing[]; lines: PitchLi
 
 const boxes = (file as unknown as { pitches: Box[] }).pitches, laid = new Map<Box, ReturnType<typeof layPitch>>();
 /** The pitches that reach into a tile. */
-const near = (b: Bounds) => boxes.filter(({ at: [x, z, , hl, hw] }) => { const r = Math.hypot(hl!, hw!) + 3; return x! > b.minX - r && x! < b.maxX + r && z! > b.minZ - r && z! < b.maxZ + r; }).map((p) => laid.get(p) ?? laid.set(p, layPitch(p)).get(p)!);
+const nearBoxes = (b: Bounds) => boxes.filter(({ at: [x, z, , hl, hw] }) => { const r = Math.hypot(hl!, hw!) + 3; return x! > b.minX - r && x! < b.maxX + r && z! > b.minZ - r && z! < b.maxZ + r; });
+const near = (b: Bounds) => nearBoxes(b).map((p) => laid.get(p) ?? laid.set(p, layPitch(p)).get(p)!);
 const inside = (b: Bounds, x: number, z: number) => x >= b.minX && x < b.maxX && z > b.minZ && z <= b.maxZ;
 
 /** No scattered tree stands on a pitch. */
@@ -75,8 +79,25 @@ export function drawPitches(bounds: Bounds, m: MeshBuilder, solid: MeshBuilder, 
     }
 }
 
-/** Paints the lines, each tile its own part. */
-export function paintPitches(t: Pick<GenTile, 'bounds' | 'terrain'>, marks: SurfaceBuilder) {
+/** What a pitch that isn't grass is laid with: its ground, and the court in the middle of it where that has a colour of its own. */
+const LAID: Record<string, { c: string; inner?: string; type: number; rough: number }> = {
+    asphalt: { c: ASPHALT, type: SURF.asphalt, rough: 0.92 }, court: { c: '#a4583f', inner: '#4d7d5a', type: SURF.plain, rough: 0.9 }, clay: { c: '#b0654a', type: SURF.gravel, rough: 1 },
+};
+/** The ground of a pitch over the grass, under the lines, and how wide what is round its court is (m). */
+const LIFT = 0.035, RIM = 1.2;
+
+/** Lays the ground of those that aren't grass, and paints the lines, each tile its own part. */
+export function paintPitches(t: Pick<GenTile, 'bounds' | 'terrain'>, surface: SurfaceBuilder, marks: SurfaceBuilder) {
+    for (const p of nearBoxes(t.bounds)) {
+        const look = LAID[p.on ?? ''], [x, z, a, hl, hw] = p.at as [number, number, number, number, number], c = Math.cos(a), s = Math.sin(a);
+        if (!look) continue;
+        const lay = (u0: number, v0: number, u1: number, v1: number, colour: string) => layPoly(surface, t.terrain[0]!, ([[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as const).map(([i, j]) => [x + i * c - j * s, 0, z + i * s + j * c]), LIFT, tint(colour), look.type, look.rough);
+        if (!look.inner) { lay(-hl, -hw, hl, hw, look.c); continue; }
+        // (beside each other, not one over the other: they would flicker from afar)
+        const u = hl - RIM, v = hw - RIM;
+        lay(-u, -v, u, v, look.inner);
+        for (const e of [-1, 1]) { lay(-hl, Math.min(e * v, e * hw), hl, Math.max(e * v, e * hw), look.c); lay(Math.min(e * u, e * hl), -v, Math.max(e * u, e * hl), v, look.c); }
+    }
     for (const { a, b, half } of near(t.bounds).flatMap((p) => p.lines)) {
         const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)), on = (i: number): XZ => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n];
         for (let i = 0; i < n; i++) { const [mx, mz] = on(i + 0.5); if (inside(t.bounds, mx, mz)) bar(marks, t.terrain[0]!, on(i), on(i + 1), half, WHITE); }

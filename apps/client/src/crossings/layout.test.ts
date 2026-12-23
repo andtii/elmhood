@@ -18,6 +18,13 @@ describe('what stands at a level crossing', () => {
         for (const p of l.posts) { expect(Math.abs(of(p.x, p.z).side)).toBeGreaterThan(c.half + 0.5); expect(clear(p.x, p.z)).toBeGreaterThan(2.5); }
         for (const a of l.arms) { expect(clear(a.x, a.z)).toBeGreaterThan(2.5); expect(clear(a.x + a.dx * a.len, a.z + a.dz * a.len)).toBeGreaterThan(2.5); }
         for (const g of l.gantries) for (const p of [g.a, g.b]) expect(clear(...p)).toBeGreaterThan(2.5);
+        // the cabinet well off the road and the tracks; a stop line across the lane one comes in, before the barrier
+        expect(Math.abs(of(l.cabinet.x, l.cabinet.z).side)).toBeGreaterThan(c.half + 3); expect(clear(l.cabinet.x, l.cabinet.z)).toBeGreaterThan(3);
+        for (const { a, b, nx, nz } of l.stops) {
+            const s = Math.sign(nx * dx + nz * dz), [p, q] = [of(...a), of(...b)];
+            for (const e of [p, q]) { expect(e.along * s).toBeGreaterThan(c.line + 0.5); expect(e.side * -s).toBeGreaterThan(0.1); expect(Math.abs(e.side)).toBeLessThan(c.half); }
+            expect(Math.abs(p!.side - q!.side)).toBeGreaterThan(2);
+        }
         for (const s of [1, -1]) {
             // the way in is shut: right of the middle for whoever comes from this side; the whole road with full barriers
             const at = (a: (typeof l.arms)[number]) => of(a.x, a.z).along - (c.path && of(a.x, a.z).side > c.half + 1 ? c.path.at : 0);

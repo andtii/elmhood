@@ -207,7 +207,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
                 const x = cap ? (cap[0]! + cap[2]!) / 2 : mv.p0[0], y = cap ? (cap[1]! + cap[3]!) / 2 : mv.p0[1];
                 g.position.set(x, heightOn(fl, x, y), -y);
                 g.rotation.y = cap ? (mv.k === 'spin' ? (mv.ang ?? 0) + (2 * Math.PI * ph) / mv.period : Math.atan2(cap[3]! - cap[1]!, cap[2]! - cap[0]!)) : mv.ang ?? 0;
-                if (mv.len === 0) g.rotation.y = mv.ang ?? 0;
+                if (mv.len === 0 && !mv.orbit) g.rotation.y = mv.ang ?? 0;
                 if (!pose) { g.visible = !!cap; return; }
                 // half a second to come and to go, half of it on either side of the moment the ball meets it
                 pose(g, mv.k === 'gate' ? (cap ? Math.min(1, 0.5 + Math.min(ph, on2 - ph) / 0.4) : Math.max(0, 0.5 - Math.min(ph - on2, mv.period - ph) / 0.4)) : cap ? 1 : 0, n);

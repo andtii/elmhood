@@ -99,9 +99,26 @@ Lantmäteriet's Laserdata Nedladdning, skog has points on the roofs themselves.
 - **A house whose eaves and ridge have been seen** (`eaves` with `roofHeight`, or a flat roof, in `looks.ts`) because the laser said nothing keeps them: `--rest` measures none of those.
 - **What isn't measured after that** keeps its default: a black roof gives few points back, a tree may stand over it. A guess is never written as a measurement. A hand-made building keeps the block it was
   made on; one that only gives the generated house its colours (`buildHouse`) is measured.
-- OSM's outlines lie a metre or so beside the roofs (drawn from pictures taken at a slant). The measuring looks for the step; the outlines
-  stay where OSM has them.
+- OSM's outlines lie a metre or so beside the roofs (drawn from pictures taken at a slant). The measuring looks for the step. The houses
+  themselves are moved to where they stand only on the tiles that have been through "Where the houses stand", below; elsewhere they stay where OSM has them.
 - **The laser's files**: `pnpm run fetch lm-laser` (with the login in `server/.env`) fetches the 2.5 km squares Älmhult's buildings stand in, of each the newest
   flight, and leaves those that are there. After a new square: `pnpm build-lm-roofs --rest` measures only the buildings without a roof, and leaves every other as it stands.
 - To measure anew the tiles must be without the old measurements (`withRoof` leaves a measured house alone): build them
   first, or take them as they were before.
+
+## Where the houses stand (Älmhult, tile by tile)
+
+OSM's houses lie some 1.4 m (the median) beside where they stand, its streets hardly at all (0.7 m, all the same way): so some rows stood
+with their doors on the asphalt. The laser's points say where each roof is, and the house is moved there; its outline keeps its shape.
+
+| What | Where |
+|---|---|
+| Where a roof lies, who moves with whom, how far (pure, tested); moving the outlines with what ends at them (drives, paths, hedges, fences, doors) | `tools/pipeline/src/house-offsets.ts` (`roofAt`, `offsets`, `moveHouses`) |
+| Measuring, `node src/build-house-offsets.ts <tile> …` in `tools/pipeline` (a tile takes a minute or two): writes `town/house-offsets.gen.json` and lists those that could not go all the way, and why | `build-house-offsets.ts`; the laser's points: `laser-hits.ts` |
+| Every reader of the map gets the houses moved | `loadOsm` in `osm.ts` |
+
+- **The streets decide.** Lanes are measured against the asphalt the laser saw (`STREETS`), and a house is moved so that it is right by its street.
+- **Houses that touch move as one**, by the largest one's fit. A weak fit, or one more than 2 m from its neighbours', takes their median. Under 0.5 m nothing moves; nothing goes farther than 3 m.
+- **No house lands in** a street, a path or another house deeper than the map has it: it goes three quarters, half or a quarter of the way, or stays.
+- What is made by hand stays, and Lantmäteriet's own outlines too, which lie right.
+- After it: `pnpm build-tile <tile>`, `pnpm build-streets`. A street that was eased off a house (`off-houses.ts`) straightens a little: the road graph has that at the next build of the whole town.

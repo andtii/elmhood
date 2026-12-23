@@ -54,7 +54,7 @@ export default component<BuildingDetailProps>((ctx) => {
     street.plain(0, street.len, y(PL), top, C.brick);
     for (const w of [north, back, south]) w.plain(0, w.len, y(PL), top, C.render);
     for (const w of walls) w.plain(0, w.len, low, y(PL), C.plinth);
-    for (const w of [north, south]) body.tri(w.at(0, top), w.at(w.len, top), w.at(w.len / 2, ridge - T), C.render, w.n);
+    for (const w of [north, south]) w.plainGable(top, [[0, top], [w.len / 2, ridge - T], [w.len, top]], C.render);
 
     // street front: two three-pane windows per floor, four basement windows, the house number
     for (const a of [2.7, 7.0]) {

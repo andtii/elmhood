@@ -3,20 +3,21 @@
 // An open shop's windows show its shelves, lit in the dark, and light falls on the pavement
 // outside; a closed one has its blinds down.
 //
-// Three draw calls: the frames (lit by the scene), the pictures (plates, names, windows: one atlas,
-// unlit, brightness per vertex) and the pools of light. They are rewritten only when the shops near
-// the player, their open/closed or the light change.
+// Two draw calls: the frames (lit by the scene) and the pictures (plates, names, windows: one atlas,
+// unlit, brightness per vertex). They are rewritten only when the shops near the player, their
+// open/closed or the light change. The light outside is lamps in the lamps' map (sky/lamps.ts), so
+// it falls on whoever stands there and on snow, and shines in wet asphalt.
 import { allThere, lookAgain, type Seen } from './handWall.ts';
 import { handBuilt } from '../world/steps.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
 import {
-    AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial,
+    BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial,
     MeshStandardMaterial, Raycaster, Vector3, type Intersection,
 } from 'three';
 import { hashString, isOpen } from '@elmhood/protocol';
-import { handDoors, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
+import { handDoors, handPanes, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { detailLoaders, tileData, tileLayerLoaders } from '../world/tileIndex.ts';
@@ -26,12 +27,13 @@ import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fro
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
 import { doorFor, wayOpen } from './doors.ts';
 import { DoorSet, type Doorway } from './DoorSet.ts';
+import { ShopLamps, glassBy, shopLamps } from './shopLamps.ts';
 
 const FAR = 85, MAX = NAMES;             // metres, shops
 const EVERY = 0.5;                       // seconds between looks
 const PLATE_W = 0.4, PLATE_H = 0.2, PLATE_Y = 1.55, ASIDE = 1.1;   // beside a hand-made door
 const KICK = 0.45, GLASS_TOP = 2.3, DOOR_HW = 0.55, DOOR_TOP = 2.15, THICK = 0.06;
-const POOL_D = 3.2, REACH = 4;            // metres: light out from the wall; a hand-made shop's windows either side of its door
+const REACH = 4;                         // metres: a hand-made shop's windows either side of its door
 const QUADS = MAX * 5;                   // a name, two windows, the door's glass, a plate
 const BOARD = ['#23404f', '#5a2a2c', '#2e4632', '#3b3350', '#5a4620', '#2b2d30'];
 const FRAME = ['#2d3133', '#3a2c22', '#e6e2d6', '#26332b'];
@@ -48,20 +50,6 @@ type Spot = { x: number; y: number; z: number; shop: ShopSize | null; sure: bool
 
 /** For checks (probe.ts): the fronts drawn. */
 export const shopProbe: { near: { id: string; name: string; open: boolean }[]; door: (id: string) => number } = { near: [], door: () => 0 };
-
-function poolTexture(): CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const g = c.getContext('2d')!;
-    const r = g.createRadialGradient(32, 10, 2, 32, 10, 46);      // brightest by the wall (the top)
-    r.addColorStop(0, '#ffffff'); r.addColorStop(0.35, '#8a8a8a'); r.addColorStop(1, '#000000');
-    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-    const side = g.createLinearGradient(0, 0, 64, 0);             // no edge at the sides
-    side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(0.25, 'rgba(0,0,0,0)');
-    side.addColorStop(0.75, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
-    g.fillStyle = side; g.fillRect(0, 0, 64, 64);
-    return new CanvasTexture(c);
-}
 
 export const Shops = component((ctx) => {
     if (PLACES_OFF) return () => null;
@@ -94,12 +82,10 @@ export const Shops = component((ctx) => {
     frames.visible = false;
     const geo = quads(QUADS), mat = new MeshBasicMaterial({ map: atlas.texture, vertexColors: true });
     add(geo, mat, 'shop-pictures');
-    const poolGeo = quads(MAX), poolTex = poolTexture();
-    const poolMat = new MeshBasicMaterial({ map: poolTex, vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    add(poolGeo, poolMat, 'shop-light').renderOrder = 2;
 
+    const lamps = new ShopLamps();
     const doorSet = new DoorSet(root, atlas.texture), doorways: Doorway[] = [];
-    let doorsNew = false, doorsKnown = 0;
+    let doorsNew = false, doorsKnown = 0, panesKnown = 0;
     shopProbe.door = (id) => doorSet.openOf(id);
 
     let fronts: Front[] = [];
@@ -228,7 +214,7 @@ export const Shops = component((ctx) => {
 
     function draw(dark: number) {
         const t = placeTime(), day = 0.95 - 0.75 * dark;
-        let pools = 0, n = 0, lights = 0;
+        let n = 0, lights = 0;
         q = 0;
         shopProbe.near.length = doorways.length = 0;
         doorsNew = true;
@@ -262,17 +248,13 @@ export const Shops = component((ctx) => {
                     put(geo, q++, on(-PLATE_W / 2, 0), on(PLATE_W / 2, 0), on(PLATE_W / 2, PLATE_H), on(-PLATE_W / 2, PLATE_H), plate, plateK, plateK, plateK);
                 } else pic(ASIDE - PLATE_W / 2, ASIDE + PLATE_W / 2, PLATE_Y - PLATE_H / 2, PLATE_Y + PLATE_H / 2, 0.04, plate, plateK);
             }
-            if (open && dark > 0.05) {
-                const w = s.shop ? s.shop.hw + 1 : 2;
-                const on = (r: number, o: number): V3 => { const v = at(p, s, r, 0, o); v[1] = (heightAt(v[0], v[2]) ?? s.y) + 0.2; return v; };
-                put(poolGeo, pools++, on(-w, POOL_D), on(w, POOL_D), on(w, 0.05), on(-w, 0.05), [0, 0, 1, 1], 0.42 * dark, 0.33 * dark, 0.21 * dark);
-            }
+            lamps.set(p.id, open ? shopLamps(s, p.door, ...(s.shop ? [-s.shop.hw, s.shop.hw] as const : glassBy(s, p.door, handPanes.values(), REACH))) : []);
         }
         ways();
         shopUniforms.uShopCount.value = lights;
         geo.setDrawRange(0, q * 6);
-        poolGeo.setDrawRange(0, pools * 6);
-        for (const b of [geo, poolGeo]) for (const a of ['position', 'uv', 'color']) b.attributes[a].needsUpdate = true;
+        for (const a of ['position', 'uv', 'color']) geo.attributes[a].needsUpdate = true;
+        lamps.tell(me.position.x, me.position.z);
     }
 
     useTimedFrame('butiker', (_, dt) => {
@@ -286,8 +268,8 @@ export const Shops = component((ctx) => {
         let set = '', state = `${dark}`;
         for (const p of near) if (spotOf(p)?.sure) { set += `|${p.id}`; state += isOpen(p, t) ? '+' : '-'; }
         if (set !== built) build();
-        if (set !== built || state !== drawn || handDoors.size !== doorsKnown) draw(dark);
-        doorsKnown = handDoors.size;
+        if (set !== built || state !== drawn || handDoors.size !== doorsKnown || handPanes.size !== panesKnown) draw(dark);
+        doorsKnown = handDoors.size; panesKnown = handPanes.size;
         built = set; drawn = state;
     });
 
@@ -296,7 +278,7 @@ export const Shops = component((ctx) => {
         shopUniforms.uShopCount.value = 0;
         doorSet.dispose();
         frames.geometry.dispose(); frameMat.dispose(); geo.dispose(); mat.dispose(); atlas.texture.dispose();
-        poolGeo.dispose(); poolMat.dispose(); poolTex.dispose();
+        lamps.clear();
     });
     return () => <primitive object={root} />;
 });

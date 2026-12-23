@@ -54,11 +54,11 @@ export default component<BuildingDetailProps>((ctx) => {
     const south = wall(US, VW, 1, 0, VW - VE);    // a = 0 at the street corner
     for (const w of walls) {
         w.plain(0, w.len, y(PL), top, C.brick);
-        w.rect(0, w.len, low, y(PL), 0, C.plinth);
+        w.plain(0, w.len, low, y(PL), C.plinth);
         w.block(0, w.len, y(PL) - 0.05, y(PL) + 0.02, 0, 0.04, C.plinth);
     }
     // gables: brick triangles up to the roof
-    for (const w of [north, south]) body.tri(w.at(0, top), w.at(w.len, top), w.at(w.len / 2, ridge - T), C.brick, w.n);
+    for (const w of [north, south]) w.plainGable(top, [[0, top], [w.len / 2, ridge - T], [w.len, top]], C.brick);
 
     // ---- street front: two stairs, mirrored about the middle ----
     const L = street.len;

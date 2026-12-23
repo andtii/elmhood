@@ -9,6 +9,10 @@ export const ARM_Y = 1.0;
 export const ARM_UP = (84 * Math.PI) / 180;
 /** Between two barriers that meet over the middle of the road (m, each its half). */
 const MEET = 0.12;
+/** The stop line lies this far outside the barrier (m). */
+const STOP = 1;
+/** ... and ends this far from the road's edge, before the line along it and the gutter (m). */
+const GUTTER = 0.65;
 /** The gantries stand this far outside the line (m). */
 const GANTRY_OFF = 3;
 
@@ -18,14 +22,20 @@ export type Arm = { x: number; z: number; dx: number; dz: number; len: number; r
 export type Post = { x: number; z: number; nx: number; nz: number; lights: boolean };
 /** A frame over the road against what is too high for the wire. */
 export type Gantry = { a: [number, number]; b: [number, number]; nx: number; nz: number };
-export type Layout = { arms: Arm[]; posts: Post[]; gantries: Gantry[] };
+/** The grey cabinet with the crossing's works, its doors towards (nx, nz). */
+export type Cabinet = { x: number; z: number; nx: number; nz: number };
+export type Layout = { arms: Arm[]; posts: Post[]; gantries: Gantry[]; cabinet: Cabinet; /** where one stops: across the lane, from the middle of the road to its edge, on the side of the line one comes from */ stops: { a: [number, number]; b: [number, number]; nx: number; nz: number }[] };
 
 export function layoutOf(c: Crossing): Layout {
-    const dx = c.dir[0]!, dz = c.dir[1]!, out: Layout = { arms: [], posts: [], gantries: [] };
+    const dx = c.dir[0]!, dz = c.dir[1]!, out: Layout = { arms: [], posts: [], gantries: [], cabinet: null!, stops: [] };
     // along: m along the road from the middle; side: m to the right of one looking along it
     const at = (along: number, side: number): [number, number] => [c.x + dx * along - dz * side, c.z + dz * along + dx * side];
+    // (a guess, on the side where there is room at every one of them: layout.test.ts)
+    const [cx, cz] = at(-(c.line + 4), -(c.half + 4.2));
+    out.cabinet = { x: cx, z: cz, nx: -dz, nz: dx };
     for (const s of [1, -1]) {
         const line = s * c.line, n = { nx: dx * s, nz: dz * s };
+        out.stops.push({ a: at(line + s * STOP, -s * 0.15), b: at(line + s * STOP, -s * (c.half - GUTTER)), ...n });
         // whoever comes from this side drives against (dx, dz)·s: their right is side -s
         for (const right of [true, false]) {
             const side = (right ? -s : s) * (c.half + OFF), [x, z] = at(line, side);

@@ -38,9 +38,8 @@ export const sounds = {
     bell: () => safe(() => { for (let k = 0; k < 3; k++) { tone(392, 1.6, 0.18, 'sine', k * 0.7); tone(784, 1.0, 0.06, 'sine', k * 0.7); } }),
     crossing: () => safe(() => { for (let k = 0; k < 6; k++) tone(1250, 0.12, 0.08, 'square', k * 0.25); }),
     moose: () => safe(() => tone(140, 0.9, 0.22, 'sawtooth', 0, 0.6)),
-    quack: () => safe(() => { tone(600, 0.12, 0.12, 'sawtooth', 0, 0.6); tone(560, 0.12, 0.1, 'sawtooth', 0.16, 0.6); }),
     horn: () => safe(() => { tone(330, 0.3, 0.12, 'square'); tone(415, 0.3, 0.1, 'square'); }),
-    goal: () => safe(() => { hiss(1.6, 0.35, 700, 0.4); hiss(1.2, 0.2, 1800, 0.6, 0.1); tone(1800, 0.25, 0.1, 'sine', 0, 1.2); tone(1800, 0.5, 0.1, 'sine', 0.3, 1.2); }),
+    goal: () => safe(() => { hiss(1.6, 0.35, 700, 0.4); hiss(1.2, 0.2, 1800, 0.6, 0.1); tone(1800, 0.25, 0.1, 'sine', 0, 1.2); tone(1800, 0.5, 0.1, 'sine', 0.3, 1.2); }),   // (the summer course's)
     whistle: () => safe(() => tone(1800, 0.5, 0.1, 'sine', 0, 1.3)),
     fanfare: (big: boolean) => safe(() => {
         const ns = big ? [523, 659, 784, 1047, 784, 1047] : [523, 659, 784];
@@ -51,11 +50,9 @@ export const sounds = {
 /** A theme's own sound when the ball meets its thing (a mover or the theme's tunnel). */
 export function themeSound(theme: string, look: string) {
     if (look === 'boom') sounds.crossing();
-    else if (look === 'duck') sounds.quack();
     else if (look === 'leg') sounds.moose();
     else if (look === 'bus') sounds.horn();
-    else if (look === 'keeper') sounds.whistle();
-    else if (theme === 'loop') sounds.whistle();
+    else if (look === 'keeper' || theme === 'loop') sounds.whistle();
     else sounds.mover();
 }
 
@@ -66,7 +63,7 @@ export function soundOf(h: Hole, e: ShotEvent) {
     else if (e.k === 'note') sounds.note(e.i);
     else if (e.k === 'mover') themeSound(h.theme, h.movers?.[e.i]?.look ?? '');
     else if (e.k === 'splash') sounds.splash();
-    else if (e.k === 'tunnel') { if (h.theme === 'football') sounds.goal(); else sounds.tunnel(); }
+    else if (e.k === 'tunnel') sounds.tunnel();
     else if (e.k === 'back' || e.k === 'out') sounds.back();
     else if (e.k === 'fly' || e.k === 'land') sounds[e.k](e.v);
     else if (e.k === 'pad' || e.k === 'ride' || e.k === 'lip' || e.k === 'cup') sounds[e.k]();

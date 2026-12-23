@@ -89,7 +89,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const south = wall(US, VS, 1, 0, VS - VB);     // a = 0 at the street corner
     for (const w of walls) { w.plain(0, w.len, y(0), top, C.brick); w.plain(0, w.len, low, y(0), C.plinth); w.block(0, w.len, y(-0.08), y(0.04), 0, 0.06, C.plinth); }
     for (const w of [north, south]) {
-        body.tri(w.at(0, top), w.at(w.len, top), w.at(w.len / 2, ridge - T), C.brick, w.n);
+        w.plainGable(top, [[0, top], [w.len / 2, ridge - T], [w.len, top]], C.brick);
         coping(w, 0, w.len, top, ridge - T);
         oculus(w, w.len / 2, ridge - 1.4, 0.32);
     }
@@ -99,7 +99,7 @@ export default component<BuildingDetailProps>((ctx) => {
     {
         const gw = wall(UN + GA0, VS, 0, 1, GA1 - GA0);
         gw.plain(0, gw.len, top, gEave, C.brick);
-        body.tri(gw.at(0, gEave), gw.at(gw.len, gEave), gw.at(GW, gRidge - T), C.brick, gw.n);
+        gw.plainGable(gEave, [[0, gEave], [GW, gRidge - T], [gw.len, gEave]], C.brick);
         coping(gw, 0, gw.len, gEave, gRidge - T);
         oculus(gw, GW, gRidge - 1.0, 0.3);
         triple(gw, GW, y(F2 + 0.85), 1.45, 0.025);   // shallow: the main roof slab runs just behind this wall
