@@ -1,12 +1,12 @@
 // A bicycle somebody rides: its wheels, handlebars and pedals turn, and the rider sits on it,
 // hands on the bars and feet going round. The ones standing are townsfolk/company.ts's `bicycle`.
 import { wrapAngle } from '@elmhood/protocol';
-import { Bone, BoxGeometry, Group, Mesh, Object3D, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
-import { spokedWheel } from '../world/cycle.ts';
+import { Bone, Group, Mesh, Object3D, SkinnedMesh, type BufferGeometry } from 'three';
+import { bikeParts, carrier, spokedWheel, TYRE, WHEEL } from '../world/cycle.ts';
 import { FB } from '../kuller/figure.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import { figureMaterial } from '../kuller/material.ts';
-import { joined, painted, rod } from '../world/painted.ts';
+import { joined } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { figureOf } from '../townsfolk/company.ts';
 import { BACK, crankGeo, CRANK_Y, CRANK_Z, onPedals, SADDLE } from './pedal.ts';
@@ -15,30 +15,18 @@ import { leanOf } from './ride.ts';
 import { paintOf } from './store.ts';
 import { underOnPath } from './wheelGround.ts';
 
-const R = 0.325, DARK = '#26304A';
+const R = WHEEL;
 /** Where the handlebars turn (z). */
 const HEAD = -0.4;
-const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 let wheel: BufferGeometry | null = null;
 const frames = new Map<string, { frame: BufferGeometry; front: BufferGeometry }>();
 
-function wheelGeo() { return wheel ??= spokedWheel(R, .025); }
+function wheelGeo() { return wheel ??= spokedWheel(R, TYRE); }
 function frameGeo(paint: string) {
     let g = frames.get(paint);
     if (!g) {
-        const bar = (a: Vector3, b: Vector3, r: number, c = paint) => painted(rod(a, b, r), c);
-        const frame = joined([
-            bar(p(0, 0.3, 0.05), p(0, 0.72, 0.2), 0.02), bar(p(0, 0.3, 0.05), p(0, 0.72, -0.36), 0.022), bar(p(0, 0.58, 0.15), p(0, 0.74, -0.36), 0.02),
-            bar(p(0, 0.3, 0.05), p(0, R, REAR), 0.016), bar(p(0, 0.6, 0.16), p(0, R, REAR), 0.014),
-            painted(new BoxGeometry(0.16, 0.06, 0.24).translate(0, 0.75, 0.22), DARK),
-            painted(new BoxGeometry(0.06, 0.03, 0.22).translate(0, 0.69, 0.46), DARK),
-            ...[-1, 1].map((s) => bar(p(s * 0.02, 0.69, 0.3), p(s * 0.08, R, REAR), 0.01, DARK)),
-        ]);
-        const front = joined([
-            bar(p(0, 0.96, -0.3 - HEAD), p(0, R, FRONT - HEAD), 0.018),
-            bar(p(-0.27, 0.98, -0.28 - HEAD), p(0.27, 0.98, -0.28 - HEAD), 0.018, DARK),
-        ]);
+        const { frame: fixed, fore } = bikeParts(paint, FRONT, REAR), frame = joined([...fixed, ...carrier(REAR)]), front = joined(fore).translate(0, 0, -HEAD);
         frames.set(paint, g = { frame, front });
     }
     return g;
