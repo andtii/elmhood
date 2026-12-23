@@ -1,6 +1,6 @@
 import { MathUtils } from 'three';
 import type { Hole } from './course.ts';
-import { carry, climb, cupHeight, FELT, floorAt, heightOn, inBox, lieHeight, rollsTo } from './sim.ts';
+import { carry, climb, cupHeight, FELT, floorAt, heightOn, inBox, lieHeight, rollsTo, speedOf } from './sim.ts';
 
 export const strength = (p: number) => MathUtils.clamp(p, 0, 1);
 
@@ -37,7 +37,8 @@ export function setup(h: Hole, x: number, y: number, s = 0) {
     }
     const reach = h.winds && !first ? Math.max(0.25, distance + climb(Math.max(0, top - z)) + against / FELT) : distance * 0.85;
     let power = 0.01;
-    while (power < 1 && carry(power) < reach) power += 0.01;
+    const enough = () => (first && h.teeV ? speedOf(power) >= h.teeV : carry(power) >= reach);
+    while (power < 1 && !enough()) power += 0.01;
     return { aim: Math.atan2(tx - x, ty - y), power: strength(power), distance };
 }
 
