@@ -465,7 +465,6 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const open = OPEN_CLASS[classAt(b, classes, x, z)];
         return open && openShare(x, z, homes) > 0.9 && !mown.some((r) => inRing(r, x, z)) && !nearestRail(rails, x, z, 3 + MEADOW_OFF) && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(places.length && onPlace(places, x, z, MEADOW_OFF)) ? open : null;
     };
-    const meadow = meadowMask(c.x, c.z, field, near.lines.map((r) => ({ pts: r.pts, off: r.w / 2 + MEADOW_OFF })), [...houses.map(({ o: [x, z, , len, wid] }) => [x / 10, z / 10, Math.hypot(len, wid) / 20 + MEADOW_OFF] as const), ...stones.map((s) => [s.x, s.z, s.r + 1] as const)]);
     // what grows in the lawns by its houses, by the same rule as a town's (nature/lawnPlan.ts), as far from what is built and laid as a tree
     const onLawn = (x: number, z: number) => x > c.x && x < c.x + LIGHT && z > c.z && z < c.z + LIGHT && openShare(x, z, homes) <= LAWN_ENDS && open(x, z) && clearOf(x, z) && !lakes.at(x, z);
     const lawn = homes.length ? lawnPatches(c.x, c.z, LIGHT, onLawn) : new Float32Array(0);
@@ -487,6 +486,9 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         map.wet(x, z) &&
         !(edges.n && z < c.z || edges.s && z > c.z + LIGHT || edges.w && x < c.x || edges.e && x > c.x + LIGHT) &&
         !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under);
+    const margins = near.lines.map((r) => ({ pts: r.pts, off: r.w / 2 + MEADOW_OFF }));
+    if (channels) for (const pts of channels.cuts) margins.push({ pts, off: MEADOW_OFF });
+    const meadow = meadowMask(c.x, c.z, field, margins, [...houses.map(({ o: [x, z, , len, wid] }) => [x / 10, z / 10, Math.hypot(len, wid) / 20 + MEADOW_OFF] as const), ...stones.map((s) => [s.x, s.z, s.r + 1] as const)]);
     const cut = channels && groundGrid(c, { heights, normals, shore }, LIGHT_N, LIGHT_STEP, COLOUR_STEP, COLOUR_N, channels);
     return { tx, ty, heights, colour, under, meadow, lawn, homes, cut, streams: channels?.water, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
         roads: near.parts.length || overpasses.length || banks.length || places.length || channels?.details.count ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
