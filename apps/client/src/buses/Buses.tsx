@@ -14,7 +14,6 @@ import { beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
 import { toSwedish } from '@elmhood/protocol';
-import { underCar } from '../world/contact.ts';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { LITE } from '../device.ts';
@@ -265,7 +264,7 @@ export const Buses = component((ctx) => {
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             v.night(light.night > 0.05);
             if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside, v.dist, dt);
-            underCar(v.group.matrix, busModels()[kind], v.dist);
+            fleet.under(v.group.matrix, busModels()[kind], v.dist);
             const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
             v.was = fr.v;
             if (dark) {
