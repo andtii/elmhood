@@ -8,7 +8,7 @@ import { paintLand } from './ground.ts';
 
 const square = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const tile = (areas: [kind: string, ring: XZ[], hole?: XZ[]][], pts: XZ[]) => ({
-    id: '+0_+0', bounds: { minX: 0, maxX: 250, minZ: 0, maxZ: 250 }, buildings: [], areas: areas.map(([kind, ring, hole]) => ({ kind, ring, ...(hole && { holes: [hole] }) })), rails: [],
+    id: '+0_+0', bounds: { minX: 0, maxX: 250, minZ: 0, maxZ: 250 }, buildings: [], areas: areas.map(([kind, ring, hole], i) => ({ id: `a${i}`, kind, ring, ...(hole && { holes: [hole] }) })), rails: [],
     roads: [{ edge: 'r', kind: 'service', width: 4, pts, surface: 'asphalt' }],
 }) as unknown as GenTile;
 
