@@ -1,16 +1,19 @@
 // Pure helpers for halls: inside a room, aiming at a board, picking a note, door opening.
 import type { Hall, HallBoard, HallDoor, Pane, V3 } from './types.ts';
+import { inPool, poolLevel } from '../swim/pool.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 /** Side of a note on the board, metres. */
 export const NOTE_SIZE = 0.42;
 
 export function inHall(h: Hall, x: number, y: number, z: number): boolean {
-    return y > h.floorY - 1 && y < h.ceilingY && inRing(h.floor, x, z);
+    // (in its pool: down to the bottom)
+    const low = h.pool && inPool(h.pool, x, z) ? poolLevel(h.pool) - h.pool.depth[1] : h.floorY;
+    return y > low - 1 && y < h.ceilingY && inRing(h.floor, x, z);
 }
 
-/** Below a hall's floor, where nobody should be (the ground under it). */
-export const under = (h: Hall, x: number, y: number, z: number) => y <= h.floorY - 0.3 && y >= h.floorY - 3 && inRing(h.floor, x, z);
+/** Below a hall's floor, where nobody should be (the ground under it); in its pool one may. */
+export const under = (h: Hall, x: number, y: number, z: number) => y <= h.floorY - 0.3 && y >= h.floorY - 3 && inRing(h.floor, x, z) && !(h.pool && inPool(h.pool, x, z));
 
 /** Where one stands outside a hall, facing its way in; null when it has none of its own. */
 export const wayOut = (h: Hall) => h.out ?? (h.doors[0] ? outsideDoor(h, h.doors[0]) : null);

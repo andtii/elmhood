@@ -24,6 +24,18 @@ Others see all of it from the player's place and `anim` (`swim`, `swim-float`, `
 
 Nothing while nobody swims: the player asks for the water's level where they stand, as it already did for the edge. The rings and drops are two draw calls, there only while somebody near is in the water.
 
+## Pools
+
+A hall can have a pool (`pool` in `hall/types.ts`, plain data). To the swimmer it is water like a lake's: `lake` in `state.ts` answers with the pool's level and bottom for whoever is in its hall, and with the lakes' for everybody else. What differs:
+
+- It is warm all year, and nobody is told to turn back: the rim is never far.
+- One gets out anywhere along the rim, by pushing at it for 0.7 s. A shorter push is a turn at the end of a lane.
+- It is deep enough to swim in all over (more than 1.15 m), so nobody stands on the bottom against a wall too high to step up on.
+- A jump from the tip of a springboard goes 1.4 times as fast upwards.
+- During a game it isn't closed, as the lakes are: it is some metres across, and nobody can hide far out.
+
+The pool's own model is fetched when somebody comes within 60 m, and let go at 90. It is two draw calls and some 1,600 triangles, drawn only while its room is.
+
 ## Bathing places
 
 `apps/client/src/swim/places.ts`: where there is a jetty to jump from, with a mark on the map.

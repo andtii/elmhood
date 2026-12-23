@@ -2,6 +2,7 @@
 // A tile exports `halls(tile)` from town/tiles/<id>/halls.ts, returning plain data in world
 // coordinates; this folder draws the boards, notes and sliding doors and runs them.
 import type { GenTile, Seat } from '@elmhood/town-kit';
+import type { Pool } from '../swim/pool.ts';
 import type { Cut } from '../world/ground/surf.ts';
 
 export type V3 = [number, number, number];
@@ -67,6 +68,9 @@ export type Hall = {
     seats?: Seat[];
     /** where the terrain is left out, drawn and solid: a stairwell down to a cellar (inside the building only) */
     cuts?: Cut[];
+    /** a swimming pool in its floor: drawn, solid and swum in by swim/ (its water, bottom, rim, lanes and springboards). The
+     *  hall's building leaves a hole in its floor there, and `cuts` one in the ground. */
+    pool?: Pool;
     /** a spot on the street before its way in, facing it: where a reload puts whoever was inside, and
      *  whoever ends up under its floor, when no sliding door of `doors` is its way in (a pub's swinging
      *  one, a cellar). A cellar's `ceilingY` reaches the floor above, so its stairs are inside too. */

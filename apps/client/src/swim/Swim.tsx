@@ -1,6 +1,6 @@
 // What swimming looks like round the swimmers, ours and the others': rings on the water and drops from a splash (two
 // draw calls, only while somebody near is in it), with their sounds; and the bathing places' jetties, made near the
-// player: drawn, solid, and a floor to land on.
+// player: drawn, solid, and a floor to land on. And the halls' pools (hall/types.ts), fetched and made as one comes near.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, RingGeometry } from 'three';
@@ -11,6 +11,10 @@ import { remotes } from '../net/net.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
 import { waterAt } from '../world/light/state.ts';
+import { loadedHalls } from '../hall/found.ts';
+import { roomShown } from '../hall/shown.ts';
+import { timed } from '../meter/timing.ts';
+import { lake, poolAt } from './state.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { WATER_ORDER, WATER_RGB } from '../world/water/material.ts';
 import { DECK_UP, onJetty, over, type Jetty } from './jetty.ts';
@@ -19,6 +23,7 @@ import { inWater, isSwim } from './rules.ts';
 import { splashSound, strokeSound } from './sound.ts';
 
 const NEAR = 220, DROP = 300;           // m: a jetty is made and let go
+const POOL = 60, POOL_DROP = 90;        // m: a hall's pool is made and let go
 const SEEN = 60;                        // m: others' rings
 const RINGS = 40, RING_S = 1.8, DROPS = 90, DROP_S = 0.9;
 const PLANK = new Color('#9a7f5c'), DARK = new Color('#6d5840'), STEEL = new Color('#c9ced2');
@@ -81,7 +86,7 @@ export const Swim = component((ctx) => {
         if (!was && !isSwim(anim)) return;
         const s = was ?? { in: false, next: 0, y };
         if (!was) seen.set(id, s);
-        const l = wet || s.in ? waterAt(x, z) : null, near = Math.max(0, 1 - d / 40), fall = dt > 0 ? (s.y - y) / dt : 0;
+        const l = wet || s.in ? lake.level(x, z, y) : null, near = Math.max(0, 1 - d / 40), fall = dt > 0 ? (s.y - y) / dt : 0;
         s.y = y;
         if (l != null) {
             if (wet && !s.in) splash(x, l, z, Math.max(0.6, Math.min(9, fall)), near);
@@ -122,10 +127,38 @@ export const Swim = component((ctx) => {
         }
     };
 
+    // ---------- the pools ----------
+    type Made = { pool: ReturnType<typeof import('./poolModel.ts').buildPool>; collider: number };
+    const pools = new Map<string, Made | null>();   // (null: on its way)
+    let gone = false, clock = 0;
+    const empty = (id: string) => { const q = pools.get(id); pools.delete(id); if (q) { dropCollider(rapier.world, q.collider); q.pool.object.removeFromParent(); q.pool.dispose(); } };
+    const basins = () => {
+        const halls = loadedHalls();
+        for (const [id, q] of pools) { const p = halls.find((h) => h.id === id)?.pool; if (q && (!p || Math.hypot(p.x - me.position.x, p.z - me.position.z) > POOL_DROP)) empty(id); }
+        for (const h of halls) {
+            const p = h.pool;
+            if (!p) continue;
+            const q = pools.get(h.id);
+            if (q) q.pool.object.visible = roomShown(h.name);
+            if (pools.has(h.id) || Math.hypot(p.x - me.position.x, p.z - me.position.z) > POOL || !rapier.rapier || !rapier.world) continue;
+            pools.set(h.id, null);
+            void import('./poolModel.ts').then(({ buildPool, poolSolid }) => timed('bad', () => {
+                const R = rapier.rapier, world = rapier.world;
+                if (gone || !R || !world) { pools.delete(h.id); return; }
+                const t = poolSolid(p), pool = buildPool(p);
+                pool.object.visible = roomShown(h.name);
+                root.add(pool.object);
+                pools.set(h.id, { pool, collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
+            }), () => { pools.delete(h.id); });
+        }
+    };
+
     let lookIn = 0;
     useTimedFrame('bad', (_, raw) => {
         const dt = Math.min(raw, 0.05);
-        if ((lookIn -= dt) <= 0) { lookIn = 0.5; jetties(); }
+        if ((lookIn -= dt) <= 0) { lookIn = 0.5; jetties(); basins(); }
+        clock += dt;
+        for (const q of pools.values()) if (q?.pool.object.visible) q.pool.tick(clock);
         swimmer(-1, me.anim, me.position.x, me.position.y, me.position.z, 0, dt);
         for (const [id, r] of remotes) {
             const anim = r.samples[r.samples.length - 1]?.e.anim ?? '';
@@ -137,6 +170,9 @@ export const Swim = component((ctx) => {
         }
         for (const id of seen.keys()) if (id >= 0 && !remotes.has(id)) seen.delete(id);
         if (!ringList.length && !dropList.length) { if (rings.visible || drops.visible) rings.visible = drops.visible = false; return; }
+        // in a hall the rings are as light as its room, whatever the sky does
+        const hall = !!poolAt(ringList[0]?.x ?? 0, ringList[0]?.y ?? 0, ringList[0]?.z ?? 0);
+        foam.emissive.set(hall ? '#e8f6f8' : '#000000');
         let n = 0;
         for (let i = ringList.length - 1; i >= 0; i--) {
             const r = ringList[i]!;
@@ -160,7 +196,9 @@ export const Swim = component((ctx) => {
     });
 
     ctx.onUnmounted(() => {
+        gone = true;
         for (const id of [...made.keys()]) drop(id);
+        for (const id of [...pools.keys()]) empty(id);
         for (const m of [rings, drops]) { m.geometry.dispose(); m.dispose(); }
         for (const m of [foam, wet, wood]) m.dispose();
     });

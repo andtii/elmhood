@@ -46,7 +46,7 @@ import { trainsOnLine } from '../hall/monitors.ts';
 import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
 import { RANK } from '../taxi/rank.ts';
-import { balloonPoi, bathPois, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { balloonPoi, bathPois, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, poolPois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
 import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
@@ -166,22 +166,23 @@ const HOME_BOUNDS = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) *
 const BUILT = [{ key: '', b: HOME_BOUNDS }, ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => ({ key: areaKey(t.name), b: { minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ } }))];
 const builtNames = new Set(['Älmhult', ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => t.name)]);
 
-/** The buildings of town `key` that have a room one can go into (pois.ts `withRooms`): from its tiles' halls.ts,
+/** The buildings of town `key` that have a room one can go into (pois.ts `withRooms`), and its halls with a pool: from its tiles' halls.ts,
  *  those tiles' data fetched once (a few, about 100 kB; mostly loaded already round the player). */
-const roomsOf = new Map<string, Promise<Set<string>>>();
-function townRooms(key: string): Promise<Set<string>> {
+type Rooms = { of: Set<string>; pools: Poi[] };
+const roomsOf = new Map<string, Promise<Rooms>>();
+function townRooms(key: string): Promise<Rooms> {
     let p = roomsOf.get(key);
     if (!p) {
         const ids = [...hallsByTile.keys()].filter((id) => { const { tx, ty } = parseTileId(id); return townOfTile(towns, tx, ty) === key; });
         p = Promise.all(ids.map((id) => { const t = tileData.get(id); return t ? Promise.resolve(t) : (loadTile(id) ?? Promise.reject(new Error(id))); }))
-            .then((ts) => new Set(ts.flatMap((t) => [...withRooms(t.buildings, hallsOf(t).filter((h) => h.mark !== false).map((h) => h.floor))])));
+            .then((ts) => ({ of: new Set(ts.flatMap((t) => [...withRooms(t.buildings, hallsOf(t).filter((h) => h.mark !== false && !h.pool).map((h) => h.floor))])), pools: ts.flatMap((t) => poolPois(hallsOf(t))) }));
         p.catch(() => { if (roomsOf.get(key) === p) roomsOf.delete(key); });
         roomsOf.set(key, p);
     }
     return p;
 }
-/** The marks of a town's places: those with a room one can go into (pois.ts `placePois`). */
-const townPlacePois = (key: string, ps: Parameters<typeof placePois>[0]) => townRooms(key).then((rooms) => placePois(ps, hand, (p) => !!p.b && rooms.has(p.b)));
+/** The marks of a town's places: those with a room one can go into (pois.ts `placePois`), and its swimming halls. */
+const townPlacePois = (key: string, ps: Parameters<typeof placePois>[0]) => townRooms(key).then((rooms) => [...placePois(ps, hand, (p) => !!p.b && rooms.of.has(p.b)), ...rooms.pools]);
 
 // The buses (buses.ts): every bus on the road in the towns the map shows, from the world's plan and
 // delays; a town's timetable is fetched the first time the map shows it, Skåne's live feed only while

@@ -1015,7 +1015,7 @@ export const Player = component((ctx) => {
             const gy = heightAt(cam.position.x, cam.position.z);
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
             // in the water the camera stays over it
-            if (isSwim(me.anim)) { const l = waterAt(cam.position.x, cam.position.z); if (l != null && cam.position.y < l + 0.5) cam.position.y = l + 0.5; }
+            if (isSwim(me.anim)) { const l = lake.level(cam.position.x, cam.position.z, cam.position.y); if (l != null && cam.position.y < l + 0.5) cam.position.y = l + 0.5; }
             cam.lookAt(camTarget);
             if (busCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
             else if (camNow < 1.2) avatar.group.visible = false;   // right against a wall: through one's own eyes
