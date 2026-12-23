@@ -7,6 +7,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
 import { haloTexture } from '../sky/lamps.ts';
+import { reflective } from '../sky/reflex.ts';
 import { lensMaterial } from '../world/lensMaterial.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
@@ -44,7 +45,8 @@ const OFF_RED = new Color('#2c0808'), OFF_WHITE = new Color('#3a3a36'), ON_RED =
 export const Crossings = component((ctx) => {
     const root = new Group(), m = new Matrix4();
     root.name = 'crossings';
-    const prop = propMaterial(0.45), inStreet = propMaterial(0.8);
+    // (the red and the yellow, of the booms and the crosses, are the signs' sheet: they shine back at one's lamps)
+    const prop = reflective(propMaterial(0.45), 'step( 0.3, max( vColor.r, max( vColor.g, vColor.b ) ) - min( vColor.r, min( vColor.g, vColor.b ) ) )'), inStreet = propMaterial(0.8);
     // (what lies in the street is drawn as much nearer as the street is, or that covers it from some metres off)
     ({ polygonOffset: inStreet.polygonOffset, polygonOffsetFactor: inStreet.polygonOffsetFactor, polygonOffsetUnits: inStreet.polygonOffsetUnits } = surfaceMaterial);
     inStreet.polygonOffsetFactor -= 1; inStreet.polygonOffsetUnits -= 1;
