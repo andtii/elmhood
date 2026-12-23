@@ -12,6 +12,7 @@ import { THROWS } from '../nearShadows.ts';
 import { buildGardens, drawGardens } from './gardens.ts';
 
 // (the page's materials draw their textures on a canvas: not here. The worker's part needs none.)
+vi.mock('../nature/trees.ts', () => ({ buildBushes: () => null }));   // (the bushes: nature/bush.test.ts)
 vi.mock('../nature/materials.ts', async () => { const { MeshBasicMaterial } = await import('three'); return { propMaterial: () => new MeshBasicMaterial(), barsShadow: () => new MeshBasicMaterial() }; });
 vi.mock('../nature/barriers.ts', async () => { const { MeshBasicMaterial } = await import('three'); return { hedgeMat: new MeshBasicMaterial() }; });
 
@@ -43,13 +44,13 @@ describe('the gardens', () => {
     });
 });
 
-describe('the bushes', () => {
+describe('the thujas', () => {
     const t = tile('+1_-3'), made = workTile({ tile: t, hand: [], shops: [], gardens: true }).garden!;
     const { at, size, from } = made.bushes, every = made.hedges!.index!.slice(), place = made.hedges!.attributes.position!.array.slice();
     const sizes = (k: number) => [from[k * 2 + 1]! - from[k * 2]!, from[k * 2 + 2]! - from[k * 2 + 1]!] as const;
 
     it('are drawn in full near the camera and of a quarter of the triangles far off, the hedges always, no shadow thrown beyond where shadows are drawn', () => {
-        expect(at.length / 2).toBeGreaterThan(25);
+        expect(at.length / 2).toBeGreaterThan(3);
         const made = workTile({ tile: t, hand: [], shops: [], gardens: true }).garden!, drawn = drawGardens(t, made)!;
         const mesh = (drawn.object.children[0]!.children as Mesh[]).find((m) => m.name === 'garden hedges')!, index = mesh.geometry.index!, range = mesh.geometry.drawRange;
         for (const [x, z] of [[at[0]!, at[1]!], [t.bounds.minX, t.bounds.minZ], [t.bounds.maxX + 100, t.bounds.maxZ]] as const) {

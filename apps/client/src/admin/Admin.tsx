@@ -8,6 +8,7 @@ import { REPORTS_ADMIN_PATH, type AdminPlayer, type AdminView, type Note, type R
 import { poll } from '../net/poll.ts';
 import { act, call, get, passkeySignIn } from './api.ts';
 import { Develop } from '../develop/Develop.tsx';
+import { HalsningAdmin } from '../halsning/HalsningAdmin.tsx';
 import { TagPicture } from '../graffiti/TagPicture.tsx';
 import { Gate } from './Gate.tsx';
 import { head } from './Head.tsx';
@@ -181,6 +182,7 @@ export const Admin = component((ctx) => {
             case 'load': return <>{top('Låt testspelare gå runt i stan och se vad servern klarar', false)}{messages()}<Load online={v.online ?? []} busy={ui.busy} send={(path, body, said) => work(() => send(path, body, said))} lost={lost} /></>;
             // (one component for the three, so a card opened or a filter set stays between them)
             case 'dev': case 'epics': case 'pulls': return <Develop page={ui.page} lost={lost} />;
+            case 'halsning': return <HalsningAdmin />;
             case 'staff': {
                 const staff = v.staff ?? [];
                 return <>{top(`${staff.length} ${staff.length === 1 ? 'person' : 'personer'} håller ordning i stan`, false)}{messages()}

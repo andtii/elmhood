@@ -27,10 +27,18 @@ export function timed<T>(label: string, fn: () => T, what?: string): T {
     }
 }
 
+/** Which turn each frame what is made now runs in (`useFrame`'s priority): the lower the sooner, in the order they came within one. The world and what stands before the player
+ *  has -1, the player and the rest 0 (Game.tsx, start/later.tsx): so what comes late still runs before the player where it did. */
+export const frameTurn = { now: 0 };
+
 type Frame = Parameters<typeof useFrame>[0];
 
+/** The priority of what gathers up what all others have said this frame (patches on the ground, breath): it runs after them,
+ *  also after those mounted later, as most of what moves is (Rest.tsx, LATER). */
+export const AFTER_ALL = 1;
+
 /** `useFrame`, on `label`'s account. */
-export function useTimedFrame(label: string, cb: Frame) {
+export function useTimedFrame(label: string, cb: Frame, priority = frameTurn.now) {
     return useFrame((state, dt) => {
         if (!timing.on) { cb(state, dt); return; }
         const t0 = performance.now(), outer = inner;
@@ -40,7 +48,7 @@ export function useTimedFrame(label: string, cb: Frame) {
             add(label, ms - inner);
             inner = outer + ms;
         }
-    });
+    }, { priority });
 }
 
 /** Moves what has been spent into `into` (ms by system), and what took longest into `what`, and starts again. */

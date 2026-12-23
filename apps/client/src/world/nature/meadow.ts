@@ -3,7 +3,7 @@
 // in winter, none in snow. All of it is plain solid triangles, a blade each (grassMaterial.ts: next to nothing a pixel), and only those in view are drawn.
 import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import { openColour, tallAt, type GenTile } from '@elmhood/town-kit';
-import { TOUCH } from '../../device.ts';
+import { LITE } from '../../device.ts';
 import { environment } from '../../sky/environment.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { asSeen, inView, lastLook, mayBeInView } from '../asSeen.ts';
@@ -15,9 +15,9 @@ import { hashXZ, rng } from './rand.ts';
 import type { PutStand } from './undergrowth.ts';
 
 /** How far (m) from the camera it stands; it grows up out of the ground over the last metres. */
-const REACH = TOUCH ? 22 : 34, GROWS = 8;
+const REACH = LITE ? 22 : 34, GROWS = 8;
 /** Nearer than this (m) stands finer grass instead of the far one, and nearer than that more of it, where one looks down between the blades. */
-const NEAR = TOUCH ? 8 : 11, FEET = TOUCH ? 4 : 5, SOFT = 2;
+const NEAR = LITE ? 8 : 11, FEET = LITE ? 4 : 5, SOFT = 2;
 /** The camera may go so far (m) before what stands is gone through again; and a far patch reaches so far from its middle. The near ones are a quarter of
  *  a cell each, so that few of their blades are drawn out of the picture. */
 const STEP = 1, HALF = 2, QUARTER = 1.1;
@@ -66,7 +66,7 @@ class Blades {
         const { r, half } = this;
         for (let i = 0; i < n; i++) {
             const k = 0.8 + r() * 0.35;
-            this.blade((r() * 2 - 1) * half, (r() * 2 - 1) * half, r() * 6.28, 0.1 + 0.2 * r(), 0.05 + 0.14 * r(), TOUCH ? 1.8 : 1.4, grey(0.5 * k), new Color(1.5, 1.66, 1.3).multiplyScalar(k), false);
+            this.blade((r() * 2 - 1) * half, (r() * 2 - 1) * half, r() * 6.28, 0.1 + 0.2 * r(), 0.05 + 0.14 * r(), LITE ? 1.8 : 1.4, grey(0.5 * k), new Color(1.5, 1.66, 1.3).multiplyScalar(k), false);
         }
     }
     /** Daisies and buttercups, two flocks of them. */
@@ -106,9 +106,9 @@ const patch = (seed: number, fill: (b: Blades) => void, half = HALF_CELL): Buffe
 
 /** What stands near and far: a patch of each, and how far from the camera. */
 const MODELS = {
-    far: { build: () => patch(81, (b) => b.tussocks(7, TOUCH ? 5 : 7, 1.35, 0, false)), mat: grassMaterial(NEAR - SOFT, REACH, SOFT) },
-    near: { build: () => patch(82, (b) => { b.tussocks(TOUCH ? 4 : 5, TOUCH ? 10 : 13, TOUCH ? 1.4 : 1.15, TOUCH ? 2 : 1, true); b.low(TOUCH ? 34 : 45); }, HALF_CELL / 2), mat: grassMaterial(0, NEAR, SOFT) },
-    feet: { build: () => patch(83, (b) => { b.tussocks(TOUCH ? 3 : 5, TOUCH ? 10 : 13, 1.1, TOUCH ? 2 : 1, false); b.low(TOUCH ? 65 : 95); }, HALF_CELL / 2), mat: grassMaterial(0, FEET, SOFT) },
+    far: { build: () => patch(81, (b) => b.tussocks(7, LITE ? 5 : 7, 1.35, 0, false)), mat: grassMaterial(NEAR - SOFT, REACH, SOFT) },
+    near: { build: () => patch(82, (b) => { b.tussocks(LITE ? 4 : 5, LITE ? 10 : 13, LITE ? 1.4 : 1.15, LITE ? 2 : 1, true); b.low(LITE ? 34 : 45); }, HALF_CELL / 2), mat: grassMaterial(0, NEAR, SOFT) },
+    feet: { build: () => patch(83, (b) => { b.tussocks(LITE ? 3 : 5, LITE ? 10 : 13, 1.1, LITE ? 2 : 1, false); b.low(LITE ? 65 : 95); }, HALF_CELL / 2), mat: grassMaterial(0, FEET, SOFT) },
     daisies: { build: () => patch(84, (b) => b.daisies()), mat: grassMaterial(0, REACH, GROWS) },
     lupins: { build: () => patch(85, (b) => b.lupins()), mat: grassMaterial(0, REACH, GROWS) },
 };

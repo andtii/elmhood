@@ -1,7 +1,7 @@
 // The wood's edge and the heaps of stones in the fields.
 import { MeshBuilder, boulderHeap } from '@elmhood/town-kit';
 import { describe, expect, it } from 'vitest';
-import { byCairn, cairns, woodEdge } from './woodEdge.ts';
+import { byCairn, cairns, edgeSquares, packEdge, unpackEdge, woodEdge } from './woodEdge.ts';
 
 const wood = (x: number) => x < 100, open = (x: number) => x >= 100;
 
@@ -19,6 +19,13 @@ describe('the edge of a wood', () => {
         const key = (l: [number, number, number][]) => l.map((t) => t.map((v) => v.toFixed(3)).join()).sort();
         expect(key(cells)).toEqual(key(all));
         expect(woodEdge(0, 0, 250, wood, () => false)).toEqual([]);
+    });
+    it('comes to a village tile as it was worked out', () => {
+        for (const b of [{ minX: 0, minZ: 0 }, { minX: -250, minZ: 750 }, { minX: 13750, minZ: -16250 }]) {
+            const w = (x: number) => x < b.minX + 100, args = [b.minX, b.minZ, 250, w, () => true] as const, all = woodEdge(...args);
+            expect(all.length).toBeGreaterThan(10);
+            expect(unpackEdge(packEdge(edgeSquares(...args), b), b)).toEqual(all);
+        }
     });
 });
 

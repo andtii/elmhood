@@ -1,8 +1,9 @@
 // Draws a tile's gardens (plan.ts), made in the tile worker (gardenGeo.ts). The paths and drives join the tile's paving and the fruit trees
-// its trees; the hedges and bushes are one mesh per tile and everything else another, drawn only near the camera.
+// its trees, the bushes are drawn as those are; the hedges and thujas are one mesh per tile and everything else another, drawn only near the camera.
 import { BufferAttribute, DynamicDrawUsage, Group, LOD, Mesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { hedgeMat } from '../nature/barriers.ts';
+import { buildBushes } from '../nature/trees.ts';
 import { barsShadow, propMaterial } from '../nature/materials.ts';
 import { unpack, type Trimesh } from '../packed.ts';
 import type { Garden } from './plan.ts';
@@ -91,6 +92,8 @@ export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; 
         if (i) unseen = fitBushes(t, mesh, made.bushes);
         else drawInView(mesh);
     });
+    const shrubs = buildBushes(t, made.shrubs);
+    if (shrubs) { shrubs.object.position.set(-made.at[0], 0, -made.at[1]); near.add(shrubs.object); }
     const object = new LOD();
     object.name = 'gardens';
     object.position.set(made.at[0], 0, made.at[1]);
@@ -99,6 +102,7 @@ export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; 
     layMats(object, made.mats);
     return { object, collider: made.collider, dispose: () => {
         unseen();
+        shrubs?.dispose();
         layMats(object, []);
         if (cars) {
             const n = (holders.get(t.id) ?? 1) - 1;

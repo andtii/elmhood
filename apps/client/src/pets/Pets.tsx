@@ -6,11 +6,10 @@ import { useThree } from '@sigx/three';
 import { Color, Frustum, Group, Matrix4, Quaternion, Sphere, Vector3, Euler, type Camera } from 'three';
 import { encodeLook } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { me } from '../state.ts';
 import { savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
-import { figureMaterial } from '../kuller/material.ts';
 import { remotes } from '../net/net.ts';
 import { avatarGroups, ridesIn } from '../net/RemotePlayers.tsx';
 import { sameWorld } from '../adventure/wear.ts';
@@ -21,15 +20,15 @@ import { ridden } from '../vehicles/rider.ts';
 import { play } from '../games/state.ts';
 import { inTheWay, tableSight } from '../games/sight.ts';
 import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
-import { breath, BREATH_SEEN, muzzleOf, newLungs, type Lungs } from '../world/breath.ts';
-import { Pool } from '../wildlife/pool.ts';
+import { newLungs, type Lungs } from '../world/breath.ts';
+import { Drawn } from './drawn.ts';
 import { Follow, type Owner } from './follow.ts';
-import { newParts, petModel, posePet, type Pet, type PetModel } from './models.ts';
+import { petModel, type Pet } from './models.ts';
 import { emoteOf, petOf, playersIn, waits } from './owners.ts';
 import { pets } from './state.ts';
 
 /** At most so many are drawn, the nearest ones, and none farther off than this (m). */
-const MOST = TOUCH ? 8 : 12, VIEW = 45;
+const MOST = LITE ? 8 : 12, VIEW = 45;
 /** Within this one throws a shadow (m). */
 const SHADOW = 20;
 
@@ -40,18 +39,10 @@ export const Pets = component((ctx) => {
     root.name = 'pets';
     const three = useThree();
     const all = new Map<number, Entry>(), near: Entry[] = [];
-    const kinds = new Map<Pet, { m: PetModel; pools: Pool[] }>();
-    const poolsOf = (kind: Pet) => {
-        let k = kinds.get(kind);
-        if (!k) {
-            const m = petModel(kind);
-            kinds.set(kind, k = { m, pools: [m.body, m.head, m.leg, ...(m.tail ? [m.tail] : [])].map((g, i) => new Pool(g, figureMaterial, root, i === 2 ? MOST * 4 : MOST, true)) });
-        }
-        return k;
-    };
+    const kinds = { dog: new Drawn('dog', root, MOST), cat: new Drawn('cat', root, MOST), moose: new Drawn('moose', root, MOST) };
     const o: Owner = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, away: false, emote: '' };
     const playing = new Set<number>(), hiding = new Set<number>();
-    const parts = newParts(), base = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), s = new Vector3(), mouth = new Vector3();
+    const base = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), s = new Vector3();
     const frustum = new Frustum(), view = new Matrix4(), ball = new Sphere(new Vector3(), 1);
     let mine = '', version = -1, frame = 0;
 
@@ -112,25 +103,17 @@ export const Pets = component((ctx) => {
             standsAt(f.x, f.y, f.z, f.yaw, 0.1, 0.24, UNDER_FEET * f.grown * contactAt(a.d, SMALL_FAR));
             if (a.d > SHADOW && !frustum.intersectsSphere((ball.center.set(f.x, f.y + 0.4, f.z), ball))) continue;
             if (a.d <= SHADOW) shadows = true;
-            const { m, pools } = poolsOf(a.kind), k = m.size * f.grown;
+            const k = petModel(a.kind).size * f.grown;
             // a dog goes round for joy
             const turn = a.kind === 'dog' && f.glad >= 0 && !f.no ? f.glad * 5 : 0;
             base.compose(p.set(f.x, f.y, f.z), q.setFromEuler(e.set(f.slope * (1 - f.sit), f.yaw + turn, 0)), s.set(k, k, k));
-            posePet(m, f, base, t + (a.f.gait % 1), parts);
-            if (breath.now > 0 && a.d < BREATH_SEEN) {
-                const z = m.muzzle ??= muzzleOf(m.head);
-                mouth.set(0, z.y, z.z).applyMatrix4(parts.head);
-                breath.breathe(a.lungs, dt, 1.5, mouth.x, mouth.y, mouth.z, -Math.sin(f.yaw), -Math.cos(f.yaw), z.big * k);
-            }
-            pools[0]!.push(parts.body, a.tint); pools[1]!.push(parts.head, a.tint);
-            for (const l of parts.legs) pools[2]!.push(l, a.tint);
-            pools[3]?.push(parts.tail, a.tint);
+            kinds[a.kind].push(f, base, t + (f.gait % 1), a.tint, a.lungs, a.d, dt);
         }
-        for (const { pools } of kinds.values()) for (const x of pools) { x.mesh.castShadow = shadows; x.flush(); }
+        for (const k of Object.values(kinds)) k.flush(shadows);
         pets.mine = all.get(-1)?.f ?? null;
         pets.all = all;
     });
 
-    ctx.onUnmounted(() => { for (const { pools } of kinds.values()) for (const x of pools) x.dispose(); pets.mine = null; pets.all = null; });
+    ctx.onUnmounted(() => { for (const k of Object.values(kinds)) k.dispose(); pets.mine = null; pets.all = null; });
     return () => <primitive object={root} />;
 });

@@ -8,7 +8,7 @@ import type { CarPose } from '@elmhood/traffic';
 import { environment } from '../sky/environment.ts';
 import { FB } from '../kuller/figure.ts';
 import { poseAt, remotes } from '../net/net.ts';
-import { PHONE, TOUCH } from '../device.ts';
+import { LITEST, LITE } from '../device.ts';
 import { me } from '../state.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { traffic } from '../traffic/store.ts';
@@ -47,13 +47,13 @@ import { sightings } from '../sightings.ts';
 import { AGAIN, FOLK_WORDS, NOTICE, RARE_FOLK, rareFolk, SEEN_AT, SHOW } from './rare.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
-const BUDGET = PHONE ? { figures: 16, near: 60, view: 160 } : TOUCH ? { figures: 20, near: 70, view: 200 } : { figures: 32, near: 90, view: 260 };
+const BUDGET = LITEST ? { figures: 16, near: 60, view: 160 } : LITE ? { figures: 20, near: 70, view: 200 } : { figures: 32, near: 90, view: 260 };
 /** Figures kept for the next person who looks like that. */
 const SPARE = 12;
 /** Beyond this a figure's animation runs every other frame (m). */
 const DETAIL = 35;
 /** Within this a figure throws a shadow (m). */
-const SHADOW = TOUCH ? 22 : 40;
+const SHADOW = LITE ? 22 : 40;
 /** Furthest a person steps aside (m), and from how far ahead (m). */
 const ASIDE = 0.4, AHEAD = 2.4;
 /** Somebody on a bicycle slows down over this far (m). */
@@ -375,7 +375,7 @@ export const Townsfolk = component((ctx) => {
                     contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
                 }
                 const dog = e.figure.with?.dog;
-                if (dog && under) { g.updateWorldMatrix(true, false); dogs.push(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
+                if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
                 const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
                 if (f.umbrella) f.umbrella.visible = up;

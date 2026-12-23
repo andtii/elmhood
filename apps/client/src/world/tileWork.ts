@@ -13,6 +13,8 @@ import { binsOf, type Bins } from '../places/routine.ts';
 import { inTheWay, looseProps } from '../physics/props/outOfTheWay.ts';
 import type { Spawn } from '../physics/props/spawn.ts';
 import { stallsOf, type Stall } from '../parking/parked.ts';
+import { catsOf } from '../wildlife/cats.ts';
+import type { Herd } from '../wildlife/herds.ts';
 import { carsAt, garagesOf } from './gardens/garageDrives.ts';
 import { lampsAside, setAside, type Aside } from './props/lampsAside.ts';
 import { inParts } from './inView.ts';
@@ -49,6 +51,8 @@ export type TileWork = {
     /** the lamps that stand elsewhere than the tile's data has them, out of the gardens' ways */
     lamps: Aside;
     gardens: Garden[];
+    /** the cats at its villas, and their places (wildlife/Cats.tsx) */
+    cats: Herd[];
     /** the gardens made (gardens/gardens.ts draws them) */
     garden: GardenGeo | null;
     terrain: Packed;
@@ -155,7 +159,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
         ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
-        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), shops), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
+        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), shops), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,

@@ -59,7 +59,7 @@ export default component<BuildingDetailProps>((ctx) => {
     // ---- the gables: red triangle with a wide cream edge ----
     for (const w of [north, south]) {
         const L = w.len;
-        body.tri(w.at(0, e, 0.002), w.at(L, e, 0.002), w.at(L / 2, ridge, 0.002), C.red, w.n);
+        w.plainGable(e, [[0, e], [L / 2, ridge], [L, e]], C.red);
         w.block(0.4, L - 0.4, e - 0.2, e, 0, 0.06, C.cream);
         // the raking edge boards: a wide cream band under each slope
         const d = 0.45, o = 0.07;

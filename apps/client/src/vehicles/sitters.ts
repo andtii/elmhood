@@ -5,6 +5,7 @@ import { KULLER } from '../kuller/look.ts';
 import { SIT_TOP } from '../seats/types.ts';
 import { LOOKS, lookOf } from '../townsfolk/looks.ts';
 import { PARTS, pawnLeg } from '../townsfolk/pawns.ts';
+import { PLAIN } from './insideMaterial.ts';
 import { joined, painted } from '../world/painted.ts';
 
 /** How large they are beside a player's figure: two on seats side by side have room. */
@@ -36,23 +37,28 @@ export function sittingFigure(i: number): BufferGeometry {
 }
 
 /** Where somebody sits: their middle, the height of their feet, and who (townsfolk look). */
-export type Sitter = { x: number; y: number; z: number; look: number };
-/** All of them as one geometry, with the attribute `aKind` (0) of the vehicles' insides. */
-export function sittersGeometry(list: readonly Sitter[]): BufferGeometry {
+export type Sitter = { x: number; y: number; z: number; look: number; /** quarter turns to the left: 0 looks along -z, 1 along -x */ turn?: number };
+/** cos of so many quarter turns */
+const COS = [1, 0, -1, 0] as const;
+/** All of them as one geometry, with the attribute `aKind` of the vehicles' insides (insideMaterial.ts). */
+export function sittersGeometry(list: readonly Sitter[], kind = PLAIN): BufferGeometry {
     const shapes = list.map((s) => sittingFigure(s.look % LOOKS)), n = shapes.reduce((k, g) => k + g.attributes.position!.count, 0);
     const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 3);
     let o = 0;
     for (const [i, g] of shapes.entries()) {
-        const { x, y, z } = list[i]!, p = g.attributes.position!.array;
-        for (let k = 0; k < p.length; k += 3) { pos[o + k] = p[k]! + x; pos[o + k + 1] = p[k + 1]! + y; pos[o + k + 2] = p[k + 2]! + z; }
-        nrm.set(g.attributes.normal!.array, o); col.set(g.attributes.color!.array, o);
+        const { x, y, z, turn = 0 } = list[i]!, p = g.attributes.position!.array, m = g.attributes.normal!.array, c = COS[turn & 3]!, s = COS[(turn + 3) & 3]!;
+        for (let k = 0; k < p.length; k += 3) {
+            pos[o + k] = p[k]! * c + p[k + 2]! * s + x; pos[o + k + 1] = p[k + 1]! + y; pos[o + k + 2] = p[k + 2]! * c - p[k]! * s + z;
+            nrm[o + k] = m[k]! * c + m[k + 2]! * s; nrm[o + k + 1] = m[k + 1]!; nrm[o + k + 2] = m[k + 2]! * c - m[k]! * s;
+        }
+        col.set(g.attributes.color!.array, o);
         o += p.length;
     }
     const out = new BufferGeometry();
     out.setAttribute('position', new Float32BufferAttribute(pos, 3));
     out.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
     out.setAttribute('color', new Float32BufferAttribute(col, 3));
-    out.setAttribute('aKind', new Float32BufferAttribute(new Float32Array(n), 1));
+    out.setAttribute('aKind', new Float32BufferAttribute(new Float32Array(n).fill(kind), 1));
     out.computeBoundingSphere();
     return out;
 }

@@ -21,8 +21,7 @@ const STILL = new Set(`
 /** Those with a window behind their wall's face when that was first looked at (December 2026), until their tiles are put
  *  right: draw the gable with the wall's own `gable` or `plainGable`, which leave the openings. None may be added. */
 const BLIND = new Set(`
-    w1409627121 w378370256 w552878039 w378370266 w555555365 w555555376 w555555377 w555555378 w555555380 w555555382
-    w555555383 w555555385 w554354772 w555563745 w438027514`.trim().split(/\s+/));
+    w554354772 w555563745`.trim().split(/\s+/));
 /** These want the whole game round them (a hall, an arcade), so they aren't built here. */
 const NOT_ALONE = new Set(['w50062075', 'w552878075', 'w50059521', 'w555555387', 'w368690259', 'w1408926450']);
 

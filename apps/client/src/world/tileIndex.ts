@@ -19,6 +19,7 @@ import { loadTownRail } from './rail/towns.ts';
 import { withLakes } from './water/townWater.ts';
 import { fromMiddle, townOfTile } from './stream/towns.ts';
 import { TileLists } from './tileLists.ts';
+import { withEdge } from './light/woodEdge.ts';
 import { siteCell } from './light/sites.ts';
 import { SITES } from './light/siteData.ts';
 import home from 'virtual:tiles';
@@ -114,7 +115,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(withPast(wet, edgeWays[id]), town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, whole: edgeWays[id]?.whole, again: edgeWays[id]?.again, land: edgeWays[id]?.land, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, withYardBays(gapsInBays(s, tile), tile));
-        return withBenches(withPathLamps(clearTrees(withHomes(tile, edgeWays[id]), clearingsOf(tx, ty))), [...benchesByTile.get(id) ?? [], ...playBenches(id)]);
+        return withBenches(withPathLamps(clearTrees(withEdge(withHomes(tile, edgeWays[id]), edgeWays[id]?.edge), clearingsOf(tx, ty))), [...benchesByTile.get(id) ?? [], ...playBenches(id)]);
     })();
 }
 

@@ -70,6 +70,10 @@ export class Light {
 const SHADE: [h: number, light: number][] = [[-9, 0.245], [-5, 0.27], [-2, 0.34], [1, 0.48], [5, 0.52], [12, 0.52], [30, 0.44], [50, 0.42]];
 /** How much of a sky's light comes from high up, on what faces up (dome.ts' gradient, summed). */
 const FROM_ABOVE = 0.91;
+/** How strong the sun is at its height. A low one lights little, but what it does reach, a wall, a tree top, it lights some
+ *  four times as much as the sky does, in gold: weaker, and a December afternoon is all shade. From 12 degrees on it falls
+ *  to a summer noon's, as the ground takes more and more of it. */
+const STRONG: [h: number, key: number][] = [[-0.8, 0], [0, 0.3], [1, 1], [2, 1.9], [3, 2.9], [4, 3.8], [6, 4.9], [8, 5.4], [12, 5.7], [16, 5.4], [20, 4.5], [28, 3.4], [90, 3.4]];
 const luma = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
 /** How much more the light of a night is worth to eyes used to the dark. */
@@ -109,12 +113,15 @@ export function lightAt(q: LightIn, out: Light): Light {
         let s = 0;
         while (s < suns.length - 2 && q.sun > suns[s + 1].h) s++;
         out.key.lerpColors(suns[s].c, suns[s + 1].c, clamp((q.sun - suns[s].h) / (suns[s + 1].h - suns[s].h)));
-        // (a low sun is the light one sees an evening by: stronger than it measures, or its gold drowns in the sky's grey)
-        out.keyIntensity = 3.4 * sunK * (1 + 0.72 * smooth(q.sun, -8, 2) * (1 - smooth(q.sun, 11, 28))) * through;
+        let n = 0;
+        while (n < STRONG.length - 2 && q.sun > STRONG[n + 1]![0]) n++;
+        const [n0, k0] = STRONG[n]!, [n1, k1] = STRONG[n + 1]!;
+        out.keyIntensity = mix(k0, k1, clamp((q.sun - n0) / (n1 - n0))) * through;
         // a cloud goes before the sun: less of its light and softer shadows, and a little more from all round (below)
         const before = q.before * (1 - out.grey);
         out.keyIntensity *= 1 - 0.62 * before;
-        out.shadow = smooth(q.sun, 2, 9) * (1 - out.grey) * (1 - 0.7 * before);
+        // (a sun three degrees up throws clear shadows, the longest of the day: all of a December afternoon)
+        out.shadow = smooth(q.sun, 0.8, 5) * (1 - out.grey) * (1 - 0.7 * before);
     } else {
         out.key.copy(MOONLIGHT);
         out.keyIntensity = 0.5 * q.moonLit * smooth(q.moon, 2, 18) * smooth(-q.sun, 2, 9) * through;

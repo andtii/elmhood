@@ -143,6 +143,13 @@ export class EyesInDark {
     }
 }
 
+/** The lamps' light on the ground at (x, z), as the map near the player has it: 0 none .. 1 right under a street lamp. For what is
+ *  drawn without the scene's lights (world/puffs.ts). 0 outside the map, and before it has first been drawn. */
+export function lampAt(x: number, z: number): number {
+    const i = Math.floor((x - cx + LAMP_SPAN / 2) / M), j = Math.floor((z - cz + LAMP_SPAN / 2) / M);
+    return i >= 0 && i < N && j >= 0 && j < N ? Math.min(1, acc[(j * N + i) * 4]!) : 0;
+}
+
 /** Once a frame: how bright the lamps are (0 by day), and the map round the player. */
 export function updateLamps(x: number, z: number, night: number) {
     lampMap.w = night;

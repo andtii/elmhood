@@ -40,11 +40,13 @@ import { almhultTileIds, areaKey as areaKeyOf, townKeys, townTileIds as tilesOfT
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { MEMBERS_ONLY_SETTING } from '../../packages/protocol/src/members.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
+import { GREETING, GREETING_PATH, handleGreeting, memoryGreetingStore } from '../../packages/protocol/src/greeting.ts';
+import { greetingAdmin } from '../../packages/protocol/src/greetingAdmin.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
-import { grown, packed, startFiles, type StartSize } from '../../tools/scripts/startSize.ts';
+import { grown, packed, startFiles, type StartSize, weighed } from '../../tools/scripts/startSize.ts';
 import { withoutWasm } from '../../tools/scripts/physicsFile.ts';
 import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
@@ -89,7 +91,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), flygLand(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
+    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), flygLand(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devGreeting(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -114,7 +116,7 @@ function weighStart(bundle: Record<string, { type: 'chunk'; code: string } | { t
     const was = JSON.parse(readFileSync(new URL('./start-size.json', import.meta.url), 'utf8')) as StartSize;
     const bad = grown({ title: title.all, game: game.all }, was, { title: title.largest, game: game.largest });
     if (bad.length) throw new Error(bad.join('\n'));
-    console.log(`fetched before the title: ${title.all} kB (${was.title} written down); then before one stands: ${game.all} kB (${was.game})`);
+    console.log(weighed({ title: title.all, game: game.all }, was));
 }
 
 /** The physics engine's script, in its package. */
@@ -884,6 +886,27 @@ function devTurn(): Plugin {
     return { name: 'elmhood:dev-turn', configureServer: mw, configurePreviewServer: mw };
 }
 
+/** A dev middleware for one of the Worker's APIs: the request (its body up to `max` bytes) as a fetch
+ *  Request at its full path (connect strips the path it is mounted at), the Response written back.
+ *  The host is the dev server's own, so the API's same-origin check sees what the Worker would. */
+function asRequest(path: string, max: number, handle: (r: Request) => Promise<Response>) {
+    return (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
+        const parts: Buffer[] = [];
+        let size = 0;
+        req.on('data', (c: Buffer) => { size += c.length; if (size <= max + 1) parts.push(c); });
+        req.on('end', async () => {
+            const headers = new Headers();
+            for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+            const bare = req.method === 'GET' || req.method === 'HEAD';
+            const rest = req.url === '/' ? '' : req.url ?? '';
+            const r = await handle(new Request(`http://${req.headers.host ?? 'dev'}${path}${rest}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }));
+            res.statusCode = r.status;
+            r.headers.forEach((v, k) => res.setHeader(k, v));
+            res.end(Buffer.from(await r.arrayBuffer()));
+        });
+    };
+}
+
 /**
  * /api/photos in dev and preview (photo jobs, the page at /foto/): the API the Worker answers on
  * elmhood.com, with the jobs and their pictures in a git-ignored folder. Any key is good here.
@@ -905,23 +928,35 @@ function devPhotos(): Plugin {
             remove: (id) => rmSync(file(id), { force: true }),
             saved: (rows) => writeFileSync(list, JSON.stringify(rows)),
         });
-        server.middlewares.use(PHOTOS_PATH, (req, res) => {
-            const parts: Buffer[] = [];
-            let size = 0;
-            req.on('data', (c: Buffer) => { size += c.length; if (size <= PHOTO.maxBytes + 1) parts.push(c); });
-            req.on('end', async () => {
-                const headers = new Headers();
-                for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-                const bare = req.method === 'GET' || req.method === 'HEAD';
-                // connect strips the path it is mounted at
-                const r = await handlePhotos(new Request(`http://dev${PHOTOS_PATH}${req.url ?? ''}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }), store, Date.now(), admin);
-                res.statusCode = r.status;
-                r.headers.forEach((v, k) => res.setHeader(k, v));
-                res.end(Buffer.from(await r.arrayBuffer()));
-            });
-        });
+        server.middlewares.use(PHOTOS_PATH, asRequest(PHOTOS_PATH, PHOTO.maxBytes, (r) => handlePhotos(r, store, Date.now(), admin)));
     };
     return { name: 'elmhood:dev-photos', configureServer: mw, configurePreviewServer: mw };
+}
+
+/**
+ * /api/greeting in dev and preview (Hälsningstavlan, the admin page's #halsning): the API the Worker
+ * answers on elmhood.com, with the greetings and their photos in a git-ignored folder.
+ */
+function devGreeting(): Plugin {
+    const dir = fileURLToPath(new URL('./node_modules/.elmhood-greetings/', import.meta.url));
+    const players = fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url));
+    // with accounts on (JOIN_KEY), an admin of the dev accounts (devAccounts); without, anybody
+    const admin = devSecret('JOIN_KEY')
+        ? (req: Request, now: number) => { let rows; try { rows = JSON.parse(readFileSync(players, 'utf8')); } catch { /* none yet */ } return greetingAdmin(memoryAdminStore(rows))(req, now); }
+        : async () => 'dev';
+    const list = join(dir, 'greetings.json'), file = (day: string) => join(dir, `${day}.jpg`);
+    const load = () => { try { return JSON.parse(readFileSync(list, 'utf8')); } catch { return undefined; } };
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        mkdirSync(dir, { recursive: true });
+        const store = memoryGreetingStore(load(), {
+            put: (day, b) => writeFileSync(file(day), new Uint8Array(b)),
+            get: (day) => { try { return new Uint8Array(readFileSync(file(day))).buffer; } catch { return null; } },
+            remove: (day) => rmSync(file(day), { force: true }),
+            saved: (rows) => writeFileSync(list, JSON.stringify(rows)),
+        });
+        server.middlewares.use(GREETING_PATH, asRequest(GREETING_PATH, GREETING.maxBytes, (r) => handleGreeting(r, store, Date.now(), admin)));
+    };
+    return { name: 'elmhood:dev-greeting', configureServer: mw, configurePreviewServer: mw };
 }
 
 /** /folkan in dev and preview: Folkets Hus' programme, read as the Worker's Durable Object reads it on

@@ -14,6 +14,7 @@ import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three
 import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
+import { breath } from '../world/breath.ts';
 import { hud, me, savePosition, savedOutside, teleport, travel } from '../state.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
 import { atEdge, slideAlong } from '../world/light/edge.ts';
@@ -978,6 +979,7 @@ export const Player = component((ctx) => {
         if (glowing && !glow) { glow = makeGlow(); avatarSlot.add(glow.group); }
         if (glow) { glow.group.visible = glowing; glow.group.position.copy(drawn); if (glowing) glow.update(dt); }
 
+        breath.mine = avatar.group;   // (one's own breath isn't to stand in the middle of the picture)
         avatar.group.position.copy(drawn);
         const yaw = ride || sk.on ? prevYaw + wrapAngle(me.yaw - prevYaw) * alpha() : me.yaw;
         avatar.group.rotation.y = yaw;
