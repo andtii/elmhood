@@ -1,95 +1,22 @@
-// Road signs and street names (town/tiles/<id>/streets.gen.json, tools/pipeline/src/signs.ts), and
-// the plates of the crossing and bus stop poles in the tile's props. Per tile: one mesh of poles,
-// one of plates (one atlas for the whole town, drawn once) and one of street names (a small
+// Road signs (what is on them: signFaces.ts) and street names (town/tiles/<id>/streets.gen.json, tools/pipeline/src/signs.ts), and
+// the plates of the crossing and bus stop poles in the tile's props. Per tile: one mesh of poles with the plates' edges and backs,
+// one of the plates' fronts (one atlas for the whole town, drawn once) and one of street names (a small
 // atlas of the tile's own).
-import { type CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, BufferGeometry, Float32BufferAttribute, type Object3D } from 'three';
+import { type BufferGeometry, type CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { canvasPicture } from '@elmhood/town-kit';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
-import { Geo, hsl } from '../nature/geo.ts';
+import { Geo, hsl, type V3 } from '../nature/geo.ts';
+import { reflective } from '../../sky/reflex.ts';
+import { FRONTS, SIZE, type Front, outline, paintFront, shapeOf } from './signFaces.ts';
 import { propMaterial } from '../nature/materials.ts';
 import { signSpot } from './signSpot.ts';
 import { post, POST_TOP } from '../../crossings/post.ts';
 
 export type Sign = { p: XZ; a: number; s: string[] } | { p: XZ; /** its own height, on a platform */ y?: number; names: { n: string; a: number; /** how high the plate is, where it is another than a street's (m) */ h?: number }[] };
 
-const CELL = 160, COLS = 6;
-/** The atlas: every sign's front, and the grey backs of the five shapes. */
-const FRONTS = ['yield', 'stop', 'roundabout', 'shared', 'divided', 'parking', 'oneway', 'noentry', 'living', 'town', 'crossing', 'bus_stop', 'keepright',
-    'speed30', 'speed40', 'speed50', 'speed60', 'speed70', 'speed80', 'speed100'] as const;
-type Shape = 'tri' | 'oct' | 'disc' | 'square' | 'wide';
-const SHAPES: Shape[] = ['tri', 'oct', 'disc', 'square', 'wide'];
-const shapeOf = (k: string): Shape => k === 'yield' ? 'tri' : k === 'stop' ? 'oct' : k === 'oneway' || k === 'town' || k === 'living' ? 'wide'
-    : k === 'parking' || k === 'crossing' || k === 'bus_stop' ? 'square' : 'disc';
-/** Plate sizes (m): a cell's width; a wide plate fills two thirds of its cell's height. */
-const SIZE: Record<Shape, number> = { tri: 0.85, oct: 0.75, disc: 0.62, square: 0.62, wide: 0.9 };
-const ROWS = Math.ceil((FRONTS.length + SHAPES.length) / COLS);
-
-const BLUE = '#1457a8', RED = '#c8232c', YELLOW = '#f8cf1c', WHITE = '#f4f4f0', BLACK = '#17181a';
-
-type Ctx = CanvasRenderingContext2D;
-function outline(g: Ctx, s: Shape, inset: number) {
-    const c = CELL / 2, r = CELL * 0.47 - inset;
-    g.beginPath();
-    if (s === 'disc') g.arc(c, c, r, 0, Math.PI * 2);
-    else if (s === 'oct') for (let i = 0; i < 8; i++) g.lineTo(c + Math.cos(Math.PI / 8 + (i * Math.PI) / 4) * r, c + Math.sin(Math.PI / 8 + (i * Math.PI) / 4) * r);
-    else if (s === 'tri') { const k = inset * 2; g.moveTo(CELL * 0.03 + k * 0.87, CELL * 0.1 + inset); g.lineTo(CELL * 0.97 - k * 0.87, CELL * 0.1 + inset); g.lineTo(c, CELL * 0.92 - k); }
-    else if (s === 'square') g.roundRect(c - r, c - r, 2 * r, 2 * r, 12);
-    else g.roundRect(c - r, c - r * 0.66, 2 * r, r * 1.32, 10);
-    g.closePath();
-}
-const fill = (g: Ctx, s: Shape, inset: number, col: string) => { outline(g, s, inset); g.fillStyle = col; g.fill(); };
-const text = (g: Ctx, t: string, size: number, col: string, x = CELL / 2, y = CELL / 2) => {
-    g.font = `bold ${size}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(t, x, y + size * 0.05);
-};
-function stroke(g: Ctx, w: number, col: string, ...lines: [number, number][][]) {
-    g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round';
-    for (const l of lines) { g.beginPath(); for (const [x, y] of l) g.lineTo(x, y); g.stroke(); }
-}
-function walker(g: Ctx, x: number, y: number, k: number, col: string) {
-    const p = (a: number, b: number): [number, number] => [x + a * k, y + b * k];
-    g.fillStyle = col; g.beginPath(); g.arc(...p(0, -17), 5 * k, 0, 7); g.fill();
-    stroke(g, 5.5 * k, col, [p(0, -9), p(0, 4)], [p(-8, 19), p(0, 4), p(8, 19)], [p(-9, 1), p(0, -8), p(9, 0)]);
-}
-function bicycle(g: Ctx, x: number, y: number, k: number, col: string) {
-    const p = (a: number, b: number): [number, number] => [x + a * k, y + b * k];
-    g.strokeStyle = col; g.lineWidth = 3.4 * k;
-    for (const s of [-13, 13]) { g.beginPath(); g.arc(...p(s, 5), 9 * k, 0, 7); g.stroke(); }
-    stroke(g, 3 * k, col, [p(-13, 5), p(-6, -8), p(8, -8), p(0, 5), p(-13, 5)], [p(-6, -8), p(0, 5)], [p(13, 5), p(7, -13), p(13, -13)], [p(-10, -12), p(-3, -12)]);
-}
-function arrow(g: Ctx, x0: number, y0: number, x1: number, y1: number, w: number, col: string) {
-    const a = Math.atan2(y1 - y0, x1 - x0), h = w * 1.7, c = Math.cos(a), s = Math.sin(a);
-    stroke(g, w, col, [[x0, y0], [x1 - c * h, y1 - s * h]]);
-    g.fillStyle = col; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - c * h * 1.3 - s * h, y1 - s * h * 1.3 + c * h); g.lineTo(x1 - c * h * 1.3 + s * h, y1 - s * h * 1.3 - c * h); g.fill();
-}
-/** A round blue sign with a white rim. */
-const blue = (g: Ctx, s: Shape) => { fill(g, s, 0, WHITE); fill(g, s, 5, BLUE); };
-
-function face(g: Ctx, k: string) {
-    const c = CELL / 2, s = shapeOf(k);
-    if (k.startsWith('speed')) { fill(g, 'disc', 0, RED); fill(g, 'disc', 15, YELLOW); text(g, k.slice(5), k.length > 7 ? 56 : 72, BLACK); return; }
-    switch (k) {
-        case 'yield': fill(g, s, 0, RED); fill(g, s, 12, YELLOW); break;
-        case 'stop': fill(g, s, 0, WHITE); fill(g, s, 5, RED); text(g, 'STOP', 48, WHITE); break;
-        case 'roundabout': blue(g, s); for (let i = 0; i < 3; i++) {
-            const a = (i / 3) * Math.PI * 2 - 1.2, r = 38;
-            g.strokeStyle = WHITE; g.lineWidth = 12; g.lineCap = 'butt'; g.beginPath(); g.arc(c, c, r, a, a - 1.35, true); g.stroke();
-            const e = a - 1.4, x = c + Math.cos(e) * r, y = c + Math.sin(e) * r, tx = Math.sin(e), ty = -Math.cos(e);
-            g.fillStyle = WHITE; g.beginPath(); g.moveTo(x + tx * 20, y + ty * 20); g.lineTo(x + ty * 15, y - tx * 15); g.lineTo(x - ty * 15, y + tx * 15); g.fill();
-        } break;
-        case 'shared': blue(g, s); walker(g, c, c - 24, 1.15, WHITE); bicycle(g, c, c + 33, 1.2, WHITE); stroke(g, 3, WHITE, [[26, c + 6], [CELL - 26, c + 6]]); break;
-        case 'divided': blue(g, s); bicycle(g, c - 36, c, 0.95, WHITE); walker(g, c + 34, c, 1.2, WHITE); stroke(g, 4, WHITE, [[c + 4, 24], [c + 4, CELL - 24]]); break;
-        case 'parking': blue(g, s); text(g, 'P', 108, WHITE); break;
-        case 'oneway': blue(g, s); arrow(g, 30, c, CELL - 28, c, 20, WHITE); break;
-        case 'noentry': fill(g, s, 0, RED); g.fillStyle = YELLOW; g.fillRect(30, c - 14, CELL - 60, 28); break;
-        case 'living': blue(g, s); walker(g, 42, c + 4, 1.3, WHITE); walker(g, 70, c + 12, 0.8, WHITE); g.fillStyle = WHITE; g.beginPath(); g.moveTo(92, c + 30); g.lineTo(92, c - 6); g.lineTo(114, c - 28); g.lineTo(136, c - 6); g.lineTo(136, c + 30); g.fill(); break;
-        case 'town': blue(g, s); g.fillStyle = WHITE; g.beginPath(); for (const [x, y] of [[22, 112], [22, 84], [44, 70], [58, 82], [58, 60], [70, 60], [76, 42], [82, 60], [94, 60], [94, 78], [116, 66], [138, 84], [138, 112]]) g.lineTo(x, y); g.fill(); break;
-        case 'crossing': blue(g, s); g.fillStyle = WHITE; g.beginPath(); g.moveTo(c, 24); g.lineTo(CELL - 20, CELL - 30); g.lineTo(20, CELL - 30); g.fill(); walker(g, c, c + 14, 1.25, BLACK); stroke(g, 5, BLACK, [[52, CELL - 38], [66, CELL - 38]], [[94, CELL - 38], [108, CELL - 38]]); break;
-        case 'keepright': blue(g, s); arrow(g, 42, 42, 118, 118, 18, WHITE); break;
-        case 'bus_stop': blue(g, s); g.fillStyle = WHITE; g.beginPath(); g.roundRect(26, 50, 108, 58, 10); g.fill(); g.fillStyle = BLUE; for (let i = 0; i < 4; i++) g.fillRect(34 + i * 24, 58, 19, 20);
-            g.fillStyle = WHITE; for (const x of [52, 108]) { g.beginPath(); g.arc(x, 108, 13, 0, 7); g.fill(); g.strokeStyle = BLUE; g.lineWidth = 4; g.stroke(); } break;
-    }
-}
+/** The atlas: every sign's front, each stretched to its cell. */
+const CELL = 256, COLS = 5, ROWS = Math.ceil(FRONTS.length / COLS);
 
 function texture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture | null {
     const t = canvasPicture(w, h, paint, 8);
@@ -97,49 +24,86 @@ function texture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => v
     return t;
 }
 const plateMaterial = (map: CanvasTexture | null) => {
-    const m = new MeshStandardMaterial({ map, roughness: 0.5, alphaTest: 0.5 });
+    const m = new MeshStandardMaterial({ map, roughness: 0.5 });
     m.defines = { ...m.defines, NO_WEATHER: '' }; // no snow on an upright plate
-    return m;
+    return reflective(m);
 };
 
 let shared: { plates: MeshStandardMaterial; poles: ReturnType<typeof propMaterial> } | undefined;
 function materials() {
     if (shared) return shared;
-    const map = texture(COLS * CELL, ROWS * CELL, (g) => [...FRONTS, ...SHAPES].forEach((k, i) => {
+    const map = texture(COLS * CELL, ROWS * CELL, (g) => FRONTS.forEach((k, i) => {
+        const [w, h] = SIZE[shapeOf(k)];
         g.save();
-        g.translate((i % COLS) * CELL, Math.floor(i / COLS) * CELL);
-        if (i < FRONTS.length) face(g, k); else fill(g, k as Shape, 0, '#8d9296');
+        g.beginPath(); g.rect((i % COLS) * CELL, Math.floor(i / COLS) * CELL, CELL, CELL); g.clip();
+        g.translate((i % COLS + 0.5) * CELL, (Math.floor(i / COLS) + 0.5) * CELL); g.scale(CELL / w, CELL / h);
+        paintFront(g, k);
         g.restore();
     }));
     return shared = { plates: plateMaterial(map), poles: propMaterial(0.45) };
 }
 
-/** Upright textured quads. */
-class Plates {
-    pos: number[] = []; nor: number[] = []; uv: number[] = []; idx: number[] = [];
-    /** A plate centred at (x, y, z), facing yaw a, with the texture's rectangle u0..u1, v0..v1 (v up). */
-    add(x: number, y: number, z: number, a: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number) {
-        const s = Math.sin(a), c = Math.cos(a), k = this.pos.length / 3;
-        for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-            // right of the plate as its reader sees it: (c, -s) in x, z
-            this.pos.push(x + (c * i * w) / 2, y + (j * h) / 2, z - (s * i * w) / 2);
-            this.nor.push(s, 0, c);
-            this.uv.push(i < 0 ? u0 : u1, j < 0 ? v0 : v1);
-        }
-        this.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
-    }
-    geometry() {
-        const g = new BufferGeometry();
-        g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
-        g.setAttribute('normal', new Float32BufferAttribute(this.nor, 3));
-        g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
-        g.setIndex(this.idx);
-        g.computeBoundingSphere();
-        return g;
+const POLE = hsl(0.58, 0.05, 0.62), PLATE_H = 0.2;
+/** What the pole, the plates' edges and backs and what holds them are made of. */
+const EDGE = hsl(0.58, 0.03, 0.68), BACK = hsl(0.58, 0.04, 0.56), CLAMP = hsl(0.58, 0.04, 0.48);
+/** The pole's half width; how far out from its middle a plate's back is, how thick it is with its folded edge (m). */
+const THICK = 0.03, OUT = 0.044, DEEP = 0.02;
+
+/** A plate cut to the outline `o` (m, counter-clockwise from the front) about (0, y): its front with the picture's cell on it into `front`, its edge and back into `metal`, its front looking along +z. */
+function plate(front: Geo, metal: Geo, o: readonly (readonly [number, number])[], y: number, w: number, h: number, [u0, v0, u1, v1]: readonly [number, number, number, number], out = OUT, deep = DEEP) {
+    const k = front.count, z1 = out + deep;
+    for (const [a, b] of o) front.vert([a, y + b, z1], [0, 0, 1], u0 + (u1 - u0) * (a / w + 0.5), v0 + (v1 - v0) * (b / h + 0.5), BACK);
+    for (let i = 1; i + 1 < o.length; i++) front.idx.push(k, k + i, k + i + 1);
+    metal.fan([...o].reverse().map(([a, b]): V3 => [a, y + b, out]), [0, 0, -1], BACK);
+    for (const [i, [a, b]] of o.entries()) {
+        const [c, d] = o[(i + 1) % o.length]!;
+        metal.fan([[a, y + b, z1], [a, y + b, out], [c, y + d, out], [c, y + d, z1]], [d - b, a - c, 0], EDGE);
     }
 }
+/** What holds a plate at the height `y`: a rail `w` long across its back and a clamp round the pole. */
+function held(metal: Geo, y: number, w: number) {
+    metal.box([-w / 2, y - 0.015, THICK - 0.004], [w / 2, y + 0.015, OUT + 0.001], CLAMP, [0, 0], (_, __, n) => n[2] < 1);
+    metal.tube([0, y - 0.022, 0], [0, y + 0.022, 0], THICK + 0.006, THICK + 0.006, 8, CLAMP);
+}
+/** A pole up to `top` over the ground, with a sleeve at its foot and a lid. */
+function pole(metal: Geo, top: number) {
+    metal.tube([0, -0.2, 0], [0, top, 0], THICK, THICK, 8, POLE);
+    metal.tube([0, top, 0], [0, top + 0.014, 0], THICK + 0.003, 0.006, 8, CLAMP);
+    metal.tube([0, -0.2, 0], [0, 0.09, 0], 0.044, 0.044, 8, CLAMP);
+    metal.tube([0, 0.09, 0], [0, 0.1, 0], 0.044, THICK, 8, CLAMP);
+}
 
-const POLE = hsl(0.58, 0.05, 0.62), PLATE_H = 0.2;
+/** A picture's rectangle in the atlas. */
+const cell = (i: number): [number, number, number, number] => {
+    const u = (i % COLS) / COLS, v = 1 - (Math.floor(i / COLS) + 1) / ROWS;
+    return [u, v, u + 1 / COLS, v + 1 / ROWS];
+};
+const models = new Map<string, { front: Geo; metal: Geo; top: number }>();
+/** A pole with these signs on it, the first at the top, in its own frame: its front along +z, the ground at 0. */
+function signPole(kinds: readonly string[]) {
+    const key = kinds.join(), had = models.get(key);
+    if (had) return had;
+    const front = new Geo(), metal = new Geo(), known = kinds.filter((k): k is Front => FRONTS.includes(k as Front)), GAP = 0.03;
+    const high = known.map((k) => SIZE[shapeOf(k)][1] / 100), top = (kinds[0] === 'keepright' ? 0.75 : CLEAR) + high.reduce((a, b) => a + b, 0) + GAP * Math.max(0, high.length - 1);
+    let at = top;
+    known.forEach((k, i) => {
+        const s = shapeOf(k), h = high[i]!, w = SIZE[s][0] / 100, y = at - h / 2;
+        plate(front, metal, outline(s).map(([a, b]) => [a / 100, b / 100] as const), y, w, h, cell(FRONTS.indexOf(k)));
+        for (const f of h > 0.4 ? [0.24, -0.2] : [0]) held(metal, y + f * h, w * (s === 'tri' ? (0.5 + f) * 0.8 : 0.62));
+        at -= h + GAP;
+    });
+    pole(metal, top - 0.02);
+    const made = { front, metal, top };
+    models.set(key, made);
+    return made;
+}
+
+/** The bus stop's sign on a pole of its own, where the map has none: what it is drawn with, in its own frame. */
+export function busStopPole() {
+    const { front, metal } = signPole(['bus_stop']), M = materials();
+    return [[metal.geometry(), M.poles], [front.geometry(), M.plates]] as const;
+}
+
 /** How high over the ground the lowest sign's lower edge is (m). */
 const CLEAR = 2.0;
 
@@ -150,51 +114,39 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
     for (const p of t.props) if (p.kind === 'crossing' || p.kind === 'bus_stop') { all.push({ p: p.kind === 'bus_stop' ? signSpot(p.p[0], p.p[1], t.props) : p.p, a: p.a ?? 0, s: [p.kind] }); on.push(p.top ?? NaN); }
     if (!all.length) return null;
     const M = materials(), g = t.terrain[0];
-    const poles = new Geo(), plates = new Plates(), names = new Plates();
+    const poles = new Geo(), plates = new Geo(), names = new Geo();
     const posts: { x: number; y: number; z: number; h: number }[] = [];
     const words = [...new Set(all.flatMap((s) => ('names' in s ? s.names.map((n) => n.n) : [])))];
     const atlas = nameAtlas(words);
-    const cell = (i: number): [number, number, number, number] => {
-        const u = (i % COLS) / COLS, v = 1 - (Math.floor(i / COLS) + 1) / ROWS;
-        return [u, v, u + 1 / COLS, v + 1 / ROWS];
-    };
     for (const [i, s] of all.entries()) {
         const [x, z] = s.p, y = 'y' in s && s.y !== undefined ? s.y : Number.isNaN(on[i]!) ? sampleGrid(g, x, z) : on[i]!;
-        let top: number;
         // the railway's cross where one goes over on foot: the one at every level crossing, on its own post
         if ('s' in s && s.s[0] === 'railway') {
             poles.append(post(false, 1), [x, y, z], s.a);
             posts.push({ x, y, z, h: POST_TOP });
             continue;
         }
-        if ('names' in s) {
-            top = y + 2.75;
-            let low = top - 0.02;
-            s.names.forEach((n) => {
-                const h = n.h ?? PLATE_H, w = (atlas.width(n.n) * h) / PLATE_H, at = low - h / 2;
-                low -= h + 0.03;
-                const r = atlas.rect(n.n);
-                // hung on the pole by its middle, 2 cm off it on both sides
-                for (const f of [0, Math.PI]) names.add(x + Math.sin(n.a + f) * 0.045, at, z + Math.cos(n.a + f) * 0.045, n.a + f, w, h, ...r);
-            });
-        } else {
-            const sizes = s.s.map((k) => SIZE[shapeOf(k)]);
-            const hs = s.s.map((k, i) => (shapeOf(k) === 'wide' ? sizes[i] * 0.66 : sizes[i]) * 0.95);
-            top = y + (s.s[0] === 'keepright' ? 0.75 : CLEAR) + hs.reduce((a, b) => a + b, 0);
-            let at = top;
-            s.s.forEach((k, i) => {
-                at -= hs[i] / 2;
-                const dx = Math.sin(s.a), dz = Math.cos(s.a), w = sizes[i];
-                const f = FRONTS.indexOf(k as never);
-                if (f >= 0) {
-                    plates.add(x + dx * 0.045, at, z + dz * 0.045, s.a, w, w, ...cell(f));
-                    plates.add(x + dx * 0.035, at, z + dz * 0.035, s.a + Math.PI, w, w, ...cell(FRONTS.length + SHAPES.indexOf(shapeOf(k))));
-                }
-                at -= hs[i] / 2;
-            });
+        if (!('names' in s)) {
+            const { front, metal, top } = signPole(s.s);
+            poles.append(metal, [x, y, z], s.a); plates.append(front, [x, y, z], s.a);
+            posts.push({ x, y, z, h: top });
+            continue;
         }
-        poles.tube([x, y - 0.2, z], [x, top, z], 0.032, 0.032, 6, POLE);
-        posts.push({ x, y, z, h: top - y });
+        const top = 2.75;
+        let low = top - 0.02;
+        for (const n of s.names) {
+            const h = n.h ?? PLATE_H, w = (atlas.width(n.n) * h) / PLATE_H, mid = low - h / 2, a = w / 2, b = h / 2;
+            low -= h + 0.03;
+            const front = new Geo(), metal = new Geo();
+            plate(front, metal, [[-a, -b], [a, -b], [a, b], [-a, b]], 0, w, h, atlas.rect(n.n), THICK + 0.002, 0.012);
+            // one on either side of the pole, with a clamp round it between them
+            for (const f of [0, Math.PI]) { names.append(front, [x, y + mid, z], n.a + f); poles.append(metal, [x, y + mid, z], n.a + f); }
+            for (const f of [-0.3, 0.3]) poles.tube([x, y + mid + f * h - 0.012, z], [x, y + mid + f * h + 0.012, z], THICK + 0.003, THICK + 0.003, 6, CLAMP);
+        }
+        const metal = new Geo();
+        pole(metal, top);
+        poles.append(metal, [x, y, z]);
+        posts.push({ x, y, z, h: top });
     }
     const objects: Object3D[] = [], trash: { dispose(): void }[] = [];
     const add = (geo: BufferGeometry, mat: Mesh['material'], name: string, shadow: boolean) => {
@@ -206,7 +158,6 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
     if (plates.idx.length) add(plates.geometry(), M.plates, 'signs', true);
     if (names.idx.length) {
         const mat = plateMaterial(atlas.texture);
-        mat.alphaTest = 0;
         add(names.geometry(), mat, 'street-names', false);
         trash.push(mat);
         if (atlas.texture) trash.push(atlas.texture);
@@ -214,7 +165,7 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
     return { objects, posts, dispose: () => trash.forEach((d) => d.dispose()) };
 }
 
-const ROW = 40, SHEET = 512;
+const ROW = 40, SHEET = 512, BLUE = '#00529a', WHITE = '#f6f6f2';
 /** One row per street name: white on blue, with a white rim. */
 function nameAtlas(words: string[]) {
     const rows = Math.max(1, words.length);
