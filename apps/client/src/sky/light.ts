@@ -195,3 +195,14 @@ export function fogReach(q: Pick<LightIn, 'fog' | 'rain' | 'snowfall'>, view: nu
     const haze = Math.min(1, Math.max(q.fog, q.rain * 0.22, q.snowfall * 0.5));
     return Math.pow(Math.max(1, view / 900), 1 - haze);
 }
+
+/** How far one goes in thick fog for it to take all but a third of the light (of the haze's end), and in the hardest rain (m). */
+const FOG_REACH = 0.48, RAIN_REACH = 420;
+
+/** What fog and rain take of the light for every metre, from the first one (worldShading.ts' `thickFog`): `share`: how much of the haze goes by that
+ *  and not by three's own curve, `per`: 1 / the metres that leave a third. Rain is thin: the far hills go first, by how hard it falls, a drizzle
+ *  changes next to nothing. `far`: where the haze ends (m). */
+export function veilOf(fog: number, rain: number, far: number): { share: number; per: number } {
+    const thick = smooth(fog, 0.2, 0.6), wet = smooth(rain, 0.05, 0.4);
+    return { share: Math.max(thick, wet), per: thick / (far * FOG_REACH) + wet * rain / RAIN_REACH };
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Regnet bleker det som är långt bort",
+  "text": "När det regnar tunnas skogen och husen i fjärran ut i grått, mer ju hårdare det regnar. Nära dig är det lika klart som förut.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 300,
+    "z": -300,
+    "yaw": -0.6
+  },
+  "kind": "sky"
+}
