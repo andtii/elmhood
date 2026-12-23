@@ -136,6 +136,8 @@ export type GenTile = {
   props: { id: string; kind: string; p: XZ; a?: number; h?: number; y?: number; top?: number }[];
   /** bays we have laid ourselves in the works' yards as it was loaded (world/worksLand.ts), painted and parked in as its streets' own */
   yardBays?: { id: string; kind: 'perpendicular'; w: number; l: number; use?: 'work'; no?: number[]; at: [number, number, number][] }[];
+  /** what we have put on its railway platforms as it was loaded (world/platformThings.ts), drawn with its streets' own things and signs */
+  onPlatform?: { things: { k: 'shelter'; p: XZ; a: number; y: number }[]; signs: { p: XZ; y: number; names: { n: string; a: number; h?: number }[] }[] };
   /** hedge / fence / wall / retaining_wall / guard_rail polylines, h = height in metres */
   barriers?: { id: string; kind: string; h: number; pts: XZ[]; type?: string; material?: string; /** as seen, else by its id */ colour?: string }[];
 };

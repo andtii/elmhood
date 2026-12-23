@@ -9,6 +9,7 @@ import { lineDist, outsideDist } from '../../../../packages/protocol/src/segment
 import { sampleGrid } from '../../../../packages/protocol/src/pastEdge.ts';
 import { apart, wayTo, type LotStreets } from './lotWays.ts';
 import { siteOf, type Site } from './site.ts';
+import type { OnPlatform } from './platformThings.ts';
 import { before } from './waysOut.ts';
 import { hasRoom } from './yardSpot.ts';
 
@@ -27,7 +28,7 @@ type Frame = { cx: number; cz: number; c: number; s: number };
 const at = ({ cx, cz, c, s }: Frame, u: number, v: number): XZ => [cx + u * c - v * s, cz + u * s + v * c];
 
 /** What of it lies in one tile: it goes into the tile's own data as it is loaded (asLoaded.ts). */
-export type Land = { areas: GenTile['areas']; barriers: NonNullable<GenTile['barriers']>; props: GenTile['props']; bays: NonNullable<GenTile['yardBays']> };
+export type Land = { areas: GenTile['areas']; barriers: NonNullable<GenTile['barriers']>; props: GenTile['props']; bays: NonNullable<GenTile['yardBays']>; /** what stands on its railway platforms (platformThings.ts) */ on?: OnPlatform };
 /** A works with what lies round it. */
 export type Works = {
     b: GenBuilding;
@@ -77,7 +78,7 @@ export function worksLand(all: readonly Works[], drives: ReadonlySet<string>): L
 }
 
 /** A tile with its part of it. */
-export const withLand = (t: GenTile, l: Land | undefined): GenTile => (l ? { ...t, areas: [...t.areas, ...l.areas], props: [...t.props, ...l.props], ...(l.barriers.length && { barriers: [...(t.barriers ?? []), ...l.barriers] }), ...(l.bays.length && { yardBays: l.bays }) } : t);
+export const withLand = (t: GenTile, l: Land | undefined): GenTile => (l ? { ...t, areas: [...t.areas, ...l.areas], props: [...t.props, ...l.props], ...(l.barriers.length && { barriers: [...(t.barriers ?? []), ...l.barriers] }), ...(l.bays.length && { yardBays: l.bays }), ...(l.on && { onPlatform: l.on }) } : t);
 
 /** The yard round `b`: its own box, each side of it let out as far as the ground there is free; null where there is hardly any. (In a corner cut out
  *  of its outline there may be a shed, a tree or the end of a street: they stand in the yard, and it lies under the street.) */
@@ -174,4 +175,4 @@ function lamps(b: GenBuilding, ring: readonly XZ[] | undefined, out: readonly Wa
 }
 
 /** A tile's streets with the bays of its works' yards among their own. */
-export const withYardBays = <S extends { bays: unknown[] }>(streets: S, t: GenTile): S => (t.yardBays ? { ...streets, bays: [...streets.bays, ...t.yardBays] } : streets);
+export const withYardBays = <S extends { bays: unknown[]; things?: unknown[]; signs?: unknown[] }>(streets: S, t: GenTile): S => (t.yardBays || t.onPlatform ? { ...streets, ...(t.yardBays && { bays: [...streets.bays, ...t.yardBays] }), ...(t.onPlatform && { things: [...(streets.things ?? []), ...t.onPlatform.things], signs: [...(streets.signs ?? []), ...t.onPlatform.signs] }) } : streets);

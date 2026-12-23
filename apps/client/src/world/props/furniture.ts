@@ -8,6 +8,7 @@ import { onlySeen } from '../few.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
+import { CLOCK } from '../platformThings.ts';
 import { buildSigns, type Sign } from './signs.ts';
 import { THING_SOLID, glass, thingModels, type Thing } from './streetThings.ts';
 import type { Stand } from '../../bikes/stands.ts';
@@ -94,9 +95,23 @@ function getModels() {
     disc(lamps, [0, 2.49, 0.265], 0.09, 10, hsl(0.38, 0.9, 0.55)); // green is lit
     signals.append(lamps);
 
+    // a platform's clock: a dial to either side on a pole; its hands are trains/PlatformClocks.tsx's
+    const clock = new Geo(), { y: cy, r, out } = CLOCK;
+    clock.tube([0, 0, 0], [0, cy - r, 0], 0.055, 0.045, 8, DARK);
+    clock.tube([0, cy, -out], [0, cy, out], r + 0.05, r + 0.05, 20, DARK);
+    for (const s of [1, -1]) {
+        disc(clock, [0, cy, s * out], r + 0.05, 20, DARK, 0, s < 0);
+        disc(clock, [0, cy, s * (out + 0.008)], r, 20, hsl(0.12, 0.1, 0.92), 0, s < 0);
+        for (let i = 0; i < 12; i++) {
+            const t = (i / 12) * Math.PI * 2, c = Math.cos(t), n = Math.sin(t), w = i % 3 ? 0.008 : 0.016, at = (q: number, e: number): V3 => [n * q + c * e, cy + c * q - n * e, s * (out + 0.014)];
+            const four = [at(r * 0.78, -w), at(r * 0.78, w), at(r * 0.94, w), at(r * 0.94, -w)];
+            clock.fan(s > 0 ? four : four.reverse(), [0, 0, s], BLACK);
+        }
+    }
+
     return models = {
         lampPole: pole.geometry(), lampPoleShort: short.geometry(), lampHead: head.geometry(), lampGlass: glass.geometry(), bench: bench.geometry(), waste_basket: bin.geometry(),
-        bicycle_parking: rack.geometry(), signals: signals.geometry(),
+        bicycle_parking: rack.geometry(), signals: signals.geometry(), clock: clock.geometry(),
         ...thingModels(),
     };
 }
@@ -104,7 +119,7 @@ function getModels() {
 // collision boxes: half extents (x, z) and height
 const COLLIDE: Record<string, [number, number, number]> = {
     bench: [0.92, 0.3, 0.85], waste_basket: [0.24, 0.24, 1.0], bicycle_parking: [1.6, 0.4, 0.8],
-    signals: [0.08, 0.08, 3.3],
+    signals: [0.08, 0.08, 3.3], clock: [0.08, 0.08, 3.3],
 };
 
 export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [], stands: Stand[] = [], tops?: Tops): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
@@ -145,10 +160,10 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
             if (c) box(x, y, z, a, c[0], c[1], c[2]);
         }
     }
-    for (const [i, { k, p: [x, z], a }] of things.entries()) {
+    for (const [i, { k, p: [x, z], a, y: own }] of things.entries()) {
         if (k === 'rack') continue;
         // on the street surface where that is over the terrain (an island on the carriageway, a shelter on the pavement)
-        const on = tops?.things[i], y = on === undefined || Number.isNaN(on) ? sampleGrid(g, x, z) : on;
+        const on = tops?.things[i], y = own ?? (on === undefined || Number.isNaN(on) ? sampleGrid(g, x, z) : on);
         add(k, { x, y, z, a, sy: 1 });
         if (k === 'shelter') add('shelterPanes', { x, y, z, a, sy: 1 });
         const cs = Math.cos(a), sn = Math.sin(a);

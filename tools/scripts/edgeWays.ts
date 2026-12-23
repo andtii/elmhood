@@ -18,10 +18,9 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
 import { lookAgain } from './lookAgain.ts';
 import { piecesOf } from './cutTiles.ts';
-import { worksLands } from './worksLands.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
 import { fieldWalls, hasWalls, packWalls } from '../../apps/client/src/world/fieldWalls.ts';
-import { knownOf, loadedTile, type Loaded } from './loadedTiles.ts';
+import { knownOf, landOf, loadedTile, type Loaded } from './loadedTiles.ts';
 import { townTileIds } from './midblocks.ts';
 
 const r2 = ([x, z]: readonly [number, number]): [number, number] => [Math.round(x * 100) / 100, Math.round(z * 100) / 100];
@@ -111,7 +110,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
     for (const [id, l] of changed) loaded.set(id, l);
     for (const [id, l] of loaded) if (Object.keys(l.whole).length) of(id).whole = l.whole;
     for (const [id, again] of Object.entries(lookAgain(root))) if (loaded.has(id)) of(id).again = again;
-    for (const [id, land] of Object.entries(worksLands(root))) if (loaded.has(id)) of(id).land = land;
+    for (const id of loaded.keys()) { const land = landOf(root, id); if (land) of(id).land = land; }
     for (const [id, l] of loaded) tiles.set(id, { ...l, site: siteOf(l.t, l.streets ? standingIn(l.streets) : []), plots: [], posts: posts.get(id)!, laid: [] });
     // the seen gardens that reach over an edge, each tile its part
     for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (of(to).seen ??= []).push(part);

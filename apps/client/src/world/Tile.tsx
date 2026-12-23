@@ -15,6 +15,7 @@ import { handBuilt } from './steps.ts';
 import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { removeSlots, tileSlotsCame } from '../bikes/store.ts';
 import { tileBins } from '../places/routine.ts';
+import { onPlatform } from './platformThings.ts';
 import { hallsOf } from '../hall/found.ts';
 import { hallLamps } from '../hall/geom.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
@@ -49,7 +50,7 @@ export const Tile = component<Props>((ctx) => {
     generated.add(objs.root);
     // the halls' ceiling lights
     addLamps(`halls ${t.id}`, hallsOf(t).flatMap((h) => hallLamps(h, h.ceilingY < heightAt(h.floor[0]![0], h.floor[0]![1]) + 1.5)));
-    addLamps(`platforms ${t.id}`, t.areas.filter((a) => a.kind === 'platform' && a.top?.length).flatMap((a) => platformLamps(a.ring, a.top![0])));
+    addLamps(`platforms ${t.id}`, t.areas.filter((a) => a.kind === 'platform' && a.top?.length).flatMap((a) => platformLamps(a.ring, a.top![0])).filter((l) => !t.props.some((p) => p.kind === 'lamp' && onPlatform(p) && Math.hypot(p.p[0] - l.x, p.p[1] - l.z) < 22)));
 
     const R = rapier.rapier!, world = rapier.world!;
     // Hand-detailed buildings are left out of the merged mesh; keep their generated massing as
