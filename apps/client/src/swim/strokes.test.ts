@@ -37,5 +37,11 @@ it('pulls and kicks below water, alternates at speed and rolls for air only at t
         const under = bones[FB.body].rotation.y;
         pose(2450, SWIM_FAST, 'swim');
         expect(bones[FB.body].rotation.y - under).toBeGreaterThan(0.5);
+        pose(2450, SWIM, 'swim-float');
+        expect(bones[FB.root].rotation.x).toBeCloseTo(-1.2, 2);
+        expect(left.position.y).toBeCloseTo(extended, 2);
+        pose(2450, 0, 'swim-float');
+        expect(bones[FB.root].rotation.x).toBeCloseTo(0, 2);
+        expect(left.position.y).toBeLessThan(extended - 0.3 * dims.k);
     } finally { now.mockRestore(); mesh.skeleton.dispose(); mesh.geometry.dispose(); }
 });
