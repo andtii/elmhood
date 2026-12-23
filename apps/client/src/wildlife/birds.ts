@@ -97,7 +97,7 @@ export function* flocksIn(t: GenTile, hand?: { has(id: string): boolean }): Gene
     // (by a chance of its own, so that the flocks and their trees stay as they were)
     const town0 = out.filter((f) => f.trees.length && town.length >= 6);
     if (town0.length) {
-        const open = openGround(t);
+        const open = yield* openGround(t);
         for (const f of town0) f.ground = groundOf(rng(hashString(`down:${f.id}`)), f.trees[0]!, open, t.terrain[0]);
         yield;
         for (const f of town0) f.high = f.kind === 'sparrow' ? onLamps(t, f) : yield* onRoofs(t, f, hand);

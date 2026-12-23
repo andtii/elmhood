@@ -225,3 +225,14 @@ describe('whatever Älmhult\'s times do after the line settled (−6 to +10 minu
         }
     });
 });
+
+it('the ways out are worked out once: an update of the timetable gives trains the same ones, where they were', () => {
+    const drawn = () => true, once = makePlans(trains).map((p) => onLine(p, lineData, callsOf(p.call.id), drawn)), again = makePlans(trains).map((p) => onLine(p, lineData, callsOf(p.call.id), drawn));
+    const lines = (all: Plan[]) => new Set(all.flatMap((p) => p.phases.map((ph) => ph.line)).filter((l) => l.len > 20_000));
+    const a = lines(once), b = [...lines(again)];
+    expect(b.filter((l) => a.has(l)).length).toBeGreaterThan(2);
+    // (another graph has its own)
+    const copy = structuredClone(lineData), other = lines(makePlans(trains).map((p) => onLine(p, copy, callsOf(p.call.id), drawn)));
+    expect([...other].filter((l) => a.has(l))).toEqual([]);
+    for (const [i, p] of once.entries()) for (let t = p.t0 + 1; t < p.t1; t += 60_000) expect(where(again[i]!, t)).toEqual(where(p, t));
+});

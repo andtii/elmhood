@@ -113,15 +113,22 @@ export function messengerY(a: P3, b: P3, f: number): number {
     return under === null ? ym : Math.max(yc + 0.25, Math.min(ym, under - UNDER_DECK));
 }
 
+/** The masts and wires of `data`, worked out the first time somebody asks. */
 export function getCatenary(data: RailData) {
-    const had = catenaries.get(data);
-    if (had) return had;
+    if (!catenaries.has(data)) { const parts = catenaryParts(data); while (!parts.next().done); }
+    return catenaries.get(data)!;
+}
+/** The same some masts at a time (PART), for a long line: what getCatenary gives is there after the last. */
+const PART = 60;
+export function* catenaryParts(data: RailData) {
     const masts: Mast[] = [], spans: Span[] = [];
+    let laid = 0;
     for (const ch of buildChains(data)) {
         if (ch.len < 60) continue;
         const n = Math.max(1, Math.ceil((ch.len - 10) / MAST_SPAN));
         const attach: P3[] = [];
         for (let k = 0; k <= n; k++) {
+            if (++laid % PART === 0) yield;
             const s0 = 5 + (k * (ch.len - 10)) / n;
             // where a road deck is over it (decks.ts), the mast goes along the track to the nearest clear place
             let placed: ReturnType<typeof mastAt> | null = null;
@@ -139,7 +146,5 @@ export function getCatenary(data: RailData) {
             spans.push({ tile: tileId(t.tx, t.ty), a: attach[k], b: attach[k + 1] });
         }
     }
-    const catenary = { masts, spans };
-    catenaries.set(data, catenary);
-    return catenary;
+    if (!catenaries.has(data)) catenaries.set(data, { masts, spans });
 }

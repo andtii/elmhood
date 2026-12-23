@@ -82,12 +82,18 @@ const SLAB_LIFT = 0.012, SEAM = 0.035, PIECE = JOINT / 6;
 /** The rails where they lie in the street, along `tracks`: each with its groove on the inner side, between slabs of concrete as out in the country (world/light/crossings.ts), and the
  *  stop lines before them. `paved` is the height
  *  of the street's surface, null beside it (there the rails are the track's own); the path has none of its own, so `ground` + its asphalt. */
-export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: number) => number | null, ground: Heights, stops: Layout['stops'] = []): BufferGeometry {
+export function* railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: number) => number | null, ground: Heights, stops: Layout['stops'] = []): Generator<void, BufferGeometry> {
     const g = new Geo(), [dx, dz] = c.dir as [number, number], here = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
+    // (each point asked for once: neighbouring pieces share theirs, and `paved` is a ray into the ground)
+    const had = new Map<string, V3 | null>();
     const inStreet = (x: number, z: number): V3 | null => {
+        const key = `${x.toFixed(3)},${z.toFixed(3)}`, was = had.get(key);
+        if (was !== undefined) return was;
         const side = -dz * (x - c.x) + dx * (z - c.z);
         const y = c.path && Math.abs(side - c.path.side) <= c.path.half ? ground(x, z) + PATH : paved(x, z);
-        return y === null ? null : [x, y + LIFT, z];
+        const p: V3 | null = y === null ? null : [x, y + LIFT, z];
+        had.set(key, p);
+        return p;
     };
     for (const l of tracks) {
         const near = project(l, c.x, c.z);
@@ -98,6 +104,7 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
         const inner = RAIL_C - HEAD / 2 - GROOVE, outer = RAIL_C + HEAD / 2, mid = (outer + PANEL_HALF) / 2;
         for (const [a, b] of [[-PANEL_HALF, -mid], [-mid, -outer], [-inner, -inner / 2], [-inner / 2, 0], [0, inner / 2], [inner / 2, inner], [outer, mid], [mid, PANEL_HALF]] as const) for (let i = 0; i * PIECE < n * 0.25; i++) {
             const s = i * PIECE, row = [s + (i % 6 ? 0 : SEAM), s + PIECE].map((u) => { at(l, from + u, here); return [a, b].map((w) => inStreet(here.x - here.tz * w, here.z + here.tx * w)); });
+            if (i % 12 === 11) yield;
             const quad = [row[0]![0], row[0]![1], row[1]![1], row[1]![0]].filter((p): p is V3 => !!p).map(([x, y, z]): V3 => [x, y - LIFT + SLAB_LIFT, z]);
             if (quad.length === 4) g.fan(quad, [0, 1, 0], SLAB);
         }
@@ -109,6 +116,7 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
                 const quad = [last[0], last[1], now[1], now[0]].filter((p): p is V3 => !!p);
                 if (quad.length === 4) g.fan(k > 0 ? quad : quad.reverse(), [0, 1, 0], col);
                 last = now;
+                if (i % 24 === 23) yield;
             }
         }
     }
