@@ -3,7 +3,7 @@
 import { signal } from 'sigx';
 import { poseAt, remotes } from '../net/net.ts';
 import { jumpWait, teleport, travel } from '../state.ts';
-import { busy, playing } from '../games/state.ts';
+import { busy, isHide, play, playing } from '../games/state.ts';
 import { isBlockedId } from '../safety/store.ts';
 import { isFriend } from '../friends/isFriend.ts';
 import { say } from '../hud/say.ts';
@@ -19,9 +19,12 @@ const GONE_MS = 5000;
 const ROSTER_MS = 3000;
 let walking = false, goneAt = 0, jumpedAt = -Infinity, jumping = false;
 
+/** Whether player `id` is in a running round of kurragömma (counting or seeking). */
+const inHide = (id: number) => play.games.some((g) => isHide(g) && (g.phase === 'counting' || g.phase === 'seeking') && g.players.includes(id));
+
 /** What the rest of the game says about following player `id` now. */
 export function gateOf(id: number, pid = remotes.get(id)?.pid ?? ''): Gate {
-    return { friend: isFriend(pid), blocked: isBlockedId(id), busy: busy(), jumpWait: jumpWait(), sinceJump: performance.now() - jumpedAt, settled: true };
+    return { friend: isFriend(pid), blocked: isBlockedId(id), busy: busy(), hiding: inHide(id), jumpWait: jumpWait(), sinceJump: performance.now() - jumpedAt, settled: true };
 }
 
 // (while following, the server sends the town's list of players, map/store.ts: who is still in town)
@@ -73,6 +76,7 @@ function act(t: Who, v: ReturnType<typeof gate>, x: number, z: number, yaw: numb
     switch (v) {
         case 'blocked': stopFollow(); return null;
         case 'busy': stopFollow(playing() ? 'Inget följande under kurragömma.' : 'Inget följande under spelet.'); return null;
+        case 'hiding': stopFollow(`${t.name} leker kurragömma: du slutade följa.`); return null;
         case 'far': stopFollow(away ? `${t.name} är för långt bort för att följa.` : `${t.name} kom för långt bort. Bara vänner kan man följa på tåg, buss och kartan.`); return null;
         case 'unreachable': stopFollow(`${t.name} går inte att följa dit.`); return null;
         case 'wait': return still(yaw);

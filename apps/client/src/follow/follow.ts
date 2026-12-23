@@ -62,16 +62,19 @@ export function followStep(me: Spot, yaw: number, them: Spot, dt: number, walkin
  *  off) means one can't follow them there. */
 export const AGAIN_MS = 10_000;
 /** What the rest of the game says about following them now; `sinceJump`: ms since one last landed
- *  after a jump after them (Infinity: not yet); `settled`: they have stopped where they last said. */
-export type Gate = { friend: boolean; blocked: boolean; busy: boolean; jumpWait: number; sinceJump: number; settled: boolean };
-/** Whether one may start following (the button shows): not someone one blocked, not during a game. */
-export const canFollow = (g: Gate) => !g.blocked && !g.busy;
+ *  after a jump after them (Infinity: not yet); `settled`: they have stopped where they last said;
+ *  `hiding`: they are in a running round of kurragömma (following them would give their hiding place away). */
+export type Gate = { friend: boolean; blocked: boolean; busy: boolean; hiding: boolean; jumpWait: number; sinceJump: number; settled: boolean };
+/** Whether one may start following (the button shows): not someone one blocked, not during a game
+ *  of one's own, not someone playing kurragömma. */
+export const canFollow = (g: Gate) => !g.blocked && !g.busy && !g.hiding;
 /** What to do this step: walk on (`go`), stop (blocked, in a game, a stranger too far off: one jumps
  *  only after friends, or a friend a jump doesn't reach: up a tower, in a balloon, on a bus), wait (for
  *  them to stop where they jumped to, or for the map's one jump a second), or jump to their side. */
-export function gate(far: boolean, g: Gate): 'go' | 'jump' | 'wait' | 'blocked' | 'busy' | 'far' | 'unreachable' {
+export function gate(far: boolean, g: Gate): 'go' | 'jump' | 'wait' | 'blocked' | 'busy' | 'hiding' | 'far' | 'unreachable' {
     if (g.blocked) return 'blocked';
     if (g.busy) return 'busy';
+    if (g.hiding) return 'hiding';
     if (!far) return 'go';
     if (!g.friend) return 'far';
     if (g.sinceJump < AGAIN_MS) return 'unreachable';

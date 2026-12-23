@@ -3,7 +3,7 @@ import { AGAIN_MS, canFollow, FAR, followStep, gate, goneWhy, GO, isFar, KEEP, l
 
 const at = (x: number, z: number, y = 0) => ({ x, y, z });
 const e = (x: number, z: number, vx = 0) => ({ x, y: 0, z, vx, vz: 0 });
-const ok: Gate = { friend: true, blocked: false, busy: false, jumpWait: 0, sinceJump: Infinity, settled: true };
+const ok: Gate = { friend: true, blocked: false, busy: false, hiding: false, jumpWait: 0, sinceJump: Infinity, settled: true };
 
 test('one may follow the nearest player close by, not one far off or a floor up', () => {
     const me = at(0, 0);
@@ -94,4 +94,10 @@ test('gone from around one: "left town" only when the list of players says so', 
     expect(goneWhy(true, false)).toBe('left');
     expect(goneWhy(true, true)).toBe('away');                     // still in town, beyond 560 m
     expect(goneWhy(false, false)).toBe('away');                   // no fresh list: don't say they left
+});
+
+test('the one followed starts playing kurragömma: no button, and it ends, so nobody is led to their hiding place', () => {
+    expect(canFollow({ ...ok, hiding: true })).toBe(false);
+    expect(gate(false, { ...ok, hiding: true })).toBe('hiding');
+    expect(gate(true, { ...ok, hiding: true })).toBe('hiding');
 });
