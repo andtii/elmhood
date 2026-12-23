@@ -2,6 +2,7 @@
 // woods and water there is within earshot. Cheap: each tile is boiled down once to a few arrays,
 // and the player's surroundings are only looked at again after a few steps.
 import type { GenTile, XZ } from '@elmhood/town-kit';
+import { isYoung } from '../world/nature/placement.ts';
 
 export type Place = {
     /** big buildings (shops, flats, offices, works): the middle of town, 0..1 */
@@ -47,16 +48,16 @@ const cache = new WeakMap<GenTile, Sounding>();
 export function sounding(t: GenTile): Sounding {
     let s = cache.get(t);
     if (s) return s;
-    const trees = new Float32Array(t.trees.length * 3);
+    const grown = t.trees.filter((q) => !isYoung(q[3])), trees = new Float32Array(grown.length * 3);
     let nForest = 0;
-    t.trees.forEach(([x, z, , hint], i) => {
+    grown.forEach(([x, z, , hint], i) => {
         const f = hint?.[0] === 'f' ? 1 : 0;
         nForest += f;
         trees.set([x, z, f], i * 3);
     });
     const houses = new Float32Array(t.buildings.length * 3);
     t.buildings.forEach((b, i) => houses.set([b.obb.cx, b.obb.cz, b.area], i * 3));
-    s = { id: t.id, bounds: t.bounds, trees, nTrees: t.trees.length, nForest, houses, water: t.areas.filter((a) => a.kind === 'water').map((a) => a.ring) };
+    s = { id: t.id, bounds: t.bounds, trees, nTrees: grown.length, nForest, houses, water: t.areas.filter((a) => a.kind === 'water').map((a) => a.ring) };
     cache.set(t, s);
     return s;
 }

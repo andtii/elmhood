@@ -9,13 +9,14 @@ import { type Yard, placeChance, spot } from '../yard.ts';
 import type { UV } from './lathe.ts';
 
 const STONE = ['#8d8a80', '#7d7b73', '#999488', '#86847b', '#74736d', '#a19b8d'].map((c) => new Color(c)), MOSS = ['#66723f', '#74794c', '#5b673b'].map((c) => new Color(c)), GRASS = ['#6f8440', '#849050', '#5f7639'].map((c) => new Color(c));
-const EARTH = new Color('#55524a');
+/** Those out in a field, where sun and rain get at them from all sides: paler, with grey-green lichen; and what lies between them. */
+const PALE = ['#abad9b', '#9da08e', '#b6b6a5', '#a4a893', '#969a8b', '#bdbcab'].map((c) => new Color(c)), EARTH = new Color('#6e6b5e');
 /** How many corners a boulder has round it. */
 const ROUND = 4;
 
 /** One of its stones, of 10 triangles and not solid by itself (one that stands alone is yard.ts' `boulder`, rounder and seven times as dear), its middle at (x, y, z): `l` long along `angle`, `w` broad and `h` high, `k` which of the many it is; `hid`: the way it leans on others, whose faces nobody sees. */
-function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w: number, h: number, angle: number, k: number, hid?: UV) {
-    const c = Math.cos(angle), s = Math.sin(angle), r = (n: number) => placeChance(x, z, k * 40 + n), stone = STONE[Math.floor(r(0) * STONE.length)]!, moss = r(1) < (hid ? 0.35 : 0.8) ? MOSS[Math.floor(r(2) * MOSS.length)]! : stone;
+function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w: number, h: number, angle: number, k: number, hid?: UV, tones: readonly Color[] = STONE) {
+    const c = Math.cos(angle), s = Math.sin(angle), r = (n: number) => placeChance(x, z, k * 40 + n), stone = tones[Math.floor(r(0) * tones.length)]!, moss = r(1) < (hid ? 0.35 : 0.8) ? MOSS[Math.floor(r(2) * MOSS.length)]! : stone;
     const from = m.triangles;
     // a ring at its widest, a smaller one over it, turned, and its top, which leans
     const ring = (n: number, out: number, up: number, turn: number) => Array.from({ length: ROUND }, (_, i): [number, number, number] => {
@@ -31,7 +32,7 @@ function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w
     }
     for (let i = 1; i + 1 < ROUND; i++) m.tri(high[0]!, high[i]!, high[i + 1]!, stone, [0, 1, 0]);
     // lit as the round thing it is, and the moss comes in from its shoulders up
-    m.round(from, [x, y - h * 0.25, z]);
+    m.round(from, [x, y - h * (tones === PALE ? 0.7 : 0.25), z]);
     if (moss !== stone) for (let v = from * 9; v < m.pos.length; v += 3) {
         const t = Math.max(0, Math.min(1, ((m.pos[v + 1]! - y) / h - 0.12) / 0.3));
         m.col[v] = stone.r + (moss.r - stone.r) * t; m.col[v + 1] = stone.g + (moss.g - stone.g) * t; m.col[v + 2] = stone.b + (moss.b - stone.b) * t;
@@ -63,7 +64,7 @@ export function boulderHeap(b: Yard, x: number, z: number, r: number, h: number)
         for (let i = 0; i < many; i++) {
             const q = (k: number) => placeChance(x + n * 7.7, z + i * 3.1, k), a = ((i + 0.5 * (n % 2) + 0.35 * (q(1) - 0.5)) / many) * 2 * Math.PI, o = many === 1 ? 0 : out * (0.92 + 0.18 * q(2)), l = size * (0.72 + 0.7 * q(3) * q(3) + 0.15 * q(4));
             const px = x + o * Math.cos(a), pz = z + o * Math.sin(a), high = l * (0.6 + 0.2 * q(5));
-            heapStone(b.m, px, b.y(px, pz) + (h - 0.35) * Math.sin((t * Math.PI) / 2) + high * 0.2, pz, l * 1.12, l * (0.85 + 0.3 * q(6)), high, a + Math.PI / 2 + (q(7) - 0.5), n + 3, n < rings - 1 ? [-Math.cos(a), -Math.sin(a)] : undefined);
+            heapStone(b.m, px, b.y(px, pz) + (h - 0.35) * Math.sin((t * Math.PI) / 2) + high * 0.2, pz, l * 1.12, l * (0.85 + 0.3 * q(6)), high, a + Math.PI / 2 + (q(7) - 0.5), n + 3, n < rings - 1 ? [-Math.cos(a), -Math.sin(a)] : undefined, PALE);
         }
     }
     for (let i = 0, many = Math.round(r * 7); i < many; i++) { const a = (i / many) * 2 * Math.PI, o = r * (1.02 + 0.12 * placeChance(x + i, z, 1)); tuft(b, x + o * Math.cos(a), z + o * Math.sin(a), a + Math.PI / 2, [Math.cos(a), Math.sin(a)]); }

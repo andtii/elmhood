@@ -13,6 +13,10 @@ import { drawFieldWalls, fieldWalls, packWalls, unpackWalls, type FieldWall } fr
 import { withHomes } from './gardens/overEdges.ts';
 import type { FarHouse } from './light/houses.ts';
 import { onFields } from './light/lightJob.ts';
+import { sounding } from '../ambience/sense.ts';
+import { makeFlocks } from '../wildlife/birds.ts';
+import { makeHerds } from '../wildlife/herds.ts';
+import { unpackEdge, withEdge } from './light/woodEdge.ts';
 import { LIGHT, cellCorner, keepOf, pngIndices, railsNear } from './light/lightWork.ts';
 import { pointsOf, type FarRoad } from './light/roads.ts';
 import { SITES } from './light/siteData.ts';
@@ -70,9 +74,9 @@ describe('stone walls and fences along the fields', () => {
     });
     it('stand on no road, path, drive, mown ground, track or house in the villages, and none in Älmhult', () => {
         const ways = edgeWays(ROOT), bad: string[] = [];
-        let metres = 0;
+        let metres = 0, young = 0;
         for (const [id, e] of Object.entries(ways)) {
-            if (!e.walls) continue;
+            if (!e.walls && !e.edge) continue;
             const { t: bare, streets } = loadedTile(ROOT, id)!, t = withHomes(bare, e), site = siteOf(t, streets ? standingIn(streets) : []);
             if (!knownOf(ROOT, t).town) bad.push(`${id} in Älmhult`);
             for (const w of unpackWalls(e.walls, t.bounds)) {
@@ -83,9 +87,22 @@ describe('stone walls and fences along the fields', () => {
                     if (what) { bad.push(`${id} ${what} at ${x.toFixed(0)},${z.toFixed(0)}`); break; }
                 }
             }
+            // the young trees at the woods' edges (light/woodEdge.ts) keep off the same, and stand by a wood
+            for (const [x, z] of unpackEdge(e.edge ?? [], t.bounds)) {
+                young++;
+                const what = site.onRoad(x, z, 0.6) ? 'road' : site.inHouse(x, z) ? 'house' : site.onTrack(x, z, 5) ? 'track' : openShare(x, z, t.homes!) < 0.95 ? 'lawn' : t.areas.some((a) => (a.mown || a.kind === 'water' || a.kind === 'parking' || a.kind === 'pitch') && inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z))) ? 'area' : '';
+                if (what) bad.push(`${id} a young tree: ${what} at ${x.toFixed(0)},${z.toFixed(0)}`);
+            }
+        }
+        // the birds and the animals live as they did without them, and no song comes from one
+        for (const id of Object.keys(ways).filter((k) => (ways[k]!.edge?.length ?? 0) > 120)) {
+            const t = loadedTile(ROOT, id)!.t, grown = withEdge(t, ways[id]!.edge);
+            expect(grown.trees.length).toBeGreaterThan(t.trees.length + 120);
+            expect(makeFlocks(grown)).toEqual(makeFlocks(t)); expect(makeHerds(grown)).toEqual(makeHerds(t)); expect(sounding(grown).nTrees).toBe(t.trees.length);
         }
         expect(bad).toEqual([]);
         expect(metres).toBeGreaterThan(1500);
+        expect(young).toBeGreaterThan(5000);
     }, 120_000);
     it('stand on no road, rail, bank, lake or mown ground between the towns, nor by a house', async () => {
         const tiles = new Set(readdirSync(resolve(ROOT, 'town/tiles'))), line = read('line.gen.json'), bad: string[] = [];
