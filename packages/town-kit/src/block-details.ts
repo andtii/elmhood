@@ -106,9 +106,9 @@ const HIGHEST = 3;
 /** A gate has a ramp up to so high over the ground (m), steps over that. */
 const RAMP = 1.5;
 
-/** A concrete ramp from the ground (`g` under the floor) up to a gate at `a`, 1 in 6. */
-function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder) {
-  const out = 0.4 - 6 * g, foot = g - 0.4, lo = g + 0.02, side = (s: number) => w.f.N(s * w.tu, s * w.tv, 0);
+/** A concrete ramp from the ground (`g` under the floor) up to a gate at `a`, `out` long: 1 in 6 if nobody says. */
+export function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder, out = 0.4 - 6 * g) {
+  const foot = g - 0.4, lo = g + 0.02, side = (s: number) => w.f.N(s * w.tu, s * w.tv, 0);
   for (const m of new Set([w.m, solid])) {
     const p = (s: number, y: number, o: number) => w.at(a + s * hw, y, o);
     m.quad(p(-1, 0.02, 0), p(1, 0.02, 0), p(1, lo, out), p(-1, lo, out), CONCRETE, [0, 1, 0]);
