@@ -57,6 +57,13 @@ function inTheWay(t: GenTile, looks: HouseLooks): string[] {
 }
 
 describe('a house as it was seen', () => {
+    it('a further door at the ground has a step before it, one up at a balcony none under it', () => {
+        const back = (y?: number) => draw(seen({ openings: { front: [{ at: 0.8, w: 0.9, h: 2, kind: 'door', main: true }], back: [{ at: 5, w: 0.9, h: 2, kind: 'door', ...(y && { y }) }] } }, house({ height: 6 })));
+        // (the back wall is z = 0; what stands half a metre out from it)
+        const out = (y?: number) => back(y).filter((v) => Math.abs(v.z + 0.5) < 0.02 && Math.abs(v.x - 11) < 1).length;
+        expect([out() > 0, out(3.8)]).toEqual([true, 0]);
+    });
+
     it('a door seen in the short side of a veranda is its front door, garden and all; a made-up one never goes there', () => {
         const narrow = { footprint: [[0, 0], [16, 0], [16, 11.7], [6, 11.7], [6, 10], [0, 10]] as XZ[] };
         const door = { at: 0.85, w: 0.95, h: 2.05, kind: 'door', main: true } as const;
