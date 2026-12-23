@@ -11,7 +11,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, Texture, Vector3, LinearFilter, SRGBColorSpace, type Material } from 'three';
 import { useTimedFrame } from '../../meter/timing.ts';
-import { farLight } from '../../sky/materials.ts';
+import { farLight, seasonLook } from '../../sky/materials.ts';
 import { me } from '../../state.ts';
 import { heightAt } from '../terrain.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
@@ -20,7 +20,7 @@ import { inSlots } from '../slots.ts';
 import { letGo } from '../letGo.ts';
 import { drawInView } from '../inView.ts';
 import { onRedraw } from '../redraw.ts';
-import type { MidMesh, MidOptions } from './mesh.ts';
+import { LEAF_ROOM, type MidMesh, type MidOptions } from './mesh.ts';
 import { makeMid } from './midWorker.ts';
 
 export type BlockLayerSpec = {
@@ -59,11 +59,27 @@ export function parseBlockId(id: string) {
     return { bx: Number(m[1]), by: Number(m[2]) };
 }
 
-/** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex), and lights what is left by the sky too. */
-function hiding(mat: Material, hide: { value: Int32Array }) {
+/** A wood's colour through the year: uSeason is how many trees have their leaves, how far they have turned, how fresh they are. */
+const WOODS = `#include <color_vertex>
+    {
+        float leafy = fract(cell) * ${(1 / LEAF_ROOM).toFixed(2)};
+        float l = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
+        vec3 c = mix(vColor.rgb, l * vec3(4.0, 2.5, 0.45), uSeason.y * 0.9);
+        c *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * (1.0 - uSeason.y));
+        c = mix(l * vec3(0.85, 0.7, 0.62), c, uSeason.x);
+        vColor.rgb = mix(vColor.rgb, c, leafy);
+    }`;
+
+/** Leaves out the vertices of the sub-cells in `uHide` (a bit per sub-cell, `cell` per vertex), and lights what is left by the sky too.
+ *  Solids: what of a wood sheds its leaves (mesh.ts `leafyCell`) turns yellow and stands bare as the trees near by do (nature/materials.ts), worked out per vertex. */
+function hiding(mat: Material, hide: { value: Int32Array }, woods: boolean) {
     mat.onBeforeCompile = (s) => {
         s.uniforms.uHide = hide;
         s.uniforms.uFarLight = farLight;
+        if (woods) {
+            s.uniforms.uSeason = seasonLook;
+            s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSeason;').replace('#include <color_vertex>', WOODS);
+        }
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\nattribute float cell;\nuniform int uHide[${HIDE_WORDS}];`)
             .replace('#include <project_vertex>', '#include <project_vertex>\n{ int c = int(cell + 0.5); if (((uHide[c >> 5] >> (c & 31)) & 1) == 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } }');
@@ -71,7 +87,7 @@ function hiding(mat: Material, hide: { value: Int32Array }) {
             .replace('#include <common>', '#include <common>\nuniform vec3 uFarLight;')
             .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uFarLight;');
     };
-    mat.customProgramCacheKey = () => 'block-hide-2';
+    mat.customProgramCacheKey = () => `block-hide-3${woods}`;
 }
 
 function geometryOf(m: MidMesh): BufferGeometry {
@@ -122,7 +138,7 @@ export function blockLayer(spec: BlockLayerSpec) {
                     if (tex) { tex.flipY = false; tex.colorSpace = SRGBColorSpace; tex.minFilter = LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; }
                     const gm = new MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x7f9355 });
                     const sm = new MeshLambertMaterial({ vertexColors: true });
-                    hiding(gm, hide); hiding(sm, hide);
+                    hiding(gm, hide, false); hiding(sm, hide, true);
                     const gg = geometryOf(w.ground), sg = geometryOf(w.solids);
                     const group = new Group();
                     group.name = `${spec.name} ${id}`;

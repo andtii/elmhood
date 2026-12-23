@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MID, MID_N, decodeMid, encodeMid, midOf, parseMidId, midId, subOf, type MidBlock, type MidBuilding } from './format.ts';
-import { midGround, midSolids, SINK, WALL, WALL_DOWN, type MidMesh } from './mesh.ts';
+import { LEAF_ROOM, midGround, midSolids, SINK, WALL, WALL_DOWN, type MidMesh } from './mesh.ts';
 
 const n = MID_N;
 function block(over: Partial<MidBlock> = {}): MidBlock {
@@ -75,6 +75,21 @@ describe('mid blocks', () => {
         const g = midGround(block({ cells: 0b11 }), { stride: 2 });
         expect(new Set(g.cell)).toEqual(new Set([0, 1]));
         expect(tris(g).filter((t) => Math.abs(t.n[1]!) > 1e-4).length).toBe(2 * 50);
+    });
+
+    it('say of a wood how much of it sheds its leaves, and still which sub-tile it is in; of a house nothing', () => {
+        const forest = new Uint8Array((n - 1) * (n - 1)).fill(255), wood = midSolids(block({ forest }), { stride: 1 }), share = (c: number) => (c - Math.floor(c)) / LEAF_ROOM;
+        let wrong = 0, whole = 0, crowns = 0;
+        for (let k = 0; k < wood.cell.length; k++) {
+            const c = wood.cell[k]!, x = Math.floor(wood.pos[k * 3]! / 250), z = Math.floor(wood.pos[k * 3 + 2]! / 250), s = share(c);
+            // (as the shader has it; a crown may reach a few metres over the edge)
+            if (Math.floor(c + 0.5) !== z * 4 + x && Math.min(...[0, 2].map((i) => { const v = wood.pos[k * 3 + i]! % 250; return Math.min(v, 250 - v); })) > 8) wrong++;
+            if (s < 0.01 || s > 0.99) { crowns++; if (s > 0.99) whole++; }
+        }
+        expect(wrong).toBe(0);
+        // about as many crowns as there are leafy trees in the forest's mix
+        expect(whole / crowns).toBeGreaterThan(0.22); expect(whole / crowns).toBeLessThan(0.38);
+        expect(midSolids(block({ buildings: [house()] }), { stride: 1 }).cell.every((c) => share(c) === 0)).toBe(true);
     });
 
     it('are read by a page from before too: a further box of a building is half a turn of itself, and a tint nobody knows is none', () => {
