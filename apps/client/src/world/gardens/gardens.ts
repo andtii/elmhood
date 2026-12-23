@@ -12,6 +12,7 @@ import type { Garden } from './plan.ts';
 import { gardenGeo, type Bushes, type GardenGeo } from './gardenGeo.ts';
 import { gardenCars } from '../../parking/parked.ts';
 import { layMats } from '../../trampoline/mats.ts';
+import '../nature/kitBushes.ts';   // (takes the bushes set out by hand, from before the first tile is there)
 import { asSeen, IN_FULL, sortSeen } from '../asSeen.ts';
 import { drawInView } from '../inView.ts';
 import { firstThrowRange, THROWS } from '../nearShadows.ts';

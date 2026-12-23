@@ -94,7 +94,7 @@ export const bushModels = (): BushModels => (models ??= { near: near(), low: low
 /** The colours its flowers have (linear). */
 const BLOOMS = [[0.7, 0.07, 0.24], [0.8, 0.55, 0.05], [0.26, 0.1, 0.48], [0.8, 0.8, 0.86], [0.6, 0.03, 0.08]] as const;
 /** One bush: where, its yaw, how many times its model, and its own number, 0..1. */
-export type BushAt = { x: number; y: number; z: number; yaw: number; s: number; v: number };
+export type BushAt = { x: number; y: number; z: number; yaw: number; s: number; v: number; /** the colour of its flowers (linear), where that was said */ bloom?: readonly [number, number, number] };
 /** Its leaves' colour (sRGB HSL, as a tree's tint), its boughs' and its flowers' if it has any, and its own shape: times the model's width, and its height. */
 export function bushLook(v: number): { hsl: [number, number, number]; wide: number; high: number; /** its boughs' colour (linear): brown, or red as a dogwood's */ bough: readonly [number, number, number]; bloom: readonly [number, number, number] | null } {
     const r = rng(Math.floor(v * 1e6) + 5);
