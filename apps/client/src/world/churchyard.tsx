@@ -26,7 +26,7 @@ export const churchyard = (name: string, p: ChurchyardPlan) => component<TileLay
         for (const g of p.gates ?? []) churchyardGate(b, g.at[0], g.at[1], g.angle, g.w, g);
         for (const h of p.hedges ?? []) hedge(b, h.pts as [number, number][], h.w, h.h);
         for (const [x, z, a] of p.benches ?? []) bench(b, x, z, a);
-        const lights: Lamp[] = (p.lamps ?? []).map(([x, z]) => { const y = pathLamp(b, x, z, p.lamp); return { x, y, z, r: 8, k: 0.6 }; });
+        const lights: Lamp[] = (p.lamps ?? []).map(([x, z]) => { const y = pathLamp(b, x, z, p.lamp); return { x, y, z, r: 8, k: 0.6, small: true }; });
         yield;
         const houses = tile.buildings.map((h) => h.footprint as [number, number][]);
         for (const g of p.graves ?? []) { headstones(b, g.at[0], g.at[1], g.angle, g.l, g.w, { ...g, skip: (x, z) => !mayStand(p, houses, x, z) }); yield; }
