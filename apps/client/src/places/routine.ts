@@ -76,7 +76,9 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gar
     const room = (x: number, z: number, ux: number, uz: number, g: Garden | undefined, fences: boolean) => [-APART, APART].every((s) => {
         const p: XZ = [x + ux * s, z + uz * s];
         return !blocked(...p) && !g?.decks?.some((d) => onDeck(d, p, HALF)) && !strips.some((q) => distToLine(p, [q.a, q.b]) < q.w / 2 + HALF) && !doors.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < q.r + HALF)
-            && !g?.things.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < (q.kind === 'car' ? 2 : 0.4) + HALF) && !(fences && g?.fences.some((f) => distToLine(p, f.pts) < 0.3 + HALF));
+            && !g?.things.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < (q.kind === 'car' ? 2 : 0.4) + HALF
+                // (nor before a mailbox: the post comes there)
+                || q.kind === 'mailbox' && Math.hypot(q.x + Math.sin(q.yaw) * 0.7 - p[0], q.z + Math.cos(q.yaw) * 0.7 - p[1]) < 0.35 + HALF) && !(fences && g?.fences.some((f) => distToLine(p, f.pts) < 0.3 + HALF));
     });
     for (const b of tile.buildings) {
         if (!isHouse(b)) continue;

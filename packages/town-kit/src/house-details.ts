@@ -154,6 +154,18 @@ export function stepsFoot(b: GenBuilding, f: WallFacade, site: HouseSite): { at:
   return { at: w.at(way * far, 0.3), far };
 }
 
+/** Whether (x, z) lies on a home's front steps, their landing or porch, or within `more` m of them; null: it has none. */
+export function onFrontSteps(b: GenBuilding, f: WallFacade, site: HouseSite): ((x: number, z: number, more: number) => boolean) | null {
+  const w = wayUp(b, f, site);
+  if (!w) return null;
+  const [x0, z0] = w.at(0, 0), [ax, az] = w.at(1, 0), [ox, oz] = w.at(0, 1), blocks = w.side?.blocks ?? [];
+  const lo = Math.min(-w.hw, ...blocks.map((k) => k[0])), hi = Math.max(w.hw, ...blocks.map((k) => k[1])), far = blocks.length ? 1.5 : w.deep + Math.max(0, Math.ceil(w.rise / 0.19) - 1) * 0.3;
+  return (x, z, more) => {
+    const a = (x - x0) * (ax - x0) + (z - z0) * (az - z0), o = (x - x0) * (ox - x0) + (z - z0) * (oz - z0);
+    return a > lo - more && a < hi + more && o > -more && o < far + more;
+  };
+}
+
 export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, parts: RoofPart[] | null, f: WallFacade, site: HouseSite = {}) {
   // (under a balcony in the gable there is no other roof, unless one was seen)
   if (b.balconyColour && !b.porch) b = { ...b, porch: 'steps' };
