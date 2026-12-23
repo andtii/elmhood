@@ -68,8 +68,9 @@ export type Deck = {
 };
 
 /** A round post, `tall` m high. `kick`: throws the ball off at so many m/s at least. `id`: a switch too;
- *  with `need` only for a ball that hits it at so many m/s, a softer one is told as `<id>:soft`. */
-export type Post = { at: P2; r: number; tall?: number; deck?: string; kick?: number; id?: string; need?: number; when?: When };
+ *  with `need` only for a ball that hits it at so many m/s, a softer one is told as `<id>:soft`. `through` (with an `id`): hit so, it gives way
+ *  and is gone for that ball, which goes straight on with this share (0..1) of its speed; a softer one bounces. For the next putts too when its id is in `keeps`. */
+export type Post = { at: P2; r: number; tall?: number; deck?: string; kick?: number; id?: string; need?: number; through?: number; when?: When };
 
 /** A place that throws the ball up as it rolls over it, always or while its clock is on. A switch by its id. */
 export type Pad = { id: string; c: Circle; deck?: string; clock?: Clock; throw: Throw; when?: When };

@@ -62,7 +62,7 @@ The rule: a hole says what it is in two files of its own, and draws or computes 
 | Flight | Over an open edge or a crest the ball is in the air until it meets a deck. It flies over what is lower than it, bounces, and is lost if there is nothing under it |
 | Ride | A way in three dimensions the ball follows: a loop, a pipe, a slide (its own speed and weight carry it, too slow and it comes back), or carried (a lift, a wagon, a crane). It may be open only part of the time and end in different places by the clock |
 | Floor | Felt, sand, snow, ice, water, a conveyor, wind that also lifts, a disc that turns, a floor afloat that rocks |
-| Post and pad | A post that kicks; a pad that throws the ball up, always or by the clock |
+| Post and pad | A post that kicks, or gives way when it is hit hard; a pad that throws the ball up, always or by the clock |
 | Switch | Set off by a post, a plate or a ride. Opens a gate, lowers a bridge, starts a chain; may stay that way for the player's next strokes |
 | Effects | Sparks, puffs, drops, splinters, a flash of light, rings, the running lights; slow motion and the camera's place for the big moment. A hole says which, when |
 

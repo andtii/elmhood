@@ -139,6 +139,16 @@ describe('what happens', () => {
         expect(ids(1.6)[0]).toBe('box:soft'); expect(ids(1.6)).not.toContain('box');
         expect(ids(4)[0]).toBe('box');
     });
+    it('a post that gives way: a hard ball goes on through it, slower, a soft one bounces', () => {
+        const h = hole({ posts: [{ at: [0.05, 2], r: 0.1, id: 'tins', need: 2, through: 0.3 }], keeps: ['tins'] }, [beyond(3, 7.5)]);
+        const hard = shoot(h, 0, 0.5, 0, 5, 0), soft = shoot(h, 0, 0.5, 0, 1.6, 0), hits = hard.events.filter((e) => e.k === 'post');
+        expect(hits.map((e) => e.id)).toEqual(['tins']); expect(kinds(hard)).toContain('on tins');
+        // straight on, though it wasn't hit in the middle, as far as 0.3 of its speed takes it
+        expect(hard.x).toBeCloseTo(0, 6); expect(hard.y).toBeCloseTo(hits[0]!.y + (0.3 * hits[0]!.v) ** 2, 0);
+        expect(soft.y).toBeLessThan(2); expect(soft.events.some((e) => e.id === 'tins:soft')).toBe(true);
+        // it is gone for the next putt too, and there again for one that hasn't felled it
+        expect(shoot(h, 0, 0.5, 0, 2.2, 0, 64).events.some((e) => e.k === 'post')).toBe(false); expect(shoot(h, 0, 0.5, 0, 1.6, 0, 0).events.some((e) => e.k === 'post')).toBe(true);
+    });
     it('goes round a loop by its speed, or rolls back out of it', () => {
         const loop = hole({ rides: [{ id: 'loop', mouth: [0, 2.8, 0.2], ways: [[[0, 2.8, 0], [0, 3.1, 0], [0.02, 3.4, 0.25], [0.04, 3.1, 0.5], [0.06, 2.8, 0.25], [0.08, 3.1, 0], [0.08, 3.6, 0]]] }] }, [beyond(3.5, 7.5)]);
         const fast = shoot(loop, 0, 0.5, 0, 4.6, 0), slow = shoot(loop, 0, 0.5, 0, 2.2, 0);
