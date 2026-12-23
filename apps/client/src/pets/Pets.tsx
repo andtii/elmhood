@@ -6,7 +6,7 @@ import { useThree } from '@sigx/three';
 import { Color, Frustum, Group, Matrix4, Quaternion, Sphere, Vector3, Euler, type Camera } from 'three';
 import { encodeLook } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { me } from '../state.ts';
 import { savedLook } from '../kuller/look.ts';
 import { creator } from '../kuller/creatorState.ts';
@@ -28,7 +28,7 @@ import { emoteOf, petOf, playersIn, waits } from './owners.ts';
 import { pets } from './state.ts';
 
 /** At most so many are drawn, the nearest ones, and none farther off than this (m). */
-const MOST = TOUCH ? 8 : 12, VIEW = 45;
+const MOST = LITE ? 8 : 12, VIEW = 45;
 /** Within this one throws a shadow (m). */
 const SHADOW = 20;
 

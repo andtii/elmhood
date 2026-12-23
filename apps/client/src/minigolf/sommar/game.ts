@@ -1,7 +1,7 @@
 // The summer course, played: loaded when one goes through the door. The loading, the aim and the stroke, the
 // few words on the screen, and out through the door again. So far all nine holes, alone.
 import { signal } from 'sigx';
-import { TOUCH } from '../../device.ts';
+import { LITE, TOUCH } from '../../device.ts';
 import { gameScreen } from '../../games/gameScreen.ts';
 import { padNav } from '../../games/pad.ts';
 import { typingIn } from '../../hud/typing.ts';
@@ -32,7 +32,7 @@ export type Summer = { close(): void; probe: { view: SummerView | null; to(k: nu
 type Coming = { grade: Grade; got: Promise<[Models, Baked]>; say: (part: number) => void };
 let coming: Coming | null = null;
 export function prepare(): Coming {
-    if (coming) return coming; const grade: Grade = new URLSearchParams(location.search).get('grad') === 'low' || TOUCH ? 'low' : 'high', part = [0, 0], say = (k: number) => (p: number) => { part[k] = p; mine.say((part[0]! + part[1]!) / 2); };
+    if (coming) return coming; const grade: Grade = new URLSearchParams(location.search).get('grad') === 'low' || LITE ? 'low' : 'high', part = [0, 0], say = (k: number) => (p: number) => { part[k] = p; mine.say((part[0]! + part[1]!) / 2); };
     const mine: Coming = { grade, say: () => {}, got: Promise.all([loadModels(say(0)), bakeLand(GRADES[grade], say(1))]) }, drop = () => { if (coming === mine) coming = null; };
     coming = mine; mine.got.then(() => setTimeout(drop, 60_000), drop); return mine;   // who walks on past the door doesn't carry an island
 }

@@ -5,7 +5,7 @@ import { showRoom } from '../games/table/room.ts';
 import { disposeScene } from '../world/disposeScene.ts';
 import { padNav } from '../games/pad.ts';
 import { typingIn } from '../hud/typing.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { strength, setup } from './putting.ts';
 import { bench, bulbs, putter } from './bench.ts';
 import { lane } from './lane.ts';
@@ -42,11 +42,11 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     if (look) {
         // real shadows, so one sees what is over what; on a touch screen drawn once, of what stands still
         sun.castShadow = true;
-        sun.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048);
+        sun.shadow.mapSize.setScalar(LITE ? 1024 : 2048);
         Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 18 });
         sun.shadow.normalBias = 0.012;
         sun.shadow.radius = 2.5;
-        sun.shadow.autoUpdate = !TOUCH;
+        sun.shadow.autoUpdate = !LITE;
         sun.shadow.needsUpdate = true;
         wood.receiveShadow = true;
     }
@@ -97,7 +97,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     if (lights) scene.add(lights);
 
     const ball = new T.Mesh(new T.SphereGeometry(BALL_R, 32, 20), new T.MeshStandardMaterial({ map: stripe(), roughness: 0.16, envMapIntensity: 2 }));
-    ball.castShadow = !TOUCH;
+    ball.castShadow = !LITE;
     const club = putter(),
         stroke = new T.Group();
     stroke.add(club);
@@ -244,7 +244,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             const rolling = !!shot;
             clock = t;
             // (the town turns its own shadows off on a grey day)
-            if (look && (!TOUCH || fresh)) gl.shadowMap.needsUpdate = true;
+            if (look && (!LITE || fresh)) gl.shadowMap.needsUpdate = true;
             // what a putt set off is over once the next can be hit, but for what the lie keeps
             // (one who comes to the table in the midst of a putt sees it as that putt met it)
             if (dressed && (state === -1 || (!rolling && (mini.ready || state < 0))) && state !== s) { state = s; dressed.lie(s); }

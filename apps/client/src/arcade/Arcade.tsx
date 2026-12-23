@@ -13,7 +13,7 @@ import { stepThrough } from '../world/slots.ts';
 import { me } from '../state.ts';
 import { serverNow } from '../net/clock.ts';
 import { environment } from '../sky/environment.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { machineInReach } from './reach.ts';
@@ -138,7 +138,7 @@ export const Arcade = component((ctx) => {
         if (scene && here!.shown && !arcadeUi.open) {
             const near = new Map<string, number>();
             for (const s of scene.shownAt) { const d = Math.hypot(px - s.x, pz - s.z); if (d < (near.get(s.game) ?? Infinity)) near.set(s.game, d); }
-            const slow = TOUCH ? 2 : 1;
+            const slow = LITE ? 2 : 1;
             scene.screens.update(dt, (id) => { const d = near.get(id) ?? 99; return slow * (!inside ? 0.5 : d < 9 ? 1 / 24 : d < 22 ? 1 / 10 : 1 / 4); });
             scene.people.update(Math.min(dt, 0.1), serverNow() / 1000, environment.hour, environment.weekday, three.camera ?? null, px, py, pz);
         }

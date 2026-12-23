@@ -9,11 +9,11 @@
 // it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
 // `defines: { NO_WEATHER: '' }` keeps both off (animals).
 import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { SNOW_FINE, SNOW_PERIOD, SNOW_TILT } from '../world/ground/pixels.ts';
 
 /** How far off the snow's drifts are seen (m): nearer on a small screen. */
-export const DRIFTS_END = TOUCH ? 60 : 112;
+export const DRIFTS_END = LITE ? 60 : 112;
 
 /** The lamp map (lamps.ts): texels on a side, and the metres it covers. */
 export const LAMP_TEXELS = 256, LAMP_SPAN = 320;

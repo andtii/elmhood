@@ -1,8 +1,9 @@
-// On a touch screen only (App.tsx mounts it when TOUCH): a note when the world won't come up or the page started over, with
+// With the light picture only: touch screens, an Xbox (App.tsx mounts it when LITE): a note when the world won't come up or the page started over, with
 // what went wrong (trouble.ts) and buttons to copy it or try again. Says nothing while all is well.
 import { component } from 'sigx';
 import { hud, player, travel } from '../hudState.ts';
 import { listen, loadingWorld, reloaded, report, slowNow, trouble, Waited, worldLoaded, worldUp } from './trouble.ts';
+import { deviceLine } from '../device.ts';
 import { lightAt } from '../world/light/state.ts';
 import './trouble.css';
 
@@ -47,6 +48,7 @@ export const Trouble = component((ctx) => {
                     : trouble.restarted && !s.slow ? `${reloaded() ? 'Laddade du inte om själv, så fick' : 'Kanske fick'} telefonen slut på minne medan världen laddades. Försök igen, eller stäng andra flikar först.`
                     : 'Något stoppar världen på den här telefonen. Kopiera felet och skicka det till oss, så lagar vi det.'}</p>
                 {trouble.errors.length > 0 && <pre>{trouble.errors.slice(0, 4).join('\n')}</pre>}
+                <p class="trouble-who">{deviceLine()}</p>
                 <div class="trouble-btns">
                     <button onClick={copy}>{s.copied ? 'Kopierat!' : 'Kopiera felet'}</button>
                     {/* back in the game already: nothing to try again */}
