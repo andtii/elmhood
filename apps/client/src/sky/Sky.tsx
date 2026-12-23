@@ -21,7 +21,7 @@ import { setBeams } from './headlights.ts';
 import { ground, rainfall, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
-import { doorHalos, updateLamps } from './lamps.ts';
+import { EyesInDark, doorHalos, updateLamps } from './lamps.ts';
 import { farLight, figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
 import { updateMist } from './mist.ts';
@@ -77,7 +77,8 @@ export const Sky = component((ctx) => {
 
     const sunPos: SkyPos = { elevation: 0, azimuth: 0 }, moonPos: MoonPos = { elevation: 0, azimuth: 0, lit: 0 };
     const sunDir = new Vector3(), moonDir = new Vector3(), keyDir = new Vector3(), up = new Vector3(0, 1, 0);
-    const q: LightIn = { sun: 0, moon: 0, moonLit: 0, cloud: 0, fog: 0, rain: 0, snowfall: 0, snowCover: 0 };
+    const q: LightIn = { sun: 0, moon: 0, moonLit: 0, cloud: 0, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0 };
+    const eyes = new EyesInDark();
     const WHITE = new Color(1, 1, 1);
 
     const key = objectRef<DirectionalLight>(), fill = objectRef<HemisphereLight>();
@@ -95,6 +96,7 @@ export const Sky = component((ctx) => {
         direction(sunPos, sunDir); direction(moonPos, moonDir);
         q.sun = sunPos.elevation; q.moon = moonPos.elevation; q.moonLit = moonPos.lit;
         q.cloud = e.cloudCover; q.fog = e.fog; q.rain = e.rain; q.snowfall = e.snowfall; q.snowCover = e.snowCover;
+        q.dark = eyes.step(dt, me.position.x, me.position.z);
         const l = lightAt(q, light);
 
         u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
