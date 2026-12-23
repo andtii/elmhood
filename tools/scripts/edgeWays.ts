@@ -91,7 +91,7 @@ function seenOver(id: string, tiles: ReadonlyMap<string, Loaded>): Garden[] {
         .filter((g) => ![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x): XZ => [x.x, x.z]), ...(g.down ? edgesOf(g.down).flat() : [])].every(inside));
 }
 /** The paths from tile `id`'s doors that come to nothing in it but to a street past its edge, by their house: laid by the same rules on the ground of the tiles round it too. */
-function doorsOver(id: string, tiles: ReadonlyMap<string, Tile>): Map<string, Strip[][]> {
+function doorsOver(id: string, tiles: ReadonlyMap<string, Tile>, edges: Readonly<Record<string, Edges>>): Map<string, Strip[][]> {
     const l = tiles.get(id)!, { minX, maxX, minZ, maxZ } = l.t.bounds, skip = (b: string) => l.hand.has(b), out = new Map<string, Strip[][]>();
     const near = (d: { x: number; z: number }) => Math.min(d.x - minX, maxX - d.x, d.z - minZ, maxZ - d.z) < BEYOND, stops = (g: Garden) => !g.strips.some((s) => s.kind === 'path') || g.strips.some((s) => s.worn || s.open);
     const villas = l.laid.flatMap((g) => { const b = g.id && g.doors?.[0] && near(g.doors[0]) && l.t.buildings.find((o) => o.id === g.id); return b && !b.garden && stops(g) ? [{ b, g }] : []; });
@@ -99,11 +99,16 @@ function doorsOver(id: string, tiles: ReadonlyMap<string, Tile>): Map<string, St
     const blocks = l.t.buildings.some((b) => facadeStyle(b) === FacadeStyle.Apartments && !skip(b.id) && b.footprint.some(([x, z]) => near({ x, z })));
     const flats = blocks ? flatPaths(l.t, skip, l.site, l.laid) : { all: [], lost: [] }, lost = flats.lost.filter(({ d }) => near(d));
     if (!villas.length && !lost.length) return out;
-    const { all, t, site } = roundOf(id, tiles), laid = all.flatMap((o) => o.laid), theirs = flats.all.map(({ g }) => g), leaves = (l: readonly Strip[]) => l.some((s) => !s.worn && !s.open && piecesOf(s.a, s.b).some((p) => p.tile !== id));
+    const { all, t, site } = roundOf(id, tiles), theirs = flats.all.map(({ g }) => g), leaves = (l: readonly Strip[]) => l.some((s) => !s.worn && !s.open && piecesOf(s.a, s.b).some((p) => p.tile !== id));
+    // the gardens round those doors, with the fences and all that stands in them: a path goes along no neighbour's fence
+    const ends = [...villas.map(({ g }) => g.doors![0]!), ...lost.map(({ d }) => d)], laid = all.flatMap((o) => {
+        const { out: gardens, guests } = layOut(o.t, (b) => o.hand.has(b), o.site, goesOn(edges[o.t.id]), ({ obb }) => ends.some((d) => Math.hypot(d.x - obb.cx, d.z - obb.cz) < BEYOND + 25), { full: true, parts: edges[o.t.id]?.seen });
+        return [...gardens, ...guests];
+    });
     const add = (b: string, way: Strip[]) => { if (leaves(way) && !way.some((s) => s.worn || s.open)) out.set(b, [...(out.get(b) ?? []), way]); };
     for (const { b, g } of villas) {
         const own: Garden = { ...g, doors: g.doors!.map((d) => ({ ...d })), strips: g.strips.filter((s) => !s.worn) };
-        doorPath(b, own, t, site, [...laid.filter((o) => o !== g), own]);
+        doorPath(b, own, t, site, [...laid.filter((o) => o.id !== b.id), own]);
         add(b.id, own.strips.filter((s) => s.kind === 'path'));
     }
     for (const { b, d } of lost) if (!site.near(d.x, d.z, 4).onPaving(d.x + d.nx, d.z + d.nz)) add(b.id, stairPath(b, { ...d }, t, site, laid, theirs));
@@ -186,7 +191,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         }
     }
     // the doors whose path comes to nothing in their own tile: to a street past its edge
-    const doors = [...tiles.keys()].map((id) => [id, doorsOver(id, tiles)] as const);
+    const doors = [...tiles.keys()].map((id) => [id, doorsOver(id, tiles, out)] as const);
     for (const [id, houses] of doors) for (const [b, paths] of houses) for (const path of paths) {
         const parts = path.flatMap((s) => piecesOf(s.a, s.b).map((p, i, l) => ({ tile: p.tile, s: { ...s, a: r2(p.a), b: r2(p.b), v: coarse(s.v), ...(i ? { over: 'a' as const } : l.length > 1 ? { over: 'b' as const, on: true } : {}) } })));
         const own = parts.filter((p) => p.tile === id).map((p) => p.s), last = parts[parts.length - 1]!;

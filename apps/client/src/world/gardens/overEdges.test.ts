@@ -138,6 +138,7 @@ describe('ways over the tiles\' edges', () => {
             const gone = new Set([s]), on = (): Strip | undefined => { const { b, kind } = [...gone].at(-1)!; return strips.find((q) => !gone.has(q) && q.kind === kind && Math.hypot(q.a[0] - b[0], q.a[1] - b[1]) < 0.02); };
             for (let q = on(); q; q = on()) gone.add(q);
             const end = [...gone].at(-1)!;
+            if (end.over === 'b') continue;   // (on over the next edge: that part is looked at by itself)
             // (it runs on 0.4 m under the street's edge, or past a corner of it)
             const L = Math.hypot(end.b[0] - end.a[0], end.b[1] - end.a[1]) || 1, ux = (end.b[0] - end.a[0]) / L, uz = (end.b[1] - end.a[1]) / L;
             if (![0, 0.2, 0.4].some((k) => [0, -0.5, 0.5].some((o) => site.onPaving(end.b[0] - ux * k - uz * o * end.w, end.b[1] - uz * k + ux * o * end.w)))) bad.push(`${at}: ends at ${end.b} in the grass`);

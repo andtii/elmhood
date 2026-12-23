@@ -61,7 +61,7 @@ export function flatPaths(t: GenTile, skipped: (id: string) => boolean, site: Si
         return [{ b, doors, low: patios(b, f, how), g: { id: b.id, plot: [...b.footprint], fences: [], strips: [...(known[b.id] ?? [])], things: [], doors: [] } }];
     }), theirs = all.map(({ g }) => g);
     // (one that opens on paving needs no path; before one past the tile's edge the ground is the next tile's, which isn't known here)
-    const open = all.map(({ b, g, doors }) => doors.filter((d) => {
+    const open = all.map(({ b, doors }) => doors.filter((d) => {
         if (!(d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ)) { lost.push({ b, d: wide(d) }); return false; }
         return !site.near(d.x, d.z, 4).onPaving(d.x + d.nx, d.z + d.nz);
     }).map(wide));
