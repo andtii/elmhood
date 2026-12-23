@@ -106,10 +106,10 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const top = (x: number, z: number) => KERB_H * (1 - 0.85 * Math.max(dipAt(dips, x, z), lowAt(lows, x, z))) * (1 - trackAt(tracks, x, z));
 
     /** An edge in short pieces where it goes down to a crossing, so it does in a smooth ramp; else whole. */
-    const inPieces = (short: boolean, a: XZ, b: XZ, na: XZ, nb: XZ, piece: (p: XZ, q: XZ, np: XZ, nq: XZ) => void) => {
-        const n = short ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.55)) : 1;
+    const inPieces = (short: boolean, a: XZ, b: XZ, na: XZ, nb: XZ, piece: (p: XZ, q: XZ, np: XZ, nq: XZ, from: number) => void) => {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = short ? Math.max(1, Math.ceil(L / 0.55)) : 1;
         const mix = (p: XZ, q: XZ, u: number): XZ => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
-        for (let k = 0; k < n; k++) piece(mix(a, b, k / n), mix(a, b, (k + 1) / n), mix(na, nb, k / n), mix(na, nb, (k + 1) / n));
+        for (let k = 0; k < n; k++) piece(mix(a, b, k / n), mix(a, b, (k + 1) / n), mix(na, nb, k / n), mix(na, nb, (k + 1) / n), (L * k) / n);
     };
 
     // a yard of gravel, and a turning circle, just end in the grass
@@ -142,7 +142,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, finer, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : finer ? 0 : (drive[0] ?? parking[0])?.cls ?? 0) },
             (a, b, c, cls) => surface.triUp(vert(a[0], a[1], cls), vert(b[0], b[1], cls), vert(c[0], c[1], cls), true));
         const segs = polygonise(fc, MERGE);
-        edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed) => {
+        edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed, along) => {
             const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
             if (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) return;
             if (tunnelMouth(mx, mz)) return;
@@ -150,7 +150,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             if (kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
                 const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
                 const dipped = dips.some((d) => Math.hypot(mx - d.q[0], mz - d.q[1]) < d.w / 2 + 5) || nearLow(lows, mx, mz, L / 2) || nearTrack(tracks, mx, mz, L / 2);
-                inPieces(dipped, a, b, na, nb, (p, q, np, nq) => kerbPiece(surface, g, p, q, np, nq, top(p[0], p[1]), top(q[0], q[1])));
+                inPieces(dipped, a, b, na, nb, (p, q, np, nq, from) => kerbPiece(surface, g, p, q, np, nq, top(p[0], p[1]), top(q[0], q[1]), along + from));
             } else skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
         });
     }
@@ -298,7 +298,7 @@ function underDeckAt(g: Grid, x: number, z: number): boolean {
 }
 
 /** Chains contour segments: per-point outward normals averaged over the two adjacent segments. */
-function edges(segs: Seg[], f: Field, cls: (owner: number) => number, emit: (a: XZ, b: XZ, na: XZ, nb: XZ, cls: number) => void) {
+function edges(segs: Seg[], f: Field, cls: (owner: number) => number, emit: (a: XZ, b: XZ, na: XZ, nb: XZ, cls: number, along: number) => void) {
     // chain the (consistently oriented) marching-squares segments into polylines of one class
     const byStart = new Map<number, number>(), byEnd = new Map<number, number>();
     segs.forEach((s, i) => { byStart.set(s.ka, i); byEnd.set(s.kb, i); });
@@ -343,7 +343,8 @@ function edges(segs: Seg[], f: Field, cls: (owner: number) => number, emit: (a: 
             const m = Math.min(1.6, 2 / L);
             return [(x / L) * m, (z / L) * m] as XZ;
         });
-        for (let k = 0; k + 1 < P.length; k++) emit(P[k], P[k + 1], pn[k], pn[k + 1], sc[i0]);
+        // (`along`: how far along the whole line a piece begins)
+        for (let k = 0, along = 0; k + 1 < P.length; k++) { emit(P[k], P[k + 1], pn[k], pn[k + 1], sc[i0], along); along += Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]); }
     }
 }
 
@@ -378,16 +379,16 @@ export function normal(g: Grid, x: number, z: number): [number, number, number] 
     return [-dx / L, 1 / L, -dz / L];
 }
 
-/** Granite kerb along a carriageway edge: road-side face, top, back face down to the ground. */
-function kerbPiece(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, ta: number, tc: number) {
+/** Granite kerb along a carriageway edge: road-side face, top, back face down to the ground. `ua`: how far along the whole kerb it begins (m), by which its stones are laid. */
+function kerbPiece(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, ta: number, tc: number, ua: number) {
     const ha = sampleGrid(g, a[0], a[1]) + ROAD_LIFT, hc = sampleGrid(g, c[0], c[1]) + ROAD_LIFT;
     // a little over the pavement, and hardly at all where the rails and their slabs lie on it (atTracks.ts)
     const lip = (t: number) => 0.003 + Math.min(0.007, t);
     const ya = ha + ta + lip(ta), yc = hc + tc + lip(tc);
     const ax2 = a[0] + na[0] * KERB_W, az2 = a[1] + na[1] * KERB_W, cx2 = c[0] + nc[0] * KERB_W, cz2 = c[1] + nc[1] * KERB_W;
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    const ua = a[0] + a[1], uc = ua + len;
-    const K = C.kerb, T = SURF.granite;
+    const uc = ua + len;
+    const K = C.kerb, T = SURF.kerb;
     // its back edge as high over its own ground: the pavement goes by the ground there
     const ga = sampleGrid(g, ax2, az2), gc = sampleGrid(g, cx2, cz2), ya2 = ga + ROAD_LIFT + ta + lip(ta), yc2 = gc + ROAD_LIFT + tc + lip(tc);
     // road-side face

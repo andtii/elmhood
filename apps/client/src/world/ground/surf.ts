@@ -1,6 +1,7 @@
 // What the ground's surfaces are made of: the `surf` attribute's first number, which the ground's
 // material (materials.ts) goes by.
-export const SURF = { asphalt: 0, slabs: 1, gravel: 2, plain: 3, paint: 4, granite: 5, grass: 6, setts: 7, sedum: 8, ballast: 9 } as const;
+export const SURF = { asphalt: 0, slabs: 1, gravel: 2, plain: 3, paint: 4, granite: 5, grass: 6, setts: 7, sedum: 8, ballast: 9,
+    /** granite too, in stones a metre long by the first of its `tuv` */ kerb: 5.3 } as const;
 
 /** A corridor (segment and half width) where the terrain isn't drawn (a trench, an underpass). Its ends are round, so
  *  that those which follow each other meet in a bend, but for those that are `square`: where the trench itself ends. */
