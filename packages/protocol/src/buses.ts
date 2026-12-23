@@ -29,13 +29,18 @@ export type BusRoute = {
     id: string;          // GTFS route_id
     short: string;       // line number shown on the bus: "1", "123", ...
     town: boolean;       // stadsbuss (line 1-9): a shorter bus
+    len?: number;        // how long it is (m), where it is no bus (the refuse truck)
 };
 
 /**
  * The way a bus takes through the town, as world points: [x0, z0, x1, z1, ...]. It follows the GTFS
  * shape but runs on the roads, in the lane, bent as a bus turns (tools/scripts/busroads.ts).
  */
-export type BusShape = { pts: number[] };
+export type BusShape = {
+    pts: number[];
+    /** where it is driven tail first (the refuse truck in a blind street): from and to, metres along it, two numbers a stretch. The way folds at both. */
+    back?: number[];
+};
 
 /**
  * One run of a bus, cut to the town. `c` is flat, four numbers per call:

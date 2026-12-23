@@ -1,0 +1,64 @@
+// What stands by the streets, for the refuse truck to keep clear of (docs/design/refuse-truck.md): walls, fences, hedges, parked cars,
+// lamps, signs, trees, mailboxes. As the game has them (loadedTiles.ts); a bay is taken for one with a car in it.
+import { inRing, segsCross, tileId } from '../../packages/protocol/src/index.ts';
+import type { GenProp } from '../../packages/town-kit/src/index.ts';
+import { siteOf } from '../../apps/client/src/world/site.ts';
+import { planGardens } from '../../apps/client/src/world/gardens/plan.ts';
+import { frontsOf } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { placeBus, type Line, type Place } from '../../packages/buses/src/plan.ts';
+import { edgeWays } from './edgeWays.ts';
+import { loadedTile } from './loadedTiles.ts';
+import { TRUCK } from './refuseWay.ts';
+
+type XZ = [number, number];
+type Thing = { a: XZ; b: XZ; what: string };
+/** Half the truck's width, its mirrors folded (m). */
+export const HALF = 1.25;
+/** Painted on the ground, or hung high over it. */
+const FLAT = new Set(['zebra', 'crossing', 'manhole', 'traffic_signals', 'give_way', 'stop']);
+
+export class Room {
+    private tiles = new Map<string, Thing[]>();
+    private over: ReturnType<typeof edgeWays>;
+    private root: string;
+    constructor(root: string) { this.root = root; this.over = edgeWays(root); }
+
+    private of(id: string): Thing[] {
+        const had = this.tiles.get(id);
+        if (had) return had;
+        const l: Thing[] = [], tile = loadedTile(this.root, id, frontsOf(this.over[id]));
+        this.tiles.set(id, l);
+        if (!tile) return l;
+        const line = (p: readonly XZ[], what: string, closed = false) => { for (let i = 0; i + (closed ? 0 : 1) < p.length; i++) l.push({ a: p[i]!, b: p[(i + 1) % p.length]!, what }); };
+        const post = (x: number, z: number, r: number, what: string) => line([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], what, true);
+        const box = (x: number, z: number, yaw: number, w: number, long: number, what: string) => { const s = Math.sin(yaw), c = Math.cos(yaw); line(([[w, long], [-w, long], [-w, -long], [w, -long]] as XZ[]).map(([u, v]): XZ => [x + c * u + s * v, z - s * u + c * v]), what, true); };
+        const { t, streets, hand } = tile;
+        for (const b of t.buildings) line(b.footprint as XZ[], 'wall', true);
+        for (const b of t.barriers ?? []) line(b.pts as XZ[], 'fence');
+        for (const p of t.props as GenProp[]) if (p.p && !FLAT.has(p.kind)) post(p.p[0], p.p[1], 0.1, p.kind);
+        for (const s of (streets as { signs?: { p: XZ }[] } | undefined)?.signs ?? []) post(s.p[0], s.p[1], 0.05, 'sign');
+        for (const r of streets?.bays ?? []) r.at.forEach(([x, z, yaw], i) => { if (!r.no?.includes(i)) box(x!, z!, yaw!, 0.88, 2.2, 'parked car'); });
+        for (const g of planGardens(t, (id) => hand.has(id), siteOf(t, []))) {
+            for (const f of g.fences) line(f.pts as XZ[], f.kind);
+            for (const x of g.things) if (x.kind === 'car') box(x.x, x.z, x.yaw, 0.88, 2.1, 'parked car'); else if (x.kind === 'mailbox') post(x.x, x.z, 0.2, 'mailbox');
+        }
+        return l;
+    }
+
+    /** What the truck touches, its front door at `s` on its way. */
+    touched(l: Line, s: number): string[] {
+        const [c, mx, mz] = cornersAt(l, s), out = new Set<string>();
+        for (const dx of [-12, 12]) for (const dz of [-12, 12]) for (const q of this.of(tileId(Math.floor((mx + dx) / 250), Math.floor(-(mz + dz) / 250)))) {
+            if ((q.a[0] < mx - 8 && q.b[0] < mx - 8) || (q.a[0] > mx + 8 && q.b[0] > mx + 8) || (q.a[1] < mz - 8 && q.b[1] < mz - 8) || (q.a[1] > mz + 8 && q.b[1] > mz + 8)) continue;
+            if (inRing(c, q.a[0], q.a[1]) || c.some((k, i) => segsCross(k, c[(i + 1) % 4]!, q.a, q.b))) out.add(q.what);
+        }
+        return [...out];
+    }
+}
+const at: Place = { ax: 0, az: 0, bx: 0, bz: 0 };
+/** The truck's corners there, and its middle. */
+export function cornersAt(l: Line, s: number): [XZ[], number, number] {
+    placeBus(l, s, TRUCK, 0, at);
+    const L = Math.hypot(at.ax - at.bx, at.az - at.bz) || 1, ux = (at.ax - at.bx) / L, uz = (at.az - at.bz) / L, mx = (at.ax + at.bx) / 2, mz = (at.az + at.bz) / 2, h = TRUCK / 2;
+    return [([[h, HALF], [h, -HALF], [-h, -HALF], [-h, HALF]] as XZ[]).map(([u, v]): XZ => [mx + ux * u - uz * v, mz + uz * u + ux * v]), mx, mz];
+}

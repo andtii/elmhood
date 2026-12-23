@@ -18,7 +18,7 @@ import { fromSwedish } from '../../protocol/src/events.ts';
 import { lonLatToWorld } from '../../protocol/src/sweref.ts';
 import { acos } from '../../protocol/src/trig.ts';
 import { swedishDay } from '../../protocol/src/civil.ts';
-import type { BusLive, BusShape, BusTimetable } from '../../protocol/src/buses.ts';
+import type { BusLive, BusRoute, BusShape, BusTimetable } from '../../protocol/src/buses.ts';
 
 export const MIN_DWELL = 14;        // s at every stop
 export const DWELL_OUT = 9;         // s at a stop between the towns (line.ts `between`): long enough to get on or off
@@ -32,6 +32,8 @@ export const SIDEWAYS = 1.1;        // m/s²: how hard a bus takes a bend
 export const DOOR = 1.1;            // m: the front door is this far behind the bus's nose: that is where it stops
 export const GAP = 2;               // m between buses queueing at one stop
 export const LENGTH = { town: 12, regional: 13 };   // m, as the models (models.ts)
+/** How long what runs on a route is. */
+export function lengthOf(r: BusRoute): number { return r.len ?? (r.town ? LENGTH.town : LENGTH.regional); }
 export const AXLE = 0.245;          // the axles are this share of a bus's length from its middle
 export const DELAY_MIN = -300, DELAY_MAX = 3600;
 /** s a twin runs behind the one it twins (`twins`): at a stop it stands behind it, on the road it follows a bus length and more back */
@@ -43,7 +45,7 @@ export const SAME_MINUTE = 60;
  * A shape as a polyline with cumulative lengths. `slow`: along it every SLOW_STEP metres, how far a
  * bus gets on the straight in the time it takes to here through the bends.
  */
-export type Line = { xs: number[]; zs: number[]; s: number[]; len: number; slow: number[] };
+export type Line = { xs: number[]; zs: number[]; s: number[]; len: number; slow: number[]; /** where it is driven tail first (BusShape.back) */ back: number[] };
 
 /** A trip's calls with the dwell rules applied. */
 export type Sched = { stop: number[]; arr: number[]; dep: number[]; s: number[]; from: number; to: number; line: Line;
@@ -113,7 +115,7 @@ export function lineOf(sh: BusShape): Line {
             xs[i] = sh.pts[2 * i]; zs[i] = sh.pts[2 * i + 1];
             if (i) s[i] = s[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
         }
-        return withBends({ xs, zs, s, len: n > 0 ? s[n - 1] : 0, slow: [] });
+        return withBends({ xs, zs, s, len: n > 0 ? s[n - 1] : 0, slow: [], back: sh.back ?? [] });
 }
 
 /** A timetable made ready; `made`: the lines of its shapes, for one who has them already. */
@@ -331,6 +333,13 @@ export function pointAt(l: Line, s: number, out: Point): Point {
     return out;
 }
 
+/** pointAt, but past `from` and `to` it goes on straight as the line lies just inside them. */
+function onStretch(l: Line, s: number, from: number, to: number, out: Point) {
+    const over = s < from ? s - from : s > to ? s - to : 0, end = s < from ? from + 0.01 : s > to ? to - 0.01 : s;
+    pointAt(l, end, out);
+    out.x += out.dx * over; out.z += out.dz * over;
+}
+
 /** The middle of a bus and the points of the road under its axles. */
 export type Place = { ax: number; az: number; bx: number; bz: number };
 const A: Point = { x: 0, z: 0, dx: 0, dz: 0 }, B: Point = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -341,10 +350,30 @@ const A: Point = { x: 0, z: 0, dx: 0, dz: 0 }, B: Point = { x: 0, z: 0, dx: 0, d
  */
 export function placeBus(l: Line, s: number, len: number, side: number, out: Place): Place {
     const mid = s - (len / 2 - DOOR), half = len * AXLE;
-    pointAt(l, mid + half, A); pointAt(l, mid - half, B);
+    if (l.back.length > 0) {
+        // between two folds it goes one way, nose or tail first; an axle past a fold goes on straight from it
+        let from = 0, to = l.len, tail = false;
+        for (let i = 0; i < l.back.length; i++) {
+            if (mid < l.back[i]) { to = l.back[i]; break; }
+            from = l.back[i]; tail = i % 2 == 0;
+        }
+        const ahead = tail ? -half : half;
+        onStretch(l, mid + ahead, from, to, A); onStretch(l, mid - ahead, from, to, B);
+        if (tail) { A.dx = -A.dx; A.dz = -A.dz; B.dx = -B.dx; B.dz = -B.dz; }
+    } else {
+        pointAt(l, mid + half, A); pointAt(l, mid - half, B);
+    }
     out.ax = A.x + A.dz * side; out.az = A.z - A.dx * side;
     out.bx = B.x + B.dz * side; out.bz = B.z - B.dx * side;
     return out;
+}
+
+/** Whether what is `len` long, its front door at `s`, is driven tail first there. */
+export function tailFirst(l: Line, s: number, len: number): boolean {
+    const mid = s - (len / 2 - DOOR);
+    let n = 0;
+    while (n < l.back.length && l.back[n] <= mid) n++;
+    return n % 2 == 1;
 }
 
 /** A place on a line (m along it), and how far off it something is (m). */
@@ -607,7 +636,8 @@ export function seenAt(p: Prepared, t: number, live: Live): Seen[] {
         pose.v *= run.rate;
         const me: Seen = { run, pose, s: pose.s, side: 0, hidden: false };
         seen.push(me);
-        const len = p.tt.routes[p.tt.trips[run.trip].r].town ? LENGTH.town : LENGTH.regional, n = sc.stop.length;
+        const len = lengthOf(p.tt.routes[p.tt.trips[run.trip].r]), n = sc.stop.length;
+        if (sc.line.back.length > 0) continue;       // (it comes to the same place again and again, and never queues with itself)
         // the calls that matter now (in seconds from now)
         for (let k = 0; k < n; k++) {
             if (sc.stop[k] < 0 || Math.abs(sc.s[k] - pose.s) > 250) continue;

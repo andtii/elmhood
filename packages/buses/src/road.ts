@@ -3,7 +3,7 @@
 // pages draw the bus by. Pure; Velt compiles it.
 import type { Spot } from '../../traffic/src/people.ts';
 import { DRIVE_HALF_LEN } from '../../protocol/src/drive.ts';
-import { LENGTH, placeBus, seenAt, type Live, type Place, type Prepared } from './plan.ts';
+import { lengthOf, placeBus, seenAt, tailFirst, type Live, type Place, type Prepared } from './plan.ts';
 
 /** Places on a bus: one a car's length at its front and one at its back (between them there is no room for a car). */
 const EACH = 2;
@@ -15,13 +15,14 @@ const at: Place = { ax: 0, az: 0, bx: 0, bz: 0 };
 export function busSpots(p: Prepared, t: number, live: Live): Spot[] {
     const out: Spot[] = [];
     for (const b of seenAt(p, t, live)) {
-        const trip = p.tt.trips[b.run.trip], len = p.tt.routes[trip.r].town ? LENGTH.town : LENGTH.regional;
-        placeBus(p.lines[trip.sh], b.s, len, b.side, at);
+        const trip = p.tt.trips[b.run.trip], len = lengthOf(p.tt.routes[trip.r]), line = p.lines[trip.sh];
+        placeBus(line, b.s, len, b.side, at);
         const dx = at.ax - at.bx, dz = at.az - at.bz, l = Math.sqrt(dx * dx + dz * dz);
+        const v = tailFirst(line, b.s, len) ? -b.pose.v : b.pose.v;
         const ux = l > 0 ? dx / l : 0, uz = l > 0 ? dz / l : 0;
         for (let k = 0; k < EACH; k++) {
             const off = (k === 0 ? 1 : -1) * (len / 2 - DRIVE_HALF_LEN);
-            out.push({ id: idOf(b.run.trip, k), x: (at.ax + at.bx) / 2 + ux * off, z: (at.az + at.bz) / 2 + uz * off, vx: ux * b.pose.v, vz: uz * b.pose.v, rides: false, drives: true });
+            out.push({ id: idOf(b.run.trip, k), x: (at.ax + at.bx) / 2 + ux * off, z: (at.az + at.bz) / 2 + uz * off, vx: ux * v, vz: uz * v, rides: false, drives: true });
         }
     }
     return out;
