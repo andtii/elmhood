@@ -10,6 +10,7 @@ import { applyLooks, floorsUp, gardenBuildings, isBeside, largeBuildings, isVill
 import { outsideDist } from '../../../../packages/protocol/src/segment.ts';
 import type { fromMiddle } from './stream/towns.ts';
 import { lotWays, type LotStreets } from './lotWays.ts';
+import { withLand, type Land } from './worksLand.ts';
 import { DRIVE } from './ground/carriageway.ts';
 
 /** By street: is it on built-up land (frontage.ts), and its whole line (pavements.ts); of a tile, where its own piece of the street says other. */
@@ -30,6 +31,8 @@ export type Known = {
     streets?: LotStreets;
     /** its homes that would look the same as one over its edge, and which look each takes instead (gardens/overEdges.ts `Edges`) */
     again?: Again;
+    /** what lies in it of the yards round the works nobody has made by hand (worksLand.ts) */
+    land?: Land;
     /** what its own pieces of its streets would get wrong of their pavements (gardens/overEdges.ts `Edges`) */
     whole?: WholeStreets;
     /** what a paving strip has before it where its house stands over the tile's edge (gardens/overEdges.ts `frontsOf`) */
@@ -59,6 +62,7 @@ export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
     const done: GenTile = { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: roomsFit(openingsFit(refined(tile.buildings, tile, k), t.terrain[0]), t.terrain[0], tile.roads) };
     // (no tree stands in a garage the map lacks)
     const more = done.buildings.filter((b) => isBeside(b.id)), trees = more.length ? done.trees.filter(([x, z]) => !more.some((b) => Math.abs(b.obb.cx - x) < 20 && Math.abs(b.obb.cz - z) < 20 && outsideDist(b.footprint, x, z) < TRUNK)) : done.trees;
-    const all = lotWays({ ...done, trees }, DRIVE, k.streets);
+    // the works' yards on what is left (worksLand.ts)
+    const all = withLand(lotWays({ ...done, trees }, DRIVE, k.streets), k.land);
     return { ...all, areas: all.areas.map((a) => (a.kind === 'grass' && isMown(a.id) ? { ...a, mown: true as const } : a)) };
 }

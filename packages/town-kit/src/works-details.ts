@@ -52,6 +52,17 @@ export function worksGates(b: GenBuilding, walls: readonly WorksWall[], door: Wo
   return out.filter((g) => g.h > 2);
 }
 
+/** Its steel doors: one in a short wall, one about every 40 m in a long one, clear of the gates and the offices. */
+export function worksDoors(b: GenBuilding, walls: readonly WorksWall[], door: WorksWall | undefined, mid: number, around: Around): { e: WorksWall; a: number }[] {
+  if (b.area < 120 || b.height < 3) return [];
+  const { free, rise } = around, gates = worksGates(b, walls, door, around), offices = door ? officesOf(b, door, mid) : null, r = DOOR + 0.4;
+  return walls.flatMap((e) => (e.L < 8 ? [] : Array.from({ length: Math.max(1, Math.round(e.L / 40)) }, (_, i, n = Math.max(1, Math.round(e.L / 40))) => {
+    const met = (a: number) => gates.some((g) => g.e === e && Math.abs(g.a - a) < g.hw + r) || e === door && (Math.abs(mid - a) < 2 + r || offices !== null && a > offices[0] - r && a < offices[1] + r);
+    const a = [0.12, 0.5, 0.86, 0.3, 0.7].map((k) => (e.L * (i + k)) / n).find((q) => q > 1 && q < e.L - 1 && !met(q) && free(e, q, 1.6)), g = a === undefined ? 0 : rise(e, a);
+    return a === undefined || g < -1.4 || g > 0.25 ? [] : [{ e, a }];
+  }).flat()));
+}
+
 /** Draws them all. `mid`: where along `door` the shader's own gate stands; `up`: steps up to a door. */
 export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly WorksWall[], door: WorksWall | undefined, mid: number, around: Around, up: (e: WorksWall, a: number, hw: number) => void) {
   const id = b.id, top = b.height, { free, rise } = around, gates = worksGates(b, walls, door, around), col = chance(id, 'dockc') < 0.5 ? LIGHT : new Color('#56789a');
@@ -63,20 +74,13 @@ export function worksDetails(m: MeshBuilder, b: GenBuilding, walls: readonly Wor
   // a stripe under the roof's edge, in the firm's colour or a plain one
   const stripe = chance(id, 'stripe') < 0.6 && top > 4 ? firmColour(id) : null;
   if (stripe) for (const { w, L } of walls) if (L > 0.5) w.rect(-0.03, L + 0.03, top - 0.75, top - 0.2, 0.03, stripe);
-  const offices = door ? officesOf(b, door, mid) : null, doors: { e: WorksWall; a: number }[] = [];
+  const offices = door ? officesOf(b, door, mid) : null, doors = worksDoors(b, walls, door, mid, around);
   for (const e of walls) {
     const { w, L } = e;
     if (L < 8) continue;
     /** Something of ours, or the shader's gate, stands within `r` m of `a`. */
     const met = (a: number, r: number) => gates.some((g) => g.e === e && Math.abs(g.a - a) < g.hw + r) || (e === door && Math.abs(mid - a) < 2 + r) || (e === door && offices !== null && a > offices[0] - r && a < offices[1] + r);
-    // steel doors: one in a short wall, one about every 40 m in a long one
-    for (let i = 0, n = Math.max(1, Math.round(L / 40)); i < n; i++) {
-      const a = [0.12, 0.5, 0.86, 0.3, 0.7].map((k) => (L * (i + k)) / n).find((q) => q > 1 && q < L - 1 && !met(q, DOOR + 0.4) && free(e, q, 1.6)), g = a === undefined ? 0 : rise(e, a);
-      if (a === undefined || g < -1.4 || g > 0.25) continue;
-      steelDoor(w, a, col);
-      if (g < -0.15) up(e, a, 0.7);
-      doors.push({ e, a });
-    }
+    for (const d of doors) if (d.e === e) { steelDoor(w, d.a, col); if (rise(e, d.a) < -0.15) up(e, d.a, 0.7); }
     // downpipes, from the edge of the roof to the ground, between the shader's windows
     const bays = Math.max(1, Math.floor(L / bayWidth(FacadeStyle.Industrial) + 0.5));
     for (let i = 3; i < bays && i < 24; i += 3) {
