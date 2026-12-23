@@ -3,7 +3,7 @@
 // data (props, and what their streets have standing in them), worked out as the client is built (tools/scripts/platformLands.ts), since a platform lies over
 // several tiles. The safety line and the ribbed strip along the edge are painted by ground/platforms.ts. Pure, tested on both stations.
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { inRing } from '@elmhood/protocol';
+import { inRing, r2 } from '@elmhood/protocol';
 import type { Sign } from './props/signs.ts';
 import type { Thing } from './props/streetThings.ts';
 import { freeRuns, NET, type Land } from './worksLand.ts';
@@ -66,7 +66,7 @@ export function platformThings(p: Platform): PlatformThings {
         return { x, z, y: m.y + ((m.yHi - m.y) * (v - m.lo)) / (m.hi - m.lo), r, a: Math.atan2(-uz * to, ux * to), n: [left?.n, right?.n].flatMap((k) => k ?? []) };
     };
     const near = (s: number, size: readonly [number, number], turn: number) => { for (let k = 0; k <= MOVE; k++) for (const d of k ? [k, -k] : [0]) { const q = place(s + d, size, turn); if (q) return q; } return null; };
-    const mid = L / 2, two = (v: number) => Math.round(v * 100) / 100, id = (n: number) => `platform:${p.id}:${n}`;
+    const mid = L / 2, id = (n: number) => `platform:${p.id}:${n}`;
     let n = 0;
     for (const [i, [kind, d]] of LAID.entries()) for (const side of d ? [-1, 1] : [1]) {
         if (d > mid - 6) continue;
@@ -74,18 +74,18 @@ export function platformThings(p: Platform): PlatformThings {
         if (!q) continue;
         // (no post right beside the clock's)
         taken.push(kind === 'clock' ? { ...q, r: 3 } : q);
-        const pt: XZ = [two(q.x), two(q.z)], y = two(q.y), a = two(q.a);
+        const pt: XZ = [r2(q.x), r2(q.z)], y = r2(q.y), a = r2(q.a);
         if (kind === 'shelter') out.things.push({ k: 'shelter', p: pt, a, y });
-        else if (kind === 'sign') out.signs.push({ p: pt, y, names: [{ n: p.station, a, h: NAME }, ...(q.n.length ? [{ n: `Spår ${[...new Set(q.n)].sort((x, y) => +x - +y).join(' · ')}`, a: two(a + Math.PI / 2), h: NUMBER }] : [])] });
+        else if (kind === 'sign') out.signs.push({ p: pt, y, names: [{ n: p.station, a, h: NAME }, ...(q.n.length ? [{ n: `Spår ${[...new Set(q.n)].sort((x, y) => +x - +y).join(' · ')}`, a: r2(a + Math.PI / 2), h: NUMBER }] : [])] });
         // (its two faces look along the platform)
-        else if (kind === 'clock') out.props.push({ id: id(n++), kind, p: pt, a: two(a + Math.PI / 2), y });
+        else if (kind === 'clock') out.props.push({ id: id(n++), kind, p: pt, a: r2(a + Math.PI / 2), y });
         else {
-            out.props.push({ id: id(n++), kind: 'bench', p: [two(q.x - ux * 0.6), two(q.z - uz * 0.6)], a, y }, { id: id(n++), kind: 'waste_basket', p: [two(q.x + ux * 1.1), two(q.z + uz * 1.1)], a, y });
+            out.props.push({ id: id(n++), kind: 'bench', p: [r2(q.x - ux * 0.6), r2(q.z - uz * 0.6)], a, y }, { id: id(n++), kind: 'waste_basket', p: [r2(q.x + ux * 1.1), r2(q.z + uz * 1.1)], a, y });
         }
     }
     for (let k = 0, s = (L % LAMPS) / 2; s < L; s += LAMPS, k++) {
         const q = near(s, SIZE.lamp, k % 2 ? 1 : -1);
-        if (q) { taken.push({ ...q, r: 0.3 }); out.props.push({ id: id(n++), kind: 'lamp', p: [two(q.x), two(q.z)], a: two(q.a), h: LAMP, y: two(q.y) }); }
+        if (q) { taken.push({ ...q, r: 0.3 }); out.props.push({ id: id(n++), kind: 'lamp', p: [r2(q.x), r2(q.z)], a: r2(q.a), h: LAMP, y: r2(q.y) }); }
     }
     return out;
 }
@@ -100,7 +100,7 @@ export function platformFences({ id, ring, land = [] }: { id: string; ring: read
         const q = ring[(i + 1) % ring.length]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L;
         if (!land[i] || L < 6) return [];
         const out = inRing(ring, (p[0] + q[0]) / 2 - uz * 0.5, (p[1] + q[1]) / 2 + ux * 0.5) ? -1 : 1, spot = (a: number, o: number): XZ => [p[0] + ux * a - uz * out * o, p[1] + uz * a + ux * out * o];
-        return freeRuns(0, L, (a) => wood(...spot(a, WOOD)) && !onWay(...spot(a, BACK))).map(([from, to, j]) => ({ id: `platform:${id}:fence:${i}:${j}`, pts: [spot(from, BACK), spot(to, BACK)].map(([x, z]): XZ => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]), ...NET, h: FENCE }));
+        return freeRuns(0, L, (a) => wood(...spot(a, WOOD)) && !onWay(...spot(a, BACK))).map(([from, to, j]) => ({ id: `platform:${id}:fence:${i}:${j}`, pts: [spot(from, BACK), spot(to, BACK)].map(([x, z]): XZ => [r2(x), r2(z)]), ...NET, h: FENCE }));
     });
 }
 
