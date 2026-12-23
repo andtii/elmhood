@@ -119,35 +119,59 @@ export const hedgeTexture = (() => {
     return t;
 })();
 
+/** How much of a trunk the bark's picture covers, up along it (m); it goes on again above that. */
+export const BARK_M = 2;
 /**
- * Bark atlas: u 0..0.5 = grey-brown furrowed bark, u 0.5..1 = birch (white with black
- * lenticels, dark and rough near the ground). v runs up the trunk.
+ * Bark: u 0..0.5 furrowed (long plates parted by dark jagged cracks), u 0.5..1 birch (white, thin dark
+ * lines across, a few black scars). v runs up the trunk and repeats; a birch's dark foot is in its corners' colours (species.ts).
  */
 export const barkTexture = (() => {
-    const W = 128, H = 256;
+    const W = 512, H = 512, half = W / 2;
     const [c, g] = canvas(W, H);
     const r = rng(11);
-    // generic bark
-    g.fillStyle = '#6b5d50'; g.fillRect(0, 0, W / 2, H);
-    for (let i = 0; i < 90; i++) {
-        const x = r() * W / 2, w = 1 + r() * 2.5;
-        g.fillStyle = r() < 0.5 ? 'rgba(40,32,26,0.55)' : 'rgba(150,140,125,0.35)';
-        g.fillRect(x, r() * H, w, 20 + r() * 80);
+    /** Draws it again a whole turn away, so what crosses an edge of a cell goes on at the other one. */
+    const round = (x0: number, draw: () => void) => {
+        g.save(); g.beginPath(); g.rect(x0, 0, half, H); g.clip();
+        for (const dx of [-half, 0, half]) for (const dy of [-H, 0, H]) { g.save(); g.translate(x0 + dx, dy); draw(); g.restore(); }
+        g.restore();
+    };
+    // furrowed: long plates, some lighter than others, parted by jagged cracks that run up it and by short slanting ones between those
+    g.fillStyle = 'hsl(27, 15%, 43%)'; g.fillRect(0, 0, half, H);
+    const COLS = 13, STEPS = 18, wide = half / COLS;
+    // where crack k is at step s; its first step is its last, so the picture meets itself
+    const xs = Array.from({ length: COLS }, (_, k) => Array.from({ length: STEPS }, () => (k + 0.5) * wide + (r() - 0.5) * wide * 0.7)), crack = (k: number, s: number) => xs[(k + COLS) % COLS]![s % STEPS]! + Math.floor(k / COLS) * half;
+    for (let k = 0; k < COLS; k++) for (let s = Math.floor(r() * 3); s < STEPS;) {
+        const n = 2 + Math.floor(r() * 4), l = 36 + r() * 15, hue = 24 + r() * 6, from = s, slant = (r() - 0.5) * 18, slant2 = (r() - 0.5) * 18;
+        round(0, () => {
+            const y = (q: number) => (q / STEPS) * H;
+            g.fillStyle = `hsl(${hue}, 15%, ${l}%)`; g.beginPath(); g.moveTo(crack(k, from), y(from) - slant);
+            for (let q = from; q <= from + n; q++) g.lineTo(crack(k, q), y(q) - (q === from ? slant : q === from + n ? slant2 : 0));
+            for (let q = from + n; q >= from; q--) g.lineTo(crack(k + 1, q), y(q) + (q === from ? slant : q === from + n ? slant2 : 0));
+            g.closePath(); g.fill();
+            g.strokeStyle = 'rgba(48,38,31,0.85)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(crack(k, from), y(from) - slant); g.lineTo(crack(k + 1, from), y(from) + slant); g.stroke();
+        });
+        s += n;
+    }
+    // the grain, up and down
+    for (let i = 0; i < 520; i++) { const x = r() * half, y = r() * H, w = 0.8 + r() * 1.2, h = 6 + r() * 26, dark = r() < 0.6; round(0, () => { g.fillStyle = dark ? 'rgba(50,40,33,0.35)' : 'rgba(200,184,164,0.22)'; g.fillRect(x, y, w, h); }); }
+    for (let k = 0; k < COLS; k++) {
+        const ws = Array.from({ length: STEPS }, () => 1.6 + r() * 4.2);
+        // (its lit edge first, then the dark)
+        for (const [o, more, colour] of [[1.4, 0, 'rgba(186,168,148,0.5)'], [0, 0, '#352b24']] as const) round(0, () => {
+            g.fillStyle = colour; g.beginPath();
+            for (let s = 0; s <= STEPS; s++) g.lineTo(crack(k, s) - ws[s % STEPS]! / 2 + o, (s / STEPS) * H);
+            for (let s = STEPS; s >= 0; s--) g.lineTo(crack(k, s) + ws[s % STEPS]! / 2 + o + more, (s / STEPS) * H);
+            g.closePath(); g.fill();
+        });
     }
     // birch
-    g.fillStyle = '#ecebe4'; g.fillRect(W / 2, 0, W / 2, H);
-    for (let i = 0; i < 160; i++) {
-        const y = r() * H, x = W / 2 + r() * W / 2;
-        const near = 1 - y / H; // canvas y=0 is the top of the trunk (v=1)
-        g.fillStyle = `rgba(25,22,20,${0.55 + r() * 0.4})`;
-        g.fillRect(x, y, 3 + r() * 12, 1 + r() * (2 + (1 - near) * 2));
-    }
-    // dark rough base (bottom ~18% of the trunk)
-    const grd = g.createLinearGradient(0, H * 0.78, 0, H);
-    grd.addColorStop(0, 'rgba(40,36,32,0)'); grd.addColorStop(0.5, 'rgba(40,36,32,0.75)'); grd.addColorStop(1, 'rgba(35,30,28,0.95)');
-    g.fillStyle = grd; g.fillRect(W / 2, H * 0.78, W / 2, H * 0.22);
-    // faint grey patches
-    for (let i = 0; i < 25; i++) { g.fillStyle = 'rgba(160,160,150,0.35)'; g.fillRect(W / 2 + r() * W / 2, r() * H * 0.8, 6 + r() * 14, 4 + r() * 10); }
+    g.fillStyle = '#e9e7df'; g.fillRect(half, 0, half, H);
+    const mark = (n: number, draw: (x: number, y: number) => () => void) => { for (let i = 0; i < n; i++) { const d = draw(r() * half, r() * H); round(half, d); } };
+    mark(34, (x, y) => { const w = 25 + r() * 60, h = 10 + r() * 30, warm = r() < 0.4; return () => { g.fillStyle = warm ? 'rgba(214,190,165,0.22)' : 'rgba(150,152,146,0.2)'; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
+    mark(150, (x, y) => { const w = 5 + r() * 26, h = 0.8 + r() * 1.7, a = 0.35 + r() * 0.5; return () => { g.fillStyle = `rgba(52,46,42,${a})`; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
+    // scars where boughs have been: small ones, and some as wide as a hand is long, which are what one sees of a birch across a field
+    const scar = (n: number, wide: number, high: number) => mark(n, (x, y) => { const w = wide * (0.7 + r() * 0.6), h = high * (0.7 + r() * 0.6), s = r() < 0.5 ? -1 : 1; return () => { g.fillStyle = 'rgba(30,26,24,0.92)'; g.beginPath(); g.moveTo(x - w, y + h * 0.7); g.quadraticCurveTo(x - w * 0.2, y - h * 1.5, x + s * 2, y - h); g.quadraticCurveTo(x + w * 0.3, y - h * 1.2, x + w, y + h * 0.8); g.quadraticCurveTo(x, y + h * 0.1, x - w, y + h * 0.7); g.fill(); }; });
+    scar(5, 22, 9); scar(6, 58, 24);
     const t = finish(c);
     t.wrapT = RepeatWrapping;
     return t;
