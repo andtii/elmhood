@@ -16,6 +16,7 @@ import { startTimetable } from '../trains/timetable.ts';
 import { CROSSINGS, closings } from '../crossings/store.ts';
 import { BusWaits, liveDelays, serviceBase, type Live, type Prepared } from '@elmhood/buses';
 import region from '../../../../town/region.json';
+import { behindCars } from './behindCars.ts';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
 import { BusTowns, RETRY_MS, Together } from './towns.ts';
 import { LINE_TOWNS, withLine } from './line.ts';
@@ -45,7 +46,7 @@ function busClosings(t: number): readonly Closing[] {
     return moved;
 }
 /** What the buses do at closed level crossings. */
-export const busWaits = new BusWaits(CROSSINGS, busClosings);
+export const busWaits = new BusWaits(CROSSINGS, busClosings, () => behindCars.rooms);
 let delays: Live = { delay: new Map(), canceled: new Set(), waits: busWaits };
 
 const towns = region.towns as TownBox[];

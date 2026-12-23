@@ -1,0 +1,11 @@
+{
+  "title": "Bussen ställer sig sist i kön",
+  "text": "När bommarna är nere stannar bussen bakom bilarna som redan väntar, i stället för mitt i dem, och kör vidare när det är dess tur.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 60,
+    "z": 742,
+    "yaw": 2.6
+  },
+  "kind": "vehicle"
+}

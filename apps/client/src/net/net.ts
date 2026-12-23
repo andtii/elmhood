@@ -2,6 +2,7 @@
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
 import { wornCostume } from '../adventure/wear.ts';
+import { behindCars } from '../buses/behindCars.ts';
 import { shining } from '../flashlight/state.ts';
 import { myAdvLevel } from '../adventure/store.ts';
 import { serverText } from './serverText.ts';
@@ -272,6 +273,7 @@ function onMessage(m: ServerMessage) {
             break;
         case 'bikes': onBikes(m.list); break;
         case 'online': hud.players = m.players; break;
+        case 'queue': behindCars.rooms = m.rooms; break;
         case 'roster': onRoster(m); break;
         case 'notice': onNotice(m); break;
         case 'call': onCallState(m); break;
