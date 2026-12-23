@@ -42,13 +42,15 @@ export default component<BuildingDetailProps>((ctx) => {
     }
     // the gables above the eave, lying boards too
     for (const w of [north, south]) {
-        for (let y = EAVE; y < ROOF.ridge - 0.2; y += 0.34) {
-            const d0 = Math.max(0, (y - ROOF.eave + 0.16) / k), d1 = Math.max(0, (y + 0.34 - ROOF.eave + 0.16) / k);
-            body.quad(w.at(d0, y), w.at(w.len - d0, y), w.at(w.len - d1, y + 0.34), w.at(d1, y + 0.34), C.red, w.n);
-            w.block(d1, w.len - d1, y + 0.31, y + 0.34, 0, 0.012, C.dark);
+        const c = w.len / 2, d = (y: number) => Math.max(0, (y - ROOF.eave + 0.16) / k), g0 = EAVE + 0.45, g1 = g0 + 0.8;
+        w.plainGable(EAVE, [[d(EAVE), EAVE], [c, ROOF.eave - 0.16 + c * k], [w.len - d(EAVE), EAVE]], C.red);
+        for (let y = EAVE + 0.34; y < ROOF.ridge + 0.14; y += 0.34) {
+            // (the boards' joints, not over the window)
+            const a = d(y), over = y > g0 && y - 0.03 < g1;
+            for (const [p, q] of over ? [[a, c - 0.4], [c + 0.4, w.len - a]] : [[a, w.len - a]]) if (q! - p! > 0.05) w.block(p!, q!, y - 0.03, y, 0, 0.012, C.dark);
         }
         for (const a of [w.len / 2 - 2.2, w.len / 2 + 2.2]) w.window(a, FLOOR + 1.0, 1.15, 1.75, win);
-        w.window(w.len / 2, EAVE + 0.45, 0.8, 0.8, { ...win, transom: null });
+        w.window(c, g0, 0.8, 0.8, { ...win, transom: null });
         for (const a of [0.12, w.len - 0.12]) w.block(a - 0.12, a + 0.12, FLOOR, EAVE, 0, 0.04, C.dark);
     }
     // the long sides: windows and freight doors in turn
