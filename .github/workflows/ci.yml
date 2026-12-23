@@ -89,6 +89,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ github.token }}
 
+  # all but the client's, and then the last share of those: the shares are dealt by time (apps/client/testShares.ts)
   test:
     name: test
     runs-on: ubuntu-latest
@@ -101,15 +102,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:rest
+      - run: pnpm test:client --shard 3/3
 
-  # pnpm test is these two: the client's take most of the time
+  # the client's others, which take most of the time
   test-client:
     name: test client ${{ matrix.shard }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1/2, 2/2]
+        shard: [1/3, 2/3]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

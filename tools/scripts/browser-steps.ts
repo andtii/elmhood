@@ -15,7 +15,7 @@ export const BASE: readonly Step[] = ['pages', 'load'];
 /** The jobs CI runs side by side (ci.yml), each with its own build, server and browsers: every step in one
  *  of them (the arcade in two), about as long each (the seconds CI took are in the pull request that made them). */
 export const PARTS: readonly (readonly Step[])[] = [
-    // the desktop page, which draws the town; and MOVED
+    // the desktop page, which draws the town
     ['pages', 'load', 'sky', 'context', 'desktop'],
     // two players near the square
     ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic'],
@@ -24,9 +24,9 @@ export const PARTS: readonly (readonly Step[])[] = [
     // the phone's page; a second one at the crossing, which waits for its train beside all the rest; and MOVED
     ['hud', 'events', 'places', 'crossing', 'lobby', 'bus', 'version'],
 ];
-/** When every cabinet is opened, these (the pinball tables, the slowest to load) are opened by other parts than the
- *  rest: as many as make the parts about as long on a slow runner, where opening them all takes 130 s. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
-export const MOVED: readonly { part: number; games: readonly string[] }[] = [{ part: 1, games: ['platta', 'mockeln'] }, { part: 4, games: ['anga'] }];
+/** When every cabinet is opened, these (the slowest to load) are opened by another part than the
+ *  rest: one that has a page with a touch screen open anyway (part 1's would be made for them alone, some 15 s), as many as make the parts about as long. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
+export const MOVED: readonly { part: number; games: readonly string[] }[] = [{ part: 4, games: ['anga', 'platta', 'luftpuck'] }];
 
 /** What is to run: the steps, and the games whose cabinets the arcade step opens (null: every one, but those in `not`). */
 export type Todo = { steps: Step[]; cabinets: string[] | null; not?: string[] };

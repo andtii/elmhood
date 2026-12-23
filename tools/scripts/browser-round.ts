@@ -206,7 +206,7 @@ const [col, row] = [0, 1].map((k) => (id: string) => Number(id.split('_')[k])) a
 const order = opt('tiles') ? ids : keys.flatMap((k) => { const mine = new Set(k ? townTileIds(ROOT, k) : almhultTileIds(ROOT)); return ids.filter((i) => mine.has(i)).sort((a, b) => row(a) - row(b) || (row(a) % 2 ? col(b) - col(a) : col(a) - col(b))); });
 const stops = order.flatMap(stopsOf);
 if (ONLY.includes('screens') && !opt('tiles') && (!opt('town') || opt('town') === 'almhult')) stops.push({ what: 'the panels', x: 69.2, z: -51.8, then: openAll }, { what: 'Paradisfjället', x: BACK.x, z: BACK.z, then: downTheHill });
-if (!argv.includes('--no-build')) town.build();
+if (!argv.includes('--no-build')) await town.build();
 // stopped by hand: what was found is written, and no browser is left behind
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.once(s, () => { over = true; log(`stopped (${s})`); void Promise.all([...browsers].map(async (b) => b.close().catch(() => {}))); });
 try {
