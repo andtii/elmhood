@@ -263,7 +263,7 @@ export const Buses = component((ctx) => {
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             v.night(light.night > 0.05);
-            if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside);
+            if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside, v.dist, dt);
             underCar(v.group.matrix, busModels()[kind], v.dist);
             const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
             v.was = fr.v;

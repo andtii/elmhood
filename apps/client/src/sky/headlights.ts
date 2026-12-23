@@ -1,7 +1,7 @@
 // Headlights: the light a vehicle throws on the road ahead (a soft additive patch lying on it, in
 // the vehicle's own frame: -z forward, y up from the road) and the glare of lamps that face you.
 // No light sources: a patch costs the pixels it covers.
-import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Matrix4 } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Color, type Matrix4 } from 'three';
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
     const c = document.createElement('canvas');
@@ -88,11 +88,12 @@ export class Beams {
         this.mesh.frustumCulled = false;
         this.mesh.count = 0;
     }
-    push(m: Matrix4) { if (this.n < this.cap) this.mesh.setMatrixAt(this.n++, m); }
+    /** `light`: its colour, when they aren't all alike. */
+    push(m: Matrix4, light?: Color) { if (this.n < this.cap) { if (light) this.mesh.setColorAt(this.n, light); this.mesh.setMatrixAt(this.n++, m); } }
     flush() {
         this.mesh.count = this.n;
         this.mesh.visible = this.n > 0;
-        if (this.n) this.mesh.instanceMatrix.needsUpdate = true;
+        if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
         this.n = 0;
     }
     dispose() { this.mesh.dispose(); this.geo.dispose(); }
