@@ -14,6 +14,7 @@ import { Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Ve
 import type { GenTile } from '@elmhood/town-kit';
 import { fitSeen, inView, lookFrom, sortSeen } from '../asSeen.ts';
 import { buildTrees } from './trees.ts';
+import seasonalSource from './materials.ts?raw';
 import { SPECIES, speciesModels } from './species.ts';
 import { SIZE, measuredTree, type TreeInst } from './placement.ts';
 
@@ -128,6 +129,14 @@ describe('measuredTree', () => {
             expect(t.y).toBeCloseTo(99.9);
             expect(Math.abs(high - 18), `${sp} ${SIZE[sp].high}: ${high}`).toBeLessThan(2);
             expect(Math.abs(out - 6), `${sp} ${SIZE[sp].crown}: ${out}`).toBeLessThan(1.2);
+        }
+    });
+    it('no corner of a conifer counts as leaves, and every corner of a leafy crown does', () => {
+        // where the shader draws the line (materials.ts `seasonal`), as the graphics card reads it
+        const line = Math.fround(Number(/step\(uv\.x, ([\d.]+)\)/.exec(seasonalSource)![1]));
+        for (const [name, m] of Object.entries(speciesModels())) for (const g of [m.crown, m.midCrown]) {
+            const uv = g.getAttribute('uv'), leaves = Array.from({ length: uv.count }, (_, i) => uv.getX(i) <= line);
+            expect(leaves.every((l) => l === (name !== 'pine' && name !== 'spruce')), name).toBe(true);
         }
     });
 });

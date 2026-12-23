@@ -21,7 +21,8 @@ export type Model = {
 // leaf atlas quarters: broad leaves, birch leaves, pine needles (their centres are opaque), a spruce's bough
 const UV_BROAD: [number, number, number, number] = [0, 0, 1 / 4, 1];
 export const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
-const UV_PINE: [number, number, number, number] = [1 / 2, 0, 3 / 4, 1];
+/** (a hair inside its cell: a corner on the line between birch and pine counts as leaves, which turn and fall, materials.ts `seasonal`) */
+const UV_PINE: [number, number, number, number] = [1 / 2 + 0.002, 0, 3 / 4, 1];
 const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.035, 0.14];
 const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.035, 0.14];
 const CORE_PINE: [number, number] = [5 / 8, 0.5];
