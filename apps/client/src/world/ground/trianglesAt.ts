@@ -14,14 +14,19 @@ export function trianglesAt(pos: ArrayLike<number>, idx: ArrayLike<number>, size
     return (x, z) => squares.get(key(Math.floor(x / size), Math.floor(z / size))) ?? none;
 }
 
-/** Height on a triangle, or null outside it. a, b and c are offsets in xyz. */
-export function triangleY(v: ArrayLike<number>, a: number, b: number, c: number, x: number, z: number, tolerance = 1e-4) {
-    const ax = v[a]!, az = v[a + 2]!, bx = v[b]!, bz = v[b + 2]!, cx = v[c]!, cz = v[c + 2]!;
+/** Offsets in an interleaved xyz mesh, as used for roofs and brook beds. */
+export function triangleY(v: ArrayLike<number>, a: number, b: number, c: number, x: number, z: number) {
+    return faceY(x, z, v[a]!, v[a + 1]!, v[a + 2]!, v[b]!, v[b + 1]!, v[b + 2]!, v[c]!, v[c + 1]!, v[c + 2]!, 1e-4);
+}
+
+/** Height on a triangle, or null outside it. Platforms store heights separately. */
+export function faceY(x: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number,
+    cx: number, cy: number, cz: number, tolerance: number) {
     const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
     if (Math.abs(d) < 1e-7) return null;
     const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
     if (u < -tolerance || w < -tolerance || u + w > 1 + tolerance) return null;
-    return u * v[a + 1]! + w * v[b + 1]! + (1 - u - w) * v[c + 1]!;
+    return u * ay + w * by + (1 - u - w) * cy;
 }
 
 /** Lookup for a cut below a grid, using the same triangles that carry feet. */
