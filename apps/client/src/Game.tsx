@@ -36,6 +36,8 @@ import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
 import { Player } from './player/Player.tsx';
 import { Skateparks } from './skateboard/Park.tsx';
+import { GraffitiWall } from './graffiti/Wall.tsx';
+import { GraffitiPanel, GraffitiPrompt } from './graffiti/GraffitiHud.tsx';
 import { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx';
 import { RemotePlayers } from './net/RemotePlayers.tsx';
 import { Trains } from './trains/Trains.tsx';
@@ -294,6 +296,8 @@ const Hud = component(() => () => (
         <RidePrompt />
         <GlideHud />
         <LinbanaHud />
+        <GraffitiPrompt />
+        <GraffitiPanel />
         <TrampolineHud />
         <WaterskiHud />
         <SwimHud />
@@ -422,6 +426,7 @@ export const Game = component((ctx) => {
                         <Boat />
                         <Balloon />
                         <Skateparks />
+                        <GraffitiWall />
                         <Mtb />
                         <Courses />
                         <Linbana />

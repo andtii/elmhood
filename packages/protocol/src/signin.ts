@@ -10,6 +10,7 @@ import { addressKey, bannedText, cleanLookCode, cookieValue, isBanned, joinReply
 import { hmacText, newPid, newSecret, sha256Hex } from './jointoken.ts';
 import { NAME_MAX } from './limits.ts';
 import { scoresOf, type ScoreStore } from './scores.ts';
+import type { TagStore } from './graffiti.ts';
 import { checkName, nameKey, type Blocklist } from './names.ts';
 import { googleUrl, googleUser, type GoogleConfig } from './google.ts';
 import { askPasskeyOptions, checkNewPasskey, checkPasskey, newPasskeyOptions, passkeyIdOf, type Site, type StoredPasskey } from './passkeys.ts';
@@ -89,6 +90,8 @@ export type SignInConfig = {
     members?: boolean;
     /** the top lists: a player who is deleted goes off them, and their rows are in what they download */
     scores?: Pick<ScoreStore, 'all' | 'forget'>;
+    /** the graffiti wall: a player's tags are in what they download, and go at once with them */
+    tags?: Pick<TagStore, 'of' | 'forget'>;
 };
 
 type Me = { player: PlayerRow; since: number; via: Via };
@@ -427,6 +430,7 @@ async function removeMethod(c: Ctx): Promise<Response> {
 /** `p` is deleted, off the top lists first: if that fails nothing is, and they can try again. */
 async function removeAll(c: Ctx, p: PlayerRow): Promise<void> {
     await c.cfg.scores?.forget(p.pid);
+    await c.cfg.tags?.forget(p.pid);
     await c.store.removePlayer(p.id);
 }
 
@@ -453,6 +457,7 @@ async function exportMe(c: Ctx): Promise<Response> {
         signIn: (await c.store.credentialsOf(p.id)).map(({ id, type, label, created, lastUsed, publicKey }) => ({ id, type, label, created, lastUsed, publicKey })),
         sessions: await c.store.sessionsOf(p.id),
         topLists: c.cfg.scores ? await scoresOf(c.cfg.scores, p.pid, c.sec) : undefined,
+        tags: c.cfg.tags ? await c.cfg.tags.of(p.pid) : undefined,
     }, 200, { 'content-disposition': 'attachment; filename="elmhood.json"' });
 }
 

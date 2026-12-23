@@ -29,7 +29,8 @@ export const Report = component((ctx) => {
     return () => {
         const r = safety.report;
         if (!isOpen('report') || !r) return null;
-        if (about !== r.pid) { about = r.pid; ui.reason = ''; ui.text = ''; ui.sent = false; }
+        const of = r.pid + (r.about?.text ?? '');
+        if (about !== of) { about = of; ui.reason = r.about?.reason ?? ''; ui.text = r.about?.text ?? ''; ui.sent = false; }
         const close = () => { closePanel('report'); safety.report = null; };
         const send = async (e: Event) => {
             e.preventDefault();

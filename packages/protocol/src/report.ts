@@ -3,13 +3,12 @@
 // Worker in D1 (deploy/cloudflare/src/players.ts) and in dev in a file (vite.config.ts
 // `devAccounts`). Pure but for its store, tested (report.test.ts). What the page shares with it:
 // reportTypes.ts.
-import { jsonReply, notOurs } from './api.ts';
-import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { jsonReply } from './api.ts';
+import type { PlayerStore } from './accounts.ts';
 import { staffOf } from './admin.ts';
 import { cleanChat } from './chat.ts';
-import { sha256Hex } from './jointoken.ts';
-import { GUEST_CODE } from './members.ts';
-import { NEARBY_MOST, NOTE_MOST, REASONS, REPORTS_AN_HOUR, type ReportReason, type ReportRequest, type ReportShown } from './reportTypes.ts';
+import { bodyOf, BROKEN, memberOf, refusal as refuse } from './member.ts';
+import { isReason, NEARBY_MOST, NOTE_MOST, REPORTS_AN_HOUR, type ReportReason, type ReportRequest, type ReportShown } from './reportTypes.ts';
 import type { AccountStore } from './signin.ts';
 
 export const REPORT_MEMBERS = 'Att anmäla är för medlemmar. Skapa ett konto först.';
@@ -32,31 +31,23 @@ const PID = /^p_[A-Za-z0-9]{10}$/;
 /** How many reports the staff's list shows. */
 const SHOWN = 200;
 
-const refuse = (status: number, error: string, code?: string) => jsonReply({ error, ...(code ? { code } : {}) }, status);
-
 /** The whole of POST /api/report. `now` in ms. */
 export async function handleReport(req: Request, players: PlayerStore, store: ReportStore, cfg: { contact?: string } = {}, now = Date.now()): Promise<Response> {
     if (req.method !== 'POST') return refuse(405, 'Fel metod.');
-    const bad = notOurs(req);
-    if (bad) return bad;
     const sec = Math.floor(now / 1000);
-    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
-    const p = secret ? await players.bySession(await sha256Hex(secret)) : null;
-    if (!p) return refuse(401, 'Inte inloggad. Ladda om sidan.', 'signin');
-    if (p.kind !== 'account') return refuse(403, REPORT_MEMBERS, GUEST_CODE);
-    if (isBanned(p, sec)) return refuse(403, bannedText(p, cfg.contact));
-    const raw = await req.text();
-    if (raw.length > 8192) return refuse(413, 'För stor.');
-    let body: ReportRequest;
-    try { body = JSON.parse(raw) as ReportRequest; } catch { return refuse(400, 'Trasig förfrågan.'); }
-    if (!body || typeof body !== 'object' || typeof body.target_pid !== 'string' || !PID.test(body.target_pid)
-        || !REASONS.some((r) => r.value === body.reason) || (body.note !== undefined && typeof body.note !== 'string')
-        || (body.nearby !== undefined && !Array.isArray(body.nearby))) return refuse(400, 'Trasig förfrågan.');
-    if (body.target_pid === p.pid) return refuse(400, 'Det är du.');
-    if (!(await store.known(body.target_pid))) return refuse(404, 'Hittar inte den spelaren.');
+    const m = await memberOf(req, players, REPORT_MEMBERS, sec, cfg.contact);
+    if (m instanceof Response) return m;
+    const { p } = m;
+    const body = await bodyOf<ReportRequest>(req, 8192);
+    if (body instanceof Response) return body;
+    const { target_pid: target, reason, note, nearby: stood } = body;
+    if (typeof target !== 'string' || !PID.test(target) || !isReason(reason) || (note !== undefined && typeof note !== 'string')
+        || (stood !== undefined && !Array.isArray(stood))) return BROKEN();
+    if (target === p.pid) return refuse(400, 'Det är du.');
+    if (!(await store.known(target))) return refuse(404, 'Hittar inte den spelaren.');
     if ((await store.countSince(p.pid, sec - 3600)) >= REPORTS_AN_HOUR) return refuse(429, 'Du har anmält många nyss. Vänta en stund.');
-    const nearby = [...new Set((body.nearby ?? []).filter((x): x is string => typeof x === 'string' && PID.test(x) && x !== p.pid))].slice(0, NEARBY_MOST);
-    await store.add({ reporter: p.pid, target: body.target_pid, reason: body.reason, note: cleanChat(body.note ?? '', NOTE_MOST), nearby, at: sec });
+    const nearby = [...new Set((stood ?? []).filter((x): x is string => typeof x === 'string' && PID.test(x) && x !== p.pid))].slice(0, NEARBY_MOST);
+    await store.add({ reporter: p.pid, target, reason, note: cleanChat(note ?? '', NOTE_MOST), nearby, at: sec });
     return jsonReply({ ok: true });
 }
 

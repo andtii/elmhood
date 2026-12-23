@@ -13,6 +13,7 @@ export const VOICE_MEMBERS = 'Röstchatten är för medlemmar. Skapa ett konto f
 export const CHAT_MEMBERS = 'Chatten är för medlemmar. Skapa ett konto för att skriva.';
 export const TOP_MEMBERS = 'Topplistan är för medlemmar. Skapa ett konto för att komma med.';
 export const LOOK_MEMBERS = 'Att klä din figur är för medlemmar. Skapa ett konto först.';
+export const TAG_MEMBERS = 'Graffitiväggen är för medlemmar. Skapa ett konto för att göra en tagg.';
 export const NOTES_MEMBERS = 'Idéväggen är för medlemmar. Skapa ett konto för att sätta upp en lapp.';
 
 /** The environment setting by which the Worker tells the game server that accounts can be made. */

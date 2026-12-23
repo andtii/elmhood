@@ -1,0 +1,38 @@
+/* The graffiti wall's panel (GraffitiHud.tsx). */
+.gr-panel { display: flex; flex-direction: column; gap: 12px; }
+.gr-panel p { margin: 0; padding: 0 4px; line-height: 1.4; }
+.gr-panel button { font: 600 15px Nunito, sans-serif; color: inherit; cursor: pointer; }
+.gr-panel button:disabled { opacity: 0.4; cursor: default; }
+.gr-panel button.pad-focus, .gr-big:focus-visible { outline: 3px solid #F2C14E; outline-offset: 2px; }
+.gr-tags { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.gr-tag { display: flex; align-items: center; gap: 10px; }
+.gr-tag div { flex: 1; min-width: 0; }
+.gr-tag b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-tag small { opacity: 0.75; font-size: 13px; }
+.gr-small { width: 56px; height: 56px; border-radius: 10px; background: #b3b1aa; }
+.gr-act { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: #F6EFE41f; }
+.gr-note { color: #ffd9a0; }
+.gr-make { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.gr-board { position: relative; justify-self: center; width: min(100%, 230px); aspect-ratio: 1; }
+.gr-big { display: block; width: 100%; height: 100%; border-radius: 14px; background: #b3b1aa; touch-action: none; cursor: grab; }
+.gr-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #2E3A5C; font: 600 17px Fredoka, sans-serif; pointer-events: none; }
+.gr-tools { display: grid; gap: 10px; min-width: 0; }
+.gr-stencils { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.gr-stencil { height: 46px; padding: 5px; border: 0; border-radius: 12px; background: #F6EFE41f; }
+.gr-stencil svg { width: 100%; height: 100%; fill: #F6EFE4; }
+.gr-colours { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.gr-colours button { height: 36px; padding: 0; border: 2px solid #F6EFE433; border-radius: 10px; }
+.gr-colours button[aria-pressed=true] { border-color: #F6EFE4; box-shadow: 0 0 0 2px #F2C14E; }
+.gr-change { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gr-change button { min-height: 44px; border: 0; border-radius: 12px; background: #F6EFE41f; }
+.gr-panel .gr-go { min-height: 50px; border: 0; border-radius: 14px; background: #C9503A; color: #fff; font: 600 19px Fredoka, sans-serif; }
+.gr-small-text { font-size: 13px; opacity: 0.75; }
+/* a phone on its side: the tag beside the stencils */
+@media (max-height: 500px) and (min-width: 560px) {
+  .hud .gr-panel { width: min(600px, calc(100vw - 20px)); }
+  .gr-make { grid-template-columns: 180px minmax(0, 1fr); }
+  .gr-stencil { height: 40px; }
+  .gr-colours { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .gr-colours button { height: 40px; }
+  .gr-make .gr-go, .gr-small-text { grid-column: 1 / -1; }
+}

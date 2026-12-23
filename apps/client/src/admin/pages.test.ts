@@ -10,7 +10,7 @@ describe('the pages of the admin page', () => {
         for (const p of all) expect(pageOf(PAGES[p].hash, true)).toBe(p);
     });
     it('keeps the admins\' pages from a moderator', () => {
-        expect(sectionsFor(false).map((s) => [s.id, s.pages.length])).toEqual([['home', 1], ['players', 3], ['order', 2], ['server', 1]]);
+        expect(sectionsFor(false).map((s) => [s.id, s.pages.length])).toEqual([['home', 1], ['players', 3], ['order', 3], ['server', 1]]);
         for (const h of ['#dev', '#dev/12', '#logg', '#personal', '#belastningstest']) expect(pageOf(h, false)).toBe('home');
     });
     it('opens the board, and a card on it, from a mail\'s link', () => {
