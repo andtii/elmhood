@@ -2,6 +2,7 @@
 import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { TOUCH } from '../../device.ts';
+import { environment } from '../../sky/environment.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { asSeen, inView, mayBeInView } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
@@ -12,6 +13,8 @@ import { rng } from './rand.ts';
 import { WHITE } from './species.ts';
 import type { PutStand } from './undergrowth.ts';
 
+/** Snow lying this deep (0..1) hides them. */
+const SNOWED = 0.2;
 /** How far (m) from the camera they lie; they shrink to nothing over the last metres. */
 const REACH = TOUCH ? 22 : 32, GROWS = 8;
 /** Leaves in a patch. */
@@ -39,14 +42,19 @@ export function buildLitter(t: GenTile, trees: readonly TreeInst[], stand: PutSt
     const m = new Float32Array(n * 16), c = new Float32Array(n * 3).fill(1), order = new Uint16Array(n), done = new Uint8Array(n), at = (x: number, z: number) => sampleGrid(t.terrain[0], x, z);
     const one = new Matrix4(), q = new Quaternion(), turn = new Quaternion(), up = new Vector3(0, 1, 0), slope = new Vector3(), p = new Vector3(), sv = new Vector3(), whole = new Float32Array(n * 16);
     const near = new Uint16Array(n);
-    let k = 0;
-    /** Has those in view drawn. */
+    let k = 0, snowed = false, lx = Infinity, lz = 0;
+    /** Has those in view drawn, but for under snow. */
     const fill = () => {
         let seen = 0;
-        for (let j = 0; j < k; j++) { const o = near[j]! * 16; if (mayBeInView(m[o + 12]!, m[o + 13]!, m[o + 14]!, 2 * PATCH)) order[seen++] = near[j]!; }
+        if (!snowed) for (let j = 0; j < k; j++) { const o = near[j]! * 16; if (mayBeInView(m[o + 12]!, m[o + 13]!, m[o + 14]!, 2 * PATCH)) order[seen++] = near[j]!; }
         put.set(m, c, order, 0, seen, 0);
     };
     const far = asSeen(t.bounds, REACH, (x, z) => {
+        // (asked again and again, also while the camera stands still, for snow comes and goes: little to do then)
+        const was = snowed;
+        snowed = environment.snowCover > SNOWED;
+        if (was === snowed && Math.hypot(x - lx, z - lz) < 1.5) return;
+        lx = x; lz = z;
         k = 0;
         list.forEach((l, i) => {
             const d = Math.hypot(l.x - x, l.z - z);
@@ -62,7 +70,7 @@ export function buildLitter(t: GenTile, trees: readonly TreeInst[], stand: PutSt
             near[k++] = i;
         });
         fill();
-    });
+    }, 0);
     const turned = inView(fill);
     return () => { far(); turned(); };
 }
