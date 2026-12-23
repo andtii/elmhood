@@ -144,7 +144,7 @@ import { serverNow } from '../net/clock.ts';
 import { skiPress, skiUi } from '../waterski/state.ts';
 import { coldSki, WETSUIT } from '../waterski/wear.ts';
 import { AIR, immersion } from '../swim/dive.ts';
-import { atBath, lake, lakeTemp, poolAt, swimLines, swimUi } from '../swim/state.ts';
+import { entry, atBath, lake, lakeTemp, poolAt, swimLines, swimUi } from '../swim/state.ts';
 import { COLD, SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
 import { ASK, endOffer, offer, startOffer, tamePress, tameUi, turned } from '../wildlife/tame.ts';
 import { shine, toggleFlashlight } from '../flashlight/state.ts';
@@ -240,7 +240,7 @@ export const Player = component((ctx) => {
     let camNow = CAM_DIST, close = false, airFar = 0;
     /** the camera swung round from behind a corner while one stands (rideview/orbit.ts), and where one stood and looked last */
     const aside: Aside = { t: 0, to: 0, now: 0 }, stood = { x: 0, z: 0, yaw: 0, pitch: 0 };
-    const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false, held: false, pitch: 0 };
+    const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false, seconds: 0, held: false, pitch: 0 };
     const turnBus = { set: NaN, add: 0 };
 
     // on a bicycle (bikes/): how it moves, which way we look (it turns there), and its drawing
@@ -590,7 +590,7 @@ export const Player = component((ctx) => {
         } else if (swimmer.on) {
             // in the water: swim the way we look, Space dives (swim/swimmer.ts)
             const v = intent.frozen ? 0 : push * (intent.run ? SWIM_FAST : SWIM), p = b.curr;
-            swimIn.vx = fwd.x * v; swimIn.vz = fwd.z * v; swimIn.dive = intent.jump; swimIn.held = intent.up; swimIn.pitch = pitch;
+            swimIn.vx = fwd.x * v; swimIn.vz = fwd.z * v; swimIn.dive = intent.jump; swimIn.seconds = serverNow() / 1000; swimIn.held = intent.up; swimIn.pitch = pitch;
             swimmer.suit = swimUi.suit;
             if (atEdge(heightAt, p.x, p.z, swimIn.vx, swimIn.vz, closedDry, closedBy)) { sayBorder(p.x, p.z, swimIn.vx, swimIn.vz); swimIn.vx = swimIn.vz = 0; }
             b.movers = movers.pool;
@@ -701,7 +701,7 @@ export const Player = component((ctx) => {
             const p = b.collider.translation();
             b.rescue(floorBelow(loadedHalls(), p.x, p.y, p.z, heightAt(p.x, p.z)));
             // out where one can't stand any more, or down into it: one swims (swim/); nothing comes along in the hands
-            if (!pilot.busy && swimmer.walked(b, lake)) { if (hands.held) hands.release(hands.held); if (sk.carrying) sk.putDown(b, me.yaw, true); }
+            if (!pilot.busy && swimmer.walked(b, lake)) { entry.speed = swimmer.splash; if (hands.held) hands.release(hands.held); if (sk.carrying) sk.putDown(b, me.yaw, true); }
             // up on a trampoline: by its prompt, or by jumping up onto its mat (trampoline/)
             if (!busy() && !travel.target && !intent.frozen) { if (trampPress.pressed) tramp.step(b); else tramp.walked(b); }
             if (tramp.on && hands.held) hands.release(hands.held);
@@ -868,7 +868,7 @@ export const Player = component((ctx) => {
         skiIn.steer = side;
         skiIn.trick = onSki ? stickTrick(forward, side) : null;
         const f = stopAtLie || onTramp || onSki ? 0 : forward;
-        const s = onTramp || onSki ? 0 : side;
+        const s = onTramp || onSki ? 0 : swimmer.on ? 0.74 * side : side;
         const within = !!trainRide.spot || !!seatedIn();   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
         // Use the player's eyes for the throw without changing their saved walking view.
         // (nor through them on a trampoline: the camera takes it calmly, outside)
@@ -891,7 +891,7 @@ export const Player = component((ctx) => {
         }
         backHeld = third && !sitting.ride && f < -0.3 && !ride && !sk.on && !pilot.flight && !sledding.sled;
         if (turnLeft > 0) {
-            const step = Math.min(turnLeft, TURN_AROUND * dt);
+            const step = Math.min(turnLeft, TURN_AROUND * dt * (swimmer.on ? 0.58 : 1));
             me.yaw += step; turnLeft -= step;
             if (turnLeft > 1) ahead *= 0.2; // mostly turn on the spot first
         }

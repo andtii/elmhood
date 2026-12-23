@@ -5,13 +5,14 @@ import { PLAYER_GRAVITY } from '@elmhood/protocol';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { hopAt } from '../trampoline/bounce.ts';
 import { Dive } from './dive.ts';
-import { DEEP, COLD_S, REACH, SWIM_FAST, buoyancy, swims, within, type SwimAnim } from './rules.ts';
+import { DEEP, COLD_S, REACH, SWIM_FAST, buoyancy, drag, entrySpeed, pull, strokePhase, swims, within, type SwimAnim } from './rules.ts';
 
 type P = { x: number; y: number; z: number };
 /** What the swimmer asks of the world. */
 export type Lake = {
     /** the water's level at (x, z), null: none; for somebody at the height `y` (a pool's is only for those in its hall) */
     level(x: number, z: number, y: number): number | null;
+    wave?(x: number, z: number, seconds: number, depth: number, level: number): number;
     /** its bottom */
     ground(x: number, z: number, y: number): number | null;
     /** the nearest place where one can stand; null: not needed (a pool) */
@@ -25,7 +26,7 @@ export type Lake = {
     /** how much faster a jump from where one stands goes upwards (a springboard's tip) */
     spring?(x: number, y: number, z: number): number;
 };
-export type SwimIn = { vx: number; vz: number; dive: boolean; held?: boolean; pitch?: number };
+export type SwimIn = { vx: number; vz: number; dive: boolean; seconds?: number; held?: boolean; pitch?: number };
 
 /** How often the shore is looked for (s), and how long one pushes at a jetty before climbing it (s), and the climb (s). */
 const LOOK = 0.5, PUSH = 0.25, CLIMB = 0.55;
@@ -40,6 +41,8 @@ export class Swimmer {
     chill = 0;
     readonly dive = new Dive();
     suit = false;
+    private readonly direction: [number, number] = [0, 0];
+    private readonly move = { x: 0, z: 0, jump: false };
     private shore: [number, number] | null = null; private lookIn = 0;
     private push = 0;
     private hop: { a: P; b: P; t: number } | null = null;
@@ -57,7 +60,12 @@ export class Swimmer {
         this.spring = b.motor.grounded ? w.spring?.(x, y, z) ?? 1 : 1;
         if (l != null && this.freed(b, w)) return true;
         if (l == null || g == null || l - g <= DEEP) { this.air = ''; return false; }
-        if (swims(false, l - g, l - y)) { this.begin(-b.motor.vy); return true; }
+        if (swims(false, l - g, l - y)) {
+            const m = b.motor;
+            this.begin(entrySpeed(m.vy, Math.hypot(m.vx, m.vz)));
+            if (this.splash > 3) m.vy = -this.splash;
+            return true;
+        }
         if (b.motor.grounded || y < l) this.air = '';
         else if (!this.air && y > l + 0.2 && w.over(x, z) == null) this.air = Math.hypot(b.motor.vx, b.motor.vz) > 4 ? 'swim-dive' : 'swim-bomb';
         return false;
@@ -103,12 +111,13 @@ export class Swimmer {
             const dx = this.shore[0] - x, dz = this.shore[1] - z, d = Math.hypot(dx, dz) || 1;
             vx = (dx / d) * SWIM_FAST; vz = (dz / d) * SWIM_FAST;
         }
-        const [wx, wz] = within(x, z, vx, vz, this.shore);
+        const [wx, wz] = within(x, z, vx, vz, this.shore, REACH, this.direction);
         this.far = !!this.shore && Math.hypot(x - this.shore[0], z - this.shore[1]) >= REACH - 1 && (wx !== vx || wz !== vz);
-        this.moving = Math.hypot(wx, wz) > 0.2;
-
         const v = Math.hypot(wx, wz);
-        const target = l - this.dive.step(l - g, l - y, i.dive, !!i.held, i.pitch ?? 0, v, this.home, dt);
+        this.moving = v > 0.2;
+        const seconds = i.seconds ?? 0;
+        const depth = this.dive.step(l - g, l - y, i.dive, !!i.held, i.pitch ?? 0, v, this.home, dt);
+        const target = l - depth + (this.dive.down ? 0 : w.wave?.(x, z, seconds, l - g, l) ?? 0);
 
         // up against a jetty: up on it
         const deck = this.moving && !this.dive.down ? w.deck(x, z, wx / v, wz / v, y) : null;
@@ -118,8 +127,15 @@ export class Swimmer {
         // the water carries: the motor's gravity is taken back, and one who does nothing drifts to a stop
         const m = b.motor;
         m.vy = buoyancy(m.vy, y, target, dt) + PLAYER_GRAVITY * dt;
-        if (!this.moving) { const k = Math.exp(-1.6 * dt); m.vx *= k; m.vz *= k; }
-        b.step(dt, { x: wx, z: wz, jump: false });
+        // Preserve the entry speed and turn by pulling across it. Give the land motor
+        // the resulting velocity so it adds neither air control nor braking.
+        const speed = Math.hypot(m.vx, m.vz), thrust = dt * pull(v, speed, strokePhase(seconds));
+        const resistance = 1 + dt * drag(speed);
+        m.vx = (m.vx + wx * thrust) / resistance;
+        m.vz = (m.vz + wz * thrust) / resistance;
+        if (this.shore) [m.vx, m.vz] = within(x, z, m.vx, m.vz, this.shore, REACH, this.direction);
+        this.move.x = m.vx; this.move.z = m.vz;
+        b.step(dt, this.move);
         b.impact = 0;
     }
 

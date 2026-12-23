@@ -21,24 +21,45 @@ export function waterTemp(date: string): number {
 }
 
 /** How much of the walking pace is left in water so deep (m): half of it at the chest. */
-export const wadePace = (depth: number) => 1 - 0.5 * Math.min(1, Math.max(0, (depth - 0.15) / (DEEP - 0.15)));
+export const wadePace = (depth: number) => 1 - 0.5 * Math.min(1, Math.max(0, (depth - 0.05) / (DEEP - 0.05))) ** 1.6;
 
 /** Whether one swims: `was` a moment ago, the water's `depth` and how far the feet are under its surface (`under`, m). */
 export const swims = (was: boolean, depth: number, under: number) => (was ? depth > STAND : depth > DEEP && under > 0.3);
 
-/** The upward speed (m/s) towards `target` from `y`, from the speed `vy`: soft, so a jump in goes deep and comes up again. */
+/** Part of the approach speed turns down with a dive. The same impact drives the splash. */
+export const entrySpeed = (vy: number, across: number) => Math.hypot(Math.min(0, vy), 0.55 * across);
+
+/** A full pull every 1.4 seconds. The crawl has two catches in the same time. */
+export const strokePhase = (seconds: number) => (seconds % 1.4) * (2 * Math.PI / 1.4);
+export const crawl = (speed: number) => Math.min(1, Math.max(0, (speed - 1.9) / 0.55));
+
+/** Linear resistance when coasting, pressure drag at speed. Implicit drag keeps a hard entry stable. */
+export const drag = (speed: number) => 0.85 + 1.18 * speed;
+
+/** Thrust along the requested direction per unit of stick speed. Cancel mean drag at cruising speed.
+ *  Start promptly from rest even when the hands are returning. */
+export function pull(want: number, speed: number, phase: number): number {
+    const fast = crawl(want);
+    const pulse = (1 - fast) * Math.sin(phase) - fast * Math.cos(2 * phase);
+    return drag(want) * (1 + 0.57 * pulse * Math.min(1, speed));
+}
+
+/** The submerged volume grows until the body is completely under. Net lift then stays constant.
+ *  On exit only gravity remains. Drag opposes both the plunge and the rise. */
 export function buoyancy(vy: number, y: number, target: number, dt: number): number {
-    const want = Math.max(-2.2, Math.min(1.9, (target - y) * 3));
-    return vy + (want - vy) * Math.min(1, dt * 4.5);
+    const lift = Math.min(5.5, Math.max(-9.81, (target - y) * 23));
+    return (vy + lift * dt) / (1 + dt * (2.9 + 0.46 * Math.abs(vy)));
 }
 
 /** The way (vx, vz) one may swim at (x, z), when `shore` is the nearest place to stand: at REACH from it, no farther out. */
-export function within(x: number, z: number, vx: number, vz: number, shore: readonly [number, number] | null, reach = REACH): [number, number] {
-    if (!shore) return [vx, vz];
+export function within(x: number, z: number, vx: number, vz: number, shore: readonly [number, number] | null, reach = REACH, out: [number, number] = [0, 0]): [number, number] {
+    out[0] = vx; out[1] = vz;
+    if (!shore) return out;
     const dx = x - shore[0], dz = z - shore[1], d = Math.hypot(dx, dz);
-    if (d < reach || d === 0) return [vx, vz];
-    const out = (vx * dx + vz * dz) / d;
-    return out <= 0 ? [vx, vz] : [vx - (dx / d) * out, vz - (dz / d) * out];
+    if (d < reach || d === 0) return out;
+    const away = (vx * dx + vz * dz) / d;
+    if (away > 0) { out[0] -= (dx / d) * away; out[1] -= (dz / d) * away; }
+    return out;
 }
 
 /** What a swimmer does, as the others hear it (`anim`). */
