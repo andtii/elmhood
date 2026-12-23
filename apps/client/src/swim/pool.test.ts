@@ -36,7 +36,7 @@ describe('its sums', () => {
         const [x, z] = c(10, 0), [x2, z2] = c(0, 9);
         for (const y of [poolLevel(pool) - FLOAT, poolLevel(pool) - 2.6]) { expect(inHall(h, x, y, z)).toBe(true); expect(trappedUnder([h], x, y, z, 4.4)).toBeNull(); }
         expect(trappedUnder([h], x2, 3.8, z2, 3.8)).toBe(h);
-        const { pool: _, ...dry } = h;
+        const dry: Hall = { ...h, pool: undefined };
         expect(trappedUnder([dry], x, 3.7, z, 3.7)).toBe(dry);
     });
 });
