@@ -4,7 +4,7 @@ import { Color, CylinderGeometry, type BufferGeometry } from 'three';
 import { painted } from '../world/painted.ts';
 import { ell, melted, thighs } from './shapes.ts';
 
-const INK = new Color('#14141c'), COLLAR = new Color(1.1, 0.16, 0.12);
+const INK = new Color('#14141c'), COLLAR = new Color(2.6, 0.16, 0.12);   // (red on a dark dog too, whose own colour is laid over it)
 /** Where a leg hangs from: this far to either side, up, and before or behind the middle (m). */
 export const DOG_LEG = { x: 0.07, y: 0.23, z: 0.15 };
 const HIPS = [-1, 1].flatMap((z) => [-1, 1].map((x): [number, number, number] => [x * DOG_LEG.x, DOG_LEG.y, z * DOG_LEG.z]));
