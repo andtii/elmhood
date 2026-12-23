@@ -10,6 +10,7 @@ import { asSeen } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
 import { Geo } from './geo.ts';
 import { rng } from './rand.ts';
+import { sedge } from './sedge.ts';
 import { BOUGH, UV_BIRCH, WHITE } from './species.ts';
 import type { Growth } from './undergrowthPlan.ts';
 
@@ -45,17 +46,18 @@ function rough(fern: boolean): BufferGeometry {
     return g.geometry();
 }
 
-let made: { berries: BufferGeometry; rough: BufferGeometry; bare: BufferGeometry } | undefined;
+let made: Record<'berries' | 'rough' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
  *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
 export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: (most: number, geo: BufferGeometry) => { set(m: Float32Array, c: Float32Array, order: Uint16Array, from: number, to: number, throwing: number): void }): (() => void) | null {
     if (!list.length) return null;
-    const models = made ??= { berries: berries(), rough: rough(true), bare: rough(false) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
-    // (the ferns are gone in winter)
-    const kinds = (['berries', 'rough'] as const).flatMap((kind) => {
+    const models = made ??= { berries: berries(), rough: rough(true), bare: rough(false), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3();
+    // (in winter the ferns are gone and the sedge is straw)
+    const { x: leaves, w: dull } = seasonLook.value, now = { berries: models.berries, rough: leaves < 0.35 ? models.bare : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
+    const kinds = (['berries', 'rough', 'sedge'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
-        return own.length ? [{ own, y: own.map((g) => sampleGrid(t.terrain[0], g.x, g.z) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), may: new Int8Array(own.length), stand: stand(own.length, kind === 'rough' && seasonLook.value.x < 0.35 ? models.bare : models[kind]) }] : [];
+        return own.length ? [{ own, y: own.map((g) => sampleGrid(t.terrain[0], g.x, g.z) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
     });
     return asSeen(t.bounds, REACH, (x, z) => {
         for (const k of kinds) {

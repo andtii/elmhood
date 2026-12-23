@@ -6,7 +6,8 @@ import { hashXZ, rng } from './rand.ts';
 /** Metres from a trunk's middle: beyond where mushrooms stand. */
 const FROM = 2.3, OVER = 2.6;
 
-export type Growth = { kind: 'berries' | 'rough'; x: number; z: number; yaw: number; s: number };
+/** What stands where: blueberry; stones with moss and a fern; a tuft of sedge, which no wood has: whoever lays a bank by water puts it there. */
+export type Growth = { kind: 'berries' | 'rough' | 'sedge'; x: number; z: number; yaw: number; s: number };
 
 /** What may stand between a wood's `trees`, within `b`. */
 export function undergrowthOf(trees: Iterable<readonly [x: number, z: number]>, b: { minX: number; maxX: number; minZ: number; maxZ: number }): Growth[] {

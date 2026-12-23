@@ -5,6 +5,7 @@ import { berriesAt } from '@elmhood/town-kit';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
 import { isWood } from '../light/tileColour.ts';
 import { shroomsOf } from '../../svamp/patches.ts';
+import { sedge } from './sedge.ts';
 import { undergrowthOf } from './undergrowthPlan.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
@@ -26,6 +27,15 @@ describe('undergrowth', () => {
         const off = list.filter((g) => !isWood(t, g.x, g.z)).length;
         expect(off).toBeGreaterThan(0);            // the wood has edges and paths ...
         expect(off).toBeLessThan(list.length / 2); // ... and is a wood
+    });
+    it('has a tuft of sedge as high and wide as one by a brook, in few triangles', () => {
+        for (const g of [sedge(false), sedge(true)]) {
+            g.computeBoundingBox();
+            const { min, max } = g.boundingBox!;
+            expect(min.y).toBe(0); expect(max.y).toBeGreaterThan(0.4); expect(max.y).toBeLessThan(0.46);
+            for (const wide of [max.x - min.x, max.z - min.z]) { expect(wide).toBeGreaterThan(0.45); expect(wide).toBeLessThan(0.65); }
+            expect(g.index!.count / 3).toBeLessThan(70);
+        }
     });
     it('hides hardly any mushroom', () => {
         const shrooms = shroomsOf(t, '2026-09-10'), low = list.filter((g) => isWood(t, g.x, g.z));
