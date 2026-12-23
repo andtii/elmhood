@@ -62,7 +62,7 @@ const TREES: Partial<Record<PlantKind, { hint: string; tall: number }>> = {
     fruit: { hint: 'o', tall: 11.5 }, leafy: { hint: 'tb', tall: 11.5 }, birch: { hint: 'b', tall: 14 }, spruce: { hint: 's', tall: 17 }, pine: { hint: 'n', tall: 17 },
 };
 /** How tall the garden's own models are at size 1 (models.ts), and what they are when nobody said. */
-const HIGH: Partial<Record<ThingKind, number>> = { bush: 0.95, thuja: 1, stone: 1, flowers: 0.3 };
+const HIGH: Partial<Record<ThingKind, number>> = { bush: 0.95, thuja: 1, stone: 1, flowers: 0.3, flagpole: 8 };
 
 /** A thing `high` metres tall. */
 export function plant(kind: PlantKind, p: XZ, yaw: number, v: number, high?: number): Thing {

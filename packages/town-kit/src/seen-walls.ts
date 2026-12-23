@@ -345,7 +345,7 @@ export function garageOpenings(m: MeshBuilder, b: GenBuilding, doorEdge: number)
 }
 
 /** Draws them. */
-export const addGarageOpenings = (m: MeshBuilder, b: GenBuilding, doorEdge: number, trim: Color) => garageOpenings(m, b, doorEdge).forEach((p, k) => draw(p, b, { trim }, k));
+export const addGarageOpenings = (m: MeshBuilder, b: GenBuilding, doorEdge: number, trim: Color) => garageOpenings(m, b, doorEdge).forEach((p, k) => draw(p, b, { trim: b.casingColour ? new Color(b.casingColour) : trim }, k));
 
 /** How high over the floor the wall goes at `a`: to the roof of a low part (low-part.ts; an opening is in the part its middle, `mid`, is in), to the eaves, and up in a gable that stands on it. */
 export function wallTopAt(e: Edge, a: number, b: GenBuilding, parts: readonly RoofPart[], mid = a): number {
@@ -418,9 +418,9 @@ function openRail(solid: MeshBuilder, p: Placed, main: Placed | undefined) {
 }
 
 /** Draws a house's openings, battens and band. `solid` gets the steps at its other doors. */
-export function addSeenWalls(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, parts: readonly RoofPart[] | null, style: number) {
+export function addSeenWalls(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, { trim }: HouseLook, parts: readonly RoofPart[] | null, style: number) {
   if (!b.openings && !b.battens && !b.band) return;
-  const placed = placeOpenings(m, b), main = mainDoor(b, placed);
+  const placed = placeOpenings(m, b), main = mainDoor(b, placed), look = { trim: b.casingColour ? new Color(b.casingColour) : trim };
   placed.forEach((p, k) => {
     draw(p, b, look, k, style, parts ?? []);
     if (p.o.rail) openRail(solid, p, main);

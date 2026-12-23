@@ -256,6 +256,12 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: n
         const r = rng(v * 1e6), c = hex('#8b8983').offsetHSL(0, 0, (r() - 0.5) * 0.1);
         g.blob([0, 0.35, 0], [0.85, 0.7, 0.68], 0, 0.2, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
     },
+    // (a villa's, without a flag)
+    flagpole(g) {
+        g.tube([0, -0.3, 0], [0, 7.88, 0], 0.055, 0.03, 6, WHITE);
+        g.box([-0.07, 7.86, -0.07], [0.07, 8, 0.07], hex('#c9a24a'));
+        g.box([-0.12, -0.3, -0.12], [0.12, 0.5, 0.12], STEEL);
+    },
     mailboxes(g) {
         g.box([-1.2, 0.85, -0.05], [1.2, 0.95, 0.05], WOOD);
         for (const x of [-1, 1]) g.box([x - 0.05, -0.3, -0.05], [x + 0.05, 0.9, 0.05], WOOD);
@@ -276,7 +282,7 @@ export const TRAMPOLINE_MAT = 0.75;
 /** What you bump into: half width, height, half depth (none: walk through it). */
 export const SOLID: Partial<Record<ThingKind, readonly [number, number, number]>> = {
     shed: [1.5, 2.6, 1.1], playhouse: [0.8, 1.6, 0.6], trampoline: [1.3, 0.75, 1.3], table: [0.75, 0.77, 0.45], greenhouse: [1.25, 2, 0.95],
-    woodpile: [1.1, 1.1, 0.3], bins: [0.6, 1, 0.3], mailbox: [0.15, 1.25, 0.12], mailboxes: [1.2, 1.25, 0.15], car: [0.88, 1.4, 2.1], beds: [1, 0.36, 1.05],
+    woodpile: [1.1, 1.1, 0.3], bins: [0.6, 1, 0.3], mailbox: [0.15, 1.25, 0.12], mailboxes: [1.2, 1.25, 0.15], car: [0.88, 1.4, 2.1], beds: [1, 0.36, 1.05], flagpole: [0.12, 8, 0.12],
 };
 
 /** A thing's middle and its corners, as big as what one bumps into; a small one's middle alone. */

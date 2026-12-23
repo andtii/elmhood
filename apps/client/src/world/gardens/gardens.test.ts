@@ -255,7 +255,7 @@ describe('gardens', () => {
         };
         let less = 0;
         // (a hair larger, so that the models kept aren't taken)
-        for (const kind of ['shed', 'playhouse', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox', 'mailboxes'] as const) for (const v of [0.1, 0.6, 0.9]) {
+        for (const kind of ['shed', 'playhouse', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox', 'flagpole', 'mailboxes'] as const) for (const v of [0.1, 0.6, 0.9]) {
             const cut = thingModel(kind, v, 1.0001).rest, spy = vi.spyOn(Geo.prototype, 'box').mockImplementation(function (this: Geo, min, max, c, uv) { box.call(this, min, max, c, uv); }), whole = thingModel(kind, v, 1.0001).rest;
             spy.mockRestore();
             less += whole.idx.length - cut.idx.length;

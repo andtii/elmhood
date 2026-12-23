@@ -24,6 +24,8 @@ export type TileLook = {
   roof?: string;
   /** bargeboards, gutters, porch posts */
   trim?: string;
+  /** the casings of the windows and doors in `openings`, where they are of another colour than the corner boards */
+  casings?: string;
   /** low: one storey; attic: a storey and a half; two: two storeys */
   type?: HouseType;
   walls?: HouseWalls;
@@ -201,6 +203,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.each) o.each = l.each;
     if (l.roof) o.roofColour = l.roof;
     if (l.trim) o.trimColour = l.trim;
+    if (l.casings) o.casingColour = l.casings;
     if (l.walls) o.walls = l.walls;
     if (l.walls === 'brick') o.brickSeen = true;
     if (l.roofShape) {
