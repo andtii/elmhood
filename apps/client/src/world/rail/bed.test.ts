@@ -16,19 +16,32 @@ const S: Section = { x: 0, y: 100, z: 30, tx: 0, tz: 1, s: 30 };
 const sides = (mapped: (x: number, z: number) => boolean, ...others: RailEdge[]) => { const me = edge('me', 0), [a, b] = bedSides(S, (e) => e === me, graph(me, ...others), mapped); return S.tz > 0 ? { plus: a!, minus: b! } : { plus: b!, minus: a! }; };
 
 describe('a track\'s ballast', () => {
-    it('goes as far out on both sides of a lone track', () => {
-        expect(sides(free)).toEqual({ plus: { w: 2.5, laid: true }, minus: { w: 2.5, laid: true } });
+    /** a lone track's side: laid, some 2.5 m out, its edge not drawn with a ruler */
+    const lone = (q: { w: number; laid: boolean; out?: number }) => { expect(q.w).toBeGreaterThan(2.25); expect(q.w).toBeLessThan(2.75); expect(q.laid).toBe(true); expect(q.out).toBeUndefined(); };
+    it('goes about as far out on both sides of a lone track', () => {
+        const s = sides(free);
+        lone(s.plus); lone(s.minus);
     });
 
-    it('meets the next track\'s half way, but not a far one\'s, a higher one\'s, nor over something mapped', () => {
+    it('meets the next track\'s half way, but not one very far off, a higher one\'s, nor over something mapped', () => {
         expect(sides(free, edge('n', 5)).plus).toEqual({ w: 2.55, laid: true });
         expect(sides(free, edge('n', 5.9)).plus.w).toBeCloseTo(3, 6);
-        expect(sides(free, edge('n', 5.9)).minus.w).toBe(2.5);
-        expect(sides(free, edge('n', 6.4)).plus.w).toBe(2.5);
-        expect(sides(free, edge('n', 5.9, 100.5)).plus.w).toBe(2.5);
+        lone(sides(free, edge('n', 5.9)).minus);
+        lone(sides(free, edge('n', 14.4)).plus);
+        lone(sides(free, edge('n', 5.9, 100.5)).plus);
+        lone(sides(free, edge('n', 9, 100.5)).plus);
         // a path down the middle between them
-        expect(sides((x) => Math.abs(x - 2.95) < 0.3, edge('n', 5.9)).plus).toEqual({ w: 2.5, laid: true });
+        lone(sides((x) => Math.abs(x - 2.95) < 0.3, edge('n', 5.9)).plus);
+        lone(sides((x) => Math.abs(x - 4.5) < 0.3, edge('n', 9)).plus);
         expect(sides((x) => Math.abs(x) > 2, edge('n', 5.9)).plus.laid).toBe(false);
+    });
+
+    it('goes on over the ground to one farther off, from either side and with no strip of lawn left', () => {
+        for (const d of [6.1, 7, 9, 11.5, 13.8]) {
+            const q = sides(free, edge('n', d));
+            expect(q.plus.w, `${d} m`).toBe(3); expect(q.plus.out!, `${d} m`).toBeCloseTo(d / 2 + 0.05, 6);
+            lone(q.minus);
+        }
     });
 
     it('on the real tracks its edge lies on the ground, the crown where it was', () => {
