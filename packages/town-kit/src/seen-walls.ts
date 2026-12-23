@@ -92,7 +92,7 @@ export function namedWalls(b: GenBuilding, walls: readonly Edge[]): Partial<Reco
   for (const [side, turn] of Object.entries(SIDES) as [keyof typeof SIDES, number][]) {
     const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t);
     const far = (e: Edge) => { const [px, , pz] = e.w.at(0, 0); return px * x + pz * z; };
-    const facing = walls.filter((e) => e.L > 1.5 && e.w.n[0] * x + e.w.n[2] * z > 0.8).sort((p, q) => far(q) - far(p) || q.L - p.L);
+    const facing = walls.filter((e) => e.L > 1.4 && e.w.n[0] * x + e.w.n[2] * z > 0.8).sort((p, q) => far(q) - far(p) || q.L - p.L);
     // (a jog of a hand's breadth is no other wall)
     const next = facing.find((e) => far(facing[0]!) - far(e) > 0.6);
     // (nor is a short piece of it that stands a little farther out: the wall is its longest piece)
@@ -113,7 +113,7 @@ export function sidesSaid(b: GenBuilding): Map<number, NonNullable<NonNullable<G
     const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), back = b.sides[`${side}2`], third = b.sides[`${side}3`], own = b.sides[side];
     if (!own && !back && !third) continue;
     const facing = walls.filter((e) => e.w.n[0] * x + e.w.n[2] * z > 0.8), far = (e: Edge) => { const [px, , pz] = e.w.at(0, 0); return px * x + pz * z; }, most = Math.max(...facing.map(far));
-    const next = Math.max(...facing.filter((e) => e.L > 1.5).map(far).filter((f) => most - f > 0.6));
+    const next = Math.max(...facing.filter((e) => e.L > 1.4).map(far).filter((f) => most - f > 0.6));
     for (const e of facing) { const said = next - far(e) > 0.6 && third || most - far(e) > 0.6 && back || own; if (said) out.set(e.i, said); }
   }
   return out;

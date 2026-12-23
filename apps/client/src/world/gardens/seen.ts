@@ -252,7 +252,11 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
     else if (!led && !lanes.length && way && seen.street?.length) out.shut = true;
     // a walk along the house from the door to the drive
     if ((seen.walk || !out.strips.some((s) => s.kind === 'path')) && lanes.length) {
-        const lane = lanes.reduce((p, q) => Math.abs(q.a - dA) < Math.abs(p.a - dA) ? q : p), o = Math.max(dO + 0.9, 0.9);
+        const lane = lanes.reduce((p, q) => Math.abs(q.a - dA) < Math.abs(p.a - dA) ? q : p);
+        // (as near the door as what stands out between it and the drive lets it: another part of the house, most often)
+        let o = Math.min(dO + 0.9, 0.9);
+        const n = Math.ceil(Math.abs(lane.a - dA) / 0.5), hits = () => Array.from({ length: n + 1 }, (_, i) => dA + ((lane.a - dA) * i) / Math.max(1, n)).some((a) => [-0.6, 0, 0.6].some((k) => near.inHouse(...f.at(a, o + k))));
+        while (o < Math.max(dO + 0.9, 0.9) && hits()) o = Math.min(Math.max(dO + 0.9, 0.9), o + 0.3);
         strip(f.at(dA, dO), f.at(dA, o), 1.3, 'path', seen.walk);
         strip(f.at(dA, o), f.at(lane.a, o), 1.3, 'path', seen.walk);
         // (a drive that ends before the house)

@@ -14,7 +14,7 @@ import { looks as town } from '../../../../../town/tiles/+1_-1/looks.ts';
 import { asLoaded } from '../asLoaded.ts';
 import { registerTerrain, sampleGrid, unregisterTerrain } from '../terrain.ts';
 import { workTile, type TileWork } from '../tileWork.ts';
-import { DUG, STEEP, digOut } from './cellarDrive.ts';
+import { APRON, DUG, STEEP, cellarDrive, digOut } from './cellarDrive.ts';
 
 const ID = 'w1408923439', gen = JSON.parse(readFileSync('../../town/tiles/+1_-1/tile.gen.json', 'utf8')) as GenTile, DT = 1 / 60;
 type Look = HouseLooks[string];
@@ -39,6 +39,15 @@ describe('a drive down to a garage in the cellar', () => {
         // a deeper door has the same slope: there is no more room
         const deeper = only(make({ openings: { front: [{ ...FRONT.front![0]!, y: -2.4 }] } }).work);
         expect((Math.min(...deeper.top) - deeper.foot) / (inSunk(deeper, ...deeper.b).L - deeper.level)).toBeLessThan(STEEP + 1e-6);
+    });
+    it('has a shorter level before the door where the street is so near that it would not be dug else', () => {
+        // a wall along x, the lawn rising 0.12 a metre from it, the street so many metres out
+        const to = (street: number) => cellarDrive({ wall: { at: (a, y, o) => [a, y, o], n: [0, 0, 1] }, long: 7, a: 3, w: 2.4, foot: -1.2 }, [0, 1], 'asphalt', 4, [], (_, z) => z < street, (_, z) => 0.12 * z);
+        const near = to(3.7)!, far = to(8)!;
+        expect(near.level).toBe(APRON / 2);
+        expect(0.12 * 0.3 - near.foot).toBeGreaterThan(DUG);
+        expect(far.level).toBe(APRON);
+        expect(to(2.6)).toBeUndefined();
     });
     it('is left as it is where nobody said so, or nothing leads to it', () => {
         expect(make({}).work.sunk).toBeUndefined();
