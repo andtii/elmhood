@@ -2,6 +2,7 @@
 // multiplied into the vertex colours, so the room is drawn with one unlit material (no light sources,
 // no shadows to render). Large surfaces are built in cells (`sheet`), so a pool of light shows on them.
 import type { BufferGeometry, Color } from 'three';
+import type { LocalFrame } from './hand.ts';
 import type { MeshBuilder, V3 } from './mesh-builder.ts';
 
 export type RoomLamp = {
@@ -38,6 +39,28 @@ export function bakeLamps(geo: BufferGeometry, lamps: readonly RoomLamp[], ambie
     n[0] = nor.getX(i); n[1] = nor.getY(i); n[2] = nor.getZ(i);
     lightOn(p, n, lamps, ambient, e);
     col.setXYZ(i, Math.min(1, col.getX(i) * e[0]), Math.min(1, col.getY(i) * e[1]), Math.min(1, col.getZ(i) * e[2]));
+  }
+  col.needsUpdate = true;
+  return geo;
+}
+
+/** A room's inside, in its building's frame, and what stands on its floor. */
+export type RoomBox = { u0: number; u1: number; v0: number; v1: number; y0: number; y1: number; stands?: readonly { u0: number; u1: number; v0: number; v1: number }[] };
+
+/** Less light where a room closes in: along its corners, where the floor meets the wall and, on the floor, under and
+ *  close round what stands on it. Goes after or before bakeLamps: it only multiplies the vertex colours. */
+export function shadeCorners(geo: BufferGeometry, f: LocalFrame, r: RoomBox, deep = 0.34, wide = 0.5): BufferGeometry {
+  const pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), col = geo.getAttribute('color');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) - f.cx, z = pos.getZ(i) - f.cz, u = x * f.c + z * f.s, v = z * f.c - x * f.s, y = pos.getY(i) - f.base;
+    const nx = nor.getX(i), nz = nor.getZ(i), nu = nx * f.c + nz * f.s, nv = nz * f.c - nx * f.s, ny = nor.getY(i);
+    let k = 1;
+    // each side of the room, but for the one the face itself lies along
+    const side = (d: number, facing: number) => { if (facing < 0.7) k *= 1 - deep * Math.exp(-Math.max(0, d) / wide); };
+    side(u - r.u0, nu); side(r.u1 - u, -nu); side(v - r.v0, nv); side(r.v1 - v, -nv); side(y - r.y0, ny); side(r.y1 - y, -ny);
+    if (ny > 0.9 && y < r.y0 + 0.05) for (const s of r.stands ?? [])
+      k *= 1 - 0.45 * Math.exp(-Math.hypot(Math.max(s.u0 - u, 0, u - s.u1), Math.max(s.v0 - v, 0, v - s.v1)) / 0.22);
+    col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
   }
   col.needsUpdate = true;
   return geo;
