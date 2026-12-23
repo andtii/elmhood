@@ -41,6 +41,8 @@ export type TileJob = {
     hand: string[];
     /** where shops have fronts of their own, by their doors: no steps or porch there */
     shops: XZ[];
+    /** the doors of all the places in its buildings, with a front or not: no bin before them (`shops` unless said) */
+    doors?: XZ[];
     gardens: boolean;
     /** the day of the year, for what grows in the gardens' beds */
     day?: number;
@@ -102,7 +104,7 @@ export const FRONT = 4;
 /** The physics takes about a millisecond for a thousand triangles (on a fast computer). */
 const PIECE = 6000;
 
-export function workTile({ tile, streets, hand, shops, gardens: garden, edges, day, cuts: halls = [] }: TileJob): TileWork {
+export function workTile({ tile, streets, hand, shops, doors = shops, gardens: garden, edges, day, cuts: halls = [] }: TileJob): TileWork {
     const t: GenTile = { ...tile, props: withoutYards(tile.props) }, skip = new Set(hand), shopAt = (x: number, z: number) => shops.some((p) => Math.hypot(p[0] - x, p[1] - z) < FRONT);
     const lawn: GenTile['terrain'][0] = { ...t.terrain[0], sunk: undefined }, n = lawn.n;   // (without what was dug when it was made before)
     let g = lawn;
@@ -176,7 +178,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, d
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
         ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
-        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), shops), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), homeDoors: fronts, buildings,
+        loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), doors), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces[0] ?? null, [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), homeDoors: fronts, buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: [...under, ...over], groundPieces: under.length,
         mass: block.triangles ? block.trimesh() : null,
