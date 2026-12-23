@@ -57,7 +57,7 @@ export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x:
     const { x: leaves, w: dull } = seasonLook.value, now = { berries: models.berries, rough: leaves < 0.35 ? models.bare : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
     const kinds = (['berries', 'rough', 'sedge'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
-        return own.length ? [{ own, y: own.map((g) => sampleGrid(t.terrain[0], g.x, g.z) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
+        return own.length ? [{ own, y: own.map((g) => (g.y ?? sampleGrid(t.terrain[0], g.x, g.z)) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
     });
     return asSeen(t.bounds, REACH, (x, z) => {
         for (const k of kinds) {

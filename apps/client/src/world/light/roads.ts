@@ -118,9 +118,17 @@ function dashes(pts: XZ[], s0: number): V[][] {
  *  each square's diagonal from (i, j) to (i + 1, j + 1). */
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
 
+/** Put a model into the same surface batch as the nearby roads. */
+function appendGeo(d: Out, o: Geo, roughness: number) {
+    const at = d.pos.length / 3;
+    for (let k = 0; k < o.pos.length; k += 3) { d.tuv.push(o.pos[k]! + o.pos[k + 1]!, o.pos[k + 2]! + o.pos[k + 1]!); d.srf.push(S_PLAIN, roughness, 99); }
+    for (const [to, from] of [[d.pos, o.pos], [d.nrm, o.nor], [d.col, o.col]] as const) for (const v of from) to.push(v);
+    for (const k of o.idx) d.idx.push(at + k);
+}
+
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
 export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
-    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = []): RoadMesh | null {
+    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], details?: Geo): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const samples = { step: g.step, n: g.n, origin: [g.x0, g.z0] as const, heights: g.heights };
     /** Lays convex polygon `q` on the ground, `lift` above it, cut at the ground's triangles. */
@@ -183,16 +191,15 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
     const size = (g.n - 1) * g.step, inCell = (x: number, z: number) => x >= g.x0 && x < g.x0 + size && z >= g.z0 && z < g.z0 + size;
     for (const cr of crossings) panelMesh(d, cr, (k) => inCell(cr.tracks[k]!.x, cr.tracks[k]!.z), solid);
     for (const cr of crossings) for (const c of crossesOf(cr, listed)) if (inCell(c.x, c.z)) {
-        const o = new Geo(), at = d.pos.length / 3, y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, c.x, c.z);
+        const o = new Geo(), y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, c.x, c.z);
         o.append(post(false, cr.tracks.length), [c.x, y, c.z], Math.atan2(c.fx, c.fz));
-        for (let k = 0; k < o.pos.length; k += 3) { d.tuv.push(o.pos[k]! + o.pos[k + 1]!, o.pos[k + 2]! + o.pos[k + 1]!); d.srf.push(S_PLAIN, 0.6, 99); }
-        for (const [to, from] of [[d.pos, o.pos], [d.nrm, o.nor], [d.col, o.col]] as const) for (const v of from) to.push(v);
-        for (const k of o.idx) d.idx.push(at + k);
+        appendGeo(d, o, .6);
         const stem = new Geo(), n = solid.v.length / 3;
         stem.box([c.x - POST_R, y - 0.3, c.z - POST_R], [c.x + POST_R, y + 3, c.z + POST_R], GREY);
         for (const v of stem.pos) solid.v.push(v);
         for (const k of stem.idx) solid.i.push(n + k);
     }
+    if (details?.count) appendGeo({ pos, nrm, col, tuv, srf, idx }, details, .95);
     if (!idx.length && !d.idx.length) return null;
     const asParts = (o: Out): RoadParts => ({ pos: Float32Array.from(o.pos), nrm: Float32Array.from(o.nrm), col: Float32Array.from(o.col), tuv: Float32Array.from(o.tuv), srf: Float32Array.from(o.srf), idx: Uint32Array.from(o.idx) });
     return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null,

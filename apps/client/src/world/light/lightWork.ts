@@ -13,6 +13,8 @@ import { cleared, padded, padLevel, type Site } from './sites.ts';
 import { onHouse, type FarHouse, type Keep } from './houses.ts';
 import { onPlace, type Place } from './farms.ts';
 import type { Packed, Trimesh } from '../packed.ts';
+import { groundGrid, type GroundGrid } from './groundGrid.ts';
+import { streams, type Streams } from '../water/streams.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
@@ -61,6 +63,8 @@ export type LightCell = {
     /** LAKE_N × LAKE_N: the water's level over each lake pixel and the pixels round a lake (the water surface is
      *  drawn there; the bank hides it on land), NaN elsewhere */
     water: Float32Array;
+    streams?: Streams;
+    cut?: GroundGrid;
     /** per vertex (as `heights`): the shore band's (level × near, near), water/lake.ts setShore */
     shore: Float32Array;
     /** its roads laid on its ground (roads.ts), or null */
@@ -230,11 +234,7 @@ const OPEN_CLASS: Partial<Record<number, OpenKind>> = { [CLASS.open]: 'base', [C
 function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes, mown: readonly [number, number][][]): number[] {
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
     const k = classAt(b, classes, x, z);
-    if (k === CLASS.water) {
-        let n = 0;
-        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (classAt(b, classes, x + u * PX, z + v * PX) === CLASS.water) n++;
-        if (n < LAKE_PX) return STREAM_RGB;
-    }
+    if (k === CLASS.water && !isLake(b, classes, x, z)) return STREAM_RGB;
     const open = OPEN_CLASS[k];
     return open && !mown.some((r) => inRing(r, x, z)) ? grassAt(open, x, z, homes) : RGB[k] ?? RGB[0]!;
 }
@@ -327,10 +327,28 @@ export function tileEdges(tx: number, ty: number, grid: (tx: number, ty: number)
 /** Which sides of a cell are stitched to tiles: 'nswe' order, e.g. 'n-w-'. */
 export const edgeKey = (e: Edges) => `${e.n ? 'n' : '-'}${e.s ? 's' : '-'}${e.w ? 'w' : '-'}${e.e ? 'e' : '-'}`;
 
+export type BrookBlocks = Map<string, { b: MidBlock; classes: Uint8Array }>;
+
+/** The same halo as the lake levels. Never extend the last pixel across a block boundary. */
+export function brookMap(b: MidBlock, classes: Uint8Array, blocks?: BrookBlocks) {
+    const here = { b, classes };
+    const at = (x: number, z: number) => {
+        const bx = Math.floor(x / b.size), by = Math.floor(-z / b.size);
+        return bx === b.bx && by === b.by ? here : blocks?.get(`${bx}_${by}`);
+    };
+    return {
+        wet(x: number, z: number) {
+            const m = at(x, z);
+            return !!m && classAt(m.b, m.classes, x, z) === CLASS.water && !isLake(m.b, m.classes, x, z);
+        },
+        height: (x: number, z: number) => blockHeight(at(x, z)?.b ?? b, x, z),
+    };
+}
+
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). `listed`: the level crossings
  *  whose crosses and signals are drawn elsewhere (town/crossings.json). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = []): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], blocks?: BrookBlocks): LightCell {
     const c = cellCorner(tx, ty);
     // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
     const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
@@ -383,6 +401,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     // its roads (roads.ts): those that touch it, with a gap where one meets the line on a bank or in a cutting (it
     // goes under or over the line on a bridge there) or is a bridge itself; level crossings go over the bed
     const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z));
+    const map = brookMap(b, classes, blocks);
     const trees: number[] = [], rings = new Map<FarHouse, [number, number][]>();
     const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z)
         && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5));
@@ -391,7 +410,9 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const px = keep(x + (hash01(x, z, 1) - 0.5) * TREE_GRID * 0.8, c.x), pz = keep(z + (hash01(x, z, 2) - 0.5) * TREE_GRID * 0.8, c.z);
         if (inWood(px, pz)) trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
-    const under = undergrowthOf(Array.from({ length: trees.length / 3 }, (_, k) => [trees[k * 3]!, trees[k * 3 + 1]!] as const), { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }).filter((g) => inWood(g.x, g.z));
+    const under = undergrowthOf(Array.from({ length: trees.length / 3 }, (_, k) => [trees[k * 3]!, trees[k * 3 + 1]!] as const), { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }).filter((g) => inWood(g.x, g.z)
+        // Blueberry clumps and off-centre fern fronds reach 1.5 m from their root.
+        && !map.wet(g.x - 2, g.z) && !map.wet(g.x + 2, g.z) && !map.wet(g.x, g.z - 2) && !map.wet(g.x, g.z + 2));
     // (a yard tree, a broad-leaved one: a scale below nothing)
     for (const { tree } of places) if (tree && tree[0] >= c.x && tree[0] < c.x + LIGHT && tree[1] >= c.z && tree[1] < c.z + LIGHT) trees.push(tree[0], tree[1], -tree[2]);
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
@@ -408,14 +429,19 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), under, normals, lake: lakes.mask, water: lakes.water, shore,
-        roads: near.parts.length || overpasses.length || banks.length || places.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
+    const channels = streams({ origin: [c.x, c.z], n: LIGHT_N, step: LIGHT_STEP, heights }, PX, (x, z) =>
+        map.wet(x, z) &&
+        !(edges.n && z < c.z || edges.s && z > c.z + LIGHT || edges.w && x < c.x || edges.e && x > c.x + LIGHT) &&
+        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under);
+    const cut = channels && groundGrid(c, { heights, normals, shore }, LIGHT_N, LIGHT_STEP, COLOUR_STEP, COLOUR_N, channels);
+    return { tx, ty, heights, colour, under, cut, streams: channels?.water, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
+        roads: near.parts.length || overpasses.length || banks.length || places.length || channels?.details.count ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
             // a deck is drawn by the cell its middle is in, with what holds it up standing on the ground there
             overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),
             rails, (x, z) => banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))),
             // the stone laid on the bank's front under each end of a deck
             overpasses.filter((o) => o.r.b === 'over').flatMap((o) => conesOf(o, rails, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))),
-            crossings, listed, places) : null };
+            crossings, listed, places, channels?.details) : null };
 }
 
 /** Ground height `h` at (x, z) with the banks over it, but not within RAIL_ROOM of a rail (a bank's front ends before:

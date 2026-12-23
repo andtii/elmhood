@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { bedOf } from '../ground/trianglesAt.ts';
+import { CLASS, brookMap } from '../light/lightWork.ts';
+import { groundGrid } from '../light/groundGrid.ts';
+import { streams } from './streams.ts';
+import { waterQuads } from './lake.ts';
+import type { Growth } from '../nature/undergrowthPlan.ts';
+
+const grid = (x = 0) => ({ origin: [x, 0] as const, n: 11, step: 5, heights: new Float32Array(121).fill(100) });
+const wet = (_x: number, z: number) => z === 25;
+const height = (x: number) => -x;
+
+describe('a mapped brook', () => {
+    it('sets the water below the grass and above a walkable bed, with a matching cut through the old ground', () => {
+        const g = grid(), under: Growth[] = [];
+        const brook = streams(g, 10, wet, height, [], under)!;
+        const { banks, water } = brook;
+        const cut = groundGrid({ x: 0, z: 0 }, { ...g, normals: new Float32Array(363), shore: new Float32Array(242) }, 11, 5, 10, 6, brook);
+        const land = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(0, cut.bedStart)));
+        const bottom = bedOf(Float32Array.from(banks.pos), Uint32Array.from(banks.idx));
+        const surface = bedOf(water.position, water.index);
+        for (let x = .1; x < 50; x += .39) {
+            for (let z = 20.1; z < 30; z += .24) {
+                const b = bottom(x, z), l = land(x, z), w = surface(x, z);
+                expect(b ?? l).not.toBeNull();
+                if (w != null) {
+                    expect(l).toBeNull();
+                    expect(w).toBeGreaterThan(99.6);
+                    expect(w).toBeLessThan(99.8);
+                }
+            }
+        }
+        // Even at a pinch there is room to wade between the banks.
+        const mid = 25 + .95 * Math.sin(25 * .15);
+        expect(bottom(25, mid)!).toBeLessThan(surface(25, mid)!);
+        expect(water.across.length).toBe(water.position.length / 3);
+        expect(under.length).toBeLessThanOrEqual(200);
+        expect(under.length).toBeGreaterThan(0);
+        expect(under.every((q) => q.kind === 'sedge')).toBe(true);
+        expect(streams(g, 10, () => false, height)).toBeUndefined();
+    });
+
+    it('matches width, height and phase across cells and reverses the current on the opposite grade', () => {
+        const edge = (left: number) => {
+            const { water: s } = streams(grid(left), 10, wet, height)!;
+            const at = new Set<string>();
+            for (let i = 0; i < s.phase.length; i++) if (s.position[i * 3] === 50) {
+                at.add([s.position[i * 3 + 1], s.position[i * 3 + 2], s.phase[i]].map((v) => v!.toFixed(3)).join(','));
+            }
+            return [...at].sort();
+        };
+        expect(edge(0)).toEqual(edge(50));
+        expect(edge(0).length).toBeGreaterThan(1);
+        const { water } = streams(grid(), 10, wet, (x) => x)!;
+        expect(Math.min(...water.phase)).toBeCloseTo(4);
+        const lake = waterQuads(0, 0, new Float32Array([101]), 1, 10, water);
+        expect(lake.position.length).toBe(12 + water.position.length);
+        expect(lake.index[6]).toBe(4);
+    });
+
+    it('uses the neighbouring far map for a crossing, without inventing water beyond a missing block', () => {
+        const block = (bx: number) => ({
+            b: { bx, by: -1, size: 50, n: 2, heights: new Float32Array(4), cells: 1, subs: 1,
+                forest: new Uint8Array(1), buildings: [], png: new Uint8Array() },
+            classes: new Uint8Array(25).fill(CLASS.water, 10, 15),
+        });
+        const a = block(0), b = block(1), blocks = new Map([['0_-1', a], ['1_-1', b]]);
+        expect(brookMap(a.b, a.classes).wet(55, 25)).toBe(false);
+        for (const m of [a, b]) {
+            const map = brookMap(m.b, m.classes, blocks);
+            const { water } = streams(grid(m.b.bx * 50), 10, map.wet, map.height)!;
+            const y = bedOf(water.position, water.index)(50, 25.4);
+            expect(y).toBeGreaterThan(99.6);
+            expect(y).toBeLessThan(99.8);
+        }
+    });
+
+    it('ends in a culvert short of the road, without cutting the carriageway', () => {
+        const g = grid();
+        const b = streams(g, 10, (x, z) => wet(x, z) && x < 30, height, [{ pts: [[35, 0], [35, 50]], w: 4 }])!;
+        expect(b.culverts).toBe(1);
+        expect(b.cuts.flat().every(([x]) => x < 33)).toBe(true);
+        expect(streams(g, 10, wet, height, [{ pts: [[0, 35], [50, 35]], w: 4 }])!.culverts).toBe(0);
+    });
+});

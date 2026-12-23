@@ -4,6 +4,7 @@
 import type { GenTile } from '@elmhood/town-kit';
 import type { StreetData } from './streetPaint.ts';
 import { signSpot } from '../props/signSpot.ts';
+import { triangleY } from './trianglesAt.ts';
 import { sampleGrid } from '../terrain.ts';
 
 /** A surface lying over the terrain: streets, pavements, bridges. */
@@ -33,14 +34,11 @@ export function surfaceTops(xs: ArrayLike<number>, zs: ArrayLike<number>, grid: 
         for (let t = 0; t < ix.length; t += 3) {
             const a = ix[t]! * 3, b = ix[t + 1]! * 3, c = ix[t + 2]! * 3;
             const ax = v[a]!, az = v[a + 2]!, bx = v[b]!, bz = v[b + 2]!, cx = v[c]!, cz = v[c + 2]!;
-            const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-            if (Math.abs(d) < 1e-7) continue; // upright
             const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz);
             for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
                 for (const k of cells.get(cell(i, j)) ?? []) {
-                    const x = xs[k]!, z = zs[k]!, u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
-                    if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) continue;
-                    const y = u * v[a + 1]! + w * v[b + 1]! + (1 - u - w) * v[c + 1]!;
+                    const y = triangleY(v, a, b, c, xs[k]!, zs[k]!);
+                    if (y == null) continue;
                     if (y > top[k]! && y < most[k]!) top[k] = y;
                 }
             }
