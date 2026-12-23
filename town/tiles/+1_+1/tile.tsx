@@ -33,7 +33,7 @@ export default component<TileLayerProps>((ctx) => {
         yield;
         // one mesh for what stays: the solid things and the rest
         const all = new MeshBuilder();
-        for (const k of ['pos', 'col', 'fa', 'fb'] as const) { for (const v of props.solid[k]) all[k].push(v); for (const v of props.soft[k]) all[k].push(v); }
+        all.append(props.solid); all.append(props.soft);
         add(all, 'furniture');
         yield;
         const summer = add(props.summer, 'summer furniture');
