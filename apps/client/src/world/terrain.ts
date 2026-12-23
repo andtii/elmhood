@@ -5,10 +5,10 @@ import { sampleGrid } from '../../../../packages/protocol/src/pastEdge.ts';
 import { platformTopIn } from './ground/platformTop.ts';
 import { tileAt } from './tileAt.ts';
 
-const grids = new Map<string, GenTile['terrain'][0]>();
+const grids = new Map<string, GenTile['terrain'][0] & { bed?: (x: number, z: number) => number | null }>();
 const tiles = new Map<string, GenTile>();
 
-export function registerTerrain(t: GenTile) { grids.set(t.id, t.terrain[0]); tiles.set(t.id, t); }
+export function registerTerrain(t: GenTile, bed?: (x: number, z: number) => number | null) { grids.set(t.id, bed ? { ...t.terrain[0], bed } : t.terrain[0]); tiles.set(t.id, t); }
 export function unregisterTerrain(id: string) { grids.delete(id); tiles.delete(id); }
 /** The loaded tile (x, z) is in, or undefined. */
 export function genTileAt(x: number, z: number): GenTile | undefined { return tiles.get(tileAt(x, z)); }
@@ -22,7 +22,7 @@ export function platformTopAt(x: number, z: number): number | null {
 export function heightAt(x: number, z: number): number | null {
     const g = grids.get(tileAt(x, z));
     if (!g) return null;
-    return sampleGrid(g, x, z);
+    return g.bed?.(x, z) ?? sampleGrid(g, x, z);
 }
 
 /** Floors raised over the ground by something in the world (a rink's level pad, skating/Rinks.tsx):

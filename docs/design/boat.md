@@ -129,3 +129,27 @@ table. Follow its bank and any islands across the ground triangles. Set
 the surface two centimetres below the lowest crossing and use the lake
 bed and material already drawn in town. Leave incomplete outlines and
 crossing paths alone.
+
+### A brook in the woods
+
+The map paints damp land ten metres at a time. Where the water is too
+narrow for a lake, join adjacent wet pixels, smooth the bends and vary
+the width within that corridor. The local grade gives a direction where
+the map has no recorded current. A break in the data can interrupt it.
+
+Cut the bank outlines from the ground like cellar drives. Lay the dark
+bed, wet earth, moss and grass against the same terrain triangles. The
+water runs about 30 cm below the rim with about 12 cm to wade through.
+The collider and height lookup use the same bed. Where an end points
+into a road, bring it up to a concrete pipe in the verge. The pipe is
+scenery. The road stays continuous.
+
+The banks share the ground map and the lake's wet sand and gravel.
+The strips extend into the next map block using the land pixels already
+read for lake levels. Only places where both blocks have mapped water
+connect. The creek ends where a full town tile takes over.
+
+Sedge grows in clumps on the cut surface. Stones and culverts join the
+road batch. Water joins the lake mesh. A paler strip suggests the bed
+under the shallow edge. It stays opaque, and only the shader moves the
+current. No channel data goes to the server.
