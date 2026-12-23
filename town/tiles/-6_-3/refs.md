@@ -10,6 +10,7 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
 - Outlines: OpenStreetMap. Heights, ridges, flat ends, dormers and low parts: Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0, read point by point
   over each house (metres from the house's left end as seen from the street; heights over the ground, some 0.2 m off; widths within a metre).
 - **w1156921515** and **w1156921517** have a line's `roofHeight` in spite of the laser's roof in the data: the pipeline took …515 for flat and laid …517's ridge at 6.0 m, but the laser's own points along the ridges are 6.7 and 6.6 m over the ground, read by hand.
+- **w1156921527** is flat in two heights: the data's laser roof is one height for the whole outline, between them; its own points are 4.1 m over the west 9 m and 3.3 m over the rest, and the pictures say the same.
 - The pipeline got no roof from …516, 518, 519, 538 and 556 and a flat one from …515: a steep gable beside a flat end doesn't fit any of its shapes. Their heights are read here by hand.
 
 ## What the laser shows
