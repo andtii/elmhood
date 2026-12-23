@@ -207,7 +207,8 @@ export function schedOf(p: Prepared, ti: number): Sched {
     if (sc) return sc;
     const trip = p.tt.trips[ti], c = trip.c, n = c.length / 4, line = p.lines[trip.sh];
     const stop = zeros(n), arr = zeros(n), dep = zeros(n), s = zeros(n);
-    const dwellAt = (k: number) => (p.between.has(stop[k]) ? DWELL_OUT : MIN_DWELL);
+    const own = p.tt.routes[trip.r].dwell;
+    const dwellAt = (k: number) => own ?? (p.between.has(stop[k]) ? DWELL_OUT : MIN_DWELL);
     for (let k = 0; k < n; k++) {
         stop[k] = c[4 * k]; arr[k] = c[4 * k + 1]; dep[k] = c[4 * k + 2]; s[k] = c[4 * k + 3];
         const dwell = dwellAt(k);
@@ -637,7 +638,7 @@ export function seenAt(p: Prepared, t: number, live: Live): Seen[] {
         const me: Seen = { run, pose, s: pose.s, side: 0, hidden: false };
         seen.push(me);
         const len = lengthOf(p.tt.routes[p.tt.trips[run.trip].r]), n = sc.stop.length;
-        if (sc.line.back.length > 0) continue;       // (it comes to the same place again and again, and never queues with itself)
+        if (p.tt.routes[p.tt.trips[run.trip].r].len !== undefined) continue;       // (no bus: it comes to the same place again and again, and never queues with itself)
         // the calls that matter now (in seconds from now)
         for (let k = 0; k < n; k++) {
             if (sc.stop[k] < 0 || Math.abs(sc.s[k] - pose.s) > 250) continue;

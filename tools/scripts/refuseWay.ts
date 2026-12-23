@@ -3,14 +3,33 @@
 //
 // It drives in the lanes as the buses do (busroads.ts), one pass a street, the nearest street not done yet next. A street one can't drive
 // through is backed into: past its mouth, tail first to its last home, and out again nose first, emptying. The same is how it turns round.
-import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
+import { TRUCK, type RefuseWay } from '../../packages/protocol/src/refuse.ts';
 import { DOOR } from '../../packages/buses/src/plan.ts';
 import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Heap } from '../../packages/walk/src/heap.ts';
 import { bend, nearest, poly, reference, thin, type Depth, type Net, type XZ } from './busroads.ts';
 
-/** How long the truck is (m). */
-export const TRUCK = 9;
+/** `way` led a little aside at some places: so far (x, z, m) at `s`, less and less for SIDLE metres either side of it, and not at all where it folds. */
+export function aside(way: Way, at: readonly { s: number; by: XZ }[]): Way {
+    const l = poly(way.pts), pts: XZ[] = [], was: number[] = [], near = (s: number) => at.some((a) => Math.abs(a.s - s) < SIDLE + 2);
+    // (a straight has no points between its ends: some where it is to give way)
+    way.pts.forEach((p, i) => {
+        const s = l.cum[i]!, q = way.pts[i + 1], long = q ? l.cum[i + 1]! - s : 0, n = Math.ceil(long / 2);
+        pts.push(p); was.push(s);
+        for (let k = 1; k < n; k++) { const u = k / n, m = s + long * u; if (near(m)) { pts.push([p[0] + (q![0] - p[0]) * u, p[1] + (q![1] - p[1]) * u]); was.push(m); } }
+    });
+    const smooth = (u: number) => u * u * (3 - 2 * u), out = pts.map(([x, z], i): XZ => {
+        const s = was[i]!, fold = Math.min(1, ...way.back.map((b) => Math.abs(b - s) / 6), s / 6, (l.len - s) / 6);
+        let dx = 0, dz = 0, most = 0;
+        for (const a of at) { const w = 1 - Math.abs(a.s - s) / SIDLE; if (w > most) { most = w; dx = a.by[0]; dz = a.by[1]; } }
+        const w = smooth(Math.max(0, most)) * smooth(Math.max(0, fold));
+        return [x + dx * w, z + dz * w];
+    });
+    const now = poly(out), on = (s: number) => { let i = 0; while (i < was.length - 2 && was[i + 1]! < s) i++; const u = Math.min(1, (s - was[i]!) / (was[i + 1]! - was[i]! || 1)); return now.cum[i]! + (now.cum[i + 1]! - now.cum[i]!) * u; };
+    return { pts: out, back: way.back.map(on), homes: way.homes.map((h) => ({ ...h, s: on(h.s) })), missed: way.missed, does: way.does.map((d) => ({ ...d, s: on(d.s) })) };
+}
+const SIDLE = 14;
+
 /** From its front door, which stands where the timetable has it, to its middle (m). */
 export const FRONT = TRUCK / 2 - DOOR;
 /** Past a street's mouth it goes so far with its middle before it backs (m), and into one it only turns round in, so far. */
@@ -28,7 +47,7 @@ export type Way = { pts: XZ[]; /** from and to, m along it, where it backs */ ba
 
 /** The way past all the `homes`, in from the road at `from` (a node at a road's end) and out there. `not`: what it can't do without
  *  touching something (refuseRoom.ts): `road <id>`, `turn <id>><id>`, `back <id>` (into that street). */
-export function wayPast(net: Net, homes: readonly Home[], from: string, depth: Depth, not: ReadonlySet<string> = new Set()): Way {
+export function wayPast(net: Net, homes: readonly Home[], from: string, depth: Depth, not: ReadonlySet<string> = new Set(), tries = TRIES): Way {
     const D = net.drives, usable = (k: number) => !D[k]!.service && !D[k]!.terminal && !not.has(`road ${D[k]!.id}`), out = (n: string) => (net.out.get(n) ?? []).filter(usable);
     const roads = (n: string) => new Set([...out(n), ...D.keys()].filter((k) => usable(k) && (D[k]!.from === n || D[k]!.to === n)).map((k) => D[k]!.id)).size;
     const degree = new Map<string, number>(), deg = (n: string) => degree.get(n) ?? degree.set(n, roads(n)).get(n)!;
@@ -105,7 +124,7 @@ export function wayPast(net: Net, homes: readonly Home[], from: string, depth: D
     // the nearest street not done next, and home; again and again with some streets counted a little dearer, and the shortest of all those
     const all0 = [...todo];
     let way: Step[] = [], least = Infinity, short = Infinity;
-    for (let turn = 0; turn < TRIES; turn++) {
+    for (let turn = 0; turn < tries; turn++) {
         const left = new Set(all0), mine: Step[] = [], dear = (x: Step) => (turn ? ((hashString(`${turn} ${x.does}`) % 1000) / 1000) * DEARER : 0);
         let at = first, cost = 0;
         left.delete(D[first]!.id);
@@ -168,7 +187,7 @@ export const BEGINS = 7 * 3600, PACE = 8.5, BACKS = 1.4, EACH = 8;
 const TOGETHER = 20, MOST = 4, TAIL = TRUCK / 2 + 1;
 
 /** The way as a timetable of one trip: its stops are where it empties and where it turns. */
-export function timetableOf(way: Way, name: string): BusTimetable {
+export function fileOf(way: Way): RefuseWay {
     const line = poly(way.pts), stops: { s: number; stand: number }[] = [];
     for (const s of way.back) stops.push({ s, stand: 9 });
     /** the end of the stretch it drives nose first that `s` is on */
@@ -184,21 +203,17 @@ export function timetableOf(way: Way, name: string): BusTimetable {
     stops.sort((a, b) => a.s - b.s);
     // (two in one place are one)
     const at = stops.reduce<typeof stops>((l, x) => { const p = l[l.length - 1]; if (p && x.s - p.s < 3) { p.stand += x.stand; if (way.back.includes(x.s)) p.s = x.s; } else l.push({ ...x }); return l; }, []);
-    const c: number[] = [-1, BEGINS, BEGINS, FRONT], round = (v: number) => Math.round(v * 10) / 10;
+    const round = (v: number) => Math.round(v * 10) / 10, out: number[] = [];
     let t = BEGINS, s = 0, backs = 0;
-    for (const [i, x] of at.entries()) {
+    for (const x of at) {
         while (backs < way.back.length && way.back[backs]! <= s + 0.01) backs++;
         t += (x.s - s) / (backs % 2 ? BACKS : PACE) + 4;
-        c.push(i, round(t), round(t + x.stand), round(x.s + FRONT));
+        out.push(round(t), round(t + x.stand), round(x.s + FRONT));
         t += x.stand; s = x.s;
     }
     t += (line.len - FRONT * 2 - s) / PACE + 5;
-    c.push(-1, round(t), round(t), round(line.len));
-    const p = (v: number): XZ => { let k = 0; while (k < line.cum.length - 2 && line.cum[k + 1]! < v) k++; const u = (v - line.cum[k]!) / (line.cum[k + 1]! - line.cum[k]! || 1), a = line.pts[k]!, b = line.pts[k + 1]!; return [round(a[0] + (b[0] - a[0]) * u), round(a[1] + (b[1] - a[1]) * u)]; };
-    return {
-        feed: name, built: '', origin: { e: 0, n: 0 }, dates: [], services: [[0]], routes: [{ id: 'refuse', short: '', town: true, len: TRUCK }],
-        stops: at.map((x, i) => { const [px, pz] = p(x.s); return { id: String(i), name: '', code: '', x: px, z: pz, deps: 0, pole: [] }; }),
-        shapes: [{ pts: way.pts.flatMap(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]), back: way.back.map(round) }],
-        trips: [{ id: name, r: 0, svc: 0, head: '', sh: 0, start: BEGINS, c, hs: [] }],
-    };
+    out.push(round(t), round(t), round(line.len));
+    let px = 0, pz = 0;
+    const pts = way.pts.flatMap(([x, z]) => { const cx = Math.round(x * 100), cz = Math.round(z * 100), d = [cx - px, cz - pz]; px = cx; pz = cz; return d; });
+    return { pts, back: way.back.map(round), stops: out, from: BEGINS, at: round(FRONT) };
 }

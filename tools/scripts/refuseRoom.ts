@@ -1,19 +1,19 @@
 // What stands by the streets, for the refuse truck to keep clear of (docs/design/refuse-truck.md): walls, fences, hedges, parked cars,
 // lamps, signs, trees, mailboxes. As the game has them (loadedTiles.ts); a bay is taken for one with a car in it.
-import { inRing, segsCross, tileId } from '../../packages/protocol/src/index.ts';
-import type { GenProp } from '../../packages/town-kit/src/index.ts';
+import { inRing, nearestOnSeg, segsCross, tileId } from '../../packages/protocol/src/index.ts';
+import type { GenProp } from '../../packages/town-kit/src/types.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { planGardens } from '../../apps/client/src/world/gardens/plan.ts';
 import { frontsOf } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { placeBus, type Line, type Place } from '../../packages/buses/src/plan.ts';
 import { edgeWays } from './edgeWays.ts';
 import { loadedTile } from './loadedTiles.ts';
-import { TRUCK } from './refuseWay.ts';
+import { TRUCK, TRUCK_WIDTH } from '../../packages/protocol/src/refuse.ts';
 
 type XZ = [number, number];
 type Thing = { a: XZ; b: XZ; what: string };
 /** Half the truck's width, its mirrors folded (m). */
-export const HALF = 1.25;
+export const HALF = TRUCK_WIDTH / 2;
 /** Painted on the ground, or hung high over it. */
 const FLAT = new Set(['zebra', 'crossing', 'manhole', 'traffic_signals', 'give_way', 'stop']);
 
@@ -45,14 +45,18 @@ export class Room {
         return l;
     }
 
-    /** What the truck touches, its front door at `s` on its way. */
-    touched(l: Line, s: number): string[] {
-        const [c, mx, mz] = cornersAt(l, s), out = new Set<string>();
+    /** What the truck touches, its front door at `s` on its way, and on which side of it that is: 1 its right, -1 its left. */
+    touched(l: Line, s: number): Map<string, number> {
+        const [c, mx, mz] = cornersAt(l, s), out = new Map<string, number>();
+        const rx = c[3]![0] - c[2]![0], rz = c[3]![1] - c[2]![1], sideOf = (p: XZ) => (p[0] - mx) * rx + (p[1] - mz) * rz;
         for (const dx of [-12, 12]) for (const dz of [-12, 12]) for (const q of this.of(tileId(Math.floor((mx + dx) / 250), Math.floor(-(mz + dz) / 250)))) {
             if ((q.a[0] < mx - 8 && q.b[0] < mx - 8) || (q.a[0] > mx + 8 && q.b[0] > mx + 8) || (q.a[1] < mz - 8 && q.b[1] < mz - 8) || (q.a[1] > mz + 8 && q.b[1] > mz + 8)) continue;
-            if (inRing(c, q.a[0], q.a[1]) || c.some((k, i) => segsCross(k, c[(i + 1) % 4]!, q.a, q.b))) out.add(q.what);
+            if (!inRing(c, q.a[0], q.a[1]) && !c.some((k, i) => segsCross(k, c[(i + 1) % 4]!, q.a, q.b))) continue;
+            // (by the point of it nearest the truck's middle)
+            const { q: near } = nearestOnSeg(mx, mz, q.a, q.b);
+            out.set(q.what, sideOf(near) >= 0 ? 1 : -1);
         }
-        return [...out];
+        return out;
     }
 }
 const at: Place = { ax: 0, az: 0, bx: 0, bz: 0 };

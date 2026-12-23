@@ -28,6 +28,8 @@ import { RARE, rareOf } from '../traffic/rare.ts';
 import { boats } from '../boat/riding.ts';
 import { balloon } from '../balloon/riding.ts';
 import { taxis } from '../taxi/taxis.ts';
+import { backs, truckAt } from '../refuse/state.ts';
+import { newFrame } from '../buses/frame.ts';
 import { skiBoats } from '../waterski/state.ts';
 import { BOAT_EAR, BURNER_EAR, RARE_EAR, boatSound, burnerSound, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
@@ -36,6 +38,8 @@ const WALKERS = 5;        // other people's footsteps, the nearest
 const WALK_EAR = 16;      // m
 const CROSSING_EAR = 220; // m a level crossing's bell carries
 const DING = 480;         // ms between its strokes
+const TRUCK_EAR = 110;    // m the refuse truck's engine and beeps carry
+const BEEP = 1000;        // ms from one of its beeps to the next as it backs
 const PA_EAR = 150;       // m from a platform the loudspeakers carry
 
 // (the short ones too are fetched when they are said, not carried along in the game's code)
@@ -62,6 +66,8 @@ export class TownSounds {
     private tickNo = 0;
     private struck = -1;
     private dinged = -1;
+    private beeped = -1;
+    private readonly truck = newFrame();
     private fx = 0;
     private fz = -1;
 
@@ -78,6 +84,7 @@ export class TownSounds {
         busSounds.tick(this.engine, dt, now, fx, fz);
         this.trains(t);
         this.boats();
+        this.refuse(t);
         this.station(now);
         this.myStep(dt);
         this.others(dt);
@@ -141,6 +148,18 @@ export class TownSounds {
         const f = balloon.frame, far = f.fire > 0.05 ? Math.hypot(f.x - me.position.x, f.y - me.position.y, f.z - me.position.z) : Infinity;
         if (far < BURNER_EAR) this.engine.move('ballong', 'train', burnerSound(far, f.fire), this.pan(f.x, f.z), 900);
         for (const b of boats) this.boat(b.key, b.frame.x, b.frame.z, b.frame.v, 1);
+    }
+
+    /** The refuse truck: its engine, working while it stands and takes the bins, and its beeps as it backs. */
+    private refuse(t: number) {
+        const f = this.truck, n = Math.floor(t / BEEP);
+        if (!truckAt(t, f)) return;
+        const d = Math.hypot(f.x - me.position.x, f.z - me.position.z);
+        if (d >= TRUCK_EAR) return;
+        const s = trainSound(d, f.standing ? 5 : f.v), pan = this.pan(f.x, f.z);
+        this.engine.move('sopbil', 'putter', s.gain * 0.8, pan, f.standing ? 520 : 380 + f.v * 35);
+        if (n !== this.beeped && f.v > 0.1 && backs(f)) this.engine.bell(1250, 0.3 * carry(d, TRUCK_EAR), pan, d, 0.18);
+        this.beeped = n;
     }
 
     private trains(t: number) {

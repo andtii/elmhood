@@ -30,6 +30,7 @@ export type BusRoute = {
     short: string;       // line number shown on the bus: "1", "123", ...
     town: boolean;       // stadsbuss (line 1-9): a shorter bus
     len?: number;        // how long it is (m), where it is no bus (the refuse truck)
+    dwell?: number;      // it stands at least so long (s) at a stop: none, as buses do
 };
 
 /**
