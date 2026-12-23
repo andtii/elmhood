@@ -36,7 +36,7 @@ const about = (parts: BufferGeometry[], [x, y, z]: V3) => joined(parts).translat
 const MAKE: Record<Pet, () => PetModel> = {
     dog: () => {
         const p = dogParts(grey(1), grey(0.6), grey(1.5)), neck: V3 = [0, 0.42, -0.2], root: V3 = [0, 0.4, 0.32];
-        return { body: joined(p.body), head: about(p.head, neck), tail: about(p.tail, root), leg: joined([dogLeg(grey(0.6))]), size: 1, neck, root, at: DOG_LEG, lies: false, walk: 0.55, run: 1.5, bounds: 3.6, wag: 13, wide: 0.45 };
+        return { body: joined(p.body), head: about(p.head, neck), tail: about(p.tail, root), leg: joined(dogLeg(grey(1), grey(1.5))), size: 1, neck, root, at: DOG_LEG, lies: false, walk: 0.55, run: 1.5, bounds: 3.6, wag: 13, wide: 0.45 };
     },
     cat: () => {
         const p = catParts(grey(1), grey(0.55), grey(1.8), new Color(0.05, 0.05, 0.08), new Color(1.6, 2.4, 0.8)), neck: V3 = [0, 0.29, -0.15], root: V3 = [0, 0.28, 0.17];
