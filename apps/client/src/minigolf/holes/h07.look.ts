@@ -156,7 +156,7 @@ function entry(k: Kit) {
     const slot = k.hole.rides![0]!, gate = k.hole.movers![0]!;
     const dx = Math.cos(gate.ang!) * gate.len, dy = Math.sin(gate.ang!) * gate.len;
     const x = gate.p0[0] - dx, y = gate.p0[1] - dy;
-    m.block(ink, at(x, y - 0.066, 0.15), [0.082, 0.085, 0.077]);
+    m.block(ink, at(x, y - 0.048, 0.096), [0.082, 0.15, 0.077]);
     k.mover(0, (b) => {
         b.block(pearl, [gate.len, 0, 0], [gate.len * 2, 0.068, 0.065]);
         for (let i = 0; i < 6; i++) b.block('#ed233d', [0.07 + 0.14 * i, 0, 0], [0.072, 0.072, 0.069]);
@@ -210,6 +210,15 @@ function entry(k: Kit) {
             m.block(lemon, at(bx - Math.cos(b) * 0.081, by - Math.sin(b) * 0.081, 0.004), [0.18, 0.003, 0.046], [0, b, 0]);
         }
     }
+    const sheen = k.part((_, light) => {
+        for (const side of [-1, 1]) for (let i = 0; i < 3; i++)
+            light.block(sky, [side * 0.23, 0.005, i * 0.13], [0.51, 0.002, 0.018], [0, -side * 0.39, 0]);
+    });
+    k.each((n) => {
+        const f = n.calm ? 0.5 : (n.t / 0.8) % 1;
+        sheen.position.set(-1.3, 0, -3.055 - f * 0.38);
+        sheen.scale.x = Math.min(1, f * 6, (1 - f) * 6);
+    });
     for (const bx of [-1.88, -0.86]) {
         glow.block(aqua, at(bx, 3.11, 0.004), [0.035, 0.003, 0.84]);
         k.bulbs(k.row([[bx, 2.73], [bx, 3.5]], 0.065, 0.014), { how: 'run', period: 0.65, colours: [pearl, sky], size: 0.084 });
@@ -245,12 +254,18 @@ function road(k: Kit) {
         const y = (z.from[1] + z.to[1]) / 2;
         for (let i = 0; i < 12; i++)
             m.block(i % 2 ? lemon : ink, at(0.85 + i * 0.1, y, z.h + 0.001), [0.099, 0.004, 0.095]);
+        let touching = false;
+        k.each((n) => {
+            const b = n.ball;
+            const on = n.since > 0 && b.x > 0.74 && b.x < 2.06 && Math.abs(b.y - y) < 0.102;
+            if (on && !touching) {
+                sound.tone(128, 0.13, 0.21, 'triangle', 0, 0.32);
+                sound.hiss(0.072, 0.13, 465, 2);
+                fx.drops(at(b.x, b.y, b.z + 0.012), { n: 9, speed: 0.64, size: 0.021, life: 0.25 });
+            }
+            touching = on;
+        });
     }
-    k.when('bump', (e) => {
-        sound.tone(128, 0.13, 0.21, 'triangle', 0, 0.32);
-        sound.hiss(0.072, 0.13, 465, 2);
-        fx.drops(at(e.x, e.y, e.z + 0.012), { n: 9, speed: 0.64, size: 0.021, life: 0.25 });
-    });
 
     // A squeaky rubber frog clings to the outside of the bend.
     const green = '#8dda30', x = -2.135, y = 3.14;
@@ -270,13 +285,13 @@ function road(k: Kit) {
     });
 
     // The finish pennant stands on the near lip, clear of the ball's line.
-    m.stick(blue, at(0.575, 0.64, -0.1), at(0.575, 0.64, 0.75), 0.022);
-    m.oval(lemon, at(0.575, 0.64, 0.76), [0.042, 0.042, 0.042]);
-    k.sign(0.375, 0.64, 0.5, 0.42, 0.22, 'MÅL', { bg: pink, fg: pearl });
+    m.stick(blue, at(0.285, 1.16, -0.1), at(0.285, 1.16, 0.75), 0.022);
+    m.oval(lemon, at(0.285, 1.16, 0.76), [0.042, 0.042, 0.042]);
+    k.sign(0.085, 1.16, 0.53, 0.42, 0.22, 'MÅL →', { bg: pink, fg: pearl });
     k.pool(1.4, 0.86, 0.62, '#fff089', 'road');
 }
 
-// The self-service bay: the hose pays out from the reel to the soap bucket.
+// The self-service bay with the hose parked by the reel.
 function supplies(k: Kit) {
     const { at, still: m, glow } = k;
     const wet = '#32aebe';
