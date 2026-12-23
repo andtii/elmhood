@@ -94,7 +94,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         if (a.level === 'island') fp.ownPolygon(a.ring, owner);
         anyPave = true;
     }
-    if (anyPave) fp.subtract(fc, KERB_W);
+    if (anyPave) { fp.closeSeams(); fp.subtract(fc, KERB_W); }
 
     // where people cross, the kerb is lowered and the pavement slopes down to it
     const zebras = findZebras(t, drive);
