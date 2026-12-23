@@ -3,6 +3,7 @@
 // display do is in its instance attributes (cars/material.ts); nothing is allocated per frame.
 import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute, type Matrix4 } from 'three';
 import { TOUCH } from '../device.ts';
+import { marksPainted } from './cars/atlas.ts';
 import { trainMaterial } from './cars/material.ts';
 import { INSIDES, type Room } from './inside/rooms.ts';
 import { CAR_TYPES, type CarType } from './models.ts';
@@ -95,7 +96,7 @@ export class TrainFleet {
         let p = list[i];
         if (!p) {
             const model = carModel(type);
-            if (!model) return;   // (it is being made: the train is far off yet, but for one that stands here when the game starts)
+            if (!marksPainted() || !model) return;   // (it is being made: the train is far off yet, but for one that stands here when the game starts)
             p = list[i] = new Pool(model.geo, near, near ? CAP.near : CAP.far); this.root.add(p.mesh);
         }
         p.push(m, o);
@@ -107,7 +108,7 @@ export class TrainFleet {
         const had = this.rooms.get(r.room);
         if (had) return had;
         const geo = roomModel(r.room);
-        if (!geo) return null;
+        if (!geo || !marksPainted()) return null;
         const p = new Pool(geo, true, ROOMS, false);
         p.mesh.name = 'insides';
         this.rooms.set(r.room, p); this.root.add(p.mesh);
