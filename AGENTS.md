@@ -919,6 +919,7 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | The windows of hand-made shops at night: lit while open, dark when closed (the building material's shader, `fShops`) | `packages/town-kit/src/shop-light.ts` |
 | The tag over the place you look at (name, what it is, until when it is open); which one that is in `lookedAt` (`fronts.ts`, pure, tested): none of a place in the house whose room you are in (`inHouse`), none at all while you play at a table (`atTable`, `games/boards.ts`) | `apps/client/src/places/PlaceTag.tsx` |
 | Places in the search (by name, and by what they are: "frisör") and on the town map (a green dot: open) | `apps/client/src/search/index.ts`, `map/Map.tsx` |
+| The game's own places in the search (bangolf, the bathing places, the lift): the map's marks, one list for both; what else one may call them: `ALSO` in `search/index.ts` | `apps/client/src/map/marks.ts` (`marksNow`) |
 | Reading opening hours: `townTime(ms)`, `isOpen(place, time)`, `openState`, `hoursText` ("Öppet till 18"), `placeWord` ("Frisör"), usual hours per kind (pure, tested) | `packages/protocol/src/places.ts` |
 
 - **The clock.** Everything goes by `placeTime()` (`apps/client/src/places/store.ts`): the town's hour and weekday (`environment`, section 24), so `?time=20&date=2026-12-12` shows any moment. `?places=off` turns the drawing off. `__elmhood.places()` (`?probe=1`) lists the fronts drawn near the player.

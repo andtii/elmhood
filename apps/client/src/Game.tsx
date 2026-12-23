@@ -220,7 +220,7 @@ export function walkIn(name: string, j: Joined) {
     fromUrl().then(async (h) => {
         if (!h) return;
         // in a town (or one whose list is on its way): at once, as ever
-        if (hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) !== false) { teleport(h.x, h.z, h.yaw); return; }
+        if (hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) !== false) { teleport(h.x, h.z, h.yaw, h.beside ? 'beside' : undefined); return; }
         // between the towns: where light ground can be is known once the far blocks' index is here (a moment
         // after the start); then on clear ground (not on the rails or in a lake), as a jump from the map
         const from = { x: me.position.x, z: me.position.z };

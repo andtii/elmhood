@@ -32,7 +32,7 @@ export const Search = component((ctx) => {
     searchUi.isOpen = () => st.open;
     const go = (h: Hit | undefined) => {
         if (!h) return;
-        teleport(h.x, h.z, h.yaw);
+        teleport(h.x, h.z, h.yaw, h.beside ? 'beside' : undefined);
         history.replaceState(null, '', linkAfter(location.href, h));
         close();
     };
