@@ -18,10 +18,6 @@ const LEAST = 0.1;
 const STILL = new Set(`
     w376894943 w378370310 w552873167 w554354779 w260626004 w378370238 w554354777 w554354778
     w1408877541 w378370234 w554354785 w554354786 w552873179 w1409627121 w552162735 w554354781`.trim().split(/\s+/));
-/** Those with a window behind their wall's face when that was first looked at (December 2026), until their tiles are put
- *  right: draw the gable with the wall's own `gable` or `plainGable`, which leave the openings. None may be added. */
-const BLIND = new Set(`
-    w554354772 w555563745`.trim().split(/\s+/));
 /** These want the whole game round them (a hall, an arcade), so they aren't built here. */
 const NOT_ALONE = new Set(['w50062075', 'w552878075', 'w50059521', 'w555555387', 'w368690259', 'w1408926450']);
 
@@ -86,8 +82,8 @@ it('no hand-made building has either', async () => {
         render(<C gen={b} heightAt={ground} />, root);
         for (let i = 0; i < 5; i++) { runSlots(1e6); await Promise.resolve(); } // those built in parts
         if (faces.length) looked++;
-        const hid = BLIND.has(id!) ? null : hiddenGlass(panes, walls);
-        if (hid && hid.m2 > LEAST) blind.push(`${t} ${id}: ${hid.m2.toFixed(2)} m2 of glass behind its wall, such as at ${hid.at!.map((v) => v.toFixed(1))}`);
+        const hid = hiddenGlass(panes, walls);
+        if (hid.m2 > LEAST) blind.push(`${t} ${id}: ${hid.m2.toFixed(2)} m2 of glass behind its wall, such as at ${hid.at!.map((v) => v.toFixed(1))}`);
         const found = STILL.has(id!) ? [] : clashes(faces), m2 = found.reduce((s, c) => s + c.area, 0), worst = found.sort((p, q) => q.area - p.area)[0];
         if (m2 > LEAST) wrong.push(`${t} ${id}: ${m2.toFixed(2)} m2, such as at ${worst!.at.map((v) => v.toFixed(2))} facing ${worst!.a.n.map((v) => v.toFixed(1))}`);
         render(null as never, root);
