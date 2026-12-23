@@ -48,8 +48,8 @@ import { findPoster } from '../../../packages/protocol/src/poster.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order } from '../../../packages/protocol/src/jointoken.ts';
 import { keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
-import { BUS_QUOTA_HEADER } from '../../../packages/protocol/src/busQuota.ts';
-import { keepQuota } from '../../../packages/protocol/src/busQuotaKeep.ts';
+import { QUOTA_HEADER } from '../../../packages/protocol/src/callQuota.ts';
+import { keepQuota } from '../../../packages/protocol/src/callQuotaKeep.ts';
 import { KEEP_EVERY_MS, Quiet, ServerHistory, serverView, SLEEP_MS, type ServerView } from '../../../packages/protocol/src/serverKeep.ts';
 import type { ServerStats } from '../../../packages/protocol/src/serverStats.ts';
 import { handOver, oweHandOver } from '../../../packages/protocol/src/handOver.ts';
@@ -561,12 +561,12 @@ export class GameServer extends DurableObject<Env> {
         url.host = 'container';
         const forwarded = new Request(url, request);
         forwarded.headers.delete('host');
-        if (url.pathname === '/buses') {
-            // the day's calls to Trafiklab, kept here so a restart or a sleep doesn't reset them (busQuotaKeep.ts)
+        if (url.pathname === '/buses' || url.pathname === '/planes') {
+            // the day's calls to the feeds, kept here so a restart or a sleep doesn't reset them (callQuotaKeep.ts)
             const r = await this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
-            await keepQuota(this.keeper(), r.headers.get(BUS_QUOTA_HEADER)).catch((e: Error) => console.error(`keeping the bus quota failed: ${e.message}`));
+            await keepQuota(this.keeper(), r.headers.get(QUOTA_HEADER)).catch((e: Error) => console.error(`keeping the call quota failed: ${e.message}`));
             const out = new Response(r.body, r);
-            out.headers.delete(BUS_QUOTA_HEADER);
+            out.headers.delete(QUOTA_HEADER);
             return out;
         }
         // returned as is, so WebSocket upgrades pass straight through

@@ -28,7 +28,7 @@ function made(at: (waits: number) => Partial<Made>) {
       if (path === '/') return page(200, `<!doctype html><script type="module" src="/${m.bundle}"></script>`, 'text/html');
       if (path === `/${m.bundle}`) return m.js ? page(200, 'x', m.js) : page(404, 'nothing here', 'text/html');
       if (path === '/health') return { ...page(m.health, m.health === 200 ? JSON.stringify({ ok: true, build: m.build, roads: m.roads, areas: [{ key: 'dio', roads: 22 }] }) : 'game server is down'), commit: m.commit };
-      return page(200, path === '/trains' ? m.trains : path === '/planes' ? m.planes : '{"source":"live"}');
+      return page(200, path === '/trains' ? m.trains : path === '/planes?look=1' ? m.planes : '{"source":"live"}');
     },
     hello: async () => now().hello,
     look: async () => now().look,

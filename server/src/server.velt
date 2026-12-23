@@ -23,13 +23,14 @@ import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard, closingsNow, keptTrains, takeTrains, TrainsKept } from "./trains";
 import { planeLoop, currentSky } from "./planes";
+import { quotaNow, takeQuota } from "./quota";
 import { CrossingFile } from "../../packages/protocol/src/crossings";
 import { roadLoop, roadPace } from "./road";
-import { busLoop, currentLive, quotaNow, takeQuota } from "./buses";
+import { busLoop, currentLive } from "./buses";
 import { BusRoad, loadBusRoad } from "./busroad";
 import { REMEMBER } from "../../packages/buses/src/waits";
 import { Spot } from "../../packages/traffic/src/people";
-import { BusQuota } from "../../packages/protocol/src/busQuota";
+import { CallQuota } from "../../packages/protocol/src/callQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
 
 async function sendQuietly(ws: WebSocket, text: string, kind: i64 = OUT_REST) {
@@ -122,7 +123,7 @@ async function order(req: Request, world: shared<Mutex<World>>, matches: shared<
       return new Response(JSON.stringify(save), { headers: { "content-type": "application/json; charset=utf-8" } });
     }
     case "quota": {
-      // the day's calls to Trafiklab a server before this one made (the Worker kept them), signed as a save
+      // the day's calls to the feeds a server before this one made (the Worker kept them), signed as a save
       const size = parseInt(req.headers.get("content-length") ?? "");
       if (!(size >= 0 && size <= 1000)) {
         return new Response("too large\n", { status: 413 });
@@ -132,7 +133,7 @@ async function order(req: Request, world: shared<Mutex<World>>, matches: shared<
         return new Response("no\n", { status: 403 });
       }
       try {
-        takeQuota(JSON.parse<BusQuota>(text));
+        takeQuota(JSON.parse<CallQuota>(text));
         return Response.json({ ok: true });
       } catch (e) {
         return new Response("unreadable\n", { status: 400 });
@@ -808,7 +809,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     if (path === "/buses") {
       // live bus positions and delays (buses.velt) of one operator's towns (?op=, krono's when none);
       // the timetables are town/buses.json and town/areas/<key>/buses.json. The day's calls to
-      // Trafiklab go along for the Worker to keep (busQuota.ts)
+      // the feeds go along for the Worker to keep (callQuota.ts)
       const op = new URL(req.url).searchParams.get("op") ?? "";
       return new Response(JSON.stringify(currentLive(op)), {
         headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store", "x-bus-quota": JSON.stringify(quotaNow()) },
@@ -838,9 +839,10 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
       });
     }
     if (path === "/planes") {
-      // aircraft overhead (planes.velt): one adsb.lol request per refresh for every player
-      return new Response(JSON.stringify(currentSky()), {
-        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" },
+      // aircraft overhead (planes.velt): one request per report for every player, counted as the buses'
+      const only = new URL(req.url).searchParams.get("look") ?? "";
+      return new Response(JSON.stringify(currentSky(only != "")), {
+        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store", "x-bus-quota": JSON.stringify(quotaNow()) },
       });
     }
     if (path === "/ws" && isWebSocketRequest(req)) {

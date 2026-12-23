@@ -3,6 +3,7 @@
 // verdict, and for each fault what to do; it never puts anything right by itself. What it asks the site goes through
 // `Site`, so the test asks a made-up one.
 import type { Look } from './releaseLook.ts';
+import { PLANES_LOOK } from '../../packages/protocol/src/planes.ts';
 import { liveLine } from './releaseLive.ts';
 import { notBuilt, type Built } from './releaseServer.ts';
 
@@ -90,7 +91,7 @@ export async function checkSite(want: Expected, site: Site, say: (line: string) 
 
   // its plain paths reach it, and the trains and buses are the real ones (one that has just started has to ask for them)
   for (const path of ['/trains', '/planes', '/buses', '/events']) {
-    const l = await until(7, 10_000, async () => liveLine(path, (await site.get(path)).body), (x) => !(x.routed && x.starting));
+    const l = await until(7, 10_000, async () => liveLine(path, (await site.get(path === '/planes' ? path + PLANES_LOOK : path)).body), (x) => !(x.routed && x.starting));
     if (l.routed) right(l.line);
     else wrong(l.line, `the path doesn't reach the game server: see "A new game server HTTP path" in AGENTS.md section 15, or if all of them fail, ${AGAIN}`);
     if (l.warning) warnings.push(l.warning);
