@@ -8,6 +8,7 @@ import { VehicleBuilder } from '../vehicles/builder.ts';
 import { carBody, lampHeight, type CarSpec } from '../vehicles/carBody.ts';
 import { vehicleMaterial } from '../vehicles/material.ts';
 import { Fleet } from '../vehicles/fleet.ts';
+import { whole } from '../world/slots.ts';
 
 export type CarModel = {
     /** both models, near and far (vehicles/builder.ts) */
@@ -84,11 +85,14 @@ const PAINT = PAINTS.map(([h]) => new Color(h));
 const TOTAL = PAINTS.reduce((n, [, w]) => n + w, 0);
 
 /** A model from its numbers, and what `more` adds to it near by (`z`: from metres back from the nose). */
-export function modelFrom(s: CarSpec, more?: (b: VehicleBuilder, z: (d: number) => number) => void): CarModel {
+export const modelFrom = (s: CarSpec, more?: More): CarModel => whole(modelParts(s, more));
+type More = (b: VehicleBuilder, z: (d: number) => number) => void;
+/** The same in parts of a few ms, for one made while the game runs. */
+export function* modelParts(s: CarSpec, more?: More): Generator<void, CarModel> {
     const b = new VehicleBuilder();
     carBody(b, s);
     if (more) { b.into = 'near'; more(b, (d) => d - s.len / 2); }
-    return { geo: b.geometry(), headlamp: [s.face?.lamp[0] ?? s.width * 0.3, lampHeight(s), -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
+    return { geo: yield* b.geometryParts(), headlamp: [s.face?.lamp[0] ?? s.width * 0.3, lampHeight(s), -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
 }
 
 let models: CarModel[] | null = null;

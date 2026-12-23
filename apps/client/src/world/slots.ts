@@ -44,6 +44,11 @@ export function nearestFirst(step: () => void, far: () => number): Promise<void>
  *  between them. */
 export type Parts = Iterator<unknown, unknown, undefined>;
 
+/** What something made in parts gives, all of it at once. */
+export function whole<T>(parts: Iterator<unknown, T, undefined>): T {
+    for (;;) { const s = parts.next(); if (s.done) return s.value; }
+}
+
 /** So many buildings may stand half made at a time: each holds all of its triangles in full until it is done, and with a
  *  town coming thirty of them did (docs/agents/29-perf.md). The one begun first is then finished before anything else. */
 export const HALF_MADE = 4;
