@@ -24,12 +24,12 @@
 .depot article { width:60%; background:#253344; border-radius:5px; padding:6px; }
 .depot article i { display:block; height:5px; margin:6px 0; transform-origin:left; }
 .depot small { text-transform:uppercase; font-weight:800; letter-spacing:.08em; }
-.arc-over[data-game-type=vandskivan] .arc-x { background:#132639e6; }
 .arc-over[data-game-type=vandskivan] .arc-dpad :is(.u,.d) { display:none; }
 .arc-over[data-game-type=vandskivan] .arc-touch button { background:#25394e; }
 .arc-over[data-game-type=vandskivan] .arc-touch .a { background:#ffc34f; color:#17253a; }
 @media (max-width:660px) {
     .depot header { left:3%; transform:none; padding:8px; font-size:12px; gap:.7em; }
+    .arc-over .depot header { top:var(--under-bar) }
     .depot section {bottom:4%}
 }
 @media (max-height:520px) {

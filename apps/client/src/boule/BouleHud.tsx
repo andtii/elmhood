@@ -7,7 +7,8 @@ import { bouleAimed, jackRange, BOULE_TO, type BouleCard } from '@elmhood/protoc
 import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { isPutAway, iPlayIn, play } from '../games/state.ts';
-import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
+import { gameScreen } from '../games/gameScreen.ts';
+import { playAgain, quitGame } from '../games/Leave.tsx';
 import { pullPower } from '../pool/frame.ts';
 import { mySide, bouleAct, LOFTS } from './Boule.tsx';
 import { difference, ballsLeft, distWord, endWords, leadWords, mayChooseLevel, sideName, SIDE_COLOUR, standings, turnWords } from './rules.ts';
@@ -17,6 +18,7 @@ import './boule.css';
 const stop = (e: Event) => e.stopPropagation();
 const setLevel = (level: number) => sendBoule({ type: 'boule', action: 'level', dx: 0, dy: 1, power: 0, loft: 0, spin: 0, level });
 const leave = () => { bouleAct.away(true); quitGame(); };
+gameScreen({ kind: 'boule', on: () => boule.on, full: true, leave });
 
 function shownCard(): BouleCard | null {
     const c = bouleCard.card;
@@ -29,7 +31,7 @@ function Board(props: { c: BouleCard }) {
     const turnSide = c.seats.find((s) => s.id === c.turn)?.side ?? -1;
     const near = standings(boule.rolling && c.shot ? c.shot.from : c.balls, c.sides);
     return (
-        <div class={c.over ? 'bl-top bl-finish' : 'bl-top'} onPointerDown={stop}>
+        <div class={c.over ? 'bl-top bl-finish' : 'bl-top'} data-game onPointerDown={stop}>
             <div class="bl-board">
                 <strong class="bl-title">FISKEVÄGEN · {c.over ? 'SLUTRESULTAT' : 'BOULE'}</strong>
                 {[...Array(c.sides).keys()].map((s) => (
@@ -41,7 +43,7 @@ function Board(props: { c: BouleCard }) {
                     </div>
                 ))}
                 <div class="bl-line">{c.over ? endWords(c, me) : boule.rolling ? 'Klotet är i spel' : `${turnWords(c, me)} · omgång ${c.round} · till ${BOULE_TO}`}</div>
-                {c.over && <div class="bl-end"><button class="on" onClick={() => playAgain(c.board, c.game)}>Nytt parti</button><button onClick={() => quitGame()}>Lämna</button></div>}
+                {c.over && <div class="bl-end"><button class="on" onClick={() => playAgain(c.board, c.game)}>Nytt parti</button><button onClick={quitGame}>Klar</button></div>}
                 {near[0] && !c.over && <div class="bl-line bl-margin">{difference(near) || 'Närmast ' + distWord(near[0].best)}{near[0].best <= .1 ? ' · Inom 10 cm!' : ''}</div>}
                 {mayChooseLevel(c, me) && (
                     <div class="bl-level">
@@ -86,11 +88,10 @@ const Aim = component(() => {
         const shoot = c.balls.some(s => s.kind === 0 && s.side !== mySide(c));
         const advice = c.jackNext ? 'Lillen · sikta ' + jackRange(c.len).join('–') + ' m' : shoot ? 'Lägg nära eller skjut bort ett klot' : 'Försök komma inom 10 cm';
         return (
-        <div class="bl-aim"  data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+        <div class="bl-aim" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             <div class="bl-hint">{advice}<small>{TOUCH ? 'Dra på gruset och tryck på Kasta' : 'Klick eller pilar · Skift finjusterar · 1–3 höjd · Q/E skruv · Enter kastar'}</small></div>
             <div class="bl-tools" onPointerDown={stop}>
                 <button onClick={() => bouleAct.away(true)}>Kliv åt sidan</button>
-                <button class="bl-quit" onClick={() => pressLeave(leave)}>Lämna</button>
             </div>
             <div class="bl-actions" onPointerDown={stop}>
                 {!c.jackNext && <Zoom />}
@@ -123,9 +124,9 @@ export const BouleHud = component((ctx) => {
             <>
                 {c && <Board c={c} />}
                 {boule.aiming && <Aim />}
-                {boule.on && !boule.aiming && <div class="bl-tools bl-watch" onPointerDown={stop}>{!boule.rolling && c && !c.jackNext && <Zoom />}<button onClick={() => bouleAct.away(true)}>Kliv åt sidan</button><button class="bl-quit" onClick={() => pressLeave(leave)}>Lämna</button></div>}
+                {boule.on && !boule.aiming && <div class="bl-tools bl-watch" data-game onPointerDown={stop}>{!boule.rolling && c && !c.jackNext && <Zoom />}<button onClick={() => bouleAct.away(true)}>Kliv åt sidan</button></div>}
                 {boule.away && !!myBouleCard() && <PromptButton cls="bl-prompt" text="🟤 Tillbaka till banan" k="X" press={() => { boulePress.pressed = true; }} />}
-                {boule.note && <div class="bl-note">{boule.note}</div>}
+                {boule.note && <div class="bl-note" data-game>{boule.note}</div>}
             </>
         );
     };

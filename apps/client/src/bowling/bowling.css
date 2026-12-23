@@ -1,7 +1,5 @@
 /* Bowling (bowling/BowlingHud.tsx): pool's styles (pool/pool.css), the score sheet, the ball rack's
-   picker, the spin and bumpers while aiming, the big word on a strike; while the ball is in hand
-   nothing of the town's HUD shows. */
-body.bw-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bw-mode):not(.bw-pick):not(.bw-big), body.bw-aiming .touch { display: none !important; }
+   picker, the spin and bumpers while aiming, the big word on a strike. */
 .bw-score { flex-direction: column; gap: 4px; max-width: min(760px, calc(100vw - 20px)); }
 .bw-sheet { border-collapse: collapse; font: 600 12px Nunito, system-ui, sans-serif; }
 .bw-sheet th { text-align: left; padding: 0 8px 0 2px; white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
@@ -34,18 +32,18 @@ body.bw-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bw-mode):no
 .bw-spin button { min-width: 44px; min-height: 40px; border: 0; border-radius: 12px; padding: 6px 10px; background: #082733ed; color: #F6EFE4; font: 700 15px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
 .bw-spin button.on { background: #F2C14E; color: #15291f; }
 .bw-spin .bw-bumps { margin-left: 8px; font-size: 13px; }
-.bw-guide, .bw-mode, .bw-score.pl-score, .bw-aim .pl-hint, .bw-big span, body.bw-aiming .pl-tools button {
+.bw-guide, .bw-mode, .bw-score.pl-score, .bw-aim .pl-hint, .bw-big span, :is(.bw-aim, .bw-watch) .pl-tools button {
     background: linear-gradient(160deg,#134554f5,#061b29f5); color:#ffefd3; border:1px solid #79dddc60;
     box-shadow:0 6px 24px #02152444; border-radius:14px; font:700 14px Nunito,system-ui,sans-serif;
 }
-.bw-guide { position:absolute; left:14px; top:14px; padding:12px; text-align:center; width:160px; }
+.bw-guide { position:absolute; left:var(--edge-l); top:var(--under-bar); padding:12px; text-align:center; width:160px; }
 .bw-guide strong, .bw-final strong { color:#ffbd73; font-size:17px; }
 .bw-guide small { display:block; color:#89e3d6; margin-top:4px; }
 .bw-rack { position:relative; height:112px; margin:4px 0; }
 .bw-rack i { position:absolute; transform:translateX(-50%); width:23px; line-height:23px; background:#ffffff19; border-radius:50%; font-style:normal; color:#ffffff38; pointer-events:none; }
 .bw-rack i.up { background:#fff3dd; color:#082635; box-shadow:0 3px #be5439; }
 .bw-rack b { position:absolute; top:0; bottom:0; width:2px; background:#ff8a44; box-shadow:0 0 6px #ff832e; pointer-events:none; }
-.bw-mode { position:fixed; z-index:6; top:12px; left:50%; transform:translateX(-50%); padding:4px; pointer-events:auto; }
+.bw-mode { position:fixed; z-index:6; top:var(--edge-t); left:50%; transform:translateX(-50%); padding:4px; pointer-events:auto; }
 .bw-aim .pl-hint { top:auto; bottom:72px; left:12px; right:auto; padding:8px; max-width:32vw; }
 .bw-aim .pl-bar { background:#082536eb; box-shadow: inset 0 0 0 2px #6ddddd; }
 .bw-aim .pl-fill { background:linear-gradient(#78eddf,#ffad58); }
@@ -60,13 +58,13 @@ body.bw-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bw-mode):no
 .bw-pick { z-index:9; max-height:92vh; overflow:auto; }
 .bw-aim button.pad-focus, .bw-score button.pad-focus, .bw-pick button.pad-focus { outline:3px solid #8dfff0; }
 @media (max-width:1100px) {
-    .bw-mode { top:58px; left:auto; right:10px; transform:none; max-width:calc(100vw - 210px); }
+    .bw-mode { top:var(--under-bar); left:auto; right:var(--edge-r); transform:none; max-width:calc(100vw - 210px); }
     .bw-aim .pl-hint { font-size:12px; }
-    body.bw-aiming .pl-tools button { font-size:12px; padding:8px; }
-    .pl-watch .bw-score { top:54px; }
+    :is(.bw-aim, .bw-watch) .pl-tools button { font-size:12px; padding:8px; }
+    .pl-watch .bw-score { top:var(--under-bar); }
 }
 @media (max-width:690px), (max-height:490px) {
-    .bw-guide { left:6px; top:7px; padding:5px; width:116px; font-size:11px; }
+    .bw-guide { padding:5px; width:116px; font-size:11px; }
     .bw-guide strong { font-size:13px; }
     .bw-rack { height:90px; }
     .bw-rack i { width:18px; line-height:18px; font-size:11px; }
@@ -84,8 +82,7 @@ body.bw-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bw-mode):no
     .bw-score.bw-final { padding:8px; top:24%; }
 }
 @media (max-width:480px) {
-    body.bw-aiming .pl-tools { right:5px; gap:3px; }
-    body.bw-aiming .pl-tools button { font-size:11px; padding:8px 5px; }
+    :is(.bw-aim, .bw-watch) .pl-tools button { font-size:11px; padding:8px 5px; }
 }
 .bw-aim .bw-spin { max-width:calc(100vw - 12px); }
 .bw-mode button.pad-focus { outline:2px solid #fff; }
@@ -98,5 +95,4 @@ body.bw-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bw-mode):no
 .bw-watch .bw-score.pl-score { background:linear-gradient(160deg,#134554ed,#061b29eb); }
 @media (max-width:480px) {
     .bw-aim .pl-bar { top:49%; height:34vh; }
-    .bw-watch .bw-score.pl-score { top:46px; }
 }

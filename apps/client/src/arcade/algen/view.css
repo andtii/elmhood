@@ -27,7 +27,6 @@
 .elk-hint:not(:empty) { position:fixed; top:50%; right:3%; background:#113c4fda; border-radius:30px; padding:.6em 1em; }
 .elk-popup { position:absolute; top:0; left:0; color:#fff79b; font-size:clamp(19px,2.4vw,36px); text-shadow:0 2px 1px #70241a,0 2px 6px #492114; pointer-events:none; }
 .arc-over[data-game-type=algen] .arc-how { display:none; }
-.arc-over[data-game-type=algen] .arc-x { background:#09283e99; }
 .arc-over[data-game-type=algen]:has(.elk-menu:not([hidden])) .arc-glass { bottom:0; }
 .arc-over:has(.elk-menu:not([hidden])) .arc-touch { display:none; }
 .arc-over[data-game-type=algen] .arc-touch button { background:#20546c; color:#fff4d8; }
@@ -42,7 +41,7 @@
     .elk[data-phase=ready] .elk-record { position:absolute; bottom:5%; width:100%; }
 }
 @media (max-aspect-ratio: 1.36) {
-    .elk-hud:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; top:6px; left:12px; right:94px; font-size:13px; }
+    .elk-hud:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; top:6px; left:12px; right:calc(var(--bar-w) + 16px); font-size:13px; }
     .elk-hud > div { margin:0; }
     .elk-slow { width:60px; }
     .elk-hint:not(:empty) { top:auto; bottom:2%; }

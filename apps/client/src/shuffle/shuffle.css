@@ -1,8 +1,6 @@
-/* Shuffleboard (shuffle/ShuffleHud.tsx): pool's styles (pool/pool.css), the sides' dots and points,
-   and while a puck is in hand nothing of the town's HUD shows. */
+/* Shuffleboard (shuffle/ShuffleHud.tsx): pool's styles (pool/pool.css), the sides' dots and points. */
 .sh-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 2px #c8c8c8; }
 .sh-pts { padding: 0 7px; border-radius: 999px; background: #F6EFE41f; font-size: 15px; }
-body.sh-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.sh-note), body.sh-aiming .touch { display: none !important; }
 
 .sh-play, .sh-ticket { --felt: #11152bf7; --gold: #ffc573; }
 .sh-play .pl-score, .sh-ticket.pl-score, .sh-play .pl-tools button, .sh-play .pl-level, .sh-play .pl-bar, .sh-note.pl-note {
@@ -17,17 +15,17 @@ body.sh-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.sh-note), b
 .sh-band { position: absolute; width: 100%; background: #ffb13e99; border-block: 2px solid #ffdc72; box-sizing: border-box; }
 .sh-play .pl-hint { display: block; color: #fff1da; }
 .sh-play .pl-level { max-width: 97vw; box-sizing: border-box; }
-body.sh-aiming .hud > .sh-note.pl-note { z-index: 7; top: 16%; pointer-events: none; }
+.hud > .sh-note.pl-note { z-index: 7; top: 16%; pointer-events: none; }
 @media (orientation:portrait) {
     .sh-play .pl-hint { top: auto; bottom: max(8px,env(safe-area-inset-bottom)); }
     .sh-play .pl-level { bottom: 46px; }
-    body.sh-aiming .hud > .sh-note.pl-note { top: 22%; }
+    .hud > .sh-note.pl-note { top: 22%; }
 }
 @media (max-height:500px) {
-    body.sh-aiming .hud > .sh-note.pl-note { top: 24%; }
+    .hud > .sh-note.pl-note { top: 24%; }
 }
 .sh-lip { position: absolute; width: min(16vw, 23vh, 156px); left: 16px; top: 50%; transform: translateY(-50%); background: #101933ec; border: 2px solid #ffc573; border-radius: 6px; cursor: crosshair; }
 @media (orientation:portrait) {
-    .sh-lip { top: 14%; transform: none; left: 8px; width: min(23vw,13vh); }
-    body.sh-aiming .hud > .sh-note.pl-note { top: 30%; font-size: 13px; }
+    .sh-lip { top: calc(var(--under-bar) + 80px); transform: none; left: 8px; width: min(23vw,13vh); }
+    .hud > .sh-note.pl-note { top: 30%; font-size: 13px; }
 }

@@ -4,7 +4,9 @@
 import './flyg.css';
 import landUrl from 'virtual:flygland';
 import { Mesh, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, ShaderMaterial, AdditiveBlending, type Object3D } from 'three';
+import { signal } from 'sigx';
 import { TOUCH } from '../device.ts';
+import { gameScreen } from '../games/gameScreen.ts';
 import { loadJson, save } from '../storage.ts';
 import { DT, jump, JET_TIME, KIND, newFlyer, Obstacles, openChute, SHIP_TIME, STILL, step, type Flyer } from './flight.ts';
 import { Pace } from '../portalgame/pace.ts';
@@ -28,6 +30,11 @@ const KEY = 'elmhood:flyg', PAD_UP = 240, /** seconds from the start until the s
 const ease = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); }, to = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (a: number, b: number) => { const d = b - a; return d - Math.round(d / (Math.PI * 2)) * Math.PI * 2; };
 const km = (m: number) => (m < 950 ? `${Math.round(m / 50) * 50} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 
+/** The game on the page now: the bar over it has the way back to town and the sound (games/GameBar.tsx). */
+const here = signal({ on: false });
+let out = () => {};
+gameScreen({ on: () => here.on, full: true, leave: () => out() });
+
 /** Opens the game over the page. `sound` was started in the press that opened it; `leave` is told where one landed. */
 export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade = TOUCH ? 'low' : 'high') {
     const el = document.createElement('div'); el.className = TOUCH ? 'fk fk-t' : 'fk'; el.tabIndex = -1;
@@ -37,14 +44,13 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
     const $ = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!, v = Object.fromEntries([...el.querySelectorAll<HTMLElement>('[data-v]')].map((e) => [e.dataset.v!, e])) as Record<'kmh' | 'up' | 'left' | 'what' | 'spores', HTMLElement>, set = (e: HTMLElement, t: string) => { if (e.textContent !== t) e.textContent = t; };
     const canvas = $<HTMLCanvasElement>('canvas'), hud = $('.fk-hud'), sayEl = $('.fk-say'), keysEl = $('.fk-keys'), pauseEl = $('.fk-pause'), doneEl = $('.fk-done'), bar = $('.fk-bar i'), ring = el.querySelectorAll('circle')[1]!, clock = $('.fk-clock');
     let closed = false, paused = false, raf = 0, stop = () => {}; const kept: Kept = { best: 0, places: [], ...(loadJson(KEY) as Partial<Kept> | null) }; if (!Array.isArray(kept.places)) kept.places = [];
-    let onPress: (p: 'act' | 'pause' | 'mute') => void = () => {}; const ctl = makeControls(canvas, (p) => onPress(p)); if (TOUCH) ctl.touchPad(el); ctl.name('');
-    const mute = () => sound.setVolume(sound.volume ? 0 : 0.8);
-    const close = (at?: Place) => { if (closed) return; closed = true; cancelAnimationFrame(raf); ctl.close(); sound.close(); stop(); el.remove(); flygProbe.state = () => null; leave(at); };
+    let onPress: (p: 'act' | 'pause') => void = () => {}; const ctl = makeControls(canvas, (p) => onPress(p)); if (TOUCH) ctl.touchPad(el); ctl.name('');
+    const close = (at?: Place) => { if (closed) return; closed = true; here.on = false; cancelAnimationFrame(raf); ctl.close(); sound.close(); stop(); el.remove(); flygProbe.state = () => null; leave(at); }; out = close; here.on = true;
     const card = (e: HTMLElement, html: string, acts: [string, () => void][]) => { e.innerHTML = html + '<div class="fk-row"></div>'; for (const [t, f] of acts) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { sound.click(); f(); }; e.querySelector('.fk-row')!.append(b); } e.hidden = false; ctl.free(); e.querySelector('button')?.focus(); };
     let again = () => {};
-    const pause = (on: boolean) => { if (paused === on || !doneEl.hidden) return; paused = on; sound.muffle(on); ctl.clear(); if (on) card(pauseEl, '<h1>Paus</h1>', [['Fortsätt', () => pause(false)], ['Börja om', () => { pause(false); again(); }], [sound.volume ? 'Ljud av' : 'Ljud på', () => { mute(); pause(false); }], ['Tillbaka till stan', () => close()]]); else { pauseEl.hidden = true; el.focus(); } };
+    const pause = (on: boolean) => { if (paused === on || !doneEl.hidden) return; paused = on; sound.muffle(on); ctl.clear(); if (on) card(pauseEl, '<h1>Paus</h1>', [['Fortsätt', () => pause(false)], ['Börja om', () => { pause(false); again(); }]]); else { pauseEl.hidden = true; el.focus(); } };
     $('.fk-pausebtn').onclick = () => pause(!paused); const hidden = () => { if (document.hidden) pause(true); }; document.addEventListener('visibilitychange', hidden);
-    onPress = (p) => { if (p === 'pause') pause(!paused); else if (p === 'mute') mute(); }; stop = () => document.removeEventListener('visibilitychange', hidden);
+    onPress = (p) => { if (p === 'pause') pause(!paused); }; stop = () => document.removeEventListener('visibilitychange', hidden);
 
     void (async () => {
         const part = (k: number) => { bar.style.width = `${Math.round(k * 100)}%`; }, models = loadModels(); part(0.08);
@@ -81,7 +87,7 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         };
         const finish = () => { go('done'); sound.fanfare(); const all = land.things.places.length; card(doneEl, `<h1></h1><p>${f.wet ? 'En blöt landning, men sporerna är i säkerhet.' : 'Kantarellen tackar för hjälpen.'}</p><dl><div><dt>stjärnsporer</dt><dd>${got}</dd></div><div><dt>ditt rekord</dt><dd>${kept.best}</dd></div><div><dt>besökta orter</dt><dd>${kept.places.length} av ${all}</dd></div></dl>`, [['Gå ut i stan här', () => { const to = landedAt && ashore(w.ground, landedAt.x, landedAt.z); close(to ? { ...landedAt!, ...to } : undefined); }], ['Flyg igen', () => { el.focus(); begin(); }]]); doneEl.querySelector('h1')!.textContent = near; };
         const ramp = () => p.z - S.z, atRamp = () => phase === 'pad' && t > STANDS + 1.2 && Math.abs(p.x) < 1.9 && ramp() < 11.4 && ramp() > 5;
-        onPress = (k) => { if (k === 'pause') { pause(!paused); return; } if (k === 'mute') { mute(); return; } if (paused) return; if (phase === 'pad' && t > STANDS + 1.2) { go('board'); sound.click(); } else if (phase === 'fly' && f.mode === 'ship' && f.age > 0.6) leap(false); else if (phase === 'fly' && f.mode === 'jet' && f.age > 0.8) canopy(false); };
+        onPress = (k) => { if (k === 'pause') { pause(!paused); return; } if (paused) return; if (phase === 'pad' && t > STANDS + 1.2) { go('board'); sound.click(); } else if (phase === 'fly' && f.mode === 'ship' && f.age > 0.6) leap(false); else if (phase === 'fly' && f.mode === 'jet' && f.age > 0.8) canopy(false); };
 
         // --- the names over the land
         const labels = land.things.places.map((q) => { const e = document.createElement('div'); e.className = 'fk-place'; e.innerHTML = '<b></b><small></small>'; e.querySelector('b')!.textContent = q.name; e.style.display = 'none'; $('.fk-labels').append(e); return { q, y: O.top(q.x, q.z) + 60, e, s: e.querySelector('small')!, d: 0, on: false }; }), order = [...labels]; let lookIn = 0;

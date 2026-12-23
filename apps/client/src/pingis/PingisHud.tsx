@@ -1,13 +1,12 @@
 // A pingis match's HUD (AGENTS.md section 56): the score at the top (rundpingis: who is still in,
 // our lives, the final's score), the big words of a point, one line on what to do now (serve, run
 // round the table, your place in the queue), the keys or the touch buttons, and the end screen.
-// While a match is on the body has `pingis-play`, and pingis.css hides the town's HUD but the
-// menu and the voice chip: talking goes on while one plays.
+// While a match is on the body has `court-play`, as on a court: the town's touch buttons step aside.
 import { component } from 'sigx';
 import { RUND, LIVES } from '@elmhood/sports';
 import { TOUCH } from '../device.ts';
-import { pressLeave } from '../games/Leave.tsx';
 import { closeResult, pingis, pingisTouch } from './session.ts';
+import '../court/court.css';
 import './pingis.css';
 
 const stop = (e: Event) => e.stopPropagation();
@@ -32,11 +31,8 @@ function doingText(): string {
 }
 
 export const PingisHud = component(() => {
-    let was = false;
     return () => {
         const p = pingis;
-        const on = p.on;
-        if (on !== was) { was = on; document.body.classList.toggle('pingis-play', on); }
         if (!p.on && !p.result) return <></>;
         const r = p.result;
         if (r) {
@@ -80,7 +76,6 @@ export const PingisHud = component(() => {
                             <small class="pg-left">först till 3</small>
                         </>
                     )}
-                    <button class="pg-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
                 {!p.viewError && p.stroke && <div class="pg-stroke">{p.stroke}{p.rally > 0 ? ' · ' + p.rally : ''}</div>}
                 {(p.viewError || p.why) && <div class="pg-why">{p.viewError || p.why}</div>}

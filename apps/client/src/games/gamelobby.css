@@ -2,7 +2,6 @@
 .gl { position: absolute; inset: 0; z-index: 21; pointer-events: auto; background: var(--gl-bg); color: var(--gl-ink); text-shadow: none; font: 15px Nunito, system-ui, sans-serif; animation: gl-in 0.25s ease-out; }
 @keyframes gl-in { from { opacity: 0; transform: translateY(12px); } }
 .gl-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.gl-x { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 44px; height: 44px; border: 0; border-radius: 50%; background: #0007; color: #fff; font: 600 20px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
 
 .gl-head { position: relative; height: clamp(150px, 34vh, 330px); overflow: hidden; }
 .gl-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -12,6 +11,11 @@
 .gl-fig:nth-child(3n) { animation-delay: -1.6s; }
 @keyframes gl-bob { 50% { transform: translateY(-5px); } }
 .gl-title { position: absolute; left: calc(18px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
+/* under the bar on a phone held upright: both don't fit in one row */
+@media (max-width: 700px) {
+    .gl-title { top: var(--under-bar); }
+    .gl-sign { display: none; }   /* a sign in the art that hangs where the title now is */
+}
 .gl-title h1 { margin: 0; font: 600 clamp(34px, 7vw, 56px)/1 Fredoka, Nunito, system-ui, sans-serif; color: #fff; text-shadow: 0 3px 0 #0005, 0 0 18px #0004; letter-spacing: 0.5px; }
 .gl-title span { display: inline-block; margin-top: 6px; padding: 3px 12px; border-radius: 999px; background: #000a; color: #fff; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; }
 /* A phone held sideways: a low header, so the room's buttons stay above the fold. */
@@ -21,8 +25,8 @@
     .gl-title h1 { font-size: 32px; }
     .gl-title span { margin-top: 4px; font-size: 13px; }
     /* no room under the title here: the figures that stand at the left go to the right, and those at
-       the right step left of ✕ */
-    .gl-folk-l, .gl-folk-r { left: auto !important; right: calc(64px + env(safe-area-inset-right)) !important; bottom: 4px !important; }
+       the right step left of the bar */
+    .gl-folk-l, .gl-folk-r { left: auto !important; right: calc(var(--bar-w, 200px) + 20px + env(safe-area-inset-right)) !important; bottom: 4px !important; }
     .gl-body { padding-top: 10px; gap: 12px; }
     .gl-info, .gl-side { padding: 10px 12px; }
 }
@@ -42,7 +46,7 @@
 .gl-btn.gl-ghost { background: #ffffff1c; color: var(--gl-ink); border: 2px solid #ffffff44; }
 .gl-btn.gl-small { min-height: 38px; font-size: 14px; border-radius: 999px; padding: 0 14px; white-space: nowrap; }
 .gl-btn.gl-wide { width: 100%; margin-top: 10px; }
-.gl-btn:focus-visible, .gl-btn.pad-focus, .gl-x.pad-focus, .gl-link.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
+.gl-btn:focus-visible, .gl-btn.pad-focus, .gl-link.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
 .gl-link { border: 0; background: none; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; padding: 4px; }
 
 .gl-sessions, .gl-invite ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

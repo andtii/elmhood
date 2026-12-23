@@ -1,3 +1,4 @@
+import '../../games/gamebar.css';
 // sommarbanan.html: the summer course by itself, without the town round it, to try it in dev. `?matt` shows what a
 // picture costs, `?grad=low` is the iPad's picture; `__sommar` is the game's probe.
 import '@fontsource/schibsted-grotesk/latin-400.css';

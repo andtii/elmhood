@@ -189,7 +189,7 @@ const Aim = component<{ strength: boolean }>((ctx) => {
                     <b class={pool.contact.startsWith('Fel') ? 'warning' : ''}>{pool.contact}</b>
                     <button aria-label="Sikta lite åt höger" onClick={() => poolAct.rotate(-.003)}>›</button>
                 </div>
-                <div class="pl-hint">
+                <div class={pulls > 0 && !pool.note && !pool.pulling ? 'pl-hint pl-known' : 'pl-hint'}>
                     {pool.pulling ? (pulls < 3 ? 'Släpp för att stöta · dra tillbaka upp eller ut åt sidan för att ångra' : 'Släpp för att stöta')
                         : c?.inHand && pool.top ? 'Dra vit · tryck för att sikta · dra ner kraften' : pool.top ? 'Tryck för att sikta · finjustera med pilarna' : TOUCH ? 'Dra åt sidan för att sikta' : 'Dra eller A/D för att sikta · Skift fint · V ovanifrån'}
                     {pool.note ? <b> · {pool.note}</b> : ''}

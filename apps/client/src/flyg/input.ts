@@ -3,10 +3,10 @@
 import { listen, steerStick, stick } from '../portalgame/controls.ts';
 import type { Input } from './flight.ts';
 
-export type Press = 'act' | 'pause' | 'mute';
+export type Press = 'act' | 'pause';
 type Act = 'left' | 'right' | 'up' | 'down' | 'fast' | 'slow';
 const HOLD: Record<string, Act> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', ShiftLeft: 'fast', ShiftRight: 'fast', KeyQ: 'slow', KeyC: 'slow' };
-const PRESS: Record<string, Press> = { Space: 'act', KeyX: 'act', KeyE: 'act', Enter: 'act', Escape: 'pause', KeyP: 'pause', KeyM: 'mute' };
+const PRESS: Record<string, Press> = { Space: 'act', KeyX: 'act', KeyE: 'act', Enter: 'act', Escape: 'pause', KeyP: 'pause' };
 const PAD: [number, Press][] = [[0, 'act'], [9, 'pause']];
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 

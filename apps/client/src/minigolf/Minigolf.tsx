@@ -192,7 +192,6 @@ export const Minigolf = component((ctx) => {
     };
     const board = () => BOARDS.find((b) => b.kind === 'minigolf') ?? null;
     const quit = () => { if (myGame()?.kind === 'minigolf') sendGame('leave'); };
-    (window as unknown as { __minigolfQuit?: () => void }).__minigolfQuit = quit;
 
     /** Putt from `lie` on hole `k`: rolls here at once, and goes to the server. By the hole's clock, as one sees it. */
     const putt = (k: number, lie: Lie, aim: number, v: number) => {

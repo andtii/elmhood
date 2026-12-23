@@ -23,9 +23,10 @@
 .pl-note { position: absolute; left: 50%; top: calc(var(--banner-top) + 110px); transform: translateX(-50%); padding: 6px 16px; border-radius: 14px; background: #15291fd9; color: #F2C14E; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: none; }
 /* the cue in hand: the whole screen is the aim */
 .pl-aim { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
-.pl-tools { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 8px; }
-.pl-tools button { border: 0; border-radius: 12px; padding: 9px 14px; background: #15291fe6; color: #F6EFE4; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
-.pl-hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: 330px; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+/* the bar has the top right corner (games/gamebar.css): the tools stand at the top left, the hint under them */
+.pl-tools { position: absolute; top: var(--edge-t); left: var(--edge-l); display: flex; gap: 8px; }
+.pl-tools button { min-height: var(--bar-h); border: 0; border-radius: 12px; padding: 9px 14px; background: #15291fe6; color: #F6EFE4; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
+.pl-hint { position: absolute; top: var(--under-bar); left: var(--edge-l); color: #fff; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 .pl-hint b { color: #F2C14E; }
 .pl-bar { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(50% + 20px); transform: translateY(-50%); width: 58px; height: min(52vh, 320px, calc(100vh - 150px)); border-radius: 18px; background: #15291fd0; box-shadow: inset 0 0 0 2px #c9a25a99, 0 4px 14px #0005; overflow: hidden; cursor: ns-resize; touch-action: none; }
 .pl-fill { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(180deg, #36d6b8, #F2C14E 60%, #ff5a5a); }
@@ -35,12 +36,6 @@
 .pl-spin small { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 4px; text-align: center; color: #fff; font: 600 12px Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px #000a; }
 .pl-watch { position: absolute; inset: 0; pointer-events: none; }
 .pl-watch .pl-tools { pointer-events: auto; }
-.pl-watch .pl-score { top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 480px); }
-/* a phone upright: the buttons take the top row, the hint and the score come under it */
-@media (max-width: 760px) {
-    .pl-hint { top: calc(62px + env(safe-area-inset-top)); right: 10px; }
-    .pl-watch .pl-score { top: calc(62px + env(safe-area-inset-top)); max-width: calc(100vw - 20px); }
-}
 /* a phone on its side: at the very top between the corner and the toolbar, clear of the prompt */
 @media (orientation: landscape) and (max-height: 480px) {
     .touch-ui .pl-score { top: calc(8px + env(safe-area-inset-top)); max-width: calc(100vw - 350px); padding: 5px 10px; gap: 4px 10px; }
@@ -51,7 +46,7 @@
     border: 1px solid #d5ab70a6; background: var(--felt); color: #fff2dd;
     box-shadow: inset 0 0 0 3px #071c1f, 0 5px 16px #10070366; border-radius: 12px;
 }
-.pl-aim .pl-score,.pl-watch .pl-score { top: max(8px,env(safe-area-inset-top)); width: max-content; max-width: 46vw; gap: 3px 8px; padding: 5px 10px; }
+.pl-aim .pl-score,.pl-watch .pl-score { top: var(--edge-t); width: max-content; max-width: min(46vw, calc(100vw - 2 * var(--bar-w, 200px) - 40px)); gap: 3px 8px; padding: 5px 10px; }
 .pl-aim .pl-score { pointer-events: none; }
 .pl-tools button { background: #092727ed; color: #ffe0ad; border: 1px solid #d5ab7077; }
 .pl-aim .pl-level,.pl-trim { position: absolute; bottom: max(12px,env(safe-area-inset-bottom)); width: max-content; padding: 4px; }
@@ -67,9 +62,9 @@
 .pl-result .pl-line { order: -1; color: var(--gold); font: bold 24px Georgia,serif; }
 .pl-result .pl-end { order: 2; width: 100%; }
 @media(max-width: 1000px) {
-    .pl-tools { gap: 4px; top: max(4px,env(safe-area-inset-top)); right: 5px; }
+    .pl-tools { gap: 4px; }
     .pl-tools button { padding: 7px; font-size: 12px; }
-    .pl-hint { font-size: 11px; top: 6px; left: 6px; }
+    .pl-hint { font-size: 11px; }
     .pl-aim .pl-level { font-size: 11px; gap: 2px; }
     .pl-level button { padding: 6px; }
     .pl-spin { width: 55px; height: 55px; left: 8px; bottom: 8px; }
@@ -78,15 +73,18 @@
     .pl-bar { width: 42px; right: 5px; top: 50%; }
 }
 @media(orientation: portrait) {
-    .pl-aim .pl-score,.pl-watch .pl-score { top: calc(44px + env(safe-area-inset-top)); max-width: 96vw; }
-    .pl-hint { top: calc(110px + env(safe-area-inset-top)); text-align: center; width: 96vw; }
+    .pl-aim .pl-score,.pl-watch .pl-score { top: var(--under-bar); max-width: 96vw; }
+    .pl-hint { top: calc(var(--under-bar) + 66px); left: 2vw; text-align: center; width: 96vw; }
     .pl-aim .pl-level { bottom: calc(78px + env(safe-area-inset-bottom)); }
     .pl-bar { width: 42px; height: 25vh; right: 3px; }
     .pl-spin,.pl-trim { bottom: max(8px,env(safe-area-inset-bottom)); }
 }
 @media(orientation: landscape) and (max-height: 500px) {
-    .pl-aim .pl-score,.pl-watch .pl-score { font-size: 11px; padding: 3px; gap: 1px; top: 2px; }
+    .pl-aim .pl-score,.pl-watch .pl-score { font-size: 11px; padding: 3px; gap: 1px; top: max(4px, env(safe-area-inset-top)); }
     .pl-aim .pl-level { bottom: 3px; }
+    /* beside the table, clear of its corner pocket, and gone once one has made a shot */
+    .pl-hint { width: 112px; }
+    .pl-hint.pl-known { display: none; }
     .pl-aim .pl-level span,.pl-seat .pl-open { display: none; }
 }
 .pl-watch .pl-score.pl-result { top: 50%; max-width: min(94vw,480px); padding: 22px; gap: 12px; }
@@ -94,16 +92,4 @@
     .pl-hint { display: none; }
     .pl-aim .pl-level { bottom: 60px; }
     .pl-aim .pl-level span { display: none; }
-}
-/* the bar has the top right corner (games/gamebar.css): the tools stand at the top left, the hint under them */
-.in-game .pl-tools { right: auto; left: var(--edge-l); top: var(--edge-t); }
-.in-game .pl-tools button { min-height: var(--bar-h); }
-.in-game .pl-hint { top: var(--under-bar); left: var(--edge-l); }
-.in-game :is(.pl-aim, .pl-watch) .pl-score:not(.pl-result) { top: var(--edge-t); max-width: min(46vw, calc(100vw - 2 * var(--bar-w, 200px) - 40px)); }
-@media (orientation: portrait) {
-    .in-game :is(.pl-aim, .pl-watch) .pl-score:not(.pl-result) { top: var(--under-bar); max-width: 96vw; }
-    .in-game .pl-hint { top: calc(var(--under-bar) + 66px); left: 2vw; }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-    .in-game :is(.pl-aim, .pl-watch) .pl-score:not(.pl-result) { top: max(4px, env(safe-area-inset-top)); }
 }

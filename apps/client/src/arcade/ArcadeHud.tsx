@@ -1,8 +1,9 @@
 // The arcade in the HUD: zone E's prompt by a machine ("Spela Rälsrusch", X), and the machine
 // full screen: its game (session.ts, loaded when the player opens it) on a glowing screen
-// in a cabinet's frame. Esc or ✕ walks away. Best scores are kept on this device (store.ts).
+// in a cabinet's frame. Esc or the bar's door (games/GameBar.tsx) walks away. Best scores are kept on this device (store.ts).
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
+import { gameScreen } from '../games/gameScreen.ts';
 import { TOUCH } from '../device.ts';
 import type { Pad } from './games/types.ts';
 import { PROBE } from '../physics/debug.ts';
@@ -12,6 +13,8 @@ import './arcade.css';
 import { watched } from '../version/watch.ts';
 
 const press = () => { arcadePress.pressed = true; };
+const close = () => { arcadeUi.open = false; };
+gameScreen({ on: () => arcadeUi.open, full: true, leave: close });
 const stop = (e: Event) => e.stopPropagation();
 
 function TouchPad(props: { s: Session }) {
@@ -42,7 +45,6 @@ export const ArcadeHud = component<{ practice?: Practice }>((ctx) => {
     const st = ctx.signal({ v: 0 });
     let session: Session | null = null;
     const loadSession = watched(() => import('./session.ts'));
-    const close = () => { arcadeUi.open = false; };
     let requested = '', generation = 0;
     const escape = (e: KeyboardEvent) => {
         if (e.code === 'Escape' && arcadeUi.open && !session) close();
@@ -90,19 +92,17 @@ export const ArcadeHud = component<{ practice?: Practice }>((ctx) => {
             <>
                 {a.near && !a.open && a.title && <PromptButton cls="arc-prompt" text={<>🕹 Spela {a.title} <i class="arc-tag">{a.tag}</i></>} k="X" press={press} />}
                 {a.open && !s && (
-                    <div class="arc-over" data-hud-free onPointerDown={stop} onClick={stop}>
+                    <div class="arc-over" data-game data-hud-free onPointerDown={stop} onClick={stop}>
                         <span class="arc-how" role="status">Laddar {a.title}…</span>
-                        <button class="arc-x" onClick={close}>Lämna</button>
                     </div>
                 )}
                 {a.open && s && def && (
-                    <div class="arc-over" data-fullscreen={s.display !== s.canvas ? 'yes' : undefined} data-game-type={s.display === s.canvas ? def.tag : def.tag === 'FLIPPER' ? 'PINBALL' : def.id} data-hud-free onPointerDown={stop} onClick={stop} style={{ '--arc-c': def.colour }}>
+                    <div class="arc-over" data-game data-fullscreen={s.display !== s.canvas ? 'yes' : undefined} data-game-type={s.display === s.canvas ? def.tag : def.tag === 'FLIPPER' ? 'PINBALL' : def.id} data-hud-free onPointerDown={stop} onClick={stop} style={{ '--arc-c': def.colour }}>
                         <div class="arc-cab">
                             <div class="arc-marquee"><b>{def.title}</b><span>{def.tag}</span></div>
                             <div class="arc-glass" ref={(el: HTMLElement | null) => { if (el && !el.contains(s.display)) el.appendChild(s.display); }} />
                             <div class="arc-how">{def.howto}{!TOUCH && ' · Esc går därifrån'}</div>
                         </div>
-                        <button class="arc-x" onClick={close}>Lämna</button>
                         {TOUCH && <TouchPad s={s} />}
                     </div>
                 )}

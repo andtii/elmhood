@@ -1,7 +1,7 @@
 // A court match's HUD (AGENTS.md section 45): the score board at the top (the two sides in their
 // kits, the clock, sudden death), the big words of a goal, how to play, the touch buttons (Skjut
-// and Passa with the ball, Byt and Tackla without), and the end screen. While a match is on the
-// body has `court-play`, and court.css hides the town's HUD but the menu.
+// and Passa with the ball, Byt and Tackla without), and the end screen. The way out, the
+// mic and the sound are the bar's (games/GameBar.tsx), which puts `court-play` on the body meanwhile.
 import { component } from 'sigx';
 import { sportOf } from './sports.ts';
 import { TOUCH } from '../device.ts';
@@ -21,14 +21,11 @@ const hold = (k: keyof typeof courtTouch) => ({
 
 
 export const CourtHud = component(() => {
-    let was = false;
     return () => {
         const c = court;
         const hall = c.kind === 'innebandy';
         const ice = c.kind === 'hockey';
         const theme = hall ? ' ct-hall' : ice ? ' ct-ice' : ' ct-foot';
-        const on = c.on && !c.result;
-        if (on !== was) { was = on; document.body.classList.toggle('court-play', on); }
         if (!c.on && !c.result) return <></>;
         const r = c.result;
         if (r) {

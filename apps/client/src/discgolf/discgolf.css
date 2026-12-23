@@ -2,7 +2,7 @@
    the way to the next hole #8FD3F4. `--dg-c` is a player's (or a sign's) colour. */
 
 /* ---- what a round hides: the classes are on the body (GolfHud's effect) ---- */
-.dg-round .hud { --chip: 48px; --banner-top: calc(var(--edge-t) + 134px); }
+body.dg-round .hud { --chip: 48px; --banner-top: calc(var(--edge-t) + 134px); }
 .dg-round .hud > :is(.hud-perf, .crosshair) { display: none; }
 .dg-round.in-game .hud > .hud-say { top: calc(var(--banner-top) + 64px); }
 /* Keep movement between throws. */
@@ -10,7 +10,7 @@
 .dg-round .touch .tb-run { right: calc(20px + env(safe-area-inset-right)); }
 /* a phone upright: the bar and the hole have the top row, whose turn it is the one under */
 @media (max-width: 560px) {
-  .dg-round .hud { --dg-row: 54px; --banner-top: calc(var(--edge-t) + 188px); }
+  body.dg-round .hud { --dg-row: 54px; --banner-top: calc(var(--edge-t) + 188px); }
   .dg-top .dg-status { position: absolute; left: 0; top: var(--dg-row); max-width: calc(100vw - 20px); height: 44px; }
   .dg-top .dg-status { padding: 0 9px; gap: 5px; min-width: 0; font-size: 15px; }
   .dg-status b { flex: none; }
@@ -159,7 +159,7 @@
 
 /* ---- a phone held sideways ---- */
 @media (max-height: 500px) {
-  .dg-round .hud { --banner-top: calc(var(--edge-t) + 92px); }
+  body.dg-round .hud { --banner-top: calc(var(--edge-t) + 92px); }
   .touch-ui .dg-disczone { bottom: 24px; }
   .touch-ui .dg-hint, .dg-pull .dg-sign { display: none; }
   .touch-ui .dg-tile { bottom: 22px; width: 84px; }

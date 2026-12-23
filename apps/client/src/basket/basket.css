@@ -1,6 +1,5 @@
 /* Basket (basket/BasketHud.tsx): pool's styles (pool/pool.css) and the scoreboard's own bits, the
-   little court of places, the power bar's "perfekt" band and the big word after a shot. While the ball
-   is in hand nothing of the town's HUD shows. */
+   little court of places, the power bar's "perfekt" band and the big word after a shot. */
 .bk-pts { padding: 0 7px; border-radius: 999px; background: #ff8a2b; color: #1b110a; font-size: 15px; font-weight: 700; }
 .bk-teams { display: flex; gap: 8px; width: 100%; justify-content: center; }
 .bk-team { padding: 3px 10px; border-radius: 10px; color: #fff; font-weight: 600; text-shadow: 0 1px 2px #0006; }
@@ -17,7 +16,7 @@
 .bk-setup .pl-level button:disabled { opacity: 0.4; cursor: default; }
 .bk-about { text-align: center; font-size: 12px; opacity: 0.8; }
 .bk-mini { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; z-index: 6; }
-.bk-mini .pl-score { top: calc(52px + env(safe-area-inset-top)); pointer-events: auto; }
+.bk-mini .pl-score { top: var(--under-bar); pointer-events: auto; }
 .bk-map { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom)); width: min(42vw, 230px); aspect-ratio: 16 / 9.6; border-radius: 12px; overflow: visible; box-shadow: 0 4px 14px #0007; }
 .bk-map svg { width: 100%; height: 100%; border-radius: 12px; display: block; }
 .bk-map small { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; text-align: center; color: #fff; font: 600 12px Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px #000c; }
@@ -30,7 +29,6 @@
 .bk-band { position: absolute; left: 0; right: 0; background: #5dff8a66; box-shadow: inset 0 2px 0 #5dff8a, inset 0 -2px 0 #5dff8a; z-index: 1; }
 .bk-fill { top: auto; bottom: 0; background: linear-gradient(0deg, #36d6b8, #ffd45c 60%, #ff5a5a); }
 .bk-aimtag { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 4px 12px; border-radius: 10px; background: #000a; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; pointer-events: none; }
-body.bk-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bk-word):not(.bk-mini), body.bk-aiming .touch { display: none !important; }
 .bk-watch .bk-score, .pl-score.bk-score, .bk-aim .bk-bar, .bk-aim .pl-tools button, .bk-watch .pl-tools button {
     background: linear-gradient(120deg,#171834fa,#343268f7);
     border: 1px solid #8788cf;
@@ -53,19 +51,19 @@ body.bk-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bk-word):no
     @keyframes bk-pop { from { transform: translate(-50%,-30%); opacity: 0; } }
 }
 @media (max-width: 820px) {
-    .bk-aim .pl-hint { top: max(4px,env(safe-area-inset-top)); width: 46vw; text-align: left; }
+    .bk-aim .pl-hint { width: 46vw; text-align: left; }
     .bk-score .pl-level { gap: 4px; font-size: 12px; }
     .bk-score .pl-level button { padding: 7px 5px; }
     .bk-score .pl-level span { display: none; }
 }
 @media (max-height: 530px) {
-    .bk-mini .bk-score { top: 4px; max-width: 56vw; gap: 1px; }
+    .bk-mini .bk-score { top: max(4px, env(safe-area-inset-top)); max-width: calc(100vw - 2 * var(--bar-w, 200px) - 30px); gap: 1px; }
     .bk-setup .bk-about, .bk-mini .pl-line, .bk-aim .pl-hint { display: none; }
     .bk-map { width: 165px; }
 }
 @media (min-width: 821px) {
-    .bk-mini .bk-score { top: max(10px,env(safe-area-inset-top)); max-width: 45vw; }
-    .bk-mini .bk-score:not(:has(.bk-setup)) { left: 12px; top: 90px; transform: none; max-width: 25vw; }
+    .bk-mini .bk-score { top: var(--edge-t); max-width: 45vw; }
+    .bk-mini .bk-score:not(:has(.bk-setup)) { left: 12px; top: calc(var(--under-bar) + 60px); transform: none; max-width: 25vw; }
 }
 @media (orientation: portrait) and (min-height: 640px) {
     .bk-map { width: min(60vw,230px); }

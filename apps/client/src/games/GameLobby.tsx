@@ -4,7 +4,7 @@
 // now with their seats, host and state, each with Gå med. In a lobby of this game the same screen
 // is its waiting room: the seats, ready marks, Start, and the friends online to invite. The game
 // takes over when it starts. Opened by a game's board in town (its prompt), the list of all games
-// (Hub.tsx), or "Till lobbyn" after a round. Esc, B or ✕ close it; the d-pad and A move and press.
+// (Hub.tsx), or "Till lobbyn" after a round. Esc, B or the bar's door (GameBar.tsx) close it; the d-pad and A move and press.
 import { component } from 'sigx';
 import { lookFromSeed, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
@@ -21,7 +21,8 @@ import { LobbyCard } from './Lobby.tsx';
 import { inLobby } from './lobbyRules.ts';
 import { lobbyDef, lobbyScreen, sessionsOf, sessionState, type GameLobbyDef } from './lobbyScreen.ts';
 import { padNav } from './pad.ts';
-import { pressLeave } from './Leave.tsx';
+import { gameScreen } from './gameScreen.ts';
+import { pressLeave, quitGame } from './Leave.tsx';
 import type { GameKind } from '@elmhood/protocol';
 import './gamelobby.css';
 
@@ -38,6 +39,8 @@ export function openLobby(kind: GameKind, board = '') {
     document.exitPointerLock?.();
 }
 export const closeLobby = () => { lobbyScreen.open = false; hub.pending = null; };
+// the bar's door (GameBar.tsx): out of the waiting room too; Esc, B and "Vänta i stan" only close the screen
+gameScreen({ on: () => lobbyScreen.open, full: true, leave: () => { if (myGame()?.kind === lobbyScreen.kind) quitGame(); closeLobby(); } });
 
 /** The board the screen is for: the one asked for, else the nearest of its kind. */
 function boardOf(kind: GameKind) {
@@ -129,7 +132,7 @@ export const GameLobby = component((ctx) => {
         if (here && inLobby(here)) {
             side = (
                 <div class="gl-room">
-                    <LobbyCard spec={def.spec(board)} game={here} onJoin={() => {}} onInvite={inviteFriend.here ? () => { lobbyScreen.inviting = !lobbyScreen.inviting; } : undefined} />
+                    <LobbyCard spec={def.spec(board)} game={here} onJoin={() => {}} onWait={closeLobby} onInvite={inviteFriend.here ? () => { lobbyScreen.inviting = !lobbyScreen.inviting; } : undefined} />
                     {def.Room && def.Room({ g: here })}
                     {lobbyScreen.inviting && here.phase === 'lobby' && <Invites g={here} />}
                     {here.phase === 'lobby' && !lobbyScreen.inviting && inviteFriend.here && here.players.length < def.most && (
@@ -150,7 +153,6 @@ export const GameLobby = component((ctx) => {
                         <div class="gl-bar">
                             <span>Du är med: {sessionState(here, holes).toLowerCase()}.</span>
                             <button class="gl-btn gl-small" onClick={closeLobby}>Tillbaka till spelet</button>
-                            <button class="gl-btn gl-small gl-ghost" onClick={() => pressLeave()}>Lämna</button>
                         </div>
                     )}
                     <div class="gl-actions">
@@ -168,8 +170,7 @@ export const GameLobby = component((ctx) => {
             );
         }
         return (
-            <div class="gl" data-kind={def.kind} style={style} role="dialog" aria-label={def.title} onClick={(e: MouseEvent) => e.stopPropagation()}>
-                <button class="gl-x" title="Stäng (Esc)" aria-label="Stäng" onClick={closeLobby}>✕</button>
+            <div class="gl" data-game data-kind={def.kind} style={style} role="dialog" aria-label={def.title} onClick={(e: MouseEvent) => e.stopPropagation()}>
                 <div class="gl-scroll">
                     <header class="gl-head">
                         {def.Art({ looks })}

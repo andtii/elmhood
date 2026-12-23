@@ -564,6 +564,23 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
     }
 }
 
+/** The bar with leave, mic and sound (games/GameBar.tsx) in the game `p` plays: there, and nothing on it, held every way round. */
+async function checkBar(p: P, step: string) {
+    const was = p.page.viewportSize(), bad: string[] = [];
+    try {
+        for (const [w, h] of [...TOUCH_SIZES, [1180, 820]] as const) {
+            await p.page.setViewportSize({ width: w, height: h });
+            await sleep(400);
+            const { vw, vh, boxes } = await probe(p, (e) => e.hud());
+            if (!boxes.some((b) => b.name.startsWith('.game-bar'))) bad.push(`no bar at ${vw} × ${vh}`);
+            bad.push(...hudProblems(boxes, vw, vh).map((q) => `${vw} × ${vh}: ${q}`));
+        }
+    } finally {
+        if (was) await p.page.setViewportSize(was);
+    }
+    report(step, bad.length === 0, `the bar in the game: ${bad.join('; ') || 'there, and nothing on it, at three sizes'}`);
+}
+
 const tile = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike;
 tile.ownColliders = ownColliders(ROOT, '+0_+0');
 const runs = pickRuns(tile, HOME);
@@ -1446,16 +1463,16 @@ const COURSE_BOARD = { x: COURSE.x, z: COURSE.z };
  *  lobby (its course map, the sessions, the ways in); Ny runda makes a lobby of A's own, shown as the
  *  waiting room in the same screen; Lämna; then Alla spel (L) opens kurragömma's own lobby. Each
  *  screen fits a phone in both ways round with nothing past its edge, and no words or figures of its
- *  art under the title, the tagline or ✕. */
+ *  art under the title, the tagline or the bar. */
 async function checkLobby(a: P) {
     const shown = (sel: string) => a.page.evaluate((q) => { const e = document.querySelector(q); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, sel);
     const click = (sel: string) => a.page.evaluate((q) => { const e = document.querySelector<HTMLElement>(q); if (!e) throw new Error(`no ${q}`); e.click(); }, sel);
-    const wider = () => a.page.evaluate(() => Array.from(document.querySelectorAll('.gl-body *, .gl-title, .gl-x')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName.toLowerCase()}.${e.getAttribute('class') ?? ''}`).slice(0, 3));
-    // the art's words and figures under the title, its tagline or ✕ (the header is low on a phone held sideways)
+    const wider = () => a.page.evaluate(() => Array.from(document.querySelectorAll('.gl-body *, .gl-title, .game-bar')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName.toLowerCase()}.${e.getAttribute('class') ?? ''}`).slice(0, 3));
+    // the art's words and figures under the title, its tagline or the bar (the header is low on a phone held sideways)
     const crowded = () => a.page.evaluate(() => {
         const box = (e: Element) => e.getBoundingClientRect();
         const meet = (p: DOMRect, q: DOMRect) => p.width > 0 && q.width > 0 && p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1;
-        const over = ['.gl-title h1', '.gl-title span', '.gl-x'].map((q) => ({ q, e: document.querySelector(q) })).filter((o): o is { q: string; e: Element } => !!o.e);
+        const over = ['.gl-title h1', '.gl-title span', '.game-bar'].map((q) => ({ q, e: document.querySelector(q) })).filter((o): o is { q: string; e: Element } => !!o.e);
         const out: string[] = [];
         for (const e of document.querySelectorAll('.gl-head .gl-art text, .gl-head .gl-fig')) {
             const hit = over.find((o) => meet(box(e), box(o.e)));
@@ -1495,7 +1512,7 @@ async function checkLobby(a: P) {
         }
         await a.page.keyboard.press('Escape');
         if (was) await a.page.setViewportSize(was);
-        report('lobby', !!mine && mine.phase === 'lobby' && mine.board === COURSE.id && !off.length, `the board's Spela opened disc golf's lobby; Ny runda made lobby ${mine?.id} (${mine?.phase} at ${mine?.board}) shown as its waiting room; Alla spel opened kurragömma's lobby; ${off.length ? `past the edge or crowded: ${off.join('; ')}` : 'nothing past the edge, nor under the title or ✕, at 390 × 844 and 844 × 390'}`);
+        report('lobby', !!mine && mine.phase === 'lobby' && mine.board === COURSE.id && !off.length, `the board's Spela opened disc golf's lobby; Ny runda made lobby ${mine?.id} (${mine?.phase} at ${mine?.board}) shown as its waiting room; Alla spel opened kurragömma's lobby; ${off.length ? `past the edge or crowded: ${off.join('; ')}` : 'nothing past the edge, nor under the title or the bar, at 390 × 844 and 844 × 390'}`);
     } catch (e) {
         report('lobby', false, (e as Error).message);
     }
@@ -1753,6 +1770,7 @@ async function checkMatch(a: P, b: P) {
         await probe(a, (e) => e.play('start'));
         const going = async (p: P, from: number) => probe(p, (e) => e.court()).then((c) => c.on && c.game === lobby.id && c.seat >= 0 && c.tick > from ? c : null);
         const [ca, cb] = await Promise.all([a, b].map((p) => until(`${p.name} to get the match's frames`, 30000, () => going(p, 0), 300)));
+        await checkBar(a, 'match');
         const idB = await probe(b, (e) => e.state().id);
         const t = Date.now();
         await b.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
@@ -1809,6 +1827,7 @@ async function checkRestart(a: P, b: P) {
         await enter(b, [POOL.x, POOL.z], 0);
         await probe(b, (e, q) => e.play('play', q as string), POOL.id);
         const pool = await until('B to play at the pool table', 30000, table, 300);
+        await checkBar(b, 'restart');
         const tee = COURSE.holes[0]!.tee, basket = COURSE.holes[0]!.basket;
         const yaw = Math.atan2(-(basket.x - tee.x), -(basket.z - tee.z));
         await enterAlone(a, b, [tee.x, tee.z], yaw);
