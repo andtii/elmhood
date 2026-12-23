@@ -38,6 +38,7 @@ test('ways: a car longer than its drive, a drive up to a wall without a garage d
   assert.deepEqual(kinds(garden({ strips: [path, drive], doors: [{ x: 0, z: 4.3, r: 0.5 }, { x: 3, z: 4.3, r: 1.2 }] })), []);
   assert.deepEqual(kinds(garden({ strips: [] })), ['path-door']);
   assert.deepEqual(kinds(garden({ strips: [] }), { yard: () => true }), []);
+  assert.deepEqual(kinds(garden({ strips: [] }), { past: () => true }), []);
 });
 test('trees: in a drive, a path, a roadway or a bay, the map\'s own told apart', () => {
   const w: Ways = { drives: [{ a: [0, 0], b: [0, 10], w: 3, kind: 'drive', of: 'w1' }], paths: [{ pts: [[20, 0], [20, 10]], half: 1 }], roads: [{ pts: [[40, 0], [40, 10]], half: 3 }], bays: [{ w: 2.5, l: 5, no: [1], at: [[60, 5, 0], [70, 5, 0]] }] };

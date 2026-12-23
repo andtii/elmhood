@@ -12,8 +12,11 @@ import type { Garden, Strip } from './plan.ts';
 import type { Beyond } from './ways.ts';
 import type { Land } from '../worksLand.ts';
 
+/** The strips of a house's (each stairwell's of a block of flats') path from its door, by the house. */
+export type DoorPaths = Readonly<Record<string, readonly Strip[]>>;
+
 /** A tile's: where its own ways leave it and go on (dm), and the rest of its neighbours', each from the edge to its street. */
-export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where something of the tile stands on it (pastEdge.ts) */ past?: Runs;
+export type Edges = { out: XZ[]; in: Strip[]; /** the paths from its houses' doors that come to a street only past the edge, by the house: what lies in it of them (`in` of the next has the rest) */ doors?: DoorPaths; /** the ground past the edge where something of the tile stands on it (pastEdge.ts) */ past?: Runs;
     /** what lies in it of the seen gardens that reach over an edge: its own houses' by their id, its neighbours' with none */ seen?: Garden[];
     /** of its paving strips whose house stands over the edge, by their id: point by point along the wall, 1 a garden, 0 paving, - not known */ fronts?: Record<string, string>;
     /** the neighbours' houses that stand so near its edge that its ground is their lawn (town-kit's open-ground.ts), from its north-west corner */ homes?: number[];

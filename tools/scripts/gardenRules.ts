@@ -11,7 +11,7 @@ export type Gardens = {
     gardens: readonly Garden[]; houses: readonly { id: string; kind: string; footprint: XZ[] }[];
     /** the map's hedges, fences and walls, as drawn */ barriers: readonly { id: string; kind: string; pts: XZ[] }[];
     bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
-    ground(x: number, z: number): number; parking(x: number, z: number): boolean; /** on a pavement, a path or a cycle path */ walked(x: number, z: number): boolean; /** on a works' or a shop's hard ground, where a door needs no path */ yard(x: number, z: number): boolean;
+    ground(x: number, z: number): number; parking(x: number, z: number): boolean; /** on a pavement, a path or a cycle path */ walked(x: number, z: number): boolean; /** on a works' or a shop's hard ground, where a door needs no path */ yard(x: number, z: number): boolean; /** on paving in the next tile, which a door by the edge may open on */ past?(x: number, z: number): boolean;
 };
 const STEP = 0.25, CAR = 2.1;
 /** Whose garden: a part of one in the next tile goes by its house there. */
@@ -70,7 +70,7 @@ export function gardenFaults(tile: string, t: Gardens): Fault[] {
             if (house && house.id === g.id && !doors.some((d) => d.r > 0.9 && Math.hypot(d.x - s.a[0], d.z - s.a[1]) < d.r + s.w / 2)) say('drive-wall', s.a, s.w, `the drive of ${g.id} ends at its wall`);
         }
         const door = doors[0];
-        if (door && !t.yard(door.x, door.z) && !g.strips.some((s) => segDist(door.x, door.z, s.a, s.b) < s.w / 2 + 0.3)) say('path-door', [door.x, door.z], 1, `no path to the door of ${g.id}`);
+        if (door && !t.yard(door.x, door.z) && !t.past?.(door.x + (door.nx ?? 0), door.z + (door.nz ?? 0)) && !g.strips.some((s) => segDist(door.x, door.z, s.a, s.b) < s.w / 2 + 0.3)) say('path-door', [door.x, door.z], 1, `no path to the door of ${g.id}`);
     }
     // (each by the tile it is in: things past the edge are the next one's)
     return out.filter((f) => f.x >= t.bounds.minX && f.x < t.bounds.maxX && f.z >= t.bounds.minZ && f.z < t.bounds.maxZ);

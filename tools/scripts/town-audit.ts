@@ -101,6 +101,7 @@ function auditGardens(id: string): Fault[] {
     return [...inWays, ...auditTile(id, work).filter((f) => /garden|^the /.test(f.what) && /of [wr]\d/.test(f.what)), ...gardenFaults(id, {
         gardens: work.gardens, houses: t.buildings, barriers: t.barriers ?? [], bounds: t.bounds, ground: (x, z) => sampleGrid(t.terrain[0]!, x, z),
         yard: (x, z) => t.areas.some((a) => YARD.test(a.kind) && inRing(a.ring, x, z)),
+        past: (x, z) => { const n = idAt([x, z]), l = n === id ? null : tileOf(n); return !!l && siteOf(l.t).onPaving(x, z); },
         parking: (x, z) => parks.some((a) => inRing(a.ring, x, z) && edgeDist(a.ring, x, z) > 0.2),
         walked: (x, z) => !!near.near([x - 1, z - 1, x + 1, z + 1]).into(x, z, -0.15) || ways.some((e) => lineDist(e.pts, x, z) < e.half - 0.15),
     })].map((f) => { const g = /([wr]\d+(?:~\d+)?)/.exec(f.what)?.[1]; return g && seenOnes.has(g) ? { ...f, what: `${f.what} (seen)` } : f; });
