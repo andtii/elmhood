@@ -8,7 +8,8 @@ import { Color } from 'three';
 /** Colours at sun heights (degrees): straight up, along the horizon, near the sun; overcast up and along. */
 const SKY: [h: number, zenith: string, horizon: string, glow: string, glowK: number, greyUp: string, greyAlong: string][] = [
     [-16, '#070d1b', '#121d33', '#24365c', 0, '#10151f', '#1a212e'],
-    [-9, '#0b1630', '#1e2f50', '#4a4468', 0.35, '#141b27', '#222b3a'],
+    // (a June midnight: the sun is no lower than this, and the north stays pale)
+    [-9, '#11244a', '#304a70', '#8fa3ac', 0.75, '#18202d', '#2a3443'],
     [-5, '#16305a', '#4d5f86', '#b06a5a', 0.7, '#242d3c', '#3a4453'],
     [-2, '#28497c', '#93899c', '#e88a52', 0.95, '#3f4a59', '#5b6672'],
     [1, '#3c6ba5', '#d3b49c', '#ffa860', 1, '#5e6975', '#7f8890'],
@@ -69,7 +70,7 @@ export class Light {
 
 /** How light what faces up is in the shade of a clear sky, at sun heights: the eye takes the evening's sky for as bright as
  *  noon's, so the ground under it can't lie black. (A clear sky's own light falls to a third of a grey one's.) */
-const SHADE: [h: number, light: number][] = [[-9, 0.245], [-5, 0.27], [-2, 0.34], [1, 0.48], [5, 0.52], [12, 0.52], [30, 0.44], [50, 0.42]];
+const SHADE: [h: number, light: number][] = [[-16, 0.245], [-9, 0.29], [-5, 0.3], [-2, 0.34], [1, 0.48], [5, 0.52], [12, 0.52], [30, 0.44], [50, 0.42]];
 /** How much of a sky's light comes from high up, on what faces up (dome.ts' gradient, summed). */
 const FROM_ABOVE = 0.91;
 /** How strong the sun is at its height. A low one lights little, but what it does reach, a wall, a tree top, it lights some
@@ -97,7 +98,7 @@ export function lightAt(q: LightIn, out: Light): Light {
     out.night = 1 - smooth(q.sun, -5, 1);
     // under thick cloud dusk comes a little earlier
     out.night = Math.max(out.night, (1 - smooth(q.sun, -2, 5)) * out.grey);
-    out.stars = (1 - smooth(q.sun, -12, -5)) * (1 - out.grey);
+    out.stars = (1 - smooth(q.sun, -16, -6)) * (1 - out.grey);
     out.glowK = mix(a.glowK, b.glowK, k) * (1 - out.grey);
     out.horizon.lerp(tmp.lerpColors(a.greyAlong, b.greyAlong, k), out.grey);
     out.zenith.lerp(tmp.lerpColors(a.greyUp, b.greyUp, k), out.grey);

@@ -204,6 +204,19 @@ describe('the light', () => {
         expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);
         expect(light({ sun: -30, moon: 40, moonLit: 1, cloud: 1 }).keyIntensity).toBeLessThan(0.05 * light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity);
     });
+    it('a June midnight, the sun nine degrees down, is pale in the north and has few stars; a January one is black', () => {
+        const luma = (c: { r: number; g: number; b: number }) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+        const june = light({ sun: -9 }), january = light({ sun: -55 });
+        expect(june.stars).toBeLessThan(0.3); expect(january.stars).toBe(1);
+        expect(june.glowK).toBeGreaterThan(0.7); expect(january.glowK).toBe(0);
+        expect(luma(june.glow)).toBeGreaterThan(3 * luma(june.horizon));
+        expect(luma(june.horizon)).toBeGreaterThan(3 * luma(january.horizon));
+        // (the lamps are lit all the same, and it is lighter than at midnight in January, darker than at dusk)
+        expect(june.night).toBe(1);
+        expect(luma(june.zenith)).toBeLessThan(luma(light({ sun: -5 }).zenith));
+        // under a closed sky there is no pale north
+        expect(light({ sun: -9, cloud: 1 })).toMatchObject({ stars: 0, glowK: 0 });
+    });
     it('a full moon throws shadows that show on snow, a thin one none, and it lights the snow by some half as much again', () => {
         const snow = { sun: -30, moon: 45, snowCover: 1 }, full = light({ ...snow, moonLit: 1 }), none = light({ ...snow, moonLit: 0 });
         const round = (l: Light) => l.fillUp.g * l.fillIntensity / Math.PI, moon = full.key.g * full.keyIntensity * Math.SQRT1_2 / Math.PI;
