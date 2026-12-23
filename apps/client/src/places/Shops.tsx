@@ -3,7 +3,8 @@
 // An open shop's windows show its shelves, lit in the dark, and light falls on the pavement
 // outside; a closed one has its blinds down.
 //
-// Two draw calls: the frames (lit by the scene) and the pictures (plates, names, windows: one atlas,
+// What one sees through the hand-made ones' own large panes is paneRooms.ts, a draw call of its own.
+// Two more: the frames (lit by the scene) and the pictures (plates, names, windows: one atlas,
 // unlit, brightness per vertex). They are rewritten only when the shops near the player, their
 // open/closed or the light change. The light outside is lamps in the lamps' map (sky/lamps.ts), so
 // it falls on whoever stands there and on snow, and shines in wet asphalt.
@@ -23,10 +24,11 @@ import { heightAt } from '../world/terrain.ts';
 import { detailLoaders, tileData, tileLayerLoaders } from '../world/tileIndex.ts';
 import { environment } from '../sky/environment.ts';
 import { onPlaces, placeTime, PLACES_OFF } from './store.ts';
-import { frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
+import { behindGlass, frontsOf, nearFronts, shopSize, type Front, type ShopSize } from './fronts.ts';
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
 import { doorFor, wayOpen } from './doors.ts';
 import { DoorSet, type Doorway } from './DoorSet.ts';
+import { PaneRooms, roomsBy, type PaneShop } from './paneRooms.ts';
 import { ShopLamps, glassBy, shopLamps } from './shopLamps.ts';
 
 const FAR = 85, MAX = NAMES;             // metres, shops
@@ -37,9 +39,6 @@ const REACH = 4;                         // metres: a hand-made shop's windows e
 const QUADS = MAX * 5;                   // a name, two windows, the door's glass, a plate
 const BOARD = ['#23404f', '#5a2a2c', '#2e4632', '#3b3350', '#5a4620', '#2b2d30'];
 const FRAME = ['#2d3133', '#3a2c22', '#e6e2d6', '#26332b'];
-
-/** Kinds you sit down in: lamps and tables behind the glass instead of shelves. */
-const ROOM = new Set(['cafe', 'restaurant', 'fastfood', 'hair', 'bank', 'office']);
 
 const frameOf = (p: Front) => FRAME[(hashString(p.id) >>> 8) % FRAME.length];
 
@@ -83,7 +82,8 @@ export const Shops = component((ctx) => {
     const geo = quads(QUADS), mat = new MeshBasicMaterial({ map: atlas.texture, vertexColors: true });
     add(geo, mat, 'shop-pictures');
 
-    const lamps = new ShopLamps();
+    const lamps = new ShopLamps(), rooms = new PaneRooms(), hand: PaneShop[] = [];
+    root.add(rooms.mesh);
     const doorSet = new DoorSet(root, atlas.texture), doorways: Doorway[] = [];
     let doorsNew = false, doorsKnown = 0, panesKnown = 0;
     shopProbe.door = (id) => doorSet.openOf(id);
@@ -216,7 +216,7 @@ export const Shops = component((ctx) => {
         const t = placeTime(), day = 0.95 - 0.75 * dark;
         let n = 0, lights = 0;
         q = 0;
-        shopProbe.near.length = doorways.length = 0;
+        shopProbe.near.length = doorways.length = hand.length = 0;
         doorsNew = true;
         for (const p of near) {
             const s = spots.get(p.id);
@@ -225,7 +225,7 @@ export const Shops = component((ctx) => {
             shopProbe.near.push({ id: p.id, name: p.name, open });
             const pic = (r0: number, r1: number, h0: number, h1: number, o: number, uv: Uv, k: number) =>
                 put(geo, q++, at(p, s, r0, h0, o), at(p, s, r1, h0, o), at(p, s, r1, h1, o), at(p, s, r0, h1, o), uv, k, k, k);
-            const glass = open ? 0.42 + 0.5 * dark : 0.5 * day, inside = !open ? UV.blind : ROOM.has(p.kind) ? UV.room : UV.inside;
+            const glass = open ? 0.42 + 0.5 * dark : 0.5 * day, inside = !open ? UV.blind : behindGlass(p.kind) === 'goods' ? UV.inside : UV.room;
             doorway(p, s, open, inside, glass);
             const plateK = Math.max(day, open ? 0.75 : 0.3), plate = open ? UV.open : UV.closed;
             if (s.shop) {
@@ -241,6 +241,7 @@ export const Shops = component((ctx) => {
             } else {
                 // a hand-made building's own windows (the building material lights them)
                 if (lights < MAX_SHOPS) shopUniforms.uShops.value[lights++].set(s.x, s.y, s.z, open ? REACH : -REACH);
+                hand.push({ x: s.x, y: s.y, z: s.z, open, kind: behindGlass(p.kind) });
                 const way = doorFor(handDoors.values(), s.x, s.y, s.z, p.door.nx, p.door.nz);
                 if (way?.way) {
                     // over a door one can walk in through (windows and other doors beside it)
@@ -269,6 +270,7 @@ export const Shops = component((ctx) => {
         for (const p of near) if (spotOf(p)?.sure) { set += `|${p.id}`; state += isOpen(p, t) ? '+' : '-'; }
         if (set !== built) build();
         if (set !== built || state !== drawn || handDoors.size !== doorsKnown || handPanes.size !== panesKnown) draw(dark);
+        rooms.show(roomsBy(handPanes.values(), hand, me.position.x, me.position.z));
         doorsKnown = handDoors.size; panesKnown = handPanes.size;
         built = set; drawn = state;
     });
@@ -278,7 +280,7 @@ export const Shops = component((ctx) => {
         shopUniforms.uShopCount.value = 0;
         doorSet.dispose();
         frames.geometry.dispose(); frameMat.dispose(); geo.dispose(); mat.dispose(); atlas.texture.dispose();
-        lamps.clear();
+        lamps.clear(); rooms.dispose();
     });
     return () => <primitive object={root} />;
 });
