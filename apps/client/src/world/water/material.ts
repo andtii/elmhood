@@ -1,6 +1,7 @@
 // One opaque surface for town tiles and open water. The same four
 // active wave fronts tilt the reflected sky and carry the boats.
 import { BufferAttribute, Color, DoubleSide, MeshStandardMaterial, Vector4, type BufferGeometry } from 'three';
+import type { Streams } from './streams.ts';
 import { lakeRoom } from './surface.ts';
 import { environment } from '../../sky/environment.ts';
 import { windVector } from '../../sky/weather.ts';
@@ -32,15 +33,21 @@ export function tickWater() {
 
 /** Shared phase at the line between moving water and wet sand. */
 export const LAP = 'float lapAt(vec2 p) { return sin(dot(p,vec2(2.4,1.6))-uLakeWeather.x*2.159845); }';
-export function setLakeRoom(geometry: BufferGeometry) {
-    const p = geometry.getAttribute('position'), room = new Float32Array(p.count);
-    for (let i = 0; i < p.count; i++) room[i] = lakeRoom(p.getY(i));
-    geometry.setAttribute('aRoom', new BufferAttribute(room, 1));
+export function setLakeRoom(geometry: BufferGeometry, brook?: Streams) {
+    // A one-component attribute supplies zero for y on lake-only meshes.
+    const p = geometry.getAttribute('position'), step = brook ? 2 : 1, room = new Float32Array(p.count * step);
+    const start = p.count - (brook?.phase.length ?? 0);
+    for (let i = 0; i < start; i++) room[i * step] = lakeRoom(p.getY(i));
+    if (brook) for (let i = start; i < p.count; i++) {
+        room[i * step] = brook.across[i - start]!;
+        room[i * step + 1] = brook.phase[i - start]!;
+    }
+    geometry.setAttribute('aRoom', new BufferAttribute(room, step));
 }
 
 const shared = `
 varying vec3 vWaterPos;
-varying float vRoom;
+varying float vRoom, vFlow, vAcross;
 uniform vec4 uLakeWeather;
 uniform vec4 uFronts[${active}];
 `;
@@ -54,9 +61,11 @@ export function waterMaterial(): MeshStandardMaterial {
         sh.uniforms.uFronts = fronts;
         sh.uniforms.uLakeWeather = lakeWeather;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\n' + shared + 'attribute float aRoom;')
+            .replace('#include <common>', '#include <common>\n' + shared + 'attribute vec2 aRoom;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
-                vRoom = aRoom;
+                vRoom = aRoom.y > 0. ? 0. : aRoom.x;
+                vAcross = aRoom.x;
+                vFlow = aRoom.y;
                 vWaterPos = transformed;`);
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', '#include <common>\n' + shared + 'float darkBand = 0.;')
@@ -81,6 +90,10 @@ export function waterMaterial(): MeshStandardMaterial {
                 g *= vRoom * (1.-smoothstep(20.,85.,d));
                 g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
                 g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
+                if (vFlow > 0.) {
+                    float run = cos(6.2831853 * (vFlow - .625*t) + 1.4*crossWind + .55*fine.x);
+                    g += vec2(.024,-.032) * run + .024 * fine;
+                }
                 if (uLakeWeather.z > 0. && d < 22.) {
                     vec2 cell = p * 3.;
                     float age = fract(t * 2. + fract(dot(floor(cell),vec2(.73,.39))));
@@ -92,8 +105,13 @@ export function waterMaterial(): MeshStandardMaterial {
                 float sky = dot(normal, normalize(vViewPosition));
                 darkBand = closeWater * (1.-smoothstep(.035,.13,sky)) * (.55-.2*strength);
                 vec3 ink = gl_FrontFacing ? vec3(.022,.068,.075) * (1.-.26*gust*strength*vRoom) : vec3(.09,.23,.22);
-                diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
-                roughnessFactor = mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
+                if (vFlow > 0.) {
+                    // Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
+                    float edge = smoothstep(.44,.94,abs(vAcross) + .075*fine.y);
+                    float grit = fract(dot(floor(p * 13. + fine * .22),vec2(.75488,.56984)));
+                    diffuseColor.rgb = mix(vec3(.035,.031,.015),vec3(.132,.093,.055)*(.56+.8*grit),edge);
+                } else diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
+                roughnessFactor = vFlow > 0. ? .22 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
             }
             `)
             .replace('#include <opaque_fragment>', `

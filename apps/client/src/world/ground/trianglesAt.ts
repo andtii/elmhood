@@ -13,3 +13,26 @@ export function trianglesAt(pos: ArrayLike<number>, idx: ArrayLike<number>, size
     }
     return (x, z) => squares.get(key(Math.floor(x / size), Math.floor(z / size))) ?? none;
 }
+
+/** Height on a triangle, or null outside it. a, b and c are offsets in xyz. */
+export function triangleY(v: ArrayLike<number>, a: number, b: number, c: number, x: number, z: number) {
+    const ax = v[a]!, az = v[a + 2]!, bx = v[b]!, bz = v[b + 2]!, cx = v[c]!, cz = v[c + 2]!;
+    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(d) < 1e-7) return null;
+    const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+    if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) return null;
+    return u * v[a + 1]! + w * v[b + 1]! + (1 - u - w) * v[c + 1]!;
+}
+
+/** Lookup for a cut below a grid, using the same triangles that carry feet. */
+export function bedOf(pos: Float32Array, idx: Uint32Array) {
+    const near = trianglesAt(pos, idx);
+    return (x: number, z: number) => {
+        const list = near(x, z);
+        for (let j = 0; j < list.length; j++) {
+            const i = list[j]!, y = triangleY(pos, idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3, x, z);
+            if (y != null) return y;
+        }
+        return null;
+    };
+}

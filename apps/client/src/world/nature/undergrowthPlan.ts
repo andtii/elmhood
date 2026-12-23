@@ -8,7 +8,7 @@ const FROM = 2.3, OVER = 2.6;
 
 /** What stands where: blueberry; stones with moss and a fern; a tuft of sedge, which no wood has: whoever lays a bank by water puts it there;
  *  a young spruce; the stump of a felled tree; a fallen trunk, its middle at (x, z), lying along its yaw. */
-export type Growth = { kind: 'berries' | 'rough' | 'sedge' | 'young' | 'stump' | 'log'; x: number; z: number; yaw: number; s: number };
+export type Growth = { kind: 'berries' | 'rough' | 'sedge' | 'young' | 'stump' | 'log'; x: number; z: number; y?: number; yaw: number; s: number };
 
 /** What may stand between a wood's `trees`, within `b`. */
 export function undergrowthOf(trees: Iterable<readonly [x: number, z: number]>, b: { minX: number; maxX: number; minZ: number; maxZ: number }): Growth[] {

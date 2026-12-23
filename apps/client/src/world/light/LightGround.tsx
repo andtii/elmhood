@@ -3,6 +3,8 @@
 // own ground material (grass, field, forest floor, road by the land's colour; the season), with the
 // forest's trees. Drawn only, for now: nothing is solid out there yet. Streamed like the tiles
 // (stream/plan.ts), each cell made in the light worker; the far layer hides under them (MidLayer.tsx).
+import { bedOf } from '../ground/trianglesAt.ts';
+import { groundGrid } from './groundGrid.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
@@ -45,7 +47,7 @@ const TILE_WAIT = 6;
 
 const LEVEL: Level = { size: LIGHT, load: LOAD_RADIUS, unload: UNLOAD_RADIUS, cap: TILE_CAP, perPlan: 2, ahead: 4 };
 /** A cell drawn: its ground for heightAt (registered while it is shown), and which sides meet tiles (edgeKey). */
-type Made = { group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; roads: LightCell['roads']; houses: LightCell['houses']; dispose(): void };
+type Made = { bed?: ReturnType<typeof bedOf>; group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; roads: LightCell['roads']; houses: LightCell['houses']; dispose(): void };
 
 /** A cell's ground mesh, in world coordinates, its railway and its trees: three steps, each in a frame's
  *  slot (slots.ts), so a cell coming in never stalls a frame; `live()` says whether it is still wanted
@@ -79,26 +81,12 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     const sitesComing = siteBuilds(cell.tx, cell.ty);
     await inSlots([
         () => {
-            const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
-            for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-                const k = j * n + i;
-                pos[k * 3] = c.x + i * LIGHT_STEP; pos[k * 3 + 1] = cell.heights[k]!; pos[k * 3 + 2] = c.z + j * LIGHT_STEP;
-                // a texel's middle at every COLOUR_STEP (lightCell's colours are taken there)
-                uv[k * 2] = ((i * LIGHT_STEP) / COLOUR_STEP + 0.5) / COLOUR_N; uv[k * 2 + 1] = ((j * LIGHT_STEP) / COLOUR_STEP + 0.5) / COLOUR_N;
-            }
-            // the same split as the tiles' terrain (sampleGrid): diagonal from (i, j) to (i+1, j+1)
-            const index = new Uint16Array((n - 1) * (n - 1) * 6);
-            let o = 0;
-            for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-                const a = j * n + i, b = a + 1, cc = a + n, d = cc + 1;
-                index[o++] = a; index[o++] = cc; index[o++] = d;
-                index[o++] = a; index[o++] = d; index[o++] = b;
-            }
+            const { pos, uv, normals, shore, index } = cell.cut ?? groundGrid(c, cell, n, LIGHT_STEP, COLOUR_STEP, COLOUR_N);
             const geo = new BufferGeometry();
             geo.setAttribute('position', new BufferAttribute(pos, 3));
-            geo.setAttribute('normal', new BufferAttribute(cell.normals, 3));
+            geo.setAttribute('normal', new BufferAttribute(normals, 3));
             geo.setAttribute('uv', new BufferAttribute(uv, 2));
-            geo.setAttribute('aShore', new BufferAttribute(cell.shore, 2));
+            geo.setAttribute('aShore', new BufferAttribute(shore, 2));
             geo.setIndex(new BufferAttribute(index, 1));
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
@@ -109,18 +97,20 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             mesh.name = `light ${cell.tx}_${cell.ty}`;
             group.add(mesh);
             parts.push(geo, mat, tex);
-            solidOf(pos, Uint32Array.from(index), true);
+            const triangles = index instanceof Uint32Array ? index : Uint32Array.from(index);
+            if (cell.cut?.bedStart != null) made.bed = bedOf(pos, triangles.subarray(cell.cut.bedStart));
+            solidOf(pos, triangles, true);
             // its bridges' decks (roads.ts): their tops and railings are solid; under them the ground stays as it is
             if (cell.roads?.solid) solidOf(cell.roads.solid.v, cell.roads.solid.i, true);
             // its houses (houses.ts): drawn with every cell's in one batch (houseBatch.ts), solid with the cell
             if (cell.houses) solidOf(cell.houses.solid.vertices, cell.houses.solid.indices);
             // its lakes' water (world/water/): one mesh, the game's one water material
-            const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
+            const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N, cell.streams);
             if (wq.index.length) {
                 const wg = new BufferGeometry();
                 wg.setAttribute('position', new BufferAttribute(wq.position, 3));
                 wg.setIndex(new BufferAttribute(wq.index, 1));
-                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg);
+                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
                 const wm = new Mesh(wg, waterMaterial());
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
@@ -136,12 +126,16 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
         },
         () => {
             // the forest's trees
-            if (!go() || !like || !like.trees.length) return;
+            if (!go() || !like || (!like.trees.length && !cell.under.length)) return;
             const placed = placeTrees(like);
             const woods = buildTrees(like, placed);
             if (woods) { group.add(woods.object); parts.push(woods); }
             const fallen = litter(like, placed);
             if (fallen) { group.add(fallen.object); parts.push(fallen); }
+            if (made.bed) for (const g of cell.under) {
+                const y = made.bed(g.x, g.z);
+                if (y != null) g.y = y;
+            }
             const under = undergrowth(like, cell.under);
             if (under) { group.add(under.object); parts.push(under); }
             if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); solidOf(t.vertices, t.indices); }
@@ -232,7 +226,7 @@ export const LightGround = component((ctx) => {
                 if (old) { root.remove(old.group); old.dispose(); }
                 else if (replace) { m.dispose(); return; }     // let go meanwhile
                 made.set(id, m); root.add(m.group); roads.set(id, m.roads); houses.set(id, m.houses?.mesh ?? null);
-                if (m.ground) registerTerrain(m.ground);
+                if (m.ground) registerTerrain(m.ground, m.bed);
                 setLake(id, m.water);
                 lightLanding.set(id, landingOf(tx, ty, m.lake, railsNear(line.edges, tx, ty, 0)));
                 light.shown.add(id); light.version++;
