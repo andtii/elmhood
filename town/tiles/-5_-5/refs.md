@@ -18,5 +18,5 @@ Outlines are OpenStreetMap's; the laser got neither roof, so how high the gutter
 ## Guessed, or not as it is
 
 - Not seen: both main doors (drawn in the wall at the back of the open part), …498's left wall, …501's south gable and most of the wall to Västra Ringvägen.
-- The black band between the floors, …498's white awning cases and black bargeboards, its deck's railing and steps, and thin flues aren't drawn.
+- How high …501's black band between the floors hangs is by eye; …498's was seen from about 2.3 to 2.75 m, here it lies whole over the windows' casings, 2.5 to 2.9 m. …498's white awning cases, its deck's railing and steps, and thin flues aren't drawn.
 - **501**'s drive (`tile.tsx`): two strips of slabs with grass between; which way it bends is a guess, as is the end of …498's hedge by it. The bed along Västra Ringvägen isn't drawn.
