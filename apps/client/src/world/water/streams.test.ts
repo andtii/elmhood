@@ -14,10 +14,10 @@ describe('a mapped brook', () => {
     it('sets the water below the grass and above a walkable bed, with a matching cut through the old ground', () => {
         const g = grid(), under: Growth[] = [];
         const brook = streams(g, 10, wet, height, [], under)!;
-        const { banks, water } = brook;
+        const { water } = brook;
         const cut = groundGrid({ x: 0, z: 0 }, { ...g, normals: new Float32Array(363), shore: new Float32Array(242) }, 11, 5, 10, 6, brook);
         const land = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(0, cut.bedStart)));
-        const bottom = bedOf(Float32Array.from(banks.pos), Uint32Array.from(banks.idx));
+        const bottom = bedOf(cut.pos, Uint32Array.from(cut.index.subarray(cut.bedStart)));
         const surface = bedOf(water.position, water.index);
         for (let x = .1; x < 50; x += .39) {
             for (let z = 20.1; z < 30; z += .24) {

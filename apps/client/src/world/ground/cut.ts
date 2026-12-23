@@ -56,15 +56,19 @@ export function onTriangles(g: Samples, p: Poly, put: (piece: Poly, gx: number, 
     }
 }
 
-const area = (p: Poly) => { let s = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]!; s += p[i]![0]! * q[2]! - q[0]! * p[i]![2]!; } return Math.abs(s) / 2; };
+const area = (p: Poly) => { let s = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]!; s += (p[i]![0]! - p[0]![0]!) * (q[2]! - p[0]![2]!) - (q[0]! - p[0]![0]!) * (p[i]![2]! - p[0]![2]!); } return Math.abs(s) / 2; };
 
 /** Remove clockwise convex quads (as seen in x,z), keeping interpolated
  * attributes along the cut. Used by cellar drives and the banks of brooks. */
-export function cutQuads(g: Samples, at: readonly { of: Float32Array; each: number }[], idx: ArrayLike<number>, rings: readonly (readonly (readonly [number, number])[])[]): { of: Float32Array[]; idx: number[] } {
-    if (!rings.length) return { of: at.map((q) => q.of), idx: Array.from(idx) };
+export function cutQuads(g: Samples, at: readonly { of: Float32Array; each: number }[], idx: ArrayLike<number>, rings: readonly (readonly (readonly [number, number])[])[],
+    fill?: (piece: Poly, ring: number) => Poly[]): { of: Float32Array[]; idx: number[]; added: number[]; fillStart: number } {
+    if (!rings.length) return { of: at.map((q) => q.of), idx: Array.from(idx), added: [], fillStart: idx.length };
     const hit = new Map<number, Poly[]>(), more: number[][] = at.map(() => []), last = g.n - 2, clamp = (v: number) => Math.min(last, Math.max(0, Math.floor(v)));
     const corner = (v: number) => at.flatMap((q) => Array.from(q.of.subarray(v * q.each, (v + 1) * q.each)));
-    for (const ring of rings) {
+    const inside: Poly[] = [];
+    // Resolve overlap once. A later branch can only cut what the first left.
+    const minArea = fill ? 1e-10 : 1e-5;
+    for (const [which, ring] of rings.entries()) {
         const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
         for (let j = clamp((Math.min(...zs) - g.origin[1]) / g.step); j <= clamp((Math.max(...zs) - g.origin[1]) / g.step); j++) for (let i = clamp((Math.min(...xs) - g.origin[0]) / g.step); i <= clamp((Math.max(...xs) - g.origin[0]) / g.step); i++) for (const k of [0, 3]) {
             const n = (j * (g.n - 1) + i) * 6 + k, whole = hit.get(n) ?? [[0, 1, 2].map((c) => corner(idx[n + c]!))];
@@ -73,23 +77,27 @@ export function cutQuads(g: Samples, at: readonly { of: Float32Array; each: numb
                 const out: Poly[] = [];
                 let rest = p;
                 for (let e = 0; e < 4 && rest.length > 2; e++) { const [a, b] = [ring[(e + 1) % 4]!, ring[e]!]; out.push(side(rest, a, b, -1)); rest = side(rest, a, b, 1); }
-                if (rest.length < 3 || area(rest) < 1e-5) return [p];
+                if (rest.length < 3 || area(rest) < minArea) return [p];
+                if (fill) for (const f of fill(rest, which)) if (f.length > 2 && area(f) > minArea) inside.push(f);
                 touched = true;
-                return out.filter((q) => q.length > 2 && area(q) > 1e-5);
+                return out.filter((q) => q.length > 2 && area(q) > minArea);
             });
             if (touched) hit.set(n, left);
         }
     }
     const out: number[] = [];
     let next = at[0]!.of.length / at[0]!.each;
+    const append = (p: Poly) => {
+        for (const v of p) { let from = 0; at.forEach((q, k) => { more[k]!.push(...v.slice(from, from += q.each)); }); }
+        for (let k = 1; k + 1 < p.length; k++) out.push(next, next + k, next + k + 1);
+        next += p.length;
+    };
     for (let n = 0; n < idx.length; n += 3) {
         const cut = hit.get(n);
-        if (!cut) { out.push(idx[n]!, idx[n + 1]!, idx[n + 2]!); continue; }
-        for (const p of cut) {
-            for (const v of p) { let from = 0; at.forEach((q, k) => { more[k]!.push(...v.slice(from, from += q.each)); }); }
-            for (let k = 1; k + 1 < p.length; k++) out.push(next, next + k, next + k + 1);
-            next += p.length;
-        }
+        if (!cut) out.push(idx[n]!, idx[n + 1]!, idx[n + 2]!);
+        else for (const p of cut) append(p);
     }
-    return { of: at.map((q, k) => { const all = new Float32Array(q.of.length + more[k]!.length); all.set(q.of); all.set(more[k]!, q.of.length); return all; }), idx: out };
+    const fillStart = out.length;
+    for (const p of inside) append(p);
+    return { of: at.map((q, k) => { const all = new Float32Array(q.of.length + more[k]!.length); all.set(q.of); all.set(more[k]!, q.of.length); return all; }), idx: out, added: more[0]!, fillStart };
 }
