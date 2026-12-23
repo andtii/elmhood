@@ -62,8 +62,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     if (dressed) scene.add(dressed.object);
     else if (h.decks) buildHole(m, h, place, labels);
     const pieces: Pick<ReturnType<typeof lane>, 'views'> = h.decks ? { views: [] } : lane(m, h, place, labels, mat);
-    // A repeat of fibres in local metres. Keep the existing surface and obstacle colours.
-    const cloth = print(256, 256, (g) => {
+    // A repeat of fibres in local metres (none on what is no felt). Keep the existing surface and obstacle colours.
+    const cloth = look?.smooth ? null : print(256, 256, (g) => {
         g.fillStyle = '#eeeae8';
         g.fillRect(0, 0, 256, 256);
         for (let i = 0; i < 13000; i++) {
@@ -71,7 +71,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             g.fillRect(Math.random() * 256, Math.random() * 256, 1, 2);
         }
     });
-    cloth.wrapS = cloth.wrapT = T.RepeatWrapping;
+    if (cloth) cloth.wrapS = cloth.wrapT = T.RepeatWrapping;
     const geo = m.geometry(),
         pos = geo.getAttribute('position'),
         uv = [];

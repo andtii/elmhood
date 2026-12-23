@@ -41,6 +41,8 @@ export type Look = {
     colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
     /** a deck by its id that has colours of its own; `sand`: of its `sand` zones, where they are something else that is slow (a crash mat, flour) */
     decks?: Record<string, { felt?: string; sand?: string; wall?: string; top?: string }>;
+    /** its floors and walls are no felt but snow or the like: no fibres on them */
+    smooth?: boolean;
     /** by the ride's id; a gutter in the accent's colour when left out */
     rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
     /** the camera so much higher and so much farther back (m) while the ball lies by the tee: one looks over a high tee at what is behind it */
