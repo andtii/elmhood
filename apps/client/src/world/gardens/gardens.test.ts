@@ -1,6 +1,6 @@
 // The gardens: every one in its own plot, clear of houses and streets, with a way in, and the same
 // for everybody; nothing of a hand-made building's.
-import { Box3, Ray, Triangle, Vector3 } from 'three';
+import { Ray, Triangle, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

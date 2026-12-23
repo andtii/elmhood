@@ -23,7 +23,7 @@ const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
 /** A tree reaches at most this far (m) from its foot. */
 const REACH = 26;
 
-const mats: Record<'leaves' | 'bark' | 'low' | 'lowBroad', Material> = {
+const mats: Record<'leaves' | 'bark' | 'low' | 'lowBroad' | 'bush' | 'lowBush', Material> = {
     leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: 'pixel' }),
     /** the far models, solid: a conifer's, and that of a tree that sheds its leaves */
