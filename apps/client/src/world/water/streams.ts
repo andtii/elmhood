@@ -9,7 +9,7 @@ import type { Growth } from '../nature/undergrowthPlan.ts';
 import { onTriangles, type Samples } from '../ground/cut.ts';
 import { strip, type XZ } from '../ground/strip.ts';
 
-export type Streams = { position: Float32Array; index: Uint32Array; phase: Float32Array; across: Float32Array };
+export type Streams = { position: Float32Array; index: Uint32Array; phase: Float32Array; across: Float32Array; shade: Float32Array };
 
 /** Each clipped piece has its own vertices. Its face normal would put a hard
  * reflection edge over every change in bed slope. Keep the ripple normal
@@ -76,9 +76,9 @@ function culvert(out: Geo, p: XZ, toward: XZ, y: number) {
 }
 
 export function streams(g: Samples, px: number, wet: (x: number, z: number) => boolean, height: (x: number, z: number) => number,
-    roads: Road[] = [], under: Growth[] = []): Brook | undefined {
+    roads: Road[] = [], under: Growth[] = [], wooded?: (x: number, z: number) => boolean): Brook | undefined {
     const [x0, z0] = g.origin, size = (g.n - 1) * g.step;
-    const pos: number[] = [], idx: number[] = [], phase: number[] = [], across: number[] = [];
+    const pos: number[] = [], idx: number[] = [], phase: number[] = [], across: number[] = [], shade: number[] = [];
     // Overlap past the bend: both cells clip the same segment at their common edge.
     const paths = new Map<number, XZ[]>();
     const key = ([x, z]: XZ) => (z - z0) * (size + 14 * px) + x - x0;
@@ -118,7 +118,8 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
     if (!lines.length) return;
     const banks: Brook['banks'] = [], cuts: XZ[][] = [], details = new Geo();
     const owns = (x: number, z: number) => x >= x0 && x < x0 + size && z >= z0 && z < z0 + size;
-    let culverts = 0, tufts = 0, stones = 0;
+    let culverts = 0;
+    const patches: { order: number; group: Growth[] }[] = [];
     // Signed curvature, measured from the incoming to the outgoing tangent.
     const turn = (p: XZ, q: XZ, r: XZ) => ((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0])) / (px * px);
     for (const [from, to] of lines) {
@@ -134,12 +135,15 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
         // changes of width on the two banks are independent but meet at bends.
         const [left] = strip([a, b], 2, 0, prev && smooth(prev), next && smooth(next));
         const first = prev ? turn(prev, from, to) : 0, last = next ? turn(from, to, next) : 0;
-        // Ground triangles already subdivide each reach. Spend another section
-        // only on a tight bend or an unusually long approach to a pipe.
-        // Between two forks both ends taper to grade. Without an interior
-        // section the whole reach is flat, with no bank to carry sedge.
-        const pinched = !prev && !next && !mouthA && !mouthB;
-        const count = Math.max(pinched || Math.abs(first) + Math.abs(last) > 1 ? 2 : 1, Math.ceil(length / 11.5));
+        // A cubic bow follows the tangent at each mitre. Only the interior
+        // wanders, so the two reaches still share their entire end section.
+        const nx0 = left![0]!.x - a[0], nz0 = left![0]!.z - a[1];
+        const nx1 = left![1]!.x - b[0], nz1 = left![1]!.z - b[1];
+        const tangent = (nx: number, nz: number) => ((a[0] - b[0]) * nx + (a[1] - b[1]) * nz) / Math.hypot(nx, nz);
+        const start = tangent(nx0, nz0), finish = tangent(nx1, nz1);
+        const curve = Math.max(Math.abs(start), Math.abs(finish)) > 1.5;
+        const count = Math.max(2, Math.ceil(length / (curve ? 3.8 : 7.5)));
+        const sway = .62 * (rand() - .5);
         const rows = Array.from({ length: count + 1 }, (_, i) => {
             const u = i / count, x = a[0] + u * (b[0] - a[0]), z = a[1] + u * (b[1] - a[1]);
             const nx = left![0]!.x + u * (left![1]!.x - left![0]!.x) - x;
@@ -148,42 +152,50 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             const end = (i === 0 && !prev || i === count && !next) && !mouth;
             const depth = end ? 0 : .30 + .058 * Math.sin(x * .37 - z * .29);
             const pool = .5 + .5 * Math.sin(x * .19 + z * .24);
-            const half = mouth ? .61 : end ? .22 : .32 + .75 * pool * pool + .09 * Math.cos(z * .85 - x * .73);
-            const shift = i === 0 || i === count ? 0 : .46 * (rand() - .5);
+            const half = mouth ? .61 : end ? .22 : .30 + .69 * pool * pool + .105 * Math.cos(z * .85 - x * .73);
+            const bow = u * (1 - u) * ((1 - u) * start - u * finish);
+            const shift = Math.max(-.85, Math.min(.85, bow + sway * 4 * u * (1 - u)));
             const at = (off: number): XZ => [x + nx * (off + shift), z + nz * (off + shift)];
             const detail = rng(hashXZ(x, z, 83));
             const bend = (1 - u) * first + u * last;
             // A longer, lower gravel shelf on the inside, a short scoured face outside.
-            const width = (side: number) => mouth ? .64 : .93 + .37 * side * bend + .14 * Math.sin(.51 * x + .42 * z);
+            const width = (side: number) => mouth ? .64 : 1.14 + .32 * side * bend + .19 * Math.sin(.51 * x + .42 * z);
             if (mouth && owns(x, z)) {
                 culvert(details, mouth, i ? a : b, sampleGrid(g, x, z));
                 culverts++;
             }
+            // The map marks the bed as water. Look across it to the trees
+            // on both sides, then interpolate their cover along each quad.
+            let cover = 0;
+            if (wooded) for (const d of [-14, -8, 8, 14]) if (wooded(...at(d))) cover += .25;
             if (!end && (mouth || i < count)) {
                 for (const side of [-1, 1]) {
                     const patch = detail(), spread = width(side);
-                    const n = mouth ? 3 : patch < .50 ? 0 : patch < .80 ? 1 : 2;
+                    const group: Growth[] = [];
+                    const n = mouth ? 4 : patch < .28 ? 0 : 2 + Math.floor(4 * detail());
                     for (let j = 0; j < n; j++) {
-                        const off = mouth ? .48 + detail() * .28 : spread * (.24 + .42 * detail());
+                        const off = mouth ? .48 + detail() * .28 : spread * (.29 + .32 * detail());
                         const [cx, cz] = at(side * (half + off));
-                        const along = mouth ? (.22 + .7 * detail()) * (i ? -1 : 1) : 1.65 * (detail() - .5);
+                        const along = mouth ? (.22 + .7 * detail()) * (i ? -1 : 1) : 1.9 * (detail() - .5);
                         const gx = cx + along * nz, gz = cz - along * nx;
-                        if (owns(gx, gz) && tufts < 140) {
-                            under.push({ kind: 'sedge',
-                                x: gx, z: gz, yaw: detail() * 6.28, s: .72 + .28 * detail() });
-                            tufts++;
+                        if (owns(gx, gz)) {
+                            group.push({ kind: 'sedge',
+                                x: gx, z: gz, yaw: detail() * 6.28, s: .78 + .46 * detail() });
                         }
                     }
-                    if (!mouth && patch < .18 && stones < 60) {
-                        const [sx, sz] = at(side * (half + .32 * detail() - .17));
+                    const stones = patch < .18 || mouth ? 2 + Math.floor(3 * detail()) : patch > .74 ? 1 : 0;
+                    for (let j = 0; j < stones; j++) {
+                        const [cx, cz] = at(side * (half + .46 * detail() + .04));
+                        const along = (detail() - .5) * 1.65;
+                        const sx = cx + along * nz, sz = cz - along * nx;
                         if (owns(sx, sz)) {
-                            under.push({ kind: 'pebble', x: sx, z: sz, yaw: detail() * 6.28, s: .18 + .14 * detail() });
-                            stones++;
+                            group.push({ kind: 'pebble', x: sx, z: sz, yaw: detail() * 6.28, s: .12 + .23 * detail() });
                         }
                     }
+                    if (group.length) patches.push({ order: mouth ? -1 : hashXZ(x, z, side), group });
                 }
             }
-            return { at, depth, half, width };
+            return { at, depth, half, width, cover };
         });
         // The channel closes inside the collar, where the bed climbs back to
         // the uncut verge. Without this last face the end is open below grade.
@@ -210,22 +222,30 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             banks.push({ bed: [section(l, 1), section(r, 1), section(r, -1), section(l, -1)], start: l.depth, end: r.depth });
             const point = (p: typeof l, k: number) => {
                 const [x, z] = p.at(k * (p.half + .32 * p.width(k)));
-                return [x, 0, z, p.depth, k];
+                return [x, 0, z, p.depth, k, p.cover];
             };
             onTriangles(g, [point(l, 1), point(r, 1), point(r, -1), point(l, -1)], (piece) => {
                 const start = pos.length / 3;
-                for (const [x, y, z, drop, k] of piece as [number, number, number, number, number][]) {
+                for (const [x, y, z, drop, k, trees] of piece as [number, number, number, number, number, number][]) {
                     // Projection stays affine even where cells clip in different orders.
                     const t = ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (length * length);
                     pos.push(x, y - drop, z);
                     phase.push(12 + sign * 8 * Math.min(1, Math.max(0, t)));
-                    across.push(k);
+                    across.push(k); shade.push(trees);
                 }
                 for (let j = 2; j < piece.length; j++) idx.push(start, start + j - 1, start + j);
             });
         }
     }
     if (!idx.length) return;
+    // Keep clumps together across the whole cell when a long reach hits
+    // the budget. Taking them in map order would leave the south bank bare.
+    let room = 200;
+    for (const { group } of patches.sort((a, b) => a.order - b.order)) {
+        if (group.length > room) continue;
+        under.push(...group);
+        room -= group.length;
+    }
     return { water: { position: Float32Array.from(pos), index: Uint32Array.from(idx),
-        phase: Float32Array.from(phase), across: Float32Array.from(across) }, cuts, banks, details, culverts };
+        phase: Float32Array.from(phase), across: Float32Array.from(across), shade: Float32Array.from(shade) }, cuts, banks, details, culverts };
 }
