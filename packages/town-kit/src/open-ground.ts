@@ -39,13 +39,49 @@ const noise = (x: number, z: number, size: number, salt: number) => {
 const step = (lo: number, hi: number, v: number) => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
+/** A place among the parcels: their borders bend a little. */
+const bent = (x: number, z: number): [number, number] => [x + 14 * (noise(x, z, 60, 1) - 0.5), z + 14 * (noise(x, z, 60, 2) - 0.5)];
+/** A parcel's middle, there. */
+const middle = (i: number, j: number): [number, number] => [(i + 0.2 + 0.6 * at(i, j, 3)) * PARCEL, (j + 0.2 + 0.6 * at(i, j, 4)) * PARCEL];
+
+/** The border between two parcels: its line, a point every so many metres, and a steady 0..1 of its own. */
+export type FieldEdge = { chance: number; pts: [number, number][] };
+/** The borders of the parcels that reach into a box, each whole, so whoever asks beside it has the same. */
+export function fieldEdges({ minX, maxX, minZ, maxZ }: { minX: number; maxX: number; minZ: number; maxZ: number }, step = 3): FieldEdge[] {
+  const out: FieldEdge[] = [], cell = (v: number) => Math.floor(v / PARCEL);
+  for (let j = cell(minZ) - 2; j <= cell(maxZ) + 2; j++) for (let i = cell(minX) - 2; i <= cell(maxX) + 2; i++) {
+    const a = middle(i, j);
+    // (each border once: from the parcel that comes first of the two)
+    for (let v = 0; v <= 2; v++) for (let u = -2; u <= 2; u++) {
+      if (v === 0 && u <= 0) continue;
+      const b = middle(i + u, j + v), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = -(b[1] - a[1]) / l, dz = (b[0] - a[0]) / l;
+      // the line half way between them, cut where a third parcel is nearer
+      let lo = -PARCEL * 2, hi = PARCEL * 2;
+      for (let q = -3; q <= 3 && lo < hi; q++) for (let p = -3; p <= 3; p++) {
+        if ((!p && !q) || (p === u && q === v)) continue;
+        const c = middle(i + p, j + q), nx = c[0] - a[0], nz = c[1] - a[1], room = (c[0] ** 2 + c[1] ** 2 - a[0] ** 2 - a[1] ** 2) / 2 - (mx * nx + mz * nz), along = dx * nx + dz * nz;
+        if (Math.abs(along) < 1e-9) { if (room < 0) hi = lo; } else if (along > 0) hi = Math.min(hi, room / along); else lo = Math.max(lo, room / along);
+      }
+      if (hi - lo < 12) continue;
+      const n = Math.max(1, Math.round((hi - lo) / step)), pts = Array.from({ length: n + 1 }, (_, k): [number, number] => {
+        const t = lo + ((hi - lo) * k) / n, px = mx + dx * t, pz = mz + dz * t;
+        // (back from where the borders are straight to where they bend)
+        let x = px, z = pz;
+        for (let r = 0; r < 12; r++) { const w = bent(x, z); x += px - w[0]; z += pz - w[1]; }
+        return [x, z];
+      });
+      if (pts.some(([x, z]) => x > minX && x < maxX && z > minZ && z < maxZ)) out.push({ chance: at(i * 7 + u, j * 7 + v, 9), pts });
+    }
+  }
+  return out;
+}
+
 /** The colour of open ground at (x, z), far from houses. */
 export function openColour(kind: OpenKind, x: number, z: number): RGB {
-  // (the borders bend a little)
-  const px = x + 14 * (noise(x, z, 60, 1) - 0.5), pz = z + 14 * (noise(x, z, 60, 2) - 0.5), ci = Math.floor(px / PARCEL), cj = Math.floor(pz / PARCEL);
+  const [px, pz] = bent(x, z), ci = Math.floor(px / PARCEL), cj = Math.floor(pz / PARCEL);
   let near = Infinity, next = Infinity, pi = 0, pj = 0;
   for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
-    const d = Math.hypot((i + 0.2 + 0.6 * at(i, j, 3)) * PARCEL - px, (j + 0.2 + 0.6 * at(i, j, 4)) * PARCEL - pz);
+    const m = middle(i, j), d = Math.hypot(m[0] - px, m[1] - pz);
     if (d < near) { next = near; near = d; pi = i; pj = j; } else if (d < next) next = d;
   }
   let r = at(pi, pj, 5), k = 0;

@@ -4,19 +4,21 @@
 //
 //   node tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
-import { chance, homesIn, isVilla, nearBox, type GenTile } from '../../packages/town-kit/src/index.ts';
+import { chance, homesIn, isVilla, nearBox, openShare, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/garageDrives.ts';
-import { frontsOf, outAt, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { frontsOf, outAt, withHomes, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { cut, hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
 import { packPast, sampleGrid } from '../../packages/protocol/src/pastEdge.ts';
 import { hasFront } from '../../apps/client/src/world/asLoaded.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
-import { loadedTile, type Loaded } from './loadedTiles.ts';
 import { lookAgain } from './lookAgain.ts';
+import { segDist } from '../../packages/protocol/src/segment.ts';
+import { FROM_ROAD, fieldWalls, packWalls } from '../../apps/client/src/world/fieldWalls.ts';
+import { knownOf, loadedTile, type Loaded } from './loadedTiles.ts';
 import { townTileIds } from './midblocks.ts';
 
 const r2 = ([x, z]: readonly [number, number]): [number, number] => [Math.round(x * 100) / 100, Math.round(z * 100) / 100];
@@ -154,6 +156,21 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         const homes = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => (x || y ? homesIn(tiles.get(tileId(t.tx + x, t.ty + y))?.t.buildings ?? []) : []))), near: number[] = [];
         for (let i = 0; i < homes.length; i += 3) if (nearBox(t.bounds, homes[i]!, homes[i + 1]!, homes[i + 2]!)) near.push(homes[i]! - t.bounds.minX, homes[i + 1]! - t.bounds.minZ, homes[i + 2]!);
         if (near.length) of(id).homes = near;
+    }
+    // the walls along the villages' fields, by what stands in the tile and right past its edges
+    for (const [id, l] of tiles) {
+        const { t } = l, round = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => tiles.get(tileId(t.tx + x, t.ty + y)) ?? []));
+        if (!knownOf(root, t).town) continue;
+        const homes = withHomes(t, out[id]).homes!, near = round.filter((o) => o.laid !== undefined), ways = near.flatMap((o) => o.laid.flatMap((g) => g.strips));
+        const free = (x: number, z: number) => {
+            if (openShare(x, z, homes) < 1 || ways.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 1.5)) return false;
+            const own = near.find((o) => within(o.t, [x, z]));
+            // (what the map calls something else than open ground, and what is mown)
+            if (!own || own.t.areas.some((a) => !(a.kind === 'grass' && !a.mown || a.kind === 'farmland') && inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)))) return false;
+            return near.every(({ site }) => !site.inHouse(x, z) && !site.onRoad(x, z, 2) && !site.onTrack(x, z, 9) && !site.atBarrier(x, z, 15) && !site.atPoint(x, z, 1.3));
+        };
+        const walls = fieldWalls(t.bounds, free, (x, z) => near.some((o) => o.site.onRoad(x, z, FROM_ROAD, false)));
+        if (walls.length) of(id).walls = packWalls(walls, t.bounds);
     }
     return out;
 }

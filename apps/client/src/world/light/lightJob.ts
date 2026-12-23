@@ -2,7 +2,7 @@
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
+import { CLASS, LIGHT, LIGHT_N, LIGHT_STEP, classAt, cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
 import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
 import type { FarRoad } from './roads.ts';
@@ -10,7 +10,13 @@ import { lakesOf } from './lightWork.ts';
 import { sitesNear } from './sites.ts';
 import { SITES } from './siteData.ts';
 import listed from '../../../../../town/crossings.json';
-import { houseCell, housesNear, type FarHouse } from './houses.ts';
+import { houseCell, housesNear, type FarHouse, type Keep } from './houses.ts';
+import { FROM_ROAD, fieldWalls, type FieldWall } from '../fieldWalls.ts';
+import { fairwaysNear, mownBeyond } from '../mown.ts';
+import { TREE_ROOM, onRoad, pointsOf } from './roads.ts';
+import { cleared } from './sites.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import { homeOf, openShare } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { houseMesh, standing } from './houseBuild.ts';
 import { buffersOf } from '../packed.ts';
 
@@ -124,6 +130,18 @@ function housesOf(url: string): Promise<FarHouse[]> {
     return p;
 }
 
+/** The stone walls and fences along a cell's fields (fieldWalls.ts), by what the cell knows. */
+export function wallsOf(b: MidBlock, classes: Uint8Array, tx: number, ty: number, keep: Keep, roads: FarRoad[], all: readonly FarHouse[]): FieldWall[] {
+    const c = cellCorner(tx, ty), box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
+    const by = roads.map((r) => ({ pts: pointsOf(r), w: r.w + 2 * (FROM_ROAD - TREE_ROOM) })).filter((r) => r.pts.some((p, i) => { const q = r.pts[i + 1] ?? p; return Math.min(p[0], q[0]) < box.maxX + FROM_ROAD && Math.max(p[0], q[0]) > box.minX - FROM_ROAD && Math.min(p[1], q[1]) < box.maxZ + FROM_ROAD && Math.max(p[1], q[1]) > box.minZ - FROM_ROAD; }));
+    if (!by.length) return [];
+    const homes = [...housesNear(all, tx, ty, 60).flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), ...fairwaysNear(box)], mown = mownBeyond(box);
+    const open = (x: number, z: number) => { const k = classAt(b, classes, x, z); return k === CLASS.open || k === CLASS.grass || k === CLASS.farmland; };
+    // (the picture is 10 m a pixel: the ground a few metres off is asked too)
+    const free = (x: number, z: number) => [[0, 0], [-6, 0], [6, 0], [0, -6], [0, 6]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !keep.road(x, z) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
+    return fieldWalls(box, free, (x, z) => onRoad(by, x, z));
+}
+
 export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
     // (roads or houses that fail to come leave the ground without them, not without its ground; the next cell asks again)
     const [{ b, classes }, roads, all] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[]), housesOf(url).catch(() => [] as FarHouse[])]);
@@ -133,10 +151,8 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     const near = housesNear(all, tx, ty);
     const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings);
     const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
-    if (own.length) {
-        const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites);
-        cell.houses = houseMesh(own.map((h) => standing(h, keep)).filter((h) => h !== null));
-    }
+    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), c = cellCorner(tx, ty);
+    cell.houses = houseMesh(own.map((h) => standing(h, keep)).filter((h) => h !== null), wallsOf(b, classes, tx, ty, keep, roads, all), { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] });
     return cell;
 }
 

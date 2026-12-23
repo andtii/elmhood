@@ -2,8 +2,9 @@
 // in the countryside's look (town-kit country-look.ts), its floor at the highest point of its footprint and
 // its walls down to the lowest (a plinth on the downhill side, as the towns' tiles have it); all of a cell's
 // in one mesh, with what is solid of them.
-import { MeshBuilder, addBuilding, countryLook, SMALL_HEIGHT, type GenBuilding } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, countryLook, SMALL_HEIGHT, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import { blocked, ringOf, samples, type FarHouse, type Keep } from './houses.ts';
+import { drawFieldWalls, type FieldWall } from '../fieldWalls.ts';
 import { pack, type Packed, type Trimesh } from '../packed.ts';
 
 /** How steep a plot may be before a house is left out (m between its highest and lowest point). */
@@ -27,16 +28,17 @@ export function standing(h: FarHouse, keep: Keep): GenBuilding | null {
     return b;
 }
 
-/** A cell's houses in one mesh (the building material's attributes: windows in the shader, lit at night) and
+/** A cell's houses, and the walls along its fields on its ground `grid`, in one mesh (the building material's attributes: windows in the shader, lit at night) and
  *  what you bump into; null when it has none. */
-export function houseMesh(houses: GenBuilding[]): { mesh: Packed; solid: Trimesh } | null {
-    if (!houses.length) return null;
+export function houseMesh(houses: GenBuilding[], walls: readonly FieldWall[] = [], grid?: GenTile['terrain'][0]): { mesh: Packed; solid: Trimesh } | null {
+    if (!houses.length && !walls.length) return null;
     const m = new MeshBuilder(), solid = new MeshBuilder();
     for (const b of houses) {
         const look = countryLook(b);
         addBuilding(m, b, { wallColour: look.wall, roofColour: look.roof });
         addBuilding(solid, b, { wallColour: look.wall, roofColour: look.roof, noRoof: true });
     }
+    if (grid) drawFieldWalls(walls, m, solid, grid);
     const t = solid.trimesh();
     return { mesh: pack(m.geometry()), solid: t };
 }

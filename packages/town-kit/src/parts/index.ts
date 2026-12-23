@@ -16,6 +16,7 @@ export * from './car-park.ts';
 export * from './chimney.ts';
 export * from './church.ts';
 export * from './churchyard.ts';
+export * from './boulder-wall.ts';
 export * from './clad-wall.ts';
 export * from './clip-u.ts';
 export * from './cylinder.ts';

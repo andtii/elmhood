@@ -16,6 +16,7 @@ import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
 import { byHand, clearBays, standingIn } from './standing.ts';
 import { drawYards, worksYards } from './worksYard.ts';
+import { drawFieldWalls, unpackWalls } from './fieldWalls.ts';
 import { drawFlatYards, flatYards, withoutYards } from './flatYard.ts';
 import { sampleGrid } from './terrain.ts';
 import { groundStands, standAt, standsOf, type Stand } from '../bikes/stands.ts';
@@ -123,6 +124,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     // what stands in the works' yards, in the buildings' mesh
     drawYards(worksYards(t, (id) => skip.has(id), site), mb, solid, (x, z) => sampleGrid(g, x, z));
     drawFlatYards(flats.things, mb, solid, (x, z) => sampleGrid(g, x, z));
+    drawFieldWalls(unpackWalls(edges?.walls, t.bounds), mb, solid, g);
     const buildings = mb.triangles ? pack(inParts(mb.geometry())) : null;
     if (buildings) colliders.push(solid.trimesh());
     const packed = (geo: BufferGeometry | null) => geo && pack(geo);
