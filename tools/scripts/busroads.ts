@@ -45,7 +45,7 @@ export function poly(pts: XZ[]): Poly {
     return { pts, cum, len: cum[cum.length - 1] };
 }
 
-function at(p: Poly, s: number): XZ {
+export function at(p: Poly, s: number): XZ {
     s = Math.max(0, Math.min(p.len, s));
     let lo = 0, hi = p.pts.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p.cum[m] <= s) lo = m; else hi = m; }

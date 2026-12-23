@@ -4,10 +4,19 @@
 // It drives in the lanes as the buses do (busroads.ts), one pass a street, the nearest street not done yet next. A street one can't drive
 // through is backed into: past its mouth, tail first to its last home, and out again nose first, emptying. The same is how it turns round.
 import { TRUCK, type RefuseWay } from '../../packages/protocol/src/refuse.ts';
-import { DOOR } from '../../packages/buses/src/plan.ts';
+import { DOOR, lineOf, slowAt } from '../../packages/buses/src/plan.ts';
 import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Heap } from '../../packages/walk/src/heap.ts';
-import { bend, nearest, poly, reference, thin, type Depth, type Net, type XZ } from './busroads.ts';
+import { at as along, bend, nearest, poly, reference, thin, type Depth, type Net, type XZ } from './busroads.ts';
+
+/** `line`, which begins where the way so far folds: at first right where it came, tail and nose along the same line, or it would turn there on the spot. */
+function asBefore(so: readonly XZ[], line: readonly XZ[]): XZ[] {
+    const a = poly([...so].reverse()), b = poly([...line]);
+    const over = Math.min(SAME * 3, a.len, b.len), out: XZ[] = [];
+    for (let s = 0; s < over; s += 0.5) { const u = Math.max(0, Math.min(1, (s - SAME) / (over - SAME))), w = 1 - u * u * (3 - 2 * u), p = along(a, s), q = along(b, s); out.push([p[0] * w + q[0] * (1 - w), p[1] * w + q[1] * (1 - w)]); }
+    return [...out, ...b.pts.filter((_, i) => b.cum[i]! >= over)];
+}
+const SAME = TRUCK * 0.6;
 
 /** `way` led a little aside at some places: so far (x, z, m) at `s`, less and less for SIDLE metres either side of it, and not at all where it folds. */
 export function aside(way: Way, at: readonly { s: number; by: XZ }[]): Way {
@@ -142,14 +151,16 @@ export function wayPast(net: Net, homes: readonly Home[], from: string, depth: D
 
     // the steps as lines: nose first, tail first, nose first ...
     const pts: XZ[] = [], back: number[] = [], does: Way['does'] = [];
-    let total = 0;
+    let total = 0, at = 0;
     const add = (route: number[], start: number, stop: number, tail: boolean) => {
-        const ref = reference(net, route, start, stop, []).pts, line = thin(bend(ref, depth, []), 0.03), whole = poly(line), began = total;
+        const ref = reference(net, route, start, stop, []).pts; let line = thin(bend(ref, depth, []), 0.03); const whole = poly(line), began = total;
         // (its drives by where they meet: ten metres either side of there it turns)
         const joints = route.slice(1).map((k) => nearest(whole, D[k]!.line.pts[0]!).s);
         if (tail) does.push({ s: total, what: `back ${D[route[route.length - 2]!]!.id}` });
         else route.forEach((k, i) => { does.push({ s: began + (i ? joints[i - 1]! + 10 : 0), what: `road ${D[k]!.id}` }); if (i + 1 < route.length) does.push({ s: began + Math.max(0, joints[i]! - 10), what: `turn ${D[k]!.id}>${D[route[i + 1]!]!.id}` }); });
         if (tail) { line.reverse(); back.push(total); }
+        if (back.length) line = asBefore(pts.slice(at), line);
+        at = Math.max(0, pts.length - 1);
         for (const p of line) { const q = pts[pts.length - 1], d = q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0; if (q && d < 0.02) continue; pts.push(p); total += d; }
         if (tail) back.push(total);
     };
@@ -181,13 +192,13 @@ export function wayPast(net: Net, homes: readonly Home[], from: string, depth: D
 const heading = (p: readonly XZ[], end = false): XZ => { const [a, b] = end ? [p[p.length - 2]!, p[p.length - 1]!] : [p[0]!, p[1]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 const dot = (a: XZ, b: XZ) => a[0] * b[0] + a[1] * b[1];
 
-/** When it comes in to the town (s), how fast it drives between its stops and backs (m/s), and stands for each home (s). */
-export const BEGINS = 7 * 3600, PACE = 8.5, BACKS = 1.4, EACH = 8;
+/** When it comes in to Älmhult and to the other towns (s; a village is done in half an hour, so not before most are up), how fast it drives between its stops and backs (m/s), and stands for each home (s). */
+export const BEGINS = 7 * 3600, LATER = 11 * 3600, PACE = 8.5, BACKS = 1.4, EACH = 8;
 /** Homes no farther apart along the way than this are emptied from one place (m), at most so many; its tail is so far behind its middle (m). */
 const TOGETHER = 20, MOST = 4, TAIL = TRUCK / 2 + 1;
 
 /** The way as a timetable of one trip: its stops are where it empties and where it turns. */
-export function fileOf(way: Way): RefuseWay {
+export function fileOf(way: Way, begins: number): RefuseWay {
     const line = poly(way.pts), stops: { s: number; stand: number }[] = [];
     for (const s of way.back) stops.push({ s, stand: 9 });
     /** the end of the stretch it drives nose first that `s` is on */
@@ -204,10 +215,12 @@ export function fileOf(way: Way): RefuseWay {
     // (two in one place are one)
     const at = stops.reduce<typeof stops>((l, x) => { const p = l[l.length - 1]; if (p && x.s - p.s < 3) { p.stand += x.stand; if (way.back.includes(x.s)) p.s = x.s; } else l.push({ ...x }); return l; }, []);
     const round = (v: number) => Math.round(v * 10) / 10, out: number[] = [];
-    let t = BEGINS, s = 0, backs = 0;
+    const bends = lineOf({ pts: way.pts.flat() });
+    let t = begins, s = 0, backs = 0;
     for (const x of at) {
         while (backs < way.back.length && way.back[backs]! <= s + 0.01) backs++;
-        t += (x.s - s) / (backs % 2 ? BACKS : PACE) + 4;
+        // (tail first by the length its bends count for, as it is driven: plan.ts)
+        t += (backs % 2 ? (slowAt(bends, x.s) - slowAt(bends, s)) / BACKS : (x.s - s) / PACE) + 4;
         out.push(round(t), round(t + x.stand), round(x.s + FRONT));
         t += x.stand; s = x.s;
     }
@@ -215,5 +228,7 @@ export function fileOf(way: Way): RefuseWay {
     out.push(round(t), round(t), round(line.len));
     let px = 0, pz = 0;
     const pts = way.pts.flatMap(([x, z]) => { const cx = Math.round(x * 100), cz = Math.round(z * 100), d = [cx - px, cz - pz]; px = cx; pz = cz; return d; });
-    return { pts, back: way.back.map(round), stops: out, from: BEGINS, at: round(FRONT) };
+    // (the folds are points of the way: which)
+    const back = way.back.map((b) => { let k = 0; line.cum.forEach((s, i) => { if (Math.abs(s - b) < Math.abs(line.cum[k]! - b)) k = i; }); return k; });
+    return { pts, back, stops: out, from: begins, at: round(FRONT) };
 }

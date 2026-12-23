@@ -5,25 +5,20 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { binsOf, type Bins } from '../../apps/client/src/places/routine.ts';
-import { frontsOf } from '../../apps/client/src/world/gardens/overEdges.ts';
-import { planGardens } from '../../apps/client/src/world/gardens/plan.ts';
-import { siteOf } from '../../apps/client/src/world/site.ts';
 import { lineOf, prepare, schedOf } from '../../packages/buses/src/plan.ts';
 import { refuseTimetable } from '../../packages/protocol/src/refuse.ts';
 import { almhultTileIds, townKeys, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { opt } from './args.ts';
 import { asphalt } from './asphalt.ts';
 import { network, townRoads, type Net, type RoadsFile } from './busroads.ts';
-import { edgeWays } from './edgeWays.ts';
-import { loadedTile } from './loadedTiles.ts';
-import { HALF, Room, cornersAt } from './refuseRoom.ts';
-import { FRONT, aside, fileOf, wayPast, type Way } from './refuseWay.ts';
+import { HALF, Room, cornersAt, laidOut } from './refuseRoom.ts';
+import { BEGINS, FRONT, LATER, aside, fileOf, wayPast, type Way } from './refuseWay.ts';
 
 /** A town's bins as they stand by the road. */
-export function binsIn(root: string, key: string, over = edgeWays(root)): Bins[] {
+export function binsIn(root: string, key: string): Bins[] {
     return (key ? townTileIds(root, key) : almhultTileIds(root)).flatMap((id) => {
-        const l = loadedTile(root, id, frontsOf(over[id]));
-        return l ? binsOf(l.t, planGardens(l.t, (b) => l.hand.has(b), siteOf(l.t, []))) : [];
+        const l = laidOut(root, id);
+        return l ? binsOf(l.t, l.gardens) : [];
     });
 }
 
@@ -53,16 +48,16 @@ export function touches(way: Way, room: Room): { by: Map<string, string>; aside:
     return { by, aside };
 }
 /** It gives way so much at a time (m), and at most so many times. */
-const STEP_ASIDE = 0.2, ASIDES = 5;
+const STEP_ASIDE = 0.2, ASIDES = 9;
 const nearestTo = (s: number[], v: number) => { let lo = 0, hi = s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s[m]! <= v) lo = m; else hi = m; } return lo; };
 
 if (import.meta.main) {
-    const root = resolve(import.meta.dirname, '../..'), out = join(root, 'town/refuse'), only = opt('town'), over = edgeWays(root), room = new Room(root), paved = asphalt(join(root, 'town'));
+    const root = resolve(import.meta.dirname, '../..'), out = join(root, 'town/refuse'), only = opt('town'), room = new Room(root), paved = asphalt(join(root, 'town'));
     mkdirSync(out, { recursive: true });
     for (const key of ['', ...townKeys(root)]) {
         const name = key || 'almhult';
         if (only && only !== name) continue;
-        const bins = binsIn(root, key, over), roads = JSON.parse(readFileSync(join(root, 'town', key ? `areas/${key}` : '', 'roads.gen.json'), 'utf8')) as RoadsFile, net = network(roads, !key, await townRoads(key)), from = wayIn(net, roads, bins);
+        const bins = binsIn(root, key), roads = JSON.parse(readFileSync(join(root, 'town', key ? `areas/${key}` : '', 'roads.gen.json'), 'utf8')) as RoadsFile, net = network(roads, !key, await townRoads(key)), from = wayIn(net, roads, bins);
         // what it touches when it drives it, it keeps from: on every day the same
         const not = new Set<string>();
         for (let day = 0; day < 5; day++) {
@@ -79,7 +74,7 @@ if (import.meta.main) {
                 if (!t.size || n > 30) tries = 60;
                 for (const [k, what] of t) { not.add(k); if (process.argv.includes('--why')) console.log(`  not ${k}: ${what}`); }
             }
-            const f = fileOf(way), text = JSON.stringify(f), p = prepare(refuseTimetable(f, name, '20260105')), done = schedOf(p, 0).dep.at(-2)! / 3600;
+            const f = fileOf(way, key ? LATER : BEGINS), text = JSON.stringify(f), p = prepare(refuseTimetable(f, name, '20260105')), done = schedOf(p, 0).dep.at(-2)! / 3600;
             writeFileSync(file, text + '\n');
             console.log(`${name} ${['mon', 'tue', 'wed', 'thu', 'fri'][day]}: ${homes.length} homes (${way.missed.length} missed), ${(poly(way) / 1000).toFixed(1)} km, backs ${way.back.length / 2} times, done ${Math.floor(done)}:${String(Math.floor((done % 1) * 60)).padStart(2, '0')}, ${Math.round(text.length / 1000)} kB; keeps from ${not.size}${t.size ? `; STILL TOUCHES ${[...t].map((x) => x.join(': ')).join('; ')}` : ''}`);
         }

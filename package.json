@@ -33,6 +33,7 @@
     "build-kommun": "pnpm --filter pipeline run build-kommun",
     "build-border": "pnpm --filter pipeline run build-border",
     "buses": "node tools/scripts/buses.ts",
+    "refuse": "node tools/scripts/refuse.ts",
     "radio": "node tools/scripts/radio.ts",
     "server": "node tools/scripts/server.ts",
     "claim": "node tools/scripts/claim.ts",

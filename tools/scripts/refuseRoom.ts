@@ -1,7 +1,6 @@
 // What stands by the streets, for the refuse truck to keep clear of (docs/design/refuse-truck.md): walls, fences, hedges, parked cars,
 // lamps, signs, trees, mailboxes. As the game has them (loadedTiles.ts); a bay is taken for one with a car in it.
 import { inRing, nearestOnSeg, segsCross, tileId } from '../../packages/protocol/src/index.ts';
-import type { GenProp } from '../../packages/town-kit/src/types.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { planGardens } from '../../apps/client/src/world/gardens/plan.ts';
 import { frontsOf } from '../../apps/client/src/world/gardens/overEdges.ts';
@@ -17,28 +16,40 @@ export const HALF = TRUCK_WIDTH / 2;
 /** Painted on the ground, or hung high over it. */
 const FLAT = new Set(['zebra', 'crossing', 'manhole', 'traffic_signals', 'give_way', 'stop']);
 
+type Laid = NonNullable<ReturnType<typeof loadedTile>> & { gardens: ReturnType<typeof planGardens> };
+const laid = new Map<string, Laid | null>();
+let over: ReturnType<typeof edgeWays> | null = null;
+/** A tile as the game has it, with its gardens: kept, as what stands in the way and the bins both go by it. */
+export function laidOut(root: string, id: string): Laid | null {
+    const had = laid.get(id);
+    if (had !== undefined) return had;
+    const l = loadedTile(root, id, frontsOf((over ??= edgeWays(root))[id]));
+    const all = l ? { ...l, gardens: planGardens(l.t, (b) => l.hand.has(b), siteOf(l.t, [])) } : null;
+    laid.set(id, all);
+    return all;
+}
+
 export class Room {
     private tiles = new Map<string, Thing[]>();
-    private over: ReturnType<typeof edgeWays>;
     private root: string;
-    constructor(root: string) { this.root = root; this.over = edgeWays(root); }
+    constructor(root: string) { this.root = root; }
 
     private of(id: string): Thing[] {
         const had = this.tiles.get(id);
         if (had) return had;
-        const l: Thing[] = [], tile = loadedTile(this.root, id, frontsOf(this.over[id]));
+        const l: Thing[] = [], tile = laidOut(this.root, id);
         this.tiles.set(id, l);
         if (!tile) return l;
         const line = (p: readonly XZ[], what: string, closed = false) => { for (let i = 0; i + (closed ? 0 : 1) < p.length; i++) l.push({ a: p[i]!, b: p[(i + 1) % p.length]!, what }); };
         const post = (x: number, z: number, r: number, what: string) => line([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], what, true);
         const box = (x: number, z: number, yaw: number, w: number, long: number, what: string) => { const s = Math.sin(yaw), c = Math.cos(yaw); line(([[w, long], [-w, long], [-w, -long], [w, -long]] as XZ[]).map(([u, v]): XZ => [x + c * u + s * v, z - s * u + c * v]), what, true); };
-        const { t, streets, hand } = tile;
+        const { t, streets, gardens } = tile;
         for (const b of t.buildings) line(b.footprint as XZ[], 'wall', true);
         for (const b of t.barriers ?? []) line(b.pts as XZ[], 'fence');
-        for (const p of t.props as GenProp[]) if (p.p && !FLAT.has(p.kind)) post(p.p[0], p.p[1], 0.1, p.kind);
+        for (const p of t.props) if (!FLAT.has(p.kind)) post(p.p[0], p.p[1], 0.1, p.kind);
         for (const s of (streets as { signs?: { p: XZ }[] } | undefined)?.signs ?? []) post(s.p[0], s.p[1], 0.05, 'sign');
         for (const r of streets?.bays ?? []) r.at.forEach(([x, z, yaw], i) => { if (!r.no?.includes(i)) box(x!, z!, yaw!, 0.88, 2.2, 'parked car'); });
-        for (const g of planGardens(t, (id) => hand.has(id), siteOf(t, []))) {
+        for (const g of gardens) {
             for (const f of g.fences) line(f.pts as XZ[], f.kind);
             for (const x of g.things) if (x.kind === 'car') box(x.x, x.z, x.yaw, 0.88, 2.1, 'parked car'); else if (x.kind === 'mailbox') post(x.x, x.z, 0.2, 'mailbox');
         }
