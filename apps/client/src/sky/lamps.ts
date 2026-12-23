@@ -99,6 +99,29 @@ function redraw() {
     dirty = false;
 }
 
+/** How well lamps light the place (x, z) up for the eyes, 0 (none near) .. 1 (one lamp beside, or a street of them). */
+export function lampsRound(x: number, z: number, all: Iterable<readonly Lamp[]> = groups.values()): number {
+    let sum = 0;
+    for (const list of all) for (const l of list) {
+        const d2 = (l.x - x) ** 2 + (l.z - z) ** 2;
+        if (d2 < 4900) sum += l.k * (l.small ? 0.35 : 1) * (1 - d2 / 4900) ** 2;
+    }
+    return Math.min(1, sum);
+}
+
+/** How used the player's eyes are to the dark, 0..1: slowly where there are no lamps, quickly back among them. */
+export class EyesInDark {
+    k = 0;
+    private goal = 0; private look = 0; private x = NaN; private z = NaN;
+    step(dt: number, x: number, z: number, round = lampsRound): number {
+        this.look -= dt;
+        const jumped = !(Math.hypot(x - this.x, z - this.z) < 60);
+        if (jumped || this.look <= 0) { this.goal = 1 - round(x, z); this.look = 0.5; this.x = x; this.z = z; }
+        this.k = jumped ? this.goal : this.k + (this.goal - this.k) * (1 - Math.exp(-dt / (this.goal > this.k ? 8 : 3)));
+        return this.k;
+    }
+}
+
 /** Once a frame: how bright the lamps are (0 by day), and the map round the player. */
 export function updateLamps(x: number, z: number, night: number) {
     lampMap.w = night;
