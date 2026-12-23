@@ -98,8 +98,10 @@ function low(name: string, build: (stand: PutStand) => (() => void) | null): Tre
 }
 /** A wood's undergrowth (undergrowth.ts): `clear` says where nothing may stand. */
 export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand));
+/** `?meadow=off` leaves it out (to compare, and `pnpm perf --query meadow=off` to price it). */
+const NO_MEADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('meadow') === 'off';
 /** The tall grass on its fields (meadow.ts), where `mask` has any. */
-export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
+export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask && !NO_MEADOW ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
     if (!trees.length) return null;
