@@ -4,7 +4,7 @@
 // Emotes add props: a mug of beer in the right hand, a little cloud (and a sound) after a fart.
 // On a lit track (elljus/) the figure puts on a headband, or skis and poles; on a rink's ice
 // (skating/) skates, a helmet and a scarf; sledding (sledding/) it sits on a pulka.
-import { Group, Sprite } from 'three';
+import { Group, Sprite, Vector3 } from 'three';
 import { me } from '../state.ts';
 import { makeMug, makePuff } from '../emotes/props.ts';
 import { ahhSound, fartSound } from '../emotes/sound.ts';
@@ -21,12 +21,16 @@ import { SkateGear } from '../skating/gear.ts';
 import { SledGear } from '../sledding/gear.ts';
 import { isSwim } from '../swim/rules.ts';
 import { lake } from '../swim/state.ts';
+import { breath, BREATH_SEEN, newLungs } from '../world/breath.ts';
 import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { Twig } from '../wildlife/twig.ts';
 import { Torch } from '../flashlight/gear.ts';
 
 /** What a figure does with its feet on the ground under it. */
 const UPRIGHT = new Set(['idle', 'still', 'walk', 'run', 'wave', 'blow', 'dance', 'fart', 'beer', 'iron', 'give', 'selfie', 'jog', 'ski', 'skate']);
+
+/** And does it breathe so that one sees it (not under water, nor at the wheel). */
+const BREATHES = (a: string) => UPRIGHT.has(a) || a === 'sit' || a === 'sled' || a.startsWith('sb');
 
 /** `costume`: a suit over the figure for a day's event (costume.ts). */
 export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume, hockeySide?: number): Avatar & { bones: ReturnType<typeof buildFigure>['bones'] } {
@@ -44,6 +48,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     const near = () => Math.hypot(g.position.x - me.position.x, g.position.z - me.position.z);
     if (name) { const tag = nameTag(name); tag.position.y = fig.dims.top + 0.35; g.add(tag); }
 
+    const lungs = newLungs(seed * 7.7), mouth = new Vector3();
     let ran = 0, rest = 0, surprised = 0, last = 'idle';
     let gear: TrackGear | null = null;          // made the first time the figure is on a lit track
     let skates: SkateGear | null = null;        // made the first time the figure skates
@@ -81,6 +86,13 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         if (UPRIGHT.has(a)) {
             const d = near(), dark = UNDER_FEET * contactAt(d, SMALL_FAR) * Math.min(1, Math.max(0, 2 - Math.abs(rise)));
             if (dark > 0.01) { g.updateWorldMatrix(true, false); contacts.push(g.matrixWorld, 0.1 * fig.dims.k, a === 'still' ? 0.5 : 0.08 * fig.dims.k, dark, g); }
+        }
+        if (breath.now > 0 && dt > 0 && BREATHES(a) && near() < BREATH_SEEN) {
+            const head = fig.bones[FB.body]!, e = head.matrixWorld.elements;
+            head.updateWorldMatrix(true, false);
+            mouth.set(0, fig.dims.top - 0.4 * fig.dims.k - fig.dims.hip, -fig.dims.R - 0.02).applyMatrix4(head.matrixWorld);
+            const s = -1 / (Math.hypot(e[8]!, e[10]!) || 1);
+            breath.breathe(lungs, dt, speed, mouth.x, mouth.y, mouth.z, e[8]! * s, e[10]! * s, fig.dims.k, g);
         }
         const tp = anim.track;
         // (our own, without a name over it, is seen from the phone itself)

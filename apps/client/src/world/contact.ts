@@ -58,7 +58,7 @@ void main() {
 });
 
 /** Whether `o` and all it hangs on is visible, in the same scene as `mesh`: not a figure in a game's own room, a lobby or the wardrobe. */
-function shownIn(o: Object3D, mesh: Object3D): boolean {
+export function shownIn(o: Object3D, mesh: Object3D): boolean {
     let top = o, town = mesh;
     for (;;) { if (!top.visible) return false; if (!top.parent) break; top = top.parent; }
     while (town.parent) town = town.parent;

@@ -55,6 +55,7 @@ import { Routine } from './places/Routine.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { Heroes } from './heroes/Heroes.tsx';
+import { Breath } from './world/Breath.tsx';
 import { Contacts } from './world/Contacts.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
 import { Snowmen } from './snowmen/Snowmen.tsx';
@@ -481,6 +482,7 @@ export const Game = component((ctx) => {
                     <SvampForest />
                     <Trains />
                     <Contacts />
+                    <Breath />
                     <Planes />
                     <Halls />
                     <Screens />

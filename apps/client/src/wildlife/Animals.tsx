@@ -16,6 +16,7 @@ import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.ts';
 import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
+import { breath, BREATH_SEEN, muzzleOf, newLungs, type Lungs } from '../world/breath.ts';
 import { carsAt } from '../traffic/passing.ts';
 import { TOUCH } from '../device.ts';
 import { coarse } from './coarse.ts';
@@ -84,7 +85,7 @@ type Local = {
     fx: number; fz: number;         // flight offset from the shared pose
     flee: number; dirX: number; dirZ: number; rest: number;
     x: number; z: number; y: number; yaw: number; speed: number;
-    gait: number; run: number; head: number;
+    gait: number; lungs: Lungs; run: number; head: number;
     watching: boolean;
 };
 
@@ -100,6 +101,7 @@ export function animalLayer(S: Species) {
         const root = new Group();
         root.name = S.name;
         const geos = S.parts();
+        const muzzle = muzzleOf(geos.head), mouth = new Vector3();
         const far = { body: coarse(geos.body, S.far), head: coarse(geos.head, S.far * 0.7), leg: coarse(geos.leg, S.far * 0.3) };
         const gear = S.headgear?.();
         const gears = gear ? [gear, coarse(gear, S.far * 0.5)] : [];
@@ -171,7 +173,7 @@ export function animalLayer(S: Species) {
                     let L = locals.get(key);
                     const fresh = !L;
                     if (!L) {
-                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), run: 0, head: 0, watching: false };
+                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), lungs: newLungs(Math.random()), run: 0, head: 0, watching: false };
                         locals.set(key, L);
                     }
                     // reacting to the local player
@@ -267,6 +269,10 @@ export function animalLayer(S: Species) {
                     e.set(headPitch, sway, 0);
                     part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y, S.rig.neck.z);
                     heads.push(tmp.multiplyMatrices(m, part), c);
+                    if (breath.now > 0 && dist < BREATH_SEEN) {
+                        mouth.set(0, muzzle.y, muzzle.z).applyMatrix4(tmp);
+                        breath.breathe(L.lungs, dt, L.speed * 0.6, mouth.x, mouth.y, mouth.z, -Math.sin(L.yaw), -Math.cos(L.yaw), muzzle.big * s);
+                    }
                     if (gearPool && mem.male) gearPool.push(tmp, c);
                     for (let li = 0; li < S.rig.legs.length; li++) {
                         const at = S.rig.legs[li];

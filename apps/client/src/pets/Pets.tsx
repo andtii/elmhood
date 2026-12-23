@@ -21,6 +21,7 @@ import { ridden } from '../vehicles/rider.ts';
 import { play } from '../games/state.ts';
 import { inTheWay, tableSight } from '../games/sight.ts';
 import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
+import { breath, BREATH_SEEN, muzzleOf, newLungs, type Lungs } from '../world/breath.ts';
 import { Pool } from '../wildlife/pool.ts';
 import { Follow, type Owner } from './follow.ts';
 import { newParts, petModel, posePet, type Pet, type PetModel } from './models.ts';
@@ -32,7 +33,7 @@ const MOST = TOUCH ? 8 : 12, VIEW = 45;
 /** Within this one throws a shadow (m). */
 const SHADOW = 20;
 
-type Entry = { code: string; kind: Pet; tint: Color; f: Follow; d: number; veiled: '' | 'tag' | 'all'; seen: number };
+type Entry = { code: string; kind: Pet; tint: Color; f: Follow; d: number; veiled: '' | 'tag' | 'all'; seen: number; lungs: Lungs };
 
 export const Pets = component((ctx) => {
     const root = new Group();
@@ -50,7 +51,7 @@ export const Pets = component((ctx) => {
     };
     const o: Owner = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, away: false, emote: '' };
     const playing = new Set<number>(), hiding = new Set<number>();
-    const parts = newParts(), base = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), s = new Vector3();
+    const parts = newParts(), base = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), s = new Vector3(), mouth = new Vector3();
     const frustum = new Frustum(), view = new Matrix4(), ball = new Sphere(new Vector3(), 1);
     let mine = '', version = -1, frame = 0;
 
@@ -60,7 +61,7 @@ export const Pets = component((ctx) => {
         if (!a || a.code !== code) {
             const has = petOf(code);
             if (!has) { all.delete(id); return; }
-            a = { code, ...has, f: a?.f ?? new Follow(), d: 0, veiled: '', seen: 0 };
+            a = { code, ...has, f: a?.f ?? new Follow(), d: 0, veiled: '', seen: 0, lungs: a?.lungs ?? newLungs(Math.random()) };
             all.set(id, a);
         }
         a.seen = frame;
@@ -116,6 +117,11 @@ export const Pets = component((ctx) => {
             const turn = a.kind === 'dog' && f.glad >= 0 && !f.no ? f.glad * 5 : 0;
             base.compose(p.set(f.x, f.y, f.z), q.setFromEuler(e.set(f.slope * (1 - f.sit), f.yaw + turn, 0)), s.set(k, k, k));
             posePet(m, f, base, t + (a.f.gait % 1), parts);
+            if (breath.now > 0 && a.d < BREATH_SEEN) {
+                const z = m.muzzle ??= muzzleOf(m.head);
+                mouth.set(0, z.y, z.z).applyMatrix4(parts.head);
+                breath.breathe(a.lungs, dt, 1.5, mouth.x, mouth.y, mouth.z, -Math.sin(f.yaw), -Math.cos(f.yaw), z.big * k);
+            }
             pools[0]!.push(parts.body, a.tint); pools[1]!.push(parts.head, a.tint);
             for (const l of parts.legs) pools[2]!.push(l, a.tint);
             pools[3]?.push(parts.tail, a.tint);
