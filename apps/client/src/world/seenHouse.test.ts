@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -275,6 +275,22 @@ describe('a house as it was seen', () => {
         const both = roofParts(seen({ flat: [{ side: 'left', w: 3 }, { side: 'right', w: 4 }] }))!;
         expect(Math.min(...both.map((p) => Math.min(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)))))).toBeCloseTo(3, 5);
         expect(Math.max(...both.map(reach))).toBeCloseTo(12, 5);
+    });
+    it('has a bay where a window stands out from its wall: walls, roof and panes, solid, down to the ground if it is', () => {
+        const bay = { at: 4, w: 2.4, h: 1.3, y: 1.4, panes: 3, out: 0.7, colour: '#6a4a30', roof: '#8a2a20' } as const, on = (o: object = {}) => {
+            const b = seen({ openings: { ...LOOK.openings, back: [{ ...bay, ...o }] } }), m = new MeshBuilder(), solid = new MeshBuilder();
+            addBuilding(m, b, { street: [8, 26], details: { solid, site: { groundAt: () => 9.4 } } });
+            const p = m.geometry().getAttribute('position')!, q = solid.geometry().getAttribute('position'), of = (g: typeof p | undefined) => Array.from({ length: g?.count ?? 0 }, (_, i) => [g!.getX(i), g!.getY(i), g!.getZ(i)] as const).filter(([x, y, z]) => z < -0.2 && z > -0.95 && y < 12.6 && x > 9 && x < 15);
+            return { b, drawn: of(p), solid: of(q) };
+        };
+        const { b, drawn, solid } = on(), far = (l: typeof drawn) => Math.min(...l.map((v) => v[2])), y = b.base + (b.foot ?? 0) + 1.4;
+        // (the back wall is z 0, its left corner as one looks at it x 16)
+        expect([Math.min(...solid.map((v) => v[0])), Math.max(...solid.map((v) => v[0])), far(solid)].map((v) => Math.round(v * 100) / 100)).toEqual([10.6, 13.4, -0.7]);
+        expect(far(drawn)).toBeLessThan(-0.75);
+        expect(Math.min(...solid.map((v) => v[1]))).toBeCloseTo(y - 0.45, 4);
+        expect(Math.min(...on({ from: 0 }).solid.map((v) => v[1]))).toBeLessThan(9.4);
+        expect(on({ out: undefined }).solid).toHaveLength(0);
+        expect([isBay({ ...bay, kind: 'door' }), isBay(bay)]).toEqual([false, true]);
     });
     it('is lower at the end that was seen lower: walls, roof and what is in them, and the house\'s own wall over it', () => {
         const low = seen({ flat: { side: 'right', w: 4, h: 2.4 } }), top = low.base + lowParts(low)[0]!.top, foot = low.foot ?? 0, full = low.base + low.height;

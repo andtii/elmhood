@@ -48,6 +48,9 @@ export type Opening = {
   round?: true | 'half';
   /** an awning over it, in this colour */
   awning?: string;
+  /** a window that stands out from the wall, a bay (burspråk): so far (m); `colour` is then its walls' (the house's left out), `roof` its little
+   *  roof's (the trim's), and `from` how high over the ground it begins (just under its sill; 0: it stands on the ground) */
+  out?: number; roof?: string; from?: number;
   /** of several doors, the one that is the front door (else the first in the wall set back, or in the front) */
   main?: boolean;
 };
@@ -220,8 +223,40 @@ function drawRound(w: Wall, a: number, y: number, o: Opening, trim: Color, seed:
   if (half) w.block(a - R - 0.02, a + R + 0.02, y - CASING, y, 0, 0.08, trim);
 }
 
-function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number) {
-  const { a, y, o, wall } = p, w = p.deep ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -p.deep), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
+/** A bay's walls go so far past its window (m): to the sides, over it and under it; and its roof falls so much from the wall, and reaches so far over. */
+const BAY = { side: 0.2, up: 0.2, under: 0.45, fall: 0.22, over: 0.1 };
+export const isBay = (o: Opening) => (o.kind ?? 'window') === 'window' && !!o.out && !o.round;
+/** Its box, on a wall: from where to where along it, and how high. */
+const bayBox = ({ a, y, o }: Placed, foot: number) => ({ a0: a - o.w / 2 - BAY.side, a1: a + o.w / 2 + BAY.side, y0: o.from === undefined ? y - BAY.under : foot + o.from - (o.from > 0 ? 0 : 0.5), y1: y + o.h + BAY.up });
+
+/** A bay without its window: its walls with a pane in each side, and a roof that leans on the house. */
+function drawBay(p: Placed, b: GenBuilding, trim: Color, seed: number, style: number) {
+  const { wall: { w }, y, o } = p, out = o.out!, { a0, a1, y0, y1 } = bayBox(p, b.foot ?? 0), roof = o.roof ? new Color(o.roof) : trim, [l, r, d, m] = [a0 - BAY.over, a1 + BAY.over, out + BAY.over, w.m];
+  const col = new Color(o.colour ?? b.colour ?? '#888');
+  // (of what the house's walls are of: boards, brick, render; a length below nothing: without windows, as a gable)
+  const face = (on: Wall, L: number, l0 = 0) => on.rect(l0, l0 + L, y0, y1, 0, col, (a, h) => [a - l0, h, -L, 0, style, 2.8, Math.max(y1, 2.8), seed]);
+  face(new Wall(m, w.f, ...w.uv(0, out), w.tu, w.tv, w.nu, w.nv, w.len), a1 - a0, a0);
+  m.quad(w.at(a0, y0, 0), w.at(a1, y0, 0), w.at(a1, y0, out), w.at(a0, y0, out), col, [0, -1, 0]);
+  for (const [a, k] of [[a0, -1], [a1, 1]] as const) {
+    const s = new Wall(m, w.f, ...w.uv(a, k < 0 ? 0 : out), k < 0 ? w.nu : -w.nu, k < 0 ? w.nv : -w.nv, w.tu * k, w.tv * k, out);
+    face(s, out);
+    // (a pane where the side is wide enough for one)
+    if (out <= 0.4) continue;
+    s.rect(0.08, out - 0.08, y - 0.06, y + o.h + 0.06, 0.02, trim);
+    s.pane(0.14, out - 0.14, y, y + o.h, 0.035, seed);
+  }
+  const at = (a: number, e: number, up = 0) => w.at(a, y1 + (e ? 0 : BAY.fall) + up, e), T = 0.07;
+  m.quad(at(l, 0, T), at(r, 0, T), at(r, d, T), at(l, d, T), roof, [w.n[0] * BAY.fall, d, w.n[2] * BAY.fall]);
+  m.quad(at(l, d), at(r, d), at(r, d, T), at(l, d, T), roof, w.n);
+  m.quad(w.at(l, y1, 0), w.at(r, y1, 0), at(r, d), at(l, d), trim, [0, -1, 0]);
+  for (const [a, k] of [[l, -1], [r, 1]] as const) m.quad(w.at(a, y1, 0), at(a, d), at(a, d, T), at(a, 0, T), roof, w.f.N(w.tu * k, w.tv * k, 0));
+}
+
+function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number, style: number = FacadeStyle.House) {
+  // (a bay's window is in the wall it has out there)
+  if (isBay(p.o)) drawBay(p, b, look.trim, chance(b.id, `op${k}`), style);
+  const inward = isBay(p.o) ? -p.o.out! : p.deep;
+  const { a, y, o, wall } = p, w = inward ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -inward), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
   if (kind === 'open') return;
   if (kind === 'hatch') {
     w.block(a - hw, a + hw, y, top, 0, 0.05, col);
@@ -259,7 +294,7 @@ export function addBlockOpenings(m: MeshBuilder, b: GenBuilding, trim: Color) {
       for (let i = 0; i < n; i++) w.pane(a - hw + (o.w * i) / n + 0.09, a - hw + (o.w * (i + 1)) / n - 0.09, y + 0.12, top - 0.08, 0.055, seed(i));
       return;
     }
-    if (kind !== 'window' || o.round) return draw(p, b, { trim }, k);
+    if (kind !== 'window' || o.round || isBay(o)) return draw(p, b, { trim }, k);
     w.rect(a - hw - 0.07, a + hw + 0.07, y - 0.09, top + 0.07, 0.04, trim);
     w.pane(a - hw, a + hw, y, top, 0.055, seed(0), true);
     for (let i = 1; i < n; i++) { const x = a - hw + (o.w * i) / n; w.rect(x - 0.04, x + 0.04, y, top, 0.07, trim); }
@@ -347,8 +382,9 @@ export function addSeenWalls(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding,
   if (!b.openings && !b.battens && !b.band) return;
   const placed = placeOpenings(m, b), main = mainDoor(b, placed);
   placed.forEach((p, k) => {
-    draw(p, b, look, k);
+    draw(p, b, look, k, style);
     if (p.o.rail) openRail(solid, p, main);
+    if (isBay(p.o)) { const { a0, a1, y0, y1 } = bayBox(p, b.foot ?? 0); p.wall.w.block(a0, a1, y0, y1, 0, p.o.out!, STEP, solid); }
     if (p.o.kind === 'door' && p !== main && p.deep === undefined) for (const t of new Set([m, solid])) p.wall.w.block(p.a - p.o.w / 2 - 0.15, p.a + p.o.w / 2 + 0.15, (b.foot ?? 0) - 0.4, p.y, 0, 0.5, STEP, t);
   });
   addBattens(m, b, placed, parts ?? [], style);
