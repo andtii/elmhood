@@ -63,6 +63,9 @@ const deck = new DeckRide<Boat>({
 /** The local player's ride. */
 export const ride = deck.rider;
 export const onBoat = () => deck.on;
+/** The deck at rest. The camera can take some of its heave out without
+ * ever changing where the feet, rail, colliders and other riders are. */
+export const STILL_DECK = LEVEL + DECK.floor;
 
 /** The place before the boat's gate at a jetty: on its deck. */
 const landing = (s: (typeof STOPS)[number], out = { x: 0, y: 0, z: 0 }) => toWorld({ x: s.at[0], y: LEVEL, z: s.at[1], yaw: Math.atan2(-s.h[0], -s.h[1]), slope: 0 }, OFF.x, DECK_UP, OFF.z, out);
