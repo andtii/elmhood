@@ -4,6 +4,7 @@ import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, type BufferGeometry as Geo } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
+import { environment } from '../sky/environment.ts';
 import { serverNow } from '../net/clock.ts';
 import { onTick, renderTime } from '../physics/loop.ts';
 import { me } from '../state.ts';
@@ -21,6 +22,7 @@ export const Boat = component((ctx) => {
     root.name = 'boat';
     const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const foam = wakeMaterial();
+    const lenses = LAMPS.map(l => new Color(l.c));
     type Drawn = { group: Group; gate: Mesh; wake: Mesh };
     let shapes: { hull: Geo; gate: Geo; wake: Geo; lamp: Geo; lamps: MeshBasicMaterial[] } | null = null;
     const drawn: (Drawn | null)[] = boats.map(() => null);
@@ -48,6 +50,10 @@ export const Boat = component((ctx) => {
     useTimedFrame('båt', (_, dt) => {
         if (!byLake(me.position.x, me.position.z, SEEN)) { if (root.visible) root.visible = false; return; }
         root.visible = true;
+        // Daylight catches the coloured glass. At dusk the lenses shine.
+        if (shapes) for (let i = 0; i < shapes.lamps.length; i++) {
+            shapes.lamps[i]!.color.copy(lenses[i]!).multiplyScalar(0.35 + 2.8 * (1 - environment.daylight));
+        }
         const now = renderTime() ?? serverNow();
         if ((lookIn -= dt) <= 0) { lookIn = 1; signTick(now); }
         for (const b of boats) {

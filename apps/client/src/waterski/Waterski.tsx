@@ -2,7 +2,7 @@
 // (track.ts `boatOf`), so nobody sends it. At most MOST at a time; nothing is made before somebody skis.
 import { component } from 'sigx';
 import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
-import { frameBox, MeshBuilder } from '@elmhood/town-kit';
+import { plainBox, MeshBuilder } from '@elmhood/town-kit';
 import { LEVEL } from '../boat/riding.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { lookFromSeed } from '@elmhood/protocol';
@@ -29,15 +29,14 @@ const PYLON = 1.15, HANDS = 1.0, REACH = 0.42;
 
 function boatShape(): BufferGeometry {
     const m = new MeshBuilder(), RED = new Color('#c8452f'), WHITE = new Color('#f2f1ea'), GREY = new Color('#3c4248'), GLASS = new Color('#9cc3d4'), STEEL = new Color('#cfd4d6');
-    const F = { P: (u: number, v: number, y: number): [number, number, number] => [u, y, v], N: (u: number, v: number, y: number): [number, number, number] => [u, y, v] };
-    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) => frameBox(m, F, x0, x1, z0, z1, y0, y1, c);
+    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) => plainBox(m, x0, x1, y0, y1, z0, z1, c);
     hull(m, HULL, [{ lo: [-0.3, 0.6], hi: [0.12, 0.92], c: WHITE }, { lo: [0.12, 0.92], hi: [0.46, 1], c: RED }], WHITE, RED);
     box(-0.7, 0.7, 0.42, 0.62, -0.75, -0.55, WHITE);
     m.quad([-0.7, 0.6, -0.72], [0.7, 0.6, -0.72], [0.62, 0.98, -0.45], [-0.62, 0.98, -0.45], GLASS, [0, 0.5, -1]);
     m.quad([-0.7, 0.6, -0.71], [0.7, 0.6, -0.71], [0.62, 0.98, -0.44], [-0.62, 0.98, -0.44], GLASS, [0, -0.5, 1]);
     box(-0.65, 0.65, 0.42, 0.72, 0.35, 0.8, GREY);
     for (const s of [-1, 1]) box(s * 0.9 - 0.04, s * 0.9 + 0.04, 0.42, 0.58, -0.4, 2.35, WHITE);
-    box(-0.03, 0.03, 0.42, PYLON, TIED - 0.63, TIED - 0.57, STEEL); box(-0.28, 0.28, 0.4, 0.5, 1.5, 1.7, STEEL);
+    box(-0.03, 0.03, 0.42, PYLON, TIED - 0.03, TIED + 0.03, STEEL); box(-0.28, 0.28, 0.4, 0.5, 1.5, 1.7, STEEL);
     box(-0.2, 0.2, 0.3, 0.95, 2.36, 2.75, GREY); box(-0.08, 0.08, -0.5, 0.3, 2.45, 2.6, GREY);
     return m.geometry();
 }
