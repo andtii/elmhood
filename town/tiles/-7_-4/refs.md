@@ -37,3 +37,5 @@ Street View, **May 2026**, looked at only. Both outlines are OpenStreetMap's, wa
   it the two windows are is a guess. Its right side showed a window or two that couldn't be placed: made up.
 - The way from drive to door is a guess at both. Not seen: the backs, 426's left side, the garage wing's depth.
 - The street: an asphalt pavement with a stone kerb on the south side, none on the north; lamps on the south side, one of two arms on the loop's grass island.
+- **The chimneys** stand where they were seen (`chimneys` in `looks.ts`), measured along the front: …426 one of brick with a black cap and a small dark one behind the ridge,
+  …427 a low black one on the ridge and a tall one of black metal on the front slope, near the right end.
