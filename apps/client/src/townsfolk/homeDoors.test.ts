@@ -69,6 +69,8 @@ describe("the homes' doors", () => {
             for (const side of d.leaves === 2 ? [1, -1] as const : [1] as const) {
                 const g = leafOf(d, side).geometry(true);
                 g.computeBoundingBox();
+                // (clear of a mat on the landing)
+                expect(g.boundingBox!.min.y).toBeCloseTo(0.02, 5);
                 // (its panes light by the very number the shut door's have)
                 const b = g.getAttribute('facadeB'), glass = d.faces.filter((f) => f.glass !== undefined).map((f) => Math.fround(f.glass!));
                 for (let i = 0; i < b.count; i++) if (b.getX(i) === FacadeStyle.Glass) expect(glass).toContain(b.getW(i));
@@ -97,10 +99,11 @@ describe('two at one door', () => {
             const turns = new Turns(), LEN = 20, go = [{ id: 'a', s: aOut ? 0 : LEN - 5, out: aOut }, { id: 'b', s: bOut ? 0 : LEN - 5 - apart, out: bOut }], dt = 1 / 30;
             let both = 0, frame = 0;
             for (; frame < 900 && go.some((w) => (w.out ? w.s < 6 : w.s < LEN)); frame++) {
+                turns.next();
                 for (const w of go) {
                     if (!w.out && w.s >= LEN) continue;
                     const out = w.out ? w.s : Infinity, home = w.out ? Infinity : LEN - w.s;
-                    if ((out < DOORWAY || home < WAITS) && waitsAt(out, home, () => turns.may(one, w.id, frame))) continue;
+                    if ((out < DOORWAY || home < WAITS) && waitsAt(out, home, () => turns.may(one, w.id))) continue;
                     w.s += 1.3 * dt;
                 }
                 const inIt = go.filter((w) => (w.out ? w.s > 0.05 && w.s < DOORWAY - 0.1 : LEN - w.s < DOORWAY - 0.1 && w.s < LEN));

@@ -15,6 +15,7 @@ const WIDE: Partial<Record<ThingKind, number>> = { shed: 2.4, playhouse: 1.7, tr
 export type GardenRoom = {
     x0: number; x1: number; z0: number; z1: number;
     /** nothing stands at (x, z), nor within some half a metre, and `more` (m) */ free(x: number, z: number, more?: number): boolean;
+    /** nothing in the way from the foot of the front steps to b, but the steps */ passes(a: XZ, b: XZ): boolean;
     /** nor on the straight way from a to b */ walks(a: XZ, b: XZ, more?: number): boolean;
     /** free, and not on a path or a drive */ lawn(x: number, z: number, more?: number): boolean;
     /** the first place by the front door that `ok` says yes to: so far out from its steps' foot (`foot`) or from it, so far to its right (m) */ byDoor(out: readonly number[], right: readonly number[], ok: (x: number, z: number) => boolean, foot?: boolean): XZ | null;
@@ -35,13 +36,15 @@ export function gardenRoom(t: Pick<GenTile, 'bounds'>, gardens: readonly Garden[
     // the front steps: a landing, and out from it as far as the door is high
     const nx = door.nx!, nz = door.nz!, b = near.houses.find(({ it }) => it.id === g.id)?.it, steps = 1.5 + 1.9 * Math.max(0, b && site.terrain ? b.base - sampleGrid(site.terrain, door.x + nx, door.z + nz) : 0.5);
     const onSteps = (x: number, z: number, more: number) => { const o = (x - door.x) * nx + (z - door.z) * nz; return o < steps + more && Math.abs((z - door.z) * nx - (x - door.x) * nz) < 1.15 + more; };
-    const free = (x: number, z: number, more = 0) => x > minX + 0.5 && x < maxX - 0.5 && z > minZ + 0.5 && z < maxZ - 0.5 && inRing(g.plot, x, z) && !onSteps(x, z, more)
+    const clear = (x: number, z: number, more = 0) => x > minX + 0.5 && x < maxX - 0.5 && z > minZ + 0.5 && z < maxZ - 0.5 && inRing(g.plot, x, z)
         && !near.onRoad(x, z, STREET, false) && !near.onRoad(x, z, 0.3) && !near.onArea(x, z) && !near.onTrack(x, z, 5) && !near.atBarrier(x, z, FENCE + more) && !near.atPoint(x, z, 0.5 + more)
         && !fences.some((f) => x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && segDist(x, z, f.a, f.b) < FENCE + more) && !things.some((q) => Math.hypot(q.x - x, q.z - z) < (WIDE[q.kind] ?? 0.7) + more)
         && !near.houses.some(({ it, box }) => x > box.x0 - 1 && x < box.x1 + 1 && z > box.z0 - 1 && z < box.z1 + 1 && (inRing(it.footprint, x, z) || edgeDist(it.footprint, x, z) < WALL + more));
+    const free = (x: number, z: number, more = 0) => !onSteps(x, z, more) && clear(x, z, more);
+    const all = (a: XZ, b: XZ, ok: (x: number, z: number) => boolean) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.35); for (let i = 1; i < n; i++) if (!ok(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false; return true; };
     return {
         x0, x1, z0, z1, free,
-        walks(a, b, more) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.35); for (let i = 1; i < n; i++) if (!free(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, more)) return false; return true; },
+        passes: (a, b) => all(a, b, clear), walks: (a, b, more) => all(a, b, (x, z) => free(x, z, more)),
         lawn: (x, z, more = 0) => free(x, z, more) && !strips.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 0.2 + more),
         byDoor(out, right, ok, foot = false) {
             for (const o of foot ? out.map((q) => q + steps) : out) for (const s of right) { const x = door.x + nx * o - nz * s, z = door.z + nz * o + nx * s; if (ok(x, z)) return [x, z]; }

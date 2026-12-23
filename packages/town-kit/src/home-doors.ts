@@ -64,13 +64,14 @@ export function homeDoors(b: GenBuilding, opts: BuildingOptions, site: HouseSite
   return [{ ...at, y: b.base + 0.3 + (f.lift?.get(i) ?? 0), w: 1, h, edge: said ? rgb(new Color(DOOR_PALETTE[said - 1])) : [...doorPaint(seed)], right: t * doorHand(seed) > 0, out: 0.01, faces: [drawn(b, f, i, Math.hypot(d.x - p[0], d.z - p[1]), t, 1, 0.3, h, coloursOf(b).wall)] }];
 }
 
-/** How thick a leaf is (m). */
-export const LEAF = 0.035;
+/** How thick a leaf is, and how far over the landing it hangs: clear of a mat (m). */
+export const LEAF = 0.035, OVER = 0.02;
 /** The leaf of `d` that hangs at its right side (`side` 1) or its left (-1), its hinge at the origin, shut: x to the right, y up, z out. Both its faces are the shut door's. */
 export function leafOf(d: HomeDoor, side: 1 | -1): MeshBuilder {
   const m = new MeshBuilder(), w = d.w / 2, [lo, hi] = d.leaves === 1 ? [-w, w] : side > 0 ? [0, w] : [-w, 0], hinge = side * w, least = Math.min(...d.faces.map((f) => f.out)), c = new Color();
   for (const f of d.faces) {
     const x0 = Math.max(lo, f.x0), x1 = Math.min(hi, f.x1);
+    const y0 = Math.max(OVER, f.y0);
     if (x1 - x0 < 1e-3) continue;
     c.setRGB(...f.c);
     const fv = (x: number, y: number): FacadeVertex | undefined => {
@@ -79,11 +80,11 @@ export function leafOf(d: HomeDoor, side: 1 | -1): MeshBuilder {
     };
     for (const s of [1, -1]) {
       const z = s > 0 ? LEAF + f.out - least : least - f.out, P = (x: number, y: number): V3 => [x - hinge, y, z];
-      m.quad(P(x0, f.y0), P(x1, f.y0), P(x1, f.y1), P(x0, f.y1), c, [0, 0, s], fv(x0, f.y0), fv(x1, f.y0), fv(x1, f.y1), fv(x0, f.y1));
+      m.quad(P(x0, y0), P(x1, y0), P(x1, f.y1), P(x0, f.y1), c, [0, 0, s], fv(x0, y0), fv(x1, y0), fv(x1, f.y1), fv(x0, f.y1));
     }
   }
   // (the edge one sees as it stands open)
   const x = -side * d.w / (d.leaves === 1 ? 1 : 2);
-  m.quad([x, 0, 0], [x, 0, LEAF], [x, d.h, LEAF], [x, d.h, 0], c.setRGB(...d.edge), [-side, 0, 0]);
+  m.quad([x, OVER, 0], [x, OVER, LEAF], [x, d.h, LEAF], [x, d.h, 0], c.setRGB(...d.edge), [-side, 0, 0]);
   return m;
 }

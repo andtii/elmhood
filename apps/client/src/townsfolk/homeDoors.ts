@@ -34,14 +34,20 @@ export const DOORWAY = 1.5, WAITS = 2.1;
 /** Whose turn it is in each doorway: one at a time. Each page's own, as a wave is; who waited walks a little faster after. */
 export class Turns {
     private readonly at = new Map<HomeDoor, { id: string; seen: number }>();
-    /** Somebody `id` wants through `d` in picture number `frame`: true if they may, and then it is theirs until they ask no more. */
-    may(d: HomeDoor, id: string, frame: number): boolean {
+    private frame = 0;
+    /** A new picture. */
+    next() { this.frame++; }
+    /** Somebody `id` wants through `d` now: true if they may, and then it is theirs until they ask no more. */
+    may(d: HomeDoor, id: string): boolean {
+        const { frame } = this;
         const t = this.at.get(d);
         if (t && t.id !== id && frame - t.seen <= 1) return false;
         if (t) { t.id = id; t.seen = frame; } else { if (this.at.size > 40) this.at.clear(); this.at.set(d, { id, seen: frame }); }
         return true;
     }
 }
+/** The doorways everybody shares, the townsfolk (Townsfolk.tsx, which draws the doors) and those who work in their gardens (Gardeners.tsx). */
+export const doorways: { doors: HomeDoors | null; turns: Turns } = { doors: null, turns: new Turns() };
 /** Whether somebody has to wait who has `out` m behind them from the door they came out of, or `home` m left to theirs; `may`: asks for the doorway. */
 export function waitsAt(out: number, home: number, may: () => boolean): boolean {
     // (already in it: on through)

@@ -27,12 +27,14 @@ const tiles = readdirSync(`${ROOT}/town/tiles`).flatMap((id) => {
 });
 const fair = { rain: 0, snowfall: 0, snowCover: 0, airTemperature: 14, wind: 3 }, T0 = Math.floor(1.8e12 / TURN) * TURN;
 const AIRS: [number, typeof fair][] = [[6, fair], [7, { ...fair, airTemperature: 21 }], [10, { ...fair, airTemperature: 8 }], [1, { ...fair, snowCover: 1, airTemperature: -3 }], [12, { ...fair, airTemperature: -2 }]];
-const newAt = (): At => ({ x: 0, z: 0, yaw: 0, speed: 0, works: false, out: 0, sit: 0 });
+const newAt = (): At => ({ x: 0, z: 0, yaw: 0, speed: 0, works: false, out: 0, home: 0, back: false, lift: 0, sit: 0 });
 
 describe('those who work in their gardens', () => {
     it('have room to in most gardens, never at a house made by hand or a garden seen in life', () => {
         const homes = tiles.reduce((n, q) => n + q.gardens.filter((g) => g.id).length, 0), yards = tiles.flatMap((q) => q.yards);
-        console.log(`yards: ${yards.length} of ${homes}; to mow ${yards.filter((y) => y.mow).length}, a way ${yards.filter((y) => y.way.length).length}, lawn ${yards.filter((y) => y.lawn.length).length}, a table ${yards.filter((y) => y.table).length} of ${tiles.reduce((n, q) => n + q.gardens.reduce((m, g) => m + g.things.filter((x) => x.kind === 'table').length, 0), 0)}, a line ${yards.filter((y) => y.line).length} of ${tiles.reduce((n, q) => n + q.gardens.reduce((m, g) => m + g.things.filter((x) => x.kind === 'dryer').length, 0), 0)}; ${Math.round(spent)} ms in all`);
+        const out = yards.filter((y) => y.out).length;
+        expect(out / yards.length).toBeGreaterThan(0.8);
+        console.log(`out by their door: ${out}; yards: ${yards.length} of ${homes}; to mow ${yards.filter((y) => y.mow).length}, a way ${yards.filter((y) => y.way.length).length}, lawn ${yards.filter((y) => y.lawn.length).length}, a table ${yards.filter((y) => y.table).length} of ${tiles.reduce((n, q) => n + q.gardens.reduce((m, g) => m + g.things.filter((x) => x.kind === 'table').length, 0), 0)}, a line ${yards.filter((y) => y.line).length} of ${tiles.reduce((n, q) => n + q.gardens.reduce((m, g) => m + g.things.filter((x) => x.kind === 'dryer').length, 0), 0)}; ${Math.round(spent)} ms in all`);
         expect(yards.length / homes).toBeGreaterThan(0.35);
         for (const q of tiles) for (const y of q.yards) { expect(q.hand(y.id)).toBe(false); expect(q.t.buildings.find((b) => b.id === y.id)?.garden).toBeUndefined(); }
         for (const q of tiles.slice(0, 30)) expect(yardsOf(q.t, q.gardens, q.site)).toEqual(q.yards);
@@ -63,12 +65,14 @@ describe('those who work in their gardens', () => {
                 did.add(o.work);
                 const say = (what: string) => bad.push(`${id} ${y.id} ${o.work}: ${what}`), end = o.legs.at(-1)!.until;
                 if (end * 1000 > OUT + 120_000 || o.start + end * 1000 > (Math.floor(o.start / TURN) + 1) * TURN) say(`out for ${end} s`);
-                const off = (p: readonly number[]) => Math.hypot(p[0]! - y.door[0], p[1]! - y.door[1]) > 0.02;
+                const [dx, dz] = y.out?.[0] ?? y.door, off = (p: readonly number[]) => Math.hypot(p[0]! - dx, p[1]! - dz) > 0.02;
                 if (off(o.legs[0]!.a) || off(o.legs.at(-1)!.b)) say('not from door to door');
-                let lx = y.door[0], lz = y.door[1];
+                let lx = dx, lz = dz;
                 for (let s = 0; s < end; s += 0.5) {
                     if (!gardenerAt(o, s * 1000, at)) { say('gone'); break; }
                     if (Math.hypot(at.x - lx, at.z - lz) > 0.7) say(`a jump at ${s}`);
+                    // (high only by the door, over its landing and steps)
+                    if (at.lift < 0 || at.lift > 0.02 && at.home > 12 || at.lift > 3) say(`${at.lift} m up, ${at.home} m from the door`);
                     // (one goes the same ways again and again)
                     const spot = `${at.x.toFixed(1)} ${at.z.toFixed(1)}`;
                     if ((at.x !== lx || at.z !== lz) && !been.has(spot)) {

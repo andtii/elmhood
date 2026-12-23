@@ -141,6 +141,8 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
   change as it opens. Farther off, and by a door made by hand or in a recess, they grow out of the door as before. A shut door is the building's own;
   an open one is a draw a leaf, and one for all the halls. `refresh` has a walk's way ready 2 s ahead for it.
   One at a time goes through a door (`Turns`, each page's own): the others wait inside, or a step outside. Nobody stops for a word there.
+  Those who work in their gardens come and go through it too (`doorways`), over the landing and down the steps (`Yard.out`, worked out in the tile
+  worker); a mower stands by the steps.
   Down a door's steps one stands on each tread (`treads` in `packages/walk`).
 - **Shop windows and phones** (`pauses.ts`, tested). About one in eight of those who pass a shop's door on foot stops beside it for 5–13 s and looks in; one
   in six stops once on a walk for 7–17 s with the phone in hand. Never in a street, nor with a dog, a pram, a child, a cup (the phone) or a bus to catch.
