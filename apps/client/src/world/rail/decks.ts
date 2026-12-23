@@ -1,6 +1,6 @@
 // The road decks over the line beyond the towns (town/far/decks.json, written by tools/pipeline/src/build-far-roads.ts
 // with the bridges' ramps): the overhead line keeps its masts away from them and its carrying wire under them
-// (trackMesh.ts). Every client has the same list, so the same masts. Pure.
+// (catenary.ts). Every client has the same list, so the same masts. Pure.
 import file from '../../../../../town/far/decks.json' with { type: 'json' };
 
 /** A deck: its line (m), its half width to the outside of its edge beams (m), its slab's underside (m). */

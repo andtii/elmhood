@@ -22,7 +22,7 @@ import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
 import { sleeperMaterial } from './sleeperMaterial.ts';
-import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge, type P3 } from './railData.ts';
+import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge } from './railData.ts';
 
 type Grid = GenTile['terrain'][0];
 
