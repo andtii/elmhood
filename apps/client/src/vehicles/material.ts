@@ -1,8 +1,8 @@
 // The one material every car and bus has, moving or parked. It colours a vehicle's paint, turns and
 // steers its wheels, sways its body on its springs and lights its lamps, all from what each vehicle
 // says of itself (fleet.ts): no draw call, matrix or light of their own for any of it.
-import { CanvasTexture, Color, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
-import { buildingUniforms } from '@elmhood/town-kit';
+import { CanvasTexture, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
+import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from './coat.ts';
 import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
 /** Lamps that are on (the sum). */
@@ -41,8 +41,7 @@ varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
 uniform sampler2D tLetters;
-uniform vec3 uSkyZenith, uSkyHorizon, uSkyGround;
-uniform float uGlassLight;
+${SKY_UNIFORMS}
 float letter( float n, vec2 q ) {   // the n-th letter (LETTERS) at q, 0..1 up and across
     if ( q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 ) return 0.0;
     return textureLod( tLetters, vec2( mod( n, 9.0 ) + q.x, 3.0 - floor( n / 9.0 ) + q.y ) / vec2( 9.0, 4.0 ), 0.0 ).r;
@@ -122,8 +121,7 @@ vec3 lampAt( vec2 q, float soft, bool front, out float lit ) {
     lit = ( 0.55 + 1.1 * bar ) * edge * ( 1.0 - white );
     return mix( vec3( 0.29, 0.014, 0.011 ) + vec3( 0.2, 0.01, 0.008 ) * bar, vec3( 0.55 ), white ) * ( 0.35 + 0.65 * edge );
 }
-// The sky in something shiny, where it turns one's look to a height y (-1..1).
-vec3 skyTo( float y ) { return mix( uSkyGround, mix( uSkyHorizon, uSkyZenith, saturate( y * 1.4 ) ), smoothstep( -0.08, 0.06, y ) ); }
+${SKY_TO}
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
 `;
 
@@ -174,7 +172,7 @@ wxSnow = vSnow;
 float lampLit = 1.0;
 #ifdef COAT
 float soft = max( fwidth( vSheet.y ), 0.02 );   // (before the branch: neighbouring pixels may take the other way)
-float coated = 1.0 - smoothstep( 0.7 * COAT, COAT, vViewPosition.z );   // farther off the paint and the lamps are plain
+${HOW_COATED}   // farther off the paint and the lamps are plain
 if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAIL}.0 ) ) {
     diffuseColor.rgb = mix( diffuseColor.rgb, lampAt( vSheet, soft, vSurf.x == ${HEAD}.0, lampLit ), coated );
     lampLit = mix( 1.0, lampLit, coated );
@@ -217,18 +215,14 @@ if ( vSurf.x == ${SALOON}.0 ) {
 #ifdef COAT
 ownSky = SKY_IN;
 #endif
-#define skyIn( v ) skyTo( inverseTransformDirection( reflect( - v, normal ), viewMatrix ).y )
+${SKY_IN_IT}
 if ( SKY_IN ) {   // the sky in the windows, as in the buildings' (town-kit building-material.ts), in the lamps' glass and the clear coat
     vec3 gv = normalize( vViewPosition );
     float gf = 1.0 - saturate( dot( normal, gv ) );
 #ifdef COAT
     if ( vSurf.x == ${PAINT}.0 ) {
-        // the coat over the paint: a picture of the sky, stronger the flatter one looks at it, and the paint darker under it
         if ( coated > 0.0 ) {
-            coat = ( 0.07 + 0.75 * gf * gf * gf ) * coated;
-            diffuseColor.rgb *= 1.0 - 0.75 * coat;
-            // (in the dark the plain night sky, faintly)
-            totalEmissiveRadiance += uGlassLight > 0.05 ? skyIn( gv ) * coat * 0.85 * max( uGlassLight, 0.34 ) : uSkyZenith * coat * 0.29;
+            ${COAT_ON}
         }
     } else
 #endif
@@ -246,17 +240,11 @@ export const uWipe = { value: new Vector2() };
  *  much reckoning a pixel, for a twenty-fifth of the light. The even light it is lit by stands for it, as on matt things (sky/worldShading.ts `mattSky`). */
 const maps = () => ShaderChunk.lights_fragment_maps.replace('if ( material.roughness > 0.999 )', 'if ( material.roughness > 0.999 || ownSky )');
 
-/** Within this the paint has its coat and the lamps their glass drawn (m). */
-const COATED = 45;
-/** ?coat=off: the paint and the lamps plain, for comparing and pricing. */
-const PLAIN_CARS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('coat') === 'off';
-
 let letters: CanvasTexture | null = null;
 export const vehicleMaterial = new MeshStandardMaterial({ vertexColors: true });
 vehicleMaterial.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-        uSkyZenith: { value: new Color('#7fa6cc') }, uSkyHorizon: { value: new Color('#c4d8e8') }, uSkyGround: { value: new Color('#4a4f48') },
-        uGlassLight: buildingUniforms.uGlassLight, uWipe, tLetters: { value: letters ??= letterSheet() },
+        ...skyUniforms(), uWipe, tLetters: { value: letters ??= letterSheet() },
     });
     s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>\n${VERT}`)
@@ -276,7 +264,7 @@ vSpot = transformed;
 vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instanceMatrix );
 #endif`);
     s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${PLAIN_CARS ? '' : `#define COAT ${COATED}.0\n`}${FRAG}`)
+        .replace('#include <common>', `#include <common>\n${COAT}${FRAG}`)
         .replace('#include <color_fragment>', COLOUR_OF)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.y;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.z;')
