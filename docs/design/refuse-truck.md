@@ -1,0 +1,59 @@
+# The refuse truck on collection day (lane core/refuse-truck; T-683)
+
+The bins already stand out by the road the evening before collection and go home in the afternoon (`places/routine.ts`), but nobody comes. A truck comes: one in each town, on weekdays, along the streets whose day it is.
+
+## What there is to do in a day
+
+Counted on the tiles as the game has them, with today's rule for which day a neighbourhood has (500 m squares).
+
+| | Homes with bins | Mon | Tue | Wed | Thu | Fri |
+|---|---|---|---|---|---|---|
+| Älmhult, homes | 2248 | 577 | 263 | 244 | 787 | 377 |
+| Älmhult, km of street with bins | 61 | 14.9 | 7.8 | 8.1 | 21.0 | 9.2 |
+| Diö, homes | 309 | 110 | 69 | 78 | 0 | 52 |
+| Liatorp, homes | 172 | 6 | 12 | 19 | 18 | 117 |
+
+- One truck is enough. At some 12 s a home Thursday's emptying takes 2.6 h, and the driving comes on top. It starts at 07:00 and must be done by 14:00, when the first bins go home. A test holds that.
+- A town with no bins on a day has no truck that day.
+- **972 of Älmhult's 2248 homes are in streets one can't drive through** (128 of 309 in Diö). The truck must back there, or it misses nearly half of the bins.
+
+## The way
+
+- **A timetable like a bus's.** The way and the times are a `BusTimetable` of one trip a day: the stops are where it empties, a few homes at a time, and have no names. So `packages/buses` works out where it is from the shared clock, the same on every page and on the server, and nothing is sent. It has a file of its own, so no board, sign or ride knows of it.
+- **Made ahead** by a script (`pnpm refuse`), from the bins, the road graph and `busroads.ts` (lanes, `bend`, the kerbs). It takes the nearest street not yet done, over the graph, and comes in and leaves by a road out of town, unseen. A test fails when the tiles' bins or the roads have moved so far that a home on the way is missed.
+- **Backing.** A shape gets an optional list of the stretches driven tail first. `placeBus` then has the axles the other way round and goes straight on past the turning point, where the way folds. It drives past the mouth, backs in to the last home and empties on the way out. A shape without the list, so every bus, is worked out exactly as before.
+- Its dates are every weekday from the clock, not a list that runs out. Public holidays are ordinary days, as for the shops.
+
+## Which bins
+
+Those that `binOut` has out that day, one a home, by the day and week it has now. When the truck has passed a bin it stands a little askew with its lid not quite shut, until it goes home in the afternoon as before. When it passes follows from the way, so it is worked out on the page and not kept.
+
+## What it looks like
+
+A truck of our own: a white cab, a plain green body with a loader at the back, orange lights that turn while it works. **No firm's name, colours or marks.** Drawn by the cars' and buses' `Fleet` and material. It is solid near the player as a bus is. It beeps when it backs.
+
+## How the server's cars see it
+
+By `packages/buses/src/road.ts` and `server/src/busroad.velt` as they are: `BusRoad` gets the truck's timetable as a second one to look in, and cars keep behind it and wait. Only in Älmhult, as with the buses. The setting that turns the buses off in traffic turns this off too.
+
+A long queue behind a truck that stops every 30 m would be a nuisance, so `traffic-soak.ts` runs a Thursday morning first: no car may stand longer than it may today. If one does, the truck draws in to the kerb where the street is wide enough, before anything else is tried.
+
+## What it costs
+
+| | |
+|---|---|
+| The page | nothing without a truck in the town. With one: one place a frame, one or two draw calls near it, its model made when it first comes near |
+| To fetch | the day's way, about 15 kB compressed on a Thursday (an estimate), once the player stands, only in that town on a weekday |
+| The server | two more places a tick, worked out twice a second |
+| Messages | none |
+
+## In three pull requests
+
+1. The script, the ways, the model, and the truck drawn and solid, with backing. No change to the server.
+2. The server's cars see it, after the soak.
+3. The bins: emptied when it has passed, then lifted at the back while one looks.
+
+## Known limits
+
+- Like a bus it brakes for nobody. Somebody in its way is pushed gently aside, also when it backs. It backs at walking pace, and beeps.
+- The hours, the pace, the order of the streets and the look are made up. The real ones are in no open data.
