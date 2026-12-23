@@ -15,4 +15,19 @@ describe("the cars' corners", () => {
             }
         }
     });
+
+    it('stand on wheels one doesn\'t see through from across, under the car', () => {
+        for (const { geo, width } of carModels()) for (const key of ['near', 'mid'] as const) {
+            const p = geo.getAttribute('position'), index = geo.index!, [from, count] = geo.userData[key] as [number, number], under = 0.1;
+            let shut = 0;
+            // faces turned to the car's middle, over a hand's breadth from the ground, at each side
+            for (let i = from; i < from + count; i += 3) {
+                const [a, b, c] = [0, 1, 2].map((k) => index.getX(i + k)) as [number, number, number], x = p.getX(a);
+                if (Math.abs(x - p.getX(b)) > 1e-3 || Math.abs(x - p.getX(c)) > 1e-3 || Math.abs(x) > width / 2 || Math.min(p.getY(a), p.getY(b), p.getY(c)) > under) continue;
+                const nx = (p.getY(b) - p.getY(a)) * (p.getZ(c) - p.getZ(a)) - (p.getZ(b) - p.getZ(a)) * (p.getY(c) - p.getY(a));
+                if (nx * x < 0) shut++;
+            }
+            expect(shut, key).toBeGreaterThanOrEqual(4);
+        }
+    });
 });
