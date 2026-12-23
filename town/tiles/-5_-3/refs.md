@@ -31,7 +31,7 @@ Work in progress: fifteen houses are still to be looked at.
 - **w1156921550**: the gable to the street, ridge 6.5 m; the garage at its left has a pitched roof, 3.4 m; a low flat roof (2.4 m) across the back, 3 m deep.
 - **w1156921551**: the gable to the street, ridge 6.5 m; the garage at its left has a pitched roof, 3.4 m; a low flat roof (2.7 m) across the back, 3 m deep.
 - **w1156921552**: the gable to the street, ridge 6.5 m; the garage at its left has a pitched roof, 3.5 m; a low flat roof (2.8 m) across the back, 3 m deep.
-- **w1156921574**: the gable to the street, ridge 6.1 m from 6 m in; before it a lower gable, ridge 4.4 m, middle at 4 m; a building on no map before its right half, ridge 4.9 m towards the street, 5 m out; a wing out to the left far back, 14 to 18 m.
+- **w1156921574**: the gable to the street, ridge 6.1 m from 6 m in; before it a lower gable, ridge 4.4 m, middle at 4 m; before its right half something 4.9 m high, 5 m out (a tree, see below); a wing out to the left far back, 14 to 18 m.
 - **w1156921573**: the long side to the street, ridge 6.2 m; before its left half a low gable towards the street, ridge 4.0 m, middle at 8 m, 3 m out; the left end lower under a pitched roof of its own, 4.4 m; a chimney at 6 m in the back slope.
 
 **Västra Ringvägen**
