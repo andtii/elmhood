@@ -116,8 +116,9 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
         }`);
 }
 
-/** How much darker what is seen between two pickets is than the pickets, where the gap is too narrow to be open. */
-const GAP_DARK = 0.65;
+/** How much darker what is seen between two pickets is than the pickets, where the gap is too narrow to be open: so much between light ones.
+ *  Between dark ones the garden behind is no darker than they are: less, the darker they are than GAP_LIGHT, down to a share of it. */
+const GAP_DARK = 0.65, GAP_LIGHT = 0.2, GAP_LEAST = 0.25;
 
 /** Cuts away what lies between the bars of a pane (its u from BARS_U on, in metres), and the wires of a net (from NET_U down); everything else lies
  *  between. Near by each is as thick as it is, farther off a pixel wide; where they would stand closer than three pixels every second goes, then
@@ -144,7 +145,11 @@ function barsOnly(s: WebGLProgramParametersWithUniforms) {
         if ( pickets ) {
             if ( picketW < ${((1 - PICKET) / 2).toFixed(3)} && abs( fract( picketAt ) - 0.5 ) > ${(PICKET / 2).toFixed(3)} ) discard;
             float wide = 1.5 * picketW;
-            diffuseColor.rgb *= 1.0 - ${GAP_DARK.toFixed(2)} * ( gapsTo( picketAt + 0.5 * wide ) - gapsTo( picketAt - 0.5 * wide ) ) / wide;
+            float gapDark = ${GAP_DARK.toFixed(2)};
+            #ifdef USE_COLOR
+                gapDark *= clamp( dot( vColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / ${GAP_LIGHT.toFixed(2)}, ${GAP_LEAST.toFixed(2)}, 1.0 );
+            #endif
+            diffuseColor.rgb *= 1.0 - gapDark * ( gapsTo( picketAt + 0.5 * wide ) - gapsTo( picketAt - 0.5 * wide ) ) / wide;
         }
         // (a net's wires go up both ways)
         vec2 barsAt = vBars.x > 0.0 ? vec2( ( vBars.x - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)} ) : vec2( vBars.x + vBars.y, vBars.x - vBars.y ) / ${NET_GAP.toFixed(3)};
