@@ -4,9 +4,9 @@ import { listen, steerStick } from '../portalgame/controls.ts';
 import type { Input } from './sim.ts';
 
 type Act = 'left' | 'right' | 'up' | 'down' | 'jump' | 'g1' | 'g2' | 'g3' | 'g4' | 'look';
-export type Press = 'pause' | 'again' | 'top' | 'gear' | 'mute' | 'next' | 'go' | 'map' | 'back' | 'up' | 'down';
+export type Press = 'pause' | 'again' | 'top' | 'gear' | 'next' | 'go' | 'map' | 'back' | 'up' | 'down';
 const HOLD: Record<string, Act> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'g1', KeyK: 'g2', KeyL: 'g3', KeyI: 'g4', Digit1: 'g1', Digit2: 'g2', Digit3: 'g3', Digit4: 'g4', ShiftLeft: 'g1', ShiftRight: 'g1', KeyQ: 'look', KeyC: 'look' };
-const PRESS: Record<string, Press> = { Escape: 'pause', KeyP: 'pause', KeyR: 'again', KeyT: 'top', KeyG: 'gear', KeyM: 'mute', KeyN: 'next', KeyF: 'map', Enter: 'go' };
+const PRESS: Record<string, Press> = { Escape: 'pause', KeyP: 'pause', KeyR: 'again', KeyT: 'top', KeyG: 'gear', KeyN: 'next', KeyF: 'map', Enter: 'go' };
 const PAD: [number, Press][] = [[9, 'pause'], [8, 'again'], [4, 'gear'], [1, 'back'], [12, 'up'], [13, 'down'], [0, 'go']];
 
 export function makeControls(on: (p: Press) => void) {

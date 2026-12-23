@@ -1,18 +1,20 @@
 // The mountain's own sounds, made here: the wind of one's speed, the edges in the snow (dry and
 // scraping when it is hard, soft when it is deep), landings and falls. Not the music (music.ts).
+import { ambienceBus } from '../ambience/bus.ts';
+
 export class Sound {
-    readonly ctx = new AudioContext();
+    readonly ctx = ambienceBus().ac; private loops: AudioBufferSourceNode[] = [];
     private out = this.ctx.createGain(); private noise: AudioBuffer;
     private wind; private edge; private hiss; private low;
     constructor() {
         const c = this.ctx, n = c.sampleRate * 3; this.noise = c.createBuffer(1, n, c.sampleRate);
         const d = this.noise.getChannelData(0); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = b * 0.82 + w * 0.18; d[i] = b * 1.6 + w * 0.25; }
-        this.out.gain.value = 0.55; this.out.connect(c.destination);
+        this.out.gain.value = 0.55; this.out.connect(ambienceBus().direct);
         this.wind = this.band('bandpass', 420, 0.7); this.edge = this.band('bandpass', 1500, 0.9); this.hiss = this.band('highpass', 3800, 0.5); this.low = this.band('lowpass', 150, 0.8);
     }
     private band(type: BiquadFilterType, f: number, q: number) {
         const s = this.ctx.createBufferSource(), b = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2;
-        b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(this.out); s.start(0, Math.random() * 2); return { b, g };
+        b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(this.out); s.start(0, Math.random() * 2); this.loops.push(s); return { b, g };
     }
     /** v: m/s; edge 0..1: how hard the edges work; firm 0..1 */
     ride(v: number, edge: number, firm: number, air: boolean, rail: 'bar' | 'box' | 'log' | null = null) {
@@ -56,5 +58,5 @@ export class Sound {
         }
     }
     set level(v: number) { this.out.gain.value = 0.55 * v; }
-    close() { void this.ctx.close(); }
+    close() { for (const s of this.loops) s.stop(); this.out.disconnect(); }
 }

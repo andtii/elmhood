@@ -13,11 +13,11 @@ export function makeMapScreen(view: MountainView, into: HTMLElement, done: (id: 
     into.className = 'bg-over bg-map';
     into.innerHTML = `<svg class="bg-runs" aria-hidden="true"></svg><div class="bg-list"><div class="bg-title"><h1>Fjällkarta</h1><p>Välj var du vill börja.</p></div>
         <ol>${STARTS.map((s, i) => `<li><button data-start="${i}"><i>${i + 1}</i><span><b>${s.name}</b>${s.text}${s.goals.map(done).map((d) => `<em><u class="m${d.medal}" title="${NAMES[d.medal]}"></u>${d.name}<q>${d.best || 'inte provat'}</q></em>`).join('')}</span></button></li>`).join('')}</ol>
-        <button class="bg-leave">Tillbaka</button></div>`;
+        <button class="bg-return">Tillbaka</button></div>`;
     const svg = into.querySelector('svg')!, buttons = [...into.querySelectorAll<HTMLElement>('[data-start]')];
     const mark = (i: number) => { buttons.forEach((b, k) => b.classList.toggle('on', k === i)); svg.querySelectorAll('[data-at]').forEach((g) => g.classList.toggle('on', Number((g as SVGElement).dataset.at) === i)); };
     buttons.forEach((b, i) => { b.addEventListener('click', () => go(STARTS[i]!)); b.addEventListener('pointerenter', () => mark(i)); b.addEventListener('focus', () => mark(i)); });
-    into.querySelector('.bg-leave')!.addEventListener('click', back);
+    into.querySelector('.bg-return')!.addEventListener('click', back);
     /** Drawn again when the page changes size. */
     const draw = () => {
         view.mapCam(); svg.setAttribute('viewBox', `0 0 ${into.clientWidth} ${into.clientHeight}`);
