@@ -118,6 +118,52 @@ describe('PlayerBody on flat ground', () => {
         expect(Math.abs(p.motor.vx)).toBeLessThan(0.5);
     });
 
+    // a wall one touches is what the probe meets first, at no distance: it isn't the end of the ground
+    it('stands and jumps with a wall at its side that it touches', () => {
+        const world = flatWorld();
+        world.createCollider(RAPIER.ColliderDesc.cuboid(0.5, 3, 5).setTranslation(1.5, 3, 0)); // wall face at x = 1
+        for (const into of [0, 0.02, 0.1]) {
+            const p = new PlayerBody(RAPIER, world);
+            p.place(1 - 0.3 + into, 0, 0);
+            run(world, p, 30);
+            let fastest = 0;
+            run(world, p, 200, () => ({ x: 2, z: 1, jump: false }), undefined, () => { fastest = Math.min(fastest, p.vel.y); });
+            expect(p.motor.grounded, `${into} m into it`).toBe(true);
+            expect(fastest).toBeGreaterThan(-0.5);
+            expect(p.curr.y).toBeGreaterThan(-0.02);
+            const y = p.curr.y;
+            let peak = 0;
+            run(world, p, 40, (i) => ({ x: 0, z: 0, jump: i === 0 }), undefined, () => { peak = Math.max(peak, p.curr.y - y); });
+            expect(peak).toBeGreaterThan(0.6);
+            p.dispose();
+        }
+    });
+
+    it('is no faster than it goes: at rest on the edge of something low, and in the tick it lands', () => {
+        const world = flatWorld();
+        world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.25, 0.3).setTranslation(0, 0.25, 0)); // half a metre high
+        for (const off of [0.32, 0.4, 0.5, 0.55, 0.58]) for (const push of [0, -3]) {
+            const p = new PlayerBody(RAPIER, world);
+            p.place(off, 1.2, 0.1);
+            let wrong = 0;
+            run(world, p, 180, () => ({ x: push, z: 0, jump: false }), undefined, () => { wrong = Math.max(wrong, (p.curr.y - p.prev.y) / DT - p.vel.y); });
+            expect(wrong, `${off} m from its middle, pushing ${push}`).toBeLessThan(2.7);   // (the controller lifts it 4 cm off what it stands in)
+            expect(p.vel.y).toBeGreaterThan(-0.5);
+            expect(p.impact).toBeGreaterThan(1);
+            p.dispose();
+        }
+    });
+
+    it('falls along a wall it is pressed against, and has no ground to jump from there', () => {
+        const world = flatWorld();
+        world.createCollider(RAPIER.ColliderDesc.cuboid(0.5, 10, 5).setTranslation(1.5, 10, 0));
+        const p = new PlayerBody(RAPIER, world);
+        p.place(0.66, 9, 0);
+        run(world, p, 60, (i) => ({ x: 4, z: 1, jump: i % 10 === 5 }), undefined, () => { expect(p.motor.grounded).toBe(false); });
+        expect(p.curr.y).toBeLessThan(1.6);
+        expect(p.vel.y).toBeLessThan(-14);
+    });
+
     it('slides down a slope too steep to stand on', () => {
         const world = flatWorld();
         // a 55° ramp rising toward -x around x = 0

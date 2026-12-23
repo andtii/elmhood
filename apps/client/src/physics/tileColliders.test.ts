@@ -83,6 +83,23 @@ describe('the station tile is solid', () => {
     }
 });
 
+// Where others saw one sink: walking on against a house's corner by Stortorget, touching its wall (T-810).
+it('one who walks on against a wall or something low stands there, and has no falling speed to tell', () => {
+    const from: [number, number, [number, number]][] = [[53.3, -113.4, [0, -1]]];
+    for (const p of t.props) if (['bench', 'waste_basket', 'bicycle_parking'].includes(p.kind)) for (const d of DIRS) from.push([p.p[0] - d[0] * 3, p.p[1] - d[1] * 3, d]);
+    const bad: string[] = [];
+    for (const [x, z, d] of from) {
+        const p = new PlayerBody(RAPIER, world);
+        p.place(x, sampleGrid(t.terrain[0], x, z) + 0.2, z);
+        for (let i = 0; i < 90; i++) {
+            world.step(); p.step(DT, { x: d[0] * 4, z: d[1] * 4, jump: false });
+            if (p.vel.y < -3 && p.curr.y > p.prev.y - 0.01) { bad.push(`${x}, ${z}: ${p.vel.y.toFixed(1)} m/s at tick ${i}`); break; }
+        }
+        p.dispose();
+    }
+    expect(bad).toEqual([]);
+}, 60000);
+
 // PHYS_BENCH=1: the cost of a tick (world step + the player) walking through the densest forest
 // (+4_+6 and its 8 neighbours, as loaded in the game): no trunks, the trunks as one trimesh per
 // tile (what the game does), and one capsule collider per tree (the alternative, measured).

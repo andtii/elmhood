@@ -10,7 +10,7 @@ import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { remotes } from '../net/net.ts';
-import { poseAt } from '../net/samples.ts';
+import { poseAt } from '../net/net.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { light } from '../sky/materials.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
