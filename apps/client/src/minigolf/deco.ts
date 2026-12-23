@@ -9,23 +9,17 @@ import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
+const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
 
 // ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
 
 const box = (m: MeshBuilder, f: HoleFrame, x0: number, x1: number, y0: number, y1: number, h0: number, h1: number, col: Color) => frameBox(m, f.kit(), x0, x1, -y1, -y0, h0, h1, col);
 const cyl = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, h0: number, h1: number, col: Color, n = 12) => lathe(m, f.kit(x, y), 0, 0, [[r, h0], [r, h1], [0, h1]], col, n);
-const cone = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, h0: number, h1: number, col: Color, n = 12) => lathe(m, f.kit(x, y), 0, 0, [[r, h0], [0, h1]], col, n);
 const ball = (m: MeshBuilder, f: HoleFrame, x: number, y: number, r: number, hc: number, col: Color, n = 10) => {
     const prof: [number, number][] = [];
     for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 6; prof.push([Math.max(0, Math.cos(a) * r), hc + Math.sin(a) * r]); }
     prof[0]![0] = 0;
     lathe(m, f.kit(x, y), 0, 0, prof, col, n);
-};
-const tree = (m: MeshBuilder, f: HoleFrame, x: number, y: number, s = 1, snow = false) => {
-    cyl(m, f, x, y, 0.05 * s, -0.1, 0.25 * s, DARKWOOD, 6);
-    cone(m, f, x, y, 0.32 * s, 0.2 * s, 0.75 * s, GREEN, 9);
-    cone(m, f, x, y, 0.24 * s, 0.5 * s, 1.0 * s, snow ? WHITE : LEAF, 9);
 };
 const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: number, hh: number, bg: string, fg: string, text: string, small: string[] = [], back = false) => {
     const a = back ? f.P(x + w / 2, y, h) : f.P(x - w / 2, y, h), b = back ? f.P(x - w / 2, y, h) : f.P(x + w / 2, y, h);
@@ -35,20 +29,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    ice(m, f, h, L) {
-        // snowmen for posts, firs with snow, drifts along the rink
-        for (const [x, y, r] of circlesOf(h)) {
-            ball(m, f, x, y, r, r * 0.9, WHITE, 12);
-            ball(m, f, x, y, r * 0.72, r * 2.3, WHITE, 12);
-            ball(m, f, x, y, r * 0.5, r * 3.3, WHITE, 10);
-            bar(m, f.P(x, y - r * 0.45, r * 3.3), f.P(x, y - r * 0.85, r * 3.25), 0.012, ORANGE, 4);
-            cyl(m, f, x, y, r * 0.4, r * 3.7, r * 4.3, BLACK, 10);
-            for (const s of [-1, 1]) ball(m, f, x + s * r * 0.18, y - r * 0.42, 0.012, r * 3.45, BLACK, 4);
-        }
-        for (const [x, y] of [[-1.8, 1.0], [1.85, 2.6], [-1.85, 4.4], [1.8, 6.2], [-1.75, 7.0]]) tree(m, f, x, y, 1.0, true);
-        for (const s of [-1, 1]) for (let y = 0.5; y < 7.3; y += 0.7) ball(m, f, s * 1.42, y, 0.13, 0.0, WHITE, 6);
-        sign(f, L, 0, 7.7, 0.2, 1.0, 0.25, '#4f8ab8', '#fff', 'Vinteris', [], true);
-    },
     rabbits(m, f, h, L) {
         // the rabbits' holes, a deer watching, tufts of grass
         for (const mv of h.movers ?? []) lathe(m, f.kit(mv.p0[0], mv.p0[1]), 0, 0, [[0.11, 0.003], [0, 0.003]], c('#2b2116'), 10);

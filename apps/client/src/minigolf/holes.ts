@@ -1,7 +1,7 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
 // here are the first course's that are left, their themes from Älmhult:
-// winter ice, rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
+// rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
 // every one of them through.
 import type { Hole, P2 } from './course.ts';
 import { arc, rect } from './holes/shapes.ts';
@@ -20,14 +20,6 @@ const bunSpiral = (): P2[] => {
 };
 
 const FIRST: Hole[] = [
-    {
-        n: 12, name: 'Snögubbarnas slalom', theme: 'ice', par: 3,
-        rings: [rect(-1.3, 0, 1.3, 7.4)],
-        // an ice rink between snowmen, and a drift of snow round the cup
-        zones: [{ k: 'ice', box: [-1.3, 1.5, 1.3, 6.0] }, { k: 'snow', box: [-1.3, 6.0, 1.3, 7.4] }],
-        posts: [[-0.5, 3.0, 0.2], [0.6, 4.2, 0.2], [-0.25, 5.25, 0.18]],
-        tee: [0, 0.6], cup: [0.3, 6.85], line: [[0, 0.6], [0.3, 6.85]],
-    },
     {
         n: 13, name: 'Kaninkaos', theme: 'rabbits', par: 3,
         rings: [rect(-1.0, 0, 1.0, 7.4)],
