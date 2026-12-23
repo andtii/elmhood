@@ -39,15 +39,27 @@ const noise = (x: number, z: number, size: number, salt: number) => {
 const step = (lo: number, hi: number, v: number) => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
-/** The colour of open ground at (x, z), far from houses. */
-export function openColour(kind: OpenKind, x: number, z: number): RGB {
-  // (the borders bend a little)
-  const px = x + 14 * (noise(x, z, 60, 1) - 0.5), pz = z + 14 * (noise(x, z, 60, 2) - 0.5), ci = Math.floor(px / PARCEL), cj = Math.floor(pz / PARCEL);
+/** A place among the parcels: their borders bend a little. */
+const bent = (x: number, z: number): [number, number] => [x + 14 * (noise(x, z, 60, 1) - 0.5), z + 14 * (noise(x, z, 60, 2) - 0.5)];
+/** A parcel's middle, there. */
+const middle = (i: number, j: number): [number, number] => [(i + 0.2 + 0.6 * at(i, j, 3)) * PARCEL, (j + 0.2 + 0.6 * at(i, j, 4)) * PARCEL];
+
+/** The parcel at (x, z): which it is, how far on it is from its middle, and how far from the next one's. */
+function parcelAt(x: number, z: number) {
+  const [px, pz] = bent(x, z), ci = Math.floor(px / PARCEL), cj = Math.floor(pz / PARCEL);
   let near = Infinity, next = Infinity, pi = 0, pj = 0;
   for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
-    const d = Math.hypot((i + 0.2 + 0.6 * at(i, j, 3)) * PARCEL - px, (j + 0.2 + 0.6 * at(i, j, 4)) * PARCEL - pz);
+    const m = middle(i, j), d = Math.hypot(m[0] - px, m[1] - pz);
     if (d < near) { next = near; near = d; pi = i; pj = j; } else if (d < next) next = d;
   }
+  return { pi, pj, near, next };
+}
+/** A steady 0..1 for the field at (x, z), its own: what stands along it (the client's fieldWalls.ts). */
+export function fieldAt(x: number, z: number): number { const { pi, pj } = parcelAt(x, z); return at(pi, pj, 9); }
+
+/** The colour of open ground at (x, z), far from houses. */
+export function openColour(kind: OpenKind, x: number, z: number): RGB {
+  const { pi, pj, near, next } = parcelAt(x, z);
   let r = at(pi, pj, 5), k = 0;
   const list = SHARES[kind];
   while (k < list.length - 1 && r >= list[k]![0]) r -= list[k++]![0];
