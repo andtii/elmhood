@@ -184,6 +184,7 @@ import { ScreenHud } from './hall/ScreenHud.tsx';
 import { History } from './hall/History.tsx';
 import { HistoryView } from './hall/HistoryView.tsx';
 import { Billboard } from './events/Billboard.tsx';
+import { Halsning } from './halsning/Halsning.tsx';
 import { Brollopsdag } from './brollopsdag/Brollopsdag.tsx';
 import { EventsView } from './events/EventsView.tsx';
 import { Corner } from './hud/Corner.tsx';
@@ -386,6 +387,7 @@ const LATER = [
     () => <Birds key="Birds" />,
     () => <Ambience key="Ambience" />,
     () => <FolkSounds key="FolkSounds" />,
+    () => <Halsning key="Halsning" />,
 ];
 const Later = component((ctx) => {
     const s = ctx.signal({ n: 0 });
