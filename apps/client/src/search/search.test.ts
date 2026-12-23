@@ -14,7 +14,7 @@ describe('search', () => {
     it('falls back to the street when the number is not mapped', () => {
         const r = search(all, 'Storgatan 99');
         expect(r[0].label).toBe('Storgatan');
-        expect(r[0].detail).toContain('not mapped');
+        expect(r[0].detail).toContain('numret finns inte');
     });
     it('finds shops by name and by what they are, in front of their door', () => {
         const salon = placeHit({ id: 'n1', name: 'Klippet', kind: 'hair', type: 'hairdresser', x: 0, z: 0, tile: '+0_+0', hours: 'off', door: { x: 10, z: 20, nx: 0, nz: 1 } });
@@ -27,6 +27,34 @@ describe('search', () => {
         const hits = [...all, ...slopeHits()];
         for (const q of ['paradisbacken', 'pulka', 'mtb', 'pulkabacke']) expect(search(hits, q)[0]?.label, q).toBe('Paradisbacken');
         for (const q of ['klöxhultsrundan', 'skidor', 'elljusspår', 'skidspår']) expect(search(hits, q)[0]?.label, q).toBe('Klöxhultsrundan');
+    });
+    it('finds what the map has marks for, by name and by what one does there', async () => {
+        const { markHits } = await import('./index.ts'), { STATIC_POIS } = await import('../map/marks.ts');
+        const hits = [...all, ...markHits(STATIC_POIS)];
+        for (const [q, name] of [['bangolf', 'Bangolfen i Haganäs'], ['minigolf', 'Bangolfen i Haganäs'], ['bowling', 'OakValley bowling'], ['arkaden', 'Arkaden i Lokstallarna'], ['vattentornet', 'Vattentornet'], ['taxi', 'Taxi'], ['älgparken', 'Älgparken'], ['shuffleboard', 'Two Guys'], ['vattenskidor', 'Vattenskidor']] as const) expect(search(hits, q)[0]?.label, q).toBe(name);
+        expect(search(hits, 'biljard').map((h) => h.label).sort()).toEqual(['Blackbird', 'Two Guys']);
+        expect(search([...hits, hit('Stationsplan 1', 'address')], 'station')[0]?.label).toMatch(/station$/);
+        expect(search(hits, 'badplats').at(-1)?.label).not.toBe('Bökhults badplats');
+        expect(search(hits, 'badplats', 8, 'dio')[0]?.label).toBe('Diö badplats');
+        for (const q of ['badplats', 'simma']) expect(search(hits, q).map((h) => h.label), q).toContain('Bökhults badplats');
+        expect(search(hits, 'skateboard')[0]).toMatchObject({ detail: 'Skatepark', beside: true });
+        expect(search(hits, 'bat bokhult')[0]?.label).toBe('Båten, Bökhult');
+    });
+    it('a shop in the town one is in comes before one of the same name in another', () => {
+        const ica: Hit[] = [{ ...hit('Ica Nära Liatorp', 'place'), town: 'liatorp', also: 'mataffar liatorp' }, hit('Maxi ICA Stormarknad Älmhult', 'place'), hit('IKEA Communication AB', 'place')];
+        expect(search(ica, 'ica').map((h) => h.label)).toEqual(['Maxi ICA Stormarknad Älmhult', 'Ica Nära Liatorp', 'IKEA Communication AB']);
+        expect(search(ica, 'ica', 8, 'liatorp')[0]!.label).toBe('Ica Nära Liatorp');
+    });
+    it('one place from two lists is there once', () => {
+        const b = { ...hit('Blackbird', 'place'), detail: 'Biljard', x: 3 };
+        expect(search([hit('Blackbird', 'place'), b, { ...b, x: 900 }], 'blackbird')).toHaveLength(2);
+    });
+    it('one letter that thousands have is compared only among the hits shown', () => {
+        let read = 0;
+        const many: Hit[] = Array.from({ length: 5000 }, (_, i) => { const h = hit(`Stigen ${i}`, 'address'), label = h.label; return Object.defineProperty(h, 'label', { get: () => { read++; return label; } }); });
+        const found = search(many, 's');
+        expect(read).toBeLessThan(200);
+        expect(found).toHaveLength(8);
     });
     it('finds places', () => {
         expect(search(all, 'station')[0].label).toBe('Älmhults station');
@@ -53,7 +81,7 @@ describe('the region\'s towns', () => {
     it('a town\'s addresses say which town', async () => {
         const { addressHits } = await import('./index.ts');
         const h = addressHits({ addresses: [{ a: 'Storgatan 1', x: 1, z: 2, sx: 3, sz: 4, yaw: 0 }], streets: [{ s: 'Storgatan', x: 0, z: 0, yaw: 0, len: 9 }], places: [] }, 'Diö');
-        expect(h.map((x) => x.detail)).toEqual(['address · Diö', 'street · Diö']);
+        expect(h.map((x) => x.detail)).toEqual(['Adress · Diö', 'Gata · Diö']);
         expect(search(h, 'storgatan 1')[0]).toMatchObject({ label: 'Storgatan 1', x: 3, z: 4 });
     });
 });

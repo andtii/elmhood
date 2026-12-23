@@ -20,8 +20,6 @@ import { BOARDS, waitingAt } from '../games/boards.ts';
 import { boardMax, type Kommun } from '@elmhood/protocol';
 import { decodeLook } from '../kuller/lookCode.ts';
 import { TOUCH } from '../device.ts';
-import { BATHS } from '../swim/places.ts';
-import { LAND, PARK } from '../wildlife/park.ts';
 import { mapState, mapToggle, roster, clearRoster, wantRoster } from './store.ts';
 import { hallUi } from '../hall/notes.ts';
 import { clampView, facing, panBy, pick, toScreen, toWorld, visible, zoomAt, type Bounds, type MapView } from './view.ts';
@@ -38,25 +36,15 @@ import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { at as atLine } from '../world/rail/railData.ts';
-import { FIELD } from '../balloon/flight.ts';
-import { waitLine } from '../balloon/riding.ts';
-import { BOATS, boatAt, newBoatFrame, STOPS as BOAT_STOPS } from '../boat/route.ts';
+import { BOATS, boatAt, newBoatFrame } from '../boat/route.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { RANK } from '../taxi/rank.ts';
-import { LAND as LAWN, STAGE } from '../konsert/place.ts';
-import { mapText } from '../konsert/state.ts';
-import { balloonPoi, bathPois, konsertPoi, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, poolPois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { isMade, LABEL_H, layoutPois, MARK, placePois, poolPois, sightOf, withRooms, type Placed, type Poi } from './pois.ts';
+import { marksNow, STATIC_POIS } from './marks.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
 import { hallsByTile, hallsOf } from '../hall/found.ts';
-import { GAME_SPOTS } from '../games/spots.ts';
-import { RINKS, skating } from '../skating/state.ts';
-import { PARKS } from '../skateboard/parks.ts';
-import { SLED_HILLS } from '../sledding/sled.ts';
-import { sledding } from '../sledding/state.ts';
-import { DOOR as TOWER_DOOR } from '../glide/site.ts';
 import { BUSES_OFF, busNow, busWaits, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
 import { prepare as prepareBuses } from '@elmhood/buses';
 import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
@@ -83,13 +71,6 @@ const shows = { spel: true, plats: true, shops: false };
 type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
-/** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
-const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS, BATHS), waterskiPoi(BATHS[0]!), mooseParkPoi(PARK, LAND), taxiPoi(RANK)];
-/** The rinks' marks: drawn only while they are ice (section 50). */
-const RINK_POIS: Poi[] = rinkPois(RINKS);
-/** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */
-// the sledding hills, and the places of one season at their feet (Paradisbacken's pulkor, its lift), bare and in the snow
-const HILL_POIS: [Poi[], Poi[]] = [[...hillPois(SLED_HILLS, false), ...gamePois(GAME_SPOTS.filter((s) => s.season === 'bare'))], [...hillPois(SLED_HILLS, true), ...gamePois(GAME_SPOTS.filter((s) => s.season === 'snow'))]];
 /** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load (levels.ts). */
 const CHUNKS_FROM = SHARP_FROM;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */
@@ -272,21 +253,6 @@ function colourOf(look: string): string {
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
 const boatOnMap = newBoatFrame();
-/** The balloon's mark says when it flies next: worked out once a minute. */
-let balloonMin = -1, balloonNow: Poi;
-function balloonMark(): Poi {
-    const t = serverNow(), m = Math.floor(t / 60_000);
-    if (m !== balloonMin) { balloonMin = m; balloonNow = balloonPoi(FIELD, waitLine(t)); }
-    return balloonNow;
-}
-
-/** The concert's, on its day (worked out once a minute too). */
-let konsertMin = -1, konsertNow: Poi[] = [];
-function konsertMark(): Poi[] {
-    const t = serverNow(), m = Math.floor(t / 60_000);
-    if (m !== konsertMin) { konsertMin = m; const when = mapText(t); konsertNow = when ? [konsertPoi(STAGE, LAWN, when)] : []; }
-    return konsertNow;
-}
 
 export const mapProbe = { busMs: 0, buses: [] as { key: string; town: string; line: string; sx: number; sy: number; standing: boolean }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
 
@@ -590,7 +556,7 @@ export const TownMap = component((ctx) => {
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
         if (kommun) drawBorderName(g, view, kommun, boxes);
-        const pois = [...STATIC_POIS, balloonMark(), ...konsertMark(), ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
+        const pois = [...marksNow(), ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
             { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });
