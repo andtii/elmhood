@@ -42,7 +42,11 @@ export const shelter = new Vector4(), shelterY = new Vector4();
 /** Mist lying low (mist.ts): how thick it is at the ground, the level it lies at (m), 1 / how deep it is, and how
  *  much haze (m) the thickest of it is worth. */
 export const mist = new Vector4();
+/** Thick fog (Sky.tsx): how much of it there is (0..1), where the scene's haze begins and ends (m), and 1 / how far one goes for
+ *  it to take all but a third of the light. */
+export const thickFog = new Vector4();
 mist.clone = () => mist;
+thickFog.clone = () => thickFog;
 ground.clone = () => ground;
 shelterY.clone = () => shelterY;
 rainfall.clone = () => rainfall;
@@ -54,16 +58,22 @@ torchWay.clone = () => torchWay;
 
 const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap }, uGround: { value: ground }, uShelter: { value: shelter }, uShelterY: { value: shelterY }, uRain: { value: rainfall }, uTorch: { value: torch }, uTorchWay: { value: torchWay } };
 for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong'] as const) Object.assign(ShaderLib[lib].uniforms, uniforms);
-for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong', 'basic', 'points'] as const) ShaderLib[lib].uniforms.uMist = { value: mist };
+for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong', 'basic', 'points'] as const) Object.assign(ShaderLib[lib].uniforms, { uMist: { value: mist }, uThickFog: { value: thickFog } });
 
-// (a shader of its own that has the haze and not this uniform has no mist: it is 0 there)
+// (a shader of its own that has the haze and not these uniforms has neither: they are 0 there)
 ShaderChunk.fog_pars_vertex += /* glsl */`
 #ifdef USE_FOG
-    uniform vec4 uMist;
+    uniform vec4 uMist, uThickFog;
 #endif
 `;
 ShaderChunk.fog_vertex += /* glsl */`
 #ifdef USE_FOG
+    if ( uThickFog.x > 0.0 ) {
+        // fog takes as much of the light for every metre, from the first one: three's haze (a smoothstep) does nothing near by and then
+        // closes at once. So here it is told the depth at which its own curve gives what the fog does (that curve backwards)
+        float fogged = 1.0 - exp( - length( mvPosition.xyz ) * uThickFog.w );
+        vFogDepth = mix( vFogDepth, mix( uThickFog.y, uThickFog.z, 0.5 - sin( asin( 1.0 - 2.0 * fogged ) / 3.0 ) ), uThickFog.x );
+    }
     if ( uMist.x > 0.0 ) {
         // what lies between the eye and here of mist that thins out upwards: its mean between their two heights
         float mistEye = max( cameraPosition.y - uMist.y, 0.0 ) * uMist.z;
