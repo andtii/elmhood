@@ -45,7 +45,7 @@ const MAKE: Record<Pet, () => PetModel> = {
     moose: () => {
         const [x, y, z] = MOOSE_RIG.legs[1]!;
         return {
-            body: coarse(mooseBody(), 0.16), head: coarse(mooseHead(), 0.07), tail: null, leg: coarse(mooseLeg(), 0.07), size: 0.41,
+            body: coarse(mooseBody(), 0.18), head: coarse(mooseHead(), 0.07), tail: null, leg: coarse(mooseLeg(), 0.07), size: 0.41,
             neck: [0, MOOSE_RIG.neck.y, MOOSE_RIG.neck.z], root: [0, 0, 0], at: { x, y, z: Math.abs(z) }, lies: true, walk: 1.1, run: 2.6, bounds: 4.2, wag: 0, wide: 0,
         };
     },
