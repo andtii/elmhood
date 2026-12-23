@@ -9,6 +9,8 @@ import { Rows } from './rows.ts';
 
 /** What a surface is (material.ts). */
 export const PLAIN = 0, PAINT = 1, GLASS = 2, HEAD = 3, TAIL = 4, LEFT_LAMP = 5, RIGHT_LAMP = 6, SALOON = 7, PLATE = 8, SIGN = 9, INSIDE = 10;
+/** Glass this smooth or smoother is a mirror: all it shows is the sky and the street. */
+export const MIRRORS = 0.02;
 /** How a part moves: with the body, rolling, rolling and steering, steering only, fixed to the axle, a door's leaf, or a wiper. */
 export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4, SLIDES = 5, WIPES = 6;
 
