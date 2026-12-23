@@ -132,7 +132,10 @@ export function crossingPanels(c: Crossing): XZ[][] {
  *  rail's head is 0.7175..0.7895 m from the track's middle, rails.ts) and a joint across the track every
  *  `JOINT` m, so the crossing reads as panels in the track and never as asphalt. */
 export type PanelPiece = { q: XZ[]; kind: 'slab' | 'groove' | 'joint'; track: number };
-const GROOVE = [0.64, 0.715] as const, JOINT = 1.2, JOINT_W = 0.035;
+const GROOVE = [0.64, 0.715] as const, JOINT_W = 0.035;
+export const JOINT = 1.2;
+/** The slabs' grey. */
+export const SLAB_GREY = '#8f8d87';
 
 /** The pieces of a crossing's panels (`crossingPanels`, cut up): each slab, then grooves and joints over it. */
 export function panelPieces(c: Crossing): PanelPiece[] {
@@ -188,7 +191,7 @@ const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice
 const S_PLAIN = 3;
 /** How far under the rails' top the panels' top lies, and how deep their edges go into the ground (m). */
 export const PANEL_DOWN = 0.015, PANEL_DEPTH = 0.3;
-const SLAB = lin('#8f8d87'), GROOVE_C = lin('#1e1e1f'), JOINT_C = lin('#5f5e5a'), EDGE = lin('#6e6c67');
+const SLAB = lin(SLAB_GREY), GROOVE_C = lin('#1e1e1f'), JOINT_C = lin('#5f5e5a'), EDGE = lin('#6e6c67');
 
 /** A flat quad, wound to face its normal `n`; solid too, where `solid` is given. */
 function quad(o: PanelOut, q: V3[], n: V3, c: V3, solid?: Solid) {

@@ -251,11 +251,13 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     }));
     const laid = asphalted.filter((s) => s.kerb);   // (a road without a kerb has no pipes under it, so no iron, and is mended as a country road)
     const offZebra = (p: XZ) => !dips.some((d) => Math.hypot(p[0] - d.q[0], p[1] - d.q[1]) < d.w / 2 + 2.5);
-    const iron = layIron(t, laid, marks, fc, offZebra);
+    // (nor any in a level crossing, where the rails go)
+    const offTracks = (p: XZ) => offZebra(p) && !t.rails.some((r) => lineDist(r.pts, p[0], p[1]) < 2.2);
+    const iron = layIron(t, laid, marks, fc, offTracks);
     // (nor where something is painted, where two streets meet, nor over the tile's edge)
     const painted = (streets?.paint ?? []).flatMap((p) => (p.k === 'line' ? p.pts : [p.p]));
     const reach = drive.map((d) => { const m = d.r.width / 2, xs = d.r.pts.map((p) => p[0]), zs = d.r.pts.map((p) => p[1]); return [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m]; });
-    layMends(g, asphalted, iron.filter((i) => i.k === 'cover'), marks, (x, z) => fc.at(x, z), (p) => fc.at(p[0], p[1]) < -0.08 && offZebra(p) && !painted.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)
+    layMends(g, asphalted, iron.filter((i) => i.k === 'cover'), marks, (x, z) => fc.at(x, z), (p) => fc.at(p[0], p[1]) < -0.08 && offTracks(p) && !painted.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)
         && Math.min(p[0] - t.bounds.minX, t.bounds.maxX - p[0], p[1] - t.bounds.minZ, t.bounds.maxZ - p[1]) > 0.1
         && drive.filter((d, i) => { const [x0, z0, x1, z1] = reach[i]!; return p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1 && lineDist(d.r.pts, p[0], p[1]) < d.r.width / 2; }).length < 2);
 

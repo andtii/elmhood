@@ -6,13 +6,31 @@ import { Geo, hex, type V3 } from '../world/nature/geo.ts';
 import type { Crossing } from '@elmhood/protocol';
 import { at, project, type Line } from '../world/rail/railData.ts';
 import { RAIL_C } from '../world/rail/rails.ts';
+import { JOINT, PANEL_HALF, SLAB_GREY } from '../world/light/crossings.ts';
 import { ARM_UP, ARM_Y, type Arm, type Gantry, type Layout } from './layout.ts';
 import { board, DARK, GREY, LAMPS, LAMP_R, LAMP_Z, post, RED, WHITE, YELLOW } from './post.ts';
 
+const CONCRETE = hex('#8d8b85'), PANEL = hex('#a9afb1');
 function machine(): Geo {
     const g = new Geo();
-    g.box([-0.22, -0.3, -0.3], [0.22, 1.15, 0.12], GREY);
+    g.box([-0.34, -0.3, -0.42], [0.34, 0.1, 0.24], CONCRETE);
+    g.box([-0.22, 0.1, -0.3], [0.22, 1.15, 0.12], GREY);
     g.box([-0.25, 1.15, -0.33], [0.25, 1.2, 0.15], DARK);
+    // the lid to its works, and the axle the barrier turns on
+    g.box([-0.16, 0.3, -0.315], [0.16, 0.85, -0.3], PANEL);
+    g.tube([0, ARM_Y, 0.1], [0, ARM_Y, 0.24], 0.08, 0.08, 8, DARK);
+    return g;
+}
+/** The grey cabinet with the crossing's works, doors with a yellow mark on +z. */
+function cabinet(): Geo {
+    const g = new Geo();
+    g.box([-0.85, -0.4, -0.42], [0.85, 0.12, 0.42], CONCRETE);
+    g.box([-0.8, 0.12, -0.36], [0.8, 1.6, 0.36], PANEL);
+    g.box([-0.86, 1.6, -0.42], [0.86, 1.67, 0.42], DARK);
+    for (const x of [-0.78, 0.02]) g.box([x, 0.2, 0.36], [x + 0.76, 1.54, 0.375], GREY);
+    g.box([-0.07, 0.8, 0.375], [-0.04, 1.0, 0.4], DARK);
+    g.fan([[-0.55, 1.12, 0.38], [-0.27, 1.12, 0.38], [-0.41, 1.36, 0.38]], [0, 0, 1], YELLOW);
+    for (let i = 0; i < 4; i++) g.box([0.2, 1.28 + i * 0.05, 0.375], [0.6, 1.3 + i * 0.05, 0.382], DARK);
     return g;
 }
 
@@ -37,6 +55,8 @@ export function standing(l: Layout, tracks: number, y: Heights): BufferGeometry 
     const g = new Geo();
     for (const p of l.posts) g.append(post(p.lights, tracks), [p.x, y(p.x, p.z), p.z], Math.atan2(p.nx, p.nz));
     for (const a of l.arms) g.append(machine(), [a.x, y(a.x, a.z), a.z], armYaw(a));
+    const c = l.cabinet;
+    g.append(cabinet(), [c.x, y(c.x, c.z), c.z], Math.atan2(c.nx, c.nz));
     for (const o of l.gantries) g.append(gantry(o, y(...o.a), y(...o.b)));
     return g.geometry();
 }
@@ -60,16 +80,22 @@ export function lampGeo(l: Layout, kind: keyof typeof LAMPS, y: Heights): { geo:
 export function armGeo(len: number): BufferGeometry {
     const g = new Geo(), n = Math.max(3, Math.round(len / 0.5)), w = len / n;
     for (let i = 0; i < n; i++) g.box([i * w, -0.06, 0.13], [(i + 1) * w, 0.07, 0.17], i % 2 ? YELLOW : RED);
-    g.box([-0.55, -0.09, 0.1], [0, 0.1, 0.2], DARK);
+    // behind the axle two bars with the weights that balance it
+    for (const z of [0.09, 0.19]) g.box([-0.62, -0.05, z], [0, 0.05, z + 0.02], DARK);
+    g.box([-0.98, -0.2, 0.05], [-0.6, 0.2, 0.25], GREY);
+    g.box([-0.86, -0.23, 0.04], [-0.82, 0.23, 0.26], DARK); g.box([-0.73, -0.23, 0.04], [-0.69, 0.23, 0.26], DARK);
     return g.geometry();
 }
 
-const STEEL = hex('#b9bcbd'), GAP = hex('#26282a');
+const STEEL = hex('#b9bcbd'), GAP = hex('#26282a'), SLAB = hex(SLAB_GREY), LINE = hex('#dcdcd4');
 /** A rail's width and the groove's beside it, how far over the street they lie, and the path's asphalt over the ground (m). */
 const HEAD = 0.07, GROOVE = 0.065, LIFT = 0.025, PATH = 0.03;
-/** The rails where they lie in the street, along `tracks`: each with its groove on the inner side. `paved` is the height
+/** The slabs lie this much over the street (m), under the rails' heads; they butt with a gap this wide. */
+const SLAB_LIFT = 0.012, SEAM = 0.035, PIECE = JOINT / 6;
+/** The rails where they lie in the street, along `tracks`: each with its groove on the inner side, between slabs of concrete as out in the country (world/light/crossings.ts), and the
+ *  stop lines before them. `paved` is the height
  *  of the street's surface, null beside it (there the rails are the track's own); the path has none of its own, so `ground` + its asphalt. */
-export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: number) => number | null, ground: Heights): BufferGeometry {
+export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: number) => number | null, ground: Heights, stops: Layout['stops'] = []): BufferGeometry {
     const g = new Geo(), [dx, dz] = c.dir as [number, number], here = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
     const inStreet = (x: number, z: number): V3 | null => {
         const side = -dz * (x - c.x) + dx * (z - c.z);
@@ -80,6 +106,12 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
         const near = project(l, c.x, c.z);
         if (near.d > c.reach) continue;
         const from = Math.max(0, near.s - OVER), n = Math.ceil((Math.min(l.len, near.s + OVER) - from) / 0.25);
+        // the slabs: between the rails and on either side, a new one every JOINT m
+        for (const [a, b] of [[-PANEL_HALF, -RAIL_C - HEAD / 2], [-RAIL_C + HEAD / 2 + GROOVE, RAIL_C - HEAD / 2 - GROOVE], [RAIL_C + HEAD / 2, PANEL_HALF]] as const) for (let i = 0; i * PIECE < n * 0.25; i++) {
+            const s = i * PIECE, row = [s + (i % 6 ? 0 : SEAM), s + PIECE].map((u) => { at(l, from + u, here); return [a, b].map((w) => inStreet(here.x - here.tz * w, here.z + here.tx * w)); });
+            const quad = [row[0]![0], row[0]![1], row[1]![1], row[1]![0]].filter((p): p is V3 => !!p).map(([x, y, z]): V3 => [x, y - LIFT + SLAB_LIFT, z]);
+            if (quad.length === 4) g.fan(quad, [0, 1, 0], SLAB);
+        }
         for (const k of [1, -1]) for (const [a, b, col] of [[RAIL_C - HEAD / 2, RAIL_C + HEAD / 2, STEEL], [RAIL_C - HEAD / 2 - GROOVE, RAIL_C - HEAD / 2, GAP]] as const) {
             let last: (V3 | null)[] = [];
             for (let i = 0; i <= n; i++) {
@@ -91,8 +123,16 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
             }
         }
     }
+    // in pieces, so that they follow the road's fall
+    for (const { a, b, nx, nz } of stops) for (let i = 0; i < 4; i++) {
+        const on = (f: number, out: number): V3 | null => { const x = a[0] + (b[0] - a[0]) * f + nx * out, z = a[1] + (b[1] - a[1]) * f + nz * out, y = paved(x, z); return y === null ? null : [x, y + SLAB_LIFT, z]; };
+        const q = [on(i / 4, 0), on((i + 1) / 4, 0), on((i + 1) / 4, STOP_W), on(i / 4, STOP_W)].filter((p): p is V3 => !!p), up = (q[1]?.[2]! - q[0]?.[2]!) * (q[2]?.[0]! - q[0]?.[0]!) - (q[1]?.[0]! - q[0]?.[0]!) * (q[2]?.[2]! - q[0]?.[2]!);
+        if (q.length === 4) g.fan(up > 0 ? q : q.reverse(), [0, 1, 0], LINE);
+    }
     return g.geometry();
 }
+/** How wide a stop line is (m). */
+const STOP_W = 0.4;
 /** How far along a track from the crossing's middle the street can reach (m). */
 const OVER = 15;
 
