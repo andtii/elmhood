@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DataUtils } from 'three';
+import { DataUtils, ShaderChunk } from 'three';
 import type { ForecastData, WeatherReply } from '@elmhood/protocol';
 import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
@@ -182,10 +182,11 @@ describe('the light', () => {
     const light = (o: Partial<LightIn>) => lightAt(q(o), new Light());
 
     it('is the same in a cellar at noon and at midnight, and the day\'s own half way down is between', () => {
-        const seen = (l: Light) => [l.keyIntensity, l.shadow, l.envIntensity, l.fillIntensity, l.night, ...l.figures.toArray(), ...l.plants.toArray(), ...l.fillUp.toArray()];
+        const seen = (l: Light) => [l.keyIntensity, l.shadow, l.envIntensity, l.fillIntensity, l.night, l.fade, ...l.figures.toArray(), ...l.plants.toArray(), ...l.fillUp.toArray()];
         const noon = seen(inCellar(light({}), 1)), night = seen(inCellar(light({ sun: -40, moon: 40, moonLit: 1 }), 1));
         noon.forEach((v, i) => expect(v).toBeCloseTo(night[i]!, 5));
         expect(inCellar(light({}), 1)).toMatchObject({ keyIntensity: 0, envIntensity: 0, night: 1 });
+        expect(inCellar(light({ sun: -20 }), 1).fade).toBe(0);
         const day = light({}), was = day.keyIntensity;
         expect(inCellar(day, 0.5).keyIntensity).toBeCloseTo(was / 2);
         expect(seen(inCellar(light({}), 0))).toEqual(seen(light({})));
@@ -223,6 +224,13 @@ describe('the light', () => {
         // it goes evenly as the clouds close
         let was = light({ sun: 10, cloud: 0.5 }).keyIntensity;
         for (let cloud = 0.51; cloud <= 1; cloud += 0.01) { const k = light({ sun: 10, cloud }).keyIntensity; expect(k).toBeLessThanOrEqual(was); expect(was - k).toBeLessThan(0.25); was = k; }
+    });
+    it('the dark takes some of the colours, the day none', () => {
+        expect(light({ sun: 10 }).fade).toBe(0);
+        expect(light({ sun: -20 }).fade).toBeCloseTo(0.4);
+        for (let h = 10; h > -10; h -= 0.25) expect(light({ sun: h - 0.25 }).fade - light({ sun: h }).fade).toBeLessThan(0.05);
+        // (after the tone mapping, and only what is dark: what a lamp lights keeps its colour)
+        expect(ShaderChunk.tonemapping_fragment).toMatch(/toneMapping\( gl_FragColor\.rgb \)[\s\S]*uRain\.z \* \( 1\.0 - smoothstep\( 0\.02, 0\.2, grey \) \)/);
     });
     it('a full moon lights the night, clouds take it away', () => {
         expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);

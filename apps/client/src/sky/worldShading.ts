@@ -8,7 +8,7 @@
 // light after lights_fragment_end (kuller/material.ts). A material can say how the weather takes to
 // it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
 // `defines: { NO_WEATHER: '' }` keeps both off (animals).
-import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector2, Vector3, Vector4 } from 'three';
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector3, Vector4 } from 'three';
 import { LITE } from '../device.ts';
 import { SNOW_FINE, SNOW_PERIOD, SNOW_TILT } from '../world/ground/pixels.ts';
 
@@ -34,8 +34,8 @@ export const LAMP_Y0 = 100;
 // every material gets a copy of its shader's uniforms: these copies are the one shared object
 /** x: snow on the ground, y: how wet it is, z: frost and ice (0..1). */
 export const ground = new Vector3();
-/** What falls just now (sky/Sky.tsx): x: seconds (wrapped), y: how hard it rains (0..1). */
-export const rainfall = new Vector2();
+/** What falls just now (sky/Sky.tsx): x: seconds (wrapped), y: how hard it rains (0..1); and z: how much colour the dark takes (light.ts' `fade`). */
+export const rainfall = new Vector3();
 /** A room, dry inside: its middle (x, z) and the direction of its first wall; its floor and ceiling, and
  *  half its sides along that wall and across it. */
 export const shelter = new Vector4(), shelterY = new Vector4();
@@ -92,7 +92,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform vec4 uLampMap, uShelter, uTorch;
     uniform vec3 uGround, uTorchWay;
     uniform vec4 uShelterY;
-    uniform vec2 uRain;
+    uniform vec3 uRain;
     float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
     #ifdef SNOW_DRIFTS
@@ -127,6 +127,16 @@ export const cheaper = {
     mattSky: rewrite('lights_fragment_maps', 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
         'vec3 iblRadiance;\nif ( material.roughness > 0.999 ) iblRadiance = iblIrradiance * RECIPROCAL_PI;\nelse iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );'),
 };
+
+ShaderChunk.tonemapping_fragment += /* glsl */`
+#ifdef WORLD_SHADING
+if ( uRain.z > 0.0 ) {
+    // in the dusk the eye loses colour: what is dark goes towards a cool grey, what a lamp lights keeps its own
+    float grey = dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, grey * vec3( 0.9, 0.98, 1.18 ), uRain.z * ( 1.0 - smoothstep( 0.02, 0.2, grey ) ) );
+}
+#endif
+`;
 
 ShaderChunk.lights_fragment_end += /* glsl */`
 #ifdef WORLD_SHADING
