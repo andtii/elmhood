@@ -8,10 +8,10 @@ describe("the light from a bus's windows", () => {
         expect(kerb.out).toBeGreaterThan(1.7); expect(kerb.out).toBeLessThan(1.9); expect(kerb.y).toBeCloseTo(0.16);
         for (const road of [() => 0, () => null, (out: number) => (out > 1.5 ? 0.9 : 0)]) {
             const e = edgeOf(1.27, road);
-            expect(e.out).toBeCloseTo(1.39); expect(e.y).toBeLessThan(0.1);
+            expect(e.out).toBeLessThan(1.27); expect(e.y).toBeLessThan(0.1);
         }
     });
-    it('lies outside the bus, along both its sides', () => {
+    it('lies along both sides of the bus, from just under them', () => {
         const g = new BusGlow(), m = new Matrix4(), at = new Matrix4(), p = new Vector3();
         g.bus(m, 12, 2.55, false, nowhere()); g.flush();
         expect(g.mesh.count).toBe(4);
@@ -20,7 +20,7 @@ describe("the light from a bus's windows", () => {
             g.mesh.getMatrixAt(i, at);
             for (let k = 0; k < pos.count; k++) {
                 p.fromBufferAttribute(pos, k).applyMatrix4(at);
-                expect(Math.abs(p.x)).toBeGreaterThan(1.275); expect(Math.abs(p.x)).toBeLessThan(4.5);
+                expect(Math.abs(p.x)).toBeGreaterThan(1.1); expect(Math.abs(p.x)).toBeLessThan(4.5);
                 expect(Math.abs(p.z)).toBeLessThan(6); expect(p.y).toBeCloseTo(0.06);
                 sides.add(Math.sign(p.x));
             }

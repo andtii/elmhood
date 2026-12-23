@@ -1,14 +1,16 @@
 // What a lit bus throws round it in the dark: the light from its windows on the road beside it, and on the pavement at a stop. Soft patches
 // that go with the bus, as the trains' are (sky/headlights.ts): no light sources, nothing by day.
-import { Matrix4, Vector3 } from 'three';
+import { Color, Matrix4, Vector3 } from 'three';
 import { Beams, PIECE, windowLight, windowPatch } from '../sky/headlights.ts';
 import { groundUnder } from '../world/ground/groundRay.ts';
 
 /** Drawn for a bus this near the player (m), and at most so many patches. */
 export const GLOW = 70;
 const MOST = 48;
-/** Along each side so many; each begins so far from the side and lies so high over the road (m). */
-const ALONG = 2, GAP = 0.12, ROAD = 0.06;
+/** Along each side so many; each begins so far in under the side, so that no edge of it shows, and lies so high over the road (m). */
+const ALONG = 2, UNDER = 0.15, ROAD = 0.06;
+/** How much of the trains' light a bus gives: its lamps are fewer and warmer. */
+const LIGHT = new Color(0.55, 0.44, 0.28);
 /** A pavement is looked for so far out from the side, in such steps, and is so much higher than the road (m). */
 const FAR_KERB = 1.6, STEP = 0.1, KERB = 0.06;
 
@@ -21,7 +23,7 @@ export function edgeOf(half: number, ground: (out: number) => number | null): Ed
         // (a step up, and no wall or seat)
         if (y !== null && y > KERB && y < 0.4) return { out: out + 0.03, y: y + 0.02 };
     }
-    return { out: half + GAP, y: ROAD };
+    return { out: half - UNDER, y: ROAD };
 }
 
 /** What a standing bus has beside it, kept while it stands there. */
@@ -32,7 +34,7 @@ const at = new Matrix4(), v = new Vector3();
 export class BusGlow {
     private readonly windows = new Beams(windowPatch(), MOST, windowLight());
     get mesh() { return this.windows.mesh; }
-    constructor() { this.mesh.name = 'bus-window-light'; this.mesh.visible = false; }
+    constructor() { this.mesh.name = 'bus-window-light'; this.mesh.visible = false; for (let i = 0; i < MOST; i++) this.mesh.setColorAt(i, LIGHT); }
     /** The light of a bus at `m` (−z ahead, y up from the road), `len` by `width`, that `stands` or drives. */
     bus(m: Matrix4, len: number, width: number, stands: boolean, beside: Beside) {
         const e = m.elements, x = e[12]!, z = e[14]!, each = (len - 1) / ALONG;
@@ -50,7 +52,7 @@ export class BusGlow {
         for (const side of [1, -1]) for (let i = 0; i < ALONG; i++) {
             const g = stands ? beside.edges[k++] : undefined;
             // (the patch lies along x and reaches out along z)
-            at.makeRotationY(side * Math.PI / 2).scale(v.set(each / PIECE, 1, 0.8)).setPosition(side * (g?.out ?? width / 2 + GAP), g?.y ?? ROAD, middle(i));
+            at.makeRotationY(side * Math.PI / 2).scale(v.set(each / PIECE, 1, 0.8)).setPosition(side * (g?.out ?? width / 2 - UNDER), g?.y ?? ROAD, middle(i));
             this.windows.push(at.premultiply(m));
         }
     }
