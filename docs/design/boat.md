@@ -110,3 +110,14 @@ on the same clock. A person stands upright with feet carried by the deck.
 The camera follows less of the vertical motion and keeps the horizon level.
 The tow point in plan and the skier's position still come from the rope
 calculation in `Ski.place`.
+
+### Wake and wash
+
+Each visible hull has a single dynamic mesh. Two crests and a strip of foam
+start at the transom. Rows follow seven seconds of the ferry timetable or,
+for a ski boat, the known tow lane at the speed inferred from successive
+positions. The latter is approximate in turns and while accelerating.
+The tow length and the skier's existing cross-section set the ridge the
+skier meets. Foam and spray share the same buffers. `surfaceAt` adds the
+passing crests to the wind surface for swimmers. The hull samples only
+the wind so it cannot lift itself on its own wake.
