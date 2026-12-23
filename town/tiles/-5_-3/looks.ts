@@ -98,5 +98,5 @@ export const looks: HouseLooks = {
   w1156921573: { ...BARE, front: 187, ridge: 97, type: 'attic', walls: 'brick', wall: '#dedacb', gable: '#d8d3c2', trim: '#d8d3c2', roof: '#66716a', door: '#ddd8c8', porch: 'gabled', plinth: 0.3, eaves: 2.5, chimneys: [{ at: 12.2, side: 'front', colour: '#aeb6b8', w: 0.7 }],
     openings: { front: [{ at: 8.85, w: 17.5, y: 1.25, h: 1.15, kind: 'hatch', walls: 'wood', colour: '#d8d3c2' }, { at: 2.55, w: 1.65, h: 1.05, y: 1.25, panes: 2 }, { at: 6.8, w: 0.9, h: 2.05, y: 0.4, kind: 'door', colour: '#ddd8c8', main: true }, { at: 10.25, w: 0.6, h: 1.05, y: 1.25 }, { at: [13.2, 15.75], w: 1.55, h: 1.05, y: 1.25, panes: 2 }],
       front2: [{ at: 1.5, w: 2.4, h: 2.1, kind: 'gate', colour: '#a9b3ac' }], left: [], right: [{ at: 4.7, w: 1.4, h: 1.4, y: 3.4, panes: 2 }] },
-    garden: { street: [{ drive: 'asphalt', m: 5.8 }, { open: true, m: 9.8 }, { shrubs: 1.8, m: 12 }], left: { hedge: 2 }, right: { shrubs: 1.8 }, plants: [[4.8, 4.2, 'spruce', 3], [6.2, 4.2, 'spruce', 3.7], [13.5, 9, 'thuja', 4.7], [14.6, 10, 'thuja', 4.7], [-3.2, 6, 'bins']] } },
+    garden: { street: [{ drive: 'asphalt', m: 5.8 }, { open: true, m: 9.8 }, { shrubs: 1.8, m: 12 }], left: { hedge: 2 }, right: { shrubs: 1.8 }, plants: [[4.8, 4.2, 'spruce', 3], [6.2, 4.2, 'spruce', 3.7], [13.5, 9, 'thuja', 4.7], [14.6, 10, 'thuja', 4.7], [-4, 6, 'bins']] } },
 };
