@@ -5,7 +5,7 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
 ## Sources
 
 - Google Street View, looked at only: nothing downloaded, traced or committed. **Most of it is from June 2011**, so what has been painted, built or planted since isn't here:
-  …515 to 519, 521, 528, 530, 532 and 534 to 540. From **May 2026**: …522, 523, 527, 529, 553 to 556 and the gables beside them. SEEN_O3
+  …515 to 519, 521, 528, 530, 532 and 534 to 540. From **May 2026**: …522, 523, 527, 529 and 553 to 559.
 - Widths are scaled from the doors and the outline: 0.3 to 0.5 m off along a wall, 0.2 m in height, more farther in.
 - Outlines: OpenStreetMap. Heights, ridges, flat ends, dormers and low parts: Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0, read point by point
   over each house (metres from the house's left end as seen from the street; heights over the ground, some 0.2 m off; widths within a metre).
@@ -55,7 +55,7 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
 - **Not seen**: the backs, and most side walls that no line names. Walls named `[]` were seen blank or are hidden; the others have made-up windows.
 - **Front doors in an open flat end** (…515, 517, 518, 519, 538): the door sits in the house's side wall under that roof; here it is at the carport's back. How deep each carport goes is a guess.
 - **…516**: the front door is in the left wall, how far back is by eye. **…517**: the striped awnings and the flagpole aren't drawn. **…518**: the ground floor behind the shrubs is a guess.
-- **…521**: the low part behind its right end isn't drawn. **…522**: its timber planters and the lift by the steps aren't drawn. **…523**: the panels on the left part's roof couldn't be counted.
+- **…521**: the low part behind its right end isn't drawn. **…522**: its timber planters and the lift by the steps aren't drawn. **…523**'s solar panels, in the left slope: some eight and six in two rows (a flat angle), drawn as two of seven.
 - **…530**: blue louvred shutters beside every window: no word for them. The small striped awnings are in one colour. Its carport is on the map as a shed.
 - **…532**: a small tiled porch roof out from the right slope isn't drawn. **…531** is its garage, with its door in the east end, onto the drive.
 - **…533** is most likely …534's garage, whose drive runs straight to it; a tree hides it, so its walls are …534's and its door is a guess. **…534**'s front door wasn't seen (put in the
@@ -70,3 +70,8 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
 - **…553 to 556** (May 2026) are one kind of house. The front door is in the long side by the drive: seen at …553, at a slant at …554, not at …555 and 556, where it is a guess.
   The low part across each back is on no map: `garden.buildings` has it, as wide and deep as the laser shows, its walls by the end that was seen; …554's is a white garden room on posts in life.
   …553's red garage by the drive is on no map either, its depth by the laser. …554's solar panels: three rows, eight or nine across; the thin vent pipe among them isn't drawn. …556's entrance part between house and garage is a black shed here.
+- **…527** was seen from 42 m only. Its door is in the recess and wasn't made out; the garage end stands 1.6 m back in life; the black fascia of boards round both roofs isn't drawn.
+- **…529**: the front door is in the open recess at the right end, in the house's side wall (deep shade); here it is at the recess's back.
+- **…557**: what its black walls are of (boards here) is a guess; the planting boxes and the open roof on posts at its left end aren't drawn. **…558**: how deep its carport goes is a guess.
+- **…559**: the way in is a glazed door in the passage's right wall; here it is at the passage's back, and the iron gate isn't drawn. The steps up from the street are a level path.
+- The black sheds behind …558 and 559 were seen, their doors not; the other small sheds behind weren't and look as they did.
