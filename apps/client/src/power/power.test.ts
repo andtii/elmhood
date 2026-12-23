@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { segDist } from '../../../../packages/protocol/src/segment.ts';
 import { blockHeight } from '../world/light/lightWork.ts';
 import { decodeMid, type MidBlock } from '../world/mid/format.ts';
-import { along, GAP, piecesOf, PIECES, POWER_CLEARINGS, powerNear, SIZE } from './lines.ts';
+import { along, GAP, piecesOf, PIECES, POWER_CLEARINGS, SIZE } from './lines.ts';
+import { openedNear } from '../world/nature/opened.ts';
 import { drawStand, wires } from './shapes.ts';
 
 const blocks = new Map<string, MidBlock>();
@@ -67,7 +68,7 @@ describe('the kommun\'s', () => {
     });
     it('open the wood under them', () => {
         const p = PIECES.find((q) => q.spans.length && q.what === 'mast')!, m = along(p.spans[1]!, 0.5);
-        const near = powerNear({ minX: m[0] - 5, maxX: m[0] + 5, minZ: m[2] - 5, maxZ: m[2] + 5 });
+        const near = openedNear({ minX: m[0] - 5, maxX: m[0] + 5, minZ: m[2] - 5, maxZ: m[2] + 5 });
         expect(near.length).toBeGreaterThan(0);
         expect(near.length).toBeLessThan(6);
         for (const c of POWER_CLEARINGS) expect(Math.hypot(c.pts[1]![0] - c.pts[0]![0], c.pts[1]![1] - c.pts[0]![1])).toBeLessThanOrEqual(60.001);
