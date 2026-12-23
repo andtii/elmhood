@@ -186,10 +186,10 @@ function spruce(seed: number): Model {
             g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         }
     };
-    /** The dark inside of the crown: what is behind isn't seen through it. */
+    /** The dark inside of the crown: what is behind isn't seen through it. In shade, with little of the snow. */
     const inside = (g: Geo, n: number, k: number) => {
-        const top = g.vert([0, H * 0.97, 0], [0, 1, 0], ...CORE_SPRUCE, grey(1.3)), first = g.count;
-        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.vert([Math.cos(a) * R0 * k, base + 0.5, Math.sin(a) * R0 * k], [Math.cos(a), 0.3, Math.sin(a)], ...CORE_SPRUCE, grey(1)); }
+        const top = g.vert([0, H * 0.97, 0], [0, 0.44, 0.9], ...CORE_SPRUCE, grey(0.9)), first = g.count;
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.vert([Math.cos(a) * R0 * k, base + 0.5, Math.sin(a) * R0 * k], [Math.cos(a) * 0.9, 0.44, Math.sin(a) * 0.9], ...CORE_SPRUCE, grey(0.75)); }
         for (let i = 0; i < n; i++) g.idx.push(top, first + ((i + 1) % n), first + i);
     };
     /** The leader: `n` leaves standing up through each other. */
@@ -210,18 +210,20 @@ function spruce(seed: number): Model {
         }
     }
     leader(crown, 2);
-    /** Farther off: `tiers` skirts of boughs side by side, `most` in each (fewer in the upper half), a triangle each. */
-    const skirts = (g: Geo, rnd: () => number, tiers: number, most: number) => {
+    /** `tiers` skirts of boughs side by side, `most` in each (fewer in the upper half), a triangle each: a spruce farther off, and, so much
+     *  shorter (`k`) and darker (`tone`), what one sees between the boughs of a near one. */
+    const skirts = (g: Geo, rnd: () => number, tiers: number, most: number, k = 1, tone = 1) => {
         for (let t = 0; t < tiers; t++) {
-            const f = t / tiers, y = base + (H - base) * f, R = out(f) * 1.08, n = f < 0.5 ? most : Math.round(most * 0.7), turn = rnd() * 6.28, lit = 0.75 + 0.25 * f, high = Math.min(H, y + (H - base) * 1.5 / tiers);
+            const f = t / tiers, y = base + (H - base) * f, R = out(f) * 1.08 * k, n = f < 0.5 ? most : Math.round(most * 0.7), turn = rnd() * 6.28, lit = (0.75 + 0.25 * f) * tone, high = Math.min(H, y + (H - base) * 1.5 / tiers);
             for (let i = 0; i < n; i++) {
-                const a = turn + (i / n) * Math.PI * 2, half = Math.PI / n * 1.12, far = R * (0.88 + rnd() * 0.2) / Math.cos(half), k = g.count;
+                const a = turn + (i / n) * Math.PI * 2, half = Math.PI / n * 1.12, far = R * (0.88 + rnd() * 0.2) / Math.cos(half), first = g.count;
                 g.vert([0, high, 0], [Math.cos(a), 0.9, Math.sin(a)], BOUGH_U0 + 0.02, 0.5, grey(0.65 * lit));
                 for (const s of [-1, 1]) g.vert([Math.cos(a + s * half) * far, y - 0.12 * R, Math.sin(a + s * half) * far], [Math.cos(a + s * half), 0.32, Math.sin(a + s * half)], BOUGH_U1, 0.5 + 0.5 * s, grey(1.3 * lit));
-                g.idx.push(k, k + 2, k + 1);
+                g.idx.push(first, first + 2, first + 1);
             }
         }
     };
+    skirts(crown, rng(seed + 11), 8, 7, 0.8, 0.8);
     inside(midCrown, 5, 0.5);
     skirts(midCrown, rng(seed + 9), 7, 10);
     leader(midCrown, 1);
@@ -246,7 +248,7 @@ function pine(seed: number): Model {
     limb(trunk, [0, -0.3, 0], [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), false, 0, new Color(1.5, 0.8, 0.45));
     limb(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], top, 0.2, 0.09, 6, new Color(1.5, 0.8, 0.45), false, H * 0.4 + 0.3, new Color(1.6, 0.85, 0.45));
     limb(midTrunk, [0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), false, 0, new Color(1.6, 0.85, 0.45));
-    const clumps = 12;
+    const clumps = 12, inner = (ny: number) => { const k = 0.24 + 0.36 * Math.max(0, ny); return new Color(k, k, k); };   // (shade, but where the sky is on it)
     for (let i = 0; i < clumps; i++) {
         const f = i / (clumps - 1);                       // 0 = lowest clump, 1 = leader
         const a = r() * Math.PI * 2, d = (1 - f) * (1.4 + r() * 1.6) + 0.2;
@@ -256,8 +258,8 @@ function pine(seed: number): Model {
         if (d > 0.6) limb(trunk, [top[0] * 0.9, y - 0.8, top[2] * 0.9], c, 0.08, 0.04, 4, new Color(1.4, 0.8, 0.5), false, 0);
         // a needle-tuft clump: dark core + a few mostly flat cards
         const C = new Vector3(...c);
-        crown.blob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, (ny) => { const k = 0.45 + 0.3 * Math.max(0, ny); return new Color(k, k, k); }, CORE_PINE);
-        if (i % 2) midCrown.blob(c, [rad * 0.85, rad * 0.45, rad * 0.85], 0, 0.1, rng(seed + 20 + i), (ny) => { const k = 0.45 + 0.3 * Math.max(0, ny); return new Color(k, k, k); }, CORE_PINE);
+        crown.blob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, inner, CORE_PINE);
+        if (i % 2) midCrown.blob(c, [rad * 0.85, rad * 0.45, rad * 0.85], 0, 0.1, rng(seed + 20 + i), inner, CORE_PINE);
         const nrm = (p: Vector3) => p.clone().sub(C).divideScalar(rad).add(new Vector3(0, 0.9, 0)).normalize();
         const shade = (p: Vector3) => { const k = 0.8 + 0.4 * Math.max(-0.5, Math.min(1, (p.y - C.y) / rad)); return new Color(k, k, k); };
         for (let k = 0; k < 5; k++) {
