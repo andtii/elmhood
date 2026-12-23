@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from './builder.ts';
-import { layMends, mendsOf, type MendedStreet } from './mends.ts';
+import { layMends } from './layMends.ts';
+import { mendsOf, type MendedStreet } from './mends.ts';
 
 const street: MendedStreet = { pts: [[2, 50], [600, 50]], width: 6, edge: 'w1:0' }, on = (p: XZ) => Math.abs(p[1] - 50) < 2.95;
 /** Ground with a fold every 5 m. */
@@ -27,6 +28,12 @@ describe('what has been mended in a street', () => {
     it('keeps to one side of a painted middle line, and off what is not free', () => {
         for (const m of mendsOf({ ...street, width: 8, lined: true }, [], () => true).mends) expect(Math.abs(m.p[1] - 50)).toBeGreaterThanOrEqual(m.hv);
         for (const m of mendsOf(street, [], (p) => on(p) && p[0] > 300).mends) expect(m.p[0] - m.hu).toBeGreaterThan(300);
+    });
+    it('out in the country is never dug across, but cracked and laid anew in long pieces', () => {
+        const { mends, cracks } = mendsOf({ ...street, country: true }, [], on);
+        expect(new Set(mends.map((m) => m.k))).toEqual(new Set(['lane']));
+        expect(cracks.length).toBeGreaterThan(mends.length);
+        for (const m of mends) expect(m.hu).toBeGreaterThan(m.hv);
     });
     it('lies on the ground at every fold, just over the asphalt', () => {
         const b = new SurfaceBuilder();

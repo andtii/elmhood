@@ -1,43 +1,40 @@
 // Where a street has been dug up and mended: straight cuts across it to a house, a square round a manhole cover, a stretch
 // of a lane laid anew, each with the joint of tar round it; and old cracks filled with tar. Laid on the asphalt in the
-// tile's markings mesh. Where they are follows from the street alone. Pure.
+// tile's markings mesh (layMends.ts), and between the towns in the cell's roads (light/roads.ts). Where they are follows from the street alone. Pure, no three.
 import { hashString } from '@elmhood/protocol';
-import type { GenTile, XZ } from '@elmhood/town-kit';
-import { mixed, tint, type SurfaceBuilder, type Tint } from './builder.ts';
-import { onTriangles, type Poly } from './cut.ts';
+import type { XZ } from '@elmhood/town-kit';
+import type { Poly } from './cut.ts';
 import type { Street } from './iron.ts';
 import { rng } from '../nature/rand.ts';
-import { SURF } from './surf.ts';
 
-export type Mend = { k: 'cut' | 'lane' | 'cover'; p: XZ; t: XZ; /** half as long along the street, half as wide across it */ hu: number; hv: number; /** how newly it was laid: 0 as the street itself, 1 nearly black */ dark: number };
+export type Mend = { k: 'cut' | 'lane' | 'cover'; p: XZ; t: XZ; /** half as long along the street, half as wide across it */ hu: number; hv: number; /** how newly it was laid: 0 as the street itself, 1 nearly black */ dark: number; /** long ago: its joint has greyed too, only a little darker than itself */ old?: boolean };
 export type Crack = { pts: XZ[] };
-export type MendedStreet = Street & { /** lines are painted along its middle and its edges */ lined?: boolean };
+export type MendedStreet = Street & { /** lines are painted along its middle and its edges */ lined?: boolean; /** a road out in the country: no pipes under it, so nothing dug across it, but frost: it cracks along its edges and has long pieces laid anew */ country?: boolean };
 
-/** Above the carriageway, under its paint and its iron (m). */
-const LIFT = 0.0625;
-const TAR = tint('#504e4c'), NEW = tint('#484746');
-/** About so far apart (m), so wide a joint, and so far from the kerb. */
-const EVERY = 13, JOINT = 0.035, KERB = 0.12, EDGE_LINE = 0.45;
+/** The tar's colour, and the newest asphalt's; how rough the tar is, and what is laid anew. */
+export const TAR = '#504e4c', NEW = '#484746', TAR_ROUGH = 0.7, NEW_ROUGH = 0.9;
+/** About so far apart (m), and on a country road, so wide a joint, and so far from the kerb. */
+const EVERY = 13, COUNTRY = 17, JOINT = 0.035, KERB = 0.12, EDGE_LINE = 0.45;
 /** 0..1 for the n-th place of a street (through `rng`: strings that differ in one letter have hashes that are near each other). */
 const num = (n: string | number, what: string, street: string) => rng(hashString(`${n}${what}${street}`))();
 
 /** What has been mended in `s`, for whole streets: a place is told by how far along it is, and those outside `free` are left out. `covers`: the manhole covers in it. */
 export function mendsOf(s: MendedStreet, covers: readonly { p: XZ; t: XZ }[], free: (p: XZ) => boolean): { mends: Mend[]; cracks: Crack[] } {
-    const mends: Mend[] = [], cracks: Crack[] = [], half = s.width / 2 - (s.lined ? EDGE_LINE : KERB);
+    const mends: Mend[] = [], cracks: Crack[] = [], half = s.width / 2 - (s.lined ? EDGE_LINE : KERB), every = s.country ? COUNTRY : EVERY;
     /** the whole of it is on this street's own asphalt */
     const fits = (m: Mend) => [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => free([m.p[0] + m.t[0] * m.hu * i - m.t[1] * m.hv * j, m.p[1] + m.t[1] * m.hu * i + m.t[0] * m.hv * j])));
     for (const c of covers) {
         const r = num(`${Math.round(c.p[0])},${Math.round(c.p[1])}`, 'cover', s.edge), m: Mend = { k: 'cover', p: c.p, t: c.t, hu: 0.65 + 0.25 * r, hv: 0.65, dark: 0.35 + 0.5 * r };
         if (r < 0.55 && fits(m)) mends.push(m);
     }
-    let left = EVERY * (0.2 + 0.8 * num(0, 'mend', s.edge)), n = 0;
+    let left = every * (0.2 + 0.8 * num(0, 'mend', s.edge)), n = 0;
     for (let i = 0; i + 1 < s.pts.length; i++) {
         const [ax, az] = s.pts[i]!, [bx, bz] = s.pts[i + 1]!, L = Math.hypot(bx - ax, bz - az);
         if (L < 0.01) continue;
         const t: XZ = [(bx - ax) / L, (bz - az) / L];
         const at = (u: number, v: number): XZ => [ax + t[0] * u - t[1] * v, az + t[1] * u + t[0] * v];
-        for (; left <= L; left += EVERY * (0.5 + num(n, 'gap', s.edge)), n++) {
-            const r = num(n, 'what', s.edge), a = num(n, 'long', s.edge), dark = 0.3 + 0.6 * num(n, 'dark', s.edge), side = num(n, 'side', s.edge) < 0.5 ? -1 : 1;
+        for (; left <= L; left += every * (0.5 + num(n, 'gap', s.edge)), n++) {
+            const what = num(n, 'what', s.edge), r = s.country ? 0.38 + 0.6 * what : what, a = num(n, 'long', s.edge), dark = (0.3 + 0.6 * num(n, 'dark', s.edge)) * (s.country ? 0.3 : 1), side = num(n, 'side', s.edge) < 0.5 ? -1 : 1;
             // a piece as long as this stretch has room for: on the next one it would lie askew
             const room = Math.min(left, L - left);
             if (r < 0.3) {
@@ -45,11 +42,11 @@ export function mendsOf(s: MendedStreet, covers: readonly { p: XZ; t: XZ }[], fr
                 const whole = !s.lined && a > 0.45, hv = whole ? half : (half - 0.15) / 2;
                 add({ k: 'cut', p: at(left, whole ? 0 : side * (half - hv)), t, hu: 0.35 + 0.3 * a, hv, dark }, room);
             } else if (r < 0.62) {
-                const hv = Math.min(0.5 + 0.7 * num(n, 'wide', s.edge), (half - 0.3) / 2), hu = Math.min(1 + 4 * a * a, room);
-                add({ k: 'lane', p: at(left, side * (half - hv - (a < 0.5 ? 0 : (half - 0.2 - 2 * hv) * a * 0.8))), t, hu, hv, dark }, room);
-            } else if (r < 0.88) {
+                const hv = Math.min(0.5 + 0.7 * num(n, 'wide', s.edge), (half - 0.3) / 2), hu = Math.min((s.country ? 2 : 1) + 4 * a * a, room);
+                add({ k: 'lane', p: at(left, side * (half - hv - (a < 0.5 ? 0 : (half - 0.2 - 2 * hv) * a * 0.8))), t, hu, hv, dark, old: s.country }, room);
+            } else if (r < 0.88 || s.country) {
                 // a crack wanders along, now and then a little across
-                const long = 3 + 7 * a, from = side * half * (0.25 + 0.5 * num(n, 'from', s.edge)), pts: XZ[] = [];
+                const long = 3 + 7 * a, from = side * half * (s.country ? 0.55 + 0.35 * num(n, 'from', s.edge) : 0.25 + 0.5 * num(n, 'from', s.edge)), pts: XZ[] = [];
                 let v = from;
                 for (let k = 0; k * 0.45 <= long; k++) {
                     const u = left - long / 2 + k * 0.45;
@@ -75,28 +72,17 @@ export function mendsOf(s: MendedStreet, covers: readonly { p: XZ; t: XZ }[], fr
     }
 }
 
-/** Lays them. `edge`: how far a place is from the carriageway's edge (below 0: in it), `asphalt`: the street's own colour. */
-export function layMends(g: GenTile['terrain'][0], streets: readonly (MendedStreet & { asphalt: Tint })[], covers: readonly { p: XZ; t: XZ; edge: string }[], b: SurfaceBuilder, edge: (x: number, z: number) => number, free: (p: XZ) => boolean) {
-    /** a flat piece, cut where the ground folds; `y`: over the others */
-    const put = (poly: Poly, c: Tint, rough: number, up: number, snow?: number) => onTriangles(g, poly, (piece, gx, gz) => {
-        const n = Math.hypot(gx, 1, gz), v = piece.map(([x, y, z]) => b.v(x!, y! + LIFT + up, z!, -gx / n, 1 / n, -gz / n, c, x!, z!, SURF.asphalt, rough, snow ?? Math.max(0, -edge(x!, z!))));
-        for (let i = 1; i + 1 < v.length; i++) b.triUp(v[0]!, v[i]!, v[i + 1]!);
-    });
-    for (const s of streets) {
-        const { mends, cracks } = mendsOf(s, covers.filter((c) => c.edge === s.edge), free);
-        for (const m of mends) {
-            const box = (u0: number, u1: number, v0: number, v1: number): Poly => ([[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as const).map(([u, v]) => [m.p[0] + m.t[0] * u - m.t[1] * v, 0, m.p[1] + m.t[1] * u + m.t[0] * v]);
-            const { hu, hv } = m, i = hu - JOINT, j = hv - JOINT;
-            put(box(-i, i, -j, j), mixed(s.asphalt, NEW, m.dark), 0.9, 0);
-            // the joint round it: beside it, not under it, so that nothing lies on anything
-            for (const e of [box(-hu, hu, -hv, -j), box(-hu, hu, j, hv), box(-hu, -i, -j, j), box(i, hu, -j, j)]) put(e, TAR, 0.7, 0);
-        }
-        for (const { pts } of cracks) {
-            // (a strip that tapers to its ends)
-            const w = pts.map((_, i) => (i === 0 || i === pts.length - 1 ? 0.004 : 0.008 + 0.006 * ((i * 7) % 5) / 4));
-            const n = pts.map((_, i): XZ => { const p = pts[Math.max(0, i - 1)]!, q = pts[Math.min(pts.length - 1, i + 1)]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; });
-            const at = (i: number, k: number): number[] => [pts[i]![0] + n[i]![0] * w[i]! * k, 0, pts[i]![1] + n[i]![1] * w[i]! * k];
-            for (let i = 1; i < pts.length; i++) put([at(i - 1, -1), at(i - 1, 1), at(i, 1), at(i, -1)], TAR, 0.7, 0);
-        }
-    }
+/** The flat pieces a mend is laid of, `new` telling how newly (none: of tar, as a joint is until it is `old`). The joint lies beside what it goes round, not under it, so nothing lies on anything. */
+export function mendPieces(m: Mend): { poly: Poly; new?: number }[] {
+    const box = (u0: number, u1: number, v0: number, v1: number): Poly => ([[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as const).map(([u, v]) => [m.p[0] + m.t[0] * u - m.t[1] * v, 0, m.p[1] + m.t[1] * u + m.t[0] * v]);
+    const { hu, hv } = m, i = hu - JOINT, j = hv - JOINT;
+    return [{ poly: box(-i, i, -j, j), new: m.dark }, ...[box(-hu, hu, -hv, -j), box(-hu, hu, j, hv), box(-hu, -i, -j, j), box(i, hu, -j, j)].map((poly) => (m.old ? { poly, new: m.dark + 0.18 } : { poly }))];
+}
+
+/** A crack's: a strip of tar that tapers to its ends. */
+export function crackPieces({ pts }: Crack): Poly[] {
+    const w = pts.map((_, i) => (i === 0 || i === pts.length - 1 ? 0.004 : 0.008 + 0.006 * ((i * 7) % 5) / 4));
+    const n = pts.map((_, i): XZ => { const p = pts[Math.max(0, i - 1)]!, q = pts[Math.min(pts.length - 1, i + 1)]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; });
+    const at = (i: number, k: number): number[] => [pts[i]![0] + n[i]![0] * w[i]! * k, 0, pts[i]![1] + n[i]![1] * w[i]! * k];
+    return pts.slice(1).map((_, i) => [at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)]);
 }

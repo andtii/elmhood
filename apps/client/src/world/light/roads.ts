@@ -7,10 +7,11 @@
 
 import { MAIN_ROAD } from '../ground/asphalt.ts';
 import { gridHeight } from '../../../../../packages/protocol/src/gridHeight.ts';
-import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { lineDist, segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles } from '../ground/cut.ts';
 import { strip, type V, type XZ } from '../ground/strip.ts';
 import type { Laid } from './roadEnds.ts';
+import { NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from '../ground/mends.ts';
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
 import { Geo } from '../nature/geo.ts';
@@ -32,6 +33,9 @@ export type RoadMesh = RoadParts & {
 
 /** Heights above the ground (m), as the tiles' (ground/roads.ts ROAD_LIFT); the paint a little above. */
 export const ROAD_LIFT = 0.06, PAINT_LIFT = 0.075;
+/** What has been mended lies as high as the paint, which it keeps clear of: lower it would flicker from high up, as it is
+ *  all one mesh. And how rough the road's own asphalt is, which tells the two apart. */
+export const MEND_LIFT = PAINT_LIFT, ROAD_ROUGH = 0.92;
 /** What is solid of a cross's post: half its width (m). */
 const POST_R = 0.07;
 /** The middle line: its width and its dash and gap along the road (m), as on Swedish country roads. */
@@ -41,7 +45,7 @@ export const LINE_W = 0.15, DASH = 3, GAP = 9;
 export const TREE_ROOM = 2.8;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
-const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196');
+const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196'), TARRED = lin(TAR), FRESH = lin(NEW);
 // ground/surf.ts SURF
 const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
 /** A deck over the line: its slab under the road, the edge beam beyond the road, the kerb on it, the railing's top
@@ -117,7 +121,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const samples = { step: g.step, n: g.n, origin: [g.x0, g.z0] as const, heights: g.heights };
     /** Lays convex polygon `q` on the ground, `lift` above it, cut at the ground's triangles. */
-    const lay = (q: V[], lift: number, c: [number, number, number], type: number, half: number) => {
+    const lay = (q: V[], lift: number, c: [number, number, number], type: number, half: number, rough = type === S_GRAVEL ? 1 : ROAD_ROUGH, edge?: (x: number, z: number) => number) => {
         onTriangles(samples, q.map((v) => [v.x, 0, v.z, v.t]), (poly, gx, gz) => {
             const base = pos.length / 3, nl = Math.hypot(gx, 1, gz);
             for (const [x, y, z, t] of poly as [number, number, number, number][]) {
@@ -126,7 +130,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
                 col.push(c[0], c[1], c[2]);
                 tuv.push(x, z);
                 // type, roughness, distance from the road's edge (its rim shows dirt, snow)
-                srf.push(type, type === S_GRAVEL ? 1 : 0.92, Math.max(0, half - Math.abs(t)));
+                srf.push(type, rough, Math.max(0, half - (edge ? edge(x, z) : Math.abs(t))));
             }
             // a fan, wound to face up
             for (let k = 1; k + 1 < poly.length; k++) {
@@ -136,6 +140,16 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
             }
         });
     };
+    /** Its mends and cracks (ground/mends.ts), as on the towns' streets: within the cell, on this road alone, off the panels of a level crossing. */
+    const mended = (r: FarRoad, pts: XZ[]) => {
+        const end = (g.n - 1) * g.step - 0.1, half = r.w / 2, off = (x: number, z: number) => lineDist(pts, x, z);
+        const free = ([x, z]: XZ) => x > g.x0 + 0.1 && x < g.x0 + end && z > g.z0 + 0.1 && z < g.z0 + end && off(x, z) < half - 0.1 && !onPanel(crossings, x, z)
+            && !parts.some((o) => o.pts !== pts && o.pts.length > 1 && lineDist(o.pts, x, z) < o.r.w / 2);
+        const { mends, cracks } = mendsOf({ pts, width: r.w, edge: `${r.k}${r.p[0]},${r.p[1]};${Math.round(pts[0]![0])},${Math.round(pts[0]![1])}`, lined: middleLine(r), country: true }, [], free);
+        const flat = (poly: number[][]): V[] => poly.map(([x, , z]) => ({ x: x!, z: z!, s: 0, t: 0 }));
+        for (const p of mends.flatMap(mendPieces)) lay(flat(p.poly), MEND_LIFT, p.new === undefined ? TARRED : ASPHALT.map((c, k) => c + (FRESH[k]! - c) * p.new!) as [number, number, number], S_ASPHALT, half, p.new === undefined ? TAR_ROUGH : NEW_ROUGH, off);
+        for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, TARRED, S_ASPHALT, half, TAR_ROUGH, off);
+    };
     for (const { r, pts, s0, before, after } of parts) {
         if (pts.length < 2) continue;
         const c = r.g ? (r.k === 'track' ? TRACK : GRAVEL) : ASPHALT, type = r.g ? S_GRAVEL : S_ASPHALT;
@@ -144,6 +158,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
             if (crossings.length && onPanel(crossings, (q[0]!.x + q[2]!.x) / 2, (q[0]!.z + q[2]!.z) / 2)) continue;
             lay(q, PAINT_LIFT, PAINT, S_PAINT, LINE_W / 2);
         }
+        if (!r.g && r.w >= 4) mended(r, pts);
     }
     // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)
     for (const q of cones) lay(q.map(([x, z]) => ({ x, z, s: 0, t: 0 })), CONE_LIFT, STONE, S_GRANITE, 99);

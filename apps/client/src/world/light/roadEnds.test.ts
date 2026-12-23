@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LIGHT, roadsNear } from './lightWork.ts';
 import { endOf } from './roadEnds.ts';
-import { pointsOf, roadMesh, type FarRoad } from './roads.ts';
+import { ROAD_ROUGH, pointsOf, roadMesh, type FarRoad } from './roads.ts';
 
 const n = 51, step = 5, flat = (x0: number, z0: number) => ({ x0, z0, step, n, heights: new Array(n * n).fill(50) });
 const road = (p: [number, number][], over: Partial<FarRoad> = {}): FarRoad => ({ k: 'unclassified', w: 6.5, l: 1, p: p.flatMap(([x, z]) => [x * 10, z * 10]), ...over });
@@ -31,7 +31,7 @@ describe('where country roads meet', () => {
         expect(covered(lay([a]), ...out) || covered(lay([b]), ...out)).toBe(false);          // (each alone ends square)
         let area = 0;
         const m = both;
-        for (let t = 0; t < m.idx.length; t += 3) { const [i, j, k] = [m.idx[t]!, m.idx[t + 1]!, m.idx[t + 2]!]; area += Math.abs((m.pos[j * 3]! - m.pos[i * 3]!) * (m.pos[k * 3 + 2]! - m.pos[i * 3 + 2]!) - (m.pos[j * 3 + 2]! - m.pos[i * 3 + 2]!) * (m.pos[k * 3]! - m.pos[i * 3]!)) / 2; }
+        for (let t = 0; t < m.idx.length; t += 3) { const [i, j, k] = [m.idx[t]!, m.idx[t + 1]!, m.idx[t + 2]!]; if (Math.abs(m.srf[i * 3 + 1]! - ROAD_ROUGH) < 1e-4) area += /* (not what is mended on it) */ Math.abs((m.pos[j * 3]! - m.pos[i * 3]!) * (m.pos[k * 3 + 2]! - m.pos[i * 3 + 2]!) - (m.pos[j * 3 + 2]! - m.pos[i * 3 + 2]!) * (m.pos[k * 3]! - m.pos[i * 3]!)) / 2; }
         expect(area).toBeCloseTo(6.5 * (Math.hypot(40, 40) + Math.hypot(60, 10)), 1);
     });
     it('whichever way each is drawn', () => {
