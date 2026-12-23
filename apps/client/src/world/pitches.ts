@@ -83,17 +83,20 @@ export function drawPitches(bounds: Bounds, m: MeshBuilder, solid: MeshBuilder, 
 const LAID: Record<string, { c: string; inner?: string; type: number; rough: number }> = {
     asphalt: { c: ASPHALT, type: SURF.asphalt, rough: 0.92 }, court: { c: '#a4583f', inner: '#4d7d5a', type: SURF.plain, rough: 0.9 }, clay: { c: '#b0654a', type: SURF.gravel, rough: 1 },
 };
-/** The ground of a pitch over the grass, and its court over that: under the lines (m). */
-const LIFT = 0.035, UPPER = 0.045;
+/** The ground of a pitch over the grass, under the lines, and how wide what is round its court is (m). */
+const LIFT = 0.035, RIM = 1.2;
 
 /** Lays the ground of those that aren't grass, and paints the lines, each tile its own part. */
 export function paintPitches(t: Pick<GenTile, 'bounds' | 'terrain'>, surface: SurfaceBuilder, marks: SurfaceBuilder) {
     for (const p of nearBoxes(t.bounds)) {
         const look = LAID[p.on ?? ''], [x, z, a, hl, hw] = p.at as [number, number, number, number, number], c = Math.cos(a), s = Math.sin(a);
         if (!look) continue;
-        const rect = (u: number, v: number) => ([[-u, -v], [u, -v], [u, v], [-u, v]] as const).map(([i, j]) => [x + i * c - j * s, 0, z + i * s + j * c]);
-        layPoly(surface, t.terrain[0]!, rect(hl, hw), LIFT, tint(look.c), look.type, look.rough);
-        if (look.inner) layPoly(surface, t.terrain[0]!, rect(hl - 1.2, hw - 1.2), UPPER, tint(look.inner), look.type, look.rough);
+        const lay = (u0: number, v0: number, u1: number, v1: number, colour: string) => layPoly(surface, t.terrain[0]!, ([[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as const).map(([i, j]) => [x + i * c - j * s, 0, z + i * s + j * c]), LIFT, tint(colour), look.type, look.rough);
+        if (!look.inner) { lay(-hl, -hw, hl, hw, look.c); continue; }
+        // (beside each other, not one over the other: they would flicker from afar)
+        const u = hl - RIM, v = hw - RIM;
+        lay(-u, -v, u, v, look.inner);
+        for (const e of [-1, 1]) { lay(-hl, Math.min(e * v, e * hw), hl, Math.max(e * v, e * hw), look.c); lay(Math.min(e * u, e * hl), -v, Math.max(e * u, e * hl), v, look.c); }
     }
     for (const { a, b, half } of near(t.bounds).flatMap((p) => p.lines)) {
         const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)), on = (i: number): XZ => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n];
