@@ -10,7 +10,7 @@ const win = (n: Now) => gates.findIndex(({ id }) => n.on(id) >= 0);
 const jets = ['blue', 'red', 'blueDark', 'redDark'];
 
 export default look({
-    teeLift: [3.2, 1.2],
+    teeLift: [2.4, 0.3],
     colours: { felt: '#235592', wall: navy, top: brass, flag: '#ff5042', sign: navy, accent: brass, sky: '#605688' },
     decks: { green: { felt: '#138577' } },
     rides: { loop: { as: 'pipe', colour: lime }, blue: { as: 'pipe', colour: blue }, red: { as: 'pipe', colour: red }, blueDark: { as: 'none' }, redDark: { as: 'none' } },

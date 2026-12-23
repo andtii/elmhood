@@ -57,7 +57,7 @@ export function bulbs(h: Hole) {
         });
     else if (h.theme === 'finale') {
         for (let i = 0; i < 14; i++) for (const side of [-1, 1]) add(side, 2.45 + i * 0.18, 0.136);
-    } else if (h.tunnels && h.theme !== 'hide') {
+    } else if (h.tunnels) {
         for (const {
             a: [x, y],
             ar,
