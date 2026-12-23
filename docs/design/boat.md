@@ -163,11 +163,11 @@ under the shallow edge. It stays opaque, and only the shader moves the
 current. No channel data goes to the server.
 
 On the phone profile (`LITEST`), a short straight reach between bends
-uses just its end sections. Bends and forks keep a midpoint. The phone
+uses just its end sections. Bends and forks use three sections, four for sharp bends. A side brook narrows into the through channel while the bed stays below the water. The phone
 uses this same cut for drawing and walking. The colour map supplies the
 peat bank without a second layer of gravel shading. Up to 96 plants and
-stones per cell stand in pairs or singly within 16 m. A tuft has four
+stones per cell appear within 16 m. Sedge spreads across the mapped bank first, then fills in clumps. A tuft has four
 blades. The current still uses the shared clock, flow phase, tree cover
 and peat colours. The reflection uses the distant water's sky colour
-and the viewing angle. Lakes keep their ordinary lighting, even where
+and the viewing angle. Snow softens the outside of the narrow wet rim. Lakes keep their ordinary lighting, even where
 they share a mesh with a brook.
