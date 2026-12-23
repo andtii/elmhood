@@ -66,8 +66,8 @@ it('no lawn grows up through a deck, a shed or another thing that covers its gro
 }, 60_000);
 
 it('a flower bed follows the ground on a slope', () => {
-    const t = tile('-5_-4'), [bed] = planGardens(t).flatMap((g) => g.things).filter((x) => x.kind === 'flowers').sort((a, b) => steep(b) - steep(a)), grid = t.terrain[0]!;
-    function steep(x: { x: number; z: number }) { return Math.max(...[[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => Math.abs(sampleGrid(grid, x.x + a!, x.z + b!) - sampleGrid(grid, x.x, x.z)))); }
+    const t = tile('-5_-4'), grid = t.terrain[0]!, steep = (x: { x: number; z: number }) => Math.max(...[[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => Math.abs(sampleGrid(grid, x.x + a!, x.z + b!) - sampleGrid(grid, x.x, x.z))));
+    const [bed] = planGardens(t).flatMap((g) => g.things).filter((x) => x.kind === 'flowers').sort((a, b) => steep(b) - steep(a));
     expect(steep(bed!)).toBeGreaterThan(0.2);
     const { at, things } = gardenGeo(t, [{ id: 'one', plot: [], fences: [], strips: [], things: [bed!] }], 20)!, p = things!.attributes.position!.array;
     for (let i = 0; i < p.length; i += 3) {
