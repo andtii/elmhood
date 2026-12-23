@@ -2,6 +2,9 @@
 // meshes together (drawGardens), as it does the ground and the buildings.
 import { describe, expect, it, vi } from 'vitest';
 import { covered } from './models.ts';
+import { gardenGeo } from './gardenGeo.ts';
+import { planGardens } from './plan.ts';
+import { sampleGrid } from '../terrain.ts';
 import { LAWN_EACH, LAWN_PATCH } from '../nature/lawnPlan.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { environment } from '../../sky/environment.ts';
@@ -61,6 +64,17 @@ it('no lawn grows up through a deck, a shed or another thing that covers its gro
     expect(was).toBeGreaterThan(100);
     expect(checked).toBeGreaterThan(500);
 }, 60_000);
+
+it('a flower bed follows the ground on a slope', () => {
+    const t = tile('-5_-4'), [bed] = planGardens(t).flatMap((g) => g.things).filter((x) => x.kind === 'flowers').sort((a, b) => steep(b) - steep(a)), grid = t.terrain[0]!;
+    function steep(x: { x: number; z: number }) { return Math.max(...[[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => Math.abs(sampleGrid(grid, x.x + a!, x.z + b!) - sampleGrid(grid, x.x, x.z)))); }
+    expect(steep(bed!)).toBeGreaterThan(0.2);
+    const { at, things } = gardenGeo(t, [{ id: 'one', plot: [], fences: [], strips: [], things: [bed!] }], 20)!, p = things!.attributes.position!.array;
+    for (let i = 0; i < p.length; i += 3) {
+        const over = p[i + 1]! - sampleGrid(grid, p[i]! + at[0], p[i + 2]! + at[1]);
+        expect(over).toBeGreaterThan(-0.2); expect(over).toBeLessThan(0.2);   // (its stones' feet in the ground, its cut stalks over it)
+    }
+});
 
 describe('the thujas', () => {
     const t = tile('+1_-3'), made = workTile({ tile: t, hand: [], shops: [], gardens: true }).garden!;
