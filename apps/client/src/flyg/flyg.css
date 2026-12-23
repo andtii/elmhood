@@ -38,3 +38,5 @@
 .fk-btns { position: absolute; right: max(96px, env(safe-area-inset-right)); bottom: max(46px, env(safe-area-inset-bottom)); display: flex; gap: 16px; align-items: flex-end; } .fk-btns button { width: 88px; height: 88px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.6); background: rgba(10,22,44,0.42); pointer-events: auto; touch-action: none; } .fk-btns .big { width: 112px; height: 112px; background: rgba(255,180,60,0.75); color: #2a1600; font-weight: 700; }
 @media (max-width: 760px) { .fk-keys { display: none; } .fk-nums, .fk-spores { font-size: 28px; } .fk-clock { width: 78px; height: 78px; } .fk-clock b { font-size: 26px; } .fk-clock span { top: 82px; font-size: 12px; } .fk-btns { right: 14px; bottom: 84px; gap: 8px; } .fk-btns button { width: 66px; height: 66px; font-size: 13px; } .fk-btns .big { width: 84px; height: 84px; } .fk-stick { left: 14px; width: 126px; height: 126px; } }
 @media (max-width: 600px) { .fk-clock { top: calc(var(--under-bar) + 6px); } }
+/* a hand controller is used: the controls on the screen make way */
+[data-by="pad"] .fk-touch { display: none; }

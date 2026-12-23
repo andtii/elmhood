@@ -135,5 +135,6 @@ export class Vandskivan implements Game {
 export const VANDSKIVAN: GameDef = {
     ...depotCard,
     howto: '← → vrid bron · Mellanslag kör · Håll Z för att bromsa tiden',
+    padHow: (k) => `${k.go} vrider bron · ${k.a} kör · håll ${k.b} för att bromsa tiden`,
     make: seed => new Vandskivan(seed),
 };

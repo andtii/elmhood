@@ -4,7 +4,8 @@
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { gameScreen } from '../games/gameScreen.ts';
-import { TOUCH } from '../device.ts';
+import { fingers } from '../input/playing.ts';
+import { howTo } from './words.ts';
 import type { Pad } from './games/types.ts';
 import { PROBE } from '../physics/debug.ts';
 import { arcadePress, arcadeUi } from './store.ts';
@@ -102,9 +103,9 @@ export const ArcadeHud = component<{ practice?: Practice }>((ctx) => {
                         <div class="arc-cab">
                             <div class="arc-marquee"><b>{def.title}</b><span>{def.tag}</span></div>
                             <div class="arc-glass" ref={(el: HTMLElement | null) => { if (el && !el.contains(s.display)) el.appendChild(s.display); }} />
-                            <div class="arc-how">{def.howto}{!TOUCH && ' · Esc går därifrån'}</div>
+                            <div class="arc-how">{howTo(def)}</div>
                         </div>
-                        {TOUCH && <TouchPad s={s} />}
+                        {fingers() && <TouchPad s={s} />}
                     </div>
                 )}
             </>

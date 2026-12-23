@@ -1,9 +1,11 @@
 import { text } from './kit.ts';
+import type { PadKeys } from './types.ts';
 
 export const SPARVAXEL_CARD = {
     id: 'sparvaxel', title: 'Spårväxel', tag: '4P', colour: '#ff673b', seats: 4,
     blurb: 'Fyra lok lägger spår. Sist kvar vinner!',
     howto: '← → sväng · mellanslag hoppa · samla guldbiljetter för fler hopp',
+    padHow: (k: PadKeys) => `${k.go} svänger · ${k.a} hoppar · samla guldbiljetter för fler hopp`,
     preview(g: CanvasRenderingContext2D, t: number) {
         g.fillStyle = '#083f49'; g.fillRect(0, 0, 240, 320);
         for (let i = 0; i < 4; i++) {

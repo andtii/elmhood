@@ -42,6 +42,26 @@ export const BADMINTON = {
     run: ['till guldringen', 'LStick'], a: ['smash', 'A', 'RT'], b: ['kort', 'X', 'B', 'LT'],
 } as const satisfies Record<string, Does>;
 
+/** The arcade's machines: each says itself what the buttons do in it (arcade/games/types.ts: `padHow`). */
+export const ARCADE = {
+    go: ['', 'LStick', 'DPad'], a: ['', 'A', 'RT'], b: ['', 'X', 'LT'], view: ['', 'Y'], away: ['', 'B'],
+} as const satisfies Record<string, Does>;
+export const SOMMAR = {
+    aim: ['siktar och ger styrka', 'LStick'], hit: ['slår', 'A'], look: ['visar överblicken', 'Y'],
+} as const satisfies Record<string, Does>;
+/** The games behind a portal (portalgame/controls.ts); their cards are input/focus.ts'. */
+export const BERGET = {
+    steer: ['svänger, i luften snurrar', 'LStick'], fast: ['fart, i luften framåtvolt', 'RT'], slow: ['bromsar, i luften bakåtvolt', 'LT'], jump: ['hopp: håll och släpp', 'A'],
+    g1: ['grepp i luften', 'X'], g2: ['', 'B'], g3: ['', 'Y'], g4: ['', 'RB'], again: ['reser dig', 'Back'], gear: ['byter skidor och bräda', 'LB'], look: ['bakåt: tittar bakåt', 'RStick'],
+} as const satisfies Record<string, Does>;
+export const FJALLET = {
+    steer: ['styr, i luften spinn och flippar', 'LStick'], jump: ['hopp: håll och släpp', 'A'], boost: ['boost', 'RT', 'RB', 'LS'],
+    g1: ['grabs i luften', 'X'], g2: ['', 'Y'], g3: ['', 'B'], g4: ['', 'LB'], pause: ['paus', 'Start'],
+} as const satisfies Record<string, Does>;
+export const FLYG = {
+    steer: ['styr', 'LStick'], fast: ['fart', 'RT', 'X'], slow: ['sakta', 'LT', 'B'], act: ['', 'A'], pause: ['paus', 'Start'],
+} as const satisfies Record<string, Does>;
+
 const at = (b: Shown): number | undefined => (BUTTON as Partial<Record<Shown, number>>)[b];
 const buttons = (d: Does) => (d.slice(1) as Shown[]).map(at).filter((i) => i !== undefined);
 
@@ -59,6 +79,9 @@ export const padLine = (table: Readonly<Record<string, Does>>) => Object.values(
 
 /** Whether the game has the controller: a panel one walks on beside has its buttons (`taken`, pad.ts). */
 const there = (pad: Gamepad | null) => !!pad?.buttons.length;
+
+/** The same as a list, for a game's own menu. */
+export const padHelp = (table: Readonly<Record<string, Does>>) => Object.values(table).filter((d) => d[0]).map((d) => `<div><dt>${named(d)}</dt><dd>${d[0]}</dd></div>`).join('');
 
 /** A plain button as a meter's: 'down' as one takes hold, 'up' as one lets go, 'lost' when the controller is gone
  *  meanwhile. What is held as the turn begins (`rest` until then) must be let go first: it chose something else. */

@@ -178,5 +178,6 @@ export class Algen implements Game {
 export const ALGEN: GameDef = {
     ...ALGEN_CABINET,
     howto: 'Pilar styr · A / mellanslag hoppar · B / Shift bromsar · plocka lingon',
+    padHow: (k) => `${k.go} styr · ${k.a} hoppar · ${k.b} bromsar · plocka lingon`,
     make: (seed) => new Algen(seed),
 };

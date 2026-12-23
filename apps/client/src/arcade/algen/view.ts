@@ -1,3 +1,4 @@
+import { orPad } from '../words.ts';
 import { label, release } from '../model.ts';
 import { arcadeRenderer, fitRenderer } from '../three.ts';
 import * as T from 'three';
@@ -207,9 +208,10 @@ export class ForestView {
             label(a[3] as HTMLElement, title ? 'Spela' : 'Spela igen');
             label(
                 a[4] as HTMLElement,
-                TOUCH
+                orPad(TOUCH
                     ? 'Pilar styr  ·  A hoppar  ·  B saktar ner'
                     : 'Pilar / WASD styr · Mellanslag hoppar · Shift bromsar · C byter vy',
+                (k) => `${k.go} styr · ${k.a} hoppar · ${k.b} bromsar · ${k.view} byter vy`),
             );
             label(a[5] as HTMLElement, record);
         }

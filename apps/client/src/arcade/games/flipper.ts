@@ -301,5 +301,6 @@ export const TABLES: Record<string, TableDef> = Object.fromEntries(
 export const FLIPPERS: GameDef[] = Object.values(TABLES).map(t => ({
     id: t.id, title: t.title, tag: 'FLIPPER', colour: t.colour, blurb: t.blurb,
     howto: '← → flipper · håll ↓ och släpp för att skjuta',
+    padHow: (k) => `${k.go} åt sidorna: flipper · håll den bakåt och släpp för att skjuta`,
     make: (seed) => new Flipper(t, seed),
 }));

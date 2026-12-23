@@ -33,7 +33,7 @@ export interface FullScreen {
     definition(id: string): GameDef;
 }
 
-type LazyCabinet = Omit<GameDef, 'make' | 'howto'> & {
+type LazyCabinet = Omit<GameDef, 'make' | 'howto' | 'padHow'> & {
     preview(g: CanvasRenderingContext2D, t: number): void;
     load(): Promise<FullScreen>;
 };

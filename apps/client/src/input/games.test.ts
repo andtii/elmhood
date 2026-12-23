@@ -7,10 +7,12 @@ const pad = (...down: (keyof typeof BUTTON)[]) => ({ axes: [0, 0, 0, 0], buttons
 const tables = Object.entries(games).filter(([k, v]) => k === k.toUpperCase() && typeof v === 'object') as [string, Record<string, Does>][];
 
 describe('the games\' buttons', () => {
-    it.each(tables)('%s: no button does two things, and every shoulder button has another beside it', (_, t) => {
+    it.each(tables)('%s: no button does two things, and every shoulder button has another beside it', (name, t) => {
         const all = Object.values(t).flatMap((d) => d.slice(1));
         expect(new Set(all).size).toBe(all.length);
-        for (const [, ...b] of Object.values(t)) expect(b.some((x) => !/^[LR][BT]$/.test(x)) || b.join() === 'LB,RB' || b.join() === 'LB,RB,LT').toBe(true);
+        // (on the mountains the stick gives fart and brakes too, there are three more grabs, and the menu changes gear)
+        const other = name === 'BERGET' ? [t.fast, t.slow, t.g4, t.gear] : name === 'FJALLET' ? [t.g4] : [];
+        for (const [, ...b] of Object.values(t).filter((d) => !other.includes(d))) expect(b.some((x) => !/^[LR][BT]$/.test(x)) || b.join() === 'LB,RB' || b.join() === 'LB,RB,LT').toBe(true);
     });
     it('the hint names the first button of each, in the table\'s order', () => {
         expect(games.padLine({ a: ['kasta', 'A', 'RT'], b: ['', 'X'], c: ['sikta', 'LStick'] })).toBe('A kasta · Vänster spak sikta');

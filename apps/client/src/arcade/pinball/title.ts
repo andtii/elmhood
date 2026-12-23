@@ -1,3 +1,4 @@
+import { orPad } from '../words.ts';
 import type { TableDef } from '../games/flipper.ts';
 import { palette } from './print.ts';
 
@@ -23,7 +24,7 @@ export function titleScreen(table: TableDef, start: () => void) {
     const button = part('button', 'pin-start', 'Starta spel');
     button.type = 'button';
     button.addEventListener('click', start);
-    const hint = part('div', 'pin-shortcut', 'Mellanslag  /  Enter');
+    const hint = part('div', 'pin-shortcut', orPad('Mellanslag  /  Enter', (k) => k.a));
     card.append(brand, title, sub, goal, button, hint, record);
     root.append(card);
     return {

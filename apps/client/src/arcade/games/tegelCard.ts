@@ -1,9 +1,11 @@
 import { clear, text } from './kit.ts';
+import type { PadKeys } from './types.ts';
 
 export const tegelCard = {
     id: 'tegelkross', title: 'Tegelkross', tag: '1P', colour: '#ff8051',
     blurb: 'Riv murarna över molnen',
     howto: '← → flytta · Mellanslag skjut / parera · Shift eldklot · P paus',
+    padHow: (k: PadKeys) => `${k.go} flyttar · ${k.a} skjuter och parerar · ${k.b} eldklot`,
     preview(g: CanvasRenderingContext2D, t: number) {
         clear(g, '#152642');
         text(g, 'TEGELKROSS', 120, 42, 30, '#ffb556');
