@@ -3,8 +3,9 @@ import { describe, it } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { streetEdges } from './frontage.ts';
-import { pavementsOf, pavementsOn, sidewalkOf, type SeenPavement } from './pavements.ts';
+import { GUESSED, NARROW, pavementsOf, pavementsOn, sidewalkOf, type SeenPavement } from './pavements.ts';
 import { PAVEMENTS_SEEN } from './pavementsSeen.ts';
+import { STREETS_NARROW } from './streetsNarrow.ts';
 import type { XZ } from './street.ts';
 
 const DRIVES = new Set(['residential']);
@@ -35,6 +36,17 @@ describe('what has been seen', () => {
     const [r] = pavementsOn('', [road(east)], DRIVES, line({ sides: [], kerb: false }));
     assert.deepEqual(streetEdges(r!, true), { kerb: false, pave: null });
     assert.deepEqual(streetEdges(pavementsOn('', [road(east)], DRIVES, line({ sides: [] }))[0]!, true), { kerb: true, pave: null });
+  });
+  it('has a kerb on the pavement\'s side alone', () => {
+    assert.deepEqual(streetEdges(pavementsOn('', [road(east)], DRIVES, line({ sides: ['S'], kerb: false }))[0]!, true), { kerb: false, pave: 'right' });
+  });
+  it('draws a street as wide as it was seen, and those of a guessed width narrower where doors stand by them, as wide as two cars need', () => {
+    const width = (r: ReturnType<typeof road>, seen: SeenPavement[] = []) => pavementsOn('', [r], DRIVES, seen)[0]!.width, by = [...STREETS_NARROW].find((s) => /^almhult [^w]/.test(s))!.slice('almhult '.length);
+    assert.equal(width(road(east), line({ width: 4.5 })), 4.5);
+    assert.equal(width(road(east, { name: by, width: GUESSED.width })), NARROW);
+    assert.equal(width(road(east, { name: by, width: 7.25 })), 7.25);          // (the map says so)
+    assert.equal(width(road(east, { width: GUESSED.width })), GUESSED.width);
+    assert.ok(NARROW / 2 >= GUESSED.width / 4 + 0.9);                         // (a lane's middle, and half a car: packages/traffic)
   });
   it('goes by the nearest line before the street\'s own', () => {
     const seen = [...line({ sides: ['N'] }), ...line({ sides: ['S'], near: [50, 0, 5] })];

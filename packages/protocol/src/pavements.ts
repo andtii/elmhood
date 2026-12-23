@@ -5,13 +5,20 @@
 import { nearestOnSeg, lineDist } from './segment.ts';
 import { STREET, type XZ } from './street.ts';
 import { PAVEMENTS_SEEN } from './pavementsSeen.ts';
+import { STREETS_NARROW } from './streetsNarrow.ts';
 
 export type Compass = 'N' | 'S' | 'E' | 'W' | 'NE' | 'NW' | 'SE' | 'SW';
 export type Paving = 'asphalt' | 'slabs' | 'setts';
 /** `town`: its key ('almhult', 'dio' …). By its `street`'s name, or the map's `way` for one without. `sides`: where the pavements
- *  are, [] for none (left out: as the map says). `kerb` false: the asphalt just ends. `near`: only the pieces of it whose middle
+ *  are, [] for none (left out: as the map says). `kerb` false: the asphalt just ends where no pavement lies beside it. `width`: how wide the asphalt is (m; it is
+ *  only drawn so: the cars go where they went, so not under NARROW where they drive both ways). `near`: only the pieces of it whose middle
  *  is within r m of (x, z); such a line goes before the street's own. `seen`: when. */
-export type SeenPavement = { town: string; street?: string; way?: string; sides?: Compass[]; of?: Paving; kerb?: false; near?: [x: number, z: number, r: number]; seen: string };
+export type SeenPavement = { town: string; street?: string; way?: string; sides?: Compass[]; of?: Paving; kerb?: false; width?: number; near?: [x: number, z: number, r: number]; seen: string };
+
+/** A home street is drawn at least so wide where cars meet: they drive 2.5 m out from its middle (packages/traffic). */
+export const NARROW = 5.2;
+/** Is a street's width only our guess, two lanes of 3.25 m? */
+export const GUESSED = Object.assign((r: { kind: string; width: number }) => r.width === GUESSED.width && (r.kind === 'residential' || r.kind === 'unclassified'), { width: 6.5 });
 
 type Road = { kind: string; width: number; pts: XZ[]; edge?: string; id?: string; name?: string; sidewalk?: string; h?: number[]; line?: Line };
 /** A whole street's first point, its last and its middle, on a piece of it that would say other of its pavement by itself (tools/scripts/wholeStreets.ts). */
@@ -40,14 +47,15 @@ export function midOf(pts: readonly XZ[]): XZ {
 /** A town's roads (`town`: its key, '' for Älmhult) as they have been seen; those nobody has seen are the very same. */
 export function pavementsOn<R extends Road>(town: string, roads: readonly R[], drives: ReadonlySet<string>, seen: readonly SeenPavement[] = PAVEMENTS_SEEN): (R & Paved)[] {
   const mine = seen.filter((s) => s.town === (town || 'almhult'));
-  if (!mine.length) return roads as (R & Paved)[];
-  return roads.map((r) => {
+  const key = town || 'almhult', narrow = (r: R): R => (GUESSED(r) && !r.h && STREETS_NARROW.has(`${key} ${r.name ?? (r.edge ?? r.id ?? '').split(':')[0]}`) ? { ...r, width: NARROW } : r);
+  return roads.map((road) => {
+    const r = narrow(road);
     if (!drives.has(r.kind) || r.pts.length < 2) return r;
     const way = (r.edge ?? r.id ?? '').split(':')[0], lines = mine.filter((s) => (s.way ? s.way === way : s.street === r.name));
     if (!lines.length) return r;
     const [from, to, mid] = r.line ?? [r.pts[0]!, r.pts[r.pts.length - 1]!, midOf(r.pts)], s = lines.find((l) => l.near && Math.hypot(l.near[0] - mid[0], l.near[1] - mid[1]) <= l.near[2]) ?? lines.find((l) => !l.near);
     if (!s) return r;
-    return { ...r, ...(s.sides ? { sidewalk: sidewalkOf([from, to], s.sides) } : {}), ...(s.kerb === false ? { kerb: false as const } : {}), ...(s.of ? { paving: s.of } : {}) };
+    return { ...r, ...(s.sides ? { sidewalk: sidewalkOf([from, to], s.sides) } : {}), ...(s.kerb === false ? { kerb: false as const } : {}), ...(s.of ? { paving: s.of } : {}), ...(s.width ? { width: s.width } : {}) };
   });
 }
 

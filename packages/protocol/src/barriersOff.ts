@@ -43,7 +43,7 @@ export class StreetSides {
     const land = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind)), builtUp = ([x, z]: XZ) => land.some((a) => inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)));
     this.bands = t.roads.filter((r) => drives.has(r.kind) && !r.h && !r.bridge && !r.tunnel && r.pts.length > 1).map((r) => {
       const { kerb, pave } = streetEdges(r, onBuiltUp(r.pts, builtUp));
-      const side = (s: 'left' | 'right') => r.width / 2 + (kerb ? STREET.kerb : 0) + (pave === 'both' || pave === s ? STREET.pavement : 0);
+      const side = (s: 'left' | 'right') => r.width / 2 + (kerb || pave === 'both' || pave === s ? STREET.kerb : 0) + (pave === 'both' || pave === s ? STREET.pavement : 0);
       const [left, right] = [side('left'), side('right')];
       return { pts: r.pts, left, right, box: boxOf(r.pts, Math.max(left, right)) };
     });

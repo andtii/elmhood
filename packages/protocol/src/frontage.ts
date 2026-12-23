@@ -23,9 +23,10 @@ const LEFT: Record<string, PaveSides> = { '': 'both', left: 'right', right: 'lef
 export function streetEdges(r: { kind: string; surface?: string; sidewalk?: string; /** the asphalt just ends (pavements.ts) */ kerb?: false; /** where a house stands in the pavement we would guess (guessed-pavements.ts) */ noPave?: string; /** on built-up land or not, by the whole street, where its piece in a tile says other (tools/scripts/wholeStreets.ts) */ built?: boolean }, land: boolean): { kerb: boolean; pave: PaveSides } {
     const sw = r.sidewalk, builtUp = r.built ?? land;
     const tagged = sw === 'both' || sw === 'left' || sw === 'right';
-    const kerb = r.kerb !== false && KERBED_ROADS.has(r.kind) && !GRAVEL_SURFACES.has(r.surface ?? '') && (tagged || builtUp);
+    const town = KERBED_ROADS.has(r.kind) && !GRAVEL_SURFACES.has(r.surface ?? '') && (tagged || builtUp), kerb = town && r.kerb !== false;
     let pave: PaveSides = null;
-    if (kerb) pave = tagged ? (sw as PaveSides) : sw === undefined && builtUp && r.kind !== 'unclassified' ? LEFT[r.noPave ?? ''] ?? null : null;
+    // (a pavement that was seen has its own kerb, also where the asphalt just ends on the other side)
+    if (town && (kerb || tagged)) pave = tagged ? (sw as PaveSides) : sw === undefined && builtUp && r.kind !== 'unclassified' ? LEFT[r.noPave ?? ''] ?? null : null;
     return { kerb, pave };
 }
 
