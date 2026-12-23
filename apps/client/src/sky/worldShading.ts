@@ -52,6 +52,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform vec4 uShelterY;
     float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
+    float wxShine = 0.0;   // how much of a mirror the wet makes of this pixel: 0 dry or steep .. 1 a puddle
 #endif
 `;
 
@@ -92,6 +93,21 @@ if ( uLampMap.w > 0.001 ) {
         vec2 e = abs( luv - 0.5 );
         float k = lm.r * facing * smoothstep( -0.4, 0.6, to.y ) * smoothstep( 0.5, 0.42, max( e.x, e.y ) );
         wxLampLight = vec3( 2.6, 1.8, 0.95 ) * k * uLampMap.w;
+        #ifdef STANDARD
+        if ( wxShine > 0.01 ) {
+            wxLampLight *= 1.0 - 0.5 * min( wxShine, 0.6 );   // (what is a mirror is less lit; where no lamp reaches one sees as before)
+            // the lamp in a wet street: a streak from its foot towards whoever looks, as the film of water is uneven;
+            // it ends where a mirror would show the lamp itself, and it does not fade as the light on the ground does
+            vec3 look = normalize( wp - cameraPosition );
+            vec2 ahead = normalize( look.xz + 1e-5 );   // (straight down there is no way ahead)
+            float across = to.x * ahead.y - to.z * ahead.x, rise = - look.y - normalize( to ).y, flat4 = 1.0 - clamp( - look.y, 0.0, 1.0 );
+            float wide = across * across;
+            float streak = ( exp( - wide * 2.5 ) + 0.4 * exp( - wide * 0.12 ) ) * exp( - rise * rise * ( rise > 0.0 ? 40.0 : 1.6 ) ) * smoothstep( -0.5, 3.5, dot( to.xz, ahead ) );
+            // (water is a mirror when one looks along it, and hardly one looking down)
+            flat4 *= flat4;
+            reflectedLight.indirectSpecular += vec3( 3.4, 2.4, 1.25 ) * streak * wxShine * flat4 * flat4 * smoothstep( 0.003, 0.12, lm.r ) * smoothstep( 0.5, 0.42, max( e.x, e.y ) ) * uLampMap.w;
+        }
+        #endif
     }
     if ( uTorch.w > 0.0 ) {
         // the flashlight: a bright middle, a soft edge, weaker the farther off
@@ -146,6 +162,7 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
             roughnessFactor = mix( roughnessFactor, 0.18, icy );
             roughnessFactor = mix( roughnessFactor, 0.85, snow );
             diffuseColor.rgb *= 1.0 - 0.45 * pool;
+            wxShine = wxPuddle * lie * max( wet * ( 0.35 + 0.35 * f ), pool );
         #endif
         diffuseColor.rgb *= 1.0 - wet * ( 0.12 + 0.2 * clamp( up, 0.0, 1.0 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.94, 0.92, 0.89 ) * ( 0.94 + 0.06 * f ), snow );
