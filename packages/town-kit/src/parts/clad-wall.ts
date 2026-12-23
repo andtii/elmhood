@@ -24,6 +24,7 @@ export class CladWall extends TileWall {
     metal(a0: number, a1: number, y0: number, y1: number, col: Color) { this.how.set(col, [FacadeStyle.Industrial, 1, -1]); this.plain(a0, a1, y0, y1, col); }
     /** Upright wooden boards. */
     timber(a0: number, a1: number, y0: number, y1: number, col: Color) { this.how.set(col, [FacadeStyle.Boards, 1, -1]); this.plain(a0, a1, y0, y1, col); }
+    protected override coat() { return undefined; } // (rect gives them theirs)
     override rect(a0: number, a1: number, y0: number, y1: number, out: number, col: Color, fv?: (a: number, y: number) => FacadeVertex, m = this.m) {
         super.rect(a0, a1, y0, y1, out, col, fv ?? (out === 0 ? (a, y) => this.clad(a, y, col) : undefined), m);
     }

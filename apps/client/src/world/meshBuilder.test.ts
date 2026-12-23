@@ -2,7 +2,7 @@
 // the same in parts, so that a big building's isn't one long step (steps.ts).
 import { describe, expect, it } from 'vitest';
 import { Color, DataUtils, type BufferGeometry } from 'three';
-import { MeshBuilder, type FacadeVertex, type V3 } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, rendered, type FacadeVertex, type V3 } from '@elmhood/town-kit';
 
 const RED = new Color(0.5, 0.1, 0.05), GREY = new Color(0.25, 0.25, 0.25);
 /** A wall with windows (or plain), a thin rail along it and a triangle by itself. */
@@ -15,6 +15,14 @@ function built(style: number) {
     return m;
 }
 const numbers = (g: BufferGeometry) => ({ ...Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, [...a.array]])), index: [...g.index!.array], wide: g.userData.wide as number[], r: g.boundingSphere!.radius });
+
+describe('a plain wall', () => {
+    it('has a coat of render where it is a wall, none where it is a band or a trim', () => {
+        expect(rendered(0, 8, 0, 2.6)!(3, 1)).toEqual([3, 1, 1, -1, FacadeStyle.Render, 3, 1000, 0.5]);
+        expect(rendered(0, 8, 2.6, 2.8)).toBeUndefined();
+        expect(rendered(0, 0.12, 0, 2.6)).toBeUndefined();
+    });
+});
 
 describe('a builder\'s geometry', () => {
     it('writes a quad as four vertices, and the wide triangles first', () => {
