@@ -6,6 +6,7 @@
 // along `front`, y up from the car's floor.
 import { BoxGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { MeshBuilder, plainBox } from '@elmhood/town-kit';
+import { lampMap } from '../sky/worldShading.ts';
 import { doorPlane, liftYaw, toWorld, WALL } from './geom.ts';
 import { doorSides } from './bodies.ts';
 import type { Lift } from './types.ts';
@@ -18,7 +19,25 @@ function weatherless<T extends MeshStandardMaterial | MeshBasicMaterial>(m: T): 
     return m;
 }
 const steelMat = weatherless(new MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.35 }));
+/** The landings' frames: as the steel, and what is painted brighter than white (`GLOW` times a colour) shines, day and night, as the car's ceiling does. */
+const frameMat = weatherless(new MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.4 }));
+const GLOW = 4;
+frameMat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+        .replace('#include <color_fragment>', `float shines = step( ${(GLOW / 2).toFixed(1)}, max( vColor.r, max( vColor.g, vColor.b ) ) );\n    diffuseColor.rgb *= vColor.rgb / mix( 1.0, ${GLOW.toFixed(1)}, shines );`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n    totalEmissiveRadiance += diffuseColor.rgb * shines;');
+};
+frameMat.customProgramCacheKey = () => 'lift-landing';
+const LAMP = new Color('#fff3da').multiplyScalar(GLOW), ARROW = new Color('#9fe0a8').multiplyScalar(GLOW);
 const leafMat = weatherless(new MeshStandardMaterial({ color: '#b9bec2', metalness: 0.65, roughness: 0.3 }));
+// (the lamp's light down the leaves in the dark, less and less of it: a box, its middle at y = 0)
+leafMat.onBeforeCompile = (s) => {
+    s.uniforms.uLamps = { value: lampMap };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = position.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;\nuniform vec4 uLamps;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n    totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.9, 0.7 ) * uLamps.w * ( 0.04 + 0.4 * exp( min( vUp - 1.05, 0.0 ) * 2.2 ) );');
+};
+leafMat.customProgramCacheKey = () => 'lift-leaf';
 const glassMat = weatherless(new MeshStandardMaterial({ color: '#cfe6ee', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false, side: DoubleSide, forceSinglePass: true }));
 const lightMat = new MeshBasicMaterial({ color: '#fff3da' });
 
@@ -51,7 +70,7 @@ export type LiftView = {
 
 export function buildLift(l: Lift): LiftView {
     const W = l.width / 2, D = l.depth / 2, H = l.height, dw = l.doorWidth, dh = l.doorHeight;
-    const yaw = liftYaw(l), sides = doorSides(l), plane = doorPlane(l);
+    const yaw = liftYaw(l), sides = doorSides(l), plane = doorPlane(l), floors = l.stops.map((s) => s.y), lowest = Math.min(...floors), highest = Math.max(...floors);
     const m = new MeshBuilder(), g = new MeshBuilder(), lit = new MeshBuilder();
     const geos: BufferGeometry[] = [];
 
@@ -137,12 +156,21 @@ export function buildLift(l: Lift): LiftView {
         group.position.set(x, st.y, z);
         group.rotation.y = yaw + (st.side < 0 ? Math.PI : 0);   // its own frame: +z out of the shaft
         const f = new MeshBuilder(), o = plane + 0.1, t = 0.08;
-        for (const s of [-1, 1]) plainBox(f, Math.min(s * dw / 2, s * (dw / 2 + t)), Math.max(s * dw / 2, s * (dw / 2 + t)), 0, dh + t, plane, o, ALU);
-        plainBox(f, -dw / 2, dw / 2, dh, dh + t, plane, o, ALU);
+        // (dark, or one doesn't tell the doors from what is round them)
+        for (const s of [-1, 1]) plainBox(f, Math.min(s * dw / 2, s * (dw / 2 + t)), Math.max(s * dw / 2, s * (dw / 2 + t)), 0, dh, plane, o, FRAME);
+        // over the doorway: arrows the ways one can go from here, and a lamp along it
+        const face = o + 0.03;
+        plainBox(f, -dw / 2 - t, dw / 2 + t, dh, dh + 0.17, plane, face, FRAME);
+        f.quad([-dw / 2, dh + 0.122, face + 0.004], [dw / 2, dh + 0.122, face + 0.004], [dw / 2, dh + 0.147, face + 0.004], [-dw / 2, dh + 0.147, face + 0.004], LAMP, [0, 0, 1]);
+        const ways = [st.y < highest - 0.1 ? 1 : 0, st.y > lowest + 0.1 ? -1 : 0].filter((w) => w !== 0);
+        ways.forEach((w, i) => {
+            const x = (i - (ways.length - 1) / 2) * 0.16, y = dh + 0.062;
+            f.tri([x - 0.045, y - w * 0.035, face + 0.004], [x + 0.045, y - w * 0.035, face + 0.004], [x, y + w * 0.04, face + 0.004], ARROW, [0, 0, 1]);
+        });
         plainBox(f, -dw / 2 - 0.05, dw / 2 + 0.05, -0.03, 0.002, plane - 0.04, plane + 0.14, ALU);
         const fg = f.geometry();
         geos.push(fg);
-        const frame = new Mesh(fg, steelMat);
+        const frame = new Mesh(fg, frameMat);
         frame.receiveShadow = true;
         group.add(frame);
         const ls = leaves(dw, dh);
