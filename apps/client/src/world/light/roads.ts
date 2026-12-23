@@ -129,6 +129,14 @@ function dashes(pts: readonly XZ[], s0: number, off = 0, w = LINE_W, dash = DASH
  *  each square's diagonal from (i, j) to (i + 1, j + 1). */
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
 
+/** Put a model into the same surface batch as the nearby roads. */
+function appendGeo(d: Out, o: Geo, roughness: number) {
+    const at = d.pos.length / 3;
+    for (let k = 0; k < o.pos.length; k += 3) { d.tuv.push(o.pos[k]! + o.pos[k + 1]!, o.pos[k + 2]! + o.pos[k + 1]!); d.srf.push(S_PLAIN, roughness, 99); }
+    for (const [to, from] of [[d.pos, o.pos], [d.nrm, o.nor], [d.col, o.col]] as const) for (const v of from) to.push(v);
+    for (const k of o.idx) d.idx.push(at + k);
+}
+
 /** `l` as far as to where it first comes in (`inside`: on the yard), a metre in on it, with a point 4 m before; `stop`: how far along it comes in. */
 function withPoint(l: Shaped, inside: (p: XZ) => boolean): Shaped & { stop: number } {
     const pts: XZ[] = [], w: number[] = [];
@@ -150,16 +158,14 @@ function withPoint(l: Shaped, inside: (p: XZ) => boolean): Shaped & { stop: numb
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
 export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
-    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = []): RoadMesh | null {
+    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], details?: Geo): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const all: Out = { pos, nrm, col, tuv, srf, idx }, size = (g.n - 1) * g.step, inCell = (x: number, z: number) => x >= g.x0 && x < g.x0 + size && z >= g.z0 && z < g.z0 + size;
     /** Stands `o` on the ground at (x, z), its front turned to `yaw`. */
     const stand = (to: Out, o: Geo, x: number, z: number, yaw: number) => {
-        const m = new Geo(), at = to.pos.length / 3, y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z);
+        const m = new Geo(), y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z);
         m.append(o, [x, y, z], yaw);
-        for (let k = 0; k < m.pos.length; k += 3) { to.tuv.push(m.pos[k]! + m.pos[k + 1]!, m.pos[k + 2]! + m.pos[k + 1]!); to.srf.push(S_PLAIN, 0.6, 99); }
-        for (const [a, b] of [[to.pos, m.pos], [to.nrm, m.nor], [to.col, m.col]] as const) for (const v of b) a.push(v);
-        for (const k of m.idx) to.idx.push(at + k);
+        appendGeo(to, m, .6);
         return y;
     };
     const samples = { step: g.step, n: g.n, origin: [g.x0, g.z0] as const, heights: g.heights };
@@ -296,6 +302,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
         for (const v of stem.pos) solid.v.push(v);
         for (const k of stem.idx) solid.i.push(n + k);
     }
+    if (details?.count) appendGeo(all, details, .95);
     if (!idx.length && !d.idx.length && !signs.idx.length) return null;
     const asParts = (o: Out): RoadParts => ({ pos: Float32Array.from(o.pos), nrm: Float32Array.from(o.nrm), col: Float32Array.from(o.col), tuv: Float32Array.from(o.tuv), srf: Float32Array.from(o.srf), idx: Uint32Array.from(o.idx) });
     return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null, crosses: signs.idx.length ? asParts(signs) : null,
