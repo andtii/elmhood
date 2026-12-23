@@ -92,3 +92,7 @@ export function towards(now: number, want: number, free: number, dt: number): nu
     const ease = 1 - Math.exp(-(want < now ? ZOOM_IN : OUT) * dt);
     return Math.max(0.3, Math.min(now + (want - now) * ease, free - MARGIN));
 }
+
+/** Whether a third-person camera `now` m out is so near that one's own figure isn't drawn; `was`: it was so last frame.
+ *  Out again only from a good bit farther, so a camera that moves to and fro at a wall doesn't have the figure come and go. */
+export const tooClose = (now: number, was: boolean) => now < (was ? 1.7 : 1.2);
