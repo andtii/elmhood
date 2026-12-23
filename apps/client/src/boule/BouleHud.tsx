@@ -10,6 +10,7 @@ import { isPutAway, iPlayIn, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
 import { playAgain, quitGame } from '../games/Leave.tsx';
 import { pullPower } from '../pool/frame.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { mySide, bouleAct, LOFTS } from './Boule.tsx';
 import { difference, ballsLeft, distWord, endWords, leadWords, mayChooseLevel, sideName, SIDE_COLOUR, standings, turnWords } from './rules.ts';
 import { boule, bouleCard, boulePress, myBouleCard, sendBoule } from './store.ts';
@@ -125,7 +126,7 @@ export const BouleHud = component((ctx) => {
                 {c && <Board c={c} />}
                 {boule.aiming && <Aim />}
                 {boule.on && !boule.aiming && <div class="bl-tools bl-watch" data-game onPointerDown={stop}>{!boule.rolling && c && !c.jackNext && <Zoom />}<button onClick={() => bouleAct.away(true)}>Kliv åt sidan</button></div>}
-                {boule.away && !!myBouleCard() && <PromptButton cls="bl-prompt" text="🟤 Tillbaka till banan" k="X" press={() => { boulePress.pressed = true; }} />}
+                {boule.away && !!myBouleCard() && myTurn('boule') && <PromptButton cls="bl-prompt" text="🟤 Tillbaka till banan" k="X" press={() => { boulePress.pressed = true; }} />}
                 {boule.note && <div class="bl-note" data-game>{boule.note}</div>}
             </>
         );

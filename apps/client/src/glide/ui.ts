@@ -16,5 +16,3 @@ export const glideUi = signal({
     height: 0,
     speed: 0,
 });
-/** The prompt's button was pressed, until the player takes it. */
-export const glidePress = { pressed: false };

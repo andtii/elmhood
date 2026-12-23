@@ -7,6 +7,7 @@ import { where } from '../hud/Corner.tsx';
 import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn, tapX } from '../hud/xTurn.ts';
 import { closePanel, gameKey, isOpen, panels } from '../hud/panels.ts';
 import { hud } from '../state.ts';
 import { PRINTS } from './finishes.ts';
@@ -35,16 +36,16 @@ export const BoardPrompt = component((ctx) => {
     ctx.onUnmounted(() => { removeEventListener('blur', release); release(); });
     return () => {
         // (while the picker is open it is the choice: no prompt under it)
-        const p = boardUi.prompt === 'pick' && isOpen('board') ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : boardUi.kind === 'bmx' || (p === 'pick' && boardUi.kinds.length === 1 && boardUi.kinds[0] === 'bmx') ? BMX_TEXT : TEXT;
+        const p = !(myTurn('board') || myTurn('carried')) || (boardUi.prompt === 'pick' && isOpen('board')) ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : boardUi.kind === 'bmx' || (p === 'pick' && boardUi.kinds.length === 1 && boardUi.kinds[0] === 'bmx') ? BMX_TEXT : TEXT;
         const trick = TOUCH && boardUi.riding && BOARDS[boardUi.kind].flips;
-        if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !(TOUCH && boardUi.riding))) return null;
+        if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !boardUi.alt && !(TOUCH && boardUi.riding))) return null;
         return (
             <div class="board-prompts" onPointerDown={stop}>
                 {trick && <button class="chat-prompt board-trick" onPointerDown={() => { boardPress.trick = true; }}>Trick</button>}
                 {TOUCH && boardUi.riding && <button class="chat-prompt board-hold" onPointerDown={hold} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
                     {boardUi.revert ? 'Revert' : boardUi.airborne ? 'Grepp' : 'Manual'}
                 </button>}
-                {p && <PromptButton cls="board-btn" icon="board" text={words[p]} k="X" press={() => { boardPress.pressed = true; }} />}
+                {p && <PromptButton cls="board-btn" icon="board" text={words[p]} k="X" press={tapX('board')} />}
                 {boardUi.alt && <PromptButton cls="board-btn board-alt" text="Ställ den" k="R" press={() => { boardPress.alt = true; }} />}
             </div>
         );

@@ -19,6 +19,7 @@ import { groupWord, padSpin, pullPower } from './frame.ts';
 import { POOL_BOARDS, poolAct } from './Pool.tsx';
 import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
 import { load, save } from '../storage.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import './pool.css';
 
 /** How many times this device has pulled the cue: the way to take a pull back is told the first few. */
@@ -226,7 +227,7 @@ export const PoolHud = component((ctx) => {
                         {!c?.over && <div class="pl-tools"><Rise /></div>}
                     </div>
                 )}
-                {pool.prompt === 'aim' && !pool.aiming && <PromptButton cls="pl-prompt" text={`🎱 Ta kön${mine?.inHand ? ' · fri vit' : ''}`} k="X" press={() => { poolPress.pressed = true; }} />}
+                {pool.prompt === 'aim' && myTurn('pool') && !pool.aiming && <PromptButton cls="pl-prompt" text={`🎱 Ta kön${mine?.inHand ? ' · fri vit' : ''}`} k="X" press={() => { poolPress.pressed = true; }} />}
                 {pool.aiming && <Aim strength={strength} />}
                 {pool.note && !pool.session && <div class="pl-note">{pool.note}</div>}
             </>

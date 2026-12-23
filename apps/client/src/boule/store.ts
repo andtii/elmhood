@@ -2,6 +2,7 @@
 // being aimed (direction, power, loft, skruv), what the camera does. As shuffleboard's (shuffle/store.ts).
 import type { Board, BouleCard } from '@elmhood/protocol';
 import { atMyTable, gameStore } from '../games/gameStore.ts';
+import { myTurn } from '../hud/xTurn.ts';
 
 const store = gameStore<BouleCard>()({
     /** I play a game at a court and stand near it: the court has the camera and the screen */
@@ -31,4 +32,4 @@ store.cards.back = () => { boule.sentV = -1; };
 export const myBouleCard = () => atMyTable(bouleCard.card);
 
 /** The court has the bottom of the screen: I play there, or may go back to it. */
-export const boulePromptShown = () => boule.on || (boule.away && !!myBouleCard());
+export const boulePromptShown = () => boule.on || myTurn('boule');

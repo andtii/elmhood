@@ -31,4 +31,4 @@ export const boardUi = signal({
 });
 
 /** Presses from the HUD, taken by the player's next frame. */
-export const boardPress = { replay: false, timed: false, pressed: false, alt: false, pick: '' as '' | BoardKind, trick: false, hold: false, pressedHold: false };
+export const boardPress = { replay: false, timed: false, alt: false, pick: '' as '' | BoardKind, trick: false, hold: false, pressedHold: false };

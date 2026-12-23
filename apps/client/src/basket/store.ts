@@ -3,6 +3,7 @@
 import type { Board, BkCard } from '@elmhood/protocol';
 import { gameStore } from '../games/gameStore.ts';
 import { iPlayIn, play } from '../games/state.ts';
+import { myTurn } from '../hud/xTurn.ts';
 
 const store = gameStore<BkCard>()({
     prompt: '' as '' | 'shoot',
@@ -29,6 +30,6 @@ export const myBkCard = (): BkCard | null => {
     return c && c.players.some((p) => p.id === play.myId) && !c.over && iPlayIn(c.game) ? c : null;
 };
 
-export const bkPromptShown = () => !!bk.prompt || bk.session;
+export const bkPromptShown = () => myTurn('basket') || bk.session;
 
 export const sendSetup = (action: 'mode' | 'level' | 'side', mode = 0, level = 0) => sendBk({ type: 'basket', action, spot: 0, aim: 0, power: 0, mode, level });

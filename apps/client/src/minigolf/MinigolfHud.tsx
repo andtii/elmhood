@@ -14,6 +14,7 @@ import { rows } from './putting.ts';
 import { carry } from './sim.ts';
 import { gameScreen } from '../games/gameScreen.ts';
 import { playAgain } from '../games/Leave.tsx';
+import { myTurn } from '../hud/xTurn.ts';
 import './minigolf.css';
 
 const TEXT = { down: new URLSearchParams(location.search).get('bangolf') === 'ny' ? 'Gå in genom dörren' : 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
@@ -244,7 +245,7 @@ export const MinigolfHud = component(() => {
                         <b>{m.note}</b>
                     </div>
                 )}
-                {p && !m.playing && <PromptButton cls="mg-prompt" text={`⛳ ${TEXT[p]}`} k="X" press={press} />}
+                {p && !m.playing && myTurn('minigolf') && <PromptButton cls="mg-prompt" text={`⛳ ${TEXT[p]}`} k="X" press={press} />}
                 {m.card && <Card />}
             </>
         );

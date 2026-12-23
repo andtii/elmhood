@@ -6,6 +6,7 @@ import { MINI_MOST, miniToPar, type MiniCard, type MiniPlayer } from '@elmhood/p
 import { HOLES } from './holes.ts';
 import { gameStore } from '../games/gameStore.ts';
 import { play } from '../games/state.ts';
+import { myTurn } from '../hud/xTurn.ts';
 
 /** Most strokes on a hole: the ball is picked up after it. */
 export const MOST = MINI_MOST;
@@ -88,4 +89,4 @@ export function scoreWord(n: number, par: number) {
 }
 
 /** The bangolf prompt is up (the chat's waits for it). */
-export const miniPromptShown = () => !!mini.prompt || mini.ready;
+export const miniPromptShown = () => myTurn('minigolf') || mini.ready;

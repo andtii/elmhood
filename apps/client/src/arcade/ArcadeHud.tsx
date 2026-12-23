@@ -11,6 +11,7 @@ import { arcadePress, arcadeUi } from './store.ts';
 import type { Practice, Session } from './session.ts';
 import './arcade.css';
 import { watched } from '../version/watch.ts';
+import { myTurn } from '../hud/xTurn.ts';
 
 const press = () => { arcadePress.pressed = true; };
 const close = () => { arcadeUi.open = false; };
@@ -90,7 +91,7 @@ export const ArcadeHud = component<{ practice?: Practice }>((ctx) => {
         const a = arcadeUi, s = session, def = s?.def;
         return (
             <>
-                {a.near && !a.open && a.title && <PromptButton cls="arc-prompt" text={<>🕹 Spela {a.title} <i class="arc-tag">{a.tag}</i></>} k="X" press={press} />}
+                {a.near && !a.open && myTurn('arcade') && a.title && <PromptButton cls="arc-prompt" text={<>🕹 Spela {a.title} <i class="arc-tag">{a.tag}</i></>} k="X" press={press} />}
                 {a.open && !s && (
                     <div class="arc-over" data-game data-hud-free onPointerDown={stop} onClick={stop}>
                         <span class="arc-how" role="status">Laddar {a.title}…</span>

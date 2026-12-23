@@ -4,10 +4,11 @@ import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { tamePress, tameUi } from './tame.ts';
 
 export const TameHud = component((ctx) => {
     const ui = promptFree(ctx);
-    return () => tameUi.prompt && ui.free && !(TOUCH && hud.carry)
+    return () => tameUi.prompt && myTurn('tame') && ui.free && !(TOUCH && hud.carry)
         ? <PromptButton text="Bjud på löv" k="X" press={() => { tamePress.pressed = true; }} data={{ 'data-tame': '1' }} /> : null;
 });
