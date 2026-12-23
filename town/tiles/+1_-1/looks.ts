@@ -52,7 +52,13 @@ export const looks: HouseLooks = {
   w1106018897: { ...BARE, type: 'attic', walls: 'brick', wall: '#a9563d', gable: '#8fb0c6', trim: WHITE, roof: '#9c4f38', windows: 'split', chimneys: 1, front: WEST, garden: { street: [{ open: true, m: 1.5 }, { hedge: 1.5, m: 17.5 }, { open: true, m: 1.5 }] } },
   w1408923443: { ...BARE, type: 'low', walls: 'brick', wall: '#9a4b35', trim: WHITE, roof: '#4a4643', windows: 'split', plinth: 0.8, front: WEST, garden: { street: [{ drive: 'asphalt', m: 6 }, { stones: 0.5, behind: 1.6, m: 11 }] } },
   // Östergatan: two of a kind, a low gable to the street over a raised cellar
-  w1408923439: { ...BARE, type: 'low', walls: 'brick', wall: '#cdb48a', gable: '#6b2f2b', trim: WHITE, roof: '#7d736a', windows: 'split', chimneys: 1, front: EAST, garden: { street: [{ path: 'slabs', m: 1.5 }, { fence: 0.7, colour: BROWN, rails: true, m: 9 }, { drive: 'asphalt', m: 5 }] } },
+  w1408923439: { ...BARE, type: 'low', walls: 'brick', wall: '#cdb48a', gable: '#6b2f2b', trim: WHITE, roof: '#7d736a', windows: 'split', chimneys: 1, front: EAST, plinth: 0.9,
+    // (the gable is some 7.5 m wide in life, 9.4 here: places are shares of it. The left wall beyond 5 m from the street, its door too, is a guess)
+    openings: {
+      front: [{ at: 6.9, w: 2.3, h: 2, y: -1.4, kind: 'garage', colour: '#5b4030' }, { at: 6.9, w: 1.3, h: 1.45, y: 1.6, panes: 2 }],
+      left: [{ at: 3, w: 1.2, h: 1.2, y: 1.7 }, { at: 7, w: 0.95, h: 2.05, kind: 'door', main: true }, { at: -3.8, w: 0.7, h: 0.75, y: 2.1 }, { at: -1.7, w: 1.3, h: 1.3, y: 1.6, awning: '#b8743c' }],
+    },
+    garden: { street: [{ path: 'slabs', m: 1.5 }, { fence: 0.7, colour: BROWN, rails: true, m: 9 }, { drive: 'asphalt', m: 5 }] } },
   w1408923447: { ...BARE, type: 'low', walls: 'render', wall: '#e8e8e4', gable: '#55585d', trim: WHITE, roof: '#3b3e42', windows: 'split', chimneys: 2, front: EAST, garden: { street: [{ stones: 0.4, behind: 1.5, m: 13.5 }, { bed: 0.4, m: 1 }, { drive: 'gravel', m: 3 }, { hedge: 2, m: 4.5 }] } },
   // the flats
   w553840429: { ...BLOCK, walls: 'brick', wall: '#c2a068', roof: '#34373a', roofHeight: 2.1 },

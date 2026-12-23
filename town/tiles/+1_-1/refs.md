@@ -68,7 +68,10 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 - `w553840432` steps down to two storeys in its south part; here it is one height.
 - The low bases under the fences of `w552873178`, `w552873190` and `w552873191` are left out: how high they are wasn't noted. The stone posts'
   grey is a guess.
-- `w1408923439` has its garage in the cellar, in the gable: not drawn. `w1106018892` is red-orange brick with its south wall white; what its north and west walls are wasn't seen (red here).
+- `w1408923439`'s garage in the cellar, in the gable to the street, and that gable's window were looked at on 2026-12-23 (June 2011), and the south wall as far as 5 m from
+  the street; the rest of that wall, with the way in, is a guess, and so is the awning's colour (striped in life). How deep the drive goes: two looks said 1.4 and 1.9 m under the lawn (here 1.4).
+  How high the grey cellar wall shows (0.9) is by eye. The gable is some 7.5 m wide in life and by the laser, its left 2 m standing far back; the map has one front of 9.4 m. Left out: a second brown cellar door left of the garage, down steps.
+- `w1106018892` is red-orange brick with its south wall white; what its north and west walls are wasn't seen (red here).
 - `w552873187` stands before its house: the drive goes past its doors on their north side, not up to them.
 - Trims and doors take the nearest of the shared palettes.
 
