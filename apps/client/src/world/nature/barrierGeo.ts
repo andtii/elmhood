@@ -120,6 +120,31 @@ function pane(net: boolean, g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: nu
     for (const y of net ? [hi - 0.015] : [lo + 0.1, hi - 0.06]) obox(g, null, a, b, ya + y - 0.015, yb + y - 0.015, ya + y + 0.015, yb + y + 0.015, 0.015, c, NO_UV, undefined, [0, 1, 2, 3]);
 }
 
+/** A piece of hedge from a to c, `ta` and `tc` high: narrower at its top, its sides in and out a little along it, and lit as if its edges were
+ *  round (a clipped hedge is no box, its leaves stand out all ways). Its ends only where the hedge ends; its underside nobody sees. */
+function hedgePiece(g: Geo, a: XZ, c: XZ, ya: number, yc: number, ta: number, tc: number, hw: number, base: Color, wob: (p: XZ) => number, first: boolean, last: boolean) {
+    const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, tx = (c[0] - a[0]) / L, tz = (c[1] - a[1]) / L, nx = -tz, nz = tx, low = base.clone().multiplyScalar(0.55);
+    /** the corner on side `s` (-1, 1) at the piece's end `e`, at its foot or its top; `out`: how far the normal points along the hedge */
+    const corner = (e: 0 | 1, s: number, top: boolean, out: number, u: number, v: number) => {
+        const p = e ? c : a, w = hw * (top ? 0.86 : 1) * (1 + 0.09 * s * wob([p[1] + s * 3, p[0]])), y = top ? (e ? yc + tc : ya + ta) : (e ? yc : ya) - 0.2;
+        const n: [number, number, number] = [nx * s + tx * out, top ? 0.9 : 0.1, nz * s + tz * out];
+        return g.vert([p[0] + nx * s * w, y, p[1] + nz * s * w], n, u, v, top ? base : low);
+    };
+    const along = (e: 0 | 1) => { const p = e ? c : a; return (p[0] * tx + p[1] * tz) / LEAVES; };
+    const quad = (k: number[]) => g.idx.push(k[0]!, k[1]!, k[2]!, k[0]!, k[2]!, k[3]!);
+    for (const s of [1, -1]) {
+        const k = ([[0, false], [1, false], [1, true], [0, true]] as const).map(([e, top]) => corner(e, s, top, 0, along(e), (top ? (e ? yc + tc : ya + ta) : (e ? yc : ya) - 0.2) / LEAVES));
+        quad(s > 0 ? k : [k[1]!, k[0]!, k[3]!, k[2]!]);
+    }
+    const t = ([[0, 1], [1, 1], [1, -1], [0, -1]] as const).map(([e, s]) => corner(e, s, true, 0, along(e), (s * hw) / LEAVES));
+    quad(t);
+    for (const e of [0, 1] as const) {
+        if (!(e ? last : first)) continue;
+        const o = e ? 1.4 : -1.4, k = ([[1, false], [-1, false], [-1, true], [1, true]] as const).map(([s, top]) => corner(e, s, top, o, (s * hw) / LEAVES, (top ? (e ? yc + tc : ya + ta) : (e ? yc : ya) - 0.2) / LEAVES));
+        quad(e ? k : [k[1]!, k[0]!, k[3]!, k[2]!]);
+    }
+}
+
 /** Adds hedges to `hedge` (hedgeMat), the rest to `rest` (plain colours), and their boxes to `col`. `step`: the hedges' pieces, metres. */
 export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], hedge: Geo, rest: Geo, col: { v: number[]; i: number[] }, step = 0.8) {
     let level: number | undefined;
@@ -145,7 +170,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             for (const [a, c, first, last] of pieces(b.pts, step)) {
                 const ya = H(a), yc = H(c);
                 const ta = h * (1 + 0.05 * wob(a)), tc = h * (1 + 0.05 * wob(c));
-                obox(hedge, null, a, c, ya - 0.2, yc - 0.2, ya + ta, yc + tc, hw, base.clone().multiplyScalar(0.6), 'world', base, [0, 2, 3, ...(first ? [4] : []), ...(last ? [5] : [])]); // (the ends within it and its underside nobody sees)
+                hedgePiece(hedge, a, c, ya, yc, ta, tc, hw, base, wob, first, last);
             }
             for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, hw);
         } else if (b.kind === 'fence') {
