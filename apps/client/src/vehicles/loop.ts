@@ -1,3 +1,4 @@
+import { wrapAngle } from '@elmhood/protocol';
 // A closed way that something drives round (a boat): corners rounded, even samples along it, how fast it goes where, and
 // where it is after so many seconds. Pure, tested in loop.test.ts and through the boat over Möckeln (boat/route.test.ts).
 export type P = readonly [number, number];
@@ -50,12 +51,24 @@ export function sampled(ring: readonly P[], step: number, marks: readonly number
     return { x, z, yaw, v: new Float64Array(n + 1), t: new Float64Array(n + 1), n, step, marks: at };
 }
 
+/** Signed curvature over four samples. The same bend sets speed and heel. */
+export function curvature(yaw: Float64Array, step: number, i: number, lead = 0): number {
+    const n = yaw.length - 1;
+    const ahead = i + 2 < n ? i + 2 : lead + i + 2 - n;
+    const back = i < 2 && !lead ? i + n - 2 : Math.max(0, i - 2);
+    return wrapAngle(yaw[ahead]! - yaw[back]!) / (4 * step);
+}
+
+export function bendAt(yaw: Float64Array, step: number, i: number, u: number, lead = 0): number {
+    return (1 - u) * curvature(yaw, step, i, lead) + u * curvature(yaw, step, i + 1, lead);
+}
+
 /** How it goes: at most `fast` (m/s), no faster than a bend lets it (`side` m/s² over 4 samples), speeding up and slowing down by
  *  `push` (m/s²). `calls`: it stands at each mark, and within `within` m of one goes at most `slow`. */
 export function paced(l: Loop, o: { fast: number; side: number; push: number; calls?: { slow: number; within: number } }): Loop {
-    const { n, step, x, z, yaw, v, t } = l, at = (i: number) => (i + n) % n;
+    const { n, step, x, z, yaw, v, t } = l;
     for (let i = 0; i <= n; i++) {
-        const bend = Math.abs(Math.atan2(Math.sin(yaw[at(i + 2)]! - yaw[at(i - 2)]!), Math.cos(yaw[at(i + 2)]! - yaw[at(i - 2)]!))) / (4 * step);
+        const bend = Math.abs(curvature(yaw, step, i));
         v[i] = Math.min(o.fast, Math.sqrt(o.side / Math.max(bend, 1e-6)));
     }
     if (o.calls) { const { slow, within } = o.calls; for (const c of [...l.marks, n]) for (let i = Math.max(0, c - within / step); i <= Math.min(n, c + within / step); i++) v[i] = i === c ? 0 : Math.min(v[i]!, slow); }

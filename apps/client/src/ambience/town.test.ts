@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
-import { carSound, churchAt, CHURCHES, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { boatSound, BOAT_EAR, carSound, churchAt, CHURCHES, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const load = (id: string) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -86,4 +86,14 @@ describe('traffic', () => {
         expect(trainSound(10, 40).gain).toBeGreaterThan(trainSound(10, 0).gain);
         expect(trainSound(10, 0).gain).toBeGreaterThan(0);
     });
+});
+
+it('hears the engine at rest and brighter water under way, neither beyond earshot', () => {
+    const idle = boatSound(4, 0), fast = boatSound(4, 18);
+    expect(idle.gain).toBeGreaterThan(0);
+    expect(idle.wash).toBe(0);
+    expect(fast.bright).toBeGreaterThan(idle.bright);
+    expect(fast.wash).toBeGreaterThan(0);
+    expect(fast.hiss).toBeGreaterThan(idle.hiss);
+    expect(boatSound(BOAT_EAR + 1, 18).gain).toBe(0);
 });

@@ -2,6 +2,7 @@
 // bench, and kept aboard where nobody could swim back.
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { environment } from '../sky/environment.ts';
 import { clock } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import { seatPress, seatUi } from '../seats/state.ts';
@@ -114,4 +115,23 @@ it('is a deck to climb up on for a swimmer', () => {
     const [d] = [...decksAfloat()];
     expect(d!.top).toBeCloseTo(LEVEL + DECK.floor, 1);
     expect(over(d!.j, p.curr.x, p.curr.z)).toBe(true);
+});
+
+it('stays aboard through wind chop at a stop and the first moments of departure', () => {
+    const saved = environment.wind;
+    try {
+        environment.wind = 12;
+        aboard(-5, { x: 0.6, y: DECK.floor, z: 1 });
+        run(0.5);
+        const first = local();
+        let drift = 0, high = -Infinity, low = Infinity;
+        run(9, [0, 0], 0, () => {
+            const l = local(), f = boats[0]!.f;
+            drift = Math.max(drift, Math.hypot(l.x - first.x, l.z - first.z));
+            high = Math.max(high, f.y); low = Math.min(low, f.y);
+        });
+        expect(onBoat()).toBe(true);
+        expect(high - low).toBeGreaterThan(0.04);
+        expect(drift).toBeLessThan(0.02);
+    } finally { environment.wind = saved; }
 });

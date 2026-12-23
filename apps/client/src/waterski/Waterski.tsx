@@ -10,11 +10,14 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { remotes } from '../net/net.ts';
 import { me } from '../state.ts';
+import { serverNow } from '../net/clock.ts';
+import { afloat } from '../vehicles/float.ts';
+import { surfaceAt } from '../world/water/surface.ts';
 import { hull, wakeGeometry, wakeMaterial } from '../vehicles/hull.ts';
 import { WATER_ORDER } from '../world/water/material.ts';
 import { isWaterski, SKI_WAIT } from './anim.ts';
 import { skiBoats } from './state.ts';
-import { boatOf, newTow, TIED, towAt } from './track.ts';
+import { boatOf, newTow, TIED, towAt, towBend } from './track.ts';
 
 /** How many boats are drawn, the nearest (others are only their skier), and how far off (m). */
 const MOST = 4, SEEN = 400;
@@ -42,6 +45,7 @@ function boatShape(): BufferGeometry {
 type Rig = { root: Group; boat: Group; rope: Mesh; bar: Mesh; wake: Mesh; spray: Mesh; driver: ReturnType<typeof makeKullerAvatar>; id: number; i: number; v: number; x: number; z: number };
 
 export const Waterski = component((ctx) => {
+    const motion = { y: 0, slope: 0, roll: 0 };
     const root = new Group();
     root.name = 'waterski';
     let shapes: { boat: BufferGeometry; rope: BufferGeometry; bar: BufferGeometry; wake: BufferGeometry; spray: BufferGeometry; paint: MeshStandardMaterial; line: MeshStandardMaterial; foam: MeshStandardMaterial } | null = null;
@@ -96,13 +100,14 @@ export const Waterski = component((ctx) => {
             r.v += (Math.min(20, went) - r.v) * Math.min(1, dt * 4);
             r.i = i; r.x = tow.x; r.z = tow.z;
             const go = Math.min(1, r.v / 12);
-            r.boat.position.set(tow.x, LEVEL + 0.06 * go, tow.z);
-            r.boat.rotation.set(0.07 * go, tow.yaw, 0, 'YXZ');
+            afloat(motion, surfaceAt, serverNow() / 1000, LEVEL, tow.x, tow.z, tow.yaw, HULL.l, HULL.w, r.v, towBend(i));
+            r.boat.position.set(tow.x, motion.y, tow.z);
+            r.boat.rotation.set(motion.slope, tow.yaw, motion.roll, 'YXZ');
             r.wake.visible = go > 0.1; r.wake.position.set(tow.x, LEVEL + 0.03, tow.z); r.wake.rotation.y = tow.yaw; r.wake.scale.set(1, 1, 0.4 + 0.4 * go);
             // the skis' own, on the water
             r.spray.visible = go > 0.3 && !o.wait && o.y < LEVEL + 0.4; r.spray.position.set(o.x, LEVEL + 0.035, o.z); r.spray.rotation.y = tow.yaw; r.spray.scale.set(0.2, 1, 0.12);
             // the rope, from the pole to the bar in their hands
-            a.set(tow.tx, LEVEL + PYLON, tow.tz);
+            a.set(tow.tx, motion.y + PYLON * Math.cos(motion.slope) - TIED * Math.sin(motion.slope), tow.tz);
             b.set(o.x - Math.sin(o.yaw) * REACH, o.y + (o.wait ? 1.05 : HANDS), o.z - Math.cos(o.yaw) * REACH);
             r.rope.position.copy(a).add(b).multiplyScalar(0.5); r.rope.lookAt(b); r.rope.scale.z = a.distanceTo(b);
             r.bar.position.copy(b); r.bar.rotation.y = o.yaw;

@@ -60,7 +60,7 @@ export function alongVehicle(r: { samples: Sample[] }, now: number, pose: Pose, 
             ya = -was.yaw; yb = -said.yaw;
         } else {
             if (r.samples.length < 2 || Math.hypot(f.x - b.e.x, f.z - b.e.z) > (k.near ?? 0)) continue;
-            tf.yaw = f.yaw; tf.slope = f.slope;
+            tf.yaw = f.yaw; tf.slope = f.slope; tf.roll = f.roll;
             if (!k.was!(v, now - a.t + LATE, tf)) continue;
             toLocal(tf, a.e.x, a.e.y, a.e.z, la);
             ya = a.e.yaw - tf.yaw;

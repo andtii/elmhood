@@ -126,19 +126,21 @@ export class TownSounds {
         }
     }
 
+    private boat(key: string, x: number, z: number, v: number, pitch: number) {
+        const d = Math.hypot(x - me.position.x, z - me.position.z);
+        if (d >= BOAT_EAR) return;
+        const s = boatSound(d, v), pan = this.pan(x, z);
+        this.engine.move(key, 'putter', s.gain, pan, s.bright * pitch);
+        if (v > 0.5) this.engine.move(`${key}w`, 'wash', s.wash, pan, s.hiss);
+    }
+
     /** The boats on Möckeln: the engine, slow at the jetties, and the water along the hull. */
     private boats() {
-        for (const b of skiBoats) { const d = Math.hypot(b.x - me.position.x, b.z - me.position.z); if (d < BOAT_EAR) { const s = boatSound(d, b.v); this.engine.move(b.key, 'putter', s.gain, this.pan(b.x, b.z), s.bright * 1.5); } }
+        for (const b of skiBoats) this.boat(b.key, b.x, b.z, b.v, 1.5);
         // the balloon's burner: a roar while it burns
         const f = balloon.frame, far = f.fire > 0.05 ? Math.hypot(f.x - me.position.x, f.y - me.position.y, f.z - me.position.z) : Infinity;
         if (far < BURNER_EAR) this.engine.move('ballong', 'train', burnerSound(far, f.fire), this.pan(f.x, f.z), 900);
-        for (const b of boats) {
-            const { x, z, v } = b.frame, d = Math.hypot(x - me.position.x, z - me.position.z);
-            if (d > BOAT_EAR) continue;
-            const s = boatSound(d, v), pan = this.pan(x, z);
-            this.engine.move(b.key, 'putter', s.gain, pan, s.bright);
-            if (v > 1) this.engine.move(`${b.key}w`, 'car', s.wash, pan, s.hiss);
-        }
+        for (const b of boats) this.boat(b.key, b.frame.x, b.frame.z, b.frame.v, 1);
     }
 
     private trains(t: number) {

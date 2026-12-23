@@ -6,6 +6,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 export type CabinFrame = {
     x: number; y: number; z: number;   // its middle
     yaw: number;                       // rotation.y: the front (-z) points along (-sin, -cos)
+    roll?: number;                    // rotation.z: positive in a left turn
     slope: number;                     // rotation.x: up the hill
 };
 export type P3 = { x: number; y: number; z: number };
@@ -13,7 +14,11 @@ export type P3 = { x: number; y: number; z: number };
 /** A point in the vehicle's frame -> world. */
 export function toWorld(f: CabinFrame, x: number, y: number, z: number, out: P3) {
     const c = Math.cos(f.yaw), s = Math.sin(f.yaw), cp = Math.cos(f.slope), sp = Math.sin(f.slope);
-    // pitch about x first (YXZ: yaw of a pitched frame)
+    // YXZ: roll, then pitch, then yaw.
+    if (f.roll) {
+        const cr = Math.cos(f.roll), sr = Math.sin(f.roll), x0 = x;
+        x = x0 * cr - y * sr; y = x0 * sr + y * cr;
+    }
     const y1 = y * cp - z * sp, z1 = y * sp + z * cp;
     out.x = f.x + x * c + z1 * s; out.y = f.y + y1; out.z = f.z - x * s + z1 * c;
     return out;
@@ -25,13 +30,17 @@ export function toLocal(f: CabinFrame, x: number, y: number, z: number, out: P3)
     const dx = x - f.x, dy = y - f.y, dz = z - f.z;
     const lx = dx * c - dz * s, z1 = dx * s + dz * c;
     out.x = lx; out.y = dy * cp + z1 * sp; out.z = -dy * sp + z1 * cp;
+    if (f.roll) {
+        const cr = Math.cos(f.roll), sr = Math.sin(f.roll);
+        out.x = lx * cr + out.y * sr; out.y = -lx * sr + out.y * cr;
+    }
     return out;
 }
 
 const e = new Euler(0, 0, 0, 'YXZ'), q = new Quaternion(), one = new Vector3(1, 1, 1), p3 = new Vector3();
 /** The frame as a matrix (the vehicle's frame -> world), as its group is drawn. */
 export function frameMatrix(f: CabinFrame, out: Matrix4): Matrix4 {
-    e.set(f.slope, f.yaw, 0, 'YXZ');
+    e.set(f.slope, f.yaw, f.roll ?? 0, 'YXZ');
     return out.compose(p3.set(f.x, f.y, f.z), q.setFromEuler(e), one);
 }
 
