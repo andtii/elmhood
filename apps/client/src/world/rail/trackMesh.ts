@@ -8,7 +8,7 @@
 // Draw calls per tile: ballast, masts, cantilevers, wires, and rails (rails.ts) and sleepers by the piece.
 import { CONTACT_H, getCatenary, MESSENGER_H, messengerY } from './catenary.ts';
 import { deckOver } from './decks.ts';
-import { buildRailBridges, trackFloor } from './bridges.ts';
+import { buildRailBridges, overBridge, trackFloor } from './bridges.ts';
 import {
     BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, LineBasicMaterial, LineSegments, Matrix4,
     MeshStandardMaterial, Mesh, Quaternion, Vector3, type Object3D,
@@ -314,7 +314,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     yield;
     // the railway's own bridges (bridges.ts): the decks, their abutments and railings, solid
     const bridges = new SurfaceBuilder();
-    buildRailBridges(bridges, data, inTile);
+    buildRailBridges(bridges, data, inTile, g);
     const dg = bridges.geometry();
     if (dg) {
         const m = new Mesh(dg, surfaceMaterial);
@@ -431,7 +431,7 @@ export function bedSides(S: Section, skip: (e: RailEdge) => boolean, data: RailD
         if (o <= YARD && o > 0.3 && Math.abs(topOf(n!) - S.y) < LEVEL && free(o / 2)) return { w: o / 2 + 0.05, laid: true };
         // one farther off: the nearest from the middle of where it may be
         const far = alone ? null : nearestTrack(S.x + nx * FAR, S.z + nz * FAR, BETWEEN - FAR, skip, data), out = far ? ((far.x - S.x) * nx + (far.z - S.z) * nz) / 2 + 0.05 : 0;
-        if (out > YARD / 2 && Math.abs(topOf(far!) - S.y) < LEVEL && [0, 0.25, 0.5, 0.75, 1].every((k) => free(BED_W + (out - BED_W) * k))) return { w: YARD / 2, laid: true, out: Math.max(out, YARD / 2 + 0.01) };
+        if (out > YARD / 2 && Math.abs(topOf(far!) - S.y) < LEVEL && [0, 0.25, 0.5, 0.75, 1].every((k) => free(BED_W + (out - BED_W) * k) && !overBridge(S.x + nx * out * k, S.z + nz * out * k, S.y))) return { w: YARD / 2, laid: true, out: Math.max(out, YARD / 2 + 0.01) };
         // beside a platform it goes on, level, to the wall and in under it
         const to = walled && WALL.find((w) => walled(S.x + nx * w, S.z + nz * w));
         if (to) return { w: to, laid: false, wall: true };

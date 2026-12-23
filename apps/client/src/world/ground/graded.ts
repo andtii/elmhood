@@ -371,8 +371,8 @@ export function prism(b: SurfaceBuilder, cs: XZ[], y0: (p: XZ) => number, y1: (p
         // square to the side, away from the middle
         let nx = -(B[1] - A[1]) / long, nz = (B[0] - A[0]) / long;
         if (nx * (A[0] - p[0]) + nz * (A[1] - p[1]) < 0) { nx = -nx; nz = -nz; }
-        const i0 = b.v(A[0], y0(A), A[1], nx, 0, nz, col, 0, y0(A), type, 0.6), i1 = b.v(B[0], y0(B), B[1], nx, 0, nz, col, 1, y0(B), type, 0.6);
-        const i2 = b.v(B[0], y1(B), B[1], nx, 0, nz, col, 1, y1(B), type, 0.6), i3 = b.v(A[0], y1(A), A[1], nx, 0, nz, col, 0, y1(A), type, 0.6);
+        const i0 = b.v(A[0], y0(A), A[1], nx, 0, nz, col, 0, y0(A), type, 0.6), i1 = b.v(B[0], y0(B), B[1], nx, 0, nz, col, long, y0(B), type, 0.6);
+        const i2 = b.v(B[0], y1(B), B[1], nx, 0, nz, col, long, y1(B), type, 0.6), i3 = b.v(A[0], y1(A), A[1], nx, 0, nz, col, 0, y1(A), type, 0.6);
         quadToward(b, i0, i1, i2, i3, nx, 0, nz, solid);
     }
     plate(b, cs, y1, 1, col, type, solid);
