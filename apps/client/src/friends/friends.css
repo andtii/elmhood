@@ -46,3 +46,5 @@
 .friends-panel .chat-write button:disabled { opacity: 0.5; cursor: default; }
 /* a ring is answered at once: above an open panel (on a phone the panel is a sheet over zone E) */
 .fr-ring { z-index: 6; }
+/* a finger's size on a touch screen */
+@media (pointer: coarse) { .fr-act { min-height: 40px; } .fr-more summary { min-width: 40px; line-height: 32px; text-align: center; box-sizing: border-box; } }
