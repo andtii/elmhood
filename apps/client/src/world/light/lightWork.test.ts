@@ -5,7 +5,7 @@ import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
 import { MEADOW_CELL, MEADOW_N } from '../nature/meadowPlan.ts';
 import { onPlace } from './farms.ts';
-import { blockHeight, cellCorner, cellHeight, CLASS, classAt, COLOUR_N, graded, LIGHT, LIGHT_N, lightCell, nearestRail, pngIndices, railsNear } from './lightWork.ts';
+import { blockHeight, cellCorner, cellHeight, CLASS, classAt, COLOUR_N, COLOUR_STEP, graded, LIGHT, LIGHT_N, lightCell, nearestRail, pngIndices, railsNear } from './lightWork.ts';
 
 const root = resolve(process.cwd(), '../..');
 const line = JSON.parse(readFileSync(resolve(root, 'town/line.gen.json'), 'utf8')) as { edges: { kind: string; pts: [number, number, number][] }[] };
@@ -56,7 +56,7 @@ describe('light ground', () => {
         const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
         const { tx, ty } = tileOf(P[0], P[2]);
         const cell = lightCell(b, px, tx, ty, railsNear(line.edges, tx, ty)), c = cellCorner(tx, ty);
-        const i = Math.round((P[0] - c.x) / 10), j = Math.round((P[2] - c.z) / 10), o = (j * COLOUR_N + i) * 4;
+        const i = Math.round((P[0] - c.x) / COLOUR_STEP), j = Math.round((P[2] - c.z) / COLOUR_STEP), o = (j * COLOUR_N + i) * 4;
         const rgb = [cell.colour[o]!, cell.colour[o + 1]!, cell.colour[o + 2]!];
         // railway brown (#7d756a), softened at most a little by the land beside it
         expect(Math.abs(rgb[0]! - 0x7d) + Math.abs(rgb[1]! - 0x75) + Math.abs(rgb[2]! - 0x6a)).toBeLessThan(30);
@@ -126,6 +126,24 @@ describe('light ground', () => {
         const farm = lightCell(b, px, best.c.tx, best.c.ty, best.c.rails, {}, {}, undefined, [], [], [], [], [place]).meadow!;
         expect(grown(farm)).toBeLessThan(grown(best.m));
         expect([...farm].flatMap((v, k) => (v && onPlace([place], ...spot(k), 1.5) ? [k] : []))).toEqual([]);
+    });
+
+    it('a road through a wood has a verge of grass, with the trees standing back from it, farther by a larger one', async () => {
+        const { px } = await pngIndices(b.png, (z) => new Uint8Array(inflateSync(z)));
+        // a cell that is nearly all wood, and a road laid straight through it
+        const wood = (tx: number, ty: number) => { const c = cellCorner(tx, ty); let n = 0; for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) n += classAt(b, px, c.x + 5 + i * 10, c.z + 5 + j * 10) === CLASS.forest ? 1 : 0; return n; };
+        const o = tileOf(P[0], P[2]), best = [-3, -2, -1, 0, 1, 2, 3].flatMap((x) => [-2, -1, 0, 1, 2].map((y) => ({ tx: o.tx + x, ty: o.ty + y }))).sort((p, q) => wood(q.tx, q.ty) - wood(p.tx, p.ty))[0]!, c = cellCorner(best.tx, best.ty);
+        const nearest = (k: string) => {
+            const z = c.z + 125, road = { k, w: 6.5, l: 2, p: [c.x - 50, z, c.x + 300, z].map((v) => Math.round(v * 10)) }, cell = lightCell(b, px, best.tx, best.ty, new Float32Array(0), {}, {}, undefined, [road]);
+            // green beside it, all along
+            for (let i = 4; i < COLOUR_N - 4; i++) for (const j of [24, 25, 26]) { const at = (j * COLOUR_N + i) * 4; expect(cell.colour[at + 1]!, `${k} ${i},${j}`).toBeGreaterThan(cell.colour[at]!); }
+            let d = Infinity;
+            for (let t = 0; t < cell.trees.length; t += 3) d = Math.min(d, Math.abs(cell.trees[t + 1]! - z) - 3.25);
+            return d;
+        };
+        const small = nearest('unclassified'), mid = nearest('tertiary'), large = nearest('primary');
+        expect(small).toBeGreaterThanOrEqual(3.4); expect(mid).toBeGreaterThanOrEqual(5.2); expect(large).toBeGreaterThanOrEqual(9);
+        expect(large).toBeLessThan(14);
     });
 
     it('is the same on every client, and every tree stands on land the far block calls forest, clear of the rail', async () => {
