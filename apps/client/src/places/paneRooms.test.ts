@@ -21,6 +21,11 @@ test('only large panes near by, and not those of the floor above', () => {
     expect(roomsBy([pane(0, { y: 153.5 })], [shop(0)], 0, 0)[0]!.kind).toBe('plain');
 });
 
+test('a shop\'s door shows its room through smaller glass, another door doesn\'t', () => {
+    const glass = pane(0, { w: 0.8, h: 1.25, y: 151 }), door = { x: 0.1, y: 150.2, z: 0.05, nx: 0, nz: 1, w: 1, h: 2.2, double: false, glazed: 0.6, colour: 0, way: false };
+    expect([roomsBy([glass], [shop(0)], 0, 0, [door]).length, roomsBy([glass], [shop(0)], 0, 0).length, roomsBy([glass], [], 0, 0, [door]).length]).toEqual([1, 0, 0]);
+});
+
 test('its triangles face out of the wall, and the room runs on from one pane to the next', () => {
     const g = roomGeometry(roomsBy([pane(0), pane(2)], [shop(0)], 0, 5)), p = g.attributes.position!, room = g.attributes.aRoom!, i = g.index!.array;
     const at = (k: number) => [p.getX(i[k]!), p.getY(i[k]!), p.getZ(i[k]!)] as const, [a, b, c] = [at(0), at(1), at(2)];

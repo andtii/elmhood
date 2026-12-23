@@ -28,7 +28,8 @@ import { behindGlass, frontsOf, nearFronts, shopSize, type Front, type ShopSize 
 import { NAMES, ShopAtlas, UV, type Uv } from './atlas.ts';
 import { doorFor, wayOpen } from './doors.ts';
 import { DoorSet, type Doorway } from './DoorSet.ts';
-import { PaneRooms, roomsBy, type PaneShop } from './paneRooms.ts';
+import type { PaneRooms, PaneShop, roomsBy } from './paneRooms.ts';
+import { whenStanding } from '../start/standing.ts';
 import { ShopLamps, glassBy, shopLamps } from './shopLamps.ts';
 
 const FAR = 85, MAX = NAMES;             // metres, shops
@@ -82,8 +83,10 @@ export const Shops = component((ctx) => {
     const geo = quads(QUADS), mat = new MeshBasicMaterial({ map: atlas.texture, vertexColors: true });
     add(geo, mat, 'shop-pictures');
 
-    const lamps = new ShopLamps(), rooms = new PaneRooms(), hand: PaneShop[] = [];
-    root.add(rooms.mesh);
+    const lamps = new ShopLamps(), hand: PaneShop[] = [];
+    // (what is behind the panes comes once one stands in town)
+    let rooms: PaneRooms | null = null, by: typeof roomsBy | null = null, gone = false;
+    whenStanding(() => void import('./paneRooms.ts').then((m) => { if (gone) return; rooms = new m.PaneRooms(); by = m.roomsBy; root.add(rooms.mesh); }).catch(() => { /* the panes stay dark */ }));
     const doorSet = new DoorSet(root, atlas.texture), doorways: Doorway[] = [];
     let doorsNew = false, doorsKnown = 0, panesKnown = 0;
     shopProbe.door = (id) => doorSet.openOf(id);
@@ -270,7 +273,7 @@ export const Shops = component((ctx) => {
         for (const p of near) if (spotOf(p)?.sure) { set += `|${p.id}`; state += isOpen(p, t) ? '+' : '-'; }
         if (set !== built) build();
         if (set !== built || state !== drawn || handDoors.size !== doorsKnown || handPanes.size !== panesKnown) draw(dark);
-        rooms.show(roomsBy(handPanes.values(), hand, me.position.x, me.position.z));
+        if (by) rooms!.show(by(handPanes.values(), hand, me.position.x, me.position.z, handDoors.values()));
         doorsKnown = handDoors.size; panesKnown = handPanes.size;
         built = set; drawn = state;
     });
@@ -280,7 +283,7 @@ export const Shops = component((ctx) => {
         shopUniforms.uShopCount.value = 0;
         doorSet.dispose();
         frames.geometry.dispose(); frameMat.dispose(); geo.dispose(); mat.dispose(); atlas.texture.dispose();
-        lamps.clear(); rooms.dispose();
+        lamps.clear(); gone = true; rooms?.dispose();
     });
     return () => <primitive object={root} />;
 });

@@ -4,7 +4,7 @@
 // shader knows nothing of it. Which shop a pane is, whether that is open and what it sells is worked out here, not in the pixels: those
 // find where the way they look meets the room's box and read one picture (paneRoomPicture.ts) three times.
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, type Texture } from 'three';
-import { buildingUniforms, type HandPane } from '@elmhood/town-kit';
+import { buildingUniforms, type HandDoor, type HandPane } from '@elmhood/town-kit';
 import { hashString } from '@elmhood/protocol';
 import { KINDS, paneRoomPicture, PER, ROW_H, ROWS, SKY_ROW } from './paneRoomPicture.ts';
 
@@ -21,16 +21,20 @@ const REACH = 9;
 /** Whether one sees a room through a pane of so many metres: a shop's window or a glazed door's leaf. Smaller ones are a window's. */
 export const seesIn = (w: number, h: number) => (h >= 1.5 && w * h >= 2.2) || (h >= 1.4 && w >= 0.5 && h / w > 1.6);
 
-/** The rooms behind the panes near (x, z). */
-export function roomsBy(panes: Iterable<HandPane>, shops: readonly PaneShop[], x: number, z: number): PaneRoom[] {
-    const out: PaneRoom[] = [];
+/** Whether a pane is the glass of one of `doors`. */
+const inDoor = (p: HandPane, doors: readonly HandDoor[]) => doors.some((d) => Math.abs(d.x - p.x) < d.w / 2 + 0.1 && Math.abs(d.z - p.z) < d.w / 2 + 0.1 && p.y > d.y && p.y < d.y + d.h);
+
+/** The rooms behind the panes near (x, z); a shop's door shows its room through smaller glass too. */
+export function roomsBy(panes: Iterable<HandPane>, shops: readonly PaneShop[], x: number, z: number, doors: Iterable<HandDoor> = []): PaneRoom[] {
+    const out: PaneRoom[] = [], near = [...doors].filter((d) => Math.hypot(d.x - x, d.z - z) < ROOMS_FAR + 2);
     for (const pane of panes) {
-        if (!seesIn(pane.w, pane.h) || Math.hypot(pane.x - x, pane.z - z) > ROOMS_FAR) continue;
+        if (Math.hypot(pane.x - x, pane.z - z) > ROOMS_FAR) continue;
         let best = REACH, shop: PaneShop | null = null;
         for (const s of shops) {
             const d = Math.hypot(s.x - pane.x, s.z - pane.z);
             if (d < best && Math.abs(pane.y - s.y) < 2) { best = d; shop = s; }
         }
+        if (!seesIn(pane.w, pane.h) && !(shop && inDoor(pane, near))) continue;
         out.push({ pane, kind: shop?.kind ?? 'plain', lit: shop ? +shop.open : -0.01 - 0.98 * ((hashString(`${pane.x.toFixed(1)},${pane.z.toFixed(1)}`) >>> 0) % 997) / 997 });
     }
     return out;
