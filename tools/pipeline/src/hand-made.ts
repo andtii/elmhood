@@ -89,8 +89,9 @@ export async function openWorkshop(): Promise<Workshop> {
     }],
   });
   // what the client's own files ask a browser for as they load, and a tile that draws itself anew every so often
-  const page = globalThis as { document?: unknown; location?: unknown; window?: unknown };
+  const page = globalThis as { document?: unknown; location?: unknown; window?: unknown; addEventListener?: unknown };
   page.document ??= nothing();
+  page.addEventListener ??= () => {};
   page.location ??= new URL('http://localhost/');
   // one that asks our server every so often (a poster wall) doesn't keep the tool from ending
   const every = globalThis.setInterval;
