@@ -15,7 +15,7 @@ import '@fontsource/nunito/latin-600.css';
 import '@fontsource/nunito/latin-ext-600.css';
 import './creator.css';
 import {
-    ACCESSORIES, BOTTOMS, HAIR, HATS, JACKET, KNIT, PETS, SKIN, STYLES, TOPS, TROUSERS, randomLook, saveLook, savedLook, DEFAULT_LOOK,
+    ACCESSORIES, BOTTOMS, HAIR, HATS, JACKET, KNIT, PETS, SKIN, STYLES, TOPS, TROUSERS, randomLook, draftLook, saveDraft, saveLook, savedLook, DEFAULT_LOOK,
     type Accessory, type CharacterLook, type Opt,
 } from './look.ts';
 import { saveProfileLook } from '../net/profile.ts';
@@ -25,11 +25,13 @@ import { COSTUMES } from './costume.ts';
 import { suit, setSuit } from '../heroes/suit.ts';
 import { heroDayAt } from '../heroes/day.ts';
 import { serverNow } from '../net/clock.ts';
+import { pressed } from '../start/times.ts';
+import { TOUCH } from '../device.ts';
 
 type ColourKey = 'skin' | 'hair' | 'jacket' | 'trousers' | 'knit';
 
 export const Creator = component((ctx) => {
-    const st = ctx.signal({ look: { ...(savedLook() ?? DEFAULT_LOOK) } as CharacterLook });
+    const st = ctx.signal({ look: { ...(draftLook() ?? savedLook() ?? DEFAULT_LOOK) } as CharacterLook });
     // hjältedagen (heroes/day.ts): the armour is one more choice here, only while the day lasts
     const heroDay = heroDayAt(serverNow());
     const dress = ctx.signal({ on: heroDay && suit.on });
@@ -37,7 +39,7 @@ export const Creator = component((ctx) => {
     document.exitPointerLock?.();
 
     const worn = () => (dress.on ? COSTUMES.rustning : undefined);
-    const set = (next: CharacterLook) => { st.look = next; preview?.setLook(next, worn()); };
+    const set = (next: CharacterLook) => { st.look = next; if (creator.first) saveDraft(next); preview?.setLook(next, worn()); };
     const wear = (on: boolean) => { dress.on = on; preview?.setLook(st.look, worn()); if (on) preview?.play('wave', 1.2); };
     const setColour = (key: ColourKey, v: string) => set({ ...st.look, [key]: v });
     const toggle = (a: Accessory) => {
@@ -45,7 +47,11 @@ export const Creator = component((ctx) => {
         set({ ...st.look, accessories: on ? st.look.accessories.filter((x) => x !== a) : [...st.look.accessories, a] });
     };
     const shuffle = () => { set({ ...randomLook(Math.random, true), pet: st.look.pet }); preview?.express('forvanad', 0.9); };
-    const go = () => { saveLook(st.look); saveProfileLook(st.look); if (heroDay) setSuit(dress.on); closeCreator(); };
+    const go = () => {
+        // (how long the start takes is counted from here: start/times.ts)
+        if (creator.first) { saveDraft(null); pressed(); }
+        saveLook(st.look); saveProfileLook(st.look); if (heroDay) setSuit(dress.on); closeCreator();
+    };
 
     // keys typed here must not walk the player behind the creator
     const stop = (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape' && !creator.first) closeCreator(); };
@@ -151,7 +157,7 @@ export const Creator = component((ctx) => {
                         ))}
                     </div>
                     {(l.pet === 'dog' || l.pet === 'cat') && <p class="kc-note">Pälsen får samma färg som ditt hår.</p>}
-                    <p class="kc-note">Alla delar byggs av samma kapselkropp. Du kan ändra figuren senare med knappen ”figur” uppe till höger eller tangenten K.</p>
+                    <p class="kc-note">Du kan byta när du vill: välj Figur i menyn{TOUCH ? '' : ' eller tryck på K'}.</p>
                 </div>
             </div>
         );

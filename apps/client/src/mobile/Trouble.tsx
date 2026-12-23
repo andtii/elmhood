@@ -2,25 +2,28 @@
 // what went wrong (trouble.ts) and buttons to copy it or try again. Says nothing while all is well.
 import { component } from 'sigx';
 import { hud, player, travel } from '../hudState.ts';
-import { listen, loadingWorld, reloaded, report, slowNow, trouble, worldLoaded, worldUp } from './trouble.ts';
+import { listen, loadingWorld, reloaded, report, slowNow, trouble, Waited, worldLoaded, worldUp } from './trouble.ts';
 import { lightAt } from '../world/light/state.ts';
 import './trouble.css';
 
 export const Trouble = component((ctx) => {
     listen();
-    const s = ctx.signal({ slow: false, shut: false, copied: false, joinedAt: 0 });
+    const s = ctx.signal({ slow: false, shut: false, copied: false });
     // once the world has come up it isn't 'not loading' again: between the towns (a train ride,
     // trains/riding.ts) there are no tiles underfoot, and that is how it should be
-    let loadedOnce = false, jumpSince = 0;
+    let loadedOnce = false, begun = false;
+    const world = new Waited(), jump = new Waited();
     const tick = setInterval(() => {
-        if (!hud.joined) { s.joinedAt = 0; return; }
-        if (!s.joinedAt) { s.joinedAt = performance.now(); loadingWorld(); }
-        // a jump that waits this long for its ground is told of, whenever it is
-        if (travel.target) jumpSince ||= performance.now(); else jumpSince = 0;
-        const now = performance.now(), p = player.me, up = worldUp(hud.tilesLoaded, !!p && lightAt(p.position.x, p.position.z));
+        // (joined, but still making a figure: there is no world to wait for yet, nor any ground for a link's jump)
+        const on = hud.joined && hud.world, now = performance.now(), seen = !document.hidden;
+        const since = world.tick(now, on, seen), waits = jump.tick(now, on && !!travel.target, seen);
+        if (!on) { begun = false; s.slow = false; return; }
+        if (!begun) { begun = true; loadingWorld(); }
+        const p = player.me, up = worldUp(hud.tilesLoaded, !!p && lightAt(p.position.x, p.position.z));
         if (up) { worldLoaded(); loadedOnce = true; }
         const t = travel.target;
-        s.slow = slowNow((now - s.joinedAt) / 1000, jumpSince ? (now - jumpSince) / 1000 : 0, up, loadedOnce, !!t && lightAt(t.x, t.z));
+        // a jump that waits this long for its ground is told of, whenever it is
+        s.slow = slowNow(since, waits, up, loadedOnce, !!t && lightAt(t.x, t.z));
     }, 1000);
     ctx.onUnmounted(() => clearInterval(tick));
 

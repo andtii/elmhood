@@ -381,6 +381,13 @@ const Later = component((ctx) => {
     return () => <>{LATER.slice(0, s.n).map((make) => make())}</>;
 });
 
+/** Says that the world is loading from now on (hudState.ts): it isn't while a new player makes their figure. */
+const WorldOn = component((ctx) => {
+    hud.world = true;
+    ctx.onUnmounted(() => { hud.world = false; });
+    return () => null;
+});
+
 /** The game, once the player has walked in (App.tsx loads this module then). */
 export const Game = component((ctx) => {
     ctx.onUnmounted(listenForCreatorKey());
@@ -394,6 +401,7 @@ export const Game = component((ctx) => {
         // the first time: make a figure before the game starts (kuller/Creator.tsx)
         creator.first && !isHeldBack() ? <Creator /> : (
             <>
+                <WorldOn />
                 {/* high-performance: a laptop with two graphics cards draws the town on the stronger one
                     (sigx keeps its antialias: true); a phone or a one-card computer has nothing to choose */}
                 <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance' }} camera={{ fov: BASE_FOV, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>

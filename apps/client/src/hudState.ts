@@ -9,6 +9,8 @@ import { load } from './storage.ts';
 export const hud = signal({
     name: load('elmhood:name') ?? '',
     joined: false,
+    /** the world is there to load: not while a new player still makes their figure (kuller/Creator.tsx) */
+    world: false,
     /** the join form's message when /api/join refused the name */
     joinError: '',
     /** our public id ('' without accounts) and the name others see (maybe with a number: "Anna 2") */

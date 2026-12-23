@@ -1,14 +1,17 @@
 // Whether the figure creator is showing. It opens by itself the first time you play (no saved
 // look yet), and again with the K key.
 import { signal } from 'sigx';
-import { savedLook } from './look.ts';
+import { draftLook, savedLook } from './look.ts';
 import { gameKey } from '../hud/panels.ts';
 import { stopGuest } from '../account/members.ts';
 
+/** No figure saved yet, or one begun when the page started over (joining may have saved the profile's meanwhile: net/lookSync.ts). */
+const first = savedLook() == null || draftLook() != null;
+
 export const creator = signal({
-    /** No figure saved yet: the creator comes before the game starts. */
-    first: savedLook() == null,
-    open: savedLook() == null,
+    /** The creator comes before the game starts. */
+    first,
+    open: first,
     /** Bumped whenever the saved look changes, so figures can rebuild. */
     version: 0,
 });
