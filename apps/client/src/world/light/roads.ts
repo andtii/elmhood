@@ -34,6 +34,8 @@ export type RoadParts = { pos: Float32Array; nrm: Float32Array; col: Float32Arra
 export type RoadMesh = RoadParts & {
     /** its bridges' decks, piers and railings: drawn apart, as they throw a shadow (on the rails under them), or null */
     deck: RoadParts | null;
+    /** the crosses at its level crossings, which shine back at one's lamps, or null */
+    crosses: RoadParts | null;
     /** what is solid of its bridges' decks (their tops and railings) and its level crossings (panels, posts), or null */
     solid: { v: Float32Array; i: Uint32Array } | null };
 
@@ -284,17 +286,19 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
     const solid = deckMesh(decks, rails, ground, d);
     // level crossings (crossings.ts): the concrete panels in the track, level with the rails, each track's drawn by the
     // cell its crossing point is in; the crosses by the cell they stand in, on that cell's ground
-    for (const cr of crossings) panelMesh(d, cr, (k) => inCell(cr.tracks[k]!.x, cr.tracks[k]!.z), solid);
+    const signs: Out = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] };
+    for (const cr of crossings) panelMesh(d, cr, (k) => inCell(cr.tracks[k]!.x, cr.tracks[k]!.z), solid,
+        { at: (x, z) => gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z) + ROAD_LIFT, c: cr.loose ? GRAVEL : ASPHALT, type: cr.loose ? S_GRAVEL : S_ASPHALT });
     for (const cr of crossings) for (const c of crossesOf(cr, listed)) if (inCell(c.x, c.z)) {
-        const y = stand(d, post(false, cr.tracks.length), c.x, c.z, Math.atan2(c.fx, c.fz));
+        const y = stand(signs, post(false, cr.tracks.length), c.x, c.z, Math.atan2(c.fx, c.fz));
         const stem = new Geo(), n = solid.v.length / 3;
         stem.box([c.x - POST_R, y - 0.3, c.z - POST_R], [c.x + POST_R, y + 3, c.z + POST_R], GREY);
         for (const v of stem.pos) solid.v.push(v);
         for (const k of stem.idx) solid.i.push(n + k);
     }
-    if (!idx.length && !d.idx.length) return null;
+    if (!idx.length && !d.idx.length && !signs.idx.length) return null;
     const asParts = (o: Out): RoadParts => ({ pos: Float32Array.from(o.pos), nrm: Float32Array.from(o.nrm), col: Float32Array.from(o.col), tuv: Float32Array.from(o.tuv), srf: Float32Array.from(o.srf), idx: Uint32Array.from(o.idx) });
-    return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null,
+    return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null, crosses: signs.idx.length ? asParts(signs) : null,
         solid: solid.i.length ? { v: Float32Array.from(solid.v), i: Uint32Array.from(solid.i) } : null };
 }
 

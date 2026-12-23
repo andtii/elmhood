@@ -191,7 +191,7 @@ export const LightGround = component((ctx) => {
     root.name = 'light ground';
     // every cell's roads in one mesh (roadBatch.ts)
     const roads = new RoadBatch();
-    root.add(roads.mesh, roads.decks);
+    root.add(roads.mesh, roads.decks, roads.crosses);
     // every cell's houses in one mesh (houseBatch.ts)
     const houses = new HouseBatch();
     root.add(houses.mesh);

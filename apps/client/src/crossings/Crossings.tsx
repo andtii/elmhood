@@ -7,7 +7,6 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
 import { haloTexture } from '../sky/lamps.ts';
-import { reflective } from '../sky/reflex.ts';
 import { lensMaterial } from '../world/lensMaterial.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
@@ -20,6 +19,7 @@ import { townRails } from '../world/rail/towns.ts';
 import { onRedraw } from '../world/redraw.ts';
 import { layoutOf, lampsAt, type Layout } from './layout.ts';
 import { armGeo, armMatrix, lampGeo, railsIn, standing } from './model.ts';
+import { crossingPaint } from './paint.ts';
 import { closings, crossingNear, CROSSINGS_OFF } from './store.ts';
 
 /** The tracks over `c`: its town's, once they are here. */
@@ -46,7 +46,7 @@ export const Crossings = component((ctx) => {
     const root = new Group(), m = new Matrix4();
     root.name = 'crossings';
     // (the red and the yellow, of the booms and the crosses, are the signs' sheet: they shine back at one's lamps)
-    const prop = reflective(propMaterial(0.45), 'step( 0.3, max( vColor.r, max( vColor.g, vColor.b ) ) - min( vColor.r, min( vColor.g, vColor.b ) ) )'), inStreet = propMaterial(0.8);
+    const prop = crossingPaint(), inStreet = propMaterial(0.8);
     // (what lies in the street is drawn as much nearer as the street is, or that covers it from some metres off)
     ({ polygonOffset: inStreet.polygonOffset, polygonOffsetFactor: inStreet.polygonOffsetFactor, polygonOffsetUnits: inStreet.polygonOffsetUnits } = surfaceMaterial);
     inStreet.polygonOffsetFactor -= 1; inStreet.polygonOffsetUnits -= 1;
