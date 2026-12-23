@@ -26,6 +26,34 @@ export function groundUnder(x: number, y: number, z: number): number | null {
     return hit ? y + ABOVE - hit.timeOfImpact : null;
 }
 
+const over = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
+const LOW = [0.43, 0.9] as const;
+const notGround = (c: { handle: number }) => !groundColliders.has(c.handle);
+/** Is there room for somebody to stand at (x, z) with their feet at `y`: nothing that never moves but the ground within `r` m, at a bench's height and the waist? */
+export function roomToStand(x: number, y: number, z: number, r = 0.35): boolean {
+    if (!sim.world) return false;
+    for (const h of LOW) for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 4;
+        over.dir.x = Math.sin(a); over.dir.z = Math.cos(a);
+        over.origin.x = x - over.dir.x * r; over.origin.y = y + h; over.origin.z = z - over.dir.z * r;
+        if (sim.world.castRay(over as never, 2 * r, true, FIXED, GROUND_QUERY_GROUPS, undefined, undefined, notGround as never)) return false;
+    }
+    return true;
+}
+
+/** Can one walk straight from (ax, az) to (bx, bz), the feet at `y`: nothing that never moves but the ground stands between, at a bench's height and the waist? */
+export function openWay(ax: number, y: number, az: number, bx: number, bz: number): boolean {
+    const l = Math.hypot(bx - ax, bz - az);
+    if (!sim.world || l < 0.05) return !!sim.world;
+    over.dir.x = (bx - ax) / l; over.dir.z = (bz - az) / l;
+    over.origin.x = ax; over.origin.z = az;
+    for (const h of LOW) {
+        over.origin.y = y + h;
+        if (sim.world.castRay(over as never, l, true, FIXED, GROUND_QUERY_GROUPS, undefined, undefined, notGround as never)) return false;
+    }
+    return true;
+}
+
 const way = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 1, z: 0 } };
 const blocksCamera = (c: { handle: number }) => !thinColliders.has(c.handle);
 const blocksAbove = (c: { handle: number }) => !thinColliders.has(c.handle) && !groundColliders.has(c.handle);

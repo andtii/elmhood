@@ -11,7 +11,7 @@ type V4 = [number, number, number, number];
 /** What a surface is (material.ts). */
 export const PAINT = 0, PANE = 1, HEAD = 2, TAIL = 3, INSIDE = 4, MARK = 5, SIGN = 6, NUMBER = 7, RIBS = 8, STRIPES = 9, /** letters in the surface's colour, on the paint of its livery */ WORD = 10, /** what is in the car, in its own light; the livery says what is drawn on it (inside/draw.ts) */ ROOM = 11;
 /** Whose paint it is: the plain colour, or one the shader works out from the place on the car. */
-export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3, SJBLACK = 4, SNALL = 5, /** a container's corrugated walls (with RIBS) */ BOX = 6, X55 = 7;
+export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3, SJBLACK = 4, SNALL = 5, /** a container's corrugated walls (with RIBS) */ BOX = 6, X55 = 7, /** the plain colour of what has no paint: logs, canvas */ MATT = 8;
 /** How a part moves: with the car, a door's leaf, the front or the rear bogie, their wheels. */
 export const FIXED = 0, LEAF = 1, BOGIE = 2, WHEELS = 4;
 

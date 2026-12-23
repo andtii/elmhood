@@ -55,6 +55,8 @@ praise the new venture: good concept").
 - Where everything stands, and how many there are. The tables by the red benches are small so that one
   can get up past them. The shuffleboard's length (14 feet) and the pool table's (7).
 - That the front lies here and not nearer the yellow house.
+- The cellar's floor tiles are half a metre with paler joints, and its lamps shine stronger than real ones would: on
+  walls and a floor nearly black one saw no light from them.
 
 **Not there**: the dark dining room with curtains and velvet chairs, the round mirrors and wire lamps, the
 drums on the stage, the glasses over the bar, the tin signs, the kitchen and the toilets. The windows to the

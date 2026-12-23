@@ -1,7 +1,7 @@
 // Freight trains: Green Cargo's Rd2 (an Rc2 done up, the body it shares with SJ's Rc6: rc.ts) and the wagons it
 // pulls: steel coils under a tarpaulin, containers, timber. What they are made from and what is guessed:
 // refs.md. When they run is made up: packages/protocol/src/freight.ts. They pass without stopping.
-import { BOX, CarBuilder, NUMBER, PAINT, RIBS, SJBLACK, TAIL, surface, type Surface, type V3 } from './build.ts';
+import { BOX, CarBuilder, MATT, NUMBER, PAINT, RIBS, SJBLACK, TAIL, surface, type Surface, type V3 } from './build.ts';
 import { HEADEND, HEAD_, NUMBER_UV, ROOM, rc } from './rc.ts';
 import { buffers, type Section } from './loco.ts';
 import { DARK, UNDER, bogie, endWall, hull, onSide, widthAt } from './shapes.ts';
@@ -137,7 +137,7 @@ const wagon = (b: CarBuilder, len: number, pivot: number, high: number): CarMode
 const COIL = 12.04, HOOD: Section = [[1.5, 1.14], [1.5, 2.75], [1.43, 3.2], [1.22, 3.62], [0.86, 3.93], [0.45, 4.06], [0, 4.1]];
 const HOOP = HOOD.map(([z, y]) => [z === 0 ? 0 : z + 0.05, y > 3 ? y + 0.05 : y]) as Section;
 function coil(cloth: string, hoop: string, steel: string, board: string): CarModel {
-    const b = new CarBuilder(), c = surface(cloth), dark = surface(hoop), st = surface(steel), E = COIL / 2 - 0.72;
+    const b = new CarBuilder(), c = surface(cloth, PAINT, MATT), dark = surface(hoop), st = surface(steel), E = COIL / 2 - 0.72;
     frame(b, COIL, 3.5, 1.16, st, 2.1);
     b.into = 'both';
     hull(b, { x0: -E, x1: E, section: HOOD, doors: [], wins: [], paint: () => c, far: { door: () => c, rows: HOOD.map((p) => p[1]) } });
@@ -198,7 +198,7 @@ function containers(a: [string, string], c: [string, string]): CarModel {
 }
 
 // ---- timber --------------------------------------------------------------------------------------------
-const BARK = ['#7a5237', '#6b4a35', '#8a6142', '#74503a'].map((c) => surface(c)), CUT = ['#d9ac6f', '#cf9d5e', '#e0b87e'].map((c) => surface(c));
+const BARK = ['#7a5237', '#6b4a35', '#8a6142', '#74503a'].map((c) => surface(c, PAINT, MATT)), CUT = ['#d9ac6f', '#cf9d5e', '#e0b87e'].map((c) => surface(c, PAINT, MATT));
 /** One pile, 5.4 m long, its middle at x: logs lying along the wagon, held by three stakes a side. */
 function pile(b: CarBuilder, x: number, seed: number) {
     const r = 0.145, half = 2.7, rows = 9, y0 = 1.3, n = 8;
@@ -219,7 +219,7 @@ function pile(b: CarBuilder, x: number, seed: number) {
         }
     }
     // dark between the logs
-    b.box(x - half + 0.25, x + half - 0.25, y0, y0 + rows * r * 1.74 - 0.1, -1.0, 1.0, surface('#3a2c22'), 'b');
+    b.box(x - half + 0.25, x + half - 0.25, y0, y0 + rows * r * 1.74 - 0.1, -1.0, 1.0, surface('#3a2c22', PAINT, MATT), 'b');
     b.into = 'far';
     const t = y0 + rows * r * 1.74 + 0.05;
     b.box(x - half, x + half, y0, t, -1.17, 1.17, BARK[1]!, 'bfr');

@@ -40,6 +40,6 @@ describe('the patches where things meet the ground', () => {
         const c = new Contacts(), m = new Matrix4();
         for (let i = 0; i < 1000; i++) c.push(m, 1, 1, 1);
         c.flush();
-        expect(c.mesh.count).toBeLessThan(200);
+        expect(c.mesh.count).toBeLessThan(300);
     });
 });

@@ -2,7 +2,7 @@
 // towards it, y above the generated base). Shared by building.tsx (the front and the collider),
 // pub-inside.ts (the rooms) and ../../halls.ts. What is known and what is guessed: refs.md. Plain
 // numbers: to move a wall, change it here.
-import { LocalFrame, MeshBuilder, frameBox, openBlock, sheet, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, frameBox, openBlock, placeChance, roomWall, sheet, type GenBuilding, type RoomBox, type V3 } from '@elmhood/town-kit';
 import { Color } from 'three';
 import { furnish } from './pub-things.ts';
 
@@ -124,9 +124,38 @@ export function woodFloor(m: MeshBuilder, f: LocalFrame, c: Color) {
     for (const [u0, u1, v1] of [[R.u0, S.u0, TILED], [S.u1, R.u1, TILED], [S.u0, S.u1, S.open]] as const) sheet(m, f.P(u0, R.v0, FLOOR), f.N(u1 - u0, 0, 0), f.N(0, v1 - R.v0, 0), c, f.N(0, 0, 1), 1);
 }
 
+/** The two rooms for the shade in their corners (town-kit's shadeCorners), with what stands on the cellar's floor:
+ *  the bar, the tables with their chairs, the barrels, the stage and the games' tables. */
+export const STREET_ROOM: RoomBox = { u0: ROOM.u0, u1: ROOM.u1, v0: ROOM.v0, v1: ROOM.v1, y0: FLOOR, y1: CEIL };
+const round4 = (u: number, v: number, w: number, d: number) => ({ u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 });
+export const CELLAR_ROOM: RoomBox = {
+    u0: CELLAR.u0, u1: CELLAR.u1, v0: CELLAR.v0, v1: CELLAR.v1, y0: CELLAR_FLOOR, y1: CELLAR_CEIL,
+    stands: [
+        { u0: -17.9, u1: -17.3, v0: 14.4, v1: 20.4 }, { u0: STAGE.u0, u1: STAGE.u1, v0: STAGE.v0, v1: CELLAR.v1 },
+        ...[[-23.6, 14.5], [-20.7, 14.5], [-23.6, 17.4], [-20.7, 17.4]].map(([u, v]) => round4(u!, v!, 1.1, 1.3)),
+        ...[[-23.4, 20.4], [-20.6, 20.4], [-29.2, 19.6]].map(([u, v]) => round4(u!, v!, 0.5, 0.5)),
+        round4(POOL.u, POOL.v, POOL.length, POOL.width), round4(SHUFFLE.u, SHUFFLE.v, SHUFFLE.length, SHUFFLE.width),
+    ],
+};
+
+/** The cellar's dark floor tiles, half a metre, each a shade of its own, with paler joints between; in four by what
+ *  stands on them, for its shade. */
+function cellarTiles(m: MeshBuilder, f: LocalFrame, tile: Color, joint: Color) {
+    const R = CELLAR_ROOM, T = 0.55, gap = 0.008, y = CELLAR_FLOOR, c = new Color(), up = f.N(0, 0, 1);
+    sheet(m, f.P(R.u0, R.v0, y - 0.004), f.N(R.u1 - R.u0, 0, 0), f.N(0, R.v1 - R.v0, 0), joint, up, 1.2);
+    for (let u = R.u0; u < R.u1 - 0.02; u += T) for (let v = R.v0; v < R.v1 - 0.02; v += T) {
+        const ue = Math.min(u + T, R.u1) - gap, ve = Math.min(v + T, R.v1) - gap, by = R.stands!.some((s) => u < s.u1 + 0.35 && ue > s.u0 - 0.35 && v < s.v1 + 0.35 && ve > s.v0 - 0.35), n = by ? 2 : 1;
+        c.copy(tile).multiplyScalar(0.86 + 0.28 * placeChance(u, v, 5));
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+            const a = u + gap, b = v + gap, p = a + ((ue - a) * i) / n, q = a + ((ue - a) * (i + 1)) / n, r = b + ((ve - b) * j) / n, s = b + ((ve - b) * (j + 1)) / n;
+            m.quad(f.P(p, r, y), f.P(q, r, y), f.P(q, s, y), f.P(p, s, y), c, up);
+        }
+    }
+}
+
 /** The rooms' bare surfaces, seen from inside: floors, walls, ceilings, the steps. A builder each for
  *  the street floor (`up`), the stairwell (`well`: both seen from the street) and the cellar (`down`). */
-export function shell(up: MeshBuilder, well: MeshBuilder, down: MeshBuilder, f: LocalFrame, c: Record<'tiles' | 'wall' | 'ceil' | 'cFloor' | 'cWall' | 'cCeil' | 'step' | 'rise', Color>) {
+export function shell(up: MeshBuilder, well: MeshBuilder, down: MeshBuilder, f: LocalFrame, c: Record<'tiles' | 'wall' | 'ceil' | 'cFloor' | 'cJoint' | 'cSkirt' | 'cWall' | 'cCeil' | 'step' | 'rise', Color>) {
     let m = up;
     const d = (u: number, v: number, y: number): V3 => f.N(u, v, y);
     const flat = (u0: number, u1: number, v0: number, v1: number, y: number, col: Color, up: 1 | -1) => sheet(m, f.P(u0, v0, y), d(u1 - u0, 0, 0), d(0, v1 - v0, 0), col, f.N(0, 0, up), 1.2);
@@ -159,14 +188,14 @@ export function shell(up: MeshBuilder, well: MeshBuilder, down: MeshBuilder, f: 
     }
     // the cellar
     m = down;
-    flat(C.u0, C.u1, C.v0, C.v1, CELLAR_FLOOR, c.cFloor, 1);
+    cellarTiles(m, f, c.cFloor, c.cJoint);
     flat(C.u0, S.u0, C.v0, C.v1, CELLAR_CEIL, c.cCeil, -1); flat(S.u1, C.u1, C.v0, C.v1, CELLAR_CEIL, c.cCeil, -1);
     flat(S.u0, S.u1, C.v0, S.open, CELLAR_CEIL, c.cCeil, -1); flat(S.u0, S.u1, S.v1 + 0.1, C.v1, CELLAR_CEIL, c.cCeil, -1);
-    round(C, CELLAR_FLOOR, CELLAR_CEIL, c.cWall);
-    upright(C.u0, C.v1, C.u1, C.v1, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, 0, -1);
+    const look = { plaster: c.cWall, skirting: c.cSkirt, trim: c.cSkirt };
+    const wall = (a: [number, number], b: [number, number], n: [number, number]) => roomWall(m, f, a, b, n, CELLAR_FLOOR, CELLAR_CEIL, look);
+    wall([C.u0, C.v0], [C.u0, C.v1], [1, 0]); wall([C.u1, C.v0], [C.u1, C.v1], [-1, 0]); wall([C.u0, C.v0], [C.u1, C.v0], [0, 1]); wall([C.u0, C.v1], [C.u1, C.v1], [0, -1]);
     // the stairs' box, seen from the cellar
-    upright(S.u0 - 0.1, S.open, S.u0 - 0.1, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, -1, 0);
-    upright(S.u1 + 0.1, S.open, S.u1 + 0.1, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, 1, 0);
-    upright(S.u0 - 0.1, S.v1 + 0.1, S.u1 + 0.1, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, 0, 1);
+    const a = S.u0 - 0.1, b = S.u1 + 0.1, v = S.v1 + 0.1;
+    wall([a, S.open], [a, v], [-1, 0]); wall([b, S.open], [b, v], [1, 0]); wall([a, v], [b, v], [0, 1]);
     for (const u of [S.u0 - 0.1, S.u1]) upright(u, S.open, u + 0.1, S.open, CELLAR_FLOOR, CELLAR_CEIL, c.cWall, 0, -1);
 }

@@ -106,7 +106,8 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPic
         for (const v of by) v.draw();
         g.restore();
     }
-    for (const r of t.rails) line(r.pts, 4.5, '#77706a'); // track bed (tracks are drawn by the railway code)
+    // track bed (tracks are drawn by the railway code), and beside it stones and grit thinning out into the grass
+    for (const [w, c] of [[6.6, 'rgba(119,112,106,0.28)'], [5.6, 'rgba(119,112,106,0.45)'], [4.5, '#77706a']] as const) for (const r of t.rails) line(r.pts, w, c);
 }
 
 /** A worker's pixels as something to draw. */
