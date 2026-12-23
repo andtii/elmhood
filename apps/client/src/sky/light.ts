@@ -50,6 +50,8 @@ export class Light {
     key = new Color(); keyIntensity = 0;
     /** how dark its shadows are, 0..1: none under a grey sky or a sun on the horizon */
     shadow = 0;
+    /** straight up, as the light from all round has it: less blue than the sky one sees, or all that lies in shade is blue */
+    above = new Color();
     /** image-based light from the dome, and a fill from above and below */
     envIntensity = 0.75; fillIntensity = 0.15;
     fillUp = new Color(); fillDown = new Color();
@@ -59,8 +61,15 @@ export class Light {
     figures = new Color();
 }
 
+/** How light what faces up is in the shade of a clear sky, at sun heights: the eye takes the evening's sky for as bright as
+ *  noon's, so the ground under it can't lie black. (A clear sky's own light falls to a third of a grey one's.) */
+const SHADE: [h: number, light: number][] = [[-9, 0.245], [-5, 0.27], [-2, 0.34], [1, 0.48], [5, 0.52], [12, 0.52], [30, 0.44], [50, 0.42]];
+/** How much of a sky's light comes from high up, on what faces up (dome.ts' gradient, summed). */
+const FROM_ABOVE = 0.91;
+const luma = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+
 const NIGHT_PLANTS = new Color('#8ea6da'), NIGHT_FIGURES = new Color('#7f93c8');
-const WHITE = new Color(1, 1, 1), DAY_UP = new Color('#dfeaf3'), DAY_DOWN = new Color('#5f6b4a'), NIGHT_UP = new Color('#8fa8dc'), NIGHT_DOWN = new Color('#3c4762'), SNOW_DOWN = new Color('#b9c4d0');
+const WHITE = new Color(1, 1, 1), DAY_UP = new Color('#f4f0e8'), DAY_DOWN = new Color('#5f6b4a'), NIGHT_UP = new Color('#9db0d8'), NIGHT_DOWN = new Color('#3c4762'), SNOW_DOWN = new Color('#b9c4d0');
 
 export function lightAt(q: LightIn, out: Light): Light {
     let i = 0;
@@ -83,7 +92,7 @@ export function lightAt(q: LightIn, out: Light): Light {
     out.fog.copy(out.horizon);
 
     const haze = Math.max(q.fog, q.rain * 0.22, q.snowfall * 0.5);
-    out.fogNear = 180 * Math.pow(0.01, haze);
+    out.fogNear = 60 * Math.pow(0.03, haze);
     out.fogFar = 900 * Math.pow(0.07, haze);
 
     // the sun until it has set, then the moon: whichever it is has no light at the change
@@ -94,7 +103,8 @@ export function lightAt(q: LightIn, out: Light): Light {
         let s = 0;
         while (s < suns.length - 2 && q.sun > suns[s + 1].h) s++;
         out.key.lerpColors(suns[s].c, suns[s + 1].c, clamp((q.sun - suns[s].h) / (suns[s + 1].h - suns[s].h)));
-        out.keyIntensity = 3.4 * sunK * through;
+        // (a low sun is the light one sees an evening by: stronger than it measures, or its gold drowns in the sky's grey)
+        out.keyIntensity = 3.4 * sunK * (1 + 0.72 * smooth(q.sun, -8, 2) * (1 - smooth(q.sun, 11, 28))) * through;
         out.shadow = smooth(q.sun, 2, 9) * (1 - out.grey);
     } else {
         out.key.copy(MOONLIGHT);
@@ -103,10 +113,15 @@ export function lightAt(q: LightIn, out: Light): Light {
     }
 
     // a grey sky gives little sun and much light from all round
-    out.envIntensity = mix(0.75, 0.9, 1 - sunK) * (1 + 0.5 * out.grey * day);
     out.fillIntensity = mix(1.8, 0.15 + 0.5 * out.grey + 0.25 * (1 - sunK), day);
     out.fillUp.lerpColors(NIGHT_UP, DAY_UP, day);
     out.fillDown.lerpColors(NIGHT_DOWN, DAY_DOWN, day).lerp(SNOW_DOWN, q.snowCover * 0.6 * day);
+    out.above.copy(out.horizon).multiplyScalar(0.75).lerp(out.zenith, 0.35 + 0.65 * out.grey);
+    let j = 0;
+    while (j < SHADE.length - 2 && q.sun > SHADE[j + 1][0]) j++;
+    const [h0, s0] = SHADE[j], [h1, s1] = SHADE[j + 1];
+    const clear = (mix(s0, s1, clamp((q.sun - h0) / (h1 - h0))) - luma(out.fillUp) * out.fillIntensity / Math.PI) / mix(luma(out.horizon), luma(out.above), FROM_ABOVE);
+    out.envIntensity = mix(Math.max(0.6, Math.min(1.5, clear)), mix(0.75, 0.9, 1 - sunK) * (1 + 0.5 * day), out.grey);
 
     // snow throws the light back up at everything
     out.envIntensity *= 1 + 0.35 * q.snowCover * day;

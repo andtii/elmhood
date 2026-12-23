@@ -22,7 +22,7 @@ import { ground, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
 import { doorHalos, updateLamps } from './lamps.ts';
-import { figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
+import { farLight, figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
 import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
 
@@ -58,7 +58,7 @@ export const Sky = component((ctx) => {
     const dome = makeDome(), u = dome.uniforms;
     // the image-based light comes from a dome of its own, sharing the uniforms
     const bakeDome = makeDome();
-    bakeDome.mat.uniforms = { ...u, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
+    bakeDome.mat.uniforms = { ...u, uZenith: { value: light.above }, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
     const envScene = new Scene();
     envScene.add(bakeDome.mesh);
     const pmrem = new PMREMGenerator(gl);
@@ -113,6 +113,7 @@ export const Sky = component((ctx) => {
         const k = fogReach(q, VIEW);
         fog.near = l.fogNear * k; fog.far = l.fogFar * k;
         three.scene.environmentIntensity = l.envIntensity;
+        farLight.value.lerpColors(l.horizon, l.above, 0.6).multiplyScalar(l.envIntensity);
         plantLight.value.copy(l.plants); figureLight.value.copy(l.figures);
         buildingUniforms.uNight.value = l.night;
         buildingUniforms.uLitShare.value = litShare(e.hour);

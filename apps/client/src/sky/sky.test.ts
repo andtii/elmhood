@@ -199,6 +199,20 @@ describe('the light', () => {
         expect(light({ fog: 1 }).fogFar).toBeLessThan(100);
         expect(light({}).fogFar).toBe(900);
     });
+    it('leaves no ground black or blue in the shade by day, nor under a bright evening sky', () => {
+        // what faces up gets of the sky, as dome.ts has it (nine tenths from high up), and of the fill
+        const shade = (sun: number) => {
+            const l = light({ sun }), of = (k: 'r' | 'g' | 'b') => (l.horizon[k] * 0.09 + l.above[k] * 0.91) * l.envIntensity + l.fillUp[k] * l.fillIntensity / Math.PI;
+            return { lum: of('r') * 0.2126 + of('g') * 0.7152 + of('b') * 0.0722, blue: of('b') / of('r'), sun: l.keyIntensity / Math.PI * Math.sin(sun * Math.PI / 180) };
+        };
+        for (const sun of [3, 6, 10, 20, 40, 57]) {
+            expect(shade(sun).lum, `at ${sun}`).toBeGreaterThan(0.4);
+            expect(shade(sun).blue, `at ${sun}`).toBeLessThan(2.3);
+        }
+        // and it is still shade: at noon the sun gives twice as much again, in the evening half as much
+        expect(shade(50).sun).toBeGreaterThan(1.8 * shade(50).lum);
+        expect(shade(10).sun).toBeGreaterThan(0.45 * shade(10).lum);
+    });
     it('homes light up in the evening and go dark at night', () => {
         expect(litShare(19)).toBeGreaterThan(0.6);
         expect(litShare(2)).toBeLessThan(0.1);
