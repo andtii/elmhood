@@ -54,7 +54,8 @@ How the houses look is in `looks.ts`, one line a house. Lengths along a street r
 - `w1192364642`'s attic windows and its many small chimneys.
 - No rear walls were seen.
 - `w1409142695` and `…696`: each has a gable of its own; in life they share one, its ridge over the wall between them.
-- `w1192364602`'s roof lies over its rear wing too, so it is lower and wider than the real one; its garage, well back on the right, isn't on the map.
+- `w1192364602`'s roof lies over its rear wing too, so it is lower and wider than the real one; its garage, well back on the right, is `lm325_9680`: its front was seen,
+  its place and height are the map's and the laser's, its roof's colour is a guess (not seen from the street).
 - `w1192364606`'s door and its yard side.
 - `w1192364601`'s front door (not in any picture: here in the north gable, by the drive), its red balcony there, and how far its white extension goes.
 - `lm6_7850`: its openings, door and way in; no way in was seen from Skånevägen, so its garden has none.
@@ -65,12 +66,14 @@ How the houses look is in `looks.ts`, one line a house. Lengths along a street r
 - The flats' white bands with tall windows over the entrances, their windows in the roof and the garages in `…643`'s right gable aren't drawn.
 - How high the pairs' low ends are: Laserdata skog © Lantmäteriet, processed, CC BY 4.0, good to 0.1–0.2 m. `w1409141768`'s right end is less sure and its left one had too few
   points, so it is as high as the house's eaves here. By the laser `w1409142697`'s right end isn't low: left as it was, to look at again.
-- `w1192364607`'s garage is on no map: its width, front and colours were seen; how deep it is, its height and how its roof lies are guesses. Its glass blocks in the right wall aren't drawn.
-- `w1409194885`, `w1409192414`'s garage: its front was seen, 5.6 m by eye, 4.7 m on the map, so its two doors are drawn a little nearer each other; how high they are is a guess.
-- `…598`'s garage and hut are on no map and aren't drawn.
+- `w1192364607`'s garage is on no map: its front and colours were seen (looked at again, May 2026), how deep it is, its height and its ridge along the street are the laser's
+  (Laserdata skog © Lantmäteriet, processed, CC BY 4.0). It reaches in front of the house's corner; the low lean-to of slats on its right side and the house's glass blocks aren't drawn.
+- `w1409194885`, `w1409192414`'s garage: its front was seen, 5.4 m by eye, 4.7 m on the map, so its two doors (2.1 m high, by eye) are drawn a little nearer each other.
+- `…598`'s garage and glazed hut are `lm649_8905`: where they stand is the map's, their height the laser's, the red gates and the hut's glass were seen; in life their low roof
+  climbs a little away from the street, here it is flat. The carport on its right is on no map: its front was seen, its depth is the laser's; its white side railing isn't drawn.
 - `w1192364605` shares its gravel opening with `…606`; the lower hedge on its north side is left out. It was mostly hidden by its hedge: the size of its cross gable is a guess, its south side wasn't seen.
-- `w1409183099`: its rear wing and the deck at its west gable aren't drawn. Its bay (3 m wide, some 0.7 m out, by eye) has straight sides here and no awning;
-  so has `w1192364598`'s (2.8 m wide, 0.6 m out). That each begins just under its sill, and its roof's colour, are guesses.
+- `w1409183099`: its rear wing and the deck at its west gable aren't drawn. Its bay (2.5 m wide at the wall, 1.5 at its front, 0.6 m out, down to the ground, by eye) has straight sides here, between the two widths, and no awning;
+  so has `w1192364598`'s (2.8 m wide, 0.6 m out). That this one begins just under its sill, and its roof's colour, are guesses.
 - `w1409183101`'s north side and its garage, seen only in part; `…103`'s east and south sides and the canopy at its far end.
 - `w1409185521`: nothing measured its height. The outline is one deep block, so the roof covers what in life is a house with a lower hipped front part;
   the veranda is drawn as windows and a door in the wall. Of `…519`'s wide opening only the top was seen: taken for a garage door.
