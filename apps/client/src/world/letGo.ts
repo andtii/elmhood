@@ -17,7 +17,7 @@ export function letGo(root: Object3D, keep: (m: Mesh) => 'all' | 'shape' | 'noth
         const m = o as Mesh & { isInstancedMesh?: boolean };
         if (!m.isMesh || m.isInstancedMesh) return;
         const what = keep(m), g = m.geometry;
-        if (what === 'all' || g.userData.keepVertices) return;
+        if (what === 'all') return;
         if (!g.boundingSphere) g.computeBoundingSphere();
         for (const [name, a] of Object.entries(g.attributes) as [string, BufferAttribute][]) if (what === 'nothing' || name !== 'position') a.onUpload(drop);
         if (g.index && what === 'nothing') g.index.onUpload(drop);

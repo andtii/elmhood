@@ -11,14 +11,12 @@ import { BATHS } from '../swim/places.ts';
 import { wakeGeometry, wakeMaterial } from '../vehicles/hull.ts';
 import { frameMatrix } from '../vehicles/cabin.ts';
 import { TimeSigns } from '../world/timeSign.ts';
-import { reflectBoat } from '../world/water/reflections.ts';
 import { WATER_ORDER } from '../world/water/material.ts';
 import { buildBoat, HULL, LAMPS } from './model.ts';
 import { byLake, departures, FAST, STOPS } from './route.ts';
 import { boats, boatTick, drawnAt, dropBoats, gateOpen, hour, LEVEL, SEEN, signSpot } from './riding.ts';
 
 export const Boat = component((ctx) => {
-    const release = boats.map(b => reflectBoat(b.frame, HULL.w, HULL.l));
     const root = new Group();
     root.name = 'boat';
     const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -68,7 +66,6 @@ export const Boat = component((ctx) => {
     });
     ctx.onUnmounted(() => {
         off(); if (rapier.world) dropBoats();
-        for (const forget of release) forget();
         signs.dispose();
         if (shapes) { for (const g of [shapes.hull, shapes.gate, shapes.wake, shapes.lamp]) g.dispose(); for (const m of shapes.lamps) m.dispose(); }
         for (const m of [paint, wood, foam]) m.dispose();

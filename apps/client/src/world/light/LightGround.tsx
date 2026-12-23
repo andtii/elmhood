@@ -25,9 +25,7 @@ import { cellCorner, cellHeight, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, 
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
 import { waterQuads } from '../water/lake.ts';
-import { updateReflections } from '../water/reflections.ts';
-import { detailWater, waterSheet } from '../water/sheet.ts';
-import { tickWater } from '../water/material.ts';
+import { tickWater, setLakeRoom, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
 import { edgeSigs, landingOf, lightCap, remakeDue, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
@@ -118,8 +116,13 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             // its lakes' water (world/water/): one mesh, the game's one water material
             const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
             if (wq.index.length) {
-                const sheet = waterSheet(wq.position, wq.index, { origin: [c.x, c.z], step: LIGHT_STEP, n, heights: cell.heights }, `light water ${cell.tx}_${cell.ty}`);
-                group.add(sheet.object); parts.push(sheet);
+                const wg = new BufferGeometry();
+                wg.setAttribute('position', new BufferAttribute(wq.position, 3));
+                wg.setIndex(new BufferAttribute(wq.index, 1));
+                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg);
+                const wm = new Mesh(wg, waterMaterial());
+                wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
+                group.add(wm); parts.push(wg);
             }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
@@ -274,11 +277,6 @@ export const LightGround = component((ctx) => {
 
     useTimedFrame('mark', (_, dt) => {
         tickWater();
-        if (three.camera) {
-            const { x, y, z } = three.camera.position;
-            detailWater(x, z);
-            updateReflections(x, y, z);
-        }
         roads.update();
         houses.update();
         acc += dt;

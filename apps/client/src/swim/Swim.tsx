@@ -16,9 +16,6 @@ import { roomShown } from '../hall/shown.ts';
 import { timed } from '../meter/timing.ts';
 import { lake, poolAt } from './state.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
-import { reflectPosts } from '../world/water/reflections.ts';
-import { surfaceAt } from '../world/water/surface.ts';
-import { environment } from '../sky/environment.ts';
 import { WATER_ORDER, WATER_RGB } from '../world/water/material.ts';
 import { DECK_UP, onJetty, over, type Jetty } from './jetty.ts';
 import { BATHS } from './places.ts';
@@ -28,14 +25,12 @@ import { splashSound, strokeSound } from './sound.ts';
 const NEAR = 220, DROP = 300;           // m: a jetty is made and let go
 const POOL = 60, POOL_DROP = 90;        // m: a hall's pool is made and let go
 const SEEN = 60;                        // m: others' rings
-const POST_RINGS = 48;
-type Post = { x: number; z: number; level: number; depth: number };
 const RINGS = 40, RING_S = 1.8, DROPS = 90, DROP_S = 0.9;
 const PLANK = new Color('#9a7f5c'), DARK = new Color('#6d5840'), STEEL = new Color('#c9ced2');
 
 /** The deck of `j` over water at `level`, into `m`: planks, posts down to the bottom, and a ladder at its end if it is the `last`.
  *  False when the ground there isn't loaded. `up`: a hair over the deck it meets. */
-function deck(m: MeshBuilder, j: Jetty, level: number, last: boolean, up: number, posts: Post[]): boolean {
+function deck(m: MeshBuilder, j: Jetty, level: number, last: boolean, up: number): boolean {
     const ux = -Math.sin(j.yaw), uz = -Math.cos(j.yaw), y = level + DECK_UP + up, n = Math.round(j.len / 0.16);
     for (let i = 0; i < n; i++) {
         const [x, z] = onJetty(j, ((i + 0.5) / n) * j.len, 0);
@@ -47,7 +42,6 @@ function deck(m: MeshBuilder, j: Jetty, level: number, last: boolean, up: number
         for (let a = 1; a < j.len; a += 3) {
             const [px, pz] = onJetty(j, a, b * (j.wid / 2 - 0.1)), g = heightAt(px, pz);
             if (g == null) return false;
-            if (g < level - 0.1) posts.push({ x: px, z: pz, level, depth: level - g });
             if (g < y - 0.3) standingBox(m, px, pz, g - 0.4, y - 0.05, 0.08, 0.08, ux, uz, DARK);
         }
         if (!last) continue;
@@ -65,7 +59,7 @@ export const Swim = component((ctx) => {
     const foam = new MeshStandardMaterial({ roughness: 0.6, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const wet = new MeshStandardMaterial({ color: '#cfe4ec', roughness: 0.3 }), wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     foam.defines = { NO_WEATHER: '' }; wet.defines = { NO_WEATHER: '' };
-    const rings = new InstancedMesh(new RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2), foam, RINGS + POST_RINGS);
+    const rings = new InstancedMesh(new RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2), foam, RINGS);
     const drops = new InstancedMesh(new IcosahedronGeometry(1, 0), wet, DROPS);
     for (const m of [rings, drops]) { m.count = 0; m.visible = false; m.frustumCulled = false; root.add(m); }
     rings.renderOrder = WATER_ORDER + 1;
@@ -110,11 +104,11 @@ export const Swim = component((ctx) => {
 
     // ---------- the jetties ----------
     const rapier = useRapier();
-    const made = new Map<string, { mesh: Mesh; collider: number; release(): void; posts: Post[] }>();
+    const made = new Map<string, { mesh: Mesh; collider: number }>();
     const drop = (id: string) => {
         const d = made.get(id)!;
         dropCollider(rapier.world, d.collider); removeFloor(`jetty-${id}`);
-        d.release(); d.mesh.geometry.dispose(); d.mesh.removeFromParent(); made.delete(id);
+        d.mesh.geometry.dispose(); d.mesh.removeFromParent(); made.delete(id);
     };
     const jetties = () => {
         for (const p of BATHS) {
@@ -122,14 +116,13 @@ export const Swim = component((ctx) => {
             if (made.has(p.id)) { if (d > DROP) drop(p.id); continue; }
             if (d > NEAR || !R || !world) continue;
             const [ex, ez] = onJetty(j, Math.min(j.len - 0.5, 15), 0), l = waterAt(ex, ez), m = new MeshBuilder();
-            const posts: Post[] = [];
             // (a deck ends where no other goes on from it)
             const ends = (q: Jetty) => { const [x, z] = onJetty(q, q.len, 0); return !p.decks.some((o) => o !== q && over(o, x, z, 0.1)); };
-            if (l == null || !p.decks.every((q, i) => deck(m, q, l, ends(q), i * 0.004, posts))) continue;
+            if (l == null || !p.decks.every((q, i) => deck(m, q, l, ends(q), i * 0.004))) continue;
             const t = m.trimesh(), mesh = new Mesh(m.geometry(), wood);
             mesh.castShadow = mesh.receiveShadow = true;
             root.add(mesh);
-            made.set(p.id, { mesh, posts, release: reflectPosts(posts), collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
+            made.set(p.id, { mesh, collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
             addFloor(`jetty-${p.id}`, (x, z) => (p.decks.some((q) => over(q, x, z)) ? l + DECK_UP : null));
         }
     };
@@ -176,25 +169,11 @@ export const Swim = component((ctx) => {
             if (d < SEEN) swimmer(id, anim, p.x, p.y, p.z, d, dt); else seen.delete(id);
         }
         for (const id of seen.keys()) if (id >= 0 && !remotes.has(id)) seen.delete(id);
-        if (!made.size && !ringList.length && !dropList.length) { if (rings.visible || drops.visible) rings.visible = drops.visible = false; return; }
+        if (!ringList.length && !dropList.length) { if (rings.visible || drops.visible) rings.visible = drops.visible = false; return; }
         // in a hall the rings are as light as its room, whatever the sky does
         const hall = !!poolAt(ringList[0]?.x ?? 0, ringList[0]?.y ?? 0, ringList[0]?.z ?? 0);
         foam.emissive.set(hall ? '#e8f6f8' : '#000000');
         let n = 0;
-        // A broken collar where the chop meets a pile, in the swimmers' ring batch.
-        const seconds = environment.now / 1000;
-        if (!hall && environment.wind > 0.5) for (const bath of BATHS) {
-            const posts = made.get(bath.id)?.posts;
-            if (!posts) continue;
-            for (let i = 0; i < posts.length && n < POST_RINGS; i++) {
-                const p = posts[i]!;
-                if ((p.x - me.position.x) ** 2 + (p.z - me.position.z) ** 2 > 24 ** 2) continue;
-                const wave = surfaceAt(p.x, p.z, seconds, p.depth, p.level);
-                const r = 0.16 + 0.055 * Math.sin(3 * seconds + p.x);
-                rings.setColorAt(n, tone.copy(WATER).lerp(FOAM, 0.28 + Math.min(0.52, Math.abs(wave) * 5)));
-                rings.setMatrixAt(n++, m4.makeScale(r, 1, r * 1.15).setPosition(p.x, p.level + wave + 0.012, p.z));
-            }
-        }
         for (let i = ringList.length - 1; i >= 0; i--) {
             const r = ringList[i]!;
             r.t += dt;
