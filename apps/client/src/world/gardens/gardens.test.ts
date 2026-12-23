@@ -255,6 +255,14 @@ describe('gardens', () => {
         expect(tris(20)).toBeLessThan(100);
         for (const day of [130, 155, 196, 293]) { expect(tris(day), `${day}`).toBeLessThan(290); expect(high(day)).toBeGreaterThan(high(20) + 0.05); expect(high(day)).toBeLessThan(0.5); }
     });
+    it('vegetables grow in the boxes of earth by the day, and none in winter', () => {
+        const high = (kind: 'beds' | 'greenhouse', day: number) => Math.max(...thingModel(kind, 0.3, 1, day).rest.pos.filter((_, i) => i % 3 === 1)), tris = (kind: 'beds' | 'greenhouse', day: number) => thingModel(kind, 0.3, 1, day).rest.idx.length / 3;
+        expect(high('beds', 20)).toBeCloseTo(0.35);   // (the boards)
+        expect(high('beds', 196)).toBeGreaterThan(high('beds', 130));
+        expect(high('beds', 130)).toBeGreaterThan(0.35);
+        expect(tris('greenhouse', 20)).toBeLessThan(tris('greenhouse', 196));
+        for (const kind of ['shed', 'playhouse', 'greenhouse', 'woodpile', 'beds'] as const) for (const v of [0.1, 0.4, 0.7, 0.95]) expect(thingModel(kind, v).rest.idx.length / 3, kind).toBeLessThan(430);
+    });
     it('the models are small', () => {
         for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox'] as const) for (const v of [0.1, 0.5, 0.9]) {
             const parts = Object.values(thingModel(kind, v));
