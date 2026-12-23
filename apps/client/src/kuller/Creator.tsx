@@ -107,7 +107,7 @@ export const Creator = component((ctx) => {
                     <h1>Vem är du i Älmhult?</h1>
                     <div class="kc-preview" ref={mount} title="Dra för att snurra" />
                     <div class="kc-actions">
-                        <button type="button" class="kc-btn kc-shuffle" onClick={shuffle}>
+                        <button type="button" class="kc-btn kc-shuffle" aria-label="Slumpa fram" onClick={shuffle}>
                             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
                             Slumpa fram
                         </button>
