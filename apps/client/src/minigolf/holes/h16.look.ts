@@ -120,6 +120,7 @@ function fountain(k: Kit) {
                 k.sound.tone([392, 523, 784][j]!, 0.33, 0.19, 'sine', delay, 1.21);
                 k.sound.hiss(0.35, 0.087, 2450, 3, delay);
             });
+            if (gulp > 1) k.sound.hiss(Math.min(gulp, 2.4), 0.045, 880, 0.8, 0, 0.4);
             k.sound.tone(336, 0.18, 0.24, 'triangle', gulp, 0.26);
             k.sound.tone(97, 0.46, 0.16, 'triangle', gulp + 0.29, 1.39);
         });
@@ -129,9 +130,14 @@ function fountain(k: Kit) {
             k.sound.tone(510, 0.15, 0.15, 'sine', 0.08, 1.48);
         });
     }
+    let bubble = 0;
     k.each((n) => {
         const active = turns.find(({ on }) => n.on(on) >= 0);
         const t = active ? n.on(active.on) : -1;
+        // Bubbles rise in pitch as the ball goes along the pipe, slow motion and all.
+        const b = active ? Math.floor(9 * clamp((t - active.gulp) / (active.out - active.gulp))) : 0;
+        if (b > bubble && b < 9) k.sound.tone(174 + 37 * b, 0.13, 0.11, 'sine', 0, 1.7);
+        bubble = b;
         sprays.forEach((g, j) => {
             const idle = j ? 0 : 0.36 + (n.calm ? 0 : 0.092 * Math.sin(3 * n.t));
             const wave = active ? clamp((t - (active.laps[j] ?? 99)) * 6) * clamp((active.gulp - t) * 7) : 0;
