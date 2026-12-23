@@ -78,7 +78,7 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
 - **…504** stands on the tile's edge; its garden goes on over it: open lawn to the left. The stone edging and the hedge there aren't drawn.
 - How high the low left end of **…513** is (2.8 m): Laserdata skog © Lantmäteriet, processed, CC BY 4.0, and **…517**'s (3 m) by the same.
 - **…513's bed** is drawn 10 m long, not 15: its first metres would stand on the pavement's end.
-- **…518's bay** (3 m wide, 1.7 out, brown boards, red metal roof, only a strip of glass at its top): how high it is and how high the strip is are guesses; the smaller white one in its south gable isn't drawn.
+- **…518's bay** (3 m wide, 1.7 out, brown boards, red metal roof, only a strip of glass at its top): how high it is and how high the strip is are guesses; the smaller white one in its south gable isn't drawn. Its boards lie and its roof is hipped in life, here they stand as the house's and the roof leans; its low white plinth isn't drawn.
 - **…518**: how one gets in from the street wasn't seen (no opening on its east side).
 - **w1156948521**: the laser's figure for the ridge is 6.8 m over the floor, its points lie on one of 6.25 m: `roofHeight` 4.25.
 - **w1156948495**: the laser's figure for the ridge is 7.6 m over the floor, its points lie on one of 7.3 to 7.4 m, as seen: `roofHeight` stays.
