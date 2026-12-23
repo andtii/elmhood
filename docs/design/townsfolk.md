@@ -118,6 +118,8 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
   nobody below −3 °C (`sitsOut`, from the forecast as the walk starts). A near figure steps from the
   front of the bench onto its place and sits (`townsfolk/bench.ts`); a player who sits on that place
   has it, and the townsperson stands in front of the bench instead. Far ones stand at the bench.
+- **Dogs.** Whoever is out with a dog stops every 22–60 m for 3–9 s while it sniffs (`sniffs.ts`), never in a street. Standing, the dog has its nose down
+  and looks up in turns, and sits after 9 s (`wildlife/dogs.ts`).
 - **Events.** When the town's calendar lists something that is on at a place the game knows (a named place, or Stortorget),
   7–12 people walk there from their homes shortly before it starts, stand outside until it ends, and walk home. Only from the real calendar,
   only with hours, and never a celebration.
