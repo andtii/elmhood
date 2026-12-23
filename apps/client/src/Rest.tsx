@@ -148,6 +148,8 @@ import './shuffle/lobby.tsx';
 import './basket/lobby.tsx';
 import './bowling/lobby.tsx';
 import './boule/lobby.tsx';
+// (the last styles of all, once more: this file's come after Game.tsx's, and where a feature's rule and hud.css's weigh the same hud.css's holds)
+import './hud/hud.css?last';
 
 /** What comes last of all, in the order they run each frame (the parked cars
  *  before the traffic, which adds the cars that drive). Each comes by itself: some take long to make. */
