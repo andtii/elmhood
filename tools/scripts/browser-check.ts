@@ -662,7 +662,9 @@ async function checkSky(a: P) {
         log(`sky "${q}": shown ${shown} s, first frames ${warm} s, picture ${pictured} s, frame cost ${lap()} s`);
         return { pic, ms };
     };
-    const day = await show(new URLSearchParams(NOON).toString(), 13);
+    // (no clouds: one that passes the sun between the first picture and the last made them differ)
+    const noon = new URLSearchParams(NOON).toString(), bare = `${noon}&clouds=off`;
+    const day = await show(bare, 13);
     const snow = await show('time=13&date=2026-12-21&weather=snow', 13, false);   // only its picture, to compare the evening with
     const night = await show('time=20&date=2026-12-21&weather=snow', 20);
     writeFileSync(join(OUT, 'sky-noon.png'), Buffer.from(day.pic.png!, 'base64'));
@@ -671,9 +673,10 @@ async function checkSky(a: P) {
     const dark = night.pic.mean < snow.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
     report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (the same snow at 13:00 ${snow.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
     report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
-    // back to noon as the other steps expect it, its image-based light baked anew too
-    const back = await show(new URLSearchParams(NOON).toString(), 13, false);
+    // back at noon, its image-based light baked anew too
+    const back = await show(bare, 13, false);
     report('sky', Math.abs(back.pic.mean - day.pic.mean) < 8, `back at noon: brightness ${back.pic.mean.toFixed(0)} (noon before ${day.pic.mean.toFixed(0)}; within 8)`);
+    await probe(a, (e, s) => e.sky(s as string), noon);   // with its clouds, as the other steps have it
     await a.page.setViewportSize(size);
 }
 

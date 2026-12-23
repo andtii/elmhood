@@ -51,14 +51,15 @@ export interface Environment {
 
 const DAY = 86_400_000, HOUR = 3_600_000;
 
-export type Overrides = { hour: number | null; date: string | null; weather: (Partial<Weather> & { shower?: number }) | null };
+export type Overrides = { hour: number | null; date: string | null; weather: (Partial<Weather> & { shower?: number }) | null; noClouds: boolean };
 
-/** The URL's ?time, ?date and ?weather (what isn't a time, a date or a weather is ignored). */
+/** The URL's ?time, ?date and ?weather (what isn't a time, a date or a weather is ignored), and ?clouds=off: a sky without them, and none before
+ *  the sun, to price them (pnpm perf) and to compare two pictures. */
 export function parseOverrides(q: URLSearchParams): Overrides {
     const time = q.get('time'), date = q.get('date');
     const hour = time === null || time.trim() === '' ? NaN : /^\d{1,2}:\d\d$/.test(time) ? Number(time.split(':')[0]) + Number(time.split(':')[1]) / 60 : Number(time);
     const okDate = date !== null && /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
-    return { hour: hour >= 0 && hour < 24 ? hour : null, date: okDate ? date : null, weather: weatherOverride(q.get('weather')) };
+    return { hour: hour >= 0 && hour < 24 ? hour : null, date: okDate ? date : null, weather: weatherOverride(q.get('weather')), noClouds: q.get('clouds') === 'off' };
 }
 
 /** The moment the town shows at real moment `now`: the same one, unless the URL says otherwise. */
