@@ -199,7 +199,8 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
   const local = ([x, z]: XZ): XZ => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c];
   const ring = b.footprint.map(local), main = b.roof.main && local(b.roof.main), square = cutRects(ring, body, main);
   if (!square && (b.rect >= 0.72 || body)) return [whole];
-  const rects = square ?? cutRects(ring, body, main, true);
+  // (a mansard roof goes round its house, however odd that is)
+  const rects = square ?? (b.roof.shape === 'mansard' ? null : cutRects(ring, body, main, true));
   if (!rects || !square && !within(ring, rects)) return null;
 
   const slope = b.roof.height / (wid / 2);
