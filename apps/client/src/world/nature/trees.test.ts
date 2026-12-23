@@ -15,7 +15,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import { fitSeen, inView, lookFrom, sortSeen } from '../asSeen.ts';
 import { buildTrees } from './trees.ts';
 import { SPECIES, speciesModels } from './species.ts';
-import type { TreeInst } from './placement.ts';
+import { SIZE, measuredTree, type TreeInst } from './placement.ts';
 
 describe('sortSeen', () => {
     it('has every tree once: the near ones first, then those that throw a shadow, the other coarse ones, the rest', () => {
@@ -114,6 +114,20 @@ describe('buildTrees', () => {
             m.crown.computeBoundingBox(); m.midCrown.computeBoundingBox();
             const a = m.crown.boundingBox!, b = m.midCrown.boundingBox!;
             for (const k of ['x', 'y', 'z'] as const) expect(Math.abs((a.max[k] - a.min[k]) / (b.max[k] - b.min[k]) - 1), k).toBeLessThan(0.2);
+        }
+    });
+});
+
+describe('measuredTree', () => {
+    it('is as high as it was measured, and its crown as wide', () => {
+        const tile = { terrain: [{ step: 5, n: 3, origin: [0, 0], heights: Array(9).fill(100) }] } as unknown as GenTile, models = speciesModels();
+        for (const sp of SPECIES) {
+            const t = measuredTree(tile, 5, 5, 18, 6, sp), at = models[sp].low.getAttribute('position').array;
+            let high = 0, out = 0;
+            for (let i = 0; i < at.length; i += 3) { high = Math.max(high, at[i + 1]! * t.sy); out = Math.max(out, Math.hypot(at[i]!, at[i + 2]!) * t.s); }
+            expect(t.y).toBeCloseTo(99.9);
+            expect(Math.abs(high - 18), `${sp} ${SIZE[sp].high}: ${high}`).toBeLessThan(2);
+            expect(Math.abs(out - 6), `${sp} ${SIZE[sp].crown}: ${out}`).toBeLessThan(1.2);
         }
     });
 });

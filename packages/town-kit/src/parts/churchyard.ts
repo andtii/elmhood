@@ -6,22 +6,21 @@ import { Color } from 'three';
 import { type LocalFrame, frameBox } from '../hand.ts';
 import type { V3 } from '../mesh-builder.ts';
 import { type Yard, bar, blooming, leaves, placeChance, spot } from '../yard.ts';
-import type { UV } from './lathe.ts';
+import { lathe, type UV } from './lathe.ts';
 
-const FIELD = ['#8d8b84', '#9a978e', '#7f7f7b', '#a3a096', '#85877f'].map((c) => new Color(c)), POST = new Color('#a29f97'), IRON = new Color('#26282a');
+const FIELD = ['#98938a', '#a59f92', '#89867e', '#aca698', '#8f8c80'].map((c) => new Color(c)), JOINT = new Color('#5c5950'), POST = new Color('#a29f97'), IRON = new Color('#26282a');
+const GLOBE = new Color('#efece0');
 const GRANITE = ['#8f9090', '#a5a49f', '#77797b', '#8d6f68', '#3c3e41', '#b1aea6'].map((c) => new Color(c)), PLANTS = new Color('#4d6b3a'), BRONZE = new Color('#5a5b3e');
 const HEATHER = ['#8a4f78', '#e8e4de', '#b1586f'].map((c) => new Color(c));
 
-/** A block with a face each way and a top, a little askew: one stone of a wall. */
-function fieldstone(b: Yard, f: LocalFrame, u0: number, u1: number, w: number, y0: number, y1: number, k: number, top: boolean) {
-    const j = (n: number) => (placeChance(f.cx + u0, f.cz + y0, n + k) - 0.5) * 0.09, c = FIELD[Math.floor(placeChance(f.cx + u0 * 3, f.cz, k) * FIELD.length)]!;
-    const a: V3[] = [], z: V3[] = [];
-    for (const v of [-1, 1]) { const o = v * (w + j(v + 3)); a.push(f.P(u0, o, y0)); a.push(f.P(u1, o, y0)); z.push(f.P(u0 + 0.03, v * (Math.abs(o) - 0.05), y1 + j(5))); z.push(f.P(u1 - 0.03, v * (Math.abs(o) - 0.05), y1 + j(7))); }
-    b.m.quad(a[0]!, a[1]!, z[1]!, z[0]!, c, f.N(0, -1, 0.15)); b.m.quad(a[2]!, a[3]!, z[3]!, z[2]!, c, f.N(0, 1, 0.15));
-    if (top) b.m.quad(z[0]!, z[1]!, z[3]!, z[2]!, c, [0, 1, 0]);
+/** One stone's face in a wall's side, its corners a little askew, standing out of the wall behind it. */
+function fieldstone(b: Yard, f: LocalFrame, u0: number, u1: number, y0: number, y1: number, side: number, w: (y: number) => number, k: number) {
+    const j = (n: number) => (placeChance(f.cx + u0 * 7, f.cz + y0 * 5 + side, n + k) - 0.5) * 0.07, c = FIELD[Math.floor(placeChance(f.cx + u0 * 3, f.cz + y0, k + side) * FIELD.length)]!, out = 0.03 + Math.abs(j(9));
+    const at = (u: number, y: number): V3 => f.P(u, side * (w(y) + out), y), g = 0.008;
+    b.m.quad(at(u0 + g, y0 + g + j(1) / 2), at(u1 - g, y0 + g + j(2) / 2), at(u1 - g - Math.abs(j(3)), y1 - g + j(4) / 2), at(u0 + g + Math.abs(j(5)), y1 - g + j(6) / 2), c, f.N(j(7) * 3, side, 0.2 + j(8) * 3));
 }
 
-/** A dry-stone wall of fieldstones along world points, two courses, `w` thick. Leave its gates out: a wall for each stretch between them. */
+/** A dry-stone wall of fieldstones along world points, `h` high and `w` thick, a little narrower at its top. Leave its gates out: a wall for each stretch between them. */
 export function stoneWall(b: Yard, pts: readonly UV[], h = 0.9, w = 0.7) {
     for (let k = 0; k + 1 < pts.length; k++) {
         const [ax, az] = pts[k]!, [bx, bz] = pts[k + 1]!, L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 4)), s = L / n / 2, angle = Math.atan2(bz - az, bx - ax);
@@ -29,14 +28,21 @@ export function stoneWall(b: Yard, pts: readonly UV[], h = 0.9, w = 0.7) {
             const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, f = spot(b, x, z, angle);
             // it follows the ground: its foot goes as deep as the ground falls along the piece
             const low = Math.min(b.y(...at(-s)), b.y(...at(s))) - f.base - 0.15;
-            for (const [row, y0, y1] of [[0, low, h * 0.55], [1, h * 0.5, h]] as const) {
-                for (let u = -s; u < s - 0.05;) {
-                    const l = 0.45 + 0.5 * placeChance(x + u, z, row), e = u + l > s - 0.3 ? s : u + l;
-                    fieldstone(b, f, u, e, (w / 2) * (row ? 0.88 : 1), y0, y1, row * 9, row === 1);
-                    u = e;
-                }
+            const half = (y: number) => (w / 2) * (1 - 0.14 * Math.max(0, y) / h), rows = Math.max(2, Math.round(h / 0.36)), top = half(h);
+            // the dark joints, then the stones before them, a course at a time, and the ones that lie across the top
+            for (const v of [-1, 1]) b.m.quad(f.P(-s, v * half(low), low), f.P(s, v * half(low), low), f.P(s, v * top, h - 0.04), f.P(-s, v * top, h - 0.04), JOINT, f.N(0, v, 0.1));
+            b.m.quad(f.P(-s, -top, h - 0.1), f.P(s, -top, h - 0.1), f.P(s, top, h - 0.1), f.P(-s, top, h - 0.1), JOINT, [0, 1, 0]);
+            for (const v of [-1, 1]) for (let r = 0; r < rows; r++) for (let u = -s; u < s - 0.05;) {
+                const l = 0.3 + 0.5 * placeChance(x + u, z + v, r), e = u + l > s - 0.25 ? s : u + l;
+                fieldstone(b, f, u, e, r ? (h * r) / rows : low, (h * (r + 1)) / rows, v, half, r * 9);
+                u = e;
             }
-            for (const e of [-1, 1]) if ((e < 0 && !i && !k) || (e > 0 && i === n - 1 && k + 2 === pts.length)) b.m.quad(f.P(e * s, -w / 2, low), f.P(e * s, w / 2, low), f.P(e * s, w / 2 - 0.06, h), f.P(e * s, 0.06 - w / 2, h), FIELD[0]!, f.N(e, 0, 0));
+            for (let u = -s; u < s - 0.05;) {
+                const l = 0.4 + 0.6 * placeChance(x + u, z, 77), e = u + l > s - 0.3 ? s : u + l, q = (n: number) => h - 0.04 + (placeChance(x + u, z, 80 + n) - 0.5) * 0.05;
+                b.m.quad(f.P(u, -top - 0.04, q(1)), f.P(e, -top - 0.04, q(2)), f.P(e, top + 0.04, q(3)), f.P(u, top + 0.04, q(4)), FIELD[Math.floor(placeChance(x + u, z, 90) * FIELD.length)]!, [0, 1, 0]);
+                u = e;
+            }
+            for (const e of [-1, 1]) if ((e < 0 && !i && !k) || (e > 0 && i === n - 1 && k + 2 === pts.length)) b.m.quad(f.P(e * s, -w / 2, low), f.P(e * s, w / 2, low), f.P(e * s, top, h), f.P(e * s, -top, h), FIELD[0]!, f.N(e, 0, 0));
             frameBox(b.solid, f, -s, s, -w / 2, w / 2, low - 0.6, h, POST);
             function at(u: number): UV { return [x + Math.cos(angle) * u, z + Math.sin(angle) * u]; }
         }
@@ -96,4 +102,17 @@ export function headstones(b: Yard, x: number, z: number, angle: number, l: numb
         count++;
     }
     return count;
+}
+
+/** A lamp by a path, man-high and a half: a ball of glass or a lantern under a small roof. Gives the height of its light, which is sky/lamps.ts's. */
+export function pathLamp(b: Yard, x: number, z: number, o: { ball?: boolean; post?: string; h?: number } = {}): number {
+    const f = spot(b, x, z, 0), h = o.h ?? 3.2, c = new Color(o.post ?? (o.ball ? '#8f9497' : '#232426'));
+    lathe(b.m, f, 0, 0, [[0.09, -0.2], [0.09, 0.9], [0.045, 0.95], [0.04, h]], c, 8);
+    if (o.ball) lathe(b.m, f, 0, 0, [[0.1, h], [0.2, h + 0.08], [0.24, h + 0.22], [0.2, h + 0.36], [0.1, h + 0.44], [0, h + 0.46]], GLOBE, 10);
+    else {
+        lathe(b.m, f, 0, 0, [[0.05, h], [0.13, h + 0.04], [0.17, h + 0.36]], GLOBE, 6);
+        lathe(b.m, f, 0, 0, [[0.24, h + 0.36], [0.1, h + 0.5], [0, h + 0.6]], c, 6);
+    }
+    frameBox(b.solid, f, -0.1, 0.1, -0.1, 0.1, -0.4, h, c);
+    return f.base + h + 0.22;
 }

@@ -58,6 +58,18 @@ export function placeTrees(t: GenTile): TreeInst[] {
     return out;
 }
 
+/** The models at scale 1: how high their tops are and how far out their crowns go (species.ts). */
+export const SIZE: Record<Species, { high: number; crown: number }> = {
+    linden: { high: 11.8, crown: 3.9 }, maple: { high: 10.4, crown: 4.6 }, birch: { high: 13.4, crown: 2.6 },
+    spruce: { high: 17, crown: 3.8 }, pine: { high: 17, crown: 3.9 },
+};
+
+/** A tree that was measured: `high` metres over the ground, its crown `crown` metres out. Its yaw and tint come from its place. */
+export function measuredTree(t: GenTile, x: number, z: number, high: number, crown: number, sp: Species): TreeInst {
+    const r = rng(hashXZ(x, z, 1)), { h, s, l } = TINT[sp], S = SIZE[sp], of = (a: [number, number]) => a[0] + (a[1] - a[0]) * r();
+    return { sp, x, y: sampleGrid(t.terrain[0], x, z) - 0.1, z, yaw: r() * Math.PI * 2, s: crown / S.crown, sy: high / S.high, hsl: [of(h), of(s), of(l)] };
+}
+
 /** Solid part of each species at reference size (scale 1): radius and height of the collider,
  *  measured on the models in species.ts. Broadleaves: the trunk a little above the root flare,
  *  up to where the crown starts. Spruce: its dense lower tiers reach the ground, so the

@@ -7,7 +7,7 @@ import {
     spiralStair, steps, wallMaker, windowWithSill, type TileWall,
     barePole, bigDoor, chimney, endFace, gambrel, glassFront, makeSite, plainWindow, stoop, windowRow, type GenBuilding,
     armchairs, bed, beds, bench, bikeHoops, bollard, bowl, cafeTable, carpetRack, compost, dryer, greenhouse, grill, hedge, lampPost, lathe, litterBin,
-    balustrade, ballAndCross, chancelEnd, churchDoor, clockDormer, gabledPorch, churchLook, churchRoof, churchWalls, churchWindows, churchyardGate, clockFace, cornice, headstones, hoodCurve, manySided, roundWindow, sideWalls, stoneWall,
+    balustrade, ballAndCross, chancelEnd, churchDoor, clockDormer, gabledPorch, churchLook, churchRoof, churchWalls, churchWindows, churchyardGate, clockFace, cornice, headstones, hoodCurve, manySided, pathLamp, roundWindow, sideWalls, stoneWall,
     patio, picnicTable, pickets, placeChance, blooming, playhouse, refuseHouse, sandbox, shrubs, sortingBin, summer, swings, trampoline, treePit, woodpile, type Yard,
 } from '@elmhood/town-kit';
 
@@ -195,6 +195,7 @@ describe('town-kit yard pieces', () => {
         ['stoneWall', (b) => stoneWall(b, [[95, -50], [104, -50], [104, -45]])],
         ['churchyardGate', (b) => churchyardGate(b, 100, -50, 0.4, 2.4, { iron: true })],
         ['headstones', (b) => { expect(headstones(b, 100, -50, 0.2, 12, 9)).toBeGreaterThan(8); expect(headstones(b, 100, -50, 0.2, 12, 9, { skip: () => true })).toBe(0); }],
+        ['pathLamp', (b) => { expect(pathLamp(b, 100, -50)).toBeGreaterThan(142); pathLamp(b, 101, -50, { ball: true }); }],
         ['picnicTable', (b) => picnicTable(b, 100, -50, 0)],
         ['hedge', (b) => hedge(b, [[96, -50], [104, -50], [104, -46]])],
         ['pickets', (b) => pickets(b, [[96, -50], [104, -50]])],
