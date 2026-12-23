@@ -30,6 +30,8 @@ export const FacadeStyle = {
   Brick: 14,
   /** hand-modelled wall of cladding panels (Wall.panels): edgeLen and doorU are a panel's size */
   Panels: 15,
+  /** hand-modelled wall of render or paint (Wall.plain): a rough coat, not quite even */
+  Render: 16,
   /** roof tiles: u along the ridge, v up the slope */
   Tiles: 11,
   /** roof of folded sheet metal */

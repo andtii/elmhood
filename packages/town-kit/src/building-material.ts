@@ -39,6 +39,9 @@ float fPane = 0.0;       // the number of the window at this pixel: no two hang 
 
 float fH1(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 float fH2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// How the surface leans at this pixel: how fast it rises out of the wall along u and v. The light goes by it (FRAG_RELIEF).
+vec2 fLean = vec2(0.0);
+float fNear = 0.0;       // 1 near by, 0 from some 25 m off: how much of it there is
 float fNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -48,6 +51,17 @@ float fNoise(vec2 p) {
 float fBox(float x, float lo, float hi, float w) { return clamp(min(x - lo, hi - x) / w + 0.5, 0.0, 1.0); }
 // anti-aliased thin line around c
 float fLine(float x, float c, float hw, float w) { return clamp((hw - abs(x - c)) / w + 0.5, 0.0, 1.0); }
+
+// How a raised strip from lo to hi leans: up over e metres at its one edge, down at its other.
+float fRaised(float x, float lo, float hi, float e, float w) { return fBox(x, lo, lo + e, w) - fBox(x, hi - e, hi, w); }
+// Rough render or concrete: how it leans, in lumps of a size.
+vec2 fLumps(vec2 q) {
+  const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8); // (aslant, or its rows show)
+  vec2 p = turn * q;
+  vec2 i = floor(p), f = fract(p), k = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f);
+  float a = fH2(i), b = fH2(i + vec2(1.0, 0.0)), c = fH2(i + vec2(0.0, 1.0)), e = a - b - c + fH2(i + vec2(1.0, 1.0));
+  return d * vec2(b - a + e * k.y, c - a + e * k.x) * turn;
+}
 
 // Is the light on behind the window whose number is n? Lights it: the same one for every player.
 void fRoom(float n, vec2 gp, float shade) {
@@ -67,19 +81,39 @@ ${LIFE_GLSL}
 vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed, float pale) {
   float row = floor(v / 0.077);
   float bx = u / 0.25 + 0.5 * mod(row, 2.0);
-  float bf = 1.0 - smoothstep(0.006, 0.02, max(fw.x, fw.y));
-  float mortar = max(1.0 - fBox(fract(v / 0.077), 0.14, 1.0, fw.y / 0.077), 1.0 - fBox(fract(bx), 0.05, 1.0, fw.x / 0.25));
-  vec3 col = wall * (1.0 + (fH2(vec2(floor(bx), row) + seed) - 0.5) * mix(0.25, 0.13, pale) * bf);
-  col = mix(col, mix(vec3(0.32, 0.31, 0.29), wall * 0.74, pale), mortar * bf * 0.85);
-  return mix(col, mix(wall * 1.05 + 0.02, wall * 0.8, pale), (1.0 - bf) * 0.25); // far: average of brick + mortar
+  // the courses go by how high a pixel is, a brick's ends and its own tone by how wide too: along a wall one sees the courses farthest
+  float rows = 1.0 - smoothstep(0.012, 0.038, fw.y), bf = rows * (1.0 - smoothstep(0.03, 0.1, fw.x));
+  vec2 q = fract(vec2(bx, v / 0.077)) * vec2(0.25, 0.077), id = vec2(floor(bx), row) + seed;
+  float mortar = max((1.0 - fBox(q.y, 0.011, 1.0, fw.y)) * rows, (1.0 - fBox(q.x, 0.0125, 1.0, fw.x)) * bf);
+  // each brick its own: most a little lighter or darker, one in nine burnt darker than the rest
+  float h = fH2(id), h2 = fH2(id + 17.3);
+  vec3 col = wall * (1.0 + ((h - 0.5) * mix(0.34, 0.13, pale) - step(0.89, h2) * mix(0.3, 0.08, pale)) * bf);
+  col = mix(col, mix(vec3(0.3, 0.29, 0.27), wall * 0.74, pale), mortar * 0.8);
+  if (fNear > 0.0) {
+    fLean = vec2(fRaised(q.x, 0.0125, 0.25, 0.007, fw.x) * bf, fRaised(q.y, 0.011, 0.077, 0.007, fw.y) * rows) * 0.9 * fNear;
+    fLean += (vec2(h, h2) - 0.5) * 0.22 * (1.0 - mortar) * fNear * bf; // (none is laid quite flat)
+  }
+  col = mix(col, mix(wall * 1.05 + 0.02, wall * 0.8, pale), (1.0 - rows) * 0.25); // far: average of brick + mortar
+  return col * (0.9 + 0.2 * fNoise(vec2(u * 0.7, v * 1.9) + seed * 31.0)); // (loads of brick that differ, and years of rain)
 }
-// Cladding panels, pw x ph metres, with open joints between them.
+// Cladding panels, pw x ph metres, with open joints between them; those over 2.5 m wide are elements of concrete, their joints sealed.
 vec3 fPanels(vec3 wall, float u, float v, float pw, float ph, vec2 fw, float seed) {
-  vec2 q = vec2(u / pw, v / ph), w = fw / vec2(pw, ph), hw = 0.006 / vec2(pw, ph);
+  bool poured = pw > 2.5;
+  float gap = poured ? 0.012 : 0.006;
+  vec2 q = vec2(u / pw, v / ph), w = fw / vec2(pw, ph), hw = gap / vec2(pw, ph);
   vec2 t = abs(fract(q) - 0.5);
   vec2 l = clamp((t - (0.5 - hw)) / w + 0.5, 0.0, 1.0) * min(vec2(1.0), 2.0 * hw / w + 0.35);
-  vec3 col = wall * (1.0 + (fH2(floor(q) + seed) - 0.5) * 0.07);
-  return col * (1.0 - 0.6 * max(l.x, l.y) * (1.0 - smoothstep(0.02, 0.12, max(fw.x, fw.y))));
+  vec2 id = floor(q) + seed;
+  vec3 col = wall * (1.0 + (fH2(id) - 0.5) * (poured ? 0.13 : 0.07));
+  if (poured) col *= 0.9 + 0.12 * fNoise(vec2(u, v) * 0.8 + id * 7.0) + 0.08 * fNoise(vec2(u * 2.6, v * 0.35) + 3.0); // clouds in the casting, and where the rain runs
+  if (fNear > 0.0) {
+    vec2 m = fract(q) * vec2(pw, ph);
+    fLean = vec2(fRaised(m.x, gap, pw - gap, gap * 1.5, fw.x), fRaised(m.y, gap, ph - gap, gap * 1.5, fw.y)) * 0.7;
+    if (poured) fLean += fLumps(vec2(u, v) * 45.0) * 0.05;
+    else fLean += (vec2(fH2(id + 5.1), fH2(id + 9.7)) - 0.5) * 0.03; // (no two hang quite true)
+    fLean *= fNear;
+  }
+  return col * (1.0 - (poured ? 0.5 : 0.6) * max(l.x, l.y) * (1.0 - smoothstep(0.02, 0.12, max(fw.x, fw.y))));
 }
 // Signed distance to a window/door outline: x centred, y up; r = (halfWidth, y0, y1); arch: round top.
 float fSdf(vec2 p, vec3 r, float arch) {
@@ -122,6 +156,7 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   }
   m *= mfade;
   vec3 c = mix(col, casingCol, inCasing);
+  fLean *= 1.0 - max(inCasing, inFrame);
   // little bevel: frame lighter on top, darker at the bottom
   c = mix(c, frameCol * (0.9 + 0.2 * smoothstep(r.y, r.z, p.y)), inFrame);
   vec3 mc = mull > 2.5 && mull < 3.5 ? vec3(0.02) : frameCol;
@@ -178,9 +213,11 @@ float fRough = -1.0;
       float wave = sin(q.x / 0.23 * 6.2832);
       float tile = fH2(vec2(floor(q.x / 0.23), row));
       col *= 1.0 + fine * (0.11 * wave + (tile - 0.5) * 0.14 - 0.3 * (1.0 - smoothstep(0.0, 0.18, fy)));
+      fLean = vec2(0.45 * cos(q.x / 0.23 * 6.2832), 0.7 * (1.0 - smoothstep(0.04, 0.12, fy)) + (tile - 0.5) * 0.08) * fine;
     } else {
       float t = fract(q.x / 0.6);
       col *= 1.0 + fine * (0.25 * fBox(t, 0.0, 0.05, px) - 0.3 * fBox(t, 0.05, 0.1, px));
+      fLean.x = fRaised(t, 0.0, 0.06, 0.02, px) * fine;
     }
     diffuseColor.rgb = col;
     fRough = fStyle == 11.0 ? 0.85 : 0.5;
@@ -190,6 +227,7 @@ float fRough = -1.0;
     vec2 fw = max(fwidth(vec2(u, v)), vec2(1e-4));
     float px = max(fw.x, fw.y);
     float fine = 1.0 - smoothstep(0.02, 0.07, px);
+    fNear = 1.0 - smoothstep(0.014, 0.028, px);
     bool gable = L < 0.0;
     float Lw = abs(L);
     vec3 wall = diffuseColor.rgb;
@@ -212,6 +250,8 @@ float fRough = -1.0;
       float shadow = fBox(t, 0.0, 0.014, fw.y) * fine;
       float grain = 1.0 + (fNoise(vec2(u * 0.7, v * 30.0)) - 0.5) * 0.06 * fine;
       col *= tone * grain * (1.0 - 0.32 * shadow);
+      // (each board leans out a little to its lower edge, and has a round one)
+      fLean.y = (fBox(t, 0.014, 0.03, fw.y) * 0.8 - 0.05 - fBox(t, 0.135, bw, fw.y) * 0.5) * fNear;
     } else if (wood) {
       // board-and-batten (lockpanel): wide boards with a narrow lit batten and its shadow
       float bw = 0.22;
@@ -222,18 +262,21 @@ float fRough = -1.0;
       float shadow = fBox(t, 0.05, 0.065, fw.x) * fine;
       float grain = 1.0 + (fNoise(vec2(u * 30.0, v * 0.7)) - 0.5) * 0.06 * fine;
       col *= tone * grain * (1.0 + 0.08 * batten) * (1.0 - 0.35 * shadow);
+      fLean.x = (fRaised(t, 0.0, 0.05, 0.014, fw.x) * 1.1 + (fH1(board * 3.7 + seed * 97.0) - 0.5) * 0.07) * fNear;
     } else if (metal) {
-      float t = fract(u / 0.3);
-      float rib = fBox(t, 0.0, 0.3, fw.x / 0.3);
-      float side = fBox(t, 0.3, 0.38, fw.x / 0.3);
-      col *= 1.0 + (0.07 * rib - 0.15 * side) * fine;
+      // corrugated sheet: a flat crest every 0.3 m with sloping sides; sheets of 0.9 m, no two of quite the same tone
+      float t = mod(u, 0.3);
+      float side = fBox(t, 0.1, 0.13, fw.x);
+      col *= (1.0 - 0.15 * side * fine) * (1.0 + (fH1(floor(u / 0.9) + seed * 211.0) - 0.5) * 0.045);
+      fLean.x = fRaised(t, 0.0, 0.13, 0.035, fw.x) * 0.9 * fNear;
     } else {
       // brown to yellow: brick; near white: plaster, unless it was seen to be brick
-      bool brick = laid || (masonry ? wall.r > BRICK_RED * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12);
+      bool brick = fStyle < 15.5 && (laid || (masonry ? wall.r > BRICK_RED * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12));
       if (brick && (!gable || masonry)) {
         col = fBricks(wall, u, v, fw, seed, laid ? smoothstep(0.15, 0.4, luma) : 0.0);
       } else {
         col *= 0.94 + 0.12 * fNoise(vec2(u, v) * 1.1) + 0.04 * (fNoise(vec2(u, v) * 9.0) - 0.5) * fine;
+        if (fNear > 0.0) fLean = (fLumps(vec2(u, v) * 62.0) * 0.085 + fLumps(vec2(u, v) * 2.3) * 0.02) * fNear; // render: a rough coat, not quite even
       }
     }
     // weathering: grime towards the ground, shade under the eaves
@@ -311,7 +354,11 @@ float fRough = -1.0;
       }
     } else {
       // corner boards and plinth
-      if (corner > 0.0) col = mix(col, trim, max(fBox(u, -1.0, corner, fw.x), fBox(u, Lw - corner, Lw + 1.0, fw.x)));
+      if (corner > 0.0) {
+        float cb = max(fBox(u, -1.0, corner, fw.x), fBox(u, Lw - corner, Lw + 1.0, fw.x));
+        col = mix(col, trim, cb);
+        fLean *= 1.0 - cb;
+      }
       if (fStyle == 2.0 || fStyle == 3.0) { // floor bands
         float lv = floor(v / lvH + 0.5);
         if (lv >= 1.0 && v < top - 0.5) col = mix(col, col * 1.1 + 0.015, fBox(v, lv * lvH - 0.1, lv * lvH + 0.12, fw.y) * 0.8);
@@ -326,6 +373,7 @@ float fRough = -1.0;
         pc *= mix(0.8, 1.0, smoothstep(-0.6, 0.1, v));
         if (fStyle == 5.0) pc = vec3(0.3, 0.29, 0.27) * (0.8 + 0.4 * fNoise(vec2(u * 1.5, v * 3.0)));
         col = mix(col, pc, fBox(v, -5.0, plinth, fw.y));
+        fLean = fNear > 0.0 ? fLumps(vec2(u, v) * 45.0) * 0.08 * fNear : vec2(0.0);
       }
 
       if (Lw >= 1.5 && doorU > -1.5) { // (-2: its openings are said, seen-walls.ts)
@@ -340,9 +388,10 @@ float fRough = -1.0;
         float hw = min(ww * 0.5, bay * 0.5 - 0.35);
         if (fStyle == 3.0 && lvl < 0.5) {
           // shop front: big windows on a sign band
-          float stop = min(lvH - 0.95, 3.0);
+          bool titled = doorU >= 0.0 && lvH >= 3.2; // (the entrance's wall has the sign, where there is room for one)
+          float stop = titled ? min(lvH - 0.95, 3.0) : min(lvH - 0.45, 3.0);
           float sh = max(bay * 0.5 - 0.3, 0.0);
-          float band = fBox(v, stop + 0.15, stop + 0.7, fw.y) * fBox(u, 0.3, Lw - 0.3, fw.x);
+          float band = fBox(v, stop + 0.15, stop + 0.7, fw.y) * fBox(u, 0.3, Lw - 0.3, fw.x) * (titled ? 1.0 : 0.0);
           float sc = fract(seed * 9.1);
           vec3 signCol = sc < 0.3 ? vec3(0.02, 0.05, 0.1) : sc < 0.55 ? vec3(0.12, 0.015, 0.01) : sc < 0.8 ? vec3(0.03) : vec3(0.02, 0.06, 0.03);
           col = mix(col, signCol, band);
@@ -376,6 +425,7 @@ float fRough = -1.0;
           }
           col = mix(col, frCol, inFr);
           col = mix(col, dcol, inDoor);
+          fLean *= 1.0 - max(inFr, inDoor);
           if (dGlazed > 0.5)
             fWindow(vec2(bx, v), vec3(dwh, dy, dtop), 0.0, 0.07, 0.0, dCol, vec3(0.0), 1.0, px, fine, 0.15, col, fGlass);
           else if (fStyle == 1.0 && dwh > 0.4)
@@ -395,6 +445,7 @@ float fRough = -1.0;
               if (fStyle == 1.0 || fStyle == 2.0 || fStyle == 3.0) { // sill (fönsterbleck) with a soft shadow under it
                 float sy = wy0 - casing;
                 float sx = fBox(bx, -hw - casing - 0.06, hw + casing + 0.06, fw.x);
+                fLean *= 1.0 - sx * fBox(vy, sy - 0.06, sy + 0.005, fw.y);
                 col = mix(col, fStyle == 1.0 ? trim * 0.92 : vec3(0.22, 0.23, 0.24), sx * fBox(vy, sy - 0.06, sy + 0.005, fw.y));
                 col *= 1.0 - 0.25 * sx * fBox(vy, sy - 0.2, sy - 0.06, fw.y) * smoothstep(sy - 0.2, sy - 0.06, vy);
               }
@@ -410,7 +461,7 @@ float fRough = -1.0;
       }
     }
     diffuseColor.rgb = col;
-    fRough = mix(0.82, 0.08, fGlass);
+    fRough = mix(metal ? 0.6 : 0.82, 0.08, fGlass);
   }
 }
 `;
@@ -418,6 +469,19 @@ float fRough = -1.0;
 const FRAG_ROUGH = /* glsl */ `
 #include <roughnessmap_fragment>
 if (fRough >= 0.0) roughnessFactor = fRough;
+`;
+
+// The light falls on the joints, the battens and the grain as they lean, near by.
+const FRAG_RELIEF = /* glsl */ `
+#include <normal_fragment_begin>
+// (which way u runs, seen from the camera; out here, where every pixel asks: asked in the branch it isn't known at a joint's edge)
+vec3 fAlong = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vViewPosition) * dFdy(vFUV.x);
+if (fLean != vec2(0.0)) {
+  // u and v on the wall (or up a roof's slope), as the camera has them
+  vec3 fUp = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, fT = normalize(cross(fUp, normal)), fB = cross(normal, fT);
+  if (dot(fAlong, fT) > 0.0) fT = -fT;
+  normal = normalize(normal - fT * fLean.x - fB * fLean.y);
+}
 `;
 
 const FRAG_REFLECT = /* glsl */ `
@@ -437,7 +501,8 @@ if (fGlass > 0.0) {
   fSky += uSunGlow * fSun * fSun;
   // what stands across the street, as a dark edge against the sky: treetops and roofs, made up, by the way one looks
   vec2 fOver = fR.xz / max(length(fR.xz), 0.001) * 5.0 + vFW.xz * 0.045;
-  float fEdge = 0.16 * fNoise(fOver) + 0.05 * fNoise(fOver * 5.3) - 0.02;
+  float fTop = abs(fract((fOver.x + fOver.y) * 2.3) - 0.5); // (spruces, taller and lower)
+  float fEdge = 0.15 * fNoise(fOver) + 0.05 * fNoise(fOver * 9.7) - 0.06 * fTop - 0.01;
   vec3 fFar = uSkyGround * mix(2.6, 1.0, smoothstep(-0.16, 0.03, fR.y)) + uSkyHorizon * 0.06; // (lawns and streets below them, in the light)
   fSky = mix(fFar, fSky, smoothstep(fEdge - 0.012, fEdge + 0.012, fR.y));
   totalEmissiveRadiance += fGlass * fSky * (0.4 + 0.6 * fFres) * uReflect * uGlassLight;
@@ -493,8 +558,9 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <color_fragment>', FRAG_FACADE)
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
+      .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-11';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-12';
   return mat;
 }

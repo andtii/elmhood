@@ -163,7 +163,7 @@ export class Wall {
   }
   /** A plain (rendered / painted) wall surface, openings cut out at done(). */
   plain(a0: number, a1: number, y0: number, y1: number, col: Color) {
-    this.surfaces.push({ a0, a1, y0, top: () => y1, breaks: [], col, fv: () => NO_FV });
+    this.surfaces.push({ a0, a1, y0, top: () => y1, breaks: [], col, fv: rendered(a0, a1, y0, y1) ?? (() => NO_FV) });
   }
   /** Brickwork in this colour (courses and mortar from the building material), openings cut out at done(). */
   brick(a0: number, a1: number, y0: number, y1: number, col: Color, seed = 0.5) {
@@ -315,6 +315,11 @@ export class Wall {
 
 const BLACK = new Color(0, 0, 0);
 const NO_FV: FacadeVertex = [0, 0, 0, 0, 0, 0, 0, 0];
+/** The coat of a plain wall's surface; none for a band or a trim narrower than `BAND` (m), which is smooth. */
+const BAND = 0.4;
+export function rendered(a0: number, a1: number, y0: number, y1: number): ((a: number, y: number) => FacadeVertex) | undefined {
+  return a1 - a0 < BAND || y1 - y0 < BAND ? undefined : (a, y) => [a, y, 1, -1, FacadeStyle.Render, 3, 1000, 0.5];
+}
 const fract = (x: number) => x - Math.floor(x);
 
 export type GableRoofOptions = {
