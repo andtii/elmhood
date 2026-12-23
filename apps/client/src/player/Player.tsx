@@ -87,7 +87,7 @@ import { busCam, busStep, ride as busRide } from '../buses/riding.ts';
 import { boatNear, boatStep, onBoat, STILL_DECK } from '../boat/riding.ts';
 import { balloonNear, balloonStep, inBasket } from '../balloon/riding.ts';
 import { inPlane, planeCam, planeNear, planeStep } from '../airplane/riding.ts';
-import { ridden as aboardOf, seated as seatedIn } from '../vehicles/rider.ts';
+import { letGo, ridden as aboardOf, seated as seatedIn } from '../vehicles/rider.ts';
 import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
@@ -474,6 +474,7 @@ export const Player = component((ctx) => {
         }
         // no jumping to addresses while a game is played (the server would refuse it too)
         if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
+        if (travel.target || miniMove.to) letGo(); // a jump takes one out of a bus, a boat, a balloon, a plane: whatever rides (vehicles/rider.ts)
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
         if (sk.has && (travel.target || busy())) sk.putDown(b, me.yaw, true); // nor a board
         if (sledding.sled && (travel.target || busy() || miniMove.to || flying)) standUp(); // nor the pulka
