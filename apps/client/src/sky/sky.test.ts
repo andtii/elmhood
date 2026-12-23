@@ -6,7 +6,7 @@ import { environment, parseOverrides, shownTime, updateEnvironment } from './env
 import { EyesInDark, half, lampFalloff, lampsRound, platformLamps, splat, type Lamp } from './lamps.ts';
 import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
 import { seasonOf } from './season.ts';
-import { falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
+import { asIn, fairWeather, falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
 
 const at = (s: string) => Date.parse(s);
 
@@ -159,6 +159,12 @@ describe('the weather', () => {
 });
 
 describe('the environment', () => {
+    it('shown in another month is as warm as that month, else as it is', () => {
+        const now = { ...fairWeather(12), airTemperature: -4, cloudCover: 0.9 };
+        expect(asIn(now, 7, 12)).toEqual({ ...now, airTemperature: fairWeather(7).airTemperature });
+        expect(asIn(now, 7, 12).airTemperature).toBeGreaterThan(14);
+        expect(asIn(now, 12, 12)).toEqual(now);
+    });
     it('has the hour, the date and the daylight of the moment', () => {
         updateEnvironment(0.016, at('2026-12-10T15:30Z'));
         expect(environment).toMatchObject({ now: at('2026-12-10T15:30Z'), hour: 16.5, date: '2026-12-10', weekday: 4, daylight: 0 });

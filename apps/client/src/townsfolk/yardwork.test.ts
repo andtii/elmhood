@@ -12,6 +12,7 @@ import { siteOf } from '../world/site.ts';
 import { byHand, standingIn } from '../world/standing.ts';
 import { FB } from '../kuller/figure.ts';
 import { Held } from './tools.ts';
+import { piecesOf } from './terrace.ts';
 import { company, gardenerAt, hanging, OUT, outingAt, TURN, washOut, workNow, yardsOf, type At, type Work } from './yardwork.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
@@ -101,6 +102,10 @@ describe('those who work in their gardens', () => {
             // up piece by piece, there for more than an hour, and down again
             expect(n.every((v, i) => !i || (i <= top ? v >= n[i - 1]! : i > end ? v <= n[i - 1]! : v === all))).toBe(true);
             expect(end - top).toBeGreaterThan(60);
+        }
+        for (const y of yards) {
+            const all = piecesOf(y.id, y.line!);
+            for (const [i, p] of all.entries()) for (const q of all.slice(i + 1, i + 3)) expect(p.tint).not.toBe(q.tint);
         }
         expect(washed / yards.length).toBeGreaterThan(0.1);
         expect(washed / yards.length).toBeLessThan(0.4);

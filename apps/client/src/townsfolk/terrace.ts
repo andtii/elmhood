@@ -86,7 +86,7 @@ export function washing(id: string, n: number, of: (n: number) => When, [first, 
     return n === b ? 'hang' : n === b + WASH - 1 ? 'fetch' : 'hangs';
 }
 
-/** A piece of washing: where its upper edge's middle is on the line (the thing's own metres), along which way it hangs (radians, as a yaw), how wide and long. */
+/** A piece of washing: where its upper edge's middle is on the line (the thing's own metres), along which way it hangs (radians, as a yaw), how wide and long; its colour (0..1), never that of the pieces beside it. */
 export type Piece = { x: number; y: number; z: number; yaw: number; w: number; h: number; shirt: boolean; tint: number };
 /** So many pieces hang by each side. */
 export const EACH = 3;
@@ -96,6 +96,6 @@ export function piecesOf(id: string, l: Pick<Line, 'first' | 'sides'>): Piece[] 
     return Array.from({ length: piecesOn(l) }, (_, i) => {
         const side = (l.first + Math.floor(i / EACH)) % 4, slot = i % EACH, k = slot ? 1 : 0.8, u = slot === 0 ? 0.5 : slot === 1 ? 0.27 : 0.73, r = (s: string) => chance(`${id} ${s} ${i}`);
         const tip = (j: number) => [Math.cos((j * Math.PI) / 2) * 1.2 * k, Math.sin((j * Math.PI) / 2) * 1.2 * k] as const, [ax, az] = tip(side), [bx, bz] = tip(side + 1), shirt = slot > 0 && r('what') < 0.5;
-        return { x: ax + (bx - ax) * u, y: 1.4 + 0.55 * k, z: az + (bz - az) * u, yaw: Math.atan2(-(bz - az), bx - ax), w: slot === 0 ? 0.95 : shirt ? 0.56 : 0.45 + 0.2 * r('w'), h: slot === 0 ? 0.95 : shirt ? 0.6 : 0.55 + 0.3 * r('h'), shirt, tint: r('tint') };
+        return { x: ax + (bx - ax) * u, y: 1.4 + 0.55 * k, z: az + (bz - az) * u, yaw: Math.atan2(-(bz - az), bx - ax), w: slot === 0 ? 0.95 : shirt ? 0.56 : 0.45 + 0.2 * r('w'), h: slot === 0 ? 0.95 : shirt ? 0.6 : 0.55 + 0.3 * r('h'), shirt, tint: ((Math.floor(chance(`${id} tint`) * 8) + i * 3 + (r('tint') < 0.5 ? 1 : 0)) % 8 + 0.5) / 8 };
     });
 }

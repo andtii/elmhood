@@ -10,7 +10,7 @@ import { WEATHER_PATH, fromSwedish, toSwedish, type WeatherReply } from '@elmhoo
 import { serverNow } from '../net/clock.ts';
 import { poll } from '../net/poll.ts';
 import { daylightOf, sunAt, type SkyPos } from './sun.ts';
-import { fairWeather, showerNow, snowHere, weatherFrom, weatherOverride, wintry, type Weather } from './weather.ts';
+import { asIn, fairWeather, showerNow, snowHere, weatherFrom, weatherOverride, wintry, type Weather } from './weather.ts';
 
 export interface Environment {
     /** shared server time, ms (serverNow()) */
@@ -110,6 +110,13 @@ export function startWeather() {
     poll(askWeather, POLL);
 }
 
+/** The weather at real moment `at`, shown in month `month`: the forecast's (without one a fair day of that month), and what the URL says. With
+ *  `?date=` in another month it is as warm as that month is: nobody is to sit in a July garden in a woolly hat because it is December here. */
+export function weatherFor(at: number, month: number): Weather {
+    const real = reply && weatherFrom(reply, at);
+    return { ...(!real ? fairWeather(month) : overrides.date === null ? real : asIn(real, month, new Date(toSwedish(at)).getUTCMonth() + 1)), ...overrides.weather };
+}
+
 // ---------- the tick ----------
 
 const KEYS = ['airTemperature', 'wind', 'windDirection', 'cloudCover', 'rain', 'snowfall', 'snowCover', 'wetness', 'ice', 'fog'] as const;
@@ -138,8 +145,8 @@ export function updateEnvironment(dt: number, now = serverNow()) {
     if (now >= nextLook || now < nextLook - 60_000 || snowHere.on !== snowWas) {
         nextLook = now + 10_000;
         // the real weather, also with ?time: the forecast is for now
-        const real = (reply && weatherFrom(reply, now)) ?? fairWeather(Number(e.date.slice(5, 7)));
-        target = { ...(snowHere.on ? wintry(real) : real), ...overrides.weather };
+        const real = weatherFor(now, Number(e.date.slice(5, 7)));
+        target = snowHere.on ? { ...wintry(real), ...overrides.weather } : real;
         snowWas = snowHere.on;
         shower = overrides.weather ? overrides.weather.shower ?? 0 : snowHere.on || !reply ? 0 : showerNow((m) => weatherFrom(reply!, now - m * 60_000)?.rain ?? 0);
     }
