@@ -6,7 +6,7 @@ import { isVilla } from '../../../../packages/town-kit/src/house-look.ts';
 import { rng } from '../world/nature/rand.ts';
 import { siteOf, type Site } from '../world/site.ts';
 import { sampleGrid } from '../world/terrain.ts';
-import { ARM_OUT, ARM_R, armAt } from '../world/props/lampArm.ts';
+import { postOf } from '../world/props/lampArm.ts';
 import { isMadeUp } from '../world/props/lampsAside.ts';
 import { chance } from './forage.ts';
 import type { BirdPose, Flock, Perch } from './birds.ts';
@@ -36,8 +36,8 @@ export function onLamps(t: GenTile, f: Flock): Perch[] {
     const lamps = t.props.filter((p) => p.kind === 'lamp' && Math.hypot(p.p[0] - home.x, p.p[1] - home.z) < NEAR
         && !(isMadeUp(p) && villas.some((b) => Math.hypot(b.obb.cx - p.p[0], b.obb.cz - p.p[1]) < 45)));
     while (lamps.length && out.length < MOST) {
-        const p = lamps.splice(Math.floor(r() * lamps.length), 1)[0]!, a = p.a ?? 0, top = (p.y ?? p.top ?? sampleGrid(t.terrain[0], p.p[0], p.p[1])) + (p.h ?? 7) + ARM_R;
-        const c = rowOn(f, (u) => ({ x: p.p[0] + Math.sin(a) * u, y: top + armAt(u / ARM_OUT), z: p.p[1] + Math.cos(a) * u }), 0.12, ARM_OUT - 0.1, a);
+        const p = lamps.splice(Math.floor(r() * lamps.length), 1)[0]!, a = p.a ?? 0, h = p.h ?? 7, arm = postOf(h), top = (p.y ?? p.top ?? sampleGrid(t.terrain[0], p.p[0], p.p[1])) + h + arm.r;
+        const c = rowOn(f, (u) => ({ x: p.p[0] + Math.sin(a) * u, y: top + arm.at(u / arm.out), z: p.p[1] + Math.cos(a) * u }), 0.12, arm.out - 0.1, a);
         if (c) out.push(c);
     }
     return out;
