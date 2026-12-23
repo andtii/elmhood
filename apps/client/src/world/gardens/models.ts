@@ -1,5 +1,5 @@
 // The things in the gardens: small models of plain coloured boxes and tubes, the front at +z, put
-// together into one mesh per tile (gardens.ts). Cheap: 12 to 400 triangles each.
+// together into one mesh per tile (gardens.ts). Cheap: 12 to 500 triangles each.
 import { Color } from 'three';
 import { Geo, hex, hsl, type V3 } from '../nature/geo.ts';
 import { LEAVES } from '../nature/barrierGeo.ts';
@@ -269,11 +269,15 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
             const k = 0.9 + r() * 0.16, on = (p: [number, number], h: number): V3 => [p[0], h, p[1]], mid = y + 0.55;
             glass([on(a, y), on(b, y), on(b, mid), on(a, mid)], n, [dim(low, k * 0.8), dim(low, k * 0.8), dim(low.clone().lerp(high, 0.6), k), dim(low.clone().lerp(high, 0.6), k)]);
             glass([on(a, mid), on(b, mid), on(b, tb), on(a, ta)], n, [dim(low.clone().lerp(high, 0.6), k), dim(low.clone().lerp(high, 0.6), k), dim(high, k), dim(high, k)]);
-            // (the leaves nearest the glass)
-            const m = Math.abs(b[0] - a[0]) > 0.5 ? 2 : 1;
+            // the plants nearest the glass, out of focus: each darkest in its middle, its rim the pane's own colour there
+            const m = Math.abs(b[0] - a[0]) > 0.5 ? 2 : 1, foot = dim(low, k * 0.8), half = dim(low.clone().lerp(high, 0.6), k);
+            const pane = (up: number) => up < 0.55 ? foot.clone().lerp(half, up / 0.55) : half.clone().lerp(dim(high, k), Math.min(1, (up - 0.55) / (Math.min(ta, tb) - mid)));
             if (bed !== 'earth') for (let i = 0; i < m; i++) {
-                const t = (i + 0.4 + r() * 0.2) / m, w = 0.42 / m, h = 0.4 + r() * 0.55, at = (s: number, up: number): V3 => [a[0] + (b[0] - a[0]) * s + n[0] * 0.006, y + up * h, a[1] + (b[1] - a[1]) * s + n[2] * 0.006];
-                glass([at(t - w, 0), at(t + w, 0), at(t + w * 0.9, 0.55), at(t + w * 0.25, 1), at(t - w * 0.45, 0.85), at(t - w, 0.4)], n, [0.05, 0.05, 0.3, 0.5, 0.45, 0.25].map((q) => LEAF.clone().lerp(high, q).multiplyScalar(0.8)));
+                const t = (i + 0.35 + r() * 0.3) / m, w = (0.42 + r() * 0.06) / m, h = 0.55 + r() * 0.45, at = (s: number, up: number): V3 => { const q = Math.max(0, Math.min(1, s)); return [a[0] + (b[0] - a[0]) * q + n[0] * 0.006, y + up, a[1] + (b[1] - a[1]) * q + n[2] * 0.006]; };
+                const rim = ([[1, 0], [1.1, 0.45], [0.6, 0.9], [-0.1, 1.05], [-0.8, 0.8], [-1.1, 0.4], [-1, 0]] as const).map(([u, v]) => [t + w * u * (0.85 + r() * 0.3), h * v * (0.9 + r() * 0.2)] as const), ripe = r() < 0.4;
+                glass([at(t, h * 0.42), ...rim.map(([u, v]) => at(u, v))], n, [dim(LEAF, 0.7 + r() * 0.35), ...rim.map(([, v]) => pane(v))]);
+                g.idx.push(g.count - 8, g.count - 1, g.count - 7);
+                if (ripe) { const c = hex('#a8604a'), u = t + w * (r() - 0.5) * 0.6, v = h * (0.35 + r() * 0.3), q = 0.03 / Math.hypot(b[0] - a[0], b[1] - a[1]); g.fan([0, 1, 2, 3, 4, 5].map((e) => { const p = at(u + q * Math.cos(e * 1.047), v + 0.03 * Math.sin(e * 1.047)); return [p[0] + n[0] * 0.004, p[1], p[2] + n[2] * 0.004] as V3; }), n, c); }
             }
         };
         const N = 4;
