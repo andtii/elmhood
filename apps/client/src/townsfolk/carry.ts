@@ -33,7 +33,7 @@ const SHAPES: Record<Thing, () => BufferGeometry> = {
     pack: () => joined([
         box(0.3, 0.36, 0.13, [0, 0.28, 0.275], LIGHT), box(0.27, 0.05, 0.11, [0, 0.475, 0.27], LIGHT), box(0.23, 0.17, 0.05, [0, 0.2, 0.36], SHADE), box(0.24, 0.02, 0.055, [0, 0.29, 0.361], DEEP),
         ...[-1, 1].flatMap((s) => [box(0.045, 0.3, 0.02, [s * 0.11, 0.38, -0.218], DEEP), box(0.045, 0.02, 0.44, [s * 0.11, 0.535, 0], DEEP)]),
-    ]).translate(0, 0.16, 0),
+    ]).translate(0, 0.03, 0),
     phone: phoneShape,
 };
 const TINTS: Record<Thing, readonly Color[]> = {

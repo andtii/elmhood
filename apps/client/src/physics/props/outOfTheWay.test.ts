@@ -31,6 +31,7 @@ describe('the loose bins and crates', () => {
                     if (g.strips.some((q) => segDist(s.x, s.z, q.a, q.b) < q.w / 2 + 0.3)) bad.push(`${m.id} ${s.kind} on a path at ${s.x.toFixed(1)},${s.z.toFixed(1)}`);
                     // (the steps go straight out from the door, or along the wall to where its path begins)
                     for (const d of g.doors ?? []) { const dx = s.x - d.x, dz = s.z - d.z, o = d.nx === undefined ? 0 : dx * d.nx + dz * d.nz!; if (Math.hypot(dx, dz) < d.r + 0.3 || d.nx !== undefined && o > -0.5 && o < 3.4 && Math.abs(dx * d.nz! - dz * d.nx) < 1.7) bad.push(`${m.id} ${s.kind} before the door of ${g.id}`); }
+                    for (const q of g.things) if (q.kind === 'mailbox' && Math.hypot(q.x + Math.sin(q.yaw) * 0.62 - s.x, q.z + Math.cos(q.yaw) * 0.62 - s.z) < 0.5 + CLEAR[s.kind]) bad.push(`${m.id} ${s.kind} before the mailbox of ${g.id}`);
                 }
             }
         }

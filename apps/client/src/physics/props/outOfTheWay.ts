@@ -1,6 +1,6 @@
 // The loose bins and crates moved out of the way: spawn.ts puts each by the middle of a house's wall towards the road, and knows of no door, no
 // steps and no path there (what the streets' signs keep clear of is made from it, so it stays as it is). Here, where the tile's gardens and doors are
-// known, one that stands before a door, on its steps, on a path or a drive or in a gate goes along its wall to the nearest place that is free,
+// known, one that stands before a door or a mailbox, on a door's steps, on a path or a drive or in a gate goes along its wall to the nearest place that is free,
 // and is left out when there is none. In the tile worker (world/tileWork.ts), from the same data for everybody. Pure, tested on every tile.
 import { FacadeStyle, buildingFacade, facadeStyle, frontDoor, stairDoors, type GenBuilding, type GenTile, type WayOut } from '@elmhood/town-kit';
 import { inRing, segDist } from '@elmhood/protocol';
@@ -11,6 +11,8 @@ import { CLEAR, keepsOf, nearestEdge, spawnsFor, streetGround, type Spawn } from
 
 /** Before a home's front door, its steps and the porch over them, and before any other door: so far out and so wide to each side (m). */
 const HOME = { deep: 3.4, wide: 1.45 }, DOOR = { deep: 3, wide: 1.4 };
+/** Before a mailbox, where the post stands (townsfolk/post.ts), and round the box (m). */
+const MAIL = { deep: 1.2, wide: 0.45 };
 /** It goes no farther along its wall than this (m), a step at a time. */
 const FAR = 9, STEP = 0.4;
 /** So far from a shop's door (`shops`), and from a sign (m). */
@@ -23,6 +25,7 @@ export type InTheWay = (x: number, z: number, r: number) => boolean;
 export function inTheWay(t: Pick<GenTile, 'buildings'>, gardens: readonly Garden[], site: Site, hand: (id: string) => boolean, shops: readonly (readonly [number, number])[] = []): InTheWay {
     const strips = gardens.flatMap((g) => g.strips), planned = new Set(gardens.map((g) => g.id)), holes = gardens.flatMap((g) => g.doors ?? []);
     const doors: WayOut[] = gardens.flatMap((g) => (g.doors ?? []).flatMap(({ x, z, nx, nz }) => (nx === undefined ? [] : [{ x, z, nx, nz: nz!, ...HOME }])));
+    for (const g of gardens) for (const q of g.things) if (q.kind === 'mailbox') doors.push({ x: q.x, z: q.z, nx: Math.sin(q.yaw), nz: Math.cos(q.yaw), ...MAIL });
     for (const b of t.buildings) if (!hand(b.id) && !planned.has(b.id)) doors.push(...doorsOf(b, site));
     return (x, z, r) => before(doors, x, z, r) || holes.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r) || strips.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + r) || shops.some((q) => Math.hypot(q[0] - x, q[1] - z) < SHOP + r);
 }
