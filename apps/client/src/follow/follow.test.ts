@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
-import { AGAIN_MS, canFollow, FAR, followStep, gate, GO, KEEP, NEAR, nearest, RUN_AT, type Gate } from './follow.ts';
+import { AGAIN_MS, canFollow, FAR, followStep, gate, goneWhy, GO, isFar, KEEP, lastSpot, NEAR, nearest, RUN_AT, type Gate } from './follow.ts';
 
 const at = (x: number, z: number, y = 0) => ({ x, y, z });
-const ok: Gate = { friend: true, blocked: false, busy: false, jumpWait: 0, sinceJump: Infinity };
+const e = (x: number, z: number, vx = 0) => ({ x, y: 0, z, vx, vz: 0 });
+const ok: Gate = { friend: true, blocked: false, busy: false, jumpWait: 0, sinceJump: Infinity, settled: true };
 
 test('one may follow the nearest player close by, not one far off or a floor up', () => {
     const me = at(0, 0);
@@ -69,4 +70,28 @@ test('a friend on a bus that drives off after each jump: the second jump within 
     expect(gate(true, { ...ok, sinceJump: 6000 })).toBe('unreachable');
     expect(gate(true, { ...ok, sinceJump: AGAIN_MS + 1 })).toBe('jump');          // a long while later, again
     expect(gate(false, { ...ok, sinceJump: 500 })).toBe('go');                     // close: walking on is fine
+});
+
+test('a friend who jumps with the map: one aims where they last said, and only once they have stopped', () => {
+    const me = at(0, 0);
+    // two messages: here, then 160 m off (the map's jump): the drawn spot is still gliding between
+    const samples = [{ t: 1000, e: e(1, 0) }, { t: 1066, e: e(154, -40) }];
+    const just = lastSpot(samples, 1100)!;
+    expect([just.x, just.z]).toEqual([154, -40]);                 // not somewhere on the way
+    expect(just.settled).toBe(false);                             // only told once, a moment ago
+    expect(isFar(me, just)).toBe(true);
+    expect(gate(true, { ...ok, settled: just.settled })).toBe('wait');
+    // told again there, or nothing new for a while: stopped, so jump there
+    expect(lastSpot([...samples, { t: 1132, e: e(154, -40) }], 1140)!.settled).toBe(true);
+    expect(lastSpot(samples, 1600)!.settled).toBe(true);
+    expect(gate(true, ok)).toBe('jump');
+    // still walking off: not yet
+    expect(lastSpot([...samples, { t: 1132, e: e(154.5, -40, 1.4) }], 1140)!.settled).toBe(false);
+    expect(lastSpot([], 0)).toBeNull();
+});
+
+test('gone from around one: "left town" only when the list of players says so', () => {
+    expect(goneWhy(true, false)).toBe('left');
+    expect(goneWhy(true, true)).toBe('away');                     // still in town, beyond 560 m
+    expect(goneWhy(false, false)).toBe('away');                   // no fresh list: don't say they left
 });
