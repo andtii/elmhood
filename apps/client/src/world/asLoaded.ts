@@ -5,7 +5,7 @@ import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf } from '../../../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../../../packages/protocol/src/villaFronts.ts';
-import { applyLooks, floorsUp, isVilla, openingsFit, refineBuildings, roomsFit, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
+import { applyLooks, floorsUp, isVilla, openingsFit, outBuildings, refineBuildings, roomsFit, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
 import type { fromMiddle } from './stream/towns.ts';
 import { lotWays, type LotStreets } from './lotWays.ts';
 import { DRIVE } from './ground/carriageway.ts';
@@ -19,6 +19,8 @@ export type Known = {
     taken: ReadonlySet<string>;
     /** how far it lies from its town's middle (stream/towns.ts fromMiddle) */
     middle: ReturnType<typeof fromMiddle>;
+    /** in one of the region's towns, not in Älmhult */
+    village: boolean;
     /** what of its streets the ways in to its car parks go by (streets.gen.json) */
     streets?: LotStreets;
     /** what a paving strip has before it where its house stands over the tile's edge (gardens/overEdges.ts `frontsOf`) */
@@ -26,7 +28,7 @@ export type Known = {
 };
 
 const homesOf = (t: GenTile, k: Known) => splitRows(floorsUp(applyLooks(t.buildings, k.looks, t.terrain[0]), t.terrain[0]!, k.hand), (b) => k.hand(b) || k.taken.has(b));
-const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(trolleySheds(homes, t.areas), k.hand, k.middle);
+const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(outBuildings(trolleySheds(homes, t.areas), t.areas, (id) => k.hand(id) || !!k.looks?.[id], k.village), k.hand, k.middle);
 
 /** Is it a home with a garden before it, not paving? */
 export const hasFront = (b: GenBuilding, k: Pick<Known, 'hand' | 'taken'>) => isVilla(b) && !k.hand(b.id) && !k.taken.has(b.id);

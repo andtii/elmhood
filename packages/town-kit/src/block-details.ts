@@ -218,6 +218,8 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     if (door && !bare) {
       for (const a of at) {
         if (a === main && !free(door, a, 1.4)) beside(door, a);
+        // (one by the wall's end has no room for a canopy, but gets down all the same)
+        else if (a === main && (a < 1.6 || a > door.L - 1.6) && rise(door, a) < -0.15) up(door, a, Math.min(1.2, a - 0.05, door.L - a - 0.05));
         if (a < 1.6 || a > door.L - 1.6 || !free(door, a, 1.4)) continue;
         const w = door.w;
         if (a !== main) { // (the shader draws that one's door)

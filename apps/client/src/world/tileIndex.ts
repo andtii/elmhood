@@ -104,7 +104,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         // a house with a shop or another place in it stays one house (town-kit's split-rows.ts)
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
-        const tile = asLoaded(wet, townOfTile(region.towns, tx, ty), { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), fronts: frontsOf(edgeWays[id]) });
+        const town = townOfTile(region.towns, tx, ty), tile = asLoaded(wet, town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, gapsInBays(s, tile));
         return withBenches(clearTrees(withPast(tile, edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
     })();
