@@ -13,6 +13,8 @@ import {
 import { lowestRound, footprintUV, MeshBuilder, canvasPicture, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import { GABLE_N, GABLE_S, GABLE_W, hallLayout, PILASTERS, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
 import { waitingRoom } from './waiting-room.ts';
+import { environment } from '../../../../../apps/client/src/sky/environment.ts';
+import { useTimedFrame } from '../../../../../apps/client/src/meter/timing.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -39,6 +41,11 @@ export default component<BuildingDetailProps>((ctx) => {
     const shown = new Group();
     const made: { dispose(): void }[] = [];
     ctx.onUnmounted(() => { for (const d of made) d.dispose(); });
+    // the waiting room is lit by its own lamps, worked out once (waiting-room.ts): under the roof the sky gives it nothing.
+    // By day what comes in through the windows counts too: paler and brighter then, warm in the evening
+    const roomMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), lampMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    made.push(roomMat, lampMat);
+    useTimedFrame('hallar', () => { const d = environment.daylight; roomMat.color.setRGB(0.8 + 0.24 * d, 0.74 + 0.31 * d, 0.66 + 0.44 * d); });
     // built a part a frame (world/steps.ts): it is a lot for one
     void inParts(ctx, shown, (function* () {
         const g = ctx.props.gen;
@@ -371,9 +378,7 @@ export default component<BuildingDetailProps>((ctx) => {
         root.castShadow = root.receiveShadow = true;
         root.name = 'Älmhults station';
         root.add(new Mesh(glassGeo, glassMat));
-        // (lit once and for all by its own lamps: under the roof the sky gives it nothing)
-        const insideMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-        const insideMesh = new Mesh(insideGeo, insideMat), lampMesh = new Mesh(lampGeo, insideMat);
+        const insideMesh = new Mesh(insideGeo, roomMat), lampMesh = new Mesh(lampGeo, lampMat);
         root.add(insideMesh, lampMesh);
         const signMats: MeshStandardMaterial[] = [];
         for (const sg of signs) {
@@ -383,7 +388,7 @@ export default component<BuildingDetailProps>((ctx) => {
         }
 
         made.push({ dispose: () => {
-            for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, insideGeo, lampGeo, insideMat, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
+            for (const d of [bodyGeo, glassGeo, bodyMat, glassMat, insideGeo, lampGeo, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
         } });
 
         shown.add(root);

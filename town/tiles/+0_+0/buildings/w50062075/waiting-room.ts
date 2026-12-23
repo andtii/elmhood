@@ -7,7 +7,7 @@ import { GABLE_N, hallLayout, PILASTERS, TERRACE_H, townBays, WALL_T } from './h
 const C = {
     floorA: new Color('#c9c4b8'), floorB: new Color('#8f8a80'), panel: new Color('#4b6b57'), plaster: new Color('#efe6cf'), rail: new Color('#6b4529'),
     skirting: new Color('#4a3020'), trim: new Color('#f4efe2'), ceiling: new Color('#f6f2e8'), wood: new Color('#9a6538'), iron: new Color('#1c1d1e'),
-    heater: new Color('#e9e5da'), groove: new Color('#bdb8ab'), mat: new Color('#33363a'), cork: new Color('#b98d5c'), bin: new Color('#3b4148'),
+    heater: new Color('#e9e5da'), groove: new Color('#bdb8ab'), mat: new Color('#565b60'), cork: new Color('#b98d5c'), bin: new Color('#3b4148'),
 };
 const PAPERS = ['#f7f4ea', '#f2d98a', '#bcd7e6', '#f0b7a4', '#f7f4ea', '#cfe0b8'].map((c) => new Color(c));
 const WARM = [0.52, 0.45, 0.33] as const;
@@ -64,7 +64,7 @@ export function* waitingRoom(g: GenBuilding): Generator<void, { lit: BufferGeome
     frameBox(m, f, bu - 0.17, bu + 0.17, v0 + 0.06, v0 + 0.36, fy, fy + 0.72, C.bin);
     frameBox(m, f, bu - 0.19, bu + 0.19, v0 + 0.04, v0 + 0.38, fy + 0.72, fy + 0.76, C.groove);
     stands.push({ u0: bu - 0.17, u1: bu + 0.17, v0: v0 + 0.06, v1: v0 + 0.36 });
-    frameBox(m, f, h.door - 1, h.door + 1, v0 + 0.15, v0 + 1.35, fy + 0.012, fy + 0.026, C.mat, { under: false });
+    frameBox(m, f, h.door - 0.85, h.door + 0.85, v0 + 0.12, v0 + 1.0, fy + 0.012, fy + 0.026, C.mat, { under: false });
 
     yield;
     // floor tiles, a 0.6 m chequer: cut in four where something stands on them, for its shade

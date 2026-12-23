@@ -35,7 +35,8 @@ everything visual is in `building.tsx`. The footbridge and stair are in `../../t
 - Inside (`waiting-room.ts`; guessed, game furnishing): a stone chequer floor, green panelling with a rail under cream
   plaster, skirting and a cornice, windows with casings, sills and bars, radiators under those that have room, globe
   lamps, old wooden benches, a notice board, a bin and a mat. Its light is its lamps', worked out once per vertex with
-  shade in the corners and under the benches, the same by day and night.
+  shade in the corners and under the benches; by day the whole of it is paler and brighter, for the windows (one colour,
+  a guess).
 - The building exports its own collider: solid north of the hall; the hall hollow with 0.3 m
   walls, a floor at terrace height, a doorway; the terrace, its steps and railing, and the cross
   gables. The OSM guard rail along the foot of the terrace (w1446699176) gets a gap in front of
