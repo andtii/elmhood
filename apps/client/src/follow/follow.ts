@@ -1,7 +1,7 @@
-// Following another player (Follow.tsx, state.ts): whom one may follow, and how to walk after them
-// (pure, tested in follow.test.ts). One walks with one's own body, so walls, water and houses stop
-// one as they stop anybody; only after a friend who gets far ahead (a bus, a train, the map) does
-// one jump to their side, by the map's rules.
+// Following a friend (Follow.tsx, state.ts): whom one may follow, and how to walk after them (pure,
+// tested in follow.test.ts). Only friends follow each other (the owner's rule: no stranger walks after
+// a child in town). One walks with one's own body, so walls, water and houses stop one as they stop
+// anybody; when they get far ahead (a bus, a train, the map) one jumps to their side, by the map's rules.
 import { wrapAngle } from '@elmhood/protocol';
 import { yawTo } from '../games/hub.ts';
 
@@ -65,18 +65,18 @@ export const AGAIN_MS = 10_000;
  *  after a jump after them (Infinity: not yet); `settled`: they have stopped where they last said;
  *  `hiding`: they are in a running round of kurragömma (following them would give their hiding place away). */
 export type Gate = { friend: boolean; blocked: boolean; busy: boolean; hiding: boolean; jumpWait: number; sinceJump: number; settled: boolean };
-/** Whether one may start following (the button shows): not someone one blocked, not during a game
- *  of one's own, not someone playing kurragömma. */
-export const canFollow = (g: Gate) => !g.blocked && !g.busy && !g.hiding;
-/** What to do this step: walk on (`go`), stop (blocked, in a game, a stranger too far off: one jumps
- *  only after friends, or a friend a jump doesn't reach: up a tower, in a balloon, on a bus), wait (for
- *  them to stop where they jumped to, or for the map's one jump a second), or jump to their side. */
-export function gate(far: boolean, g: Gate): 'go' | 'jump' | 'wait' | 'blocked' | 'busy' | 'hiding' | 'far' | 'unreachable' {
+/** Whether one may start following (the button shows): a friend only, not someone one blocked, not
+ *  during a game of one's own, not someone playing kurragömma. */
+export const canFollow = (g: Gate) => g.friend && !g.blocked && !g.busy && !g.hiding;
+/** What to do this step: walk on (`go`), stop (blocked, no longer friends, in a game, playing
+ *  kurragömma, or a jump doesn't reach them: up a tower, in a balloon, on a bus), wait (for them to
+ *  stop where they jumped to, or for the map's one jump a second), or jump to their side. */
+export function gate(far: boolean, g: Gate): 'go' | 'jump' | 'wait' | 'blocked' | 'unfriended' | 'busy' | 'hiding' | 'unreachable' {
     if (g.blocked) return 'blocked';
+    if (!g.friend) return 'unfriended';
     if (g.busy) return 'busy';
     if (g.hiding) return 'hiding';
     if (!far) return 'go';
-    if (!g.friend) return 'far';
     if (g.sinceJump < AGAIN_MS) return 'unreachable';
     return g.jumpWait > 0 || !g.settled ? 'wait' : 'jump';
 }

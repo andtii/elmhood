@@ -361,4 +361,4 @@ What every lane needs is in this file. What only one part of the game needs is a
 | 79 | Hälsningstavlan (`halsning`) | `docs/agents/79-halsning.md` |
 | 80 | The refuse truck (`refuse-truck`) | `docs/agents/80-refuse-truck.md` |
 | 81 | The jump plane at Älmhults flygfält (`airplane`) | `docs/agents/81-airplane.md` |
-| 82 | Following another player (`follow`) | `docs/agents/82-follow.md` |
+| 82 | Following a friend (`follow`) | `docs/agents/82-follow.md` |

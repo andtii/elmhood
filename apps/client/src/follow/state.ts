@@ -27,7 +27,7 @@ export function gateOf(id: number, pid = remotes.get(id)?.pid ?? ''): Gate {
     return { friend: isFriend(pid), blocked: isBlockedId(id), busy: busy(), hiding: inHide(id), jumpWait: jumpWait(), sinceJump: performance.now() - jumpedAt, settled: true };
 }
 
-// (while following, the server sends the town's list of players, map/store.ts: who is still in town)
+// (while following, the server sends the town's list of players, map/store.ts: who is still in town and where)
 export function startFollow(w: Who): void { walking = false; goneAt = 0; jumpedAt = -Infinity; jumping = false; follow.target = { ...w }; wantRoster('follow', true); say(`Du följer ${w.name}. Gå själv för att sluta.`, 3500); }
 export function stopFollow(why = ''): void {
     const t = follow.target;
@@ -41,8 +41,8 @@ const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
 const still = (yaw: number) => ({ yaw, ahead: 0, run: false });
 
 /** One frame of following, from the player: what to do instead of the stick, or null (not following,
- *  or it just ended: the player's own walking, being on a bicycle or a board, a game, a block, the one
- *  followed logged out, or, not being a friend, got too far off, or a jump doesn't reach them). */
+ *  or it just ended: the player's own walking, being on a bicycle or a board, a game, kurragömma, a
+ *  block, no longer being friends, the one followed logged out, or a jump doesn't reach them). */
 export function followTick(me: Spot, yaw: number, dt: number, ownInput: boolean, afoot: boolean): { yaw: number; ahead: number; run: boolean } | null {
     const t = follow.target;
     if (!t) return null;
@@ -56,7 +56,7 @@ export function followTick(me: Spot, yaw: number, dt: number, ownInput: boolean,
         // of players still has a friend, so jump there by the same rules; else, a moment later, stop
         const fresh = now - roster.at < ROSTER_MS, there = roster.players.find((p) => p.id === t.id);
         // (just landed beside them, before the server sends them: near by the list, so wait for them)
-        if (fresh && there) { goneAt = 0; return act(t, gate(isFar(me, { x: there.x, y: me.y, z: there.z }), gateOf(t.id, there.pid)), there.x, there.z, yaw, null, true); }
+        if (fresh && there) { goneAt = 0; return act(t, gate(isFar(me, { x: there.x, y: me.y, z: there.z }), gateOf(t.id, there.pid)), there.x, there.z, yaw, null); }
         if (!goneAt) goneAt = now;
         if (now - goneAt < GONE_MS) return still(yaw);
         stopFollow(goneWhy(fresh, !!there) === 'left' ? `${t.name} har lämnat stan.` : `${t.name} är för långt bort för att följa.`);
@@ -68,16 +68,16 @@ export function followTick(me: Spot, yaw: number, dt: number, ownInput: boolean,
     const last = lastSpot(r.samples, now)!;
     const s = followStep(me, yaw, poseAt(r, now, pose), dt, walking);
     walking = s.walking;
-    return act(t, gate(isFar(me, last), { ...gateOf(t.id), settled: last.settled }), last.x, last.z, yaw, s, false);
+    return act(t, gate(isFar(me, last), { ...gateOf(t.id), settled: last.settled }), last.x, last.z, yaw, s);
 }
 
 /** Does what `gate` said: walk on (`s`), wait, jump to `x, z`, or stop with a line why. */
-function act(t: Who, v: ReturnType<typeof gate>, x: number, z: number, yaw: number, s: Step | null, away: boolean): { yaw: number; ahead: number; run: boolean } | null {
+function act(t: Who, v: ReturnType<typeof gate>, x: number, z: number, yaw: number, s: Step | null): { yaw: number; ahead: number; run: boolean } | null {
     switch (v) {
         case 'blocked': stopFollow(); return null;
         case 'busy': stopFollow(playing() ? 'Inget följande under kurragömma.' : 'Inget följande under spelet.'); return null;
         case 'hiding': stopFollow(`${t.name} leker kurragömma: du slutade följa.`); return null;
-        case 'far': stopFollow(away ? `${t.name} är för långt bort för att följa.` : `${t.name} kom för långt bort. Bara vänner kan man följa på tåg, buss och kartan.`); return null;
+        case 'unfriended': stopFollow(`Du och ${t.name} är inte vänner längre: du slutade följa.`); return null;
         case 'unreachable': stopFollow(`${t.name} går inte att följa dit.`); return null;
         case 'wait': return still(yaw);
         // the landing finds a free spot beside them, facing them (map/landing.ts besideSpot)

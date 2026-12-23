@@ -47,10 +47,12 @@ test('(1) no following during a game, and the map\'s one jump a second holds', (
     expect(gate(false, ok)).toBe('go');
 });
 
-test('(3) one jumps only after friends: a stranger who gets far off is let go', () => {
+test('only friends follow each other: no button by a stranger, and it ends when one stops being friends', () => {
     const stranger = { ...ok, friend: false };
-    expect(gate(false, stranger)).toBe('go');                         // walking after anyone is as today
-    expect(gate(true, stranger)).toBe('far');
+    expect(canFollow(stranger)).toBe(false);
+    expect(canFollow(ok)).toBe(true);
+    expect(gate(false, stranger)).toBe('unfriended');                 // close by, too
+    expect(gate(true, stranger)).toBe('unfriended');
 });
 
 test('(4) blocking them ends it, and one can\'t start following someone one blocked', () => {

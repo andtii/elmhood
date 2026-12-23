@@ -1,4 +1,4 @@
-// The follow button (follow.ts, state.ts): standing beside another player, "Följ <namn>" shows in the
+// The follow button (follow.ts, state.ts): standing beside a friend, "Följ <namn>" shows in the
 // buttons round the jump button; pressed, one walks after them wherever they go, without touching the
 // stick. "Sluta följa" (or walking oneself) ends it. Not during a game, nor with the map or a panel open.
 import { component } from 'sigx';
