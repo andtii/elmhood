@@ -71,14 +71,21 @@ vec3 brookColour(float edge, float grit) {
 const phoneBrook = /* glsl */`
 if (vFlow > 0.) {
     float wave = sin(dot(vWaterPos.xz, vec2(4.9, 3.8)) + uLakeWeather.x * 2.159845);
-    float run = brookRun(wave);
-    float edge = smoothstep(.5,.96, abs(vAcross) + .09 * wave);
+    float chop = cos(dot(vWaterPos.xz, vec2(-3.3, 5.7)) - uLakeWeather.x * 2.945243 + wave);
+    float run = brookRun(1.7 * wave + chop);
+    float edge = smoothstep(.77,.97, abs(vAcross) + .032 * wave);
     vec3 bed = brookColour(edge, .17 + .13 * wave) * uBankLight;
     vec3 view = normalize(cameraPosition - vWaterPos);
-    float sky = clamp(1. - abs(view.y) + .085 * run, 0., 1.);
-    sky *= sky;
-    vec3 reflection = uFarWater * sky * sky * (.53 - .34 * vRoom) * (1. - edge);
-    gl_FragColor = vec4(bed * (.88 + .10 * run) + reflection, 1.);
+    // farWater already includes the lake's low-angle reflection weight.
+    float sky = clamp(1. - abs(view.y) + .043 * run + .038 * wave + .039 * chop, 0., 1.);
+    vec3 reflection = uFarWater * sky * sky * (1.55 - .92 * vRoom) * (1. - edge);
+    vec3 stream = bed * (1.22 + .10 * run) + reflection;
+    #ifdef WORLD_SHADING
+        // The outer few centimetres meet the snowy slope across a wet rim.
+        float lip = smoothstep(.91, .995, abs(vAcross) + .022 * wave);
+        stream = mix(stream, .82 * uBankLight, lip * uGround.x);
+    #endif
+    gl_FragColor = vec4(stream, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
