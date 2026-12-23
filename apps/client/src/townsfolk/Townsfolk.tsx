@@ -6,7 +6,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { Euler, Group, Matrix4, Vector3, type Mesh, type SkinnedMesh } from 'three';
 import type { CarPose } from '@elmhood/traffic';
 import { light } from '../sky/materials.ts';
-import { doorOf, HomeDoors, inside } from './homeDoors.ts';
+import { DOORWAY, doorOf, HomeDoors, inside, Turns, WAITS, waitsAt } from './homeDoors.ts';
 import { environment } from '../sky/environment.ts';
 import { FB } from '../kuller/figure.ts';
 import { poseAt, remotes } from '../net/net.ts';
@@ -131,7 +131,7 @@ export const Townsfolk = component((ctx) => {
     const root = new Group();
     root.name = 'townsfolk';
     const pawns = new Pawns(root, 200);
-    const dogs = new Dogs(root, 6), carried = new Carried(root), doors = new HomeDoors(root, buildingMaterial);
+    const dogs = new Dogs(root, 6), carried = new Carried(root), doors = new HomeDoors(root, buildingMaterial), turns = new Turns();
     const seen = new Map<string, Seen>();
     const list: Seen[] = [];
     const spare: Figure[] = [];
@@ -296,6 +296,9 @@ export const Townsfolk = component((ctx) => {
             if (busy && !k.w.bike) { held = true; slow = 0; }
             // ... or for a word with somebody they have met
             if (known && ms < known.until) { held = true; slow = 0; }
+            // one at a time through a door that opens (one still inside waits there)
+            const near = Number.isNaN(k.s) ? s : Math.max(0, k.s), mine = k.w.bike || near > DOORWAY && k.path.len - near > WAITS ? null : near < k.path.len / 2 ? doorOf(k.path.x[0]!, k.path.z[0]!) : doorOf(k.path.x.at(-1)!, k.path.z.at(-1)!);
+            if (mine && s >= 0 && waitsAt(near < k.path.len / 2 ? near : Infinity, near < k.path.len / 2 ? Infinity : k.path.len - near, () => turns.may(mine, id, frame))) { held = true; slow = 0; }
             if (held) k.lag += passed * (1 - slow);
             else if (k.lag > 0) {
                 k.lag = Math.max(0, k.lag - dt * 1000 * CATCH_UP);

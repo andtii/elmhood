@@ -9,7 +9,7 @@ import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { siteOf } from '../world/site.ts';
 import { byHand, standingIn } from '../world/standing.ts';
 import { me } from '../state.ts';
-import { doorOf, HomeDoors, inside, tileDoors } from './homeDoors.ts';
+import { DOORWAY, doorOf, HomeDoors, inside, tileDoors, Turns, WAITS, waitsAt } from './homeDoors.ts';
 
 const tiles = ['-2_+2', '+0_-3', '+0_-4', '+1_+0'].map((id) => loadedTile(resolve(process.cwd(), '../..'), id)!);
 const doors = tiles.flatMap((l) => { const site = siteOf(l.t, [...standingIn(l.streets!), ...byHand(l.t.id)]); return l.t.buildings.filter((b) => !l.hand.has(b.id)).flatMap((b) => { const o = site.door(b); return homeDoors(b, o, o); }); });
@@ -88,6 +88,27 @@ describe("the homes' doors", () => {
         expect(inside(0)).toBeGreaterThan(0.75);
         expect(inside(1.4)).toBe(0);
         for (let s = 0; s < 1.4; s += 0.1) expect(inside(s) - inside(s + 0.1)).toBeLessThan(0.1);
+    });
+});
+
+describe('two at one door', () => {
+    it('go through it one after the other, whichever way, and nobody waits for ever', () => {
+        for (const [aOut, bOut] of [[true, true], [true, false], [false, false], [false, true]]) for (const apart of [0, 0.3, 0.9]) {
+            const turns = new Turns(), LEN = 20, go = [{ id: 'a', s: aOut ? 0 : LEN - 5, out: aOut }, { id: 'b', s: bOut ? 0 : LEN - 5 - apart, out: bOut }], dt = 1 / 30;
+            let both = 0, frame = 0;
+            for (; frame < 900 && go.some((w) => (w.out ? w.s < 6 : w.s < LEN)); frame++) {
+                for (const w of go) {
+                    if (!w.out && w.s >= LEN) continue;
+                    const out = w.out ? w.s : Infinity, home = w.out ? Infinity : LEN - w.s;
+                    if ((out < DOORWAY || home < WAITS) && waitsAt(out, home, () => turns.may(one, w.id, frame))) continue;
+                    w.s += 1.3 * dt;
+                }
+                const inIt = go.filter((w) => (w.out ? w.s > 0.05 && w.s < DOORWAY - 0.1 : LEN - w.s < DOORWAY - 0.1 && w.s < LEN));
+                if (inIt.length > 1) both++;
+            }
+            expect(both, `${aOut} ${bOut} ${apart}`).toBe(0);
+            expect(frame).toBeLessThan(300);
+        }
     });
 });
 

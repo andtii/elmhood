@@ -28,6 +28,27 @@ export function doorOf(x: number, z: number): HomeDoor | null {
 /** How far back towards the hall somebody is who has `s` m to their door along their way: from behind the wall to where their way has them. */
 export const inside = (s: number) => (s >= OUT ? 0 : (IN + 0.35) * (1 - Math.max(0, s) / OUT));
 
+/** In the doorway: so near their door along their way (m). Whoever is on their way in waits outside it, no farther off than `WAITS`. */
+export const DOORWAY = 1.5, WAITS = 2.1;
+
+/** Whose turn it is in each doorway: one at a time. Each page's own, as a wave is; who waited walks a little faster after. */
+export class Turns {
+    private readonly at = new Map<HomeDoor, { id: string; seen: number }>();
+    /** Somebody `id` wants through `d` in picture number `frame`: true if they may, and then it is theirs until they ask no more. */
+    may(d: HomeDoor, id: string, frame: number): boolean {
+        const t = this.at.get(d);
+        if (t && t.id !== id && frame - t.seen <= 1) return false;
+        if (t) { t.id = id; t.seen = frame; } else { if (this.at.size > 40) this.at.clear(); this.at.set(d, { id, seen: frame }); }
+        return true;
+    }
+}
+/** Whether somebody has to wait who has `out` m behind them from the door they came out of, or `home` m left to theirs; `may`: asks for the doorway. */
+export function waitsAt(out: number, home: number, may: () => boolean): boolean {
+    // (already in it: on through)
+    if (out > 0.05 && out < DOORWAY || home < DOORWAY) { may(); return false; }
+    return (out <= 0.05 || home < WAITS) && !may();
+}
+
 /** The hall by day, and in the evening. */
 const DAY = new Color(0.14, 0.12, 0.1), LIT = new Color(0.62, 0.36, 0.15);
 /** The doorway one sees the hall in is so much narrower than the door to each side (m): nothing of it shows past a leaf that hardly stands open. */
