@@ -2,6 +2,7 @@
 // mailbox on ground that is its neighbour's. A tile's own samples end at its edge, so the few beyond it that are asked for are listed
 // as the client is built (tools/scripts/edgeWays.ts) and come with the tile. Pure; the tile worker uses it too.
 import { onSplit, sampleGrid as inTile } from './gridHeight.ts';
+import { sunkAt, type Sunk } from './sunk.ts';
 
 type Grid = { step: number; n: number; origin: readonly [number, number]; heights: ArrayLike<number> };
 /** Heights of samples outside the grid, by `postKey`. */
@@ -11,8 +12,10 @@ export type Past = { get(key: number): number | undefined; /** the same, but not
 export const postKey = (i: number, j: number) => (i + 512) * 2048 + j + 512;
 export const postOf = (key: number): [i: number, j: number] => [Math.floor(key / 2048) - 512, (key % 2048) - 512];
 
-/** The ground's height at (x, z) as its mesh is drawn; outside the grid by the samples known there, else its edge's. */
-export function sampleGrid(g: Grid & { past?: Past }, x: number, z: number): number {
+/** The ground's height at (x, z) as its mesh is drawn, down in what is dug out of it (`sunk`) too; outside the grid by the samples known there, else its edge's. */
+export function sampleGrid(g: Grid & { past?: Past; sunk?: readonly Sunk[] }, x: number, z: number): number {
+    const down = g.sunk && sunkAt(g.sunk, x, z);
+    if (down !== undefined) return down;
     const last = g.n - 1, fx = (x - g.origin[0]) / g.step, fz = (z - g.origin[1]) / g.step;
     if (!g.past || (fx >= 0 && fx <= last && fz >= 0 && fz <= last)) return inTile(g, x, z);
     const i = Math.floor(fx), j = Math.floor(fz);

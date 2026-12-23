@@ -30,7 +30,8 @@ export type Opening = {
   at: number;
   /** width and height (m) */
   w: number; h: number;
-  /** its lower edge (m): a window's sill (0.95 left out), a door's step (the plinth's top left out), a garage's floor (the ground), as an open
+  /** its lower edge (m): a window's sill (0.95 left out), a door's step (the plinth's top left out), a garage's floor (the ground; 0.7 m
+   *  or more under it: a garage in the cellar, and the garden's drive goes down to it), as an open
    *  one's, unless a door stands in it: then as the door's */
   y?: number;
   /** window (left out); a door; a garage door with a ribbed leaf, or `gate`: two leaves of boards; a hatch or shutter of boards; `open`: nothing at
@@ -166,18 +167,21 @@ const CLEAR = 0.02, SILL = 0.15, OVER = 0.02, DOOR = 1.95;
  *  front (tile-looks.ts), so where the street climbs along the wall a door or a garage door at its upper end would stand with its foot in
  *  it: it is moved up to the ground before its middle, where the drive meets it, and made lower only where the wall has no room for that.
  *  One that reaches over the eaves, or a gable's slope, is moved down, or made lower where it has something under it. By the house as it
- *  is drawn: after refineBuildings. */
-export function openingsFit(list: readonly GenBuilding[], terrain: GenTile['terrain'][0]): GenBuilding[] {
+ *  is drawn: after refineBuildings. A garage door in the cellar stays as deep as it was seen (`cellarGate`), until the drive down to it is laid: `dug` is how low
+ *  its foot then lies, null where there is no room for a drive, and the door is lifted as any other. */
+export function openingsFit(list: readonly GenBuilding[], terrain: GenTile['terrain'][0], dug?: (b: GenBuilding) => number | null): GenBuilding[] {
   return list.map((b) => {
     if (!b.openings) return b;
     const fit = new Map<Opening, Opening>(), foot = b.foot ?? 0, placed = placeOpenings(NOTHING, b), parts = roofParts(b) ?? [];
     for (const p of placed) {
       if (p.deep !== undefined) continue; // (it goes with the opening before it)
+      const down = isCellar(b, p, terrain) ? dug?.(b) : null;
+      if (down === undefined) continue;
       const { wall, a, y, o } = p, window = !o.kind || o.kind === 'window' || o.kind === 'hatch', reach = o.w / 2 + (o.awning ? AWNING.side : CASING), frame = o.awning ? AWNING.up : CASING;
       const ground = Math.max(...(window ? [-1, 0, 1] : [0]).map((s) => { const [x, , z] = wall.w.at(a + (s * o.w) / 2, 0, 0.15); return sampleGrid(terrain, x, z) - b.base; }));
       const others = placed.filter((q) => q !== p && q.deep === undefined && q.wall === wall && Math.abs(q.a - a) < q.o.w / 2 + reach), eaves = Math.min(...[-1, 1].map((s) => wallTopAt(wall, a + s * reach, b, parts, a)));
       const top = (o.kind === 'open' ? Math.min(eaves, b.height) : eaves) - frame - OVER, roof = Math.min(top, ...others.filter((q) => q.y >= y + o.h).map((q) => q.y - 2 * CASING)), under = Math.max(ground + (window ? SILL : CLEAR), ...others.filter((q) => q.y + q.o.h <= y).map((q) => q.y + q.o.h + 2 * CASING));
-      let low = ground < y ? y : ground + (window ? SILL : CLEAR), h: number = o.h;
+      let low = down !== null ? down - b.base + CLEAR : ground < y ? y : ground + (window ? SILL : CLEAR), h: number = o.h;
       if (low > y) h = Math.min(h, Math.max(window ? 0 : DOOR, roof - low));
       if (window && low + h > top) low = Math.max(Math.min(low, under), top - h);
       h = Math.min(h, top - low);
@@ -187,6 +191,16 @@ export function openingsFit(list: readonly GenBuilding[], terrain: GenTile['terr
     return { ...b, openings: Object.fromEntries(Object.entries(b.openings).map(([side, l]) => [side, l!.map((o) => fit.get(o) ?? o)])) };
   });
 }
+
+/** A garage door whose foot lies so far under the ground before it (m) is in the cellar; less is only the ground's unevenness. */
+const CELLAR = 0.7;
+const isCellar = (b: GenBuilding, p: Placed, terrain: GenTile['terrain'][0]) => {
+  if ((p.o.kind !== 'garage' && p.o.kind !== 'gate') || (p.o.y ?? 0) >= 0) return false;
+  const [x, , z] = p.wall.w.at(p.a, 0, 0.3);
+  return sampleGrid(terrain, x, z) - b.base - p.y >= CELLAR;
+};
+/** The garage door in its cellar, if it has one. */
+export const cellarGate = (b: GenBuilding, terrain: GenTile['terrain'][0]): Placed | undefined => (b.openings ? placeOpenings(NOTHING, b).find((p) => p.deep === undefined && isCellar(b, p, terrain)) : undefined);
 
 /** The front door among them. */
 export function mainDoor(b: GenBuilding, placed: readonly Placed[]): Placed | undefined {

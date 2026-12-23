@@ -4,6 +4,7 @@ import type { Openings, WallName } from './seen-walls.ts';
 import type { HomeYard } from './villa-yards.ts';
 import type { SeenGarden } from './looks-garden.ts';
 import type { HomeLook } from './tile-looks.ts';
+import type { Sunk } from '../../protocol/src/sunk.ts';
 
 export type XZ = [number, number];
 
@@ -116,7 +117,7 @@ export type SeenSolar = { cols: number; rows?: number; lying?: true; side?: 'lef
 export type GenTile = {
   id: string; tx: number; ty: number;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
-  terrain: { step: number; n: number; origin: XZ; heights: number[] }[];
+  terrain: { step: number; n: number; origin: XZ; heights: number[]; /** what is dug out of it (protocol's sunk.ts), set as the tile is made */ sunk?: readonly Sunk[] }[];
   /** platforms only: top = the surface height at each ring corner (rail top + 0.5); land[k] = the edge
    *  from corner k to k+1 is the town side (away from the tracks) */
   areas: { id: string; kind: string; ring: XZ[]; holes?: XZ[][]; top?: number[]; land?: boolean[]; /** paved: 'sett' = cobbled, not slabs */ surface?: string; /** grass that is a lawn wherever it lies: a park, a green (set as its tile is loaded) */ mown?: true }[];

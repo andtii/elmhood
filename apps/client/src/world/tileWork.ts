@@ -1,9 +1,11 @@
 // The heavy part of making a tile (its ground, its gardens' plan, its buildings): numbers in,
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
-import { MeshBuilder, OPEN_KINDS, addBuilding, doorLamps, homesIn, openPicture, type GenTile, type OpenKind, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, OPEN_KINDS, addBuilding, cellarGate, doorLamps, homesIn, openPicture, openingsFit, type GenTile, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
+import { digOut, drawWalls } from './ground/cellarDrive.ts';
+import type { Sunk } from '../../../../packages/protocol/src/sunk.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
 import type { Edges } from './gardens/overEdges.ts';
@@ -58,6 +60,8 @@ export type TileWork = {
     stands: Stand[];
     /** the street surface the props, the street's things and its signs stand on, where it is over the terrain (ground/tops.ts) */
     tops: Tops;
+    /** what is dug out of its ground */
+    sunk?: Sunk[];
     buildings: Packed | null;
     /** the lamps by the made-up buildings' doors that are on: x, y, z of each */
     doorLamps: Float32Array;
@@ -76,7 +80,9 @@ const PIECE = 6000;
 
 export function workTile({ tile, streets, hand, shops, gardens: garden, edges, cuts: halls = [] }: TileJob): TileWork {
     const t: GenTile = { ...tile, props: withoutYards(tile.props) }, skip = new Set(hand), shopAt = (x: number, z: number) => shops.some((p) => Math.hypot(p[0] - x, p[1] - z) < FRONT);
-    const g = t.terrain[0], n = g.n;
+    const lawn: GenTile['terrain'][0] = { ...t.terrain[0], sunk: undefined }, n = lawn.n;   // (without what was dug when it was made before)
+    let g = lawn;
+    t.terrain = [g, ...t.terrain.slice(1)];
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const k = j * n + i;
@@ -105,22 +111,29 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     // (those seen are the same ones: drawn once)
     for (const g of gardens) if (has.has(g.id)) g.things = g.things.filter((x) => x.kind !== 'bins');
     const made = gardens.length ? gardenGeo(t, gardens) : null;
+    // the drives down to garages in cellars: from here on they are in the ground's height, and the doors stand as low as each came out
+    const down = gardens.flatMap((q) => q.down ?? []), feet = new Map(gardens.flatMap((q) => (q.id && q.down ? [[q.id, q.down.foot] as const] : [])));
+    if (t.buildings.some((b) => cellarGate(b, lawn))) t.buildings = openingsFit(t.buildings, lawn, (b) => feet.get(b.id) ?? null);
+    if (down.length) t.terrain = [g = { ...lawn, sunk: down }, ...t.terrain.slice(1)];
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
-    const ground = shapeGround(t, streets, gardens.flatMap((q) => q.strips));
-    const cuts = [...ground.cuts, ...halls], drawn = cutLast(pos, idx, cuts);
+    const ground = shapeGround(t, streets, gardens.flatMap((q) => q.strips), gardens.flatMap((q) => (q.id && q.down) || []));
+    const dug = digOut(g, [{ of: pos, each: 3 }, { of: uv, each: 2 }, { of: tg.getAttribute('normal').array as Float32Array, each: 3 }], idx, down);
+    if (down.length) dug.of.forEach((of, k) => tg.setAttribute(['position', 'uv', 'normal'][k]!, new BufferAttribute(of, k === 1 ? 2 : 3)));
+    const cuts = [...ground.cuts, ...halls], drawn = cutLast(dug.of[0]!, dug.idx, cuts);
     tg.setIndex(new BufferAttribute(Uint16Array.from(drawn.index), 1));
-    const colliders: Trimesh[] = [cutTerrainCollider(pos, idx, cuts), ...ground.colliders];
+    const colliders: Trimesh[] = [cutTerrainCollider(dug.of[0]!, dug.idx, cuts), ...ground.colliders];
 
     // Generated buildings, merged into one mesh
     const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder(), lit: number[] = [];
     for (const b of t.buildings) {
         if (skip.has(b.id)) { addBuilding(block, b); continue; }
-        const opts = site.door(b);
+        const foot = feet.get(b.id), opts = { ...site.door(b), ...(foot !== undefined && { sink: (b.ground ?? b.base) - foot + 0.3 }) };
         // a shop's own front stands at its door (places/Shops.tsx): no porch there
         addBuilding(mb, b, { ...opts, details: { solid, site: opts, bare: shopAt } });
         addBuilding(solid, b, { ...opts, against: undefined }); // what you bump into: the house itself, and its porch (its walls whole)
         for (const at of doorLamps(mb, b, opts, opts)) if (!shopAt(at[0], at[2])) lit.push(...at);
     }
+    for (const q of gardens) if (q.id && q.down) drawWalls([mb, solid], q.down, (x, z) => sampleGrid(lawn, x, z));
     // what stands in the works' yards, in the buildings' mesh
     drawYards(worksYards(t, (id) => skip.has(id), site), mb, solid, (x, z) => sampleGrid(g, x, z));
     drawFlatYards(flats.things, mb, solid, (x, z) => sampleGrid(g, x, z));
@@ -133,6 +146,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     groundStands(stands, g, surfaces);
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
+        ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
         bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),

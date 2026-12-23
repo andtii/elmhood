@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, bayHead, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, readCode, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { cellarGate, roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, bayHead, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, readCode, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -762,7 +762,7 @@ describe('every committed line', () => {
                     if ([-1, 1].some((k) => lowOver(d, p.wall, p.a + k * Math.max(0, p.o.w / 2 - 0.15)) ?.cut !== lowOver(d, p.wall, p.a)?.cut)) say('stands half in the low part (flat, h)');
                     if (isBay(p.o) && bayHead(p, d, roof).through > 0.02) say(`is a bay whose head goes ${bayHead(p, d, roof).through.toFixed(2)} m up through the eaves`);
                     if (over > -0.01) say(`has its frame ${over.toFixed(2)} m over the wall`);
-                    if (deep > 0.01) say(`stands ${deep.toFixed(2)} m in the ground`);
+                    if (cellarGate(d, t.terrain[0]!)?.o === p.o) { if (!l.garden?.street?.some((s) => 'drive' in s)) say('is in the cellar, and no drive is said that goes down to it'); } else if (deep > 0.01) say(`stands ${deep.toFixed(2)} m in the ground`);
                     if (/door|garage|gate/.test(p.o.kind ?? '') && p.o.h < Math.min(1.85, placed[i]!.o.h)) say(`is ${p.o.h} m high`);
                     if (!p.o.kind && p.o.h < placed[i]!.o.h * 0.75) say(`is ${p.o.h} m high, not ${placed[i]!.o.h}`);
                 });

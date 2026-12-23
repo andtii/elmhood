@@ -12,6 +12,7 @@ import { frontsOf, outAt, withHomes, type Edges } from '../../apps/client/src/wo
 import { cut, hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
 import { packPast, sampleGrid } from '../../packages/protocol/src/pastEdge.ts';
+import { onSunk } from '../../packages/protocol/src/sunk.ts';
 import { hasFront } from '../../apps/client/src/world/asLoaded.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
@@ -42,6 +43,9 @@ function piecesOf(a: XZ, b: XZ): { a: XZ; b: XZ; tile: string }[] {
     return [0, ...at].map((u, i) => { const e = at[i] ?? 1, [x, z] = on((u + e) / 2); return { a: u ? on(u) : a, b: e < 1 ? on(e) : b, tile: tileId(Math.floor(x / 250), Math.floor(-z / 250)) }; });
 }
 
+/** The two sides of a drive down to a cellar. */
+const edgesOf = (d: NonNullable<Garden['down']>): [XZ, XZ][] => [-1, 1].map((k) => [onSunk(d, 0, (k * d.w) / 2), onSunk(d, Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]), (k * d.w) / 2)]);
+
 /** Garden `g` of a house in tile `from`, cut at the tiles' edges: what lies in each. */
 function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map<string, Garden> {
     const out = new Map<string, Garden>(), two = (v: number) => Math.round(v * 100) / 100, { id: name, footprint, obb } = tiles.get(from)!.t.buildings.find((b) => b.id === g.id)!;
@@ -58,6 +62,12 @@ function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map
     if (g.decks) part(from)!.decks = g.decks.map((d) => ({ ...d, a: r2(d.a), b: r2(d.b), w: two(d.w), y: two(d.y), foot: two(d.foot), ...(d.steps && { steps: { from: r2(d.steps.from), to: r2(d.steps.to), low: two(d.steps.low) } }) }));
     for (const f of g.fences) for (const p of piecesOf(f.pts[0]!, f.pts[1]!)) part(p.tile)?.fences.push({ ...f, ...(f.y !== undefined && { y: two(f.y) }), v: two(f.v), pts: [r2(p.a), r2(p.b)] });
     for (const s of g.strips) piecesOf(s.a, s.b).forEach((p, i, l) => part(p.tile)?.strips.push({ ...s, a: r2(p.a), b: r2(p.b), v: coarse(s.v), laid: true, ...(i ? { over: 'a' as const } : l.length > 1 ? { over: 'b' as const } : {}) }));
+    const d = g.down;
+    if (d) {
+        const down = { ...d, a: r2(d.a), b: r2(d.b), w: two(d.w), foot: two(d.foot), level: two(d.level), top: [two(d.top[0]), two(d.top[1])] as const, ...(d.beside && { beside: { ...d.beside, to: two(d.beside.to) } }) };
+        for (const [p, q] of edgesOf(d)) for (const { tile } of piecesOf(p, q)) { const at = part(tile); if (at) at.down = down; }
+        part(from)!.down = down;
+    }
     for (const q of g.gates ?? []) { const p = part(tileId(Math.floor(q.pts[0][0] / 250), Math.floor(-q.pts[0][1] / 250))); if (p) (p.gates ??= []).push({ ...q, pts: [r2(q.pts[0]), r2(q.pts[1])] }); }
     for (const x of g.things) part(tileId(Math.floor(x.x / 250), Math.floor(-x.z / 250)))?.things.push({ ...x, x: two(x.x), z: two(x.z), yaw: two(x.yaw), s: two(x.s), v: two(x.v) });
     return out;
@@ -71,7 +81,7 @@ function seenOver(id: string, tiles: ReadonlyMap<string, Tile>): Garden[] {
     const t = { ...l.t, bounds: { minX: minX - there(-1, 0), maxX: maxX + there(1, 0), minZ: minZ - there(0, 1), maxZ: maxZ + there(0, -1) }, ...Object.fromEntries((['buildings', 'roads', 'areas', 'barriers', 'trees', 'props', 'rails'] as const).map((k) => [k, all.flatMap((o) => (o.t[k] ?? []) as unknown[])])) } as GenTile;
     const inside = ([x, z]: XZ) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
     return layOut(t, (b) => all.some((o) => o.hand.has(b)), siteOf(t, all.flatMap((o) => (o.streets ? standingIn(o.streets) : []))), undefined, (b) => own.has(b.id), { full: true }).out
-        .filter((g) => ![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x): XZ => [x.x, x.z])].every(inside));
+        .filter((g) => ![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x): XZ => [x.x, x.z]), ...(g.down ? edgesOf(g.down).flat() : [])].every(inside));
 }
 /** The ways over the edges of the tiles `ids`, by tile. */
 export function edgeWays(root: string, ids: readonly string[] = townTileIds(root)): Record<string, Edges> {
