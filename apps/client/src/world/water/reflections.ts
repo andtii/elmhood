@@ -6,15 +6,19 @@ export const DIRECTIONS = 1024;
 type Point = { x: number; z: number; level: number };
 type Hull = { x: number; y: number; z: number; yaw: number };
 type Boat = { frame: Hull; w: number; l: number };
-const objects = new Set<readonly Point[]>(), boats = new Set<Boat>();
+const objects: (readonly Point[])[] = [], boats: Boat[] = [];
+function track<T>(items: T[], item: T) {
+    items.push(item);
+    return () => {
+        const i = items.indexOf(item);
+        if (i !== -1) items.splice(i, 1);
+    };
+}
 export function reflectPosts(posts: readonly Point[]) {
-    objects.add(posts);
-    return () => objects.delete(posts);
+    return track(objects, posts);
 }
 export function reflectBoat(frame: Hull, w: number, l: number) {
-    const b = { frame, w, l };
-    boats.add(b);
-    return () => boats.delete(b);
+    return track(boats, { frame, w, l });
 }
 
 /** Angular extent of a vertical strip, in the same coordinates as the
@@ -45,7 +49,8 @@ export const reflecting = { value: 0 };
 
 export function updateReflections(x: number, y: number, z: number) {
     let visible = false;
-    for (const posts of objects) {
+    for (let k = 0; k < objects.length; k++) {
+        const posts = objects[k]!;
         for (let i = 0; i < posts.length; i++) {
             const p = posts[i]!;
             if ((p.x - x) ** 2 + (p.z - z) ** 2 > 55 ** 2) continue;
@@ -53,7 +58,8 @@ export function updateReflections(x: number, y: number, z: number) {
             project(bands, p.x - x, p.z - z, y - p.level, 0.095, 0.45, 80);
         }
     }
-    for (const boat of boats) {
+    for (let k = 0; k < boats.length; k++) {
+        const boat = boats[k]!;
         const f = boat.frame;
         if ((f.x - x) ** 2 + (f.z - z) ** 2 > 90 ** 2) continue;
         if (!visible) { bands.fill(0); visible = true; }

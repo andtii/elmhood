@@ -55,7 +55,7 @@ class Patch implements WaterTriangles {
             // Coarse edges are at most 10 m. Include every face that can
             // touch a lifted vertex, even just before the next grid snap.
             if (((ax + bx + cx) / 3 - x) ** 2 + ((az + bz + cz) / 3 - z) ** 2 < (LIFT + 13) ** 2)
-                subdivide(this, 0.79, ax, az, bx, bz, cx, cz, y);
+                subdivide(this, 0.79, ax, az, bx, bz, cx, cz, y, x, z);
             else this.face(ax, az, bx, bz, cx, cz, y);
         }
         this.grid = null;
