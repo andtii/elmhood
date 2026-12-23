@@ -21,6 +21,7 @@ import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } fr
 import { LIGHT, LAKE_N } from './size.ts';
 import { gridHeight, onSplit } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { bedGround, inOpening, underBridges } from '../../../../../packages/protocol/src/railBridges.ts';
+import { undergrowthOf, type Growth } from '../nature/undergrowthPlan.ts';
 
 /** A cell's side (m) and its lake pixels per side: size.ts. */
 export { LIGHT, LAKE_N };
@@ -49,6 +50,8 @@ export type LightCell = {
     colour: Uint8Array;
     /** trees as [x, z, scale] (forest, the pipeline's 'f'; a scale below 0: a farm's yard tree) */
     trees: Float32Array;
+    /** what grows between them (nature/undergrowthPlan.ts) */
+    under: Growth[];
     /** a unit normal at each vertex (as `heights`), from the ground round it, across the cell's edge too, so
      *  neighbouring cells are lit alike where they meet; made here so the main thread needn't */
     normals: Float32Array;
@@ -222,7 +225,7 @@ export function isLake(b: MidBlock, classes: Uint8Array, x: number, z: number): 
 }
 
 /** What the classes of open ground are called where its fields are painted (town-kit's open-ground.ts). */
-const OPEN_CLASS: Partial<Record<number, OpenKind>> = { [CLASS.open]: 'base', [CLASS.grass]: 'grass', [CLASS.farmland]: 'farmland' };
+const OPEN_CLASS: Partial<Record<number, OpenKind>> = { [CLASS.open]: 'base', [CLASS.grass]: 'grass', [CLASS.farmland]: 'farmland', [CLASS.forest]: 'forest' };
 
 function landRgb(b: MidBlock, classes: Uint8Array, rails: RailSegs, x: number, z: number, homes: Homes, mown: readonly [number, number][][]): number[] {
     if (nearestRail(rails, x, z, BED_LAND)) return RGB[CLASS.railway]!;
@@ -381,18 +384,14 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     // goes under or over the line on a bridge there) or is a bridge itself; level crossings go over the bed
     const near = roadsNear(farRoads, c.x, c.z, rails, (x, z) => blockHeight(b, x, z));
     const trees: number[] = [], rings = new Map<FarHouse, [number, number][]>();
+    const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z)
+        && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5));
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
         const px = keep(x + (hash01(x, z, 1) - 0.5) * TREE_GRID * 0.8, c.x), pz = keep(z + (hash01(x, z, 2) - 0.5) * TREE_GRID * 0.8, c.z);
-        if (!OPEN_FOR_TREES.has(classAt(b, classes, px, pz))) continue;
-        if (nearestRail(rails, px, pz, TREE_CLEAR)) continue;
-        if (onRoad(near.lines, px, pz)) continue;
-        if (bankAt(banks, px, pz) > blockHeight(b, px, pz) - 0.5) continue;
-        if (sites.length && cleared(sites, px, pz)) continue;
-        if (houses.length && onHouse(houses, rings, px, pz)) continue;
-        if (places.length && onPlace(places, px, pz, 2.5)) continue;
-        trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
+        if (inWood(px, pz)) trees.push(px, pz, 0.7 + 0.6 * hash01(px, pz, 3));
     }
+    const under = undergrowthOf(Array.from({ length: trees.length / 3 }, (_, k) => [trees[k * 3]!, trees[k * 3 + 1]!] as const), { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }).filter((g) => inWood(g.x, g.z));
     // (a yard tree, a broad-leaved one: a scale below nothing)
     for (const { tree } of places) if (tree && tree[0] >= c.x && tree[0] < c.x + LIGHT && tree[1] >= c.z && tree[1] < c.z + LIGHT) trees.push(tree[0], tree[1], -tree[2]);
     // the normals: from the heights either side, one step beyond the edge taken as the vertex there would be
@@ -409,7 +408,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         const o = (j * LIGHT_N + i) * 3;
         normals[o] = nx / l; normals[o + 1] = 1 / l; normals[o + 2] = nz / l;
     }
-    return { tx, ty, heights, colour, trees: new Float32Array(trees), normals, lake: lakes.mask, water: lakes.water, shore,
+    return { tx, ty, heights, colour, trees: new Float32Array(trees), under, normals, lake: lakes.mask, water: lakes.water, shore,
         roads: near.parts.length || overpasses.length || banks.length || places.length ? roadMesh({ x0: c.x, z0: c.z, step: LIGHT_STEP, n: LIGHT_N, heights }, near.parts,
             // a deck is drawn by the cell its middle is in, with what holds it up standing on the ground there
             overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),

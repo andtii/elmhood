@@ -92,6 +92,8 @@ export const leafTexture = (() => {
         needles(x, my, Math.min(sx + S - 5, x + long * 0.55), my + s * Math.min(S / 2 - 7, long * 0.9), 11, 37);
     }
     needles(sx + 10, my, sx + S - 9, my, 9, 41);
+    // a light spot where the bough begins, for what stands in a wood with colours of its own (species.ts WHITE)
+    g.fillStyle = '#ecebe4'; g.fillRect(sx + 1, my + 1, 10, 10);
     return finish(c);
 })();
 
