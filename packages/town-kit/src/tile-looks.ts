@@ -103,8 +103,8 @@ export type TileLook = {
   roofWindows?: number;
   /** they are in another slope, as seen from the street */
   roofWindowSide?: 'left' | 'right' | 'back';
-  /** solar panels: how many beside each other, in how many rows, in which slope, and where along it */
-  solar?: SeenSolar;
+  /** solar panels: how many beside each other, in how many rows, in which slope, and where along it; a list: several fields */
+  solar?: SeenSolar | readonly SeenSolar[];
   /** the windows and doors of the walls that were seen, each where it is (seen-walls.ts; needs `front`): such a wall gets these
    *  and no made-up ones, an empty list none at all. Heights are over the ground in front, the plinth 0.2 m unless said.
    *  `at` and `y` may be lists: one at each place, at each height. A block of flats takes them too */

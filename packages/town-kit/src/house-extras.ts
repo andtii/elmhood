@@ -2,7 +2,7 @@
 // at the upper floor, a carport at the house's end or in a wing. All in the house's own mesh; `solid` gets what one bumps into.
 import { Color } from 'three';
 import type { MeshBuilder, V3 } from './mesh-builder.ts';
-import type { CarportWall, GenBuilding, SeenDormer, XZ } from './types.ts';
+import type { CarportWall, GenBuilding, SeenDormer, SeenSolar, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
 import type { HouseLook } from './house-look.ts';
@@ -16,7 +16,7 @@ import { balcony, type BalconyOptions } from './parts/balcony.ts';
 import { namedWalls, onWall, wallTopAt } from './seen-walls.ts';
 import { roofWindow } from './parts/roof-window.ts';
 import { onSlope } from './parts/slope.ts';
-import { PANEL, solarPanels } from './parts/solar-panels.ts';
+import { LYING, PANEL, solarPanels } from './parts/solar-panels.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
 const FELT = new Color('#3a3c3e'), PAVING = new Color('#9a9892'), SLAB = new Color('#b9b7b0');
@@ -60,12 +60,16 @@ export function dormersAt(b: GenBuilding, main: RoofPart, front: Front): (Busy &
 /** The ground the wings' roofs lie over, a little more. */
 const wingRings = (parts: readonly RoofPart[]) => parts.slice(1).map((p) => { const c = Math.cos(p.angle), s = Math.sin(p.angle), at = (u: number, q: number): XZ => [p.cx + u * c - q * s, p.cz + u * s + q * c]; return [at(p.u0 - 0.6, -p.W - 0.6), at(p.u1 + 0.6, -p.W - 0.6), at(p.u1 + 0.6, p.W + 0.6), at(p.u0 - 0.6, p.W + 0.6)]; });
 
+/** The fields of solar panels that were seen, each clear of those before it. Where they came to lie. */
+export const addSolar = (m: MeshBuilder, b: GenBuilding, parts: readonly RoofPart[], front: Front, busy: readonly Busy[]): Busy[] =>
+  (!b.solar ? [] : 'cols' in b.solar ? [b.solar] : b.solar).reduce<Busy[]>((lie, s) => { const f = solarField(m, b, s, parts, front, [...busy, ...lie]); return f ? [...lie, f] : lie; }, []);
+
 /** Solar panels as they were seen (looks.ts `solar`): a field in one slope of the main roof, clear of its dormers, its chimney and the wings'
  *  roofs, with fewer panels where so many have no room. Where it came to lie. */
-export function addSolar(m: MeshBuilder, b: GenBuilding, parts: readonly RoofPart[], front: Front, busy: readonly Busy[]): Busy | null {
-  const s = b.solar, main = parts[0];
-  if (!s || !main || main.h < 0.3 || b.roof.shape === 'gambrel') return null;
-  const to = frontSeen(b, front), fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), side = slopeSide(fr, to, s.side), up = PANEL.h / Math.hypot(1, main.h / main.W);
+function solarField(m: MeshBuilder, b: GenBuilding, s: SeenSolar, parts: readonly RoofPart[], front: Front, busy: readonly Busy[]): Busy | null {
+  const main = parts[0], size = s.lying ? LYING : PANEL;
+  if (!main || main.h < 0.3 || b.roof.shape === 'gambrel') return null;
+  const to = frontSeen(b, front), fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), side = slopeSide(fr, to, s.side), up = size.h / Math.hypot(1, main.h / main.W);
   // from the eaves to the ridge, or to the chimney (house-details.ts), as seen from above
   const low = 0.25, high = b.chimneys === 0 || b.chimney === false ? main.W - 0.2 : main.W * 0.825 - 0.4, rows = Math.min(s.rows ?? 2, Math.floor((high - low) / up));
   if (rows < 1) return null;
@@ -79,10 +83,10 @@ export function addSolar(m: MeshBuilder, b: GenBuilding, parts: readonly RoofPar
     if (on) from ??= u; else if (from !== null) { runs.push([from, u - 0.1]); from = null; }
     if (u > main.u1) break;
   }
-  const run = (s.at !== undefined && runs.find(([a, e]) => mid >= a && mid <= e)) || runs.sort((p, q) => q[1] - q[0] - p[1] + p[0])[0], cols = run ? Math.min(s.cols, Math.floor((run[1] - run[0]) / PANEL.w)) : 0;
+  const run = (s.at !== undefined && runs.find(([a, e]) => mid >= a && mid <= e)) || runs.sort((p, q) => q[1] - q[0] - p[1] + p[0])[0], cols = run ? Math.min(s.cols, Math.floor((run[1] - run[0]) / size.w)) : 0;
   if (!run || cols < 1) return null;
-  const hw = (cols * PANEL.w) / 2, u = Math.max(run[0] + hw, Math.min(run[1] - hw, mid));
-  solarPanels(m, fr, { W: main.W, h: main.h, eave: b.height }, u, side, d0, cols, rows);
+  const hw = (cols * size.w) / 2, u = Math.max(run[0] + hw, Math.min(run[1] - hw, mid));
+  solarPanels(m, fr, { W: main.W, h: main.h, eave: b.height }, u, side, d0, cols, rows, size);
   return { u, hw, side };
 }
 
