@@ -10,6 +10,7 @@ import { Geo, hsl, type V3 } from '../nature/geo.ts';
 import { reflective } from '../../sky/reflex.ts';
 import { FRONTS, SIZE, type Front, outline, paintFront, shapeOf } from './signFaces.ts';
 import { propMaterial } from '../nature/materials.ts';
+import { firstThrowRange } from '../nearShadows.ts';
 import { signSpot } from './signSpot.ts';
 import { post, POST_TOP } from '../../crossings/post.ts';
 
@@ -49,28 +50,39 @@ const EDGE = hsl(0.58, 0.03, 0.68), BACK = hsl(0.58, 0.04, 0.56), CLAMP = hsl(0.
 /** The pole's half width; how far out from its middle a plate's back is, how thick it is with its folded edge (m). */
 const THICK = 0.03, OUT = 0.044, DEEP = 0.02;
 
-/** A plate cut to the outline `o` (m, counter-clockwise from the front) about (0, y): its front with the picture's cell on it into `front`, its edge and back into `metal`, its front looking along +z. */
-function plate(front: Geo, metal: Geo, o: readonly (readonly [number, number])[], y: number, w: number, h: number, [u0, v0, u1, v1]: readonly [number, number, number, number], out = OUT, deep = DEEP) {
+/** The metal of signs: the plates' backs and the poles, which throw their shadow, and what is too narrow to (edges, rails, clamps). */
+class Metal {
+    wide = new Geo(); fine = new Geo();
+    append(o: Metal, at: V3, yaw = 0) { this.wide.append(o.wide, at, yaw); this.fine.append(o.fine, at, yaw); }
+    /** All in one, and how many of its indices throw a shadow. */
+    geometry(): { geo: BufferGeometry; throwing: number } {
+        const all = new Geo();
+        all.append(this.wide); all.append(this.fine);
+        return { geo: all.geometry(), throwing: this.wide.idx.length };
+    }
+}
+
+/** A plate cut to the outline `o` (m, counter-clockwise from the front) about (0, y): its front with the picture's cell on it into `front`, its back and edge into `metal`, its front looking along +z. */
+function plate(front: Geo, metal: Metal, o: readonly (readonly [number, number])[], y: number, w: number, h: number, [u0, v0, u1, v1]: readonly [number, number, number, number], out = OUT, deep = DEEP) {
     const k = front.count, z1 = out + deep;
     for (const [a, b] of o) front.vert([a, y + b, z1], [0, 0, 1], u0 + (u1 - u0) * (a / w + 0.5), v0 + (v1 - v0) * (b / h + 0.5), BACK);
     for (let i = 1; i + 1 < o.length; i++) front.idx.push(k, k + i, k + i + 1);
-    metal.fan([...o].reverse().map(([a, b]): V3 => [a, y + b, out]), [0, 0, -1], BACK);
+    metal.wide.fan([...o].reverse().map(([a, b]): V3 => [a, y + b, out]), [0, 0, -1], BACK);
     for (const [i, [a, b]] of o.entries()) {
         const [c, d] = o[(i + 1) % o.length]!;
-        metal.fan([[a, y + b, z1], [a, y + b, out], [c, y + d, out], [c, y + d, z1]], [d - b, a - c, 0], EDGE);
+        metal.fine.fan([[a, y + b, z1], [a, y + b, out], [c, y + d, out], [c, y + d, z1]], [d - b, a - c, 0], EDGE);
     }
 }
 /** What holds a plate at the height `y`: a rail `w` long across its back and a clamp round the pole. */
-function held(metal: Geo, y: number, w: number) {
-    metal.box([-w / 2, y - 0.015, THICK - 0.004], [w / 2, y + 0.015, OUT + 0.001], CLAMP, [0, 0], (_, __, n) => n[2] < 1);
-    metal.tube([0, y - 0.022, 0], [0, y + 0.022, 0], THICK + 0.006, THICK + 0.006, 8, CLAMP);
+function held({ fine }: Metal, y: number, w: number) {
+    fine.box([-w / 2, y - 0.015, THICK - 0.004], [w / 2, y + 0.015, OUT + 0.001], CLAMP, [0, 0], (_, __, n) => n[2] < 1 && !n[0]);
+    fine.tube([0, y - 0.022, 0], [0, y + 0.022, 0], THICK + 0.006, THICK + 0.006, 6, CLAMP);
 }
 /** A pole up to `top` over the ground, with a sleeve at its foot and a lid. */
-function pole(metal: Geo, top: number) {
-    metal.tube([0, -0.2, 0], [0, top, 0], THICK, THICK, 8, POLE);
-    metal.tube([0, top, 0], [0, top + 0.014, 0], THICK + 0.003, 0.006, 8, CLAMP);
-    metal.tube([0, -0.2, 0], [0, 0.09, 0], 0.044, 0.044, 8, CLAMP);
-    metal.tube([0, 0.09, 0], [0, 0.1, 0], 0.044, THICK, 8, CLAMP);
+function pole({ wide, fine }: Metal, top: number) {
+    wide.tube([0, -0.2, 0], [0, top, 0], THICK, THICK, 8, POLE);
+    fine.fan(Array.from({ length: 8 }, (_, i): V3 => [Math.sin((i * Math.PI) / 4) * THICK, top, Math.cos((i * Math.PI) / 4) * THICK]), [0, 1, 0], CLAMP);
+    fine.tube([0, -0.1, 0], [0, 0.1, 0], 0.05, 0.034, 8, CLAMP);
 }
 
 /** A picture's rectangle in the atlas. */
@@ -78,12 +90,12 @@ const cell = (i: number): [number, number, number, number] => {
     const u = (i % COLS) / COLS, v = 1 - (Math.floor(i / COLS) + 1) / ROWS;
     return [u, v, u + 1 / COLS, v + 1 / ROWS];
 };
-const models = new Map<string, { front: Geo; metal: Geo; top: number }>();
+const models = new Map<string, { front: Geo; metal: Metal; top: number }>();
 /** A pole with these signs on it, the first at the top, in its own frame: its front along +z, the ground at 0. */
 function signPole(kinds: readonly string[]) {
     const key = kinds.join(), had = models.get(key);
     if (had) return had;
-    const front = new Geo(), metal = new Geo(), known = kinds.filter((k): k is Front => FRONTS.includes(k as Front)), GAP = 0.03;
+    const front = new Geo(), metal = new Metal(), known = kinds.filter((k): k is Front => FRONTS.includes(k as Front)), GAP = 0.03;
     const high = known.map((k) => SIZE[shapeOf(k)][1] / 100), top = (kinds[0] === 'keepright' ? 0.75 : CLEAR) + high.reduce((a, b) => a + b, 0) + GAP * Math.max(0, high.length - 1);
     let at = top;
     known.forEach((k, i) => {
@@ -101,7 +113,7 @@ function signPole(kinds: readonly string[]) {
 /** The bus stop's sign on a pole of its own, where the map has none: what it is drawn with, in its own frame. */
 export function busStopPole() {
     const { front, metal } = signPole(['bus_stop']), M = materials();
-    return [[metal.geometry(), M.poles], [front.geometry(), M.plates]] as const;
+    return [[metal.geometry().geo, M.poles], [front.geometry(), M.plates]] as const;
 }
 
 /** How high over the ground the lowest sign's lower edge is (m). */
@@ -114,7 +126,7 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
     for (const p of t.props) if (p.kind === 'crossing' || p.kind === 'bus_stop') { all.push({ p: p.kind === 'bus_stop' ? signSpot(p.p[0], p.p[1], t.props) : p.p, a: p.a ?? 0, s: [p.kind] }); on.push(p.top ?? NaN); }
     if (!all.length) return null;
     const M = materials(), g = t.terrain[0];
-    const poles = new Geo(), plates = new Geo(), names = new Geo();
+    const poles = new Metal(), plates = new Geo(), names = new Geo();
     const posts: { x: number; y: number; z: number; h: number }[] = [];
     const words = [...new Set(all.flatMap((s) => ('names' in s ? s.names.map((n) => n.n) : [])))];
     const atlas = nameAtlas(words);
@@ -122,7 +134,7 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
         const [x, z] = s.p, y = 'y' in s && s.y !== undefined ? s.y : Number.isNaN(on[i]!) ? sampleGrid(g, x, z) : on[i]!;
         // the railway's cross where one goes over on foot: the one at every level crossing, on its own post
         if ('s' in s && s.s[0] === 'railway') {
-            poles.append(post(false, 1), [x, y, z], s.a);
+            poles.wide.append(post(false, 1), [x, y, z], s.a);
             posts.push({ x, y, z, h: POST_TOP });
             continue;
         }
@@ -137,13 +149,12 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
         for (const n of s.names) {
             const h = n.h ?? PLATE_H, w = (atlas.width(n.n) * h) / PLATE_H, mid = low - h / 2, a = w / 2, b = h / 2;
             low -= h + 0.03;
-            const front = new Geo(), metal = new Geo();
+            const front = new Geo(), metal = new Metal();
             plate(front, metal, [[-a, -b], [a, -b], [a, b], [-a, b]], 0, w, h, atlas.rect(n.n), THICK + 0.002, 0.012);
-            // one on either side of the pole, with a clamp round it between them
+            // one on either side of the pole
             for (const f of [0, Math.PI]) { names.append(front, [x, y + mid, z], n.a + f); poles.append(metal, [x, y + mid, z], n.a + f); }
-            for (const f of [-0.3, 0.3]) poles.tube([x, y + mid + f * h - 0.012, z], [x, y + mid + f * h + 0.012, z], THICK + 0.003, THICK + 0.003, 6, CLAMP);
         }
-        const metal = new Geo();
+        const metal = new Metal();
         pole(metal, top);
         poles.append(metal, [x, y, z]);
         posts.push({ x, y, z, h: top });
@@ -154,7 +165,9 @@ export function buildSigns(t: GenTile, signs: Sign[], tops?: Float32Array): { ob
         m.name = name; m.castShadow = shadow; m.receiveShadow = true;
         objects.push(m); trash.push(geo);
     };
-    add(poles.geometry(), M.poles, 'sign-poles', true);
+    const { geo, throwing } = poles.geometry();
+    add(geo, M.poles, 'sign-poles', true);
+    firstThrowRange(objects[0] as Mesh, () => throwing);
     if (plates.idx.length) add(plates.geometry(), M.plates, 'signs', true);
     if (names.idx.length) {
         const mat = plateMaterial(atlas.texture);

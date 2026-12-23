@@ -15,7 +15,7 @@ export function outline(s: Shape): [number, number][] {
     const [w, h] = SIZE[s], out: [number, number][] = [];
     const arc = (x: number, y: number, r: number, a0: number, a1: number, n: number) => { for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; out.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } };
     const q = Math.PI / 2;
-    if (s === 'disc') { arc(0, 0, w / 2, 0, 4 * q, 24); out.pop(); }
+    if (s === 'disc') { arc(0, 0, w / 2, 0, 4 * q, 28); out.pop(); }
     else if (s === 'oct') { arc(0, 0, w / 2 / Math.cos(q / 4), q / 4, 4 * q + q / 4, 8); out.pop(); }
     else if (s === 'tri') { const r = 5, a = (30 * Math.PI) / 180; arc(w / 2 - r, h / 2 - r, r, -a, q, 4); arc(-w / 2 + r, h / 2 - r, r, q, 2 * q + a, 4); arc(0, -h / 2 + r, r, 2 * q + a, 4 * q - a, 4); }
     else { const r = 3.5, x = w / 2 - r, y = h / 2 - r; arc(x, y, r, 0, q, 3); arc(-x, y, r, q, 2 * q, 3); arc(-x, -y, r, 2 * q, 3 * q, 3); arc(x, -y, r, 3 * q, 4 * q, 3); }

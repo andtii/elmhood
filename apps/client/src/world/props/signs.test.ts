@@ -3,7 +3,7 @@ import { Box3, Vector3, type BufferAttribute, type Mesh } from 'three';
 import { expect, it, vi } from 'vitest';
 import type { GenTile } from '@elmhood/town-kit';
 import { post, POST_TOP } from '../../crossings/post.ts';
-import { buildSigns } from './signs.ts';
+import { buildSigns, busStopPole } from './signs.ts';
 import { FRONTS, SIZE, outline, shapeOf } from './signFaces.ts';
 
 // (its textures are painted on canvases at import)
@@ -50,4 +50,10 @@ it('signs on one pole don\'t meet, and nobody walks into one', () => {
     expect(Math.min(...all)).toBeCloseTo(2);
     expect(Math.max(...all)).toBeCloseTo(3.43);
     one.dispose();
+});
+it('the bus stop\'s own pole is the map\'s, however often it is asked for', () => {
+    const count = () => (buildSigns(tile, [{ p: [0, 0], a: 0, s: ['bus_stop'] }])!.objects[0] as Mesh).geometry.index!.count, was = count();
+    expect(busStopPole()[0][0].index!.count).toBe(was);
+    expect(busStopPole()[0][0].index!.count).toBe(was);
+    expect(count()).toBe(was);
 });
