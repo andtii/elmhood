@@ -182,7 +182,7 @@ if ( coated > 0.0 && vPane.z > 0.5 && ( vSurf.x == ${HEAD}.0 || vSurf.x == ${TAI
 // less of the sky's light the nearer the ground
 else if ( vSurf.x < ${GLASS}.0 ) diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.12, 0.75, vSpot.y );
 if ( coated > 0.0 && vSurf.x != ${INSIDE}.0 && vSurf.x != ${SIGN}.0 ) {
-    dirt = dirtAt( vSpot ) * coated * ( vSurf.x > ${PAINT}.5 ? 0.4 : 1.0 );
+    dirt = dirtAt( vSpot ) * coated * ( vSurf.x > ${PAINT}.5 ? 0.4 : vSurf.x < ${PAINT}.0 ? 0.55 : 0.9 );
     diffuseColor.rgb = mix( diffuseColor.rgb, dirtColour(), dirt );
 }
 #endif

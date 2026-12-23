@@ -18,9 +18,9 @@ float dirtAt( vec3 p ) {
 }
 vec3 dirtColour() {
     #ifdef WORLD_SHADING
-    return mix( vec3( 0.2, 0.165, 0.125 ), vec3( 0.42, 0.42, 0.41 ), max( uGround.x, uGround.z ) );
+    return mix( vec3( 0.2, 0.175, 0.145 ), vec3( 0.42, 0.42, 0.41 ), max( uGround.x, uGround.z ) );
     #else
-    return vec3( 0.2, 0.165, 0.125 );
+    return vec3( 0.2, 0.175, 0.145 );
     #endif
 }
 `;
