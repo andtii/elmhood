@@ -132,11 +132,11 @@ export function lightAt(q: LightIn, out: Light): Light {
 }
 const tmp = new Color();
 
-/** The colour of a cloud's underside: the sky's, greyer by day (at night a grey one looked brown), darker when it is all grey. */
+/** The colour of a cloud's underside: the sky's, but nearly grey by day, or it is a hole in the cloud (at night a grey one looked brown), darker when it is all grey. */
 export function cloudBottom(l: Light, out: Color): Color {
     out.copy(l.zenith).lerp(l.horizon, 0.65);
     const grey = luma(out);
-    return out.lerp(tmp.setRGB(grey, grey, grey), 0.45 * (1 - l.night)).multiplyScalar(mix(0.96, 0.84, l.grey));
+    return out.lerp(tmp.setRGB(grey * 1.02, grey, grey * 0.96), 0.7 * (1 - l.night)).multiplyScalar(mix(0.96, 0.84, l.grey));
 }
 
 /** The share of homes' windows that are lit at an hour (Swedish time), 0..1. */

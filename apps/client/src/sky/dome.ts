@@ -72,7 +72,8 @@ void main() {
         float near = smoothstep(0.02, 0.22, up);   // (far off they are small: fine curls would only be grain there)
         float curl = (texture2D(uNoise, uv * 0.37 + uDrift * 3.0).b - 0.5) * 0.34 + (texture2D(uNoise, uv * 1.3 + uDrift * 9.0).b - 0.5) * 0.16 * near;
         // more of them here, fewer there
-        float edge = mix(0.86, 0.12, uCloud) + (texture2D(uNoise, uv * 0.031 + uDrift * 0.4).g - 0.5) * 0.5 * (1.0 - uGrey);
+        float swell = texture2D(uNoise, uv * 0.031 + uDrift * 0.4).g - 0.5;
+        float edge = mix(0.86, 0.12, uCloud) + swell * 0.5 * (1.0 - uGrey);
         float away = 0.5 - 0.5 * dot(flat2, sun2) * (1.0 - uSunDir.y);   // 1: one sees the side the sun is on
         vec3 cloud = uCloudDark;
         float mask = 0.0;
@@ -84,7 +85,7 @@ void main() {
             // the higher the whiter, more so on the sun's side; the bottom grey where it is thick
             float lit = 0.45 + 0.27 * h + 0.3 * (away - 0.5) + curl * 1.1;
             // (a grey sky is all bottom: rolls of lighter and darker)
-            if (i == 0) lit = 0.75 - 3.0 * n + curl;
+            if (i == 0) lit = max(0.75 - 3.0 * n, 0.26 - 0.5 * n) + curl * 1.3 + swell * 0.5;
             lit = mix(lit, 0.38 + (heap - 0.5) * 0.7 + curl * 0.8, uGrey);
             cloud = mix(cloud, mix(uCloudDark, uCloudLit, clamp(lit, 0.0, 1.0)), m);
             mask = max(mask, m);
