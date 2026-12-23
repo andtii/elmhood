@@ -305,7 +305,7 @@ export default component<TileLayerProps>((ctx) => {
 Stand a bench, a table or a bin on the street's side with `ctx.props.topAt(x, z)`, the top of what
 is there (the terrain where nothing is): a `Yard`'s `y` is usually `topAt`.
 
-**A churchyard** is a plan, not code: `export default churchyard('name', { walls, gates, paths, graves, hedges, trees, lamps, benches })`
+**A churchyard** is a plan, not code: `export default churchyard('name', { walls, gates, paths, graves, hedges, trees, lamps, poles, benches })`
 (`apps/client/src/world/churchyard.tsx`), as Virestad's. Which stones stand in a quarter is made up, clear of all the rest; a large
 tree is as high and as wide as Lantmäteriet's laser has it (`measuredTree`). What nobody has seen is left out, and `refs.md` says so.
 

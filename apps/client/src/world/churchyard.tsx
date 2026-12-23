@@ -5,7 +5,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, bench, churchyardGate, frameBox, headstones, hedge, pathLamp, stoneWall, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, barePole, bench, churchyardGate, frameBox, headstones, hedge, pathLamp, stoneWall, type Yard } from '@elmhood/town-kit';
 import { environment } from '../sky/environment.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { mayStand, type ChurchyardPlan } from './churchyardPlan.ts';
@@ -26,7 +26,8 @@ export const churchyard = (name: string, p: ChurchyardPlan) => component<TileLay
         for (const g of p.gates ?? []) churchyardGate(b, g.at[0], g.at[1], g.angle, g.w, g);
         for (const h of p.hedges ?? []) hedge(b, h.pts as [number, number][], h.w, h.h);
         for (const [x, z, a] of p.benches ?? []) bench(b, x, z, a);
-        const lights: Lamp[] = (p.lamps ?? []).map(([x, z]) => { const y = pathLamp(b, x, z, p.lamp); return { x, y, z, r: 8, k: 0.6, small: true }; });
+        for (const [x, z] of p.poles ?? []) { const f = new LocalFrame(x, z, 0, heightAt(x, z)); barePole(b.m, f, 0, 0, 0); frameBox(b.solid, f, -0.08, 0.08, -0.08, 0.08, -0.3, 3, GRAVEL); }
+        const lights: Lamp[] = (p.lamps ?? []).map(([x, z, kind]) => { const y = pathLamp(b, x, z, kind ? { ball: kind === 'ball' } : p.lamp); return { x, y, z, r: 8, k: 0.6, small: true }; });
         yield;
         const houses = tile.buildings.map((h) => h.footprint as [number, number][]);
         for (const g of p.graves ?? []) { headstones(b, g.at[0], g.at[1], g.angle, g.l, g.w, { ...g, skip: (x, z) => !mayStand(p, houses, x, z) }); yield; }
