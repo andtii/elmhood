@@ -61,7 +61,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const south = wall(US, VS, 1, 0, VS - VB);     // a = 0 at the street corner
     for (const w of walls) { w.plain(0, w.len, y(0), top, C.render); w.plain(0, w.len, low, y(0), C.plinth); }
     for (const w of [north, south]) {
-        body.tri(w.at(0, top), w.at(w.len, top), w.at(w.len / 2, ridge - T), C.render, w.n);
+        w.plainGable(top, [[0, top], [w.len / 2, ridge - T], [w.len, top]], C.render);
         pilaster(w, 0, 0.55); pilaster(w, w.len - 0.55, w.len);
     }
 

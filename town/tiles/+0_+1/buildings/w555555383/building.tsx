@@ -94,8 +94,8 @@ export default component<BuildingDetailProps>((ctx) => {
     const southM = wall(US, VB, 1, 0, VB - VE);     // a = 0 at the back corner
     const northM = wall(UM, VE, -1, 0, VWE - VE);   // the part in front of the wing, a = 0 at the street corner
     for (const w of [street, back, southM, northM]) { w.plain(0, w.len, y(0), topM, C.wood); w.plain(0, w.len, low, y(0), C.stone); }
-    body.tri(street.at(0, topM), street.at(street.len, topM), street.at(WM, ridgeM - T), C.wood, street.n);
-    body.tri(back.at(UM - UWB, topM), back.at(back.len, topM), back.at(back.len - WM, ridgeM - T), C.wood, back.n);
+    street.plainGable(topM, [[0, topM], [WM, ridgeM - T], [street.len, topM]], C.wood);
+    back.plainGable(topM, [[UM - UWB, topM], [back.len - WM, ridgeM - T], [back.len, topM]], C.wood);
 
     // street gable: ground-floor window, a louvred vent, the house number, the twin pointed-arch attic window
     window(street, 3.25, y(0.85), 1.0, 1.4);
@@ -133,7 +133,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const west = wall(UW, VWW, 0, 1, UWB - UW);     // a = 0 at the north end
     const step = wall(UWB, VWW, 1, 0, VWW - VB);    // the short south face behind the main block
     for (const w of [east, north, west, step]) { w.plain(0, w.len, y(0), topW, C.wood); w.plain(0, w.len, low, y(0), C.stone); }
-    body.tri(north.at(0, topW), north.at(north.len, topW), north.at(north.len / 2, ridgeW - T), C.wood, north.n);
+    north.plainGable(topW, [[0, topW], [north.len / 2, ridgeW - T], [north.len, topW]], C.wood);
     // under the eave on the street side: three small windows; below them the glazed porch
     for (const a of [1.4, 2.4, 3.4]) window(east, a, y(2.85), 0.55, 0.85, small);
     window(east, 5.6, y(0.85), 1.0, 1.35);
