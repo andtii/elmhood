@@ -73,7 +73,7 @@ describe('what a line in looks.ts puts on a house', () => {
         const met = cells({ solar: [{ cols: 4, at: 5 }, { cols: 4, at: 6 }] });
         expect(Math.min(...met.slice(4).map((q) => q.x))).toBeGreaterThan(Math.max(...met.slice(0, 4).map((q) => q.x)) + 0.2);
         const lying = cells({ solar: { cols: 3, rows: 2, lying: true } });
-        expect(of(lying)[1]! - of(lying)[0]!).toBeCloseTo(5.3, 1);
+        expect(Math.max(...lying.map((q) => q.x)) - Math.min(...lying.map((q) => q.x))).toBeCloseTo(5.25, 2);
         expect(Math.max(...lying.map((q) => q.y)) - Math.min(...lying.map((q) => q.y))).toBeCloseTo((2.1 * 3.4) / Math.hypot(4.5, 3.4), 1);
         // and roof windows keep clear of them
         for (const q of glass(draw(seen({ solar: { cols: 6 }, roofWindows: 2 })).m).filter((g) => g.y > 13)) expect(Math.abs(q.x - 8)).toBeGreaterThan(3.15);
