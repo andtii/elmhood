@@ -1,8 +1,8 @@
 // What happens while one moves through the town (browser-round.ts stands still): a page that runs along the pavements,
-// cycles out of town, rides a bus and a train and plays a match, and every time its main thread is held longer than 50 ms:
+// cycles out of town, drives a taxi, runs into a village, rides a bus and a train and plays a match, and every time its main thread is held longer than 50 ms:
 // how long, where, and by which of our functions. All the page complains of is noted as on the round. By hand, never in CI.
 //
-//   pnpm browser:moves [--no-build] [--only run,bike,bus,train,jumps,match,walls] [--minutes 5] [--slow 1] [--times 1] [--json <file>]
+//   pnpm browser:moves [--no-build] [--only run,bike,car,village,bus,train,jumps,match,walls] [--minutes 5] [--slow 1] [--times 1] [--json <file>]
 //
 // What it says and what not: the picture's draw calls are skipped, so three.js' own work is in it and the graphics card's is
 // not (software WebGL says nothing about a real one). The page's processor is held back `--slow` times (1: this machine's own
@@ -22,7 +22,7 @@ import { prepNet, Router } from '../../packages/walk/src/net.ts';
 import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..'), OUT = resolve(opt('out') ?? join(ROOT, 'browser-check-out'));
-const argv = process.argv.slice(2), ONLY = (opt('only') ?? 'run,bike,bus,train,jumps,match').split(',');
+const argv = process.argv.slice(2), ONLY = (opt('only') ?? 'run,bike,car,village,bus,train,jumps,match').split(',');
 const SLOW = Number(opt('slow') ?? 1), TIMES = Number(opt('times') ?? 1), MINUTES = Number(opt('minutes') ?? 5), HELD = 50;
 const read = <T>(f: string) => JSON.parse(readFileSync(join(ROOT, f), 'utf8')) as T;
 
@@ -32,7 +32,7 @@ type Bus = { ride: { key: string; seat: number }; ui: { main: string; seat: stri
 type Probe = {
     state(): { travelling: boolean; tilesLoaded: number; lightShown: number }; player(): P3 | null;
     go(x: number, z: number, yaw: number): void; turn(yaw: number): void; busSkipTo(s: number): number; bus(): Bus;
-    bikes(): { prompt: string; mine: number; slots: number[][] }; play(a: string, board?: string): void;
+    bikes(): { prompt: string; mine: number; slots: number[][] }; taxi(): { mine: { on: boolean }; ui: { prompt: string; road: boolean }; all: { x: number; z: number }[] }; play(a: string, board?: string): void;
     trainRide(press?: boolean): { ride: { id: string }; ui: { main: string; note: string }; stops: unknown[] }; trainDoors(): { id: string; x: number; z: number }[]; addTrain(q: string): void; trains(): (string | number)[][];
 };
 const ev = <T, A>(page: Page, fn: (e: Probe, a: A) => T, a?: A): Promise<T> =>
@@ -52,9 +52,9 @@ function onFoot(places: XZ[]): XZ[] {
     return places.slice(1).flatMap((p, i) => { router.begin(near(places[i]!), near(p)); const r = router.go(Infinity, Infinity); if (!r) throw new Error(`no way on foot to ${p}`); return r.map((v): XZ => [net.x[v]!, net.z[v]!]); });
 }
 
-/** Along the streets of Älmhult and its links, the shortest way. */
-function onRoads(from: XZ, to: XZ): XZ[] {
-    const roads = withLinks(read<Roads>('town/roads.gen.json') as never, '', read<LinkFile>('town/links.gen.json')) as unknown as Roads;
+/** Along the streets of Älmhult and its links, the shortest way; `town`: another town's (its key). */
+function onRoads(from: XZ, to: XZ, town = ''): XZ[] {
+    const roads = withLinks(read<Roads>(town ? `town/areas/${town}/roads.gen.json` : 'town/roads.gen.json') as never, town, read<LinkFile>('town/links.gen.json')) as unknown as Roads;
     const at = new Map(roads.nodes.map((n) => [n.id, [n.x, n.z] as XZ])), out = new Map<string, [string, XZ[], number][]>();
     for (const e of roads.edges) if (e.drivable) {
         const len = e.pts.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - e.pts[i - 1]![0], p[1] - e.pts[i - 1]![1]) : 0), 0);
@@ -72,6 +72,12 @@ function onRoads(from: XZ, to: XZ): XZ[] {
     for (let v = goal; v !== a;) { const c = came.get(v); if (!c) throw new Error(`no road to ${to}`); way.unshift(...c[1]); v = c[0]; }
     return way;
 }
+
+/** `way` as one drives it: so far to the right of the middle of the road (m). */
+const toTheRight = (way: XZ[], m: number): XZ[] => way.map((p, i) => {
+    const a = way[Math.max(0, i - 1)]!, b = way[Math.min(way.length - 1, i + 1)]!, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [p[0] - ((b[1] - a[1]) / d) * m, p[1] + ((b[0] - a[0]) / d) * m];
+});
 
 // ---------------------------------------------------------------- measuring
 
@@ -112,8 +118,9 @@ async function watched(page: Page, browser: CDPSession, cdp: CDPSession, trip: s
 
 // ---------------------------------------------------------------- moving
 
-/** Follows `way` with `keys` held, for `minutes` at most; where something stands in the way it jumps on past it. */
-async function follow(page: Page, trip: string, way: XZ[], keys: string[], minutes: number) {
+/** Follows `way` with `keys` held, for `minutes` at most: a point is reached `reach` metres off. Where something stands in
+ *  the way for `patience` looks it jumps on past it, or does what `stuck` does. */
+async function follow(page: Page, trip: string, way: XZ[], keys: string[], minutes: number, { reach = 3, patience = 25, stuck }: { reach?: number; patience?: number; stuck?: () => Promise<void> } = {}) {
     for (const k of keys) await page.keyboard.down(k);
     const end = Date.now() + minutes * 60_000;
     let i = 0, still = 0, last: P3 | null = null, jumps = 0;
@@ -122,11 +129,12 @@ async function follow(page: Page, trip: string, way: XZ[], keys: string[], minut
             const p = await ev(page, (e) => e.player());
             if (p) {
                 // on to the farthest point close by, so a corner is cut a little and none is gone back to
-                for (let k = i; k < Math.min(way.length, i + 12); k++) if (Math.hypot(way[k]![0] - p.x, way[k]![1] - p.z) < 3) i = k + 1;
+                for (let k = i; k < Math.min(way.length, i + 12); k++) if (Math.hypot(way[k]![0] - p.x, way[k]![1] - p.z) < reach) i = k + 1;
                 if (i >= way.length) break;
                 still = last && Math.hypot(p.x - last.x, p.z - last.z) < 0.15 ? still + 1 : 0;
                 last = p;
-                if (still > 25) {
+                if (still > patience && stuck) { still = 0; jumps++; await stuck(); continue; }
+                if (still > patience) {
                     i = Math.min(way.length - 1, i + 3); still = 0; jumps++;
                     await ev(page, (e, q) => e.go(q[0]!, q[1]!, q[2]!), [way[i]![0], way[i]![1], p.yaw]);
                     await sleep(2500);
@@ -137,7 +145,7 @@ async function follow(page: Page, trip: string, way: XZ[], keys: string[], minut
             await sleep(120);
         }
     } finally { for (const k of keys) await page.keyboard.up(k); }
-    if (jumps) notes.push(`${trip}: something stood in the way ${jumps} times, and it jumped on past it`);
+    if (jumps) notes.push(`${trip}: something stood in the way ${jumps} times, and it ${stuck ? 'got out of there' : 'jumped on past it'}`);
 }
 
 const jump = async (page: Page, x: number, z: number, yaw = 0) => {
@@ -171,6 +179,20 @@ const TRIPS: Record<string, () => Trip> = {
             await until('to be on a bicycle', 10_000, () => ev(p, (e) => e.bikes().mine > 0));
         }, go: (p) => follow(p, 'bike', way, ['KeyW', 'ShiftLeft'], MINUTES) };
     },
+    // a taxi from the station past Norra Esplanaden to the villas north-east, and out on the road to Diö
+    car: () => {
+        const stops: XZ[] = [HOME, [602, -452], [2840, -6368]], way = toTheRight(stops.slice(1).flatMap((to, i) => onRoads(stops[i]!, to)), 1.7);
+        return { at: HOME, ready: async (p) => {
+            const t = await until('a taxi in the rank', 15_000, () => ev(p, (e) => e.taxi().all[0]));
+            await jump(p, t.x + 1.8, t.z + 1.8);
+            await until('"Kör taxi"', 15_000, () => ev(p, (e) => e.taxi().ui.prompt === 'in'));
+            await p.keyboard.press('KeyX');
+            await until('to be in it', 10_000, () => ev(p, (e) => e.taxi().mine.on));
+        // (it waits for people and trains: ten seconds of that is no fault)
+        }, go: (p) => follow(p, 'car', way, ['KeyW'], MINUTES, { reach: 7, patience: 85, stuck: async () => { if (await ev(p, (e) => e.taxi().ui.road)) await p.keyboard.press('KeyR'); else { await p.keyboard.up('KeyW'); await p.keyboard.down('KeyS'); await sleep(1500); await p.keyboard.up('KeyS'); await p.keyboard.down('KeyW'); } } }) };
+    },
+    // from the light ground south of Hallaryd into the village and on through it
+    village: () => { const way = [...onRoads([-15291, 5930], [-15600, 7078], 'hallaryd'), ...onRoads([-15600, 7078], [-14784, 7709], 'hallaryd')]; return { at: way[0]!, go: (p) => follow(p, 'village', way, ['KeyW', 'ShiftLeft'], MINUTES) }; },
     // the first bus of a morning after eleven from Älmhult station to Eneryda, as far as the minutes go
     bus: () => {
         const l = read<{ stops: { name: string; x: number; z: number }[]; trips: { svc: number; c: number[] }[] }>('town/bus-lines/123-157.json');
