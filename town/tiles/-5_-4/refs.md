@@ -26,7 +26,7 @@
 ## Guessed, or not as it is
 
 - Not seen: the backs, …529's right wall, …531's left wall, front door and most of its right wall. **…531's door** is put in the right wall, by the drive.
-- **…531's garage**, by itself some 2.5 m to the right (ochre boards, white double doors), is in no map and isn't drawn.
+- **…531's garage**, by itself some 2.5 m to the right (ochre boards, white double doors), is in no map: `garden.buildings` has it. How deep it is and how high its ridge are guesses.
 - **…531's glazed room** has a sloping glass roof about 2.3 m high; here it is the outline's left 4 m under a flat roof at the gutter's height, with two panes to the street.
 - **…529**: in life the ground falls more to the garage than in the map: the walls are a metre lower over it here, the cellar's openings lower down than seen from the windows.
   The bush before the front door stands 1.4 m farther right than seen, or it would hide the door.
@@ -35,5 +35,5 @@
   outline's right 3.7 m under a flat roof at the gutter's height; in life its roof is lower and slopes, over 1.1 m of grey boards.
 - **…534**'s awnings are striped black and white in life, one grey here.
 - **…502**: three fields of solar panels in the slope to Västra Ringvägen and on the dormer, and two on the other slope; only the one by the gable is drawn. **Its black garage**, 7.2 m wide
-  with a flat roof 6 m before the gable, is in no map and isn't drawn: the drive ends where it stands.
-- **…503**'s green carport and store before the gable are in no map either, so they aren't drawn. The boards of its gable begin at 2.4 m, the window behind the conifers was half hidden.
+  with a flat roof 6 m before the gable, is in no map: `garden.buildings` has it, with its open bay to the left; how deep it is is a guess.
+- **…503**'s green carport and store before the gable are in no map either: `garden.buildings` has them. The carport's height and the store's depth are guesses, and nobody saw the store's door. The boards of its gable begin at 2.4 m, the window behind the conifers was half hidden.
