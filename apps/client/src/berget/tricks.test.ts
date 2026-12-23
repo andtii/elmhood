@@ -3,7 +3,7 @@ import { KICKER, KICKERS, makeWorld, type World } from './features.ts';
 import { COURSES } from './race.ts';
 import { DT, newRider, NO_INPUT, speedOf, step, type Event, type Gear, type Input } from './sim.ts';
 import { makeField, pisteX } from './terrain.ts';
-import { CONTESTS, FALL, medalOf, nextUp, PARK_FROM, PARK_TO, parkFall, parkTrick, runPark, STARTS, type Park, type ParkEvent } from './tricks.ts';
+import { CONTESTS, FALL, medalOf, nextUp, PARK_FROM, PARK_TO, parkFall, parkTrick, runPark, STARTS, startsWith, type Park, type ParkEvent } from './tricks.ts';
 
 let w: World;
 beforeAll(() => { w = makeWorld(makeField()); }, 60000);
@@ -21,6 +21,7 @@ describe('the places to set off from', () => {
         }
     });
     test('what there is to win is there', () => { for (const g of STARTS.flatMap((s) => s.goals)) expect(g in CONTESTS || COURSES.some((c) => c.id === g), g).toBe(true); expect(new Set(STARTS.flatMap((s) => s.goals)).size).toBe(COURSES.length + 4); });
+    test('a build has no avalanche to set off for, and all the rest', () => { expect(startsWith(false).flatMap((s) => [s.id, ...s.goals])).not.toContain('lavin'); expect(startsWith(false).length).toBe(startsWith(true).length - 1); });
 });
 
 describe('the contests', () => {

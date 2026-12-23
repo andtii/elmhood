@@ -40,12 +40,12 @@ export function fitSeen(eye: Eye, now = false) {
 }
 
 /** Has `sort` go through the things within `b` as seen from (x, z), until what it gives is called: at once as from far
- *  away, then as the camera moves; once only while it is over `far` m from them all, where nothing about them changes. */
-export function asSeen(b: Bounds, far: number, sort: (x: number, z: number) => void): () => void {
+ *  away, then as the camera moves (`step` m); once only while it is over `far` m from them all, where nothing about them changes. */
+export function asSeen(b: Bounds, far: number, sort: (x: number, z: number) => void, step = STEP): () => void {
     let away: boolean | null = null, lx = 0, lz = 0;
     const fit = ({ x, z }: Eye) => {
         const off = Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ)) > far;
-        if (off && away || away !== null && Math.hypot(x - lx, z - lz) < STEP) return;
+        if (off && away || away !== null && Math.hypot(x - lx, z - lz) < step) return;
         away = off; lx = x; lz = z;
         sort(x, z);
     };
@@ -62,13 +62,17 @@ const looked = { at: new Vector3(), sides: [new Vector3(), new Vector3(), new Ve
 const fills = new Set<() => void>();
 const from = new Vector3(), way = new Vector3();
 
-/** Whether a ball may be in view, until the next time it is worked out. */
-export function mayBeInView(x: number, y: number, z: number, r: number): boolean {
+/** Whether a ball may be in view, until the next time it is worked out; or, for what is gone through again more often than that (every
+ *  few steps, and whenever `inView` calls), seen from `eye` with so much `slack` (m). */
+export function mayBeInView(x: number, y: number, z: number, r: number, eye: Eye = looked.at, slack = SLACK): boolean {
     if (looked.all) return true;
     const { at, sides } = looked;
-    for (let i = 0; i < 4; i++) { const n = sides[i]!; if (n.x * (x - at.x) + n.y * (y - at.y) + n.z * (z - at.z) < -r - SLACK) return false; }
+    for (let i = 0; i < 4; i++) { const n = sides[i]!; if (n.x * (x - eye.x) + n.y * (y - at.y) + n.z * (z - eye.z) < -r - slack) return false; }
     return true;
 }
+
+/** Where what is in view was last worked out from. */
+export const lastLook = (): Eye => ({ x: looked.at.x, z: looked.at.z });
 
 /** The shadow map as it is, and as it was when what is in view was last worked out: its middle, the way to the light, and the two ways across that. */
 const light = { on: false, at: new Vector3(), way: new Vector3(0, 1, 0) }, lit = { on: false, at: new Vector3(), way: new Vector3(0, 1, 0), right: new Vector3(1, 0, 0), up: new Vector3(0, 0, 1) };

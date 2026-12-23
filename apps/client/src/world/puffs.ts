@@ -1,7 +1,8 @@
 // Soft white puffs in the air, all in one draw of points filled every frame: what comes out of the cars'
 // exhausts on a cold day (vehicles/exhaust.ts) and the breath of people and animals (breath.ts).
 import { BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Float32BufferAttribute, Points, PointsMaterial, type BufferAttribute } from 'three';
-import { figureLight } from '../sky/materials.ts';
+import { lampAt } from '../sky/lamps.ts';
+import { figureLight, light } from '../sky/materials.ts';
 
 const pictures: (CanvasTexture | undefined)[] = [];
 /** One puff, white in the middle and gone at its edge. `shaded`: greyer at its edge and underside, so that it shows before snow and a bright sky too. */
@@ -25,6 +26,17 @@ function puffPicture(shaded: boolean): CanvasTexture {
     }
     return pictures[+shaded] = new CanvasTexture(c);
 }
+
+const DAY = { dense: 1, warm: 0 };
+/** How much of a puff is seen in the dark where no lamp is: next to nothing lights it, and what is behind it is dark. */
+const UNLIT = 0.25;
+/** How a puff looks at night by the lamps' light on it, 0..1: how much of its density is left, and how much of the lamps' warm light it has. */
+export function puffLit(night: number, lamp: number): { dense: number; warm: number } {
+    const lit = Math.min(1, lamp * 2.5);
+    return { dense: 1 - night * (1 - UNLIT) * (1 - lit), warm: night * lit };
+}
+/** The lamps' colour, over what light there is at night. */
+const WARM = [1.5, 0.85, 0.05] as const;
 
 export class Puffs {
     readonly points: Points;
@@ -53,7 +65,8 @@ export class Puffs {
     put(x: number, y: number, z: number, big: number, dense: number) {
         if (this.n >= this.most) return;
         this.pos.setXYZ(this.n, x, y, z);
-        this.col.setW(this.n, dense);
+        const { dense: k, warm } = light.night > 0.01 ? puffLit(light.night, lampAt(x, z)) : DAY;
+        this.col.setXYZW(this.n, 1 + WARM[0] * warm, 1 + WARM[1] * warm, 1 + WARM[2] * warm, dense * k);
         this.big.setX(this.n++, big);
     }
     flush() {
