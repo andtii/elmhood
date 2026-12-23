@@ -37,7 +37,10 @@ export function gardenGeo(t: GenTile, gardens: Garden[], day?: number): GardenGe
         else if (it.kind === 'bush') shrubs.push({ x: it.x, y, z: it.z, yaw: it.yaw, s: it.s, v: it.v });
         else {
             const m = thingModel(it.kind, it.v, it.s, day), to: [number, number, number] = [it.x - cx, y, it.z - cz];
+            const first = g.count;
             g.append(m.rest, to, it.yaw);
+            // (a flower bed follows the ground, over a slope too)
+            if (it.kind === 'flowers') for (let i = first; i < g.count; i++) g.pos[i * 3 + 1]! += sampleGrid(grid, g.pos[i * 3]! + cx, g.pos[i * 3 + 2]! + cz) - y;
             if (m.leaves.count) {
                 bushes.at.push(it.x, it.z);
                 bushes.size.push(it.s);
