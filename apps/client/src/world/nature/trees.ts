@@ -11,6 +11,7 @@ import type { TreeInst } from './placement.ts';
 import { LITE } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
 import { buildDrifts } from './drifts.ts';
+import { buildLawn } from './lawn.ts';
 import { buildLitter } from './litter.ts';
 import { buildMeadow } from './meadow.ts';
 import type { MeadowMask } from './meadowPlan.ts';
@@ -115,6 +116,9 @@ export const drifts = (t: GenTile, trees: readonly TreeInst[]) => low('drifts', 
 const NO_MEADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('meadow') === 'off';
 /** The tall grass on its fields (meadow.ts), where `mask` has any. */
 export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask && !NO_MEADOW ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
+
+/** What grows in a tile's lawns (lawn.ts), of the patches its worker found. */
+export const lawn = (t: GenTile, patches: Float32Array) => low('lawn', (stand) => buildLawn(t, patches, stand));
 
 /** A bush in full is drawn no farther off than this (m), its flowers a little less far. */
 const BUSH_NEAR = LITE ? 32 : 55;
