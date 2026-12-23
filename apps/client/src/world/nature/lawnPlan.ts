@@ -17,7 +17,7 @@ const LAWN = /^(residential|grass)$/;
 const NONE = /^(forest|farmland|water|sand|railway|parking|bus_station|pitch|platform|paved|industrial|commercial|cemetery)$/;
 
 /** 1 where the tile has a lawn, a point a metre: not under what is `laid` (the drawn streets' corners and their triangles), a garden's paths, houses, tracks. */
-export function lawnMask(t: Land, homes: Homes, laid: { position: ArrayLike<number>; index: ArrayLike<number> } | null, strips: readonly { a: readonly [number, number]; b: readonly [number, number]; w: number }[]): { g: Grid; lawn: Uint8Array } {
+export function lawnMask(t: Land, homes: Homes, laid: readonly ({ position: ArrayLike<number>; index: ArrayLike<number> } | null)[], strips: readonly { a: readonly [number, number]; b: readonly [number, number]; w: number }[]): { g: Grid; lawn: Uint8Array } {
     const g: Grid = { n: 250, step: 1, x0: t.bounds.minX + 0.5, z0: t.bounds.minZ + 0.5 }, size = g.n * g.n, lawn = new Uint8Array(size).fill(1), kept = new Uint8Array(size), one = new Uint8Array(size), hard = new Uint8Array(size);
     for (const a of t.areas) {
         if (!LAWN.test(a.kind) && !NONE.test(a.kind)) continue;
@@ -32,8 +32,8 @@ export function lawnMask(t: Land, homes: Homes, laid: { position: ArrayLike<numb
         for (let k = from; k < to; k++) if (one[k]) { lawn[k] = is; kept[k] = a.mown ? 1 : 0; }
     }
     const three: XZ[] = [[0, 0], [0, 0], [0, 0]];   // (the same for all of them: a tile has some fifty thousand)
-    if (laid) for (let i = 0; i < laid.index.length; i += 3) {
-        for (let q = 0; q < 3; q++) { const v = laid.index[i + q]! * 3; three[q]![0] = laid.position[v]!; three[q]![1] = laid.position[v + 2]!; }
+    for (const l of laid) if (l) for (let i = 0; i < l.index.length; i += 3) {
+        for (let q = 0; q < 3; q++) { const v = l.index[i + q]! * 3; three[q]![0] = l.position[v]!; three[q]![1] = l.position[v + 2]!; }
         fillRing(g, hard, three);
     }
     for (const b of t.buildings) fillRing(g, hard, b.footprint);
