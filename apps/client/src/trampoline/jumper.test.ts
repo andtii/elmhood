@@ -7,6 +7,7 @@ import { Color } from 'three';
 import { PlayerBody } from '../physics/playerBody.ts';
 import { Jumper, roomBehind } from './jumper.ts';
 import { allMats, layMats, matNear } from './mats.ts';
+import { APART, type Other } from './room.ts';
 import { isBounce } from './tricks.ts';
 
 vi.mock('./sound.ts', () => ({ matSound() {}, upSound() {}, trickSound() {}, downSound() {} }));
@@ -16,13 +17,13 @@ beforeAll(async () => { await RAPIER.init(); });
 afterEach(() => layMats('0 0', []));
 
 /** A trampoline of the kit's at (0, 0), on flat ground at 0. */
-function garden() {
+function garden(others: () => Other[] = () => []) {
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }), m = new MeshBuilder(), solid = new MeshBuilder();
     world.createCollider(RAPIER.ColliderDesc.cuboid(50, 1, 50).setTranslation(0, -1, 0));
     trampoline({ m, solid, y: () => 0, month: 6 }, 0, 0, new Color('#3a6ea8'));
     const t = solid.trimesh();
     world.createCollider(RAPIER.ColliderDesc.trimesh(t.vertices, t.indices));
-    const b = new PlayerBody(RAPIER, world), j = new Jumper();
+    const b = new PlayerBody(RAPIER, world), j = new Jumper(others);
     /** As Player.tsx: on it the jumper moves the body, else they walk (`x`, m/s) and may jump. */
     const run = (s: number, x = 0, jump = false, each?: () => void) => {
         for (let t = 0; t < s; t += DT) {
@@ -41,6 +42,20 @@ describe('on a trampoline', () => {
         expect(trampolines.take).not.toBeNull();
         expect([...allMats()]).toEqual([{ x: 0, y: 0.78, z: 0 }]);
         expect(matNear(2, 0, 0, 1.5)).toBeNull();
+    });
+    it('two bounce beside each other, also when they hop up in the same moment', () => {
+        const on: Other[] = [{ x: 0.396, z: 0.057, first: true }], far = (b: PlayerBody) => Math.hypot(b.curr.x - on[0]!.x, b.curr.z - on[0]!.z);
+        const { b, j, run } = garden(() => on);
+        b.place(2.1, 0, 0.3); run(0.5); j.step(b); run(4);
+        expect(far(b)).toBeGreaterThan(APART - 0.02);
+        const late: Other[] = [], g = garden(() => late);
+        g.b.place(2.1, 0, 0.3); g.run(0.5); g.j.step(g.b); g.run(0.6);
+        expect(far(g.b)).toBeLessThan(0.1);
+        late.push({ ...on[0]!, first: false }); g.run(3);
+        expect(far(g.b)).toBeLessThan(0.1);
+        late[0]!.first = true; g.run(4);
+        expect(far(g.b)).toBeGreaterThan(APART - 0.02);
+        expect(isBounce(g.j.anim)).toBe(true);
     });
     it('the prompt takes one up, one bounces by oneself, and gets down where one came from', () => {
         const { b, j, run } = garden();
