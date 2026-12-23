@@ -3,7 +3,7 @@
 import { component } from 'sigx';
 import { Group, type SkinnedMesh } from 'three';
 import { toSwedish, wrapAngle } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { nearPush, says } from '../folksound/near.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -25,7 +25,7 @@ import { gardenerAt, outingAt, TURN, type At, type Outing, type Work, type Yard 
 /** For looking at them: `?gardeners=all`, at every house where there is room to; `?gardeners=mower` (or `rake`, `can`, `broom`, `shovel`), all with that. */
 const ONLY = new URLSearchParams(location.search).get('gardeners') as Work | 'all' | null;
 /** At most so many, no farther off than this (m); within this one throws a shadow. */
-const MOST = 3, VIEW = TOUCH ? 60 : 80, SHADOW = TOUCH ? 22 : 40;
+const MOST = 3, VIEW = LITE ? 60 : 80, SHADOW = LITE ? 22 : 40;
 /** They see a player who comes so near (m), wave for so long, and not again for so long (ms). */
 const SEES = 7, WAVES = 1900, AGAIN = 45_000;
 
