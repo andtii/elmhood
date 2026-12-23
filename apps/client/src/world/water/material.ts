@@ -36,12 +36,13 @@ export function tickWater() {
 export const LAP = 'float lapAt(vec2 p) { return sin(dot(p,vec2(2.4,1.6))-uLakeWeather.x*2.159845); }';
 export function setLakeRoom(geometry: BufferGeometry, brook?: Streams) {
     // A one-component attribute supplies zero for y on lake-only meshes.
-    const p = geometry.getAttribute('position'), step = brook ? 2 : 1, room = new Float32Array(p.count * step);
+    const p = geometry.getAttribute('position'), step = brook ? 3 : 1, room = new Float32Array(p.count * step);
     const start = p.count - (brook?.phase.length ?? 0);
     for (let i = 0; i < start; i++) room[i * step] = lakeRoom(p.getY(i));
     if (brook) for (let i = start; i < p.count; i++) {
         room[i * step] = brook.across[i - start]!;
         room[i * step + 1] = brook.phase[i - start]!;
+        room[i * step + 2] = brook.shade[i - start]!;
     }
     geometry.setAttribute('aRoom', new BufferAttribute(room, step));
 }
@@ -62,14 +63,15 @@ export function waterMaterial(): MeshStandardMaterial {
         sh.uniforms.uFronts = fronts;
         sh.uniforms.uLakeWeather = lakeWeather;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\n' + shared + 'attribute vec2 aRoom;')
+            .replace('#include <common>', '#include <common>\n' + shared + 'attribute vec3 aRoom;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
-                vRoom = aRoom.y > 0. ? 0. : aRoom.x;
+                // On a brook the spare swell weight carries tree cover.
+                vRoom = aRoom.y > 0. ? aRoom.z : aRoom.x;
                 vAcross = aRoom.x;
                 vFlow = aRoom.y;
                 vWaterPos = transformed;`);
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\n' + shared + PEBBLES + 'float darkBand = 0.;')
+            .replace('#include <common>', '#include <common>\n' + shared + PEBBLES + 'float darkBand = 0., shelf = 0.;')
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
                 vec2 p = vWaterPos.xz;
@@ -109,15 +111,20 @@ export function waterMaterial(): MeshStandardMaterial {
                 vec3 ink = gl_FrontFacing ? vec3(.022,.068,.075) * (1.-.26*gust*strength*vRoom) : vec3(.09,.23,.22);
                 if (vFlow > 0.) {
                     // Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
-                    float edge = smoothstep(.44,.94,abs(vAcross) + .075*fine.y);
+                    shelf = smoothstep(.49,.94,abs(vAcross) + .088*fine.y + .068*crossWind);
                     float grit = pebbles(p + fine * .012);
-                    diffuseColor.rgb = mix(vec3(.035,.031,.015),mix(vec3(.115,.083,.045),vec3(.059,.053,.043),grit),edge);
+                    diffuseColor.rgb = mix(vec3(.032,.050,.036),mix(vec3(.138,.098,.058),vec3(.060,.055,.047),grit),shelf);
                 } else diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
-                roughnessFactor = vFlow > 0. ? .22 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
+                roughnessFactor = vFlow > 0. ? .155 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
             }
             `)
             .replace('#include <opaque_fragment>', `
-                outgoingLight *= mix(vec3(1.),vec3(.12,.22,.17),darkBand);
+                if (vFlow <= 0.) outgoingLight *= mix(vec3(1.),vec3(.12,.22,.17),darkBand);
+                else {
+                    // Tree cover masks bright sky in the reflection. The
+                    // shallow shelf shows through along the quieter edges.
+                    outgoingLight = totalDiffuse + totalSpecular * mix(vec3(.78,.83,.80),vec3(.38,.51,.43),vRoom) * (1.-.86*shelf);
+                }
                 #include <opaque_fragment>`);
     };
     return made = m;
