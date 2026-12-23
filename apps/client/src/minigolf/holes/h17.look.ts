@@ -83,7 +83,7 @@ function table(k: Kit) {
     paper.lineTo(-1.233, 2.07);
     const edge = new T.ShapeGeometry(paper).rotateX(-PI / 2);
     m.add(edge, '#efb864', [0, 0.004, 0]);
-    m.add(edge.clone().rotateY(PI / 2), '#efb864', [1.303, 0.001, -1.307]);
+    m.add(edge.clone().rotateY(-PI / 2), '#efb864', [-1.35, 0.001, -1.304]);
     for (let i = 0; i < 17; i++) {
         const x = 1.492 + i * 0.039, y = 2.868 + 0.021 * sin(10 * x);
         m.oval('#ffcd6e', k.at(x, y, k.floor(x, y) + 0.001), [0.031, 0.006, 0.019]);
