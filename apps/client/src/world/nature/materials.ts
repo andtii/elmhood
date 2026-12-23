@@ -15,7 +15,8 @@ type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
     /** its panes of iron bars and wire netting (barrierGeo.ts) are cut away between them */ bars?: boolean;
     /** follows the season: a crown of the leaf atlas (its conifers don't), or the solid far model of a leafy tree */ season?: 'cards' | 'far';
-    /** a bush: bare it has boughs of its own (bush.ts), so its leaf cards go to nothing instead of turning into twigs; and one in five stays green */ bush?: boolean };
+    /** a bush: bare it has boughs of its own (bush.ts), so its leaf cards go to nothing instead of turning into twigs; and one in five stays green */ bush?: boolean;
+    /** clipped leaves (a hedge, a thuja): snow lies on its outermost ones down its sides too, most near the top; its map's green says how far out one is */ clipped?: boolean };
 
 export function vegetationMaterial(o: Opts = {}) {
     const m = new MeshLambertMaterial({
@@ -33,6 +34,7 @@ export function vegetationMaterial(o: Opts = {}) {
         if (o.season) seasonal(s, o.season, !!o.bush);
         if (o.see) seeThrough(s, o.see);
         if (o.bars) barsOnly(s);
+        if (o.clipped) snowInLeaves(s);
         if (o.sway) {
             s.uniforms.uSway = windSway;
             s.vertexShader = s.vertexShader
@@ -65,8 +67,20 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg5:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
+    m.customProgramCacheKey = () => `veg5:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}${o.clipped ? 'clipped' : ''}`;
     return m;
+}
+
+/** Snow in the sides of a hedge: what faces up gets it from the weather (sky/worldShading.ts). A side's normal leans up a little more the nearer the
+ *  top (hedgePiece), which is how high up a pixel is; there the leaves farther in have it too, at the foot hardly any. */
+function snowInLeaves(s: WebGLProgramParametersWithUniforms) {
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        #ifdef WORLD_SHADING
+        if ( uGround.x > 0.01 ) {
+            float high = clamp( ( inverseTransformDirection( normal, viewMatrix ).y - 0.1 ) * 8.7, 0.0, 1.0 );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.89, 0.87 ), uGround.x * smoothstep( 0.0, 0.16, sampledDiffuseColor.g - mix( 0.42, 0.02, high * high ) ) );
+        }
+        #endif`);
 }
 
 /** A broad-leaved crown through the year: each tree turns and sheds in its own time, its leaves
