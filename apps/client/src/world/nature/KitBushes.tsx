@@ -5,8 +5,8 @@ import { useTimedFrame } from '../../meter/timing.ts';
 import { allKitBushes, kitBushes } from './kitBushes.ts';
 import { buildBushes } from './trees.ts';
 
-/** They are drawn no farther off than this (m): nearer than any tile is let go. */
-const FAR = 240;
+/** They are drawn no farther off than this (m): one a metre high is then a few pixels. */
+const FAR = 160;
 
 export const KitBushes = component((ctx) => {
     const root = new Group();
