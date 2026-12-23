@@ -48,13 +48,18 @@ function frame(b: Yard, x: number, z: number, angle: number, u: number, h: numbe
     return f;
 }
 
-/** A frame with two swings: one of them, now and then, for the smallest. */
-export function swingFrame(b: Yard, x: number, z: number, angle: number) {
-    const k = placeChance(x, z), f = frame(b, x, z, angle, 1.75, 2.3, PLAY[Math.floor(k * 4)]!), m = b.m;
-    for (const u of [-0.8, 0.8]) {
-        const small = u > 0 && k * 7 % 1 < 0.6;
-        for (const e of [-0.22, 0.22]) bar(m, f.P(u + e, 0, 0.5), f.P(u + e, 0, 2.3), 0.013, STEEL);
-        frameBox(m, f, u - 0.23, u + 0.23, -0.1, 0.1, 0.46, 0.51, BLACK);
+/** How high the beam of a swing is and its seat's top, and half the seat's width (m). */
+export const SWING = { beam: 2.3, seat: 0.51, half: 0.23 } as const;
+/** The two seats of a swing frame: how far along its beam and where in the world each hangs, and which is for the smallest: one of them, now and then. */
+export const swingSeats = (x: number, z: number, angle: number) => [-0.8, 0.8].map((u) => ({ u, x: x + u * Math.cos(angle), z: z + u * Math.sin(angle), small: u > 0 && placeChance(x, z) * 7 % 1 < 0.6 }));
+
+/** A frame with two swings. `hang`: the larger seats too; not where somebody else draws them, as they swing (apps/client/src/swings/). */
+export function swingFrame(b: Yard, x: number, z: number, angle: number, hang = true) {
+    const k = placeChance(x, z), { beam, seat, half } = SWING, f = frame(b, x, z, angle, 1.75, beam, PLAY[Math.floor(k * 4)]!), m = b.m;
+    for (const { u, small } of swingSeats(x, z, angle)) {
+        if (!small && !hang) continue;
+        for (const e of [0.01 - half, half - 0.01]) bar(m, f.P(u + e, 0, seat), f.P(u + e, 0, beam), 0.013, STEEL);
+        frameBox(m, f, u - half, u + half, -0.1, 0.1, seat - 0.05, seat, BLACK);
         // its back and front
         if (small) for (const v of [-0.15, 0.13]) frameBox(m, f, u - 0.2, u + 0.2, v, v + 0.03, 0.46, 0.74, BLACK);
     }
