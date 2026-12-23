@@ -8,13 +8,14 @@ const gold = '#ffae16', red = '#ee462b', teal = '#0c999a', blue = '#19577e';
 const tau = 2 * Math.PI, clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 export default look({
+    smooth: true,
     colours: { felt: '#9eafb5', wall: '#24465b', top: '#ffac28', flag: '#fb443d', sign: '#243a44', accent: gold, sky: '#614479' },
     decks: { pit: { felt: ink }, ramp: { felt: '#497790', top: white }, press: { felt: '#76b4aa' } },
     teeLift: [1.32, 0.71],
     rides: { magnet: { as: 'none' }, belt: { as: 'track', colour: gold, colour2: ink, legs: false } },
     cuts: [
         { on: 'magnet', eye: [-0.67, -1.73, 0.22], follow: true, for: 3.64 },
-        { on: 'magnet', after: 3.64, eye: [0.2, 3.78, 3.12], at: [0.36, 6.15, 0.72], for: 1.7 },
+        { on: 'magnet', after: 3.64, eye: [0.14, 3.83, 2.71], for: 1.7 },
         { on: 'belt', eye: [0.95, 4.48, 2.43], at: [-0.82, 2.93, 0.41], for: 3.55 },
     ],
     build(k) {
@@ -96,7 +97,7 @@ function crane(k: Kit) {
         k.sound.tone(77, 3.88, 0.15, 'triangle', 0, 1.32);
         for (const hz of [1330, 1996]) k.sound.tone(hz, 0.65, 0.075, 'sine', 0.22, 0.99);
         k.fx.sparks(at(0.64, 2.21, 0.52), { n: 14, colours: [gold, white], speed: 1.28 });
-        k.fx.flash(at(0.64, 2.21, 0.6), '#ffc44d', 0.43);
+        k.fx.flash(at(0.64, 2.21, 0.6), '#ffc44d', 0.17);
     });
     k.when('magnet:end', (e) => {
         k.sound.tone(118, 0.17, 0.34, 'triangle', 0, 0.45);
@@ -116,11 +117,11 @@ function crane(k: Kit) {
             arrow.rotation.z = [0, 1.57, -1.57][choice]!;
         }
         plate.position.y = 0.46 - 0.009 * clamp(2 - distance * 10);
-        pool.material.opacity = 0.12 + 0.58 * clamp(1 - distance);
+        pool.material.opacity = 0.12 + 0.22 * clamp(1 - distance);
         const sway = caught && !n.calm ? Math.sin(t * 5.7) * 0.056 : 0;
         const x = t < 0 ? 0.64 : n.ball.x + sway, y = t < 0 ? 2.21 : n.ball.y;
-        const bottom = t < 0 ? 0.883 - 0.15 * clamp(1 - distance * 2.1) :
-            Math.max(n.ball.z + 0.127, 1.37 * clamp(t - 1)) + clamp(end * 2) * 0.38;
+        const bottom = t < 0 ? 0.958 - 0.102 * clamp(1 - distance * 2.1) :
+            Math.max(n.ball.z + 0.127 + 0.181 * clamp(1 - t * 5), 1.37 * clamp(t - 1)) + clamp(end * 2) * 0.38;
         const yaw = Math.atan2(x - bx, by - y);
         tower.rotation.y = yaw;
         arm.rotation.y = pulley.rotation.y = yaw;
@@ -128,7 +129,7 @@ function crane(k: Kit) {
         pulley.position.set(x, top, -y);
         cable.position.copy(pulley.position);
         cable.scale.y = top - bottom - 0.35;
-        const slide = 0.24 + clamp(t * 1.7) * 0.52;
+        const slide = 0.44 + clamp(t * 1.7) * 0.32;
         lamp.position.set(x + (bx - x) * slide, top - 0.39, -y + (y - by) * slide);
         lamp.rotation.y = -0.29;
         arrow.position.copy(lamp.position);
@@ -298,7 +299,130 @@ function yard(k: Kit) {
     salvage(k);
 }
 
-function salvage(_k: Kit) {}
+function salvage(k: Kit) {
+    const { still: m, at } = k;
+    const tyre = (x: number, y: number, h: number) => {
+        m.add(new T.TorusGeometry(0.209, 0.079, 6, 18), ink, at(x, y, h), undefined, [Math.PI / 2, 0, 0]);
+        for (let j = 0; j < 17; j++) {
+            const a = j * tau / 17;
+            m.block('#344055', at(x + 0.277 * Math.cos(a), y + 0.277 * Math.sin(a), h), [0.026, 0.087, 0.052], [0, a, 0.14]);
+        }
+    };
+    for (let j = 0; j < 4; j++) tyre(-1.81, 1.08, -0.02 + j * 0.15);
+    const ginger = '#f48523';
+    m.oval(ginger, at(-1.83, 1.1, 0.52), [0.24, 0.142, 0.206], undefined, 1);
+    m.oval(white, at(-1.88, 0.96, 0.543), [0.156, 0.055, 0.075], undefined, 1);
+    m.oval(ginger, at(-1.72, 0.964, 0.618), [0.137, 0.12, 0.108], undefined, 1);
+    for (const s of [-1, 1]) {
+        m.oval(white, at(-1.72 + s * 0.026, 0.87, 0.593), [0.04, 0.03, 0.022]);
+        m.block(ink, at(-1.72 + s * 0.056, 0.865, 0.633), [0.045, 0.012, 0.015], [0, s * 0.32, s * 0.14]);
+        m.stick('#934426', at(-1.91 + s * 0.044, 1.03, 0.63), at(-1.91 + s * 0.044, 1.08, 0.649), 0.015);
+    }
+    m.oval('#8e3845', at(-1.72, 0.838, 0.604), [0.021, 0.014, 0.014]);
+    const ear = (b: Model) => b.add(new T.ConeGeometry(0.062, 0.113, 4), ginger, [0, 0.045, 0]);
+    const twitch = k.part(ear, at(-1.641, 0.967, 0.68));
+    m.add(new T.ConeGeometry(0.062, 0.113, 4), ginger, at(-1.807, 0.967, 0.72), undefined, [0, 0, 0.37]);
+
+    // Old kitchen appliances, and a radio left playing on the washer.
+    for (const [x, y, c] of [[1.63, 0.69, white], [1.971, 1.41, teal], [1.982, 1.99, red]] as const) {
+        m.block(c, at(x, y, 0.249), [0.48, 0.69, 0.511]);
+        m.block(white, at(x, y - 0.259, 0.509), [0.454, 0.11, 0.018]);
+        m.oval(iron, at(x + 0.148, y - 0.273, 0.509), [0.038, 0.038, 0.018]);
+        if (c === white) {
+            m.add(new T.TorusGeometry(0.154, 0.035, 6, 20), alloy, at(x, y - 0.26, 0.191));
+            m.oval(blue, at(x, y - 0.26, 0.191), [0.137, 0.137, 0.059], undefined, 1);
+        } else {
+            m.block(ink, at(x, y - 0.26, 0.41), [0.472, 0.012, 0.016]);
+            m.block(white, at(x - 0.16, y - 0.27, 0.284), [0.041, 0.18, 0.043]);
+        }
+    }
+    m.block(red, at(1.626, 0.641, 0.737), [0.426, 0.288, 0.174]);
+    m.block(ink, at(1.626, 0.552, 0.737), [0.389, 0.238, 0.014]);
+    m.add(new T.TorusGeometry(0.081, 0.011, 5, 14), alloy, at(1.543, 0.54, 0.737));
+    for (let i = 0; i < 5; i++) m.block(iron, at(1.543, 0.534, 0.68 + i * 0.028), [0.117, 0.009, 0.013]);
+    m.stick(alloy, at(1.513, 0.68, 0.88), at(1.715, 0.68, 1.154), 0.009);
+    k.glow.block(gold, at(1.731, 0.538, 0.791), [0.127, 0.038, 0.012]);
+    for (const x of [1.7, 1.774]) m.oval(white, at(x, 0.527, 0.697), [0.032, 0.032, 0.022]);
+    let station = 0;
+    k.when('wall', (e) => {
+        if (e.x < 0.5 || e.y > 1.98) return;
+        station = 1 - station;
+        const tune = station ? [330, 440, 554, 440] : [659, 494, 392, 330];
+        tune.forEach((f, j) => k.sound.tone(f, 0.126, 0.094, 'triangle', j * 0.112));
+    });
+    k.each((n) => {
+        twitch.rotation.z = -0.66 + (n.calm ? 0 : 0.64 * Math.max(0, Math.cos(n.t * 1.9)) ** 16);
+    });
+    // Stacked wheel rims against the back of the trough, clear of the moving floor.
+    for (let j = 0; j < 5; j++) {
+        const x = -0.251 + j * 0.374;
+        m.add(new T.TorusGeometry(0.134, 0.041, 6, 16), ink, at(x, 4.941, 0.359));
+        m.add(new T.TorusGeometry(0.082, 0.019, 5, 14), alloy, at(x, 4.927, 0.359));
+        for (let i = 0; i < 3; i++) m.block(j % 2 ? red : gold, at(x, 4.928, 0.359), [0.165, 0.029, 0.022], [0, 0, i * tau / 6]);
+    }
+    press(k);
+}
+
+function press(k: Kit) {
+    const { at, still: m } = k;
+    const bale = (b: Model) => {
+        for (const [j, c] of [blue, teal, white, red, red].entries()) {
+            b.block(c, [0, j * 0.066 + 0.033, 0], [0.412 - j % 2 * 0.02, 0.069, 0.427], [0, 0.04 * Math.sin(j * 3.9), 0]);
+        }
+        for (const s of [-1, 1]) b.block(ink, [s * 0.15, 0.167, 0], [0.03, 0.344, 0.458]);
+    };
+    const cube = k.part((b) => {
+        bale(b);
+        for (const s of [-1, 1]) {
+            b.oval(white, [s * 0.066, 0.33, 0.141], [0.062, 0.059, 0.057], undefined, 1);
+            b.oval(ink, [s * 0.066 + 0.024, 0.358, 0.181], [0.025, 0.029, 0.023]);
+        }
+        b.block(ink, [0, 0.208, 0.218], [0.17, 0.066, 0.016]);
+        b.block(white, [-0.047, 0.228, 0.229], [0.037, 0.031, 0.014]);
+    }, at(0.895, 5.635, 0.525));
+    const show = k.fade(cube);
+    const tongue = k.part((b) => b.oval('#fa6487', [0, 0, 0.068], [0.059, 0.023, 0.111], undefined, 1), at(0.895, 5.416, 0.193 + 0.525));
+
+    // The small baler at the back squeezes a new bale onto the rollers.
+    const x = -1.61, y = 7.168;
+    m.block(blue, at(x, y, 0.116), [0.72, 0.431, 0.524]);
+    for (const s of [-1, 1]) {
+        m.block(gold, at(x + 0.299 * s, y, 0.633), [0.087, 0.72, 0.469]);
+        m.stick(iron, at(x + 0.29 * s, y - 0.237, 0.357), at(x + 0.29 * s, y - 0.237, 0.952), 0.037);
+    }
+    m.block(red, at(x, y, 1.018), [0.742, 0.147, 0.51]);
+    for (let j = 0; j < 8; j++) m.block(ink, at(x - 0.28 + j * 0.08, y - 0.257, 1.018), [0.046, 0.136, 0.012], [0, 0, -0.33]);
+    const piston = k.part((b) => {
+        b.block(iron, [0, 0.047, 0], [0.484, 0.094, 0.443]);
+        b.add(new T.CylinderGeometry(0.093, 0.093, 0.33, 10), alloy, [0, 0.23, 0]);
+    }, at(x, y, 0.85));
+    const bundle = k.part(bale, at(x, y, 0.333));
+    for (let j = 0; j < 5; j++) m.stick(alloy, at(x - 0.23, y - 0.23 - j * 0.069, 0.291), at(x + 0.23, y - 0.23 - j * 0.069, 0.291), 0.038);
+    for (const [px, py] of [[-1.865, 4.837], [2.043, 2.702]] as const) {
+        m.block(ink, at(px, py, 0.116), [0.289, 0.43, 0.292]);
+        m.stick(iron, at(px, py, 0.22), at(px, py, 1.26), 0.039);
+        m.block(ink, at(px, py, 1.223), [0.363, 0.211, 0.12]);
+        for (const s of [-1, 1]) k.glow.block('#ffdb91', at(px + s * 0.082, py - 0.067, 1.22), [0.144, 0.148, 0.024]);
+    }
+    let down = false, laughing = false;
+    k.each((n) => {
+        const t = n.on('magnet'), redDrop = t > 3.16 && turnOf(3, 1.5, n.t - t) === 2;
+        if (redDrop && !laughing) k.sound.tone(261, 0.32, 0.17, 'triangle', 0, 0.42);
+        laughing = redDrop;
+        tongue.visible = redDrop;
+        tongue.scale.z = clamp((t - 3.16) * 5);
+        cube.rotation.z = redDrop && !n.calm ? Math.sin(t * 21) * 0.069 : 0;
+        show(t < 0 && n.ball.y > 5.76 && n.ball.x > 0.54 && n.ball.x < 1.26 && n.ball.z < 0.93 ? 0.12 : 1);
+        const phase = n.calm ? 0 : n.t % 6;
+        const squeeze = clamp((phase - 2) * 4) - clamp(phase - 2.6);
+        if (!down && squeeze === 1) k.sound.tone(89, 0.21, 0.089, 'triangle', 0, 0.49);
+        down = squeeze === 1;
+        piston.position.y = 0.866 - 0.19 * squeeze;
+        bundle.scale.y = 1 + 0.55 * (1 - clamp((phase - 2) * 4));
+        bundle.position.z = -y + 0.318 * clamp(phase - 3.2);
+        bundle.position.y = 0.333 - 0.78 * clamp(phase - 5);
+    });
+}
 
 function conveyor(k: Kit) {
     const { still: m, at } = k;
