@@ -233,7 +233,7 @@ describe('gardens', () => {
         expect(bad).toEqual([]);
     }, 60_000);
     it('the models are small', () => {
-        for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'bush', 'flowers', 'beds', 'bins', 'mailbox'] as const) for (const v of [0.1, 0.5, 0.9]) {
+        for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox'] as const) for (const v of [0.1, 0.5, 0.9]) {
             const parts = Object.values(thingModel(kind, v));
             expect(parts.every((g) => [...g.pos, ...g.uv].every(Number.isFinite))).toBe(true);
             expect(parts.reduce((n, g) => n + g.idx.length / 3, 0), kind).toBeLessThan(720);
@@ -268,35 +268,17 @@ describe('gardens', () => {
         expect(less).toBeGreaterThan(1000);
     }, 60_000);
 
-    it('a bush has its blossoms on its leaves, not in the air beside it, and as small on a tall one', () => {
-        // twelve blossoms of eight faces
-        const FACES = 24;
-        for (const s of [1, 3]) for (const v of [0.6, 0.7, 0.8, 0.9, 0.99]) {
-            const { rest, leaves: crown } = thingModel('bush', v, s), at = (i: number, g = rest) => new Vector3().fromArray(g.pos, i * 3);
-            const leaves = Array.from({ length: crown.idx.length / 3 }, (_, i) => crown.idx.slice(i * 3, i * 3 + 3)).map((t) => new Triangle(at(t[0]!, crown), at(t[1]!, crown), at(t[2]!, crown)));
-            expect(rest.count / FACES).toBe(12);
-            const middle = Math.max(...crown.pos.filter((_, i) => i % 3 === 1)) / 3;
-            for (let k = 0; k < 12; k++) {
-                const box = new Box3().setFromPoints(Array.from({ length: FACES }, (_, i) => at(k * FACES + i))), size = box.getSize(new Vector3()), mid = box.getCenter(new Vector3());
-                expect(size.x).toBeCloseTo(0.08, 4);
-                expect(size.y).toBeCloseTo(0.08, 4);
-                expect(mid.y).toBeGreaterThan(middle);
-                expect(Math.min(...leaves.map((t) => t.closestPointToPoint(mid, new Vector3()).distanceTo(mid)))).toBeLessThan(0.01);
-            }
-        }
-    });
-
-    it('a bush and a thuja stand in the ground, broad there, and only a tall thuja is slimmer for its height', () => {
-        const wide = (kind: 'bush' | 'thuja', s: number, up: number) => { const { leaves: g } = thingModel(kind, 0.3, s), at = (i: number) => new Vector3().fromArray(g.pos, i * 3), cut: number[] = [];
+    it('a thuja stands in the ground, broad there, and a tall one is slimmer for its height', () => {
+        const wide = (kind: 'thuja', s: number, up: number) => { const { leaves: g } = thingModel(kind, 0.3, s), at = (i: number) => new Vector3().fromArray(g.pos, i * 3), cut: number[] = [];
             for (let i = 0; i < g.idx.length; i++) { const a = at(g.idx[i]!), b = at(g.idx[i % 3 === 2 ? i - 2 : i + 1]!); if ((a.y - up) * (b.y - up) < 0) cut.push(a.lerp(b, (up - a.y) / (b.y - a.y)).x); }
             return Math.max(...cut) - Math.min(...cut); };
-        for (const kind of ['bush', 'thuja'] as const) for (const s of [1, 3, 10]) expect(wide(kind, s, 0), `${kind} ${s}`).toBeGreaterThan(0.55 * wide(kind, s, 0.35 * s));
+        for (const kind of ['thuja'] as const) for (const s of [1, 3, 10]) expect(wide(kind, s, 0), `${kind} ${s}`).toBeGreaterThan(0.55 * wide(kind, s, 0.35 * s));
         expect(wide('thuja', 3, 1)).toBeCloseTo(3 * wide('thuja', 1, 1 / 3), 4);
         expect(wide('thuja', 10, 3.5)).toBeLessThan(2.2);
     });
 
     it('nothing joins one thing to the next', () => {
-        for (const kind of new Set(gardens.flat().flatMap((g) => g.things.map((x) => x.kind)))) if (kind !== 'tree' && kind !== 'car') {
+        for (const kind of new Set(gardens.flat().flatMap((g) => g.things.map((x) => x.kind)))) if (kind !== 'tree' && kind !== 'car' && kind !== 'bush') {
             for (const g of Object.values(thingModel(kind, 0.5))) {
                 expect(g.idx.length % 3, kind).toBe(0);   // or the next thing's triangles are out of step
                 expect(g.idx.every((i) => i < g.count), kind).toBe(true);

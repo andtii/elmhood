@@ -2,7 +2,7 @@
 // together into one mesh per tile (gardens.ts). Cheap: 12 to 300 triangles each.
 import { Color } from 'three';
 import { Geo, hex, hsl, type V3 } from '../nature/geo.ts';
-import { LEAVES, leafColour } from '../nature/barrierGeo.ts';
+import { LEAVES } from '../nature/barrierGeo.ts';
 import { rng } from '../nature/rand.ts';
 import type { ThingKind } from './plan.ts';
 
@@ -36,26 +36,6 @@ function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
     for (let i = 0; i < n; i++) {
         const p = pts[i], q = pts[(i + 1) % n], k = inner / r;
         g.fan([p, q, [q[0] * k, y + 0.02, q[2] * k], [p[0] * k, y + 0.02, p[2] * k]], [0, 1, 0], c);
-    }
-}
-/** Of points in a row (x, y, z, x …) the one farthest out `way`. */
-function farthest(pos: readonly number[], way: V3): V3 {
-    let best = 0, far = -Infinity;
-    for (let i = 0; i < pos.length; i += 3) { const d = pos[i]! * way[0] + pos[i + 1]! * way[1] + pos[i + 2]! * way[2]; if (d > far) { far = d; best = i; } }
-    return [pos[best]!, pos[best + 1]!, pos[best + 2]!];
-}
-/** Four clusters of three blossoms on a bush's leaves (`bush`), on its upper half: each cluster where the leaves reach farthest out some way, `half` a blossom's half size. */
-function blossoms(g: Geo, bush: Geo, r: () => number, c: Color, half: number) {
-    const leaves = bush.pos, tris = bush.idx, p = (i: number): V3 => [leaves[i * 3]!, leaves[i * 3 + 1]!, leaves[i * 3 + 2]!], turn = r() * 6.28;
-    for (let k = 0; k < 4; k++) {
-        const a = turn + k * 1.57 + r() * 0.8, tip = farthest(leaves, [Math.cos(a), 0.5 + r() * 0.8, Math.sin(a)]);
-        const round = Array.from({ length: tris.length / 3 }, (_, i) => tris.slice(i * 3, i * 3 + 3).map(p)).filter((t) => t.some((q) => q.every((v, n) => v === tip[n])));
-        for (let i = 0; i < 3; i++) {
-            // on one of the leaves' faces round the tip, as near each other on a tall bush
-            const t = round[Math.floor(r() * round.length)]!, u = Math.min(0.6, half * (4 + r() * 12)), w = r(), [x, y, z] = [0, 1, 2].map((n) => tip[n]! + t.reduce((sum, q, m) => sum + (q[n]! - tip[n]!) * u * [w, 1 - w, 0.5][m]!, 0)) as V3;
-            const e: V3[] = [[x + half, y, z], [x, y, z - half], [x - half, y, z], [x, y, z + half]];
-            for (const up of [1, -1]) for (let q = 0; q < 4; q++) { const m = e[q]!, n = e[(q + 1) % 4]!; g.fan(up > 0 ? [m, n, [x, y + half, z]] : [n, m, [x, y - half, z]], [m[0] + n[0] - 2 * x, up * half, m[2] + n[2] - 2 * z], c); }
-        }
     }
 }
 type Leaves = { leaves: Geo; far: Geo };
@@ -106,7 +86,7 @@ function inLeaves(leaves: Geo, n: number, t0: number, s: number, c: V3, r: V3, f
         }
     }
 }
-const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: number, crowns: Leaves) => void> = {
+const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: number, s: number, crowns: Leaves) => void> = {
     shed(g, v) {
         const w = at(WALLS, v), x = 1.5, z = 1.1;
         g.box([-x, -0.4, -z], [x, 2, z], w);
@@ -214,11 +194,6 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: n
         }
         g.box([-1.2, 1, -0.3], [1.3, 1.05, 0.42], ROOF);
     },
-    bush(g, v, s, crowns) {
-        const r = rng(v * 1e6), c = leafColour(r);
-        for (let i = 0; i < 2; i++) crown(crowns, s, [(r() - 0.5) * 0.5, 0.32 + r() * 0.15, (r() - 0.5) * 0.5], [0.45, 0.53 + r() * 0.15, 0.45], 1, 0.16, r, (ny) => dim(c, 0.6 + 0.4 * (ny + 1) / 2));
-        if (v > 0.55) blossoms(g, crowns.leaves, r, at(BLOOM, v * 9 % 1), 0.04 / s);
-    },
     flowers(g, v) {
         const r = rng(v * 1e6);
         g.box([-0.75, -0.2, -0.22], [0.75, 0.06, 0.22], EARTH);
@@ -310,7 +285,7 @@ class Boxes extends Geo {
 const cache = new Map<string, ThingModel>();
 
 /** A thing's model, in one of eight colourings, `s` times as large. */
-export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car'>, v: number, s = 1): ThingModel {
+export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car' | 'bush'>, v: number, s = 1): ThingModel {
     const k = Math.floor(v * 8) % 8, key = `${kind}${k}`;
     const make = (): ThingModel => {
         const build = (rest: Boxes): ThingModel & { rest: Boxes } => {
