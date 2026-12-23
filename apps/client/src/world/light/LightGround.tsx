@@ -119,7 +119,9 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             if (cell.houses) solidOf(cell.houses.solid.vertices, cell.houses.solid.indices);
             // its lakes' water (world/water/): one mesh, the game's one water material
             const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
-            if (wq.index.length) {
+            // (with no water to meet, its ground is pushed back as any: terrainMaterial)
+            if (!wq.index.length) mat.polygonOffset = true;
+            else {
                 const wg = new BufferGeometry();
                 wg.setAttribute('position', new BufferAttribute(wq.position, 3));
                 wg.setIndex(new BufferAttribute(wq.index, 1));

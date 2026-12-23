@@ -221,7 +221,8 @@ for (int i = 0; i < ${MAX_CUTS}; i++) {
 export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): MeshStandardMaterial {
     // Pushed back by its slope as it is seen: a hill's far side exactly edge-on has no depth to speak of, and won over walls standing before it
     // (single pixels of grass in the walls of a room, 25 m off). What lies on it is pulled the other way (surfaceMaterial).
-    const m = new MeshStandardMaterial({ map, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), cut = cuts.length > 0;
+    // Not where there is a lake: its water isn't, and the shore moved metres far off.
+    const m = new MeshStandardMaterial({ map, roughness: 1, polygonOffset: !shore, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), cut = cuts.length > 0;
     m.defines = { ...m.defines, SNOW_DRIFTS: '' };
     const segs = Array.from({ length: MAX_CUTS }, (_, i) => {
         const c = cuts[i];
