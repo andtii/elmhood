@@ -10,6 +10,7 @@ import { haloTexture } from '../sky/lamps.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
+import { surfaceMaterial } from '../world/ground/materials.ts';
 import { standOn } from '../world/ground/standOn.ts';
 import { propMaterial } from '../world/nature/materials.ts';
 import { line, rail, type RailData } from '../world/rail/railData.ts';
@@ -27,7 +28,7 @@ const SHOW = 380, HIDE = 460;
 /** Where every post and barrier of `l` stands: null until all of the ground is there. */
 function groundOf(l: Layout): ((x: number, z: number) => number) | null {
     const at = new Map<string, number>();
-    for (const [x, z] of [...l.posts.map((p) => [p.x, p.z]), ...l.arms.flatMap((a) => [[a.x, a.z], a.road]), ...l.gantries.flatMap((g) => [g.a, g.b])] as [number, number][]) {
+    for (const [x, z] of [...l.posts.map((p) => [p.x, p.z]), ...l.arms.flatMap((a) => [[a.x, a.z], a.road]), [l.cabinet.x, l.cabinet.z], ...l.gantries.flatMap((g) => [g.a, g.b])] as [number, number][]) {
         const y = heightAt(x, z);
         if (y === null) return null;
         at.set(`${x},${z}`, y);
@@ -42,7 +43,10 @@ const OFF_RED = new Color('#2c0808'), OFF_WHITE = new Color('#3a3a36'), ON_RED =
 export const Crossings = component((ctx) => {
     const root = new Group(), m = new Matrix4();
     root.name = 'crossings';
-    const prop = propMaterial(0.45);
+    const prop = propMaterial(0.45), inStreet = propMaterial(0.8);
+    // (what lies in the street is drawn as much nearer as the street is, or that covers it from some metres off)
+    ({ polygonOffset: inStreet.polygonOffset, polygonOffsetFactor: inStreet.polygonOffsetFactor, polygonOffsetUnits: inStreet.polygonOffsetUnits } = surfaceMaterial);
+    inStreet.polygonOffsetFactor -= 1; inStreet.polygonOffsetUnits -= 1;
     const glowMat = new PointsMaterial({ map: haloTexture(), color: '#ff3020', size: 1.6, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
     let made: Made | null = null, acc = 1;
 
@@ -99,7 +103,7 @@ export const Crossings = component((ctx) => {
             const rails = made.rails = new Mesh(railsIn(made.crossing, graphOf(made.crossing)!.edges.map((e) => line(e.pts)), (x, z) => {
                 const s = standOn(x, z)?.y ?? 0;
                 return s - (heightAt(x, z) ?? s) > 0.02 ? s : null;
-            }, (x, z) => heightAt(x, z) ?? 0), prop);
+            }, (x, z) => heightAt(x, z) ?? 0, made.layout.stops), inStreet);
             rails.receiveShadow = true;
             made.root.add(rails);
         }
@@ -114,6 +118,6 @@ export const Crossings = component((ctx) => {
     });
 
     const stopRedraw = onRedraw(() => { drop(); acc = 1; return Promise.resolve(); });
-    ctx.onUnmounted(() => { stopRedraw(); drop(); prop.dispose(); glowMat.dispose(); });
+    ctx.onUnmounted(() => { stopRedraw(); drop(); prop.dispose(); inStreet.dispose(); glowMat.dispose(); });
     return () => (CROSSINGS_OFF ? null : <primitive object={root} />);
 });

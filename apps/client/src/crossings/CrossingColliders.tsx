@@ -29,7 +29,9 @@ export const CrossingColliders = component((ctx) => {
     const make = (world: RAPIER.World, crossing: Crossing): Solid | null => {
         const l = layoutOf(crossing), feet = [...l.posts, ...l.arms].map((p) => heightAt(p.x, p.z)), roads = l.arms.map((a) => heightAt(...a.road));
         if (feet.includes(null) || roads.includes(null)) return null;
-        const posts = world.createRigidBody(R.RigidBodyDesc.fixed());
+        const posts = world.createRigidBody(R.RigidBodyDesc.fixed()), c = l.cabinet, by = heightAt(c.x, c.z) ?? feet[0]!;
+        q.setFromAxisAngle(v.set(0, 1, 0), Math.atan2(c.nx, c.nz));
+        world.createCollider(R.ColliderDesc.cuboid(0.85, 0.85, 0.42).setTranslation(c.x, by + 0.82, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }), posts);
         l.posts.forEach((p, i) => world.createCollider(R.ColliderDesc.cylinder(1.5, 0.08).setTranslation(p.x, feet[i]! + 1.5, p.z), posts));
         l.arms.forEach((a, i) => {
             const turn = q.setFromAxisAngle(v.set(0, 1, 0), armYaw(a));
