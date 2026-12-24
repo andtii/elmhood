@@ -7,7 +7,7 @@ import { speciesModels } from './species.ts';
 const BARK: Record<Species, Bark> = { linden: 'ridges', maple: 'ridges', birch: 'birch', spruce: 'scales', pine: 'plates', oak: 'plates' };
 
 it('the barks lie apart, a rim at each side of them', () => {
-    const all = (['plates', 'birch', 'ridges', 'scales'] as const).map(barkU);
+    const all = (['plates', 'birch', 'ridges', 'scales', 'granite'] as const).map(barkU);
     expect(all[0]![0]).toBeGreaterThan(0); expect(all.at(-1)![1]).toBeLessThan(1);
     for (let k = 1; k < all.length; k++) expect(all[k]![0] - all[k - 1]![1]).toBeCloseTo(2 * BARK_RIM / BARK_COLUMNS);
 });
