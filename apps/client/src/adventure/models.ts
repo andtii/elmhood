@@ -1,5 +1,5 @@
 // Liatorp Adventures' things, small and few: the vegetables and their beds, books, litter, teddies,
-// a hydrant, a pizza box, ducks, a beacon over where to go, the mower and the long grass. Shared
+// a hydrant, a pizza box, a beacon over where to go, the mower and the long grass. Shared
 // geometries and materials, made once; each thing is a group of a few meshes.
 import {
     AdditiveBlending, BoxGeometry, CanvasTexture, CapsuleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group,
@@ -87,16 +87,6 @@ export function makeErrand(e: Errand): Group {
         grp.add(part(BOX, mat('#E8D3A8'), 0, 0.03, 0, 0.36, 0.05, 0.36));
         grp.add(part(BOX, mat('#C9503A'), 0, 0.057, 0, 0.16, 0.004, 0.16));
     }
-    return grp;
-}
-
-/** A duck: white or brown, its head up, an orange bill. */
-export function makeDuck(brown: boolean): Group {
-    const grp = new Group(), body = mat(brown ? '#8A6A48' : '#F2EFE6');
-    grp.add(part(SPHERE, body, 0, 0.1, 0, 0.13, 0.09, 0.19));
-    grp.add(part(SPHERE, mat(brown ? '#2F6B3E' : '#F2EFE6'), 0, 0.24, -0.13, 0.065, 0.07, 0.065));
-    grp.add(part(BOX, mat('#E8902A'), 0, 0.22, -0.2, 0.05, 0.02, 0.07));
-    grp.add(part(CONE, body, 0, 0.14, 0.17, 0.05, 0.12, 0.05, -1.2));
     return grp;
 }
 

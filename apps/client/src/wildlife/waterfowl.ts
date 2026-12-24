@@ -4,7 +4,7 @@ import { hashString } from '@elmhood/protocol';
 import { rng } from '../world/nature/rand.ts';
 
 export type FowlKind = 'mallard' | 'swan';
-export type Bird = { model: 'drake' | 'hen' | 'swan'; size: number; /** how far behind the first it swims (s), and to its side (m) */ lag: number; side: number; phase: number; young: boolean };
+export type Bird = { model: 'drake' | 'hen' | 'duckling' | 'swan'; size: number; /** how far behind the first it swims (s), and to its side (m) */ lag: number; side: number; phase: number; young: boolean };
 export type Flock = { id: string; kind: FowlKind; /** the middle of its water, and how far from there it goes (m) */ x: number; z: number; r: number; /** the water's level */ level: number; seed: number; birds: Bird[] };
 export type FowlPose = { x: number; z: number; yaw: number; /** 0..1: tail up, its head down after food */ dabble: number; v: number };
 export const newFowlPose = (): FowlPose => ({ x: 0, z: 0, yaw: 0, dabble: 0, v: 0 });
@@ -13,16 +13,21 @@ export const newFowlPose = (): FowlPose => ({ x: 0, z: 0, yaw: 0, dabble: 0, v: 
 export type Water = { depth(x: number, z: number): number | null; level(x: number, z: number): number | null; /** whether boats go there, or skiers */ busy(x: number, z: number, r: number): boolean };
 
 const CELL = 250, ROAM = 7.5, SPARE = 1.5;
-/** The young are out from this month to that one, smaller at first. */
-const YOUNG = { mallard: { from: 5, to: 7 }, swan: { from: 6, to: 11 } } as const;
+/** The young: hatched from this day of the year, over so many days (each family on one of its own), grown in so many, from such a size to such, and gone after
+ *  that day. */
+const YOUNG = { mallard: { from: 130, over: 35, grown: 58, least: 0.36, most: 0.94, to: 235 }, swan: { from: 148, over: 14, grown: 150, least: 0.27, most: 0.96, to: 330 } } as const;
+/** Until such a size a duckling is in its down (some five weeks). */
+const IN_DOWN = 0.7;
+/** The day of the year of a date (YYYY-MM-DD). */
+export const dayOf = (date: string) => Math.round((Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) - Date.UTC(+date.slice(0, 4), 0, 0)) / 864e5);
 /** So many cells with room for one have a flock; every one by a bathing place does. */
 const SHARE = 0.38;
 /** Water enough for a bird (m), all round where they swim; a shore is no farther off than this from there, but not on it. */
 const DEEP = 0.35, SHORE = [16, 24, 34];
 const around = (n: number, f: (dx: number, dz: number) => boolean, all: boolean) => { for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; if (f(Math.cos(a), Math.sin(a)) !== all) return !all; } return all; };
 
-/** The flock of the cell whose north-west corner is (x0, z0), in a month (1..12); `baths`: where people bathe, ducks near them. */
-export function flockIn(id: string, x0: number, z0: number, month: number, w: Water, baths: readonly (readonly [number, number])[] = []): Flock | null {
+/** The flock of the cell whose north-west corner is (x0, z0), on a date (YYYY-MM-DD); `baths`: where people bathe, ducks near them. */
+export function flockIn(id: string, x0: number, z0: number, date: string, w: Water, baths: readonly (readonly [number, number])[] = []): Flock | null {
     const r = rng(hashString(`fowl:${id}`)), want = r(), kind: FowlKind = r() < 0.3 ? 'swan' : 'mallard', seed = Math.floor(r() * 2 ** 31);
     const bath = baths.find(([x, z]) => x > x0 - 60 && x < x0 + CELL + 60 && z > z0 - 60 && z < z0 + CELL + 60);
     if (want > SHARE && !bath) return null;
@@ -35,24 +40,24 @@ export function flockIn(id: string, x0: number, z0: number, month: number, w: Wa
     for (const { x, z } of spots) {
         if (!deep(x, z) || !around(8, (u, v) => deep(x + u * R, z + v * R), true)) continue;
         if (!SHORE.some((d) => around(12, (u, v) => (w.depth(x + u * d, z + v * d) ?? 1) < 0, false)) || w.busy(x, z, R + 6)) continue;
-        return { id: `fowl:${id}`, kind, x, z, r: ROAM, level: w.level(x, z)!, seed, birds: birdsOf(kind, r, month) };
+        return { id: `fowl:${id}`, kind, x, z, r: ROAM, level: w.level(x, z)!, seed, birds: birdsOf(kind, r, dayOf(date)) };
     }
     return null;
 }
 
-function birdsOf(kind: FowlKind, r: () => number, month: number): Bird[] {
-    const young = YOUNG[kind], small = month >= young.from && month <= young.to && r() < 0.6, grown = (month - young.from) / (young.to - young.from + 1), out: Bird[] = [];
+function birdsOf(kind: FowlKind, r: () => number, day: number): Bird[] {
+    const Y = YOUNG[kind], family = r() < 0.6, age = day - Y.from - r() * Y.over, small = family && age >= 0 && day <= Y.to, size = Y.least + (Y.most - Y.least) * Math.min(1, age / Y.grown), out: Bird[] = [];
     const add = (model: Bird['model'], size: number, lag: number, side: number, y = false) => out.push({ model, size, lag, side, phase: r() * 10, young: y });
     if (kind === 'swan') {
         add('swan', 1, 0, 0);
         const n = small ? 2 + Math.floor(r() * 4) : 0;
-        for (let i = 0; i < n; i++) add('swan', 0.42 + 0.4 * grown, 4.5 + i * 2.2, (r() - 0.5) * 0.5, true);
-        add('swan', 1.06, n ? 6 + n * 2.2 : 5, 0.3);
+        for (let i = 0; i < n; i++) add('swan', size * (0.96 + 0.08 * r()), 3.2 + i * (1 + 1.4 * size), (r() - 0.5) * 0.5, true);
+        add('swan', 1.06, n ? 5.5 + n * (1 + 1.4 * size) : 5, 0.3);
     } else if (small) {
         // a mother and hers in a row behind her
         add('hen', 1, 0, 0);
         const n = 4 + Math.floor(r() * 5);
-        for (let i = 0; i < n; i++) add('hen', 0.42 + 0.35 * grown, 1.6 + i * 0.95, (r() - 0.5) * 0.2, true);
+        for (let i = 0; i < n; i++) add(size < IN_DOWN ? 'duckling' : 'hen', size * (0.95 + 0.1 * r()), 1.15 + i * (0.35 + 0.75 * size), (r() - 0.5) * 0.2, true);
     } else for (let i = 0, n = 2 + Math.floor(r() * 5); i < n; i++) add(i % 2 ? 'hen' : 'drake', 1, i * 2.6 + r(), (r() - 0.5) * 1.8);
     return out;
 }

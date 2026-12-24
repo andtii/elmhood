@@ -2,7 +2,7 @@
 // way of whoever swims or rides by, each page's own birds of its own player.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
-import { Color, Euler, Frustum, Group, Matrix4, Quaternion, Sphere, Vector3, type Camera } from 'three';
+import { Euler, Frustum, Group, Matrix4, Quaternion, Sphere, Vector3, type Camera } from 'three';
 import { parseTileId } from '@elmhood/protocol';
 import { synth } from '../ambience/synth.ts';
 import { way as boatWay } from '../boat/route.ts';
@@ -19,7 +19,7 @@ import { lakesOfTile } from '../world/water/townWater.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { WHITE, Pool } from './pool.ts';
 import { flockIn, fowlPose, liveFowl, newFowlPose, type Bird, type Flock, type Water } from './waterfowl.ts';
-import { DOWN, drakeGeometry, fowlMaterial, henGeometry, swanGeometry } from './waterfowlModel.ts';
+import { CYGNET, drakeGeometry, ducklingGeometry, fowlMaterial, henGeometry, swanGeometry } from './waterfowlModel.ts';
 
 const OFF = new URLSearchParams(location.search).get('deer') === 'off';
 /** Drawn within this of the player (m), and so far they keep from them. */
@@ -55,12 +55,11 @@ function quack(kind: Flock['kind'], d: number, now: number) {
 export const Waterfowl = component((ctx) => {
     const root = new Group();
     root.name = 'waterfowl';
-    const pools: Partial<Record<Bird['model'], Pool>> = {}, make = { drake: drakeGeometry, hen: henGeometry, swan: swanGeometry };
+    const pools: Partial<Record<Bird['model'], Pool>> = {}, make = { drake: drakeGeometry, hen: henGeometry, duckling: ducklingGeometry, swan: swanGeometry };
     const poolOf = (m: Bird['model']) => (pools[m] ??= new Pool(make[m](), fowlMaterial, root, 24, false));
     const flocks = liveFowl;
     const three = useThree(), frustum = new Frustum(), view = new Matrix4(), ball = new Sphere(new Vector3(), 14);
     const pose = newFowlPose(), m = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), s = new Vector3(), slope = { dx: 0, dz: 0 };
-    const tint: Record<Bird['model'], Color> = DOWN;
     let sync = 0;
 
     if (!OFF) useTimedFrame('sjöfågel', (_, rawDt) => {
@@ -72,7 +71,7 @@ export const Waterfowl = component((ctx) => {
             // one cell a time: it looks at the ground in some thousand places
             for (const id of [...light.shown, ...tileData.keys()]) if (!flocks.has(id) && here(id)) {
                 const { tx, ty } = parseTileId(id);
-                flocks.set(id, flockIn(id, tx * CELL, -(ty + 1) * CELL, Number(environment.date.slice(5, 7)), water, baths));
+                flocks.set(id, flockIn(id, tx * CELL, -(ty + 1) * CELL, environment.date, water, baths));
                 break;
             }
         }
@@ -92,7 +91,7 @@ export const Waterfowl = component((ctx) => {
                 // over with its head down, about its middle; else on the slope of the water
                 e.set(-1.35 * pose.dabble + 0.5 * (slope.dx * Math.sin(pose.yaw) + slope.dz * Math.cos(pose.yaw)), pose.yaw, 0);
                 q.setFromEuler(e);
-                poolOf(b.model).push(m.compose(p.set(x, y - 0.03 * pose.dabble, z), q, s.setScalar(b.size)), b.young ? tint[b.model] : WHITE);
+                poolOf(b.model).push(m.compose(p.set(x, y - 0.03 * pose.dabble, z), q, s.setScalar(b.size)), b.young && b.model === 'swan' ? CYGNET : WHITE);
             });
         }
         for (const o of Object.values(pools)) o.flush();
