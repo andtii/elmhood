@@ -148,12 +148,15 @@ const BANK_VARYING = /* glsl */`
 varying vec2 vBank;
 #endif
 `;
+/** How much redder than green (linear) the paint of a floor of fallen leaves is: none below the first, wholly from the second on. A wood's
+ *  needles reach some 1.8, `GROUND.beech` is at 2.4, and no other paint on the terrain may come over the first (openGround.test.ts). */
+export const LEAVES = [1.95, 2.25] as const;
 const TERRAIN_FRAG = /* glsl */`
 {
     vec3 c = diffuseColor.rgb;
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
     float green = smoothstep(0.3, 0.55, (mx - mn) / max(mx, 1e-4));
-    float leaves = smoothstep(1.5, 1.9, c.r / max(c.g, 1e-4)); // (a beech wood's floor: fallen leaves, no grass)
+    float leaves = smoothstep(${LEAVES[0].toFixed(2)}, ${LEAVES[1].toFixed(2)}, c.r / max(c.g, 1e-4)); // (a beech wood's floor: fallen leaves, no grass)
     green *= 1.0 - leaves;
     vec4 d1 = texture2D(uDetail, vWxz * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 d2 = texture2D(uDetail, vWxz * 0.0613 + vec2(0.37, 0.71), 4.0); // (clumps and mottling: no blades four times as long)
@@ -281,6 +284,6 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
         if (shore) s.uniforms.uLakeWeather = lakeWeather;
         if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + BANK_VARYING + LAP);
     };
-    m.customProgramCacheKey = () => `elmhood-ground-terrain-8${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-9${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
 }
