@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { seasonOf } from '../../sky/season.ts';
 import { GUTTER_EACH, MOST, ROW_EACH, blown, gutters, litterOf, litterTops, lying, windrowsOf } from './litterPlan.ts';
 import { SIZE, type TreeInst } from './placement.ts';
-import { colourOf, treeNow, turnOf } from './turn.ts';
+import { TURNED, colourOf, treeNow, turnOf } from './turn.ts';
 
 const tree = (sp: TreeInst['sp'], x: number): TreeInst => ({ sp, x, y: 0, z: 10, yaw: 0, s: 1, sy: 1, hsl: [0, 0, 0] });
 const NOVEMBER = { leaves: 0, autumn: 1, dull: 0 };
 /** the mean of many trees */
-const share = (date: string) => { const s = seasonOf(date), n = 400; let sum = 0; for (let i = 0; i < n; i++) sum += lying(treeNow(i * 7.3, i * 3.1, s.leaves, s.autumn), s.autumn, s.dull); return sum / n; };
+const share = (date: string) => { const s = seasonOf(date), n = 400; let sum = 0; for (let i = 0; i < n; i++) sum += lying(treeNow({ x: i * 7.3, z: i * 3.1 }, s), s.autumn, s.dull); return sum / n; };
 
 describe('fallen leaves', () => {
     it('come with the autumn, are most when the trees are bare, and are gone by summer', () => {
@@ -34,9 +34,16 @@ describe('fallen leaves', () => {
 describe('each tree in its own time', () => {
     it('a bare tree has dropped its leaves, one that still has them only a few', () => {
         const s = seasonOf('2026-10-25'), trees = Array.from({ length: 60 }, (_, i) => tree('linden', i * 40)), of = (t: TreeInst) => litterOf([t], s).length;
-        const bare = trees.filter((t) => treeNow(t.x, t.z, s.leaves, s.autumn).bare), green = trees.filter((t) => !bare.includes(t));
+        const bare = trees.filter((t) => treeNow(t, s).bare), green = trees.filter((t) => !bare.includes(t));
         expect(bare.length).toBeGreaterThan(5); expect(green.length).toBeGreaterThan(5);
         expect(Math.min(...bare.map(of))).toBeGreaterThan(Math.max(...green.map(of)));
+    });
+    it('an oak long after the others: green when they turn, brown when they are bare, and bare before the year is out', () => {
+        const all = Array.from({ length: 300 }, (_, i) => [i * 7.3, i * 3.1] as const), mean = (d: string, sp: string, of: 'bare' | 'turned') => all.reduce((sum, [x, z]) => sum + Number(treeNow({ x, z, sp }, seasonOf(d))[of]), 0) / all.length;
+        expect(mean('2026-10-10', 'linden', 'turned')).toBeGreaterThan(0.4); expect(mean('2026-10-10', 'oak', 'turned')).toBe(0);
+        expect(mean('2026-11-10', 'linden', 'bare')).toBeGreaterThan(0.8); expect(mean('2026-11-10', 'oak', 'bare')).toBeLessThan(0.1); expect(mean('2026-11-10', 'oak', 'turned')).toBeGreaterThan(0.8);
+        for (const d of ['2026-12-10', '2026-12-31', '2027-01-01', '2027-03-20']) expect(mean(d, 'oak', 'bare'), d).toBe(1);
+        expect(mean('2027-06-10', 'oak', 'bare')).toBe(0); expect(colourOf(3, 4, true)).toBe(TURNED.length - 1); expect(colourOf(3, 4)).toBeLessThan(TURNED.length - 1);
     });
     it('goes by whole numbers, spread evenly', () => {
         const all = Array.from({ length: 4000 }, (_, i) => turnOf((i % 64) * 3.7 - 90, Math.floor(i / 64) * 4.1 + 12000)), tenth = Array(10).fill(0) as number[];
@@ -79,6 +86,8 @@ describe('leaves blown together', () => {
             // (its back, -z, to the kerb)
             expect(-Math.sin(yaw!)).toBeCloseTo(1);
         }
+        // (an oak's are its own brown)
+        expect(gutters(kerbs, [tree('oak', 12)], grid, 0.06)[6]).toBe(TURNED.length - 1);
         expect(gutters(kerbs, [tree('pine', 12)], grid, 0.06).length).toBe(0);
     });
     it('are there all winter, and gone in May', () => {

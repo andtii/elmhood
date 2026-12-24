@@ -8,7 +8,7 @@ import { barkTexture, leafTexture } from './textures.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
-import { LITE } from '../../device.ts';
+import { LITE, LITEST } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
 import { bareModel } from './bare.ts';
 import { boughMaterial, twigMaterial } from './twigMaterial.ts';
@@ -203,18 +203,21 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
         });
         const broad = sp !== 'spruce' && sp !== 'pine';
         // bare twigs throw next to no shadow (and the shadow map can't tell them from leaves)
-        const shadow = !(broad && seasonLook.value.x < 0.35);
+        const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { leaves, autumn, dull };
+        const shadow = !(broad && (sp === 'oak' && autumn > 0 ? dull > 0.62 : leaves < 0.35));
         const stand = (trunk: BufferGeometry, crown: BufferGeometry) => new Stand(n, [
             { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: mats.leaves, tinted: true, shadow },
         ], object);
+        // (an oak brown among bare trees has shed half of them on a phone: near by they cost it more than the same tree bare)
+        const crown = LITEST && md.thin && autumn > 0 && dull > 0.2 ? md.thin : md.crown;
         // those that have shed their leaves have boughs and twigs of their own while they are near (bare.ts)
-        const own = broad ? bareModel(sp) : null, shed = Uint8Array.from(list, (it) => (own && treeNow(it.x, it.z, seasonLook.value.x, seasonLook.value.y).bare ? 1 : 0)), some = shed.includes(1);
+        const own = broad ? bareModel(sp) : null, shed = Uint8Array.from(list, (it) => (own && treeNow(it, now).bare ? 1 : 0)), some = shed.includes(1);
         const bareStand = (wood: BufferGeometry, twig: BufferGeometry) => new Stand(n, [{ geo: wood, mat: boughs ??= boughMaterial(), tinted: false, shadow: true }, { geo: twig, mat: twigs ??= twigMaterial(), tinted: false, shadow: false }], object);
         return {
             shed: some ? shed : null, part: new Uint16Array(some ? n : 0),
             bare: some && own ? bareStand(own.wood, own.twigs) : null, bareMid: some && own ? bareStand(own.midWood, own.midTwigs) : null,
             at, size, matrices, colours, order: new Uint16Array(n), shown: new Uint16Array(n), far: 0, ball: ballOf(md.low),
-            near: stand(md.trunk, md.crown), mid: stand(md.midTrunk, md.midCrown),
+            near: stand(md.trunk, crown), mid: stand(md.midTrunk, md.midCrown),
             low: new Stand(n, [{ geo: md.low, mat: broad ? mats.lowBroad : mats.low, tinted: true, shadow: false }], object),
         };
     });
