@@ -19,6 +19,6 @@ export const noGrass = {
     room(floor: readonly (readonly [number, number])[]) { rooms.push(floor); this.version++; },
     /** Is (x, z) in a room, or within `r` m of one? */
     inRoom(x: number, z: number, r: number): boolean {
-        return rooms.some((f) => Math.abs(f[0]![0] - x) < 100 && Math.abs(f[0]![1] - z) < 100 && outsideDist(f, x, z) < r);
+        return rooms.some((f) => Math.abs(f[0]![0] - x) < 100 && Math.abs(f[0]![1] - z) < 100 && outsideDist(f, x, z) <= r);
     },
 };
