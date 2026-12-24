@@ -45,9 +45,10 @@ export class Field {
     /**
      * How deep inside each sample is, measured from the edge of all that is stamped together. A union of shapes says too little where two lie side by side
      * (two car parks, a street through one): each has its own edge there, in the midst of the asphalt, and what goes by the edge, grime, ploughed snow,
-     * where a bay's lines end, showed it. The outline stays as it is. The samples at the tile's border keep what they had, so that two tiles agree.
+     * where a bay's lines end, showed it. Only `at` the places asked for: in the middle of a junction the streets' own edges are the ones to go by, or their
+     * lanes would lie in rings there. The outline stays as it is. The samples at the tile's border keep what they had, so that two tiles agree.
      */
-    deepen() {
+    deepen(at: (x: number, z: number) => boolean) {
         const { n, d } = this, t = new Float64Array(n * n), inner: number[] = [], rows: [from: number, to: number][] = [];
         for (let j = 0; j < n; j++) { const from = inner.length; for (let i = 0; i < n; i++) {
             const k = j * n + i;
@@ -68,7 +69,7 @@ export class Field {
             for (let c = from; c < to; c++) reach(inner[c]!);
             for (let c = to - 1; c >= from; c--) reach(inner[c]!);
         }
-        for (const k of inner) if (t[k]! < Infinity && -t[k]! < d[k]!) d[k] = -t[k]!;
+        for (const k of inner) if (t[k]! < Infinity && -t[k]! < d[k]! && at(this.minX + (k % n) * FIELD_RES, this.minZ + Math.floor(k / n) * FIELD_RES)) d[k] = -t[k]!;
     }
 
     /** Owner of the nearest sample. */

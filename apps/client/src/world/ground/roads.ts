@@ -13,7 +13,7 @@ import { mixed, SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles, side, type Poly } from './cut.ts';
 import { wheelTracks } from './wheelTracks.ts';
-import { GRAVEL as SNOWY, WIDE, lying } from './plough.ts';
+import { GRAVEL as SNOWY, WIDE, lying, ploughed } from './plough.ts';
 import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
@@ -54,6 +54,8 @@ const BLOCK = 0.16;
 const OPEN_FROM = WIDE + 2;
 /** In a car park's rim no farther than this (m): by there the kerb's snow has gone over into about as much as lies inside. */
 const LOT_RIM = 0.53;
+/** The snow that may lie where streets meet (0..1), and over how many metres it eases into a street's own lanes. */
+const CROSSED = 0.2, EASE = 4;
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
 const C = {
@@ -76,7 +78,11 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
     const { roads, drive, nDrive, parking, compat, cap, fc, pavedAreas: tilePaved, byEdge, owner } = carriageway(t, streets?.aprons);
-    fc.deepen();
+    // a car park has no lanes: inside its rim it is driven over everywhere, and the snow lies in patches (plough.ts)
+    const lots = parking.map(({ ring }) => ({ ring, x0: Math.min(...ring.map((p) => p[0])), x1: Math.max(...ring.map((p) => p[0])), z0: Math.min(...ring.map((p) => p[1])), z1: Math.max(...ring.map((p) => p[1])) }));
+    const lotAt = (x: number, z: number) => lots.some((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1 && inRing([x, z], l.ring));
+    // only there: a street's lanes go by its own edges, or they would lie in rings in a junction
+    fc.deepen(lotAt);
     // the paving before a town's shops is frontage paving like the tile's own: raised like a pavement, or a footway's
     const pavedAreas = [...tilePaved, ...(streets?.fronts ?? []).map((f) => ({ id: f.id, kind: 'paved', ring: f.ring, ...(f.level ? { level: f.level } : {}) }) as typeof tilePaved[0])];
     let loose = owner;
@@ -127,9 +133,6 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const isles = t.areas.filter((a) => a.kind === 'verge' && (a as { kerb?: boolean }).kerb);
     const onIsle = (x: number, z: number) => isles.some((a) => inRing([x, z], a.ring));
 
-    // a car park has no lanes: inside its rim it is driven over everywhere, and the snow lies in patches (plough.ts)
-    const lots = parking.map(({ ring }) => ({ ring, x0: Math.min(...ring.map((p) => p[0])), x1: Math.max(...ring.map((p) => p[0])), z0: Math.min(...ring.map((p) => p[1])), z1: Math.max(...ring.map((p) => p[1])) }));
-    const lotAt = (x: number, z: number) => lots.some((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1 && inRing([x, z], l.ring));
 
     // --- carriageway surface
     {
@@ -137,29 +140,43 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         const mains = drive.filter((d) => d.cls === 0 && isMain(d.r.kind));
         /** How much of a bigger road's asphalt lies at a point: its own is its all over, and a street's within some metres of it eases into that. */
         const main = (x: number, z: number) => mains.reduce((m, d) => Math.max(m, Math.min(1, 1 - (lineDist(d.r.pts, x, z) - d.r.width / 2 - 0.3) / 3)), 0);
-        const vert = (x: number, z: number, cls: number, lot: 0 | 1 | 2 = 0) => {
-            const key = (Math.round((x - t.bounds.minX) * 64) * 20000 + Math.round((z - t.bounds.minZ) * 64)) * 9 + cls + lot * 3;
+        const vert = (x: number, z: number, cls: number, lot: 0 | 1 | 2 | 3 = 0) => {
+            const key = (Math.round((x - t.bounds.minX) * 64) * 20000 + Math.round((z - t.bounds.minZ) * 64)) * 12 + cls + lot * 3;
             let v = vmap.get(key);
             if (v === undefined) {
                 const [nx, ny, nz] = normal(g, x, z);
                 const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : mains.length ? mixed(C.asphalt, C.main, main(x, z)) : C.asphalt;
                 const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt;
                 const lay = cls === 2 ? SLAB / BLOCK : 1;
-                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, cls === 1 ? lying(SNOWY.open) : lot === 2 ? OPEN_FROM : Math.min(lot ? LOT_RIM : Infinity, Math.max(0, -fc.at(x, z))));
+                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, cls === 1 ? lying(SNOWY.open) : lot === 3 ? lying(crossed(x, z)) : lot === 2 ? OPEN_FROM : Math.min(lot ? LOT_RIM : Infinity, Math.max(0, -fc.at(x, z))));
                 vmap.set(key, v);
             }
             return v;
         };
-        /** 1: in its rim, 2: inside that */
-        const inLot = (a: XZ, b: XZ, c: XZ): 0 | 1 | 2 => {
+        // where streets meet the traffic goes every way: no lanes, which would lie in rings there, but nearly bare asphalt that eases into each street's own
+        const ways = drive.map((d) => { const m = d.r.width / 2 + EASE, xs = d.r.pts.map((p) => p[0]), zs = d.r.pts.map((p) => p[1]); return { d, x0: Math.min(...xs) - m, x1: Math.max(...xs) + m, z0: Math.min(...zs) - m, z1: Math.max(...zs) + m }; });
+        /** How far a place is in a junction: 1 on two streets at once, 0 from EASE m outside the second. */
+        const junction = (x: number, z: number) => {
+            let first = Infinity, second = Infinity, by: Info | null = null;
+            for (const { d, x0, x1, z0, z1 } of ways) {
+                if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+                const off = lineDist(d.r.pts, x, z) - d.r.width / 2;
+                if (by && compat(by.i, d.i)) { if (off < first) first = off; continue; }
+                if (off < first) { second = first; first = off; by = d; } else if (off < second) second = off;
+            }
+            return Math.min(1, Math.max(0, 1 - Math.max(0, second) / EASE));
+        };
+        const crossed = (x: number, z: number) => { const j = junction(x, z), own = ploughed(Math.max(0, -fc.at(x, z))); return own + (CROSSED - own) * j; };
+        /** 1: in a car park's rim, 2: inside that, 3: in a junction or by it */
+        const placeOf = (a: XZ, b: XZ, c: XZ): 0 | 1 | 2 | 3 => {
             const x = (a[0] + b[0] + c[0]) / 3, z = (a[1] + b[1] + c[1]) / 3;
-            if (!lotAt(x, z)) return 0;
-            return [a, b, c].every((p) => fc.at(p[0], p[1]) < 0.02 - RIM) ? 2 : 1;
+            const inside = [a, b, c].every((p) => fc.at(p[0], p[1]) < 0.02 - RIM);
+            return lotAt(x, z) ? (inside ? 2 : 1) : inside && [a, b, c].some((p) => junction(p[0], p[1]) > 0) ? 3 : 0;
         };
         const strips = tilePaved.filter((a) => a.level === 'road').map((a) => ({ ring: a.ring, holes: a.holes, owner: byEdge.get(a.road ?? '') ?? nDrive })).map((s) => ({ ...s, cls: drive[s.owner]?.cls ?? 0 }));
         const finer = kindFields(fc, { drive, compat, lots: parking, strips, fillet: FILLET });
         mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, finer, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : finer ? 0 : (drive[0] ?? parking[0])?.cls ?? 0) },
-            (a, b, c, cls) => { const lot = cls ? 0 : inLot(a, b, c); surface.triUp(vert(a[0], a[1], cls, lot), vert(b[0], b[1], cls, lot), vert(c[0], c[1], cls, lot), true); });
+            (a, b, c, cls) => { const lot = cls ? 0 : placeOf(a, b, c); surface.triUp(vert(a[0], a[1], cls, lot), vert(b[0], b[1], cls, lot), vert(c[0], c[1], cls, lot), true); });
         const segs = polygonise(fc, MERGE);
         const pieces: (EdgePiece & { along: number })[] = [];
         edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed, along) => {
