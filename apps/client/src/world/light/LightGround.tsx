@@ -95,13 +95,20 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             geo.setAttribute('normal', new BufferAttribute(normals, 3));
             geo.setAttribute('uv', new BufferAttribute(uv, 2));
             geo.setAttribute('aShore', new BufferAttribute(shore, 2));
-            geo.setIndex(new BufferAttribute(cell.cut ? index.slice() : index, 1));
+            const far = grid.far;
+            if (far) {
+                const both = new Uint32Array(index.length + far.length);
+                both.set(index); both.set(far, index.length);
+                geo.setIndex(new BufferAttribute(both, 1));
+                inParts(geo, both.length, [index.length]);
+            } else geo.setIndex(new BufferAttribute(index, 1));
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
             const mat = atOnce(terrainMaterial(tex, [], true));
-            const mesh = new Mesh(cell.cut ? inParts(geo) : geo, mat);
-            if (cell.cut) drawInView(mesh);
+            const mesh = new Mesh(geo, mat);
+            let coarse = false;
+            if (far) drawInView(mesh, () => coarse);
             mesh.receiveShadow = true;
             mesh.name = `light ${cell.tx}_${cell.ty}`;
             group.add(mesh);
@@ -125,20 +132,21 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 wg.computeVertexNormals();
                 if (cell.streams) levelBrookNormals(wg, cell.streams);
                 wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
-                // Opaque brook water writes depth before the terrain, so the hidden
-                // bed can skip shading. Keep lake and mixed cells in lake order.
                 const brookOnly = cell.streams?.index.length === wq.index.length;
                 const wm = new Mesh(wg, waterMaterial(brookOnly));
                 if (cell.streams) {
                     const lakes = wq.index.length - cell.streams.index.length;
                     parts.push({ dispose: asSeen(box, BROOK_REACH, (x, z) => {
                         const count = nearWater(wq.position, wq.index, lakes, x, z, drawn);
+                        // Switch only when the last reach in the cell goes
+                        // out of range. Never simplify under visible water.
+                        coarse = count === lakes;
                         wm.visible = count > 0;
                         wg.setDrawRange(0, count);
                         if (count > lakes) wg.index!.needsUpdate = true;
                     }) });
                 }
-                wm.renderOrder = brookOnly ? -1 : WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
+                wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
             }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)

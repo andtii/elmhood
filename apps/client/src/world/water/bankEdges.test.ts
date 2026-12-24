@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { thinCut } from '../light/thinCut.ts';
 import { groundGrid, type GroundGrid } from '../light/groundGrid.ts';
 import { streams } from './streams.ts';
 
@@ -35,7 +36,21 @@ it('shares every inner edge, including the end at a pipe and the crossing into t
         const brook = streams(g, 10, (x, z) => z === 125 && x < 385, (x) => -x, [{ pts: [[390, 0], [390, 250]], w: 5 }])!;
         expect(brook.culverts).toBe(x0 ? 1 : 0);
         const mesh = groundGrid({ x: x0, z: 0 }, { heights, normals: new Float32Array(7803), shore: new Float32Array(5202) }, 51, 5, 10, 26, brook);
-        return boundary(mesh, x0, 0);
+        const edges = boundary(mesh, x0, 0);
+        expect(mesh.far!.length).toBeLessThan(mesh.index.length);
+        expect(boundary({ ...mesh, index: mesh.far! }, x0, 0)).toEqual(edges);
+        return edges;
     };
     expect(make(0)[1]).toEqual(make(250)[0]);
+});
+
+it('removes a redundant row on a flat slope but keeps a sharp low point and every outside edge', () => {
+    const pos = [0, 0, 0, 0, 0, 5, 5, 0, 5, 5, 0, 0, 2.5, 0, 2.5];
+    const faces = new Uint32Array([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]);
+    const cut = () => thinCut(pos, faces.slice(), 0, 2, 5, .02);
+    const flat = cut();
+    expect(flat.index.length).toBe(6);
+    expect(new Set(flat.index)).toEqual(new Set([0, 1, 2, 3]));
+    pos[13] = -.3;
+    expect(cut().index).toEqual(faces);
 });
