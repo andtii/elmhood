@@ -69,7 +69,7 @@ const SYMBOL: Record<Sym['k'], { s: Strokes; hw: number; /** of its first stroke
 /** Half as wide a bicycle is (m): the walker is beside it, as large. */
 const HALF = 0.57;
 
-export function paintStreets(t: GenTile, d: StreetData, b: SurfaceBuilder, fc: Field) {
+export function paintStreets(t: GenTile, d: StreetData, b: SurfaceBuilder, fc: Field, loose: (x: number, z: number) => boolean = () => false) {
     const g = t.terrain[0];
     // bridges and ramps carry their own heights (graded.ts): nothing here lies on them
     const graded = (t.roads as (GenTile['roads'][0] & { h?: number[] })[]).filter((r) => r.h);
@@ -80,7 +80,7 @@ export function paintStreets(t: GenTile, d: StreetData, b: SurfaceBuilder, fc: F
     for (const p of d.paint) {
         if (p.k === 'line') {
             if (!onBridge(p.pts[0])) dashed(b, g, p);
-        } else if (!onBridge(p.p)) {
+        } else if (!onBridge(p.p) && !loose(...p.p)) {
             if (p.k === 'yield') triangles(b, g, p);
             else if (p.k === 'stop') bar(b, g, at(p, -p.w / 2, 0), at(p, p.w / 2, 0), 0.25, WHITE);
             else {
