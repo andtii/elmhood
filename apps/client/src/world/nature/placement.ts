@@ -51,7 +51,10 @@ export type TreeInst = { sp: Species; x: number; y: number; z: number; yaw: numb
 /** Whether a house stands within `far` m, or flats a balcony farther. */
 const byHouse = (t: GenTile, x: number, z: number, far: number) => (t.buildings ?? []).some(({ obb, footprint, levels }) => { const room = far + (levels > 2 ? BALCONY : 0); return Math.hypot(obb.cx - x, obb.cz - z) < room + (obb.len + obb.wid) / 2 && outsideDist(footprint, x, z) < room; });
 
-export function placeTrees(t: GenTile): TreeInst[] {
+export type MeasuredTree = readonly [x: number, z: number, high: number, crown: number, sp: Species];
+type PlantedTile = GenTile & { measuredTrees?: readonly MeasuredTree[] };
+
+export function placeTrees(t: PlantedTile): TreeInst[] {
     const g = t.terrain[0];
     const out: TreeInst[] = [];
     for (const [x, z, sc, hint = 'g'] of t.trees) {
@@ -70,6 +73,7 @@ export function placeTrees(t: GenTile): TreeInst[] {
         const hsl: [number, number, number] = [lerp(tint.h), lerp(tint.s), lerp(tint.l)];
         out.push({ sp, x, y: sampleGrid(g, x, z) - 0.1, z, yaw, s, sy, hsl, ...(forest && { wood: true }) });
     }
+    if (t.measuredTrees) for (const tree of t.measuredTrees) out.push(measuredTree(t, ...tree));
     return out;
 }
 

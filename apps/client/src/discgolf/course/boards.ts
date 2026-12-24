@@ -5,13 +5,13 @@
 // the bottom and the basket at the top).
 import type { CourseHole } from '@elmhood/protocol';
 import type { Around } from './around.ts';
-import { fairwayOf, type Course, type XZ } from './courses.ts';
+import { fairwayOf, type Course, type Marker, type XZ } from './courses.ts';
 
 const SANS = 'Helvetica, Arial, sans-serif';
 
 /** `s` in lines of at most `most` pixels in the context's font for it. */
-function words(c: CanvasRenderingContext2D, s: string, most: number): string[] {
-    c.font = `600 ${most * 0.19}px ${SANS}`;
+function words(c: CanvasRenderingContext2D, s: string, most: number, size: number): string[] {
+    c.font = `600 ${size}px ${SANS}`;
     const out: string[] = [];
     for (const word of s.split(' ')) {
         const l = out.length ? `${out.at(-1)} ${word}` : word;
@@ -184,7 +184,7 @@ export function drawMap(c: CanvasRenderingContext2D, w: number, h: number, cours
 }
 
 /** A hole's sign: portrait, the facts on the left, the hole drawn on the right. */
-export function drawHole(c: CanvasRenderingContext2D, w: number, h: number, course: Course, hole: CourseHole, around: Around) {
+export function drawHole(c: CanvasRenderingContext2D, w: number, h: number, course: Course, hole: CourseHole, around: Around, marker?: Marker) {
     const u = w / 100;                                                       // a hundredth of the width
     const text = (s: string, x: number, y: number, px: number, col = '#141414', weight = 400, align: CanvasTextAlign = 'left') => {
         c.fillStyle = col; c.font = `${weight} ${px}px ${SANS}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y);
@@ -195,17 +195,23 @@ export function drawHole(c: CanvasRenderingContext2D, w: number, h: number, cour
     c.beginPath(); c.arc(17 * u, 17 * u, 12.5 * u, 0, Math.PI * 2); c.fill(); c.stroke();
     text('#', 9 * u, 12 * u, 5 * u, '#2f9a4e', 700, 'center');
     text(String(hole.n), 18.5 * u, 18.5 * u, 19 * u, '#2f9a4e', 400, 'center');
-    text(course.sign[0], 34 * u, 11 * u, 8.5 * u, '#141414');
-    text(course.sign[1], 34 * u, 20.5 * u, 8.5 * u, '#141414');
+    text(marker?.drop ? 'Drop Zone' : course.sign[0], 34 * u, 11 * u, 8.5 * u, '#141414');
+    text(marker?.drop ? '' : course.sign[1], 34 * u, 20.5 * u, 8.5 * u, '#141414');
     // par and length, a note in orange, the club's badge
-    text(`Par ${hole.par}`, 15 * u, 42 * u, 11 * u, '#141414', 400, 'center');
+    if (!marker?.drop) text(`Par ${hole.par}`, 15 * u, 42 * u, 11 * u, '#141414', 400, 'center');
     c.fillStyle = '#141414'; c.fillRect(3 * u, 49 * u, 25 * u, 0.5 * u);
     text(`${hole.length} m`, 15 * u, 57 * u, 11 * u, '#141414', 400, 'center');
     c.fillStyle = '#f2a33a'; c.beginPath(); c.roundRect(3 * u, 69 * u, 25 * u, 30 * u, 1.5 * u); c.fill();
     text('!', 7 * u, 79 * u, 14 * u, '#ffffff', 800, 'center');
-    const note = course.notes?.[hole.n];
-    if (note) words(c, note, 15 * u).slice(0, 7).forEach((l, i) => text(l, 11 * u, (72.5 + i * 3.6) * u, 2.9 * u, '#2a1e0a', 600));
-    else {
+    const note = marker?.drop ? 'Drop Zone' : course.notes?.[hole.n];
+    if (note) {
+        let size = 2.9 * u, lines = words(c, note, 16 * u, size);
+        while (lines.length * size * 1.2 > 27 * u) {
+            size *= 0.92;
+            lines = words(c, note, 16 * u, size);
+        }
+        lines.forEach((l, i) => text(l, 11 * u, 71.5 * u + i * size * 1.2, size, '#2a1e0a', 600));
+    } else {
         c.fillStyle = 'rgba(40,30,10,0.55)';
         for (let i = 0; i < 7; i++) c.fillRect(11 * u, (72 + i * 3.6) * u, (i === 6 ? 9 : 15) * u, 1.1 * u);
     }
@@ -235,7 +241,7 @@ export function drawHole(c: CanvasRenderingContext2D, w: number, h: number, cour
         c.strokeStyle = col; c.lineWidth = m * k; c.setLineDash(dash.map((d) => d * k)); c.lineCap = c.lineJoin = 'round'; c.stroke(); c.setLineDash([]);
     };
     for (const p of around.paths) stroke(p, '#8f6f51', 2.6);
-    for (const other of course.holes) if (other !== hole) stroke(fairwayOf(other), '#4d9a68', 12);
+    for (const other of course.holes) if (other.n !== hole.n) stroke(fairwayOf(other), '#4d9a68', 12);
     stroke(f, '#b3d28b', 15);
     stroke(f, '#eae7d2', 11.5);
     stroke(f, '#1d1d1d', 0.5, [1.6, 1.2]);
