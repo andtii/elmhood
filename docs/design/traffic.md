@@ -214,7 +214,7 @@ CPU.
 ## Buses
 
 The buses are worked out on every page from the timetable, the live feed and the clock (`packages/buses`). The
-server does the same for Älmhult's (`server/src/busroad.velt`), and gives the cars two places on each bus, one at its
+server does the same for every bus in the kommun and Älmhult's refuse truck (`server/src/busroad.velt`), and gives the cars two places on each bus, one at its
 front and one at its back, as a player's car is one (`drives`). So a car keeps behind a bus, waits for it at a stop
 and doesn't drive into it at a junction. A bus is no player: it wakes no tile up, and a car leaves unseen beside one.
 Nothing of it is sent.
@@ -236,7 +236,19 @@ Nothing of it is sent.
   every bus 15 times a second cost 13 to 20 % of the traffic's instructions.
 - Without a timetable, or with `BUSES_IN_TRAFFIC=off` (`wrangler secret put BUSES_IN_TRAFFIC`; it restarts the server),
   the cars drive as before.
-- The region's towns' buses, and those between the towns, aren't in it yet.
+- **Every town's buses.** The server lays the lines between the towns (`town/bus-lines/`) and each town's own timetable together
+  (`wholeTimetable` in `packages/buses/src/lay.ts`), each trip once; a page lays the lines over its town's with the same code (`withLine`), so
+  a bus is at the same place in both: `apps/client/src/buses/whole.test.ts` holds them together in every town. Only the buses that drive
+  through a town with somebody in or by it are worked out (`BusRoad.only`, `World.townsNear`, asked twice a second). **Whatever the page lays
+  over a timetable the server must too**: from 2026-12-22 to 24 the server had the lines' buses by Älmhult's cut timetable, whose times are
+  others, and for a quarter of the buses' time in town the cars kept clear of a place over 20 m from the bus.
+  Measured 2026-12-24, Älmhult between 7 and 9, a closing every ten minutes, ten seeds, against the buses as they are drawn: a car in a bus
+  250 s an hour with cars that know of no bus, 342 with those of the cut timetable (they queue for a bus that isn't there, and the drawn one
+  drives through the queue), 31 now; between 14 and 16, four seeds: 184, 172 and 36. The other figures here, from before, held the server's
+  buses to the server's own: they compare the rules, not what one saw. In the eight
+  other towns, a whole Wednesday with somebody in every bus: 1,920 times and 4,236 s without, 577 and 733 with.
+  It costs the server, for 50 players, 0.1 to 0.3 % of the traffic's instructions with all of them in Älmhult, 1.1 to 2.1 % spread over the
+  other towns (most of it the cars looking at the buses), 8 MB, and some 10 ms when it starts.
 
 Measured 2026-12-22, a Wednesday's timetable from 07 to 08, a player in every bus, 12 seeds: a car at least 0.3 m into
 a bus 269 times an hour before and 70 after; 795 and 136 s of it in all.

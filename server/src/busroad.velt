@@ -1,16 +1,17 @@
-// Älmhult's buses and its refuse truck on the road, for the cars to keep clear of (docs/design/traffic.md, "Buses"): the pages'
+// The kommun's buses and Älmhult's refuse truck on the road, for the cars to keep clear of (docs/design/traffic.md, "Buses"): the pages'
 // own plan (packages/buses) with the same timetable, live feed and closings, so a bus is where it is drawn.
-import { exists, readFile } from "velt/fs";
+import { exists, readDir, readFile } from "velt/fs";
 import { BusTimetable, QueueRoom } from "../../packages/protocol/src/buses";
 import { Closing, CrossingFile } from "../../packages/protocol/src/crossings";
 import { prepare, schedOf, liveDelays, Live, Prepared } from "../../packages/buses/src/plan";
 import { BusWaits, linesOn, REMEMBER } from "../../packages/buses/src/waits";
 import { BusPlaces, BUS_STEP } from "../../packages/buses/src/road";
+import { wholeTimetable } from "../../packages/buses/src/lay";
 import { askedAt, settleRoom } from "../../packages/buses/src/room";
 import { CarThere } from "../../packages/traffic/src/sim";
 import { RefuseWay, refuseDay, refuseTimetable } from "../../packages/protocol/src/refuse";
 import { swedishDay } from "../../packages/protocol/src/civil";
-import { Spot } from "../../packages/traffic/src/people";
+import { Spot, TileBox, goesInto } from "../../packages/traffic/src/people";
 import { BusLive } from "../../packages/protocol/src/buses";
 import { liveNow } from "./buses";
 import { setting } from "./env";
@@ -35,15 +36,57 @@ export class BusRoad {
   private truckDate: string = "";
   private truckPlaces: BusPlaces = new BusPlaces(1000000);
   private truckLive: Live;
-  /** the half second in which it was last looked where cars stand before a bus */
+  /** the half second in which it was last looked who is where, and where cars stand before a bus (due) */
   private looked: number = -1;
+  /** the towns each trip goes through, as numbers in the towns' list, and by trip whether one of those has somebody in it now */
+  private through: number[][] = [];
+  private wanted: bool[] = [];
+  private near: bool[] = [];
 
-  constructor(plan: Prepared, crossings: CrossingFile) {
+  /** `towns`: the tiles each town's roads are in (World.townBoxes). */
+  constructor(plan: Prepared, crossings: CrossingFile, towns: TileBox[]) {
     this.plan = plan;
+    const byShape: number[][] = [];
+    for (const sh of plan.tt.shapes) {
+      const into: number[] = [];
+      for (let i = 0; i < towns.length; i++) {
+        if (goesInto(towns[i], sh.pts)) {
+          into.push(i);
+        }
+      }
+      byShape.push(into);
+    }
+    for (const t of plan.tt.trips) {
+      this.through.push(byShape[t.sh]);
+      this.wanted.push(false);
+    }
     const told = new Closed();
     this.told = told;
     this.live = { delay: new Map<string, number>(), canceled: new Set<string>(), waits: new BusWaits(crossings.crossings, (t) => told.list, () => told.rooms) };
     this.truckLive = { delay: new Map<string, number>(), canceled: new Set<string>(), waits: new BusWaits(crossings.crossings, (t) => told.list) };
+  }
+
+  /** Only the buses through a town that has somebody in or by it (`near`, as the towns' list) are worked out from now on. */
+  only(near: bool[]) {
+    let same = near.length == this.near.length;
+    for (let i = 0; same && i < near.length; i++) {
+      same = near[i] == this.near[i];
+    }
+    if (same) {
+      return;
+    }
+    this.near = near;
+    const wanted: bool[] = [];
+    for (const towns of this.through) {
+      let any = false;
+      for (const i of towns) {
+        any = any || near[i];
+      }
+      wanted.push(any);
+    }
+    this.wanted = wanted;
+    const l = this.live;
+    this.live = { delay: l.delay, canceled: l.canceled, ease: l.ease, waits: l.waits, only: wanted };
   }
 
   /** The refuse truck's way on weekday `day` (Monday 0). */
@@ -90,13 +133,18 @@ export class BusRoad {
     this.told.list = list;
   }
 
-  /** Where the cars are to be told of (settle) at `now`: round each closed level crossing a bus soon brakes for (x, z, x, z ...); most often nowhere. */
-  asking(now: number): number[] {
+  /** Whether it is time again to say who is where (only) and to look for cars before the buses (asking): once each half second. */
+  due(now: number): bool {
     const half = Math.floor(now / BUS_STEP);
     if (half == this.looked) {
-      return [];
+      return false;
     }
     this.looked = half;
+    return true;
+  }
+
+  /** Where the cars are to be told of (settle) at `now`: round each closed level crossing a bus soon brakes for (x, z, x, z ...); most often nowhere. */
+  asking(now: number): number[] {
     const waits = this.live.waits;
     return waits == null ? [] : askedAt(this.plan, waits, now);
   }
@@ -131,7 +179,7 @@ export class BusRoad {
     }
     this.updated = feed.updated;
     const next = liveDelays(this.plan, feed.source == "live" ? feed : null, this.live);
-    this.live = { delay: next.delay, canceled: next.canceled, ease: next.ease, waits: this.live.waits };
+    this.live = { delay: next.delay, canceled: next.canceled, ease: next.ease, waits: this.live.waits, only: this.wanted };
   }
 
   /** The places on the buses and the refuse truck at `now` (epoch ms). */
@@ -148,8 +196,45 @@ export class BusRoad {
 /** The setting that turns it off (`off`) without a new build: a secret on Cloudflare, else the environment or server/.env. */
 const SETTING = "BUSES_IN_TRAFFIC";
 
-/** Älmhult's buses and refuse truck, or null when that is off or there is no timetable that can be read: the cars then drive as if there were none. */
-export async function loadBusRoad(dir: string, crossings: CrossingFile): Promise<BusRoad | null> {
+/** The timetable at `path`, or null when there is none. */
+async function timetable(path: string): Promise<BusTimetable | null> {
+  return (await exists(path)) ? JSON.parse<BusTimetable>(await readFile(path)) : null;
+}
+
+/** Every bus in the kommun once, as the pages have them: the lines between the towns, Älmhult's own and each town's own. */
+async function allBuses(dir: string): Promise<BusTimetable | null> {
+  const lines: BusTimetable[] = [];
+  const towns: BusTimetable[] = [];
+  if (await exists(`${dir}/bus-lines`)) {
+    const names = await readDir(`${dir}/bus-lines`);
+    names.sort();
+    for (const name of names) {
+      const tt = await timetable(`${dir}/bus-lines/${name}`);
+      if (tt != null) {
+        lines.push(tt);
+      }
+    }
+  }
+  const home = await timetable(`${dir}/buses.json`);
+  if (home != null) {
+    towns.push(home);
+  }
+  if (await exists(`${dir}/areas`)) {
+    const keys = await readDir(`${dir}/areas`);
+    keys.sort();
+    for (const key of keys) {
+      const tt = await timetable(`${dir}/areas/${key}/buses.json`);
+      if (tt != null) {
+        towns.push(tt);
+      }
+    }
+  }
+  return wholeTimetable(lines, towns);
+}
+
+/** The kommun's buses and Älmhult's refuse truck (`towns`: the tiles each town's roads are in), or null when that is off or there is no
+ *  timetable that can be read: the cars then drive as if there were none. */
+export async function loadBusRoad(dir: string, crossings: CrossingFile, towns: TileBox[]): Promise<BusRoad | null> {
   if ((await setting(SETTING)) == "off") {
     console.log(`traffic: ${SETTING}=off: the cars know nothing of the buses`);
     return null;
@@ -159,9 +244,13 @@ export async function loadBusRoad(dir: string, crossings: CrossingFile): Promise
     return null;
   }
   try {
-    const plan = prepare(JSON.parse<BusTimetable>(await readFile(path)));
+    const tt = await allBuses(dir);
+    if (tt == null) {
+      return null;
+    }
+    const plan = prepare(tt);
     console.log(`traffic: cars keep clear of the buses of ${plan.tt.trips.length} trips`);
-    const road = new BusRoad(plan, crossings);
+    const road = new BusRoad(plan, crossings, towns);
     for (let day = 0; day < 5; day++) {
       const way = `${dir}/refuse/almhult-${day}.json`;
       if (await exists(way)) {

@@ -28,6 +28,15 @@ export function tileBox(keys: number[]): TileBox {
   return b;
 }
 
+/** Whether a way (x, z, x, z ...) has a point in `box`. */
+export function goesInto(box: TileBox, way: number[]): boolean {
+  for (let i = 0; i + 1 < way.length; i += 2) {
+    const k = tileKey(way[i], way[i + 1]), x = keyTx(k), y = keyTy(k);
+    if (x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1) return true;
+  }
+  return false;
+}
+
 export class People {
   /** every player, riders too: where cars may appear out of sight */
   all: Spot[] = [];
@@ -51,6 +60,9 @@ export class People {
   private busTiles: number[] = [];
   private now: number = 0;
   private tiles: number[] = [];
+  /** and which those are */
+  private tileX: number[] = [];
+  private tileY: number[] = [];
   private still: Map<number, Still> = new Map<number, Still>();
 
   /** The players at server time `t` (whole ms). `buses`: places along the buses (packages/buses road.ts), which cars
@@ -126,13 +138,26 @@ export class People {
     if (same) return;
     this.tiles = tiles;
     this.moves++;
-    const active: Set<number> = new Set<number>();
+    const active: Set<number> = new Set<number>(), xs: number[] = [], ys: number[] = [];
     for (const k of tiles) {
+      xs.push(keyTx(k)); ys.push(keyTy(k));
       for (let dx = -ACTIVE; dx <= ACTIVE; dx++) {
         for (let dy = -ACTIVE; dy <= ACTIVE; dy++) active.add(k + dx * TILE_SPAN + dy);
       }
     }
     this.active = active;
+    this.tileX = xs;
+    this.tileY = ys;
+  }
+
+  /** Whether a bus is in or beside `box`. */
+  busBy(box: TileBox): boolean {
+    if (this.withBuses.length == this.walkers.length) return false;
+    for (const k of this.busTiles) {
+      const x = keyTx(k), y = keyTy(k);
+      if (x >= box.x0 - 1 && x <= box.x1 + 1 && y >= box.y0 - 1 && y <= box.y1 + 1) return true;
+    }
+    return false;
   }
 
   /** ms player `p` has stood (nearly) still. */
@@ -155,8 +180,8 @@ export class People {
 
   /** Whether any tile in `box` may have traffic now. */
   near(box: TileBox): boolean {
-    for (const k of this.tiles) {
-      const x = keyTx(k), y = keyTy(k);
+    for (let i = 0; i < this.tileX.length; i++) {
+      const x = this.tileX[i], y = this.tileY[i];
       if (x >= box.x0 - ACTIVE && x <= box.x1 + ACTIVE && y >= box.y0 - ACTIVE && y <= box.y1 + ACTIVE) return true;
     }
     return false;

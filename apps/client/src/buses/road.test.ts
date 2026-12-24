@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BusTimetable, Closing, CrossingFile } from '@elmhood/protocol';
 import { BusPlaces, BusWaits, LENGTH, placeBus, prepare, schedOf, seenAt, serviceBase, type Live, type Place } from '@elmhood/buses';
-import { backSummary, busSummary } from '../../../../packages/buses/src/check.ts';
+import { backSummary, busSummary, laidOff } from '../../../../packages/buses/src/check.ts';
 import { BACK_FIXTURE, BUS_FIXTURE } from '../../../../packages/buses/src/check.fixture.ts';
 
 const town = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), '../../town', f), 'utf8')) as unknown;
@@ -15,6 +15,13 @@ describe('the buses as the cars see them', () => {
         const got = busSummary();
         expect(got.length).toBe(BUS_FIXTURE.length);
         expect(Math.max(...got.map((v, i) => Math.abs(v - BUS_FIXTURE[i]!)))).toBeLessThan(1e-4);
+    });
+
+    it('are where they were when the lines and the towns are laid together', () => {
+        const [worst, n, whole, over] = laidOff();
+        expect(worst).toBeLessThan(1e-6);
+        expect(n).toBeGreaterThan(300);
+        expect([whole, over]).toEqual([4, 3]);
     });
 
     it('so are one that backs into a street, and where the cars behind it keep back to meanwhile', () => {

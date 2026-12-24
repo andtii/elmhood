@@ -14,8 +14,9 @@
 // middle of a junction, for up to a minute and a half. One who gets nowhere for 40 s is driving somewhere else by
 // then (a real one steers round, backs, or gets out, and the taxi goes home).
 //
-// Buses (--buses on): Älmhult's, by the timetable of a Wednesday from 06 on, as the server has the cars keep clear of
-// them (packages/buses road.ts); --buses late: every other one up to ten minutes late.
+// Buses (--buses on): the kommun's, those that drive through the town, by the timetable of a Wednesday from 06 on, as the server has the
+// cars keep clear of them (packages/buses road.ts, lay.ts); --buses late: every other one up to ten minutes late. In a town (--area)
+// somebody who is in no car's way looks on from its middle.
 //
 // The refuse truck (--truck 3: Thursday's, 0 Monday's): on its way from when it sets off, with a player always near it, so there are
 // cars where it is, and one who stands in the lane of the blind street it backs into next. --minutes 345 is the longest round.
@@ -25,14 +26,14 @@
 // Prints per seed: cars, how many move, the longest any car has stood still, how many locks the
 // deadlock breaker undid and how many stuck cars left unseen. Exits 1 when a car stood still
 // (not counting the wait for a train) or on a closed crossing's track longer than --bound seconds (default 180: STUCK_GONE and a minute and a half).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { buildGraph, len2, type RoadsJson } from '../../packages/traffic/src/graph.ts';
 import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
 import { pick, pointOn } from '../../packages/traffic/src/motion.ts';
-import { People } from '../../packages/traffic/src/people.ts';
-import { BusPlaces, BusWaits, BUS_STEP, LONGEST, askedAt, pointAt, poseOf, prepare, runsAt, schedOf, serviceBase, settleRoom, type Live } from '../../packages/buses/src/index.ts';
+import { People, goesInto } from '../../packages/traffic/src/people.ts';
+import { BusPlaces, BusWaits, BUS_STEP, LONGEST, askedAt, pointAt, poseOf, prepare, runsAt, schedOf, serviceBase, settleRoom, wholeTimetable, type Live } from '../../packages/buses/src/index.ts';
 import type { BusTimetable, QueueRoom } from '../../packages/protocol/src/buses.ts';
 import type { Closing } from '../../packages/protocol/src/crossings.ts';
 import { TRUCK, TRUCK_WIDTH, refuseTimetable, type RefuseWay } from '../../packages/protocol/src/refuse.ts';
@@ -57,7 +58,8 @@ const P = g.paths;
 
 // the buses: a day in the timetable, with the crossings closed as the cars have them
 const BUSES = opt('buses') ?? 'off', BUS_DAY = '20270113';
-const plan = BUSES === 'off' || AREA ? null : prepare(read<BusTimetable>('buses.json'));
+const towns = ['buses.json', ...readdirSync(new URL('town/areas', root)).sort().map((k) => `areas/${k}/buses.json`)].filter((f) => existsSync(new URL(`town/${f}`, root)));
+const plan = BUSES === 'off' ? null : prepare(wholeTimetable(readdirSync(new URL('town/bus-lines', root)).sort().map((f) => read<BusTimetable>(`bus-lines/${f}`)), towns.map((f) => read<BusTimetable>(f)))!);
 const busFrom = serviceBase(BUS_DAY) + 6 * 3600000;
 /** The crossings' closings round epoch ms `t`: 70 s of every four minutes, each in its turn. */
 const closingsAt = (t: number): Closing[] => !TRAINS ? [] : crossings.flatMap((c, k) => {
@@ -112,6 +114,8 @@ for (const seed of SEEDS) {
   const walker: Spot = { id: 4, x: 60, z: -40, vx: 0, vz: 0 };
   tr.setGates(crossings.map((c) => ({ id: c.id, x: c.x, z: c.z, line: c.line, shut: false })));
   const players: Spot[] = [...(AREA ? [] : [live1, live2, kerb, walker]), ...crossings.map((c, i) => ({ id: 10 + i, x: c.x + 60, z: c.z + 60, vx: 0, vz: 0 }))];
+  const here = read<{ towns: { name: string; x: number; z: number }[] }>('region.json').towns.find((t) => t.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === AREA);
+  if (here) players.push({ id: 9, x: here.x, z: here.z, vx: 0, vz: 0, rides: true });
   // the taxis: each on a lane at `s`, standing until `rest`, next to stand at `stop`
   const town = P.map((_, i) => i).filter((i) => !P[i].conn && P[i].len > 40 && len2(P[i].xs[0], P[i].zs[0]) < 900);
   const taxis = Array.from({ length: DRIVERS }, (_, i) => ({ spot: { id: 100 + i, x: 0, z: 0, vx: 0, vz: 0, drives: true } as Spot, lane: town[Math.floor(random() * town.length)], s: 5, step: 0, v: 0, rest: 0, stop: 0, since: 0 }));
@@ -150,7 +154,7 @@ for (const seed of SEEDS) {
   };
   const crowd = new People(), places = new BusPlaces();
   let rooms: QueueRoom[] = [], looked = -1;
-  const live: Live = { delay: new Map(), canceled: new Set(), waits: new BusWaits(crossings, closingsAt, () => rooms) };
+  const live: Live = { delay: new Map(), canceled: new Set(), waits: new BusWaits(crossings, closingsAt, () => rooms), only: plan?.tt.trips.map((t) => goesInto(tr.box, plan.tt.shapes[t.sh].pts)) };
   if (BUSES === 'late') plan?.tt.trips.forEach((_, i) => { if (i % 2) live.delay.set(`${i}|${BUS_DAY}`, 60 + (i * 97) % 540); });
   const sides = new Map<string, boolean>();
   let over = 0, onTrack = 0;

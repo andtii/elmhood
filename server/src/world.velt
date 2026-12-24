@@ -31,7 +31,7 @@ import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing, CarBatch, CarThere } from "../../packages/traffic/src/sim";
 import { QueueRoom } from "../../packages/protocol/src/buses";
 import { LONGEST } from "../../packages/buses/src/room";
-import { People } from "../../packages/traffic/src/people";
+import { People, TileBox } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
@@ -434,10 +434,47 @@ export class World {
     return out;
   }
 
-  /** Älmhult's cars round the places `at` (x, z, x, z ...), for the buses that come up behind them (busroad.velt). */
+  /** The cars round the places `at` (x, z, x, z ...), for the buses that come up behind them (busroad.velt). */
   carsRound(at: number[]): CarThere[] {
+    const out: CarThere[] = [];
     const tr = this.traffic;
-    return tr == null ? [] : tr.carsRound(at, LONGEST);
+    if (tr != null) {
+      for (const c of tr.carsRound(at, LONGEST)) {
+        out.push(c);
+      }
+    }
+    for (const a of this.areaTraffic) {
+      for (const c of a.traffic.carsRound(at, LONGEST)) {
+        out.push(c);
+      }
+    }
+    return out;
+  }
+
+  /** The tiles each town's roads are in, Älmhult's first (if it has any); as townsNear. */
+  townBoxes(): TileBox[] {
+    const out: TileBox[] = [];
+    const tr = this.traffic;
+    if (tr != null) {
+      out.push(tr.box);
+    }
+    for (const a of this.areaTraffic) {
+      out.push(a.traffic.box);
+    }
+    return out;
+  }
+
+  /** Which of those towns has somebody in or by it, as of the last update. */
+  townsNear(): bool[] {
+    const out: bool[] = [];
+    const tr = this.traffic;
+    if (tr != null) {
+      out.push(tr.somebody());
+    }
+    for (const a of this.areaTraffic) {
+      out.push(a.traffic.somebody());
+    }
+    return out;
   }
 
   /** What is settled of the buses behind cars at closed level crossings: everybody is to hear it. */

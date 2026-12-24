@@ -1,9 +1,10 @@
 // The buses the cars keep clear of: where the pages have them, and what the server does without a timetable.
-import { backSummary, busSummary, roomSummary, checkTimetable, checkLive, checkTime } from "../../packages/buses/src/check";
+import { backSummary, busSummary, laidOff, roomSummary, checkTimetable, checkLive, checkTime } from "../../packages/buses/src/check";
 import { BACK_FIXTURE, BUS_FIXTURE, ROOM_FIXTURE } from "../../packages/buses/src/check.fixture";
 import { prepare } from "../../packages/buses/src/plan";
 import { BusRoad, loadBusRoad } from "../src/busroad";
 import { loadTraffic, loadCrossings, findTown } from "../src/traffic";
+import { CrossingFile } from "../../packages/protocol/src/crossings";
 import { World, Who } from "../src/world";
 import { startServer } from "../src/server";
 import { connectWebSocket } from "velt/net/websocket";
@@ -18,6 +19,14 @@ export function test_buses_are_where_the_pages_have_them() {
   }
   // (the fixture is written to a tenth of a millimetre)
   assert(worst < 0.0001);
+}
+
+export function test_lines_and_towns_laid_together_leave_each_bus_where_it_was() {
+  const got = laidOff();
+  assert(got[0] < 0.000001);
+  assert(got[1] > 300);
+  assertEq(got[2], 4);
+  assertEq(got[3], 3);
 }
 
 export function test_one_that_backs_is_where_the_pages_have_it() {
@@ -40,6 +49,36 @@ export function test_one_behind_cars_at_a_closed_crossing_is_where_the_pages_hav
   assert(worst < 0.0001);
 }
 
+/** The kommun's one town as wide as all of it, with somebody in it. */
+async function everyBus(town: string, file: CrossingFile): Promise<BusRoad | null> {
+  const road = await loadBusRoad(town, file, [{ x0: -200, x1: 200, y0: -200, y1: 200 }]);
+  road?.only([true]);
+  return road;
+}
+
+export async function test_only_the_buses_of_towns_with_somebody_in_them() {
+  const town = await findTown("auto");
+  const file = await loadCrossings(town);
+  // Älmhult's middle and Diö's, as boxes of tiles; a Wednesday at 07:46
+  const road = await loadBusRoad(town, file!, [{ x0: -4, x1: 4, y0: -4, y1: 4 }, { x0: 16, x1: 24, y0: 35, y1: 44 }]);
+  assert(road != null);
+  if (road == null) {
+    return;
+  }
+  // (the refuse truck is always there)
+  const buses = (t: number): number => road.at(t).filter((s) => s.id > -1000000).length;
+  const t = 1799822760000;
+  assertEq(buses(t), 0);
+  road.only([true, false]);
+  const home = buses(t + 1000);
+  road.only([false, true]);
+  const there = buses(t + 2000);
+  road.only([true, true]);
+  const both = buses(t + 3000);
+  assert(home > 0 && there > 0);
+  assert(both > there && both >= home && both <= home + there);
+}
+
 export async function test_the_towns_buses_and_a_feed() {
   const town = await findTown("auto");
   const file = await loadCrossings(town);
@@ -47,7 +86,7 @@ export async function test_the_towns_buses_and_a_feed() {
   if (file == null) {
     return;
   }
-  const road = await loadBusRoad(town, file);
+  const road = await everyBus(town, file);
   assert(road != null);
   if (road == null) {
     return;
@@ -63,7 +102,7 @@ export async function test_the_towns_buses_and_a_feed() {
 export async function test_the_refuse_truck_on_a_weekday() {
   const town = await findTown("auto");
   const file = await loadCrossings(town);
-  const road = await loadBusRoad(town, file!);
+  const road = await everyBus(town, file!);
   assert(road != null);
   const truck = (t: number): number => {
     let n = 0;
@@ -86,9 +125,9 @@ export async function test_the_refuse_truck_on_a_weekday() {
 export async function test_without_a_timetable_the_cars_drive_as_before() {
   const town = await findTown("auto");
   const file = await loadCrossings(town);
-  const none = await loadBusRoad("no-such-town", file!);
+  const none = await loadBusRoad("no-such-town", file!, []);
   assert(none == null);
-  const empty = await loadBusRoad("", file!);
+  const empty = await loadBusRoad("", file!, []);
   assert(empty == null);
   const tr = await loadTraffic(town, "", null, 0, 7);
   const w = new World();

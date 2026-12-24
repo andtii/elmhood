@@ -148,6 +148,8 @@ export function prepare(tt: BusTimetable, made: Line[] = []): Prepared {
 const SLOW_STEP = 2;         // m
 const FREE = 12;             // m/s: slower bends than this cost time
 const EASE = 5;              // steps: it slows down this long before a bend
+/** The cosine of a turn over 8 m too gentle to cost time at FREE (0.061 rad). */
+const GENTLE = 0.99814;
 
 /** Is `s` on a stretch driven tail first, or right by where one begins or ends? */
 function crawls(l: Line, s: number): boolean {
@@ -167,14 +169,17 @@ function withBends(l: Line): Line {
     let behind = 0, ahead = 0;
     for (let i = 0; i < n; i++) {
         behind = nextPoint(l, i * SLOW_STEP - 4, behind, a); ahead = nextPoint(l, i * SLOW_STEP + 4, ahead, b);
-        const turn = acos(a.dx * b.dx + a.dz * b.dz) / 8;     // per metre
+        // (per metre; one gentler than costs time, as most of a long way is, isn't worked out)
+        const along = a.dx * b.dx + a.dz * b.dz, turn = along > GENTLE ? 0 : acos(along) / 8;
         // (tail first it goes no faster than that anyway, and where the way folds it doesn't bend)
         cost[i] = crawls(l, i * SLOW_STEP) ? 1 : Math.max(1, FREE / Math.sqrt(SIDEWAYS / Math.max(turn, 1e-6)));
     }
     l.slow = zeros(n);
+    // (the sum of the costs from EASE before to EASE after, moved on a step at a time; at the ends the first or last counts on)
+    let w = cost[0] * EASE;
+    for (let k = 0; k <= EASE; k++) w += cost[Math.min(n - 1, k)];
     for (let i = 1; i < n; i++) {
-        let w = 0;
-        for (let k = -EASE; k <= EASE; k++) w += cost[Math.max(0, Math.min(n - 1, i + k))];
+        w += cost[Math.min(n - 1, i + EASE)] - cost[Math.max(0, i - 1 - EASE)];
         l.slow[i] = l.slow[i - 1] + (SLOW_STEP * w) / (2 * EASE + 1);
     }
     return l;
@@ -453,7 +458,9 @@ export type Ease = { from: number; at: number; before?: { from: number; to: numb
  *  catches up or falls back instead of jumping. */
 export type Live = { delay: Map<string, number>; canceled: Set<string>; ease?: Map<string, Ease>;
     /** what the runs do at closed level crossings (none: they drive over) */
-    waits?: BusWaits };
+    waits?: BusWaits;
+    /** by trip: whether it is looked at (none: they all are). The server leaves out those that go nowhere near anybody */
+    only?: readonly boolean[] };
 
 /** How fast a run's delay goes over to a new one (s a second): the bus drives up to this share faster or slower. */
 export const EASE_RATE = 0.25;
@@ -586,12 +593,14 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
         for (let i = 0; i < trips.length; i++) {
             // (most of the day's trips, every frame: so from the list, not from each one's schedule)
             if (tau < spans[2 * i] + DELAY_MIN || tau > spans[2 * i + 1] + DELAY_MAX) continue;
-            const ti = trips[i], sc = schedOf(p, ti), key = runKey(ti, date);
+            const ti = trips[i];
+            if (live.only !== undefined && !live.only[ti]) continue;
+            const sc = schedOf(p, ti), key = runKey(ti, date);
             if (live.canceled.has(key)) continue;
             // (s behind the twins it follows)
             const behind = leadsOn(p, ti, on, date, live.canceled).length * TWIN_LAG, delay = delayAt(live, key, t) + behind;
             const free = (at: number) => (at - base) / 1000 - delayAt(live, key, at) - behind;
-            all.push({ key, sc, free });
+            all.push({ key, id: `${p.tt.trips[ti].id}|${date}`, sc, free });
             runs.push({ key, trip: ti, date, base, delay, waits: NO_WAITS, tau: tau - delay, rate: 1 });
         }
     }
@@ -682,7 +691,9 @@ export function seenAt(p: Prepared, t: number, live: Live): Seen[] {
     }
     for (const { buses: l } of spots) {
         if (l.length < 2) continue;
-        l.sort((a, b) => a.arr - b.arr || (a.seen.run.key < b.seen.run.key ? -1 : 1));
+        // (of two that come at once the first by its trip's id: the same in every timetable they are in)
+        const id = (v: Visit) => `${p.tt.trips[v.seen.run.trip].id}|${v.seen.run.date}`;
+        l.sort((a, b) => a.arr - b.arr || (id(a) < id(b) ? -1 : 1));
         // a trip that ends here and one that begins: one bus
         for (const a of l) {
             if (!a.last || a.seen.hidden) continue;

@@ -256,7 +256,8 @@ export class Traffic {
   private crowd: People = new People();
   private people: Spot[] = [];
   /** the tiles with lanes: with nobody near them and no cars there is nothing to do */
-  private box: TileBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  /** the tiles its roads are in */
+  box: TileBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
   private props: Thing[] = [];
   // the tiles with traffic now that have lanes (wanted), for the crowd's `active` they were worked out from
   private wantKey: number[] = [];
@@ -459,13 +460,18 @@ export class Traffic {
     }
 
     this.breakCycles(t);
-    const buses = this.crowd.withBuses.length > this.crowd.walkers.length;
+    const buses = this.crowd.busBy(this.box);
     for (let n = 0; n < order.length; n++) {
       if (buses) this.people = this.busNear(order[n]) ? this.crowd.withBuses : this.crowd.walkers;
       this.decide(order[n], n, t);
     }
     this.people = this.crowd.withBuses;
     this.spawn(t, players, active);
+  }
+
+  /** Whether anybody was so near its roads at the last step that there are cars. */
+  somebody(): boolean {
+    return this.crowd.near(this.box);
   }
 
   /** The cars within `d` m of any of the places `at` (x, z, x, z …). */
