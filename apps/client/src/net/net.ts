@@ -11,7 +11,7 @@ import { friendsOnClose, friendsOnWelcome, onInviteError, onNotice } from '../fr
 import { safetyOnClose, safetyOnWelcome } from '../safety/store.ts';
 import { callOnClose, callOnWelcome, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, StateSends, TICK_HZ, type ClientMessage, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
-import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
+import { gamesOnClose, onWelcome, play, setGames, takeBack } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { aboard, hud, me, sendHold, travel } from '../state.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
@@ -167,6 +167,7 @@ function lost(name: string) {
     clearInterval(sendTimer);
     remotes.clear();
     peers.clear();
+    gamesOnClose();
     setGames([]);
     clearRoster();
     resetChat();
