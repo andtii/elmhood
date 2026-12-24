@@ -12,7 +12,7 @@ import { ringArea } from '../../../../packages/town-kit/src/facade.ts';
 const GREEN = new Set(['grass', 'park', 'village_green', 'meadow', 'recreation_ground']);
 const MIN_AREA = 1500;    // m²: smaller lawns are someone's garden
 const STEP = 7;           // metres between candidate spots inside a green area
-const OPTS: HerdOpts = { clear: 4, spread: [1.2, 2], jitter: [0, 2.5], tries: 4, period: [55, 50] };
+const OPTS: HerdOpts = { clear: 4, spread: [1.2, 2], jitter: [0, 2.5], tries: 4, period: [55, 50], carParks: true };
 
 
 /** Candidate spots on a grid inside the tile's larger green areas (and by its park trees); another

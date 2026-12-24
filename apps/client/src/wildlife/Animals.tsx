@@ -15,6 +15,7 @@ import { heightAt } from '../world/terrain.ts';
 import { footing, newFooting } from './footing.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
+import { asideOf, shrubsNow, type Shrubs } from './shrubs.ts';
 import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.ts';
 import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
 import { breath, BREATH_SEEN, muzzleOf, newLungs, type Lungs } from '../world/breath.ts';
@@ -81,9 +82,12 @@ export type Species = {
 const DEER = new URLSearchParams(location.search).get('deer'), CALM = DEER === 'calm', OFF = DEER === 'off';
 /** Within this distance of the player an animal has all its detail, and a shadow (m). */
 const NEAR = LITE ? 32 : 48;
+/** And so near it goes round bushes (m). */
+const BUSHES = 60;
 
 /** Local (per-client) state of one animal. */
 type Local = {
+    sx: number; sz: number;         // how far it has stepped round a bush
     fx: number; fz: number;         // flight offset from the shared pose
     flee: number; dirX: number; dirZ: number; rest: number;
     x: number; z: number; y: number; yaw: number; speed: number;
@@ -120,7 +124,7 @@ export function animalLayer(S: Species) {
 
         const herds = new Map<string, Kept[]>();
         const locals = new Map<string, Local>();
-        let sync = 1;
+        let sync = 1, shrubs: Shrubs = new Map();
         const pose: DeerPose = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
         const clear: XZ = [0, 0];
         const m = new Matrix4(), part = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
@@ -151,6 +155,7 @@ export function animalLayer(S: Species) {
             sync += dt;
             if (sync > 1) {
                 sync = 0;
+                shrubs = shrubsNow();
                 for (const id of tileData.keys()) if (!herds.has(id)) herds.set(id, S.herds(tileData.get(id)!).map(kept));
                 for (const id of herds.keys()) if (!tileData.has(id)) {
                     for (const { keys } of herds.get(id)!) for (const key of keys) locals.delete(key);
@@ -178,9 +183,14 @@ export function animalLayer(S: Species) {
                     let L = locals.get(key);
                     const fresh = !L;
                     if (!L) {
-                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), lungs: newLungs(Math.random()), run: 0, head: 0, watching: false };
+                        L = { sx: 0, sz: 0, fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), lungs: newLungs(Math.random()), run: 0, head: 0, watching: false };
                         locals.set(key, L);
                     }
+                    // round the bushes set out by hand, at a walk (near by, where one sees it)
+                    if (Math.hypot(pose.x - px, pose.z - pz) < BUSHES) asideOf(shrubs, pose.x, pose.z, (S.body.r + 0.6 * S.body.along) * S.size * k, clear); else clear[0] = clear[1] = 0;
+                    const ax = clear[0] - L.sx, az = clear[1] - L.sz, far = Math.hypot(ax, az), go = fresh || far < 1e-4 ? 1 : Math.min(1, (1.4 + pose.speed) * dt / far);
+                    L.sx += ax * go; L.sz += az * go;
+                    pose.x += L.sx; pose.z += L.sz;
                     // reacting to the local player
                     const bx = pose.x + L.fx, bz = pose.z + L.fz;
                     const dx = bx - px, dz = bz - pz, dist = Math.hypot(dx, dz);
