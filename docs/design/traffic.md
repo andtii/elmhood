@@ -221,6 +221,11 @@ Nothing of it is sent.
 
 - The other way round it does not hold: a bus is where its timetable has it and can't brake. One that catches up with a
   slower car still drives through it, and one that turns may cut a car's corner.
+- No car enters a junction that a bus drives through within 5 s (`People.busWay`, `busComes` in `sim.ts`): it can't brake for the car. One that
+  is in it, or has its way reserved, drives on out, and one in a hurry off a closed crossing doesn't wait. Measured 2026-12-24 as below: a car in
+  a bus in a junction 24 s an hour before and 11 after between 7 and 8, 13 and 4 between 15 and 16; 0.2 % of the traffic's instructions.
+- Tried and not built: a bus that keeps its distance to a slower car ahead (a third of what is left, for some 2 % and buses held up by
+  cars), and stop lines farther back where a bus turns (no difference). #867 has the numbers.
 - At a closed level crossing it stands behind the cars that are there already: the server settles how far back, once,
   1.5 s before the bus begins to brake, and tells the pages (`packages/buses/src/room.ts`). Measured 2026-12-23, twelve
   hours each of rush hour with a closing every four minutes: a car in a bus at a closed crossing for 61 s an hour before

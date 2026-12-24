@@ -60,6 +60,7 @@ export const CREEP = 1.5;        // m/s
 // right of way
 const YIELD_NEAR = 40;           // m: a car with right of way this close to its line ...
 const YIELD_TIME = 4;            // s ... or this many seconds away is given way to
+const BUS_WAY = 2.2;             // m: a junction path this near the middle of a bus's way is in its way
 const AT_LINE = 8;               // m: a car stopped this close to its line is waiting there
 export const DEADLOCK_WAIT = 3000; // ms: after this long, the car waiting longest goes
 // never stuck for good
@@ -619,6 +620,8 @@ export class Traffic {
       c.by = this.loopCar[loop];
       return W_ROOM;
     }
+    // a bus is about to drive through it: that can't brake for a car, so the car waits (one that is in it already drives on out)
+    if (this.people.length > this.crowd.walkers.length && !this.hurries(c) && this.busComes(conn)) return W_PERSON;
     // nobody standing in it (unless they have stood there so long the car goes on at walking pace)
     const corridor = Math.max(CAR_HALF_WIDTH + PERSON, P[conn].half);
     for (let i = 0; i < this.people.length; i++) {
@@ -630,6 +633,18 @@ export class Traffic {
       if (!this.waitedOut(c, o)) return W_PERSON;
     }
     return this.yieldTo(c, conn) ? W_YIELD : W_NONE;
+  }
+
+  /** Whether a bus drives over connector `conn` in the next seconds (People.busWay). */
+  private busComes(conn: number): boolean {
+    const p = this.g.paths[conn], way = this.crowd.busWay;
+    for (let i = 0; i + 1 < way.length; i += 2) {
+      const dx = way[i] - p.xs[0], dz = way[i + 1] - p.zs[0], far = p.len + BUS_WAY;
+      if (dx * dx + dz * dz > far * far) continue;
+      project(p, way[i], way[i + 1], this.pr);
+      if (this.pr.d < BUS_WAY) return true;
+    }
+    return false;
   }
 
   /** The car whose turn it is to go on to path `out`, if it still stands at its junction (else nobody's: null). */

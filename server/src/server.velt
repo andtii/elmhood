@@ -646,7 +646,8 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       }
     }
     const onRoad: Spot[] = buses != null && someone ? buses.at(now) : [];
-    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace, onRoad));
+    const busWay: number[] = buses != null && someone ? buses.ahead() : [];
+    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace, onRoad, busWay));
     const carTexts = new Map<i64, string[]>(); // by player, encoded; more than one where towns meet
     for (const c of cars) {
       const text = JSON.stringify(c.msg);
