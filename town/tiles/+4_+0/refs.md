@@ -28,3 +28,5 @@ To the west: the setts before the school, the black fence, benches, lamps, bike 
 - The room and its pool stand in the school's own building; what is seen and what is guessed is in the building's `refs.md`.
 - The ground is left out under the room (`cuts` in `halls.ts`), to the middle of its outer walls.
 - The asphalt along its walls (`tile.tsx`) is drawn without an offset that grows with the slope: with one it was seen through the walls from inside.
+- The room's light is worked out from its own lamps, with a little from the water; its frosted windows are as light as it is outside. The tiles on the
+  floor and the walls, the windows' bars: guesses like the rest.

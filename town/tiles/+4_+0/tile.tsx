@@ -3,7 +3,7 @@
 // sports hall, and the willow, benches and signs before the swimming hall. Sources in refs.md.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
+import { Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 import { LocalFrame, MeshBuilder, Stamps, bar, bench, blueSign, frameBox, hedge, lathe, litterBin, placeChance, type V3, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
@@ -11,7 +11,9 @@ import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/l
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
 import { useRoom } from '../../../apps/client/src/hall/room.ts';
 import { doorway } from './badhus.ts';
-import { lid, roomSteps } from './badhus-inside.ts';
+import { roomShown } from '../../../apps/client/src/hall/shown.ts';
+import { useTimedFrame } from '../../../apps/client/src/meter/timing.ts';
+import { lid, panes, roomSteps } from './badhus-inside.ts';
 import { noSmoking } from './marks.ts';
 import { schoolFrame } from './school.ts';
 
@@ -123,8 +125,12 @@ export default component<TileLayerProps>((ctx) => {
     // the swimming hall inside (its walls and door are the school's: buildings/w260626004)
     const pool = useRoom({ name: 'Haganäsbadet', ...doorway(), reach: 14, place: 'n13104225967', lid: lid(), steps: roomSteps });
     root.add(pool.group);
+    // its frosted windows: as light as it is outside
+    const paneGeo = panes(), paneMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), windows = new Mesh(paneGeo, paneMat);
+    root.add(windows);
+    useTimedFrame('hallar', () => { windows.visible = roomShown('Haganäsbadet'); if (windows.visible) paneMat.color.setRGB(0.07 + 0.93 * environment.daylight, 0.09 + 0.93 * environment.daylight, 0.16 + 0.88 * environment.daylight); });
     const col = b.solid.trimesh();
-    ctx.onUnmounted(() => { removeLamps('handelsplatsen +4_+0'); pool.dispose(); trees?.dispose(); for (const x of [geo, mat, groundGeo, groundMat]) x.dispose(); signs.dispose(); });
+    ctx.onUnmounted(() => { removeLamps('handelsplatsen +4_+0'); pool.dispose(); paneGeo.dispose(); paneMat.dispose(); trees?.dispose(); for (const x of [geo, mat, groundGeo, groundMat]) x.dispose(); signs.dispose(); });
     return () => (
         <group>
             <primitive object={root} />
