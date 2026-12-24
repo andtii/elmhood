@@ -106,6 +106,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
             const mat = atOnce(terrainMaterial(tex, [], true));
+            if (cell.cut) mat.defines = { ...mat.defines, BROOK_BANKS: '' };
             const mesh = new Mesh(geo, mat);
             let coarse = false;
             if (far) drawInView(mesh, () => coarse);

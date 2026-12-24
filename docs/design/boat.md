@@ -146,7 +146,10 @@ scenery. The road stays continuous.
 
 A curve follows the direction at each end of a reach. Shorter sections
 in bends and a little sideways movement between ends break up the grid.
-The banks share the ground map and the lake's wet sand and gravel.
+The worker colours the banks at the vertices, fading peat brown into
+grass along the rim. They share the land's grain. The sign of the shore
+weight separates brook colour from lake level, so banks skip the lake's
+per-pixel stones, wet sand and silt.
 The water uses four samples of the mapped woodland across each section
 to dim the sky reflection. The lit gravel still shows near the edge.
 Select whole clumps of sedge and stones by position so a busy cell

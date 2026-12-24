@@ -140,6 +140,11 @@ export const surfaceMaterial = patchSurface(new MeshStandardMaterial({ vertexCol
 /** Road markings: same shading, pulled further towards the camera. */
 export const markingMaterial = patchSurface(new MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }));
 
+const BANK_VARYING = /* glsl */`
+#ifdef BROOK_BANKS
+varying vec2 vBank;
+#endif
+`;
 const TERRAIN_FRAG = /* glsl */`
 {
     vec3 c = diffuseColor.rgb;
@@ -159,6 +164,10 @@ const TERRAIN_FRAG = /* glsl */`
     float moss = smoothstep(0.02, 0.15, 0.5 - d2.a + (mc.b - 0.5) * 0.45);
     diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), vec3(0.86, 1.05, 0.38), moss), green * uSeason.w * 0.75);
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.85, 0.95, 0.85), vec3(1.15, 1.05, 0.78), smoothstep(0.35, 0.7, mc.g)), green);
+    #ifdef BROOK_BANKS
+        // Reuse the ground grain. Only true lake shores need waves and silt.
+        diffuseColor.rgb = diffuseColor.rgb * (1. - vBank.y) + vec3(1.,.82,.54) * vBank.x * (.85 + .3*d1.r);
+    #endif
 }
 `;
 
@@ -247,14 +256,24 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
             .replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
         if (shore) s.vertexShader = s.vertexShader
-            .replace('#include <common>', '#include <common>\nattribute vec2 aShore;\nvarying vec2 vShore;\nvarying float vWy;')
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = aShore; vWy = (modelMatrix * vec4(transformed, 1.0)).y;');
+            .replace('#include <common>', '#include <common>\nattribute vec2 aShore;\nvarying vec2 vShore;\nvarying float vWy;' + BANK_VARYING)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+                vShore = aShore;
+                vWy = (modelMatrix * vec4(transformed, 1.0)).y;
+                #ifdef BROOK_BANKS
+                    vBank = vec2(0.);
+                    if (aShore.y < 0.) {
+                        vBank = vec2(aShore.x, -aShore.y);
+                        vShore = vec2(0.);
+                    }
+                #endif
+            `);
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uSeason;\n${cut ? `uniform vec4 uCut[${MAX_CUTS}];\nuniform vec3 uCutW[${MAX_CUTS}];\nuniform int uCutN;\n` : ''}varying vec2 vWxz;`)
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? CUT_FRAG : ''}`)
             .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}${shore ? SHORE_FRAG : ''}`);
         if (shore) s.uniforms.uLakeWeather = lakeWeather;
-        if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + LAP);
+        if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + BANK_VARYING + LAP);
     };
     m.customProgramCacheKey = () => `elmhood-ground-terrain-7${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;

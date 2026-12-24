@@ -97,6 +97,24 @@ describe('a mapped brook', () => {
         expect(streams(g, 10, () => false, height)).toBeUndefined();
     });
 
+    it('keeps lake levels on the original grid and encodes a fading bank tint only on the cut', () => {
+        const g = grid(), shore = new Float32Array(242);
+        shore.set([99, 1]);
+        const cut = groundGrid({ x: 0, z: 0 }, { ...g, normals: new Float32Array(363), shore },
+            11, 5, 10, 6, streams(g, 10, wet, height));
+        expect(cut.shore.slice(0, shore.length)).toEqual(shore);
+        let darkest = 0;
+        for (const v of cut.index.subarray(cut.bedStart)) {
+            const weight = -cut.shore[v * 2 + 1]!, pigment = cut.shore[v * 2]!;
+            if (weight <= 0) continue;
+            expect(pigment / weight).toBeGreaterThan(.1);
+            expect(pigment / weight).toBeLessThan(.25);
+            darkest = Math.max(darkest, weight);
+        }
+        expect(darkest).toBeGreaterThan(.8);
+        expect(darkest).toBeLessThan(1);
+    });
+
     it('matches width, height and phase across cells and reverses the current on the opposite grade', () => {
         const edge = (left: number) => {
             const { water: s } = streams(grid(left), 10, wet, height)!;
