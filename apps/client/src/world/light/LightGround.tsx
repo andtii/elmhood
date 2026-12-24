@@ -125,6 +125,9 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 wg.computeVertexNormals();
                 if (cell.streams) levelBrookNormals(wg, cell.streams);
                 wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
+                // Opaque brook water writes depth before the terrain, so the hidden
+                // bed can skip shading. Keep lake and mixed cells in lake order.
+                const brookOnly = cell.streams?.index.length === wq.index.length;
                 const wm = new Mesh(wg, waterMaterial());
                 if (cell.streams) {
                     const lakes = wq.index.length - cell.streams.index.length;
@@ -135,7 +138,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                         if (count > lakes) wg.index!.needsUpdate = true;
                     }) });
                 }
-                wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
+                wm.renderOrder = brookOnly ? -1 : WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
             }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
