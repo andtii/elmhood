@@ -5,7 +5,6 @@ import { component } from 'sigx';
 import { Vector3, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
-import { FOOT } from '../physics/playerBody.ts';
 import { waterAt } from '../world/light/state.ts';
 import { floatDip } from './game.ts';
 import { at, fiske } from './state.ts';
@@ -41,14 +40,14 @@ export const Fiske = component((ctx) => {
         if (!g || !s) return;
         t += dt;
         const p = me.position, yaw = me.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-        // the hand: a little to the right and in front, at the waist
-        const hx = p.x + fx * 0.35 - fz * 0.25, hz = p.z + fz * 0.35 + fx * 0.25, hy = p.y - FOOT + 1.0;
+        // the hand: a little to the right and in front, at the waist (me.position is where the feet are)
+        const hx = p.x + fx * 0.35 - fz * 0.25, hz = p.z + fz * 0.35 + fx * 0.25, hy = p.y + 1.0;
         rod.position.set(hx, hy, hz);
         rod.rotation.set(-(Math.PI / 2 - UP) * (g.phase === 'caught' ? 0.55 : 1), yaw, 0, 'YXZ');
         rod.updateMatrixWorld();
         rod.localToWorld(tip.set(0, ROD, 0));
         // (a little to the rod's side, so the float isn't hidden behind oneself)
-        const [cx, cz] = floatAt(s.x, s.z, s.yaw), ox = cx - fz * SIDE, oz = cz + fx * SIDE, level = waterAt(ox, oz) ?? p.y - FOOT - 0.6;
+        const [cx, cz] = floatAt(s.x, s.z, s.yaw), ox = cx - fz * SIDE, oz = cz + fx * SIDE, level = waterAt(ox, oz) ?? p.y - 0.6;
         float.position.set(ox, level + 0.03 - floatDip(g, t), oz);
         const a = lineGeo.getAttribute('position') as Float32BufferAttribute;
         a.setXYZ(0, tip.x, tip.y, tip.z);
