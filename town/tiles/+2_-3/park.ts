@@ -11,7 +11,7 @@
 // boards is in boards.ts, drawn at the places `boards` gives. (The disc golf courses that start here
 // are in discgolf.ts and games.json.)
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, beamBetween, bench, frameBox, stoneWall, type V3 } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, beamBetween, bench, boulderWall, frameBox, MOSSY, type V3 } from '@elmhood/town-kit';
 import type { DrawnBoard } from '../../../apps/client/src/world/drawnBoards.ts';
 import { drawBanner, drawCourse, drawDogPark } from './boards.ts';
 import { angleOf, by } from './discgolf.ts';
@@ -31,11 +31,8 @@ const WALLS: [XZ[], number][] = [
     [[[546, 697.7], [592, 697.5], [632, 697.2], [672, 697]], 0.5],
     [[[543, 601.2], [590, 612.1], [627, 620.8]], 0.55],
     [[[632.5, 621.9], [661, 628.7], [693.5, 636]], 0.68],
-    [[[658, 546.9], [700, 572.1], [728, 588.4]], 0.6],
+    [[[658, 546.9], [700, 572.1], [738, 594.5]], 0.6],
 ];
-
-/** Fieldstones, most of them overgrown. */
-const MOSSY = ['#6f7f3c', '#7f8f45', '#5f6f38', '#7a776c', '#8b9150', '#66645b'].map((c) => new Color(c));
 
 const TIMBER = new Color('#5a4232'), ROOF = new Color('#3f3129'), FASCIA = new Color('#2e241e');
 const BOARD_BACK = new Color('#6b5240'), BLACK = new Color('#1d1e1f'), STEEL = new Color('#2b2d2f');
@@ -61,7 +58,7 @@ export function buildPark(h: H) {
     // The old stone walls through the wood, where the laser sees them (Laserdata skog, © Lantmäteriet,
     // processed): with openings where a path or a lane goes through.
     const yard = { m: solid, solid: walk, y: h, month: 1 };
-    for (const [line, high] of WALLS) stoneWall(yard, line, high, 0.9, undefined, MOSSY);
+    for (const [line, high] of WALLS) boulderWall(yard, line, { h: high, w: 1.1, tones: MOSSY });
 
     // ---- the club's board: u back along tee 1, v towards the mat ----------
     {

@@ -39,12 +39,12 @@ const near: MeasuredTree[] = [
     // 6
     tree(by(6, 7.5, -3.3), 25, 4.4), tree(by(6, 12.4, -2.4), 22, 3.2, 'maple'), tree(by(6, 20.6, 5.6), 26, 4.6), tree(green(6, 4.5, 3.4), 27, 5),
     // 7: a beech at the deck's edge, and the two trees one has to throw between
-    tree(by(7, -2.6, -2.4), 24, 3.8), tree(by(7, 5, 3.6), 25, 4.8), tree(by(7, -0.2, 3.4), 14, 2.6, 'maple'),
+    tree(by(7, -2.6, -1.7), 24, 3.8), tree(by(7, 3.5, 2.9), 25, 4.8), tree(by(7, -0.7, 2.9), 14, 2.6, 'maple'),
     tree(by(7, 4.8, -4.5, SHORT), 27, 6), tree(by(7, 8.3, 1.9, SHORT), 27, 5.2), tree(by(7, 10.5, -2.4, SHORT), 25, 4), tree(by(7, 15.9, -4.4, SHORT), 25, 4.2, 'maple'), tree(by(7, 11.5, 6.1, SHORT), 26, 4.8),
     // 8
     tree(by(8, 1.8, -2.7), 25, 4.4), tree(by(8, 4.9, -2.8), 25, 4), tree(by(8, 7.4, -3), 24, 3.4, 'maple'), tree(by(8, 6.8, 6), 26, 4.6), tree(green(8, 3, -4), 25, 4.2), tree(green(8, 1.5, 4.6), 24, 3, 'birch'),
     // 9: the knotty old tree by the wall, another behind it; then those by the short mat
-    tree(by(9, 3.2, -2.7), 24, 6.4), tree(by(9, 8.6, -6), 22, 4.4, 'maple'), tree(by(9, 3, 2.3), 23, 3, 'maple'), tree(by(9, -1.4, 3.2), 11, 1.8, 'birch'),
+    tree(by(9, 2.6, -1.9), 24, 6.4), tree(by(9, 8.6, -6), 22, 4.4, 'maple'), tree(by(9, 2.2, 1.6), 23, 3, 'maple'), tree(by(9, -1.4, 3.2), 11, 1.8, 'birch'),
     tree(by(9, 0.9, -2.9, SHORT), 25, 5), tree(by(9, 3.6, 2.4, SHORT), 21, 2.8, 'maple'),
 ];
 
@@ -56,12 +56,12 @@ const details: Record<number, HoleLook> = {
     4: { width: 24, sign: [3.1, 2.5] },
     5: { width: 24, sign: [0.2, -1.9], pad: { l: 3.5, w: 2.2, bare: true } },
     6: { width: 24, sign: [2.9, -2.9] },
-    7: { width: 24, sign: [-3.3, -1.7], pad: { l: 2.8, w: 2, deck: 1.8 }, extra: [
+    7: { width: 24, sign: [-3.2, -0.3], pad: { l: 3, w: 2, deck: 2.4, flat: true }, extra: [
         { at: by(7, 0, 0, SHORT), length: 64, sign: [2.7, -2.3] },
         { at: green(7, -8, 6), length: 10, drop: true, sign: [0.3, 0.9] },
     ] },
     8: { width: 24, sign: [2.3, 2.3] },
-    9: { width: 24, sign: [-3.3, 1.7], pad: { l: 2.8, w: 2, deck: 1.8 }, extra: [
+    9: { width: 24, sign: [-2.7, 0.7], pad: { l: 2.8, w: 2, deck: 1.8, flat: true }, extra: [
         { at: by(9, 0, 0, SHORT), length: 84, sign: [1.1, 1.9] },
         { at: by(9, 25, 3.2, SHORT), length: 59, drop: true, sign: [0.4, 0.8] },
     ] },
@@ -120,7 +120,7 @@ const measured: MeasuredTree[] = [
             [733.5, 797.5, 21, 2.9, 'pine'], [740.5, 776.5, 15, 2.1, 'pine'], [742.5, 786.5, 18, 2.7, 'linden'], [750.5, 798.5, 24, 3.1, 'spruce'], [778.5, 786.5, 25, 3.5, 'pine'],
             [779.5, 791.5, 23, 3.8, 'maple'],
             // by hole 5
-            [617.5, 791.5, 20, 2.8, 'pine'], [618.5, 780.5, 26, 3.1, 'birch'], [628.5, 781.5, 25, 3.5, 'pine'], [628.5, 805.5, 25, 3.6, 'linden'], [635.5, 787.5, 21, 2.7, 'spruce'],
+            [617.5, 791.5, 20, 2.8, 'pine'], [628.5, 781.5, 25, 3.5, 'pine'], [628.5, 805.5, 25, 3.6, 'linden'], [635.5, 787.5, 21, 2.7, 'spruce'],
             [635.5, 812.5, 25, 3.3, 'spruce'], [648.5, 804.5, 26, 3.4, 'spruce'], [648.5, 819.5, 18, 2.5, 'pine'], [658.5, 825.5, 21, 2.9, 'pine'], [663.5, 823.5, 22, 2.6, 'birch'],
             [665.5, 808.5, 22, 2.8, 'spruce'], [673.5, 822.5, 17, 2.2, 'spruce'], [675.5, 804.5, 16, 1.9, 'birch'], [678.5, 811.5, 20, 3.0, 'linden'], [679.5, 819.5, 20, 2.8, 'pine'],
             [686.5, 810.5, 19, 2.7, 'pine'], [695.5, 827.5, 24, 3.5, 'linden'], [697.5, 807.5, 15, 1.8, 'birch'], [707.5, 821.5, 22, 2.6, 'birch'], [713.5, 806.5, 19, 2.6, 'pine'],
@@ -158,10 +158,10 @@ export const courses: CourseFile['courses'] = [
     },
     {
         // the 18-hole course (2007); its board beside the club's information board, by tee 1
-        board: 'discgolf18', title: 'Älmhult Discgolfpark', sign: ['Älmhult', 'DiscGolfPark'],
+        board: 'discgolf18', title: 'Älmhult Discgolfpark', sign: ['Älmhult', 'Discgolfpark'],
         at: by(1, -4.2, 3.2), map: { x0: 440, x1: 950, z0: 94, z1: 849 },
         floor: true, pipe: '#3aa655', details, things, trees: [...near, ...measured],
-        beech: [[600, 640], [640, 600], [700, 560], [745, 500], [800, 500], [790, 640], [760, 770], [700, 800], [560, 800], [545, 705], [600, 700]],
+        beech: [[530, 601], [642, 601], [700, 556], [735, 420], [850, 420], [815, 850], [560, 850], [530, 705]],
         benches: [
             { id: 'dg3', p: by(3, 2, -2.3), a: Math.PI / 2 - (angleOf(3) + Math.PI / 2) },
             { id: 'dg7', p: by(7, -3, 2.6, SHORT), a: Math.PI / 2 - (angleOf(7, 1) - Math.PI / 2) },
