@@ -5,6 +5,7 @@ import { component } from 'sigx';
 import { Group, Vector3 } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
+import { standOn } from '../world/ground/standOn.ts';
 import { heightAt } from '../world/terrain.ts';
 import { serverNow } from '../net/clock.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
@@ -57,7 +58,7 @@ export const Heroes = component((ctx) => {
         for (const e of live.values()) {
             const { m, a, fx } = e;
             castPose(m, now, pose);
-            const ground = heightAt(pose.x, pose.z) ?? me.position.y;
+            const ground = standOn(pose.x, pose.z)?.y ?? me.position.y;
             let y = ground, yaw = pose.yaw, anim = pose.speed > 0 ? 'walk' : 'idle';
             fx.hide();
             const t = pose.trickT, s = m.scale;

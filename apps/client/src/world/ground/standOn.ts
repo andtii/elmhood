@@ -13,3 +13,13 @@ export function standOn(x: number, z: number): { y: number; sure: boolean } | nu
     if (g === null) return { y: t, sure: false };
     return { y: g > t - 0.05 && g < t + OVER ? Math.max(t, g) : t, sure: true };
 }
+
+/** Something that stays where it was put. `y`: its height, once the ground there was solid. */
+export type Put = { x: number; z: number; y?: number };
+/** How high it stands, to ask each frame: a ray only until its tile's ground is solid, then as it was. Null where there is no terrain yet. */
+export function settled(o: Put): number | null {
+    if (o.y !== undefined) return o.y;
+    const s = standOn(o.x, o.z);
+    if (s?.sure) o.y = s.y;
+    return s && s.y;
+}

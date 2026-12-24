@@ -20,10 +20,10 @@ import { dropCollider } from '../physics/dropCollider.ts';
 import { inSlots } from '../world/slots.ts';
 import { me } from '../state.ts';
 import { away, bikes } from '../bikes/store.ts';
-import { stance } from '../bikes/pose.ts';
+import { stance, type Under } from '../bikes/pose.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
 import { ahead, edgeRails, parkRails, quarterDepth, quarterHeight, quarterWorld, right, type Park } from './park.ts';
-import { PARKS, PLACES, boardKindOf, built, isBoardId, making } from './parks.ts';
+import { PARKS, PLACES, boardKindOf, built, isBoardId, making, parkAt } from './parks.ts';
 import { nearBoards, designOf, HALF } from './model.ts';
 
 /** How steeply a board leans on the rack (rad up from flat). */
@@ -69,6 +69,9 @@ export function slabPlane(ring: readonly [number, number][], ground: (x: number,
     for (const [x, z, y] of pts) lift = Math.max(lift, y - (cy + b * (x - cx) + c * (z - cz)) + 0.08);
     return (x, z) => cy + lift + b * (x - cx) + c * (z - cz);
 }
+
+/** What the rack and its boards stand on: the slab where it is laid, which lies over the ground, else the ground. */
+export const underRack = (p: Park, plane: (x: number, z: number) => number, ground: (x: number, z: number) => number | null) => (x: number, z: number): number => (inRing(p.slab, x, z) ? plane(x, z) : ground(x, z) ?? plane(x, z));
 
 /** Everything of a park, solid; null while its ground isn't loaded. */
 type Finish = typeof import('./shaping.ts');
@@ -167,11 +170,12 @@ function build(p: Park, finish?: Finish): { m: MeshBuilder; lamps: Lamp[]; plane
     }
     // the rack: two posts and a bar the boards lean on
     {
-        const rk = p.rack, rt = right(rk.yaw), fw = ahead(rk.yaw), g = heightAt(rk.x, rk.z) ?? plane(rk.x, rk.z);
-        const L = 2.35;
-        for (const s of [-1, 1]) standingBox(m, rk.x + rt.x * s * L - fw.x * 0.12, rk.z + rt.z * s * L - fw.z * 0.12, g - 0.2, g + 0.75, 0.03, 0.03, rt.x, rt.z, RACK_C);
-        bar(m, [rk.x - rt.x * L - fw.x * 0.12, g + 0.7, rk.z - rt.z * L - fw.z * 0.12], [rk.x + rt.x * L - fw.x * 0.12, g + 0.7, rk.z + rt.z * L - fw.z * 0.12], 0.025, RACK_C);
-        bar(m, [rk.x - rt.x * L - fw.x * 0.12, g + 0.08, rk.z - rt.z * L - fw.z * 0.12], [rk.x + rt.x * L - fw.x * 0.12, g + 0.08, rk.z + rt.z * L - fw.z * 0.12], 0.02, RACK_C);
+        const rk = p.rack, rt = right(rk.yaw), fw = ahead(rk.yaw), L = 2.35, floor = underRack(p, plane, heightAt);
+        // each post on what is drawn under it (the slab, or the ground), and the bars from one to the other: it leans as the slope does
+        const post = (s: number): [number, number, number] => { const x = rk.x + rt.x * s * L - fw.x * 0.12, z = rk.z + rt.z * s * L - fw.z * 0.12; return [x, floor(x, z), z]; };
+        const [a, b] = [post(-1), post(1)];
+        for (const [x, y, z] of [a, b]) standingBox(m, x, z, y - 0.3, y + 0.75, 0.03, 0.03, rt.x, rt.z, RACK_C);
+        for (const [up, r] of [[0.7, 0.025], [0.08, 0.02]] as const) bar(m, [a[0], a[1] + up, a[2]], [b[0], b[1] + up, b[2]], r, RACK_C);
     }
     // lamp posts, their heads over the slab
     const lamps: Lamp[] = [];
@@ -186,6 +190,9 @@ function build(p: Park, finish?: Finish): { m: MeshBuilder; lamps: Lamp[]; plane
     }
     return { m, lamps, plane };
 }
+
+/** What a rack's boards stand on: the park's slab, which lies over the ground, or the ground. */
+const floorAt: Under = (x, _y, z) => parkAt(x, z)?.y ?? heightAt(x, z);
 
 type Made = { park: Park; group: Group; collider: number; cancel?: () => void };
 
@@ -264,12 +271,16 @@ export const Skateparks = component((ctx) => {
             const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
             if (!board) continue;
             if (far > SEEN) { batch(board, true); continue; }
-            const g = heightAt(pl.x, pl.z);
+            const g = floorAt(pl.x, 0, pl.z);
             if (g == null) continue;
             const kind = boardKindOf(board);
             // a scooter stands on its wheels; a BMX on its wheels, its front in the rack; a board on its tail, leaning on the rack's bar
             if (kind === 'kick') put(board, pl.x, g, pl.z, pl.yaw + Math.PI, 0, 0.12);
-            else if (kind === 'bmx') put(board, pl.x - Math.sin(pl.yaw) * 0.45, g, pl.z - Math.cos(pl.yaw) * 0.45, pl.yaw + Math.PI, 0, 0);
+            else if (kind === 'bmx') {
+                const x = pl.x - Math.sin(pl.yaw) * 0.45, z = pl.z - Math.cos(pl.yaw) * 0.45;
+                stance(floorAt, x, g, z, pl.yaw + Math.PI, fit);
+                put(board, x, fit.y, z, pl.yaw + Math.PI, fit.pitch, 0);
+            }
             // (its middle half its length up; its nose to the bar, its tail out from the rack)
             else put(board, pl.x, g + HALF[kind] * Math.sin(LEAN) + 0.03, pl.z, pl.yaw + Math.PI, LEAN, 0);
         }
@@ -277,7 +288,7 @@ export const Skateparks = component((ctx) => {
         for (const b of away.values()) {
             if (b.rider || b.slot || !isBoardId(b.id) || Math.hypot(b.x - px, b.z - pz) > SEEN) continue;
             stance(underOnPath, b.x, b.y, b.z, b.yaw, fit);
-            put(b.id, b.x, fit.y, b.z, b.yaw, 0, 0);
+            put(b.id, b.x, fit.y, b.z, b.yaw, fit.pitch, 0);
         }
         for (const im of meshes.values()) { im.instanceMatrix.needsUpdate = true; im.visible = im.count > 0; }
     };
