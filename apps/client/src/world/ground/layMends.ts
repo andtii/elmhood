@@ -5,7 +5,7 @@ import { mixed, tint, type SurfaceBuilder, type Tint } from './builder.ts';
 import type { Poly } from './cut.ts';
 import { layPoly } from './layPoly.ts';
 import { lying } from './plough.ts';
-import { NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf, type MendedStreet } from './mends.ts';
+import { CRACK, NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf, type MendedStreet } from './mends.ts';
 import { SURF } from './surf.ts';
 import { yardLook, yardStrips } from './yardPaint.ts';
 
@@ -26,6 +26,6 @@ export function layMends(g: GenTile['terrain'][0], streets: readonly (MendedStre
     for (const s of streets) {
         const { mends, cracks } = mendsOf(s, covers.filter((c) => c.edge === s.edge), free);
         for (const p of mends.flatMap(mendPieces)) if (p.new === undefined) put(p.poly, tar, TAR_ROUGH); else put(p.poly, mixed(s.asphalt, fresh, p.new), NEW_ROUGH);
-        for (const p of cracks.flatMap(crackPieces)) put(p, tar, TAR_ROUGH);
+        for (const p of cracks.flatMap(crackPieces)) put(p, mixed(s.asphalt, tar, CRACK), NEW_ROUGH);
     }
 }

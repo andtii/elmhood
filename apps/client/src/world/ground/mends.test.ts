@@ -4,7 +4,7 @@ import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from './builder.ts';
 import { layMends } from './layMends.ts';
-import { mendsOf, type MendedStreet } from './mends.ts';
+import { crackPieces, mendsOf, type MendedStreet } from './mends.ts';
 
 const street: MendedStreet = { pts: [[2, 50], [600, 50]], width: 6, edge: 'w1:0' }, on = (p: XZ) => Math.abs(p[1] - 50) < 2.95;
 /** Ground with a fold every 5 m. */
@@ -40,5 +40,15 @@ describe('what has been mended in a street', () => {
         layMends(g, [{ ...street, asphalt: tint('#8f8b86') }], [], b, (_x, z) => Math.abs(z - 50) - 3, on);
         expect(b.triangles).toBeGreaterThan(50);
         for (let i = 0; i < b.vertices; i++) expect(b.pos[i * 3 + 1]! - sampleGrid(g, b.pos[i * 3]!, b.pos[i * 3 + 2]!)).toBeCloseTo(0.0625, 3);
+    });
+    it('cracks are crooked in the small, thin, and end in nothing', () => {
+        const pts = Array.from({ length: 14 }, (_, i): [number, number] => [i * 0.45, 0]), all = crackPieces({ pts });
+        expect(all).toEqual(crackPieces({ pts }));
+        // (three pieces a step, and a side crack of five)
+        expect(all.length).toBe(13 * 3 + 5);
+        const wide = (q: number[][], i: number, j: number) => Math.hypot(q[i]![0]! - q[j]![0]!, q[i]![2]! - q[j]![2]!), ends = all.map((q) => wide(q, 0, 1));
+        expect(Math.max(...ends)).toBeLessThan(0.02); expect(ends[0]).toBeLessThan(0.003);
+        expect(new Set(all.slice(0, 39).map((q) => q[0]![2]!.toFixed(3))).size).toBeGreaterThan(20);
+        expect(crackPieces({ pts: pts.slice(0, 6) })).toHaveLength(15);
     });
 });
