@@ -4,7 +4,7 @@ import { pointsAt } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { torch, torchWay } from '../sky/worldShading.ts';
 import { lean } from './others.ts';
-import { flashlight, shine, shining, toggleFlashlight } from './state.ts';
+import { flashlight, headlamps, shine, shining, toggleFlashlight } from './state.ts';
 
 vi.mock('../ambience/synth.ts', () => ({ synth: () => ({ tone() {}, hiss() {} }) }));
 
@@ -45,6 +45,17 @@ describe('the flashlight', () => {
         expect(torchWay.z).toBeCloseTo(-1);
         shine(true, 10, 100, 20, -Math.PI / 2, 0.5);   // east, looking up
         expect(torchWay.x).toBeCloseTo(Math.cos(0.5)); expect(torchWay.y).toBeCloseTo(Math.sin(0.5)); expect(torch.z).toBeGreaterThan(20);
+    });
+
+    it('is the headlamps\' of the car one drives, which nobody sees as a flashlight, only in the dark', () => {
+        shine(false, 0, 0, 0, 0, 0);
+        headlamps(10, 100, 20, 0, 0);            // facing north (-z)
+        expect(torch.w).toBe(2); expect(shining()).toBe(false);
+        expect(torch.x).toBe(10); expect(torch.z).toBeCloseTo(17.6); expect(torchWay.y).toBeLessThan(0);
+        headlamps(10, 100, 20, 0, 0.2);          // uphill
+        expect(torch.y).toBeGreaterThan(101); expect(torchWay.y).toBeGreaterThan(0.1);
+        night(0); headlamps(10, 100, 20, 0, 0);
+        expect(torch.w).toBe(0);
     });
 
     it('is one light every lit material shares, asked for only where it is dark', () => {

@@ -1,0 +1,11 @@
+{
+  "title": "Taxin har strålkastare",
+  "text": "När du kör taxi i mörkret lyser den upp vägen, skyltarna och träden framför dig.",
+  "date": "2026-12-24",
+  "at": {
+    "x": 4640,
+    "z": -8898,
+    "yaw": 2.55
+  },
+  "kind": "sky"
+}

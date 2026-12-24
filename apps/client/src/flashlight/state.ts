@@ -26,8 +26,10 @@ export function toggleFlashlight() {
     tone(flashlight.on ? 1900 : 1300, 0.035, 0.05, 'square');
 }
 
+/** Whose light the one cone is (`torch.w`): the hand's, or the headlamps' of the car one drives. */
+const HAND = 1, CAR = 2;
 /** Whether ours shines now, for the figure's hand and the others. */
-export const shining = () => torch.w > 0;
+export const shining = () => torch.w === HAND;
 
 /** Once a frame: the light from the hand of whoever stands at (x, y, z), the way they look. `may`: they have a hand free for it. */
 export function shine(may: boolean, x: number, y: number, z: number, yaw: number, pitch: number): boolean {
@@ -35,7 +37,17 @@ export function shine(may: boolean, x: number, y: number, z: number, yaw: number
     if (flashlight.dark !== dark) flashlight.dark = dark;
     if (!dark || !may || !flashlight.on) { torch.w = 0; return false; }
     const s = Math.sin(yaw), c = Math.cos(yaw), flat = Math.cos(pitch);
-    torch.set(x + c * RIGHT - s * AHEAD, y + UP, z - s * RIGHT - c * AHEAD, 1);
+    torch.set(x + c * RIGHT - s * AHEAD, y + UP, z - s * RIGHT - c * AHEAD, HAND);
     torchWay.set(-s * flat, Math.sin(pitch), -c * flat);
     return true;
+}
+
+/** Where a car's headlamps are, from its middle: up and ahead (m), and how far down they point (radians): what is lit is the road, and what stands by it more faintly. */
+const LAMPS_UP = 0.65, NOSE = 2.4, DIP = 0.05;
+/** The headlamps of the car one drives, after `shine`: the same light, so there is never a patch to lay over the road, and signs, trees and people take it too. (x, y, z): its middle, on the road. */
+export function headlamps(x: number, y: number, z: number, yaw: number, pitch: number) {
+    if (light.night <= DARK) return;
+    const s = Math.sin(yaw), c = Math.cos(yaw), down = pitch - DIP, flat = Math.cos(down);
+    torch.set(x - s * NOSE, y + LAMPS_UP + Math.tan(pitch) * NOSE, z - c * NOSE, CAR);
+    torchWay.set(-s * flat, Math.sin(down), -c * flat);
 }

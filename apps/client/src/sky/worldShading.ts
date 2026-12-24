@@ -172,13 +172,22 @@ if ( uLampMap.w > 0.001 ) {
         #endif
     }
     if ( uTorch.w > 0.0 ) {
-        // the flashlight: a bright middle, a soft edge, weaker the farther off
+        // the flashlight: a bright middle, a soft edge, weaker the farther off; or the headlamps of the car one drives, which reach farther and spread to the
+        // sides, more than twice as wide as high. Every lit surface in view asks: so all is reckoned in squares, and most of them are done after two products
         vec3 away = wp - uTorch.xyz;
-        float far = length( away );
-        vec3 ray = away / max( far, 0.001 );
-        float mid = dot( ray, uTorchWay );
-        float beam = ( 0.35 * smoothstep( 0.86, 0.95, mid ) + 0.65 * smoothstep( 0.94, 0.99, mid ) ) * smoothstep( 30.0, 12.0, far ) / ( 1.0 + 0.012 * far * far );
-        if ( beam > 0.0 ) wxLampLight += vec3( 3.6, 3.35, 2.7 ) * beam * ( 0.2 + 0.8 * max( - dot( inverseTransformDirection( normal, viewMatrix ), ray ), 0.0 ) ) * uLampMap.w;
+        float ahead = dot( away, uTorchWay ), far2 = dot( away, away ), drive = uTorch.w - 1.0;
+        if ( ahead > 0.0 && far2 < 900.0 + 1400.0 * drive ) {
+            float mid2 = ahead * ahead, rise = away.y - ahead * uTorchWay.y;
+            mid2 += drive * 0.8 * max( far2 - mid2 - rise * rise, 0.0 );
+            if ( mid2 > 0.74 * far2 ) {
+                mid2 /= far2;
+                float beam = ( 0.35 * smoothstep( 0.74, 0.9, mid2 ) + 0.65 * smoothstep( 0.884, 0.98, mid2 ) ) * smoothstep( 900.0 + 1400.0 * drive, 60.0 + 200.0 * drive, far2 ) / ( 1.0 + ( 0.012 - 0.0095 * drive ) * far2 );
+                // (how a surface stands to the light; for headlamps, low over the road, by how upright it is)
+                float up = dot( normal, viewMatrix[ 1 ].xyz );
+                beam *= drive > 0.0 ? 0.75 - 0.5 * up * up : 0.2 + 0.8 * max( - dot( inverseTransformDirection( normal, viewMatrix ), away ) * inversesqrt( far2 ), 0.0 );
+                wxLampLight += vec3( 3.6, 3.35, 2.7 ) * beam * uLampMap.w;
+            }
+        }
     }
     reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight;
 }
