@@ -1,4 +1,4 @@
-// A shower seen from afar: a grey curtain under the clouds on the side the rain comes from, wider and higher as it draws near, and on
+// A shower seen from afar, of rain or snow: a curtain under the clouds on the side the rain comes from, wider and higher as it draws near, and on
 // the other side when it has gone over. When it comes is the radar's word (weather.ts), so everybody sees the same one. Made the
 // first time there is one, as the rainbow is; the sky's own shader pays nothing for it.
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, ShaderMaterial } from 'three';
@@ -16,12 +16,34 @@ const PACE = 12, BASE = 1300, HALF = 4200, DEEP = 1200;
 /** How it stands on the sky: `k` how thick, the way to its middle (a compass bearing), half its width and its height (radians). `from`: where the wind comes from (degrees). */
 export function curtainOf(s: SeenShower | null, from: number, sky: { fog: number; night: number }): { k: number; bearing: number; half: number; high: number } {
     if (!s) return { k: 0, bearing: from, half: 0, high: 0 };
-    // (what the rain takes of the view, as it does when one stands in it)
-    const away = Math.abs(s.min) * 60 * PACE, veil = veilOf(0, s.hard, 0, Infinity), thick = veil.share * (1 - Math.exp(-veil.per * DEEP));
+    // (what the rain takes of the view, as it does when one stands in it; as much snow takes more)
+    const away = Math.abs(s.min) * 60 * PACE, veil = veilOf(0, s.hard * (1 + 0.8 * s.snow), 0, Infinity), thick = veil.share * (1 - Math.exp(-veil.per * DEEP));
     return {
         k: thick * (1 - smooth(Math.abs(s.min), SHOWER_SEEN * 0.65, SHOWER_SEEN)) * (1 - smooth(sky.fog, 0.1, 0.4)) * (1 - 0.5 * sky.night),
         bearing: s.min > 0 ? from : (from + 180) % 360, half: Math.atan(HALF / away), high: Math.atan(BASE / away),
     };
+}
+
+/** What one is shown of it: the radar changes its mind every five minutes, and a shower doesn't jump about in the sky. So it drifts to its new
+ *  place in some seconds; one that is another (from the other side, or far from where it was) comes as the first has faded. */
+export class ShownShower {
+    /** the one shown, null: none; and how much of it there is, 0..1 */
+    s: SeenShower | null = null; k = 0;
+    private first = true;
+    step(dt: number, seen: SeenShower | null) {
+        const s = this.s, same = !!s && !!seen && s.min > 0 === seen.min > 0 && Math.abs(s.min - seen.min) < 10;
+        if (same) {
+            const e = 1 - Math.exp(-dt / 8);
+            s.min += (seen.min - s.min) * e; s.hard += (seen.hard - s.hard) * e; s.snow += (seen.snow - s.snow) * e;
+        }
+        this.k += ((same ? 1 : 0) - this.k) * (1 - Math.exp(-dt / 5));
+        if (!same && this.k < 0.01) {
+            this.s = seen && { ...seen };
+            // (who comes into the game finds it standing there)
+            this.k = seen && this.first ? 1 : 0;
+        }
+        this.first &&= !seen;
+    }
 }
 
 const STEPS = 40, UP = 12;
@@ -33,7 +55,7 @@ const top = (x: number) => 1 + (Math.sqrt(LEAN * LEAN + 4 * ROUND * (1.23 - SIDE
 // What is slow over the sky (the swell in the rain, how it thins towards its sides) is worked out at the corners of the mesh: it covers half the
 // sky, so every step in a pixel of it is dear
 const VERT = /* glsl */`
-uniform float uBearing, uHalf, uHigh;
+uniform float uBearing, uHalf, uHigh, uSnow;
 uniform vec2 uDrift;
 uniform sampler2D uNoise;
 varying vec2 vAt;
@@ -48,7 +70,9 @@ void main() {
     // (near by it is an even grey, with a slow swell in it: the veil one soon stands in)
     float far = 1.0 - smoothstep(0.75, 1.15, uHalf);
     float swell = texture2D(uNoise, vec2(x * 0.22, vAt.y * uHigh * 0.35) + uDrift).g - 0.5;
-    vVeil = vec4(x, 0.74 + 0.3 * (1.0 - far) * swell, far * (0.7 + 1.2 * swell), smoothstep(1.0, 0.45, abs(vAt.x + 0.08 * sin(vAt.y * 5.0))));
+    // (snow hangs in soft, uneven veils: no streaks)
+    float soft = 0.72 + 1.1 * swell + 0.5 * (texture2D(uNoise, vec2(x * 0.5, vAt.y * uHigh * 0.5) + uDrift * 2.0).g - 0.5);
+    vVeil = vec4(x, mix(0.74 + 0.3 * (1.0 - far) * swell, soft, uSnow), far * (0.7 + 1.2 * swell) * (1.0 - uSnow), smoothstep(1.0, 0.45, abs(vAt.x + 0.08 * sin(vAt.y * 5.0))));
 }`;
 const FRAG = /* glsl */`
 uniform vec3 uColour, uCloudLit;
@@ -89,19 +113,19 @@ export function makeCurtain(sky: Pick<ReturnType<typeof makeDome>['uniforms'], '
     }
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3)); geo.setIndex(index);
-    const u = { uBearing: { value: 0 }, uHalf: { value: 0 }, uHigh: { value: 0 }, uK: { value: 0 }, uColour: { value: new Color() }, uCloudLit: sky.uCloudLit, uDrift: sky.uDrift, uNoise: sky.uNoise };
+    const u = { uBearing: { value: 0 }, uHalf: { value: 0 }, uHigh: { value: 0 }, uSnow: { value: 0 }, uK: { value: 0 }, uColour: { value: new Color() }, uCloudLit: sky.uCloudLit, uDrift: sky.uDrift, uNoise: sky.uNoise };
     const mat = new ShaderMaterial({ name: 'shower', vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: 2, transparent: true, depthWrite: false, toneMapped: false });
     const mesh = new Mesh(geo, mat);
     mesh.name = 'shower'; mesh.frustumCulled = false;
     mesh.renderOrder = 5.4;      // over the sky and its clouds, under the rainbow, behind the town
     return {
         mesh,
-        /** Each frame: how it stands (curtainOf), how much of it there is now, and the light. */
-        set(c: ReturnType<typeof curtainOf>, k: number, l: Pick<Light, 'fog' | 'zenith'>) {
+        /** Each frame: how it stands (curtainOf), how much of it there is now, how much of it is snow, and the light. */
+        set(c: ReturnType<typeof curtainOf>, k: number, snow: number, l: Pick<Light, 'fog' | 'zenith'>) {
             mesh.visible = k > 0.01;
             if (!mesh.visible) return;
-            u.uBearing.value = c.bearing * Math.PI / 180; u.uHalf.value = c.half; u.uHigh.value = c.high; u.uK.value = 1.05 * k;
-            u.uColour.value.copy(l.fog).lerp(l.zenith, 0.3).multiplyScalar(0.36);
+            u.uBearing.value = c.bearing * Math.PI / 180; u.uHalf.value = c.half; u.uHigh.value = c.high; u.uK.value = 1.05 * k; u.uSnow.value = snow;
+            u.uColour.value.copy(l.fog).lerp(l.zenith, 0.3).multiplyScalar(0.36 + 0.3 * snow);   // (snow is paler than rain)
             const g = u.uColour.value, m = (g.r + g.g + g.b) / 3;
             g.lerp(grey.setScalar(m), 0.45);
         },
