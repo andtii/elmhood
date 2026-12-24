@@ -6,6 +6,7 @@ import type { BusLive, BusTimetable, BusTrip, QueueRoom } from '../../protocol/s
 import type { Closing, Crossing } from '../../protocol/src/crossings.ts';
 import { refuseTimetable } from '../../protocol/src/refuse.ts';
 import { liveDelays, prepare, serviceBase, type Live } from './plan.ts';
+import { laid, wholeTimetable } from './lay.ts';
 import { BusPlaces } from './road.ts';
 import { askedAt, settleRoom } from './room.ts';
 import type { CarThere } from '../../traffic/src/sim.ts';
@@ -58,6 +59,38 @@ export function busSummary(): number[] {
         out.push(0);
     }
     return out;
+}
+
+/** That morning's trips as they lie in files: `b` and `d` on a line, and the town's own `a`, `c` and `b` cut short. Laid
+ *  together (lay.ts) each bus is where it was: how far off the worst is (m), and how many places were looked at. */
+export function laidOff(): number[] {
+    const tt = checkTimetable(), line = checkTimetable(), town = checkTimetable();
+    line.trips = line.trips.filter((t) => t.id === 'b' || t.id === 'd');
+    // (the line lists its stops the other way round, and its dates and its services after others)
+    line.stops.reverse();
+    for (const t of line.trips) for (let k = 0; k < t.c.length; k += 4) t.c[k] = 2 - t.c[k];
+    line.dates = ['20270112', DATE];
+    line.services = [[0], [1]];
+    for (const t of line.trips) t.svc = 1;
+    town.trips = town.trips.filter((t) => t.id !== 'd');
+    for (const t of town.trips) if (t.id === 'b') t.c = t.c.slice(0, 8);
+    const whole = wholeTimetable([line], [town])!, over = laid(town, line, true, false);
+    let worst = 0, n = 0;
+    for (const other of [whole, over]) {
+        const p = prepare(tt), q = prepare(other), one = checkLive(tt), two = checkLive(other), a = new BusPlaces(), b = new BusPlaces();
+        for (let s = -20; s < 640; s += 7.3) {
+            const t = Math.floor(checkTime(s)), there = b.at(q, t, two);
+            for (const x of a.at(p, t, one)) {
+                const trip = Math.floor((-1 - x.id) / 2), k = (-1 - x.id) % 2, i = q.tripById.get(p.tt.trips[trip].id);
+                if (i === undefined) continue;
+                let off = 1e9;
+                for (const y of there) if (y.id === -1 - (i * 2 + k)) off = Math.max(Math.abs(x.x - y.x), Math.abs(x.z - y.z));
+                worst = Math.max(worst, off);
+                n++;
+            }
+        }
+    }
+    return [worst, n, whole.trips.length, over.trips.length];
 }
 
 /** The same of one that drives past a street's mouth, backs 60 m into it and comes out again the other way (the refuse truck). */

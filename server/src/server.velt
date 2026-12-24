@@ -29,7 +29,7 @@ import { roadLoop, roadPace } from "./road";
 import { busLoop, currentLive } from "./buses";
 import { BusRoad, loadBusRoad } from "./busroad";
 import { REMEMBER } from "../../packages/buses/src/waits";
-import { Spot } from "../../packages/traffic/src/people";
+import { Spot, TileBox } from "../../packages/traffic/src/people";
 import { CarThere } from "../../packages/traffic/src/sim";
 import { CallQuota } from "../../packages/protocol/src/callQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
@@ -586,7 +586,8 @@ export function gamesText(games: GameInfo[]): string {
 
 async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, steps: shared<Mutex<StepMeter>>, crossings: CrossingFile | null, townDir: string) {
   // the buses, for the cars to keep clear of: this loop's own
-  const buses: BusRoad | null = crossings == null ? null : await loadBusRoad(townDir, crossings);
+  const boxes: TileBox[] = world.with((w) => w.townBoxes());
+  const buses: BusRoad | null = crossings == null ? null : await loadBusRoad(townDir, crossings, boxes);
   let closingsAt: number = 0; // when the level crossings' closings are worked out again
   let playing = false; // whether the match loop may have something
   let silentAt: number = 0; // when it was last looked for those who have fallen silent
@@ -635,11 +636,13 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       buses?.closed(closings);
       world.with((w) => { w.closings = closings; });
     }
-    if (buses != null && someone) {
+    if (buses != null && someone && buses.due(now)) {
+      const near: bool[] = world.with((w) => w.townsNear());
+      buses.only(near);
       const at = buses.asking(now);
       if (at.length > 0) {
-        const near: CarThere[] = world.with((w) => w.carsRound(at));
-        if (buses.settle(now, near)) {
+        const cars: CarThere[] = world.with((w) => w.carsRound(at));
+        if (buses.settle(now, cars)) {
           const rooms = buses.rooms();
           world.with((w) => w.queue(rooms));
         }

@@ -110,8 +110,9 @@ export function going(waits: readonly Wait[], free: number, t: number, out: Goin
 
 /** The closings (on the buses' clock, ms) that tell now, in order of time. */
 export type ClosingsAt = (t: number) => readonly Closing[];
-/** A run that may be on the road: `free`, where it would be in its timetable at a moment if nothing held it (s). */
-export type OnWay = { key: string; sc: Sched; free: (t: number) => number };
+/** A run that may be on the road: `free`, where it would be in its timetable at a moment if nothing held it (s). `id`: its trip's and its date, the same in every
+ *  timetable it is in. */
+export type OnWay = { key: string; id: string; sc: Sched; free: (t: number) => number };
 
 /** Where wait `w` of `sc` stands with `back` m of cars before it. */
 export const stopBack = (sc: Sched, w: Wait, back: number): Halt => placeAt(sc, Math.max(sc.s[0]!, w.at.s - back));
@@ -181,7 +182,7 @@ export class BusWaits {
             if (j === k) continue;
             for (const o of waits[j]!) {
                 if (!o.held || o.line.crossing !== w.line.crossing || o.warn >= w.opens || o.opens <= w.warn || Math.hypot(o.line.x - w.line.x, o.line.z - w.line.z) > 6) continue;
-                if (o.due < w.due || (o.due === w.due && all[j]!.key < all[k]!.key)) w.queue++;
+                if (o.due < w.due || (o.due === w.due && all[j]!.id < all[k]!.id)) w.queue++;
             }
         }
         if (!w.queue) return;
