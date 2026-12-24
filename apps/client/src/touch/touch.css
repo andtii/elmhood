@@ -5,7 +5,7 @@
 .stick-hint { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(56px + env(safe-area-inset-bottom)); color: #fffd; font: 600 14px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000a; pointer-events: none; }
 
 /* the action buttons round the bottom right corner (zone K): Hoppa in the corner, Spring to its
-   left, Hälsa (▼ while flying) on the diagonal, the mic above. Each is placed on its own, so the
+   left, Hälsa (▼ while flying) on the diagonal, the mic above and the flashlight above it. Each is placed on its own, so the
    overlap check (tools/scripts/hud-overlap.ts) sees each one */
 .tbtn { position: absolute; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 2px solid #F6EFE480; background: #2E3A5Cb3; color: #F6EFE4; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; box-shadow: 0 2px 10px #0003; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .tbtn.on { background: #C9503Ad9; }
@@ -18,10 +18,11 @@
 .tb-mic.on { background: #2e9b4f; box-shadow: 0 0 0 4px #7fe08a88; }
 .tb-mic-word { font: 700 10px Nunito, system-ui, sans-serif; line-height: 1; }
 
-/* the flashlight, while it is dark: left of Hälsa, sideways above the mic (a panel stands left of the buttons); lit it is yellow */
-.tb-torch { right: calc(152px + env(safe-area-inset-right)); bottom: calc(98px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
+/* the flashlight, while it is dark: above the mic; lit it is yellow */
+.tb-torch { right: calc(30px + env(safe-area-inset-right)); bottom: calc(172px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
 .tb-torch.on { background: #F2C14E; color: #2E3A5C; }
-@media (max-height: 500px) { .tb-torch { right: calc(30px + env(safe-area-inset-right)); bottom: calc(172px + env(safe-area-inset-bottom)); } }
+/* on a phone held upright a wide prompt in the middle reaches it: the prompts stand over it */
+@media (max-width: 600px) { .app:has(.tb-torch) .hud.touch-ui { --prompt-bottom: calc(228px + env(safe-area-inset-bottom)); } }
 
 /* pick up / throw: the prompt itself is the button (zone E) */
 .tprompt { position: absolute; left: 50%; bottom: calc(184px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #C9503A; color: #fff; font: 600 16px Nunito, system-ui, sans-serif; box-shadow: 0 6px 18px #0004; white-space: nowrap; touch-action: none; }
