@@ -28,6 +28,41 @@ float coils( vec3 p ) {
     float t = fract( ( p.y + 0.22 * p.x ) / 0.062 );
     return mix( 0.6, 0.12 + 1.15 * smoothstep( 0.28, 0.4, t ) * ( 0.45 + 0.55 * t ), 1.0 - smoothstep( 0.015, 0.035, fwidth( p.y ) ) );
 }
+// Something small on a wall at q (m from its middle; a joint: across it): a lid with its two locks, the red box one opens a door with in need, a label, or the joint of two sheets.
+vec3 fitted( vec3 c, vec2 q, float what ) {
+    float px = max( fwidth( q.x ), 1e-4 );
+    if ( what > 3.5 ) return c * ( 1.0 - 0.55 * lit( abs( q.x ) - 0.004 ) * ( 1.0 - smoothstep( 0.006, 0.02, px ) ) );
+    if ( what < 1.5 ) {
+        float lid = boxed( q, vec2( 0.19, 0.1 ), 0.02 );
+        c *= 1.0 + 0.05 * lit( lid );
+        c = mix( c, c * 0.35, lit( abs( lid ) - 0.0035 ) );
+        float lock = length( vec2( abs( q.x ) - 0.15, q.y ) );
+        return mix( mix( c, c * 0.5, lit( lock - 0.014 ) ), c * 0.15, lit( max( abs( abs( q.x ) - 0.15 ) - 0.002, abs( q.y ) - 0.01 ) ) );
+    }
+    if ( what < 2.5 ) {
+        c = mix( c, vec3( 0.75, 0.74, 0.7 ), lit( boxed( q, vec2( 0.06, 0.08 ), 0.012 ) ) );
+        c = mix( c, vec3( 0.55, 0.03, 0.025 ), lit( boxed( q, vec2( 0.05, 0.07 ), 0.008 ) ) );
+        return mix( c, vec3( 0.75, 0.74, 0.7 ), lit( min( boxed( q - vec2( 0.0, 0.03 ), vec2( 0.03, 0.007 ), 0.004 ), boxed( q + vec2( 0.0, 0.015 ), vec2( 0.007, 0.04 ), 0.004 ) ) ) );
+    }
+    c = mix( c, vec3( 0.78, 0.76, 0.7 ), lit( boxed( q, vec2( 0.05, 0.035 ), 0.004 ) ) );
+    float rows = abs( fract( q.y / 0.016 ) - 0.5 ) * 0.016 - 0.0035;
+    return mix( c, vec3( 0.06 ), 0.8 * lit( max( rows, max( abs( q.x + 0.008 ) - 0.032, abs( q.y ) - 0.024 ) ) ) );
+}
+// A round lamp at q (0 its middle, 1 its rim): the bowl, the bulb in it, the ring that holds its glass. on: how much of its light comes out there, by day less from the bowl.
+vec3 headlamp( vec2 q, float day, out float on ) {
+    float d = length( q ), a = atan( q.y, q.x );
+    vec3 c = mix( vec3( 0.7, 0.72, 0.74 ), vec3( 0.2, 0.21, 0.23 ), smoothstep( 0.2, 0.7, d ) ) * ( 1.0 + 0.16 * sin( a * 14.0 ) * smoothstep( 0.25, 0.5, d ) );
+    c += 0.3 * smoothstep( 0.35, 0.8, q.y ) * step( d, 0.86 );   // (the sky in its glass)
+    float ring = lit( 0.87 - d );
+    on = ( 1.0 - ring ) * mix( 1.0, 0.16 + 1.1 * ( 1.0 - smoothstep( 0.12, 0.6, d ) ), day );
+    return mix( c, vec3( 0.05 ), ring );
+}
+// ... a red one, of small lights in rows behind its glass: how light it is there.
+float tailLamp( vec2 q, out float on ) {
+    float d = length( q ), px = fwidth( q.x ) * 3.0, dots = mix( 0.4 + 0.9 * ( 1.0 - smoothstep( 0.2, 0.42, length( fract( q * 3.0 ) - 0.5 ) ) ), 0.8, smoothstep( 0.3, 0.8, px ) ), ring = lit( 0.88 - d );
+    on = ( 1.0 - ring ) * dots;
+    return mix( 0.7 + dots, 0.15, ring );
+}
 vec3 underFloor( vec3 c, vec3 p ) {
     if ( p.y > 0.86 || p.y < 0.2 || max( c.r, c.b ) > 0.12 ) return c;
     // a lid to each 1.24 m: its joint, a handle, and on some a grating
