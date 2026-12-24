@@ -23,6 +23,7 @@
 .map-sel { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; max-width: calc(100vw - 16px); background: #2E3A5Cf2; color: #F6EFE4; padding: 6px 6px 6px 14px; border-radius: 999px; box-shadow: 0 6px 24px #0004; white-space: nowrap; }
 .map-go { pointer-events: auto; border: 0; border-radius: 999px; padding: 7px 16px; background: #F2C14E; color: #2E3A5C; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
 .map-note { flex-basis: 100%; text-align: center; font-size: 13px; color: #ffd0c4; white-space: normal; padding-bottom: 2px; }
+.map-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; pointer-events: none; background: linear-gradient(#10131a, #10131a) center / 100% 4px no-repeat, linear-gradient(#10131a, #10131a) center / 4px 100% no-repeat; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 .map-help { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: #2E3A5Cd0; color: #F6EFE4; padding: 5px 12px; border-radius: 999px; font-size: 12px; white-space: nowrap; pointer-events: none; }
 
 /* a short landscape phone: smaller controls */

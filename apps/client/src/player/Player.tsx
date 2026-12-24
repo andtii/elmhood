@@ -47,7 +47,7 @@ import { busy, counting, isWaitingHost, play, playing } from '../games/state.ts'
 import { teeFacing } from '../discgolf/lie.ts';
 import { golf, golfAiming } from '../discgolf/store.ts';
 import { makeGlow } from '../games/glow.ts';
-import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
+import { emoteSeconds, takePicked, toggleWheel, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { PROBE } from '../physics/debug.ts';
@@ -68,7 +68,7 @@ import { hands } from '../physics/props/hands.ts';
 import { BIKE_REACH, DRIVE_ANIM, FARE_ANIM, RUN_SPEED, WALK_SPEED, wrapAngle } from '@elmhood/protocol';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
-import { voiceHud } from '../voice/mic.ts';
+import { toggleMic, voiceHud } from '../voice/mic.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
@@ -170,6 +170,8 @@ import { atPortal, inPortal } from '../paradis/portal.ts';
 import { LIFTS, atBoarding, getOffAt, rideSeat, rideStep } from '../paradis/lift.ts';
 import { useActions } from '../input/actions.ts';
 import { TOWN } from '../input/buttons.ts';
+import { steerStick } from '../input/pad.ts';
+import { pressSecond } from '../input/second.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -188,12 +190,15 @@ const GLIDE_STEER = 0.6;   // rad: the same under a parachute or on wings
 // a prop we may move: ours on the network, or nobody's (offline)
 const ours = (p: Prop) => p.net.owner === 0 || p.net.owner === clientId();
 
+/** How fast the controller's right stick turns and lifts the look (rad a second), all the way out. */
+const PAD_TURN = 2.8, PAD_LIFT = 1.7;
+
 export const Player = component((ctx) => {
     const three = useThree();
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const keys = useActionMap(
-        { jump: ['Space'], run: ['ShiftLeft', 'ShiftRight'], view: ['KeyV'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR'], events: ['KeyO'], bike: ['KeyX'], bus2: ['KeyZ'], torch: ['KeyQ'], flick: [], hold: [], map: [], menu: [], selfie: [] },   // (the last ones have only a button)
+        { jump: ['Space'], run: ['ShiftLeft', 'ShiftRight'], view: ['KeyV'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR'], events: ['KeyO'], bike: ['KeyX'], bus2: ['KeyZ'], torch: ['KeyQ'], flick: [], hold: [], map: [], menu: [], selfie: [], emotes: [], mic: [] },   // (the last ones have only a button)
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] },
@@ -261,6 +266,8 @@ export const Player = component((ctx) => {
     // in a taxi (taxi/): `ride` is its going then, `ridden` nothing
     let car: Car | null = null, drove = 0;
     const wheel: Wheel = { ahead: 0, aim: 0, brake: false };
+    /** As `frozen` was in the frame before. */
+    let still = false;
     let aim = 0, steering = false, prevYaw = 0, camDist = CAM_DIST, lookIn = 0;
     /** Turns the player, or on a bicycle where they look. */
     const turnBy = (a: number) => { if (ride) aim = boundAim(aim + a, ride.yaw, car ? CAR : undefined); else if (sk.on) aim = sk.bound(aim + a); else if (pilot.flight) aim = pilot.bound(aim + a); else if (sledding.sled) aim = sledAim(aim + a); else me.yaw += a; };
@@ -766,8 +773,12 @@ export const Player = component((ctx) => {
             look(-touch.lookX * k, -touch.lookY * k);
             touch.lookX = 0; touch.lookY = 0;
         }
+        // the controller's right stick, but not behind a map or a game's own picture
+        if (!still || selfie.on) { const x = steerStick(input.axes[2]!), y = steerStick(input.axes[3]!); if (x || y) look(-x * PAD_TURN * dt, -y * PAD_LIFT * dt); }
+        // Y: a trick's grab on a board; the view from outside, seated in a bus or a train; the other prompt there is, else the view
+        const second = input.button('Y') && !sk.on && !still && !rideView.can && (car ? taxiUi.offer && !!(taxiPress.pass = true) : pressSecond());
         // (sitting in a bus or a train: the view from outside it, rideview/)
-        if (!mini.playing && (input.justPressed('view') || (!sk.on && input.justPressed('hold')) || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
+        if (!mini.playing && (input.justPressed('view') || (!sk.on && !still && !second && input.justPressed('hold')) || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
@@ -784,10 +795,12 @@ export const Player = component((ctx) => {
         // X (the gamepad's RB) is whoever's turn it is of all that offer something here, and so says the prompt (hud/xTurn.ts);
         // with no prompt up it still gets one off a bicycle or a board under way. A tapped prompt is its own
         setTurn(whose(ways));
-        const x = xTap.what || (input.justPressed('bike') ? xTurn.what : '');
+        // on a controller its X does it too, where there is nothing to pick up, put down, throw or do a trick with
+        const xPress = input.justPressed('bike') || (input.button('X') && !still && !sk.on && !sk.carrying && !hud.carry && !taxiUi.offer && !taxiUi.road);
+        const x = xTap.what || (xPress ? xTurn.what : '');
         if (x) ways[x].press(b);
-        else if (input.justPressed('bike') && !linbana.ride && !boardKey(b)) bikeKey(b);
-        if (x || input.justPressed('bike')) lookIn = 0;
+        else if (xPress && !linbana.ride && !boardKey(b)) bikeKey(b);
+        if (x || xPress) lookIn = 0;
         xTap.what = '';
         if (boardPress.replay) {
             boardPress.replay = false;
@@ -850,7 +863,8 @@ export const Player = component((ctx) => {
             }
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
-        if (!sk.on && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        // (not the same press as the prompt's: a board just taken would be put down again)
+        if (!sk.on && !(xPress && input.button('X')) && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
         touch.grabPressed = false;
         if (taxiPress.road) { taxiPress.road = false; if (car) toRoad(b); lookIn = 0; }
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
@@ -864,6 +878,10 @@ export const Player = component((ctx) => {
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
         if (input.justPressed('menu') && !gameNow() && !frozen) openPanel('menu');
+        // the d-pad: the emotes, the mic
+        if (input.justPressed('emotes') && !gameNow() && !frozen) toggleWheel(true);
+        if (input.justPressed('mic') && !gameNow() && !frozen) void toggleMic();
+        still = frozen;
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
         if (selfie.on) {
             if (input.justPressed('jump')) shoot();

@@ -40,6 +40,9 @@ export function gamepad(): Gamepad | null {
     return taken.by === 'buttons' ? { mapping: pad.mapping, axes: [pad.axes[0] ?? 0, pad.axes[1] ?? 0, 0, 0], buttons: [] as readonly GamepadButton[] } as unknown as Gamepad : null;
 }
 
+/** A picture one moves about in with a cross in its middle (the town map): what the controller does there (focus.ts). */
+export const picture = { by: null as null | { pan(dx: number, dy: number): void; zoom(k: number): void; tap(): void } };
+
 /** Presses: whether button `b` went down since it was last asked about. */
 export function presses() {
     const was: boolean[] = [];
