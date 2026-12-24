@@ -5,7 +5,7 @@
 import { BufferGeometry, Color, Vector3 } from 'three';
 import { Geo, hsl, type V3 } from './geo.ts';
 import { rng } from './rand.ts';
-import { roots } from './roots.ts';
+import { BASE, bends, roots } from './roots.ts';
 import { BARK_M, barkU, type Bark, type Species } from './placement.ts';
 
 export { SPECIES, type Species } from './placement.ts';
@@ -65,11 +65,11 @@ export const FAR_LEAVES = 1, FAR_BOUGHS = 2;
 function limb(g: Geo, a: V3, b: V3, r0: number, r1: number, seg: number, c: Color, bark: Bark, from: number, cTop?: Color) {
     g.tube(a, b, r0, r1, seg, c, ...barkU(bark), from / BARK_M, (from + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) / BARK_M, cTop);
 }
-/** A trunk from under the ground up to `b`, damp and dark at its foot. */
-function footed(g: Geo, b: V3, r0: number, r1: number, seg: number, c: Color, bark: Bark, cTop?: Color) {
-    const k = (DAMP_M + 0.3) / (b[1] + 0.3), at: V3 = [b[0] * k, DAMP_M, b[2] * k], r = r0 + (r1 - r0) * k, there = c.clone().lerp(cTop ?? c, k);
+/** A trunk from under the ground up to `b`, damp and dark at its foot, and on to `to`, where it bends at `b`. */
+function footed(g: Geo, b: V3, r0: number, r1: number, seg: number, c: Color, bark: Bark, cTop?: Color, on?: { to: V3; r: number; c: Color }) {
+    const k = (DAMP_M + 0.3) / (b[1] + 0.3), at: V3 = [b[0] * k, DAMP_M, b[2] * k], r = r0 + (r1 - r0) * k, high = cTop ?? c, there = c.clone().lerp(high, k);
     roots(g, at, r0, r, seg, bark, c.clone().multiplyScalar(0.42), there, Math.round(r0 * 1000));
-    limb(g, at, b, r, r1, seg, there, bark, DAMP_M + 0.3, cTop);
+    bends(g, BASE, [{ p: at, r, c: there, seg }, { p: b, r: r1, c: high, seg }, ...(on ? [{ p: on.to, r: on.r, c: on.c, seg }] : [])], bark, DAMP_M + 0.3);
 }
 /** So high (m) it is darker. */
 const DAMP_M = 0.9;
@@ -87,10 +87,9 @@ function broadleaf(s: CrownSpec): Model {
     const mid: V3 = [lean[0] * 0.4, s.trunkTop * 0.5, lean[2] * 0.4];
     if (birch) {
         const k = FOOT_M / mid[1], up: V3 = [mid[0] * k, FOOT_M, mid[2] * k], at = s.trunkR * (1.15 - 0.3 * k);
-        roots(trunk, up, s.trunkR * 1.25, at, 7, skin, FOOT, BARK, s.seed);
-        limb(trunk, up, mid, at, s.trunkR * 0.85, 7, BARK, skin, FOOT_M + 0.3);
-    } else footed(trunk, mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK, skin);
-    limb(trunk, mid, lean, s.trunkR * 0.85, s.trunkR * 0.6, 7, BARK, skin, mid[1] + 0.3);
+        roots(trunk, up, s.trunkR * 1.25, at, 7, skin, FOOT, BARK, s.seed, mid);
+        bends(trunk, BASE, [{ p: up, r: at, c: BARK, seg: 7 }, { p: mid, r: s.trunkR * 0.85, c: BARK, seg: 7 }, { p: lean, r: s.trunkR * 0.6, c: BARK, seg: 7 }], skin, FOOT_M + 0.3);
+    } else footed(trunk, mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK, skin, undefined, { to: lean, r: s.trunkR * 0.6, c: BARK });
     for (let i = 0; i < s.branches; i++) {
         const a = (i / s.branches) * Math.PI * 2 + r() * 0.8;
         const from: V3 = [lean[0] * 0.8, s.trunkTop * (0.75 + r() * 0.25), lean[2] * 0.8];
@@ -276,8 +275,7 @@ function pine(seed: number): Model {
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const top: V3 = [(r() - 0.5) * 0.8, H * 0.82, (r() - 0.5) * 0.8];
     // grey bark low, orange-brown "fox" bark higher up
-    footed(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), 'plates', new Color(1.5, 0.8, 0.45));
-    limb(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], top, 0.2, 0.09, 6, new Color(1.5, 0.8, 0.45), 'plates', H * 0.4 + 0.3, new Color(1.6, 0.85, 0.45));
+    footed(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), 'plates', new Color(1.5, 0.8, 0.45), { to: top, r: 0.09, c: new Color(1.6, 0.85, 0.45) });
     limb(midTrunk, [0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), 'plates', 0, new Color(1.6, 0.85, 0.45));
     const clumps = 12, inner = (ny: number) => { const k = 0.24 + 0.36 * Math.max(0, ny); return new Color(k, k, k); };   // (shade, but where the sky is on it)
     for (let i = 0; i < clumps; i++) {
