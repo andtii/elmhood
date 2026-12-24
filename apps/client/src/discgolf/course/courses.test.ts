@@ -7,7 +7,7 @@ import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { clearTrees, distToLine, inClearing, type XZ } from '../../world/nature/clearings.ts';
 import { addAround, nothingAround } from './around.ts';
-import { clearingsOf, COURSES, coursesOf, fairwayOf, fromMarker, LIT, tileAt, windowTiles, type Course } from './courses.ts';
+import { beechWood, clearingsOf, COURSES, coursesOf, fairwayOf, fromMarker, LIT, tileAt, windowTiles, type Course } from './courses.ts';
 import { addCourse, mapBoard, teeFrames, type Parts } from './ground.ts';
 import { night, pathLamps } from './night.ts';
 
@@ -55,6 +55,29 @@ describe('a disc golf course', () => {
         expect(course.holes[0]!.tee).toEqual(spot(215, -10));
         expect(course.holes).toHaveLength(18);
         expect(inClearing([230, -19], clearingsOf(course))).toBe(true);
+    });
+    it('puts a sign where it was measured, a mat on its deck, and what stands round the holes', () => {
+        const course: Course = { ...c!, floor: true, pipe: '#3aa655', details: { 1: { sign: [2, -2.5], pad: { l: 2.8, w: 2, deck: 1.8 }, extra: [{ at: [230, -14], length: 45, sign: false }] } },
+            things: [
+                { kind: 'rock', at: [220, -15], r: 0.6 }, { kind: 'heap', at: [222, -15], r: 1.4, h: 0.5 }, { kind: 'table', at: [225, -15], a: 0 }, { kind: 'log', at: [228, -15], a: 1, l: 4, r: 0.2 }, { kind: 'stump', at: [232, -15], r: 0.3, h: 0.8 },
+                { kind: 'plate', at: [235, -15], a: 0, y: 1, w: 0.4, h: 0.3, text: 'NEXT\nTEE', ink: '#fff', paper: '#222', posts: 1 }, { kind: 'rock', at: [260, -15], r: 0.6 },
+            ] };
+        const [x, , z] = teeFrames(course, course.holes[0]!).sign.P(0, 0, 0);
+        expect([x, z]).toEqual([expect.closeTo(217), expect.closeTo(-12.5)]);
+        const bare = parts(), full = parts(), east = parts();
+        addCourse({ ...course, things: undefined }, '+0_+0', () => 100, nothingAround(), bare);
+        addCourse(course, '+0_+0', () => 100, nothingAround(), full);
+        addCourse({ ...course, holes: [], things: course.things }, '+1_+0', () => 100, nothingAround(), east);
+        expect([bare.boards.length, full.boards.length, east.boards.length]).toEqual([18, 19, 0]);   // the second mat has no sign, the plate is a board
+        expect(full.solid.geometry().getAttribute('position').count).toBeGreaterThan(bare.solid.geometry().getAttribute('position').count);
+        expect(full.walk.trimesh().indices.length).toBeGreaterThan(bare.walk.trimesh().indices.length);
+        expect(east.walk.trimesh().indices.length).toBeGreaterThan(0);
+    });
+    it('grows what is scattered in its beech wood as beech, and leaves every other tile as it is', () => {
+        const ring: XZ[] = [[0, 0], [10, 0], [10, -10], [0, -10]], trees = [[5, -5, 1, 'f'], [5, -6, 1, 'g'], [20, -5, 1, 'f']] as GenTile['trees'];
+        expect(beechWood({ trees }, [ring]).trees.map((t) => t[3])).toEqual(['fk', 'g', 'f']);
+        const none = { trees: trees.slice(1) };
+        expect(beechWood(none, [ring])).toBe(none);
     });
     it('keeps the scattered trees off its fairways, tees, baskets and map board', () => {
         const cs = clearingsOf(c!);
@@ -138,6 +161,15 @@ function check(c: Course) {
             for (const r of t!.roads) for (let i = 1; i < r.pts.length; i++)
                 expect(segDist(p[0], p[1], r.pts[i - 1]!, r.pts[i]!), `${what} on ${r.edge}`).toBeGreaterThan(r.width / 2 + 0.5);
             for (const [x, z] of [...clearTrees(t!, cs).trees, ...COURSES.flatMap((course) => course.trees ?? [])]) expect(Math.hypot(x - p[0], z - p[1]), `${what}: a trunk`).toBeGreaterThan(1.5);
+        }
+    });
+    it('nothing round it stands on a tee, at a basket or on a path, but the plates and what fell across a lane', () => {
+        for (const t of c.things ?? []) {
+            if (t.kind === 'plate' || t.kind === 'log') continue;
+            const r = t.kind === 'table' ? 1.2 : t.r;
+            for (const { what, p } of spots) expect(Math.hypot(t.at[0] - p[0], t.at[1] - p[1]), `${t.kind} at ${t.at} and ${what}`).toBeGreaterThan(r + 0.9);
+            for (const road of tileOf(tileAt(t.at))!.roads) for (let i = 1; i < road.pts.length; i++)
+                expect(segDist(t.at[0], t.at[1], road.pts[i - 1]!, road.pts[i]!), `${t.kind} at ${t.at} on ${road.edge}`).toBeGreaterThan(road.width / 2 + r * 0.6);
         }
     });
     it('its tees lie flat enough to stand on', () => {

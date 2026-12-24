@@ -257,3 +257,11 @@ export function drawHole(c: CanvasRenderingContext2D, w: number, h: number, cour
     c.restore();
 }
 
+
+/** A plate with a word or an arrow on it. */
+export function drawPlate(c: CanvasRenderingContext2D, w: number, h: number, { text, ink, paper }: { text: string; ink: string; paper: string }) {
+    c.fillStyle = paper; c.fillRect(0, 0, w, h);
+    c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const lines = text.split('\n'), size = (h * 0.8) / lines.length;
+    lines.forEach((l, i) => { c.font = `700 ${size * 0.9}px ${SANS}`; c.fillText(l, w / 2, h * 0.52 + (i - (lines.length - 1) / 2) * size, w * 0.9); });
+}
