@@ -7,7 +7,8 @@ import { inRing } from '../../../packages/protocol/src/ring.ts';
 import { TURNING_CIRCLES } from './area-fixes.ts';
 import type { OsmArea, OsmPoint, OsmWay, XZ } from './osm.ts';
 import type { RoadEdge, RoadGraph } from './roads.ts';
-import { along, lengthOf, project, yawOf, RANK, type Bays, type Hold } from './streets.ts';
+import { along, lengthOf, project, yawOf, type Bays, type Hold } from './streets.ts';
+import { RANK } from '../../../apps/client/src/world/ground/giveWay.ts';
 
 /** One pole: p = where it stands, a = the yaw its signs face, s = its signs from the top down
  *  (SignKind, speed30...), or the street names on a corner, each with the yaw of its plate. */

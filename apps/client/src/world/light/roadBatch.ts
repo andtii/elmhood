@@ -1,8 +1,8 @@
 // The light ground's roads (roads.ts) of every cell shown, in one mesh: one draw for all of them, made again
 // when a cell comes or goes (a few thousand vertices put together: well under a millisecond). The bridges' decks
 // are a second mesh, which throws a shadow (on the rails and the ground under them; a car on a deck is shadowed by
-// it): a few hundred triangles, one more draw in the shadow map. The crosses at its level crossings are a third, there only
-// where one is near: they shine back at one's lamps (crossings/paint.ts).
+// it): a few hundred triangles, one more draw in the shadow map. The crosses at its level crossings and the give-way signs
+// (countrySigns.ts) are a third, there only where one is near: they shine back at one's lamps (crossings/paint.ts).
 import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
 import { crossingPaint } from '../../crossings/paint.ts';
 import { surfaceMaterial } from '../ground/materials.ts';

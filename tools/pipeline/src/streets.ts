@@ -7,6 +7,7 @@ import { pointInRing, signedArea } from './osm.ts';
 import { nearestOnSeg } from '../../../packages/protocol/src/segment.ts';
 import type { BusTimetable } from '@elmhood/protocol';
 import type { RoadEdge, RoadGraph } from './roads.ts';
+import { MAIN, RANK, givingWay, type Arm as Way } from '../../../apps/client/src/world/ground/giveWay.ts';
 
 /** A painted line across a lane where cars give way or stop: p = its middle, a = the heading of the
  *  cars coming up to it (yaw, atan2(dx, dz)), w = how wide the lane is. */
@@ -25,12 +26,6 @@ export type Use = 'home' | 'shop' | 'work' | 'station' | 'mixed';
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0; // + 0: no -0
 export const yawOf = (dx: number, dz: number) => r3(Math.atan2(dx, dz));
-
-/** Road classes that carry traffic, as packages/traffic's graph.ts ranks them. */
-export const RANK: Record<string, number> = { motorway: 7, trunk: 6, primary: 5, primary_link: 4, secondary: 4, secondary_link: 3,
-  tertiary: 3, tertiary_link: 2, unclassified: 2, residential: 1, road: 1, living_street: 0 };
-/** Streets of this class and up have priority over smaller ones that meet them. */
-const MAIN = 3;
 
 export function project(p: XZ, a: XZ, b: XZ) {
   const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.sqrt(dx * dx + dz * dz || 1), { q, t, d } = nearestOnSeg(p[0], p[1], a, b);
@@ -62,7 +57,7 @@ export function lengthOf(pts: XZ[]): number {
 // ---------------------------------------------------------------- giving way
 
 /** One arm of a junction: an edge seen from the junction outwards. */
-type Arm = { e: RoadEdge; pts: XZ[]; rank: number; inward: boolean };
+type Arm = Way & { e: RoadEdge; pts: XZ[] };
 
 /** Where cars give way and stop: at OSM's give-way and stop nodes, at roundabouts, and where a
  *  smaller street meets one of the main ones. */
@@ -72,7 +67,7 @@ export function holds(g: RoadGraph, points: OsmPoint[], ways: OsmWay[]): Hold[] 
   for (const e of g.edges) {
     if (!(e.kind in RANK) || !e.drivable || e.pts.length < 2) continue;
     for (const end of ['from', 'to'] as const) {
-      const n = e[end], arm: Arm = { e, pts: end === 'from' ? e.pts : e.pts.slice().reverse(), rank: RANK[e.kind], inward: end === 'to' || !e.oneway };
+      const n = e[end], arm: Arm = { e, pts: end === 'from' ? e.pts : e.pts.slice().reverse(), rank: RANK[e.kind], round: !!e.roundabout, inward: end === 'to' || !e.oneway };
       const l = arms.get(n); if (l) l.push(arm); else arms.set(n, [arm]);
     }
   }
@@ -111,15 +106,10 @@ export function holds(g: RoadGraph, points: OsmPoint[], ways: OsmWay[]): Hold[] 
   // the ones OSM misses: a smaller street into a main one, and every way into a roundabout
   const mapped = out.length;
   for (const n of g.nodes) {
-    const list = arms.get(n.id);
-    if (!list || list.length < 3) continue;
-    const round = list.filter((a) => a.e.roundabout);
-    const top = Math.max(...list.map((a) => a.rank));
-    const main = round.length >= 2 ? round : list.filter((a) => a.rank === top);
-    if (main.length < 2 || (!round.length && top < MAIN)) continue;
-    for (const a of list) {
-      if (main.includes(a) || !a.inward) continue;
-      const total = lengthOf(a.pts), over = main.map((m) => m.e);
+    const way = givingWay(arms.get(n.id) ?? []);
+    if (!way) continue;
+    for (const a of way.yields) {
+      const total = lengthOf(a.pts), over = way.main.map((m) => m.e);
       let s = 0, at = along(a.pts, 0);
       while (s < Math.min(total - 0.5, 14) && !clear(at.p, over)) at = along(a.pts, (s += 0.25));
       if (!clear(at.p, over)) continue;

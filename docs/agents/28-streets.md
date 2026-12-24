@@ -3,7 +3,7 @@
 | What | Where |
 |---|---|
 | What is painted on each tile's streets: `town/tiles/<id>/streets.gen.json`, made by `pnpm build-streets` (a few seconds; needs no terrain and touches no `tile.gen.json`) | `tools/pipeline/src/streets.ts` (pure, tested), `build-streets.ts` |
-| Who gives way where (OSM's nodes; ways into roundabouts; smaller streets into tertiary and bigger ones), the bays of car parks and strips, cycle lanes, BUSS, where kerbs are lowered | the same |
+| Who gives way where (OSM's nodes; ways into roundabouts; smaller streets into tertiary and bigger ones: `givingWay` in `apps/client/src/world/ground/giveWay.ts`, which the country's signs go by too), the bays of car parks and strips, cycle lanes, BUSS, where kerbs are lowered | the same |
 | Which signs stand where (give way and stop, limits where they change, one way, paths, parking, the town limit) and the street names on corners: `signs` in the same file | `tools/pipeline/src/signs.ts` (pure, tested) |
 | Bus shelters, refuge islands, bollards and barriers across paths, bicycle stands (`things` in the same file; drawn with the tile's furniture, with bicycles in the stands) | `tools/pipeline/src/street-things.ts` (pure, tested), `apps/client/src/world/props/streetThings.ts` |
 | Manhole covers and drains, from the tile's own roads (nothing in the data) | `apps/client/src/world/ground/iron.ts` (pure part tested) |
