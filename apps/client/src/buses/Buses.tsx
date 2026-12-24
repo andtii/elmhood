@@ -184,7 +184,7 @@ function passengers(p: Prepared, v: BusView, t: number) {
     const from = k === 0 ? sc.from : sc.arr[k]!;
     const stay = v.frame.standing && k < n && v.open > OPEN ? Math.max(0, Math.min(1, (tauOf(v.run, t) - from) / ((k === n - 1 ? sc.to : sc.dep[k]!) - from))) : -1;
     const own = myRide.key === v.key ? myRide.seat : -1;
-    v.inside!.seat(sitting(p, v.run.trip, v.key, k, stay).filter(([i]) => i !== own));
+    v.inside!.seat(sitting(p, v.run.trip, v.key, k, stay).filter(([i]) => i !== own), Math.max(0, v.dist - v.model.spec.len / 2));
 }
 
 /** The buses being drawn, by run (the sounds they make: ambience/townSounds.ts). */

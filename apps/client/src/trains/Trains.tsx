@@ -103,13 +103,13 @@ export const Trains = component((ctx) => {
                 o.row = near ? rowFor(pl.call.to, car.number) : 0;
                 o.seed = k!.seed;
                 // a standing train beside the camera, or the one we ride: what is in its cars (made a little before; never for one that only passes)
-                const room = near && !pl.call.pass ? fleet.room(car.type) : null;
-                if (room && (pose.stand || ridden) && besideCar(m4, eye, car.len) < SEEN) { 
+                const room = near && !pl.call.pass ? fleet.room(car.type) : null, beside = room && (pose.stand || ridden) ? besideCar(m4, eye, car.len) : Infinity;
+                if (room && beside < SEEN) { 
                     o.lamps += HOLLOW;
                     // (the displays inside say the next stop, the one outside where it goes)
                     const outside = o.row;
                     o.row = rowFor(sign ??= signText(pl, t), ''); room.push(m4, o); o.row = outside;
-                    people.push(pl, ci, car, k!.seed, m4, t, (seat) => seatOf(pl.call.id, ci, seat));
+                    people.push(pl, ci, car, k!.seed, m4, beside, t, (seat) => seatOf(pl.call.id, ci, seat));
                 }
                 fleet.push(car.type, near, m4, o);
                 if (o.lamps >= HOLLOW) fleet.glass(car.type, m4, o);

@@ -2,7 +2,7 @@
 // train, the car and the station it is at, so everybody sees the same ones. Drawn beside the car's inside (Trains.tsx), one mesh a car.
 import { BufferGeometry, Mesh, type Group, type Matrix4 } from 'three';
 import { insideMaterial, RIDER } from '../../vehicles/insideMaterial.ts';
-import { sittersGeometry, SITS, whoSits, type OnWay, type Sitter } from '../../vehicles/sitters.ts';
+import { anew, sittersGeometry, SITS, whoSits, type OnWay, type Shown, type Sitter } from '../../vehicles/sitters.ts';
 import type { Car } from '../consist.ts';
 import type { Plan } from '../plan.ts';
 import { CLOSING } from '../ride.ts';
@@ -48,13 +48,13 @@ const seatedNow = new Map<string, ReadonlySet<number>>();
 export const passengerOn = (train: string, car: number, seat: number): boolean => seatedNow.get(`${train}:${car}`)?.has(seat) ?? false;
 
 export class TrainPeople {
-    private readonly live = new Map<string, { mesh: Mesh; who: string; used: number }>();
+    private readonly live = new Map<string, Shown & { mesh: Mesh; used: number }>();
     private frame = 0;
     private readonly way: OnWay = { leg: 0, stay: -1, starts: false, ends: false };
     constructor(private readonly root: Group) {}
 
-    /** The people of car `ci` of a train, at `m`. `taken`: a seat a player has. */
-    push(p: Plan, ci: number, car: Car, seed: number, m: Matrix4, t: number, taken: (seat: number) => boolean) {
+    /** The people of car `ci` of a train, at `m`, `away` metres from the camera. `taken`: a seat a player has. */
+    push(p: Plan, ci: number, car: Car, seed: number, m: Matrix4, away: number, t: number, taken: (seat: number) => boolean) {
         const plan = INSIDES[car.type]?.plan;
         if (!plan) return;
         const key = `${p.call.id}:${ci}`, own = (seed + ci * 0.137) % 1;
@@ -65,12 +65,11 @@ export class TrainPeople {
             mesh.name = 'passengers';
             mesh.matrixAutoUpdate = false;
             this.root.add(mesh);
-            this.live.set(key, (e = { mesh, who: '-', used: 0 }));
+            this.live.set(key, (e = { mesh, who: '-', close: false, used: 0 }));
         }
-        if (k !== e.who) {
-            e.who = k;
+        if (anew(e, who.map(([, w]) => w), k, away)) {
             e.mesh.geometry.dispose();
-            e.mesh.geometry = sittersGeometry(who.map(([i, look]) => sitterOn(plan, i, look)), RIDER);
+            e.mesh.geometry = sittersGeometry(who.map(([i, look]) => sitterOn(plan, i, look)), RIDER, e.close);
             seatedNow.set(key, new Set(who.map(([i]) => i)));
         }
         e.used = this.frame;
