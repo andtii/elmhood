@@ -79,10 +79,32 @@ export function mendPieces(m: Mend): { poly: Poly; new?: number }[] {
     return [{ poly: box(-i, i, -j, j), new: m.dark }, ...[box(-hu, hu, -hv, -j), box(-hu, hu, j, hv), box(-hu, -i, -j, j), box(i, hu, -j, j)].map((poly) => (m.old ? { poly, new: m.dark + 0.18 } : { poly }))];
 }
 
-/** A crack's: a strip of tar that tapers to its ends. */
+/** How far a crack's colour is from the street's own to the tar's: earth and grit lie in it. */
+export const CRACK = 0.62;
+/** Each step of a crack in so many, bent so far aside (m); half as wide at its narrowest and its widest. */
+const BITS = 3, BENT = 0.045, HAIR = 0.0025, WIDE = 0.0095;
+
+/** A crack's: a strip that is crooked in the small, now a hair and now a finger wide, and tapers to its ends; a long one has a side crack. */
 export function crackPieces({ pts }: Crack): Poly[] {
-    const w = pts.map((_, i) => (i === 0 || i === pts.length - 1 ? 0.004 : 0.008 + 0.006 * ((i * 7) % 5) / 4));
-    const n = pts.map((_, i): XZ => { const p = pts[Math.max(0, i - 1)]!, q = pts[Math.min(pts.length - 1, i + 1)]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; });
-    const at = (i: number, k: number): number[] => [pts[i]![0] + n[i]![0] * w[i]! * k, 0, pts[i]![1] + n[i]![1] * w[i]! * k];
-    return pts.slice(1).map((_, i) => [at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)]);
+    const r = rng(hashString(`${pts[0]![0].toFixed(1)},${pts[0]![1].toFixed(1)}`)), out: Poly[] = [];
+    const strip = (line: readonly XZ[], wide: number) => {
+        const w = line.map((_, i) => (i === 0 || i === line.length - 1 ? 0.001 : HAIR + (wide - HAIR) * r() * Math.min(1, i / 4, (line.length - 1 - i) / 4)));
+        const n = line.map((_, i): XZ => { const p = line[Math.max(0, i - 1)]!, q = line[Math.min(line.length - 1, i + 1)]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; });
+        const at = (i: number, k: number): number[] => [line[i]![0] + n[i]![0] * w[i]! * k, 0, line[i]![1] + n[i]![1] * w[i]! * k];
+        for (let i = 0; i + 1 < line.length; i++) out.push([at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)]);
+    };
+    const fine = pts.flatMap((p, i): XZ[] => {
+        const q = pts[i + 1];
+        if (!q) return [p];
+        const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz) || 1;
+        return Array.from({ length: BITS }, (_, k): XZ => { const u = k / BITS, off = k ? (r() - 0.5) * 2 * BENT : 0; return [p[0] + dx * u - (dz / L) * off, p[1] + dz * u + (dx / L) * off]; });
+    });
+    strip(fine, WIDE);
+    if (pts.length > 9) {
+        // off to the side it turns to anyway, shorter and thinner
+        const k = Math.floor(pts.length * (0.35 + 0.3 * r())), [ax, az] = pts[k]!, [bx, bz] = pts[k + 1]!, L = Math.hypot(bx - ax, bz - az) || 1, s = r() < 0.5 ? 1 : -1, side: XZ[] = [pts[k]!];
+        for (let i = 1, a = 0.7; i <= 5; i++, a += (r() - 0.5) * 0.7) { const [x, z] = side[i - 1]!, c = Math.cos(a), t = Math.sin(a) * s, ux = (bx - ax) / L, uz = (bz - az) / L; side.push([x + (ux * c - uz * t) * 0.16, z + (uz * c + ux * t) * 0.16]); }
+        strip(side, WIDE * 0.6);
+    }
+    return out;
 }

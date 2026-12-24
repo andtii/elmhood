@@ -15,7 +15,7 @@ import { besideAt, shaped, type Beside, type Laid, type Shaped } from './roadEnd
 import { across, GRAVEL as LOOSE } from '../ground/wheelTracks.ts';
 import { GRAVEL as SNOWY, lying } from '../ground/plough.ts';
 import { EDGE, POST, SHOULDER, edgeLined, edgePost, hasPosts, lin, shoulderOf } from './roadLook.ts';
-import { NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from '../ground/mends.ts';
+import { CRACK, NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from '../ground/mends.ts';
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
 import { Geo } from '../nature/geo.ts';
@@ -191,7 +191,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
         const { mends, cracks } = mendsOf({ pts, width: r.w, edge: `${r.k}${r.p[0]},${r.p[1]};${Math.round(pts[0]![0])},${Math.round(pts[0]![1])}`, lined: middleLine(r), country: true }, [], free);
         const flat = (poly: number[][]): V[] => poly.map(([x, , z]) => ({ x: x!, z: z!, s: 0, t: 0 }));
         for (const p of mends.flatMap(mendPieces)) lay(flat(p.poly), MEND_LIFT, p.new === undefined ? TARRED : ASPHALT.map((c, k) => c + (FRESH[k]! - c) * p.new!) as [number, number, number], S_ASPHALT, half, p.new === undefined ? TAR_ROUGH : NEW_ROUGH, off);
-        for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, TARRED, S_ASPHALT, half, TAR_ROUGH, off);
+        for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, ASPHALT.map((c, k) => c + (TARRED[k]! - c) * CRACK) as [number, number, number], S_ASPHALT, half, NEW_ROUGH, off);
     };
     /** A way of gravel, `w` wide, with what cars have made of it across it (ground/wheelTracks.ts), `worn` 0..1 so far along it. */
     const gravel = (quads: V[][], w: number, lift: number, worn: (s: number) => number) => {
