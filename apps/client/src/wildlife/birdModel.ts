@@ -1,6 +1,6 @@
 // A small procedural bird in rigid parts, each one InstancedMesh for all birds: the body with its tail, the
-// head, the legs (seen on the ground alone) and half a wing, used four times: the arm hinged at the shoulder
-// and the hand at the arm's end, the left ones mirrored. Built in pale greys and tinted per kind by the
+// head, the legs (seen on the ground alone), half a wing, used four times in flight: the arm hinged at the shoulder
+// and the hand at the arm's end, the left ones mirrored, and both wings as they lie closed. Built in pale greys and tinted per kind by the
 // instance colour. Facing -z, about 0.3 m long (a jackdaw; sparrows are the same model, scaled down).
 import { BufferGeometry, Color, ConeGeometry, DoubleSide, MeshStandardMaterial, SphereGeometry } from 'three';
 import { painted } from '../world/painted.ts';
@@ -81,6 +81,20 @@ export function birdWing(): BufferGeometry {
     const g = new SphereGeometry(1, 8, 4).scale(0.06, 0.007, 0.05).translate(0.054, 0, 0.012);
     const half = painted(bend(g, (x, y, z) => { const u = Math.max(0, x / 0.114); return [x, y, z * (1.12 - 0.42 * u) + 0.022 * u * u]; }), BASE);
     return body([shaded(half, (_, __, z) => 1.05 - 0.4 * between(0.01, 0.05, z))]);   // (its hind edge darker)
+}
+
+/** Both wings closed, in the body's frame: each one drop along its side from the shoulder, drawn out to a point over the root of the tail, where the long feathers lie dark. */
+export function birdFolded(): BufferGeometry {
+    return body([1, -1].map((s) => {
+        const g = bend(new SphereGeometry(1, 8, 5).scale(0.0155, 0.031, 0.088).translate(0.0345, 0.006, 0.026), (x, y, z) => {
+            const u = between(0, 0.115, z);
+            return [s * (0.0345 - 0.022 * u + (x - 0.0345) * (1 - 0.35 * u)), 0.006 + 0.013 * u + (y - 0.006) * (1 - 0.72 * u) - 0.25 * Math.max(0, z - 0.06), z];
+        });
+        // (mirrored, its faces look in: turned about)
+        if (s < 0) { const i = g.index!.array; for (let k = 0; k < i.length; k += 3) { const a = i[k]!; i[k] = i[k + 1]!; i[k + 1] = a; } g.computeVertexNormals(); }
+        // (its flight feathers darker)
+        return shaded(painted(g, BASE), (_, y, z) => 1.1 - 0.55 * between(0.02, 0.085, z - 0.4 * (y - 0.006)));
+    }));
 }
 
 export const birdMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: DoubleSide });
