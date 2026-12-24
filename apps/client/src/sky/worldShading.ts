@@ -239,6 +239,13 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
             diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36 ), pool );
             // (less of a mirror at night: the road has its light from all round then, which a mirror has none of, and the sky is dark: a black hole)
             metalnessFactor = max( metalnessFactor, ( 0.86 - 0.42 * uLampMap.w ) * pool );
+            // the film of water between the puddles is a mirror too when one looks along it: a wet road is pale far off, and dark at one's feet
+            float along = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+            along *= along;
+            float film = wxPuddle * lie * wet * min( 1.0, 1.7 * along * along ) * ( 0.75 + 0.25 * f ) * ( 1.0 - pool ) * ( 1.0 - 0.6 * uLampMap.w );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36 ), film );
+            metalnessFactor = max( metalnessFactor, 0.86 * film );
+            roughnessFactor -= 0.17 * film;
             wxPool = pool;
             wxShine = wxPuddle * lie * max( wet * ( 0.35 + 0.35 * f ), pool );
         #endif
