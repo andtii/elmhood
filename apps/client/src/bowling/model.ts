@@ -9,6 +9,8 @@ import { BOWL_GUTTER, BOWL_HEAD, BOWL_HW, BOWL_PIT, BOWL_R, bowlFrames, bowlMark
 
 /** The lane's top above the floor. */
 export const LANE_Y = 0.02;
+/** What the hall's lamps leave of a lane's own colours. */
+export const LAMPLIGHT = '#f4efe6';
 /** The approach behind the foul line (m). */
 export const APPROACH = 4.6;
 const CAP = 0.09, PIN_H = 0.381;
@@ -58,6 +60,12 @@ export function buildLane(length: number, n: number): { geo: BufferGeometry; bed
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d')!;
     for (let i = 0; i < 39; i++) { g.fillStyle = i % 3 === 0 ? '#e2c08c' : i % 3 === 1 ? '#dcb683' : '#e7c895'; g.fillRect((i * W) / 39, 0, W / 39 + 1, H); }
+    // the lamps down the lane's middle, seen in its lacquer, and the dark under the masking panel (the foul line is at the picture's foot)
+    const shine = g.createLinearGradient(0, 0, W, 0), deep = g.createLinearGradient(0, 0, 0, (H * 2.4) / BOWL_PIT);
+    for (const [x, c] of [[0.18, '#ffffff00'], [0.5, '#ffffff55'], [0.82, '#ffffff00']] as const) shine.addColorStop(x, c);
+    for (const [y, c] of [[0, '#1a1020b0'], [0.45, '#1a102058'], [1, '#1a102000']] as const) deep.addColorStop(y, c);
+    g.fillStyle = shine; g.fillRect(0, 0, W, H);
+    g.fillStyle = deep; g.fillRect(0, 0, W, (H * 2.4) / BOWL_PIT);
     laneMarks(g, W, H);
     const tex = new CanvasTexture(cv);
     tex.colorSpace = SRGBColorSpace;
@@ -66,7 +74,7 @@ export function buildLane(length: number, n: number): { geo: BufferGeometry; bed
     pg.rotateX(-Math.PI / 2);
     pg.rotateY(Math.PI);
     pg.translate(0, LANE_Y, f + BOWL_PIT / 2);
-    const bed = new Mesh(pg, new MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.05 }));
+    const bed = new Mesh(pg, new MeshBasicMaterial({ map: tex, color: LAMPLIGHT, toneMapped: false }));
     // the number, painted on the masking panel
     const nc = document.createElement('canvas');
     nc.width = 128; nc.height = 64;

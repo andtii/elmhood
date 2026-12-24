@@ -1,5 +1,8 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { loadAhead, loadTile } from './tileIndex.ts';
+
+// (worked out from every tile there is, some 20 s of it: nothing here goes by it)
+vi.mock('virtual:edge-ways', () => ({ default: {} }));
 
 it('a tile asked for ahead is taken once, by the next who loads it; another one is not', async () => {
     loadAhead('+0_+0');
