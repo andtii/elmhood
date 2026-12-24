@@ -17,6 +17,8 @@ export const NO_INPUT: Input = { steer: 0, lean: 0, jump: false, grab: 0 };
 
 export type Event =
     | { type: 'takeoff'; pop: number }
+    /** was caught against something, and starts again a bit up its own track */
+    | { type: 'back' }
     | { type: 'land'; hard: number; clean: number; air: number; dist: number }
     /** down on a rail */
     | { type: 'rail'; rail: number }
@@ -95,6 +97,12 @@ export type Rider = {
     /** the last place one stood well, to get up at */
     safeX: number; safeZ: number; safeT: number;
     t: number; score: number; topSpeed: number; still: number;
+    /** getting nowhere against something: since when (s), and where */
+    held0: number; heldX: number; heldZ: number;
+    /** how many times in a row at one place, and where */
+    times: number; caughtX: number; caughtZ: number;
+    /** where one has come, a point every `APART` m, the newest last: to start again at (never changed in place) */
+    trail: readonly (readonly [number, number])[];
 };
 
 export const G = 9.81;
@@ -108,7 +116,7 @@ export function newRider(w: World, gear: Gear, x = START.x, z = START.z, yaw = 0
     return {
         gear, x, y: g[0]!, z, vx: 0, vy: 0, vz: 0, yaw, edge: 0, edgeV: 0, skid: 0, fakie: false, air: false, airT: 0, bump: false,
         spin: 0, spinV: 0, flip: 0, flipV: 0, grab: 0, grabT: [0, 0, 0, 0, 0], charge: 0, held: false, load: 1, fix: 0, slip: 0, down: 0, firm: 1,
-        fromX: x, fromY: g[0]!, fromZ: z, kicker: -1, jumps: 0, rail: -1, side: 0, slid: 0, across: 0, safeX: x, safeZ: z, safeT: 0, t: 0, score: 0, topSpeed: 0, still: 0,
+        fromX: x, fromY: g[0]!, fromZ: z, kicker: -1, jumps: 0, rail: -1, side: 0, slid: 0, across: 0, safeX: x, safeZ: z, safeT: 0, t: 0, score: 0, topSpeed: 0, still: 0, held0: 0, heldX: x, heldZ: z, times: 0, caughtX: x, caughtZ: z, trail: [[x, z]],
     };
 }
 export const speedOf = (r: Rider) => Math.hypot(r.vx, r.vy, r.vz);
@@ -140,6 +148,10 @@ const g3 = [0, 0, 0], g4 = [0, 0, 0];
 /** One step of DT. What happened is added to `out`. */
 export function step(w: World, r: Rider, inp: Input, out: Event[], dt = DT) {
     r.t += dt;
+    move(w, r, inp, dt, out); track(w, r);
+    if (stuck(w, r, inp, dt)) loose(w, r, out);
+}
+function move(w: World, r: Rider, inp: Input, dt: number, out: Event[]) {
     if (r.down > 0) tumble(w, r, dt, out);
     else if (r.rail >= 0) grind(w, r, inp, dt, out);
     else if (r.air) fly(w, r, inp, dt, out);
@@ -433,6 +445,59 @@ function bump(w: World, r: Rider, out: Event[]) {
         r.vx *= 0.92; r.vz *= 0.92;
         if (!r.air) { ground(w, r.x, r.z, g4); r.y = g4[0]!; }
     }
+}
+
+/** So long one may get nowhere against a rock or a trunk (s), and within so many metres. */
+const HELD = 2, NOWHERE = 1.2;
+/** Whether one is caught: wants on (or the hill pulls), and something solid is in the way. Who brakes stands there by choice. */
+function stuck(w: World, r: Rider, inp: Input, dt: number): boolean {
+    if (r.down > 0 || r.rail >= 0 || inp.lean < -0.25 || Math.hypot(r.x - r.heldX, r.z - r.heldZ) > NOWHERE) { r.held0 = 0; r.heldX = r.x; r.heldZ = r.z; return false; }
+    r.held0 += dt;
+    if (r.held0 < HELD) return false;
+    ground(w, r.x, r.z, g4);
+    if ((inp.lean > 0.25 || Math.hypot(g4[1]!, g4[2]!) > 0.12) && !room(w, r.x, r.z, 0.35)) return true;
+    r.held0 = 0; return false;
+}
+/** Whether nothing solid is within `d` m of somebody standing here. */
+const room = (w: World, x: number, z: number, d: number) => !w.near(x, z).some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 0.28 + d);
+
+/** The track kept: a point every so many metres (m), so many of them, and how far back one starts again at least (m). */
+const APART = 7, KEPT = 24, BACK = 12;
+function track(w: World, r: Rider) {
+    const [x, z] = r.trail[r.trail.length - 1]!;
+    if (!r.air && r.down <= 0 && Math.hypot(r.x - x, r.z - z) > APART && room(w, r.x, r.z, 1)) r.trail = [...r.trail.slice(1 - KEPT), [r.x, r.z]];
+}
+
+/** Standing still at a place, facing down the hill, with what was won so far. */
+function stand(w: World, r: Rider, x: number, z: number): Rider {
+    const n = newRider(w, r.gear, x, z), g = ground(w, x, z, [0, 0, 0]);
+    n.yaw = Math.hypot(g[1]!, g[2]!) > 0.08 ? Math.atan2(-g[1]!, -g[2]!) : r.yaw;
+    n.score = r.score; n.jumps = r.jumps; n.topSpeed = r.topSpeed; n.t = r.t;
+    return n;
+}
+/** Caught: from a standstill again, up one's own track, at the nearest point from where a trial ride gets past. Only
+ *  when none does, or the third time in a row at one place, on the nearest free snow round about. It costs the time and the speed, and a race's clock runs on. */
+function loose(w: World, r: Rider, out: Event[]) {
+    const cx = r.x, cz = r.z, times = Math.hypot(cx - r.caughtX, cz - r.caughtZ) < 8 ? r.times + 1 : 1;
+    const to = (n: Rider, trail: Rider['trail']) => { n.trail = trail; n.times = times; n.caughtX = cx; n.caughtZ = cz; Object.assign(r, n); out.push({ type: 'back' }); };
+    if (times < 3) for (let i = r.trail.length - 1; i >= 0; i--) {
+        const [x, z] = r.trail[i]!; if (Math.hypot(x - r.x, z - r.z) < BACK) continue;
+        const n = stand(w, r, x, z); if (getsAway(w, n, 25)) return to(n, r.trail.slice(0, i + 1));
+    }
+    const g = ground(w, r.x, r.z, [0, 0, 0]), down = Math.atan2(-g[1]!, -g[2]!);
+    // (below it first, then on every side)
+    for (const [i0, i1] of [[0, 5], [5, 12]] as const) for (let d = 2; d <= 24; d += 2) for (let i = i0; i < i1; i++) {
+        const a = down + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6), x = r.x + Math.sin(a) * d, z = r.z + Math.cos(a) * d;
+        if (!room(w, x, z, 0.5)) continue;
+        const n = stand(w, r, x, z); if (getsAway(w, n, 8)) return to(n, [[x, z]]);
+    }
+    r.held0 = 0;
+}
+/** Whether somebody starting there and only pushing on comes `d` metres, on their feet. */
+function getsAway(w: World, from: Rider, d: number): boolean {
+    const r = { ...from, grabT: [...from.grabT] }, none: Event[] = [];
+    for (let t = 0; t < 9; t += DT) { move(w, r, { ...NO_INPUT, lean: 1 }, DT, none); if (r.down > 0 || (t > 2 && r.still > 0.5)) return false; if (Math.hypot(r.x - from.x, r.z - from.z) > d) return true; }
+    return false;
 }
 
 /** Back on one's feet where one last stood well. */

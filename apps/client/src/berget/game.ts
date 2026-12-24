@@ -54,7 +54,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const root = el('bg'); root.setAttribute('data-hud-free', '');
     const canvas = document.createElement('canvas'); canvas.className = 'bg-canvas';
     const hud = el('bg-hud', '<div class="bg-speed"><b>0</b><span>km/h</span></div><div class="bg-alt"><b>900</b><span>m ö.h.</span></div><div class="bg-pts"><b>0</b><span>poäng</span><em></em></div><div class="bg-race"></div><div class="bg-bear"><b></b><i></i></div><div class="bg-next"></div><div class="bg-says"></div><button class="bg-pause" aria-label="Paus"><i></i><i></i></button><div class="bg-meter"></div>');
-    const over = el('bg-over'); root.append(canvas, hud, over); document.body.append(root); (document.activeElement as HTMLElement | null)?.blur?.();
+    const over = el('bg-over'), dip = el('bg-dip'); root.append(canvas, dip, hud, over); document.body.append(root); (document.activeElement as HTMLElement | null)?.blur?.();
     const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T, speed = q('.bg-speed b'), alt = q('.bg-alt b'), score = q('.bg-pts b'), says = q('.bg-says'), meter = q('.bg-meter'), lamps = q('.bg-pts em'), racing = q('.bg-race'), bear = q('.bg-bear'), nextJump = q('.bg-next');
     let ticks = 0, herdT = 0, herds = 0, landedIn = false, home = false, park: Park | null = null, whole = false, flew = 0; let rec: Recorder | null = null, tape: Tape | null = null, late: number | null = null, shade: { r: Rider; inp: Input } | null = null; const parkEvents: ParkEvent[] = [], slideEvents: SlideEvent[] = [], beastEvents: BeastEvent[] = [], raceEvents: RaceEvent[] = [];
     const sound = new Sound(), wake = () => { if (sound.ctx.state !== 'running') void sound.ctx.resume(); }; root.addEventListener('pointerdown', wake);
@@ -125,6 +125,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     // ---------- the ride ----------
     const events: Event[] = [], handle = (e: Event) => {
         view!.happened(e, r!);
+        if (e.type === 'back') { view!.cut(); dip.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], 650); say('Fast', 'Du börjar om en bit upp', 'long'); return; }
         if (e.type === 'land') { flew = e.dist; if (e.hard > 4) controls.shake(Math.min(1, e.hard / 14)); if (e.hard > 2) sound.thud(Math.min(1, e.hard / 13), r!.firm < 0.5); if (e.dist > 14 && e.air > 1) say(`${e.dist.toFixed(0)} m`, 'hopp', 'long'); }
         else if (e.type === 'rail') { sound.clank(view!.world.rails[e.rail]!.kind === 'log'); controls.shake(0.25); }
         else if (e.type === 'trick') { if (park) { const n = parkTrick(park, e.name, e.points); say(e.name, `+${pts(n)}${n < e.points ? ', samma trick igen ger mindre' : ' i parken'}`); } else say(e.name, `+${pts(e.points)}`); best(); }
