@@ -60,8 +60,8 @@ export function onSide(b: CarBuilder, section: [number, number][], side: number,
 }
 
 /** Small things on a car's side, a quad each (what they look like: under.ts), with half their width and height (m). */
-export const LID = 1, RELEASE = 2, LABEL = 3;
-const JOINT_OF = 4, HALF: Record<number, [number, number]> = { [LID]: [0.2, 0.11], [RELEASE]: [0.065, 0.085], [LABEL]: [0.055, 0.04] };
+export const LID = 1, RELEASE = 2, LABEL = 3, /** a wagon's papers in their frame */ CARD = 6, /** the wheel its brake is set with */ BRAKE = 7;
+const JOINT_OF = 4, HALF: Record<number, [number, number]> = { [CARD]: [0.14, 0.18], [BRAKE]: [0.17, 0.17], [LID]: [0.2, 0.11], [RELEASE]: [0.065, 0.085], [LABEL]: [0.055, 0.04] };
 /** Those things, each at (x, y) on both sides, and the joints between the wall's sheets at `joints`, from y0 to y1. `s`: the paint they are on. */
 export function fittings(b: CarBuilder, section: [number, number][], s: Surface, things: [number, number, number][], joints: { at: number[]; y0: number; y1: number }) {
     const was = b.into, on: Surface = { ...s, kind: FITTING };

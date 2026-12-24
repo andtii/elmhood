@@ -1,0 +1,11 @@
+{
+  "title": "Timmertåget på nära håll",
+  "text": "När ett godståg dundrar förbi stationen kan du nu se årsringarna i stockarna, presenningens veck och kopplen mellan vagnarna.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 5.5,
+    "z": 5,
+    "yaw": 1.57
+  },
+  "kind": "vehicle"
+}

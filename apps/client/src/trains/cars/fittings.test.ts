@@ -25,5 +25,5 @@ it('what is on a car\'s sides stands clear of its doors and windows', () => {
         if (n) cars++;
         expect(bad, type).toEqual([]);
     }
-    expect(cars).toBe(8);
+    expect(cars).toBe(13);   // (the three local trains, five kinds of wagon)
 });
