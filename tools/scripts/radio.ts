@@ -34,7 +34,8 @@ const RADIO = join(ROOT, 'town', 'radio');
 const OUT = join(ROOT, 'data', 'radio');
 const CONFIRM_OVER = 1500;     // characters: ask for --yes above this
 
-type Station = { id: string; name: string; dj: { voice: string; model?: string; name: string }; talk?: { intro?: string[]; outro?: string[] }; ads?: boolean };
+/** `dj: null`: a station with no DJ yet (no voice chosen): it plays its songs, nothing is voiced for it. */
+type Station = { id: string; name: string; dj: { voice: string; model?: string; name: string } | null; talk?: { intro?: string[]; outro?: string[] }; ads?: boolean; places?: string[] };
 type Config = { tts: { model: string; language: string; format: string }; voices: { ads: { voice: string } }; weather: { url: string };
     ads: { maxSecondsPerHour: number; sameAdGapMinutes: number }; audio: { loudnessLufs: number; truePeakDb: number } };
 
@@ -55,6 +56,7 @@ function songs(id: string): Song[] {
 
 function clipsOf(id: string): Phrase[] {
     const st = station(id), talk = join(RADIO, 'stations', id, 'talk');
+    if (!st.dj) return [];
     return stationClips({ phrases: readIf(join(talk, 'phrases.txt')), links: readIf(join(talk, 'links.txt')), talk: st.talk ?? {}, songs: songs(id) });
 }
 
@@ -130,7 +132,7 @@ async function status() {
     for (const id of stationIds()) {
         const ss = songs(id), count = (s: string) => ss.filter((x) => x.status === s).length;
         const clips = clipsOf(id), st = station(id), idx = readIndex(id);
-        const fresh = clips.filter((c) => isFresh(idx, id, c.key, clipHash(st.dj.voice, st.dj.model ?? config.tts.model, c.text))).length;
+        const fresh = clips.filter((c) => isFresh(idx, id, c.key, clipHash(st.dj!.voice, st.dj!.model ?? config.tts.model, c.text))).length;
         console.log(`${id.padEnd(14)} ${String(ss.length).padStart(5)}: ${String(count('todo')).padStart(4)} ${String(count('made')).padStart(4)} ${String(count('added')).padStart(5)}   ${String(fresh).padStart(6)}/${clips.length}`);
     }
     const a = ads(), idx = readIndex('ads');
@@ -140,8 +142,8 @@ async function status() {
 
 function clips() {
     for (const id of opt('station') ? [opt('station')!] : stationIds()) {
-        const st = station(id), model = st.dj.model ?? config.tts.model, idx = readIndex(id);
-        const list = clipsOf(id).filter((c) => !flag('missing') || !isFresh(idx, id, c.key, clipHash(st.dj.voice, model, c.text)));
+        const st = station(id), model = st.dj?.model ?? config.tts.model, idx = readIndex(id);
+        const list = clipsOf(id).filter((c) => !flag('missing') || !isFresh(idx, id, c.key, clipHash(st.dj!.voice, model, c.text)));
         console.log(`# ${st.name}: ${list.length} clips, ${list.reduce((n, c) => n + chars(c.text), 0)} characters`);
         for (const c of list) console.log(`${c.key} | ${c.text}`);
     }
@@ -150,14 +152,20 @@ function clips() {
 async function say() {
     const jobs: Job[] = [];
     const ids = opt('station') ? [opt('station')!] : flag('all') ? stationIds() : [];
-    for (const id of ids) { const st = station(id); jobs.push(...jobsFor(id, clipsOf(id), st.dj.voice, st.dj.model ?? config.tts.model)); }
+    for (const id of ids) {
+        const st = station(id);
+        if (!st.dj) { console.log(`${id}: no DJ yet, nothing to voice`); continue; }
+        jobs.push(...jobsFor(id, clipsOf(id), st.dj.voice, st.dj.model ?? config.tts.model));
+    }
     if (flag('ads')) jobs.push(...jobsFor('ads', ads().map((a) => ({ key: `ad.${a.id}`, text: a.text })), config.voices.ads.voice, config.tts.model));
     if (!ids.length && !flag('ads')) { console.log('Say which: --station <id>, --all, and/or --ads.'); return; }
     await render(jobs);
 }
 
 async function reportCmd() {
-    const id = opt('station') ?? 'mockeln', st = station(id), model = st.dj.model ?? config.tts.model;
+    const id = opt('station') ?? 'mockeln', st = station(id);
+    if (!st.dj) { console.log(`${id}: no DJ yet, so no report`); return; }
+    const dj = st.dj, model = dj.model ?? config.tts.model;
     const at = opt('at') ? Date.parse(opt('at')!) : Date.now();
     const res = await fetch(config.weather.url);
     const w = res.ok ? weatherAt(await res.json(), at) : null;
@@ -173,7 +181,7 @@ async function reportCmd() {
     const said = report(at, w).map((p) => ({ key: pick(p.key), text: byKey.get(pick(p.key)) ?? p.text }));
     for (const p of said) console.log(`  ${p.key.padEnd(22)} ${p.text}`);
     if (!flag('render')) return;
-    await render(jobsFor(id, said, st.dj.voice, model));
+    await render(jobsFor(id, said, dj.voice, model));
     const files = said.map((p) => join(dirOf(id), `${p.key}.mp3`));
     const out = join(OUT, `report-${id}.mp3`);
     // the clips with 0.3 s between them, at the radio's loudness
@@ -265,10 +273,11 @@ function manifest() {
         for (const s of made) if (!playable.includes(s)) console.log(`  ${s.id}: status ${s.status} but no duration/audio in its .md: run pnpm radio add again`);
         const words = (s: Song) => { const w = lyricsOf(readFileSync(s.file, 'utf8')); return w ? { words: wordsHash(w) } : {}; };
         return {
-            id, name: st.name, freq: st.freq, color: st.color, dj: st.dj.name, ads: st.ads !== false, clock: st.clock,
+            id, name: st.name, freq: st.freq, color: st.color, dj: st.dj?.name ?? '', ads: st.ads !== false, clock: st.clock,
             clips, hashes: hashes(id, clips), report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags,
                 ...(s.also.length ? { also: s.also } : {}), ...(s.album ? { album: s.album } : {}),
                 ...(s.cover && existsSync(join(RADIO, 'covers', s.cover)) ? { cover: s.cover } : {}), ...words(s) })),
+            ...(st.places?.length ? { places: st.places } : {}),
         };
     });
     const adLen = lengths('ads'), adHash = hashes('ads', adLen);

@@ -5,7 +5,7 @@
 // clock, so everyone tuned to a station hears the same thing.
 import { signal } from 'sigx';
 import {
-    hourPlan, plays, weatherAt, RADIO_MANIFEST,
+    hourPlan, plays, stationHere, stationOpen, weatherAt, RADIO_MANIFEST,
     type RadioItem, type RadioManifest, type RadioPlay, type RadioStation, type Weather,
 } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
@@ -17,15 +17,20 @@ const HOUR = 3_600_000;
 /** `?radio=off` hides the radio (tests, slow phones). */
 export const RADIO_OFF = new URLSearchParams(location.search).get('radio') === 'off';
 
-const kept = (loadJson(KEY) ?? {}) as { station?: unknown; volume?: unknown };
+const kept = (loadJson(KEY) ?? {}) as { station?: unknown; before?: unknown; volume?: unknown };
 const saved = {
     station: typeof kept.station === 'string' ? kept.station : '',
+    before: typeof kept.before === 'string' ? kept.before : '',
     volume: typeof kept.volume === 'number' ? Math.min(1, Math.max(0, kept.volume)) : 0.8,
 };
 
 export const radio = signal({
     /** the tuned station's id, '' when the radio is off */
     station: saved.station,
+    /** what was on before a place's station (`places`) was chosen: back to it when the player leaves */
+    before: saved.before,
+    /** the places the player is at now (`atPlace`): a place's station can be chosen only there */
+    here: [] as string[],
     volume: saved.volume,
     manifest: null as RadioManifest | null,
     failed: false,
@@ -37,7 +42,7 @@ export const radio = signal({
     tick: 0,
 });
 
-const save = () => saveJson(KEY, { station: radio.station, volume: radio.volume });
+const save = () => saveJson(KEY, { station: radio.station, before: radio.before, volume: radio.volume });
 
 let loading: Promise<RadioManifest | null> | null = null;
 /** The manifest, fetched once. */
@@ -45,7 +50,7 @@ export function loadManifest(): Promise<RadioManifest | null> {
     loading ??= fetch(RADIO_MANIFEST).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((m: RadioManifest | null) => {
         if (!m || m.v !== 1 || !Array.isArray(m.stations)) { radio.failed = true; loading = null; return null; }
         radio.manifest = m;
-        if (radio.station && !m.stations.some((s) => s.id === radio.station)) radio.station = '';
+        settle();
         return m;
     });
     return loading;
@@ -53,8 +58,19 @@ export function loadManifest(): Promise<RadioManifest | null> {
 
 export const stationById = (id: string): RadioStation | null => radio.manifest?.stations.find((s) => s.id === id) ?? null;
 
+/** The stations that can be chosen here, in the wheel's order. */
+export const openStations = (): RadioStation[] => radio.manifest?.stations.filter((s) => stationOpen(s, radio.here)) ?? [];
+
+/** A station that can be heard here, by id; null for one of another place's (or none). */
+export const openById = (id: string): RadioStation | null => { const st = stationById(id); return st && stationOpen(st, radio.here) ? st : null; };
+
 export function tune(id: string) {
     if (id === radio.station) return;
+    const st = id ? stationById(id) : null;
+    if (st && !stationOpen(st, radio.here)) return;   // another place's station: not here
+    const cur = stationById(radio.station);
+    // from an everywhere station (or off) to a place's: remember where we were, to go back there
+    if (st?.places?.length) { if (!cur?.places?.length) radio.before = radio.station; } else radio.before = '';
     radio.station = id;
     save();
     if (id) { radio.banner++; void loadManifest(); }
@@ -65,11 +81,39 @@ export function setVolume(v: number) {
     save();
 }
 
-/** The next station in the wheel's order, then off, then the first again (Y). */
+/** The player is at a place (a game's own, as a station's `places` names it) until the returned function is
+ *  called (once, however often). Its stations can be chosen meanwhile; leaving, a station of it goes back to
+ *  what played before it, or off. */
+export function atPlace(id: string): () => void {
+    radio.here = [...radio.here, id];
+    let gone = false;
+    return () => {
+        if (gone) return;
+        gone = true;
+        const i = radio.here.indexOf(id);
+        radio.here = radio.here.filter((_, j) => j !== i);
+        settle();
+    };
+}
+
+/** Whatever is chosen but can't be heard here (gone from the manifest, or another place's) gives way:
+ *  to what was on before it, else off. */
+function settle() {
+    const m = radio.manifest;
+    if (!m || !radio.station) return;
+    const to = stationHere(m.stations, radio.here, radio.station, radio.before);
+    if (to === radio.station) return;
+    radio.station = to;
+    radio.before = '';
+    save();
+    if (to) radio.banner++;
+}
+
+/** The next station in the wheel's order, then off, then the first again (Y): only those heard here. */
 export async function nextStation() {
     const m = await loadManifest();
     if (!m) return;
-    const ids = ['', ...m.stations.map((s) => s.id)];
+    const ids = ['', ...openStations().map((s) => s.id)];
     tune(ids[(ids.indexOf(radio.station) + 1) % ids.length]);
 }
 

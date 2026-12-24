@@ -14,8 +14,9 @@ import { dropPostSign, postSign } from '../world/postSign.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { teleport } from '../state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
-import { startMusic } from '../berget/music.ts';
+import { startMusic } from '../portalgame/music.ts';
 import { takeMusic } from '../radio/ownMusic.ts';
+import { loadManifest } from '../radio/store.ts';
 import { flyg } from '../flyg/state.ts';
 import { watched } from '../version/watch.ts';
 import { BACK, PORTAL } from './portal.ts';
@@ -103,14 +104,14 @@ export const Portal = component((ctx) => {
     // and on leaving one stands before the portal again
     const three = useThree();
     let game: { close(): void } | null = null, loading = false;
-    const look = whenNear(PORTAL, { made: () => !!made, make: (g) => { made = make(g); }, drop });
+    const look = whenNear(PORTAL, { made: () => !!made, make: (g) => { made = make(g); void loadManifest(); }, drop });
     const through = () => {
         if (fjall.open || loading) return;
         fjall.open = true; fjall.prompt = false; loading = true;
         const back = () => { game = null; fjall.open = false; teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); };
         if (!FIRST) {
             // the music at once, on the press itself; the mountain when it is here
-            const give = takeMusic(), music = startMusic(), wake = townRests(three);
+            const give = takeMusic(), music = startMusic('paradisfjallet'), wake = townRests(three);
             void loadMountain().then((m) => {
                 loading = false;
                 if (!fjall.open) { music.stop(); give(); wake(); return; }

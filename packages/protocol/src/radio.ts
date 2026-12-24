@@ -40,7 +40,7 @@ export const lyricsSrc = (id: string, words: string) => `/radio/lyrics/${encodeU
 
 export type RadioStation = {
     id: string; name: string; freq: string; color: string;
-    /** the DJ's first name */
+    /** the DJ's name; '' while the station has no DJ (then nothing is voiced for it) */
     dj: string;
     ads: boolean;
     clock: string[];
@@ -52,7 +52,28 @@ export type RadioStation = {
     /** seconds for a report slot: the longest report this DJ can say */
     report: number;
     songs: RadioSong[];
+    /** heard only at these places (a game's own, as `atPlace` names it in the client): the radio offers it
+     *  there and nowhere else, and the music player never has its songs. Left out: everywhere */
+    places?: string[];
 };
+
+/** Whether a station can be chosen where the player is now (`here`: the places they are at). */
+export const stationOpen = (st: RadioStation, here: readonly string[]): boolean =>
+    !st.places?.length || st.places.some((p) => here.includes(p));
+
+/** The stations heard all over town: not those of some places only. */
+export const townStations = (stations: readonly RadioStation[]): RadioStation[] => stations.filter((s) => !s.places?.length);
+
+/** The station of a place, whose songs a game there plays as its own music; null when it has none. */
+export const stationAt = (stations: readonly RadioStation[], place: string): RadioStation | null =>
+    stations.find((s) => s.places?.includes(place)) ?? null;
+
+/** The station to play, given the one chosen and the one before it (chosen before a place's station):
+ *  the chosen while it can be heard here, else the one before, else off (''). */
+export function stationHere(stations: readonly RadioStation[], here: readonly string[], chosen: string, before: string): string {
+    const open = (id: string) => { const st = stations.find((s) => s.id === id); return !!st && stationOpen(st, here); };
+    return open(chosen) ? chosen : open(before) ? before : '';
+}
 
 export type RadioAd = {
     id: string; kind: 'parody' | 'promo' | 'real'; dur: number;

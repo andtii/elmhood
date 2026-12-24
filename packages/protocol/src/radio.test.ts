@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromSwedish } from './events.ts';
 import {
-    adAllowed, dayOrder, hashInts, hourPlan, onAir, pickVariant, plays, reportPlays,
+    adAllowed, dayOrder, hashInts, hourPlan, onAir, pickVariant, plays, reportPlays, stationAt, stationHere, townStations, stationOpen,
     GAP, REPORT_EVERY, type RadioAd, type RadioManifest, type RadioStation,
 } from './radio.ts';
 import { hashString } from './hash.ts';
@@ -179,4 +179,36 @@ test('onAir finds the item at a moment and the next one, across the hour', () =>
     const end = (h + 1) * HOUR - 1;
     const r = onAir(m, st, end);
     assert.equal(r.next?.at, (h + 1) * HOUR);
+});
+
+test('a station with no DJ yet and two songs plays only its songs, the whole hour, never one twice in a row', () => {
+    const two = songs.slice(0, 2);
+    const st = station({ id: 'sport', dj: '', ads: false, clock: ['song'], clips: {}, report: 0, songs: two });
+    const m = manifest([st]);
+    const h = Math.floor(L('2026-12-22T16:00:00') / HOUR);
+    const items = hourPlan(m, st, h);
+    assert.ok(items.length >= 15, `${items.length} items`);
+    assert.ok(items.every((x) => x.kind === 'song'), 'nothing but songs');
+    const last = items[items.length - 1];
+    assert.ok(h * HOUR + 3_600_000 - (last.at + last.dur * 1000) < 200_000, 'the hour is filled');
+    for (let i = 1; i < items.length; i++) {
+        const a = items[i - 1], b = items[i];
+        if (a.kind === 'song' && b.kind === 'song') assert.notEqual(a.song.id, b.song.id, `item ${i}`);
+    }
+});
+
+test('a place\'s station is open only there; the one to play falls back to the one before, then off', () => {
+    const everywhere = station({ id: 'mockeln' }), sport = station({ id: 'sport', places: ['paradisfjallet', 'skatepark'] });
+    assert.ok(stationOpen(everywhere, []));
+    assert.ok(!stationOpen(sport, []));
+    assert.ok(stationOpen(sport, ['skatepark']));
+    const all = [everywhere, sport];
+    assert.deepEqual(townStations(all), [everywhere]);
+    assert.equal(stationAt(all, 'skatepark'), sport);
+    assert.equal(stationAt(all, 'badhuset'), null);
+    assert.equal(stationHere(all, ['paradisfjallet'], 'sport', 'mockeln'), 'sport');
+    assert.equal(stationHere(all, [], 'sport', 'mockeln'), 'mockeln');
+    assert.equal(stationHere(all, [], 'sport', ''), '');
+    assert.equal(stationHere(all, [], 'mockeln', ''), 'mockeln');
+    assert.equal(stationHere(all, [], 'gone', 'mockeln'), 'mockeln');
 });

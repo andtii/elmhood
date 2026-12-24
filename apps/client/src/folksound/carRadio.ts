@@ -1,7 +1,7 @@
 // A car going by with its radio on: the nearest such car (rules.ts `carRadio`: about one in five)
 // plays its station, through a car's small speakers behind glass, from where the car is. The same
 // schedule as the radio itself (radio/store.ts), so a car on your station is in step with yours.
-import type { RadioPlay } from '@elmhood/protocol';
+import { townStations, type RadioPlay } from '@elmhood/protocol';
 import { loadManifest, playsAround, radio } from '../radio/store.ts';
 import { serverNow } from '../trains/timetable.ts';
 import type { FolkOut } from './out.ts';
@@ -21,12 +21,12 @@ export class CarRadio {
     /** How many stations a car can be tuned to (0 until the radio's manifest is in). */
     stations(): number {
         if (!radio.manifest && !this.asked) { this.asked = true; void loadManifest(); }
-        return radio.manifest?.stations.length ?? 0;
+        return radio.manifest ? townStations(radio.manifest.stations).length : 0;
     }
 
     update(car: RadioCar | null, now: number) {
         if (!car || car.gain < 0.004) { this.stop(); return; }
-        const st = radio.manifest?.stations[car.station];
+        const st = radio.manifest && townStations(radio.manifest.stations)[car.station];
         if (!st) { this.stop(); return; }
         const ac = this.out.ac, t = ac.currentTime;
         if (car.id !== this.car) {

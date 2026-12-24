@@ -1,5 +1,5 @@
 // Paradisfjället, the open mountain: loaded when one goes in. The loading screen, the choice of skis or
-// snowboard, the ride and its few words on the screen, pause. The music is already playing (music.ts).
+// snowboard, the ride and its few words on the screen, pause. The music is already playing (portalgame/music.ts).
 import mountainUrl from 'virtual:mountain';
 import { signal } from 'sigx';
 import { LITE, LITEST, TOUCH } from '../device.ts';
@@ -13,13 +13,12 @@ import { rocketsFor } from './cheer.ts';
 import { GOAL, KICKERS, type Wish } from './features.ts';
 import { makeControls, type Press } from './input.ts';
 import { loadModels, type Models } from './models.ts';
-import type { Music } from './music.ts';
+import type { Music } from '../portalgame/music.ts';
 import { COURSES, MISS, runRace, timeMedal, type RaceEvent } from './race.ts';
 import { makeMapScreen, type Done } from './mapscreen.ts';
 import { again, crash, DT, newRider, NO_INPUT, speedOf, step, type Event, type Gear, type Input, type Rider } from './sim.ts';
 import { behind, play, readTape, record, tick, type Recorder, type Tape } from './skuggning.ts';
 import { lead, runSlide, type SlideEvent } from './slide.ts';
-import { CHANNEL } from './songs.ts';
 import { along, beside, RAIL_NAME } from './rails.ts';
 import { Sound } from './sound.ts';
 import { AVALANCHE, CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, parkFall, parkTrick, runPark, STARTS, type ContestId, type Park, type ParkEvent, type Start } from './tricks.ts';
@@ -78,7 +77,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     if (TOUCH) controls.touchPad(hud);
 
     const say = (a: string, b = '', cls = '') => { const p = el(`bg-say ${cls}`, `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`); says.prepend(p); while (says.children.length > 3) says.lastChild!.remove(); setTimeout(() => p.remove(), 2400); };
-    const radio = () => { const s = music.song(); if (s) say(s.title, `${s.artist} · ${CHANNEL}`, 'radio'); };
+    const radio = () => { const s = music.song(); if (s) say(s.title, `${s.artist} · ${music.channel()}`, 'radio'); };
     /** Off from one of the places on the map, with a push: one is under way without knowing a key. */
     const top = (s: Start = STARTS[0]!) => { if (!view) return; r = newRider(view.world, gear, s.x, s.z, s.yaw); r.vx = Math.sin(s.yaw) * s.v; r.vz = Math.cos(s.yaw) * s.v; park = null; whole = s === STARTS[0]; view.beasts = makeBeasts(view.world); view.race = view.slide = null; rec = tape = null; ticks = 0; herds = 0; landedIn = home = false; view.cut(); berget.probe.rider = r; };
 
@@ -98,7 +97,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
             <div class="bg-times" role="group" aria-label="Tid på dygnet">${([[false, 'Dag'], [true, 'Kväll']] as const).map(([e, n]) => `<button data-evening="${e ? 1 : 0}" class="${e === evening ? 'on' : ''}" aria-pressed="${e === evening}">${n}</button>`).join('')}</div>
             <div class="bg-row"><button class="bg-go">Åk från toppen</button><button class="bg-second bg-tomap">Fjällkarta</button></div>
             <dl class="bg-keys">${hands() === 'pad' ? padHelp(BERGET) : TOUCH ? '<div><dt>Spaken</dt><dd>sväng, fart framåt, broms bakåt</dd></div><div><dt>Hopp</dt><dd>håll och släpp</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, sväng för att vrida dig</dd></div>' : `<div><dt>A D</dt><dd>sväng, i luften snurra</dd></div><div><dt>W</dt><dd>fart, i luften framåtvolt</dd></div><div><dt>S</dt><dd>broms, i luften bakåtvolt</dd></div><div><dt>Mellanslag</dt><dd>håll och släpp för hopp</dd></div><div><dt>J K L I</dt><dd>grepp i luften</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, A D vrider dig</dd></div><div><dt>R T</dt><dd>res dig, till toppen</dd></div><div><dt>G</dt><dd>byt skidor och bräda</dd></div><div><dt>F</dt><dd>fjällkarta</dd></div><div><dt>Q</dt><dd>titta bakåt</dd></div>`}</dl>
-            ${s ? `<div class="bg-foot">${CHANNEL}: ${s.title}, ${s.artist}</div>` : ''}`;
+            ${s ? `<div class="bg-foot">${music.channel()}: ${s.title}, ${s.artist}</div>` : ''}`;
         over.querySelectorAll<HTMLElement>('[data-gear]').forEach((b) => b.addEventListener('click', () => { gear = b.dataset.gear as Gear; keep(); if (r) r.gear = gear; over.querySelectorAll<HTMLElement>('[data-gear]').forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
         const times = over.querySelectorAll<HTMLElement>('[data-evening]'); times.forEach((b) => b.addEventListener('click', () => { light(b.dataset.evening === '1'); times.forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
         q('.bg-go').addEventListener('click', () => { top(); ride(); }); q('.bg-tomap').addEventListener('click', openMap);

@@ -23,6 +23,14 @@ const manifest: RadioManifest = {
 describe('the library', () => {
     const tracks = tracksOf(manifest);
 
+    it("leaves out a place's station (`places`): heard only there, never in the player", () => {
+        const m = { ...manifest, stations: [...manifest.stations, { ...station('sport', 'Sport', '#E8622C', [song('s-1', 'Fart', 'X')]), places: ['paradisfjallet'] }] };
+        const ts = tracksOf(m);
+        expect(ts.map((t) => t.id)).toEqual(['m-1', 'm-2', 'm-3', 'k-1']);
+        expect(playlists(m, ts, []).some((l) => l.id === 'station:sport' || l.name === 'Sport')).toBe(false);
+        expect(search(m, ts, 'fart')).toEqual([]);
+    });
+
     it('has every song once, with the stations that play it', () => {
         expect(tracks.map((t) => t.id)).toEqual(['m-1', 'm-2', 'm-3', 'k-1']);
         expect(tracks[1].stations).toEqual(['mockeln', 'kallaren']);

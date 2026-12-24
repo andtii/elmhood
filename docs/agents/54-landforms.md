@@ -55,7 +55,7 @@ The same portal, another game: one large mountain, 790 m of it, ridden freely fr
 | The mountain worked out as the client is built, packed, and unpacked in a worker (tested) | `bake.ts`, `mountain.ts`, `terrain.worker.ts`; `tools/scripts/mountainFile.ts` |
 | The models: our own, made in Sculta from `models/src/`, packed by `portalgame/models.sh`; at most 1.5 MB a file and 4 MB together, no decoder of their own (tested) | `models/`, `models.ts` |
 | The drawing: ground, forest, village, sky, shadows, snow in the air, the camera; fewer points by itself on a slow machine (`portalgame/pace.ts`) | `view/`, put together in `view/scene.ts` |
-| Its songs, each player's in an order of chance, on the radio's `Deck`; its own sounds, made in code. Both go out through `ambienceBus().direct`, so the bar's sound button (`games/GameBar.tsx`) holds for them; the pause has how loud each is | `songs.ts`, `music.ts`; `sound.ts` |
+| Its songs, the radio station Sport's, each player's in an order of chance (`startMusic('paradisfjallet')`, section 23); its own sounds, made in code. Both go out through `ambienceBus().direct`, so the bar's sound button (`games/GameBar.tsx`) holds for them; the pause has how loud each is | `portalgame/music.ts`; `sound.ts` |
 | The menus, the words on the screen, the map; keys, gamepad, touch (on `portalgame/controls.ts`) | `game.ts`, `berget.css`; `mapscreen.ts`; `input.ts` |
 
 - **Nothing of it is fetched before one goes in** but the few lines that start the music, which plays from the very press on the portal while the rest loads.
