@@ -8,7 +8,7 @@ import { serverNow } from '../net/clock.ts';
 import { environment } from '../sky/environment.ts';
 import { me } from '../state.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
-import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
+import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { MIN_TRUNK_R, placeTrees, TRUNK } from '../world/nature/placement.ts';
 import { groundUnder } from '../world/ground/groundRay.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -21,6 +21,16 @@ const DEER = new URLSearchParams(location.search).get('deer'), CALM = DEER === '
 const VIEW = LITE ? 45 : 65;
 /** The bark lies so much nearer the middle than what is solid of a trunk (placement.ts), and a leap is so long and so high (m). */
 const BARK = 0.88, LEAP = 0.62, HIGH = 0.1;
+/** How steep the ground is there is felt so far out (m). */
+const STEP = 0.25;
+/** How the ground slopes to the east and to the south there, and how much of a crease it has: 1 on a plane, 0 where a flat patch would be cut off. */
+const lies = { x: 0, z: 0, even: 1 };
+function slopes(x: number, z: number, y: number) {
+    const h = (dx: number, dz: number) => heightAt(x + dx, z + dz) ?? y, a = h(STEP, 0), b = h(-STEP, 0), c = h(0, STEP), d = h(0, -STEP);
+    lies.x = (a - b) / (2 * STEP); lies.z = (c - d) / (2 * STEP);
+    lies.even = Math.max(0, 1 - (Math.abs(a + b - 2 * y) + Math.abs(c + d - 2 * y)) / 0.06);
+    return lies;
+}
 
 /** The trees a squirrel lives in: the town's and the gardens', none of the woods, no spruces. */
 function treesOf(t: GenTile): Tree[] {
@@ -35,7 +45,7 @@ export const Squirrels = component((ctx) => {
     root.name = 'squirrels';
     let pools: [Pool, Pool, Pool] | null = null;
     const here = new Map<string, Kept[]>(), o = newSquirrelPose();
-    const m = new Matrix4(), part = new Matrix4(), tail = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), one = new Vector3().setScalar(SIZE), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
+    const m = new Matrix4(), part = new Matrix4(), tail = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), one = new Vector3().setScalar(SIZE), X = new Vector3(), UP = new Vector3(0, 1, 0), lie = new Quaternion(), Y = new Vector3(), Z = new Vector3();
     let sync = 1;
 
     if (!OFF) useTimedFrame('ekorrar', (_, rawDt) => {
@@ -73,9 +83,15 @@ export const Squirrels = component((ctx) => {
                     X.crossVectors(Y, Z).normalize();
                     m.makeBasis(X, Y, Z).scale(one).setPosition(o.x, ground + o.h + 0.12, o.z);
                 } else {
-                    q.setFromEuler(e.set(0.32 * rock, o.yaw, 0));
+                    // along the ground, and its shade too, as that would be cut off on a slope
+                    const by = d < SMALL_FAR ? slopes(o.x, o.z, land) : null, gx = by?.x ?? 0, gz = by?.z ?? 0;
+                    if (by) {
+                        const back = 0.03 + 0.1 * o.sit;
+                        lie.setFromUnitVectors(UP, X.set(-gx, 1, -gz).normalize()).multiply(q.setFromAxisAngle(UP, o.yaw));
+                        contacts.push(part.makeRotationFromQuaternion(lie).setPosition(o.x + Math.sin(o.yaw) * back, ground + (gx * Math.sin(o.yaw) + gz * Math.cos(o.yaw)) * back, o.z + Math.cos(o.yaw) * back), 0.05, 0.13 - 0.03 * o.sit, UNDER_FEET * by.even * contactAt(d, SMALL_FAR), null, 0.14);
+                    }
+                    q.setFromEuler(e.set(0.32 * rock - Math.atan(gx * Math.sin(o.yaw) + gz * Math.cos(o.yaw)) * (1 - o.sit), o.yaw, 0));
                     m.compose(p.set(o.x, ground + HIGH * leap * own.run, o.z), q, one);
-                    if (d < SMALL_FAR) standsAt(o.x, ground, o.z, o.yaw, 0.07, 0.17, UNDER_FEET * contactAt(d, SMALL_FAR));
                     // up on its haunches: it turns about them, and nibbles
                     if (o.sit > 0) m.multiply(part.makeRotationX(1.02 * o.sit).setPosition(0, 0.061 * o.sit, 0.012 * o.sit));
                 }
