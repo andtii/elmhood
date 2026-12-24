@@ -12,6 +12,14 @@ import { stance } from './pose.ts';
 import { away, bikes, isBicycle, paintOf, slots, standing, tileSlots } from './store.ts';
 import { underOnPath } from './wheelGround.ts';
 
+/** The figures' material, but a bicycle's own colour goes only on what is white in the model, its painted parts: the spokes, the tyres, the saddle and the lamps keep theirs. */
+const bikeMaterial = figureMaterial.clone();
+bikeMaterial.onBeforeCompile = (s, r) => {
+    figureMaterial.onBeforeCompile(s, r);
+    s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = vec4( color, 1.0 );\n#ifdef USE_INSTANCING_COLOR\nif ( color.g > 0.99 ) vColor.rgb = instanceColor.rgb;\n#endif');
+};
+bikeMaterial.customProgramCacheKey = () => 'bicycle-1';
+
 /** How far over one leans on its kickstand (rad). */
 const KICK = 0.1;
 const LOOSE = 60;
@@ -32,7 +40,7 @@ export const Bikes = component((ctx) => {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     };
     const make = (room: number, into: Group) => {
-        const mesh = new InstancedMesh(shape, figureMaterial, room);
+        const mesh = new InstancedMesh(shape, bikeMaterial, room);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.name = 'bicycles';
         into.add(mesh);

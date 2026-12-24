@@ -66,14 +66,8 @@ function getModels() {
     const rack = new Geo();
     for (let i = 0; i < 5; i++) {
         const x = (i - 2) * 0.75;
-        rack.tube([x, -0.1, -0.35], [x, 0.45, -0.35], 0.025, 0.025, 5, GALV);
-        rack.tube([x, 0.45, 0.35], [x, -0.1, 0.35], 0.025, 0.025, 5, GALV);
-        let pp: V3 = [x, 0.45, -0.35];
-        for (let k = 1; k <= 6; k++) {
-            const a = (k / 6) * Math.PI, p: V3 = [x, 0.45 + Math.sin(a) * 0.35, -Math.cos(a) * 0.35];
-            rack.tube(pp, p, 0.025, 0.025, 5, GALV);
-            pp = p;
-        }
+        const bow = Array.from({ length: 9 }, (_, k): V3 => { const a = (k / 8) * Math.PI; return [x, 0.45 + Math.sin(a) * 0.35, -Math.cos(a) * 0.35]; });
+        rack.pipe([[x, -0.1, -0.35], ...bow, [x, -0.1, 0.35]], [1, 0, 0], 0.025, 5, GALV);
     }
     rack.box([-1.7, 0, -0.03], [1.7, 0.05, 0.03], GALV);
 

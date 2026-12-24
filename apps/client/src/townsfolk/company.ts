@@ -7,7 +7,7 @@ import { dogGoes, newDog, type Dog } from '../wildlife/dogs.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { BACK, CRANK_Y, CRANK_Z, crankGeo, onPedals, SADDLE } from '../bikes/pedal.ts';
 import { FRONT, REAR } from '../bikes/pose.ts';
-import { bikeParts, carrier, plainWheel, spokedWheel, TYRE, WHEEL } from '../world/cycle.ts';
+import { bikeParts, carrier, plainPedals, plainWheel, spokedWheel, TYRE, WHEEL } from '../world/cycle.ts';
 import { FB } from '../kuller/figure.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import type { Avatar } from '../player/avatar.ts';
@@ -74,10 +74,10 @@ function makeChild(seed: number): Company {
 }
 
 const PAINT = ['#31564a', '#2E3A5C', '#7a2f2a', '#3a3a3f', '#8fa7b5', '#b98a3a'];
-/** A bicycle standing at the origin, facing -z. `detail`: round wheels and a carrier, else a light one (many stand in a row). */
+/** A bicycle standing at the origin, facing -z. `detail`: round wheels, its pedals left out (they turn), else a light one (many stand in a row). */
 export function bicycle(paint: Color | string, detail: boolean): BufferGeometry {
     const { frame, fore } = bikeParts(paint, FRONT, REAR), wheels = [FRONT, REAR].flatMap((z) => (detail ? [spokedWheel(WHEEL, TYRE)] : plainWheel()).map((g) => g.translate(0, WHEEL, z)));
-    return joined([...wheels, ...frame, ...fore, ...(detail ? carrier(REAR) : [])]);
+    return joined([...wheels, ...frame, ...fore, ...carrier(REAR), ...(detail ? [] : plainPedals())]);
 }
 
 /** The skinned figure of an avatar (its bones). */

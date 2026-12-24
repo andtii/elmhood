@@ -36,6 +36,20 @@ export class Geo {
         }
     }
 
+    /** One bent tube through points that lie in a plane (`across`: the way straight out of it), whole at its bends. */
+    pipe(pts: readonly V3[], across: V3, r: number, seg: number, c: Color) {
+        const out = new Vector3(...across).normalize(), base = this.count, at = pts.map((p) => new Vector3(...p));
+        at.forEach((p, i) => {
+            const a = p.clone().sub(at[i - 1] ?? at[1]!.clone().sub(p).negate().add(p)).normalize(), b = (at[i + 1] ? at[i + 1]!.clone().sub(p).normalize() : a), way = a.clone().add(b).normalize();
+            const side = new Vector3().crossVectors(way, out), wide = 1 / Math.max(0.5, way.dot(b));
+            for (let k = 0; k <= seg; k++) {
+                const t = (k / seg) * Math.PI * 2, n = out.clone().multiplyScalar(Math.cos(t)).addScaledVector(side, Math.sin(t));
+                this.vert(p.clone().addScaledVector(out, Math.cos(t) * r).addScaledVector(side, Math.sin(t) * r * wide), n, 0, 0, c);
+            }
+        });
+        for (let i = 0; i + 1 < at.length; i++) for (let k = 0; k < seg; k++) { const j = base + i * (seg + 1) + k, u = j + seg + 1; this.idx.push(j, j + 1, u, u, j + 1, u + 1); }
+    }
+
     /** Quad from centre + two half-extent vectors; all four corners get the given normals. */
     card(c: Vector3, ex: Vector3, ey: Vector3, uv: [number, number, number, number], normalOf: (p: Vector3) => Vector3, colOf: (p: Vector3) => Color) {
         const base = this.count;
