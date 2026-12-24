@@ -1,6 +1,6 @@
 // What a large building nobody has said anything of is, how high, in what colour and of what: a works' hall, a shop, a school, a barn. The map
 // calls most of them no more than a building, and by their size alone they became villas a hundred metres long. By the land they stand
-// on, their size and who stands round them, all of it a guess; what is tagged, measured or said in looks.ts stays as it is. As a tile
+// on, their size and who stands round them, all of it a guess, but for the ones a place is known to be in (kindByPlaces); what is tagged, measured or said in looks.ts stays as it is. As a tile
 // is loaded, before refineBuildings. Pure, tested.
 import { inRing } from '../../protocol/src/ring.ts';
 import { r2 } from '../../protocol/src/num.ts';
@@ -17,6 +17,14 @@ const HOMES = 60, SIDE = 110;
 
 const far = (a: GenBuilding, b: GenBuilding) => Math.hypot(a.obb.cx - b.obb.cx, a.obb.cz - b.obb.cz);
 type Land = (kind: string) => boolean;
+
+/** What a house is by the places known to be in it (their `kind` in places.gen.json): a preschool, a school, a health centre, a grocer's. Undefined
+ *  where that says nothing of the house (an office may be in anything), or where they are of more than one sort. */
+const HOLDS: Readonly<Record<string, string>> = { preschool: 'kindergarten', school: 'school', health: 'public', grocery: 'retail' };
+export function kindByPlaces(places: readonly string[]): string | undefined {
+  const all = places.map((k) => HOLDS[k]), one = all[0];
+  return one && all.every((k) => k && (k === 'retail') === (one === 'retail')) ? one : undefined;
+}
 
 /** What an untagged one is, by the map's own words (`kind`): undefined where its size says it well enough. */
 export function purposeOf(b: GenBuilding, on: Land, homes: number): string | undefined {
@@ -59,15 +67,15 @@ export function lowerOf(b: Pick<GenBuilding, 'id' | 'area' | 'height'>): LowerWa
   return { of: 'panels', colour: weighted([['#bdbab2', 3], ['#a9a7a0', 2], ['#cfc9bb', 2], ['#8f918f', 1]], pick), h: r2(Math.max(1.2, Math.min(4.8, b.height - 2.1))) };
 }
 
-/** A tile's buildings with the large ones made what they are. `keep`: made by hand, or with a line of its own. */
-export function largeBuildings(list: readonly GenBuilding[], areas: GenTile['areas'], keep: (id: string) => boolean): GenBuilding[] {
+/** A tile's buildings with the large ones made what they are. `keep`: made by hand, or with a line of its own; `holds`: what a house is by the places in it (kindByPlaces). */
+export function largeBuildings(list: readonly GenBuilding[], areas: GenTile['areas'], keep: (id: string) => boolean, holds: (id: string) => string | undefined = () => undefined): GenBuilding[] {
   const lands = areas.filter((a) => a.kind === 'industrial' || a.kind === 'commercial' || a.kind === 'residential');
   const large = list.filter((b) => b.area >= THEIRS), done: GenBuilding[] = [];
   return list.map((b) => {
     const small = b.kind === 'civic' && b.area >= 40;
     if (keep(b.id) || b.area < THEIRS && !small) return b;
     const on: Land = (kind) => lands.some((a) => a.kind === kind && inRing(a.ring, b.obb.cx, b.obb.cz)), homes = list.filter((o) => o !== b && o.area >= 60 && o.area < THEIRS && facadeStyle(o) === FacadeStyle.House && far(o, b) < HOMES).length;
-    const kind = purposeOf(b, on, homes), o: GenBuilding = { ...b, ...(kind && { kind }) }, style = facadeStyle(o);
+    const kind = (b.kind === 'yes' ? holds(b.id) : undefined) ?? purposeOf(b, on, homes), o: GenBuilding = { ...b, ...(kind && { kind }) }, style = facadeStyle(o);
     if (o.kind === 'barn') {
       const { wall, roof } = countryLook(o);
       o.colour ??= `#${wall.getHexString()}`;

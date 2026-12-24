@@ -4,7 +4,7 @@ import { parseTileId, tileBounds, tileId } from '@elmhood/protocol';
 import type { GenTile, HouseLooks } from '@elmhood/town-kit';
 import { gapsInBays } from './lotWays.ts';
 import { withYardBays } from './worksLand.ts';
-import { asLoaded } from './asLoaded.ts';
+import { asLoaded, housesOf } from './asLoaded.ts';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
 import { frontsOf, withHomes, withPast, withoutFelled, type Edges } from './gardens/overEdges.ts';
@@ -112,8 +112,8 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         // the ground past its edges comes first too: a house that reaches over one is laid by what is there
-        // a house with a shop or another place in it stays one house (town-kit's split-rows.ts)
-        const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
+        // a house with a shop or another place in it stays one house (town-kit's split-rows.ts), and looks like what it holds (large-buildings.ts)
+        const taken = housesOf([...inTown[0], ...inTown[1]]);
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(withPast(wet, edgeWays[id]), town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, whole: edgeWays[id]?.whole, again: edgeWays[id]?.again, land: edgeWays[id]?.land, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, withYardBays(gapsInBays(s, tile), tile));
         return withBenches(withPathLamps(clearTrees(withEdge(withHomes(withoutFelled(tile, edgeWays[id]), edgeWays[id]), edgeWays[id]?.edge), clearingsOf(tx, ty))), [...benchesByTile.get(id) ?? [], ...playBenches(id)]);
