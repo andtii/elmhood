@@ -29,9 +29,13 @@ function markMaterial() {
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 ride;\nuniform float markTime;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
     if (ride.x > 0.0) {
-        float own = modelMatrix[3].x * 0.7 + modelMatrix[3].z, go = markTime * ride.y, c = cos(go), s = sin(go);
-        transformed.xz = vec2(c * transformed.x - s * transformed.z, s * transformed.x + c * transformed.z);
-        transformed.y += ride.x * (${BOB.toFixed(3)} * sin(markTime * 1.6 + own) + ${ROCK.toFixed(3)} * sin(atan(transformed.z, transformed.x) - markTime * 1.1 + own));
+        float own = modelMatrix[3].x * 0.7 + modelMatrix[3].z;
+        transformed.y += ride.x * ${BOB.toFixed(3)} * sin(markTime * 1.6 + own);
+        // the gem goes round; the ring rocks (never the gem: its tips are on the axis, where atan has no answer)
+        if (ride.y > 0.0) {
+            float go = markTime * ride.y, c = cos(go), s = sin(go);
+            transformed.xz = vec2(c * transformed.x - s * transformed.z, s * transformed.x + c * transformed.z);
+        } else transformed.y += ride.x * ${ROCK.toFixed(3)} * sin(atan(transformed.z, transformed.x) - markTime * 1.1 + own);
     }`);
     };
     shared.customProgramCacheKey = () => 'place-mark';

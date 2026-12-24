@@ -10,7 +10,7 @@ describe('a place\'s mark', () => {
         let ring = 0, light = 0;
         for (let i = 0; i < p.count; i++) {
             const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], over = y - ground(x, z);
-            if (ride.getX(i)) { ring++; expect(over - BOB - ROCK).toBeGreaterThan(0.3); } else { light++; expect(over).toBeCloseTo(0.05, 4); if (Math.hypot(x, z) > 2.29) expect(c.getW(i)).toBe(0); }
+            if (ride.getX(i)) { ring++; if (!ride.getY(i)) expect(Math.hypot(x, z)).toBeGreaterThan(1); expect(over - BOB - ROCK).toBeGreaterThan(0.3); } else { light++; expect(over).toBeCloseTo(0.05, 4); if (Math.hypot(x, z) > 2.29) expect(c.getW(i)).toBe(0); }
         }
         expect(ring).toBeGreaterThan(300); expect(light).toBeGreaterThan(150);
         // (one mark, a few triangles: there are some twenty)

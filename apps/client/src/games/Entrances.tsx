@@ -55,9 +55,9 @@ export const Entrances = component((ctx) => {
         root.visible = false;
         // a pub's on the street before its door (spots.ts), never at a table inside
         const at = entranceAt(spot);
-        // the pole to the right of the spot as one faces the game (forward is (−sin yaw, −cos yaw))
+        // the pole to the right of the spot (or the left, where that is clearer) as one faces the game (forward is (−sin yaw, −cos yaw))
         const rx = Math.cos(at.yaw), rz = -Math.sin(at.yaw);
-        const px = at.x + rx * SIDE, pz = at.z + rz * SIDE;
+        const side = spot.left ? -SIDE : SIDE, px = at.x + rx * side, pz = at.z + rz * side;
         const pole = new Mesh(poleGeo, poleMat);
         pole.position.set(px - at.x, 0, pz - at.z);
         const sign = new Mesh(signGeo);
