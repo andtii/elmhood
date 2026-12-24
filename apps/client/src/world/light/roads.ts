@@ -14,7 +14,7 @@ import { strip, type V, type XZ } from '../ground/strip.ts';
 import { besideAt, shaped, type Beside, type Laid, type Shaped } from './roadEnds.ts';
 import { across, GRAVEL as LOOSE } from '../ground/wheelTracks.ts';
 import { GRAVEL as SNOWY, lying } from '../ground/plough.ts';
-import { EDGE, POST, SHOULDER, edgeLined, edgePost, hasPosts, lin, shoulderOf } from './roadLook.ts';
+import { EDGE, POST, SHOULDER, edgeLined, edgePost, hasPosts, hasStakes, lin, shoulderOf, snowStake, STAKE } from './roadLook.ts';
 import { CRACK, NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from '../ground/mends.ts';
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
@@ -48,6 +48,8 @@ export const UNDER_ASPHALT = 0.012, SHOULDER_LIFT = 0.04;
 /** What has been mended lies as high as the paint, which it keeps clear of: lower it would flicker from high up, as it is
  *  all one mesh. And how rough the road's own asphalt is, which tells the two apart. */
 export const MEND_LIFT = PAINT_LIFT, ROAD_ROUGH = 0.92;
+/** Nothing else stands along a road so near a level crossing (m from its middle). */
+const BY_RAILS = 12;
 /** What is solid of a cross's post: half its width (m). */
 const POST_R = 0.07, YIELD_R = 0.04;
 /** The middle line: its width and its dash and gap along the road (m), as on Swedish country roads. */
@@ -160,7 +162,7 @@ function withPoint(l: Shaped, inside: (p: XZ) => boolean): Shaped & { stop: numb
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
 export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
-    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], yields: readonly CountrySign[] = [], details?: Geo): RoadMesh | null {
+    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], yields: readonly CountrySign[] = [], details?: Geo, winter = false): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const all: Out = { pos, nrm, col, tuv, srf, idx }, size = (g.n - 1) * g.step, inCell = (x: number, z: number) => x >= g.x0 && x < g.x0 + size && z >= g.z0 && z < g.z0 + size;
     /** Stands `o` on the ground at (x, z), its front turned to `yaw`. */
@@ -260,14 +262,19 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
             if (edgeLined(r)) for (const q of dashes(near.pts, near.s0, side * (half - EDGE.in), EDGE.w, EDGE.dash, EDGE.gap)) {
                 if (open(q[0]!.s) && open(q[1]!.s) && !onPanel(crossings, q[0]!.x, q[0]!.z)) lay(q, PAINT_LIFT, PAINT, S_PAINT, EDGE.w / 2);
             }
-            if (hasPosts(r)) for (let i = 0, s = near.s0; i + 1 < near.pts.length; i++) {
-                const a = near.pts[i]!, b = near.pts[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, o = side * (half + POST.out);
-                for (let k = Math.ceil(s / POST.every) * POST.every; k < s + l; k += POST.every) {
-                    const x = a[0] + ux * (k - s) - uz * o, z = a[1] + uz * (k - s) + ux * o;
-                    if (open(k) && inCell(x, z) && !yields.some((q) => Math.hypot(q.x - x, q.z - z) < 4) && !parts.some((q) => q.r !== r && q.pts.length > 1 && lineDist(q.pts, x, z) < q.r.w / 2 + 1)) stand(all, edgePost(), x, z, Math.atan2(ux, uz));
+            /** What stands along this edge, `out` m from the asphalt, one every `every` m from `first` m along the road on: not in a mouth, by a sign, at the rails or on another road. */
+            const along = (every: number, first: number, out: number, put: (x: number, z: number, yaw: number, k: number) => void) => {
+                for (let i = 0, s = near.s0; i + 1 < near.pts.length; i++) {
+                    const a = near.pts[i]!, b = near.pts[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, o = side * (half + out);
+                    for (let k = first + Math.ceil((s - first) / every) * every; k < s + l; k += every) {
+                        const x = a[0] + ux * (k - s) - uz * o, z = a[1] + uz * (k - s) + ux * o;
+                        if (open(k) && inCell(x, z) && !yields.some((q) => Math.hypot(q.x - x, q.z - z) < 4) && !crossings.some((c) => Math.hypot(c.x - x, c.z - z) < BY_RAILS) && !parts.some((q) => q.r !== r && q.pts.length > 1 && lineDist(q.pts, x, z) < q.r.w / 2 + 1)) put(x, z, Math.atan2(ux, uz), k);
+                    }
+                    s += l;
                 }
-                s += l;
-            }
+            };
+            if (hasPosts(r)) along(POST.every, 0, POST.out, (x, z, yaw) => stand(all, edgePost(), x, z, yaw));
+            if (winter && hasStakes(r)) along(STAKE.every, STAKE.first, STAKE.out, (x, z, yaw, k) => stand(all, snowStake((k * 0.618 + (side > 0 ? 0.37 : 0)) % 1), x, z, yaw));
         }
     }
     // the yards and the ways in to them (farms.ts), under the roads they come from; a yard's rim, where grass comes into the gravel, is RIM wide

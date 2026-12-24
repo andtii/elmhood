@@ -27,7 +27,7 @@ import { buffersOf } from '../packed.ts';
 import { inPasture, pastureFence, pasturesOf, type Pasture } from './pastures.ts';
 import region from '../../../../../town/region.json';
 
-export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours; litest?: boolean };
+export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours; litest?: boolean; /** do the snow stakes stand (sky/season.ts stakesOut)? */ winter?: boolean };
 
 /** A far block that isn't there (beyond the region): kept as having no lakes. */
 class Missing extends Error {}
@@ -224,7 +224,7 @@ function pasturesIn(b: MidBlock, classes: Uint8Array, all: readonly FarHouse[], 
     }).filter((p, i, l) => !l.slice(0, i).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 110));
 }
 
-export async function workLight({ url, tx, ty, rails, edges, colours, litest }: LightJob): Promise<LightCell> {
+export async function workLight({ url, tx, ty, rails, edges, colours, litest, winter }: LightJob): Promise<LightCell> {
     // (roads or houses that fail to come leave the ground without them, not without its ground; the next cell asks again)
     const [{ b, classes }, roads, all] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[]), housesOf(url).catch(() => [] as FarHouse[])]);
     // the levels of the lakes in and round the cell, one per lake
@@ -236,7 +236,7 @@ export async function workLight({ url, tx, ty, rails, edges, colours, litest }: 
     const { places: every, barns, faces, pastures = [] } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
     const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places, pastures);
     const box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, close = pastures.filter((p) => Math.abs(p.x - c.x - LIGHT / 2) < LIGHT && Math.abs(p.z - c.z - LIGHT / 2) < LIGHT);
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks, close);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks, close, winter);
     // the pastures: their fences by the stretch, what grazes in one with the cell its middle lies in
     const fences = close.flatMap((p) => pastureFence(p, box));
     cell.pastures = close.filter((p) => p.x >= box.minX && p.x < box.maxX && p.z >= box.minZ && p.z < box.maxZ);
