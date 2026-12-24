@@ -1,11 +1,13 @@
 import { clamp, clear, NEON } from './kit.ts';
 import { GH, GW } from './types.ts';
 import type { Ralsrusch } from './ralsrusch.ts';
+import type { PadKeys } from './types.ts';
 
 export const railCard = {
     id: 'ralsrusch', title: 'Rälsrusch', tag: '1P', colour: NEON.amber,
     blurb: 'I full fart över Möckeln',
     howto: '← → Byt spår · A Hoppa · B Turbo efter fem lyktor',
+    padHow: (k: PadKeys) => `${k.go} byter spår · ${k.a} hoppar · ${k.b} turbo efter fem lyktor`,
     preview: railPicture,
 };
 

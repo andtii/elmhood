@@ -47,6 +47,9 @@ export interface SeatGame extends Game {
     scoreOf(seat: number): number;
 }
 
+/** What the buttons of a hand controller are called: the stick, A, B and the other view (arcade/words.ts). */
+export type PadKeys = { go: string; a: string; b: string; view: string };
+
 export const isSeatGame = (g: Game): g is SeatGame => typeof (g as SeatGame).stepSeats === 'function';
 
 export type GameDef = {
@@ -58,6 +61,8 @@ export type GameDef = {
     blurb: string;
     /** how to play, Swedish, short */
     howto: string;
+    /** the same with a hand controller, given its buttons' names */
+    padHow: (k: PadKeys) => string;
     /** the marquee's colour */
     colour: string;
     /** how many can play it together at one machine (1, or left out: alone against the machine) */

@@ -552,5 +552,6 @@ function drawDart(g: CanvasRenderingContext2D, x: number, y: number, s: number) 
 export const DART: GameDef = {
     ...dartCard,
     howto: '← → ↑ ↓ sikta · håll A och släpp för att kasta · ringen visar var pilen kan landa · fler vid tavlan turas om',
+    padHow: (k) => `${k.go} siktar · håll ${k.a} och släpp för att kasta · ringen visar var pilen kan landa · fler vid tavlan turas om`,
     make: (seed) => new Dart(seed),
 };

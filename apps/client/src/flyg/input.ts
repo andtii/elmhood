@@ -1,6 +1,8 @@
 // Keys, mouse, touch and a gamepad made into one steering (flight.ts: Input) and the few presses the game has.
 // Up is up. A key comes on over a moment, so a tap is a small turn.
+import { BUTTON } from '../input/buttons.ts';
 import { steerStick, stick } from '../input/pad.ts';
+import { FLYG, holds } from '../input/games.ts';
 import { listen } from '../portalgame/controls.ts';
 import type { Input } from './flight.ts';
 
@@ -8,7 +10,7 @@ export type Press = 'act' | 'pause';
 type Act = 'left' | 'right' | 'up' | 'down' | 'fast' | 'slow';
 const HOLD: Record<string, Act> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', ShiftLeft: 'fast', ShiftRight: 'fast', KeyQ: 'slow', KeyC: 'slow' };
 const PRESS: Record<string, Press> = { Space: 'act', KeyX: 'act', KeyE: 'act', Enter: 'act', Escape: 'pause', KeyP: 'pause' };
-const PAD: [number, Press][] = [[0, 'act'], [9, 'pause']];
+const PAD: [number, Press][] = [[BUTTON.A, 'act'], [BUTTON.Start, 'pause']];
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 export function makeControls(canvas: HTMLElement, on: (p: Press) => void) {
@@ -24,7 +26,7 @@ export function makeControls(canvas: HTMLElement, on: (p: Press) => void) {
             let x = c.axis('left', 'right'), y = c.axis('down', 'up'), fast = held.has('fast'), slow = held.has('slow'), fine = false;
             const p = c.gamepad();
             if (p) {
-                const b = (n: number) => !!p.buttons[n]?.pressed, ax = steerStick(p.axes[0] ?? 0), ay = stick(p.axes[1] ?? 0); if (ax || ay) { x = ax; y = -ay; fine = true; } if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = 1; if (b(13)) y = -1; fast ||= (p.buttons[7]?.value ?? 0) > 0.2; slow ||= (p.buttons[6]?.value ?? 0) > 0.2;
+                const b = (n: number) => !!p.buttons[n]?.pressed, ax = steerStick(p.axes[0] ?? 0), ay = stick(p.axes[1] ?? 0); if (ax || ay) { x = ax; y = -ay; fine = true; } if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = 1; if (b(13)) y = -1; fast ||= (p.buttons[BUTTON.RT]?.value ?? 0) > 0.2 || holds(p, FLYG.fast); slow ||= (p.buttons[BUTTON.LT]?.value ?? 0) > 0.2 || holds(p, FLYG.slow);
             }
             if (touch.x || touch.y) { x = touch.x; y = touch.y; fine = true; }
             const back = Math.exp(-dt * 1.5); mouse.x *= back; mouse.y *= back; if (!fine) { x = clamp(x + mouse.x); y = clamp(y + mouse.y); }

@@ -17,7 +17,9 @@ import { say } from '../hud/say.ts';
 import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
+import { ARCADE, hits, holds } from '../input/games.ts';
 import { gamepad } from '../input/pad.ts';
+import { orPad } from './words.ts';
 
 export type Practice = { partner?: { held: Pad; hits: Pad } };
 
@@ -67,6 +69,7 @@ export class Session {
         if (!this.link?.together) return this.link?.refused ? 'full' : 'solo';
         return 'online';
     }
+    private readonly pressed = hits();
     private prev: Pad = { ...NO_PAD };
     private acc = 0;
     /** steps of the game being played (the host's, for a guest: it comes in its frames) */
@@ -140,8 +143,9 @@ export class Session {
             const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0, b = (i: number) => !!gp.buttons[i]?.pressed;
             p.left ||= ax < -0.4 || b(14); p.right ||= ax > 0.4 || b(15);
             p.up ||= ay < -0.4 || b(12); p.down ||= ay > 0.4 || b(13);
-            p.a ||= b(0) || b(7); p.b ||= b(2) || b(6);
-            if (b(1)) this.onClose();
+            p.a ||= holds(gp, ARCADE.a); p.b ||= holds(gp, ARCADE.b);
+            if (this.pressed(gp, ARCADE.view)) this.view?.toggleCamera?.();
+            if (holds(gp, ARCADE.away)) this.onClose();
         }
         return p;
     }
@@ -276,7 +280,7 @@ export class Session {
             const b = bestOf(this.id), mine = bests()[this.id];
             g.fillStyle = '#ffc845'; g.fillText(b ? `REKORD: ${b.score} · ${b.name.toUpperCase().slice(0, 12)}` : 'INGET REKORD ÄN', GW / 2, 170);
             if (mine) { g.fillStyle = '#2de2e6'; g.fillText(`DITT BÄSTA: ${mine.score}`, GW / 2, 184); }
-            if (Math.floor(this.t * 2) % 2 === 0) { g.font = 'bold 14px "Courier New", monospace'; g.fillStyle = '#ff3ea5'; g.fillText(TOUCH ? 'TRYCK A' : 'TRYCK MELLANSLAG', GW / 2, 202); }
+            if (Math.floor(this.t * 2) % 2 === 0) { g.font = 'bold 14px "Courier New", monospace'; g.fillStyle = '#ff3ea5'; g.fillText(orPad(TOUCH ? 'TRYCK A' : 'TRYCK MELLANSLAG', (k) => 'TRYCK ' + k.a), GW / 2, 202); }
         }
         const link = this.link;
         if (link?.together) {

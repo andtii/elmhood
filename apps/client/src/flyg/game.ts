@@ -7,6 +7,8 @@ import { Mesh, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, ShaderMateria
 import { signal } from 'sigx';
 import { LITE, TOUCH } from '../device.ts';
 import { gameScreen } from '../games/gameScreen.ts';
+import { FLYG, named, type Does } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { loadJson, save } from '../storage.ts';
 import { DT, jump, JET_TIME, KIND, newFlyer, Obstacles, openChute, SHIP_TIME, STILL, step, type Flyer } from './flight.ts';
 import { Pace } from '../portalgame/pace.ts';
@@ -48,7 +50,7 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
     const close = (at?: Place) => { if (closed) return; closed = true; here.on = false; cancelAnimationFrame(raf); ctl.close(); sound.close(); stop(); el.remove(); flygProbe.state = () => null; leave(at); }; out = close; here.on = true;
     const card = (e: HTMLElement, html: string, acts: [string, () => void][]) => { e.innerHTML = html + '<div class="fk-row"></div>'; for (const [t, f] of acts) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { sound.click(); f(); }; e.querySelector('.fk-row')!.append(b); } e.hidden = false; ctl.free(); e.querySelector('button')?.focus(); };
     let again = () => {};
-    const pause = (on: boolean) => { if (paused === on || !doneEl.hidden) return; paused = on; sound.muffle(on); ctl.clear(); if (on) card(pauseEl, '<h1>Paus</h1>', [['Fortsätt', () => pause(false)], ['Börja om', () => { pause(false); again(); }]]); else { pauseEl.hidden = true; el.focus(); } };
+    const pause = (on: boolean) => { if (paused === on || !doneEl.hidden) return; paused = on; sound.muffle(on); ctl.clear(); if (on) card(pauseEl, '<h1>Paus</h1>', [['Fortsätt', () => pause(false)], ['Börja om', () => { pause(false); again(); }], ...(hands() === 'pad' ? [['Till stan', () => close()] as [string, () => void]] : [])]); else { pauseEl.hidden = true; el.focus(); } };
     $('.fk-pausebtn').onclick = () => pause(!paused); const hidden = () => { if (document.hidden) pause(true); }; document.addEventListener('visibilitychange', hidden);
     onPress = (p) => { if (p === 'pause') pause(!paused); }; stop = () => document.removeEventListener('visibilitychange', hidden);
 
@@ -72,15 +74,17 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         let phase: Phase = 'pad', t = 0, f: Flyer = newFlyer(SITE.x, deck, SITE.z, 0), was: Flyer = { ...f }, acc = 0, got = 0, extra = 0, given = 0, sayTill = 0, stride = 0, push = 0, jetPush = 0, cy = 0, cp = 0, dist = 5, up = 2, fov = 62, tilt = 0, landedAt: Place | null = null, away: { x: number; y: number; z: number; yaw: number; v: number; t: number } | null = null, fall = 0, near = '';
         const p = { x: 0, y: 0, z: 13.4, yaw: 0, v: 0 }, S = { x: 0, y: 3.75, z: -3, yaw: 0 };
         const say = (text: string, s = 4.5) => { sayEl.textContent = text; sayEl.classList.add('on'); sayTill = w.t + s; };
-        const keys = (...k: [string, string][]) => { keysEl.innerHTML = TOUCH ? '' : k.map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join(''); };
+        // written anew when a controller is taken up or put down on the way
+        let told: [string, string, (Does | string)?][] = [], as = hands();
+        const keys = (...k: typeof told) => { told = k; as = hands(); const pad = as === 'pad'; keysEl.innerHTML = TOUCH && !pad ? '' : k.map(([a, b, d]): [string, string] => [!pad || !d ? a : typeof d === 'string' ? d : named(d), b]).map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join(''); };
         const go = (to: Phase) => { phase = to; t = 0; };
         const begin = () => {
             go('pad'); Object.assign(p, { x: 0, y: 0, z: 13.4, yaw: 0, v: 0 }); gone.clear(); lights.again(); got = extra = given = 0; near = ''; away = null; landedAt = null; doneEl.hidden = true; hud.classList.add('off'); aim.visible = chute.visible = false; chute.scale.setScalar(1); chute.rotation.set(0, 0, 0); pad.visible = portal.visible = true; portal.scale.setScalar(1); ship.root.visible = true; w.scene.add(who.root); who.root.visible = true; who.pose = 'stand'; who.push = 0; who.cut(); cy = Math.PI; cp = -0.1; dist = 4.6; up = 1.5; fov = 58; sound.level = 0; sound.portal(); set(v.spores, '0'); ctl.clear(); ctl.name('');
-            keys(['W A S D', 'gå'], ['Esc', 'paus']); say('Portalen har gjort dig till flygare. Kantarellen är på väg in för att hämta dig.', 7);
+            keys(['W A S D', 'gå', FLYG.steer], ['Esc', 'paus', FLYG.pause]); say('Portalen har gjort dig till flygare. Kantarellen är på väg in för att hämta dig.', 7);
         }; again = begin;
-        const start = () => { const y = deck + S.y + 26; f = newFlyer(SITE.x, y, SITE.z + S.z - 90, 0); f.v = 60; f.pitch = 0.1; was = { ...f }; acc = 0; go('fly'); hud.classList.remove('off'); keys(['W A S D', 'styr'], ['Shift', 'fart'], ['Q', 'sakta'], ['Mellanslag', 'hoppa']); ctl.name('Hoppa'); say('Samla de lila stjärnsporerna. Fem sporer ger en sekund till med jetmotorerna.', 6); };
-        const leap = (self: boolean) => { if (!self) jump(f); f.left = JET_TIME + extra; given = extra; was = { ...f }; away = { x: f.x, y: f.y + 6, z: f.z, yaw: f.yaw, v: f.v, t: 0 }; w.scene.add(who.root); who.pose = 'jet'; dist = 9; sound.level = 2; sound.jump(); ctl.shake(0.8); keys(['W A S D', 'styr'], ['Shift', 'fart'], ['Q', 'sakta'], ['Mellanslag', 'fallskärm']); ctl.name('Fallskärm'); say(self ? 'Skeppet måste hem och ladda. Jetmotorerna tar dig vidare.' : 'Jetmotorerna är igång. Flyg dit du vill landa.', 4); };
-        const canopy = (self: boolean) => { if (!self) openChute(f); was = { ...f }; who.pose = 'hang'; chute.visible = true; fall = 0; sound.level = 3; sound.chute(); ctl.shake(0.6); keys(['A D', 'sväng'], ['W', 'bromsa'], ['S', 'dyk']); ctl.name(''); say('Ringen visar var du landar.', 4); };
+        const start = () => { const y = deck + S.y + 26; f = newFlyer(SITE.x, y, SITE.z + S.z - 90, 0); f.v = 60; f.pitch = 0.1; was = { ...f }; acc = 0; go('fly'); hud.classList.remove('off'); keys(['W A S D', 'styr', FLYG.steer], ['Shift', 'fart', FLYG.fast], ['Q', 'sakta', FLYG.slow], ['Mellanslag', 'hoppa', FLYG.act]); ctl.name('Hoppa'); say('Samla de lila stjärnsporerna. Fem sporer ger en sekund till med jetmotorerna.', 6); };
+        const leap = (self: boolean) => { if (!self) jump(f); f.left = JET_TIME + extra; given = extra; was = { ...f }; away = { x: f.x, y: f.y + 6, z: f.z, yaw: f.yaw, v: f.v, t: 0 }; w.scene.add(who.root); who.pose = 'jet'; dist = 9; sound.level = 2; sound.jump(); ctl.shake(0.8); keys(['W A S D', 'styr', FLYG.steer], ['Shift', 'fart', FLYG.fast], ['Q', 'sakta', FLYG.slow], ['Mellanslag', 'fallskärm', FLYG.act]); ctl.name('Fallskärm'); say(self ? 'Skeppet måste hem och ladda. Jetmotorerna tar dig vidare.' : 'Jetmotorerna är igång. Flyg dit du vill landa.', 4); };
+        const canopy = (self: boolean) => { if (!self) openChute(f); was = { ...f }; who.pose = 'hang'; chute.visible = true; fall = 0; sound.level = 3; sound.chute(); ctl.shake(0.6); keys(['A D', 'sväng', FLYG.steer], ['W', 'bromsa', `${named(FLYG.steer)} ↑`], ['S', 'dyk', `${named(FLYG.steer)} ↓`]); ctl.name(''); say('Ringen visar var du landar.', 4); };
         const landed = () => {
             go('landed'); landedAt = { x: f.x, z: f.z, yaw: f.yaw }; who.pose = 'land'; aim.visible = false; hud.classList.add('off'); keys(); ctl.name(''); sound.land(f.wet); ctl.shake(1); fall = 0;
             let d = Infinity; for (const q of land.things.places) { const l = Math.hypot(q.x - f.x, q.z - f.z); if (l < d) { d = l; near = q.name; } } const at = d < Math.max(900, (land.things.places.find((q) => q.name === near)?.r ?? 0) * 1.2); if (!at) near = `${km(d)} från ${near}`; else if (!kept.places.includes(near)) kept.places.push(near); kept.best = Math.max(kept.best, got); save(KEY, JSON.stringify(kept)); say(f.wet ? `Plask! Du landade i vattnet, ${near}.` : `Du landade: ${near}.`, 3.2);
@@ -108,7 +112,7 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         const sim = (inp: typeof STILL) => { was = { ...f }; const self = step(f, inp, O); if (self) { if (f.mode === 'jet') leap(true); else if (f.mode === 'chute') canopy(true); else if (f.mode === 'down') landed(); } const hit = caught(spores, gone, was as Spore, f, CATCH[f.mode]); for (const i of hit) { lights.take(i); got++; sound.spore(); ctl.shake(0.15); } if (hit.length) { set(v.spores, String(got)); extra = Math.min(MOST_EXTRA, Math.floor(got / PER_SECOND)); if (f.mode === 'jet' && extra > given) { f.left += extra - given; given = extra; } } };
 
         const tick = (dt: number) => {
-            t += dt; const inp = ctl.read(dt); if (w.t > sayTill) sayEl.classList.remove('on'); let post = 0; skin.uniforms.t!.value = w.t;
+            t += dt; const inp = ctl.read(dt); if (as !== hands()) keys(...told); if (w.t > sayTill) sayEl.classList.remove('on'); let post = 0; skin.uniforms.t!.value = w.t;
             if (phase === 'pad' || phase === 'board') {
                 const u = phase === 'pad' ? shipIn() : 1; const open = phase === 'board' ? 1 : ease((t - STANDS - 0.2) / 1.3); ship.set(open, ease((u - 0.72) / 0.2), 1 - ease((u - 0.86) / 0.14), w.t); if (phase === 'pad' && t - dt < STANDS && t >= STANDS) { sound.thump(); ctl.shake(0.5); } if (phase === 'pad' && t - dt < STANDS + 1.3 && t >= STANDS + 1.3) { say(TOUCH ? 'Kantarellen har landat. Gå upp för landgången.' : 'Kantarellen har landat. Gå upp för landgången, eller tryck mellanslag.', 9); ctl.name('Gå ombord'); }
                 const near = Math.hypot(ship.root.position.x - pad.position.x, ship.root.position.z - pad.position.z); sound.air(0, phase === 'pad' ? Math.max(0, 1 - near / 700) * (1 - ease((u - 0.9) / 0.1)) * 0.9 : 0, 0);

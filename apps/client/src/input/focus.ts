@@ -4,7 +4,7 @@
 // main.tsx loads this file when there is a controller, and only then.
 import { BUTTON } from './buttons.ts';
 import { picture, rawPad, steerStick, stick, take } from './pad.ts';
-import { playing, watchPlaying } from './playing.ts';
+import { playing, plays, seen, watchPlaying } from './playing.ts';
 
 export type Way = 'up' | 'down' | 'left' | 'right';
 export type Box = { left: number; top: number; right: number; bottom: number };
@@ -151,8 +151,9 @@ export function ways() {
  *  first button that doesn't close it). `esc` false: B does nothing. `walk`: one goes on walking with the left stick.
  *  `cross`: a picture (pad.ts): the left stick moves it, the triggers zoom and A chooses what is under the cross, until the
  *  d-pad goes to a button. `close`: the button B presses, where Esc doesn't close it.
- *  `late`: it comes by itself in the middle of a game, so what one was pressing then isn't meant for it. */
-type Screen = { at: string; first?: readonly string[]; esc?: false; walk?: true; cross?: true; close?: string; late?: true };
+ *  `late`: it comes by itself in the middle of a game, so what one was pressing then isn't meant for it.
+ *  `start`: Start closes it, as it opened it. */
+type Screen = { at: string; first?: readonly string[]; esc?: false; walk?: true; cross?: true; close?: string; late?: true; start?: true };
 const SCREENS: readonly Screen[] = [
     { at: '.trouble', first: ['.go'], esc: false },
     { at: '.join.over', esc: false },
@@ -160,7 +161,7 @@ const SCREENS: readonly Screen[] = [
     { at: '.kc', first: ['.kc-shuffle'] },
     { at: '.em-wheel' },
     { at: '.note-writer', first: ['textarea'], close: '.note-cancel' },
-    { at: '.hud .hud-menu, .hud .hud-help', first: ['.menu-grid .menu-tile', '.board-start button'] },
+    { at: '.hud .hud-menu, .hud .hud-help', first: ['.menu-grid .menu-tile', '.board-start button'], start: true },
     { at: '.hi', first: ['.hi-card'] },
     { at: '.ev-view' },
     // (its waiting room is a screen of its own: one begins on Starta or Redo, not where the button one pressed was)
@@ -168,6 +169,10 @@ const SCREENS: readonly Screen[] = [
     { at: '.gl', first: ['.gl-main'] },
     { at: '.hub', first: ['.hub-tile, .hub-place, .tl-on'] },
     { at: '.map', cross: true, first: ['.map-go', '.map-sel button', '.map-person', '.map-zoom button'] },
+    // the cards of the games behind a portal: their menus, the pause, how it went
+    { at: '.bg-paused, .fj-pause, .fk-pause', first: ['.bg-go', '.fj-resume'], start: true },
+    { at: '.bg-menu, .bg-map, .fj-menu, .fj-done', first: ['.bg-go', '.fj-go'] },
+    { at: '.fk-card:has(button)', esc: false },
     // how a match or a hole went
     { at: '.ct-end, .pg-end', walk: true, late: true, close: '.ct-btn, .pg-btn' },
     { at: '.dg-result:has(.dg-btn:not(:disabled))', walk: true, late: true, close: '.dg-btn' },
@@ -193,7 +198,7 @@ const barNow = () => { const root = document.querySelector<HTMLElement>(BAR.at);
 function escape() {
     const on = document.activeElement ?? document.body;
     on.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true }));
-    playing.by = 'pad';   // (no key was pressed)
+    plays('pad');   // (no key was pressed)
 }
 
 const FAST = 900, LATE = 700;
@@ -233,7 +238,7 @@ export function walker() {
         if (a) m.press(up.root, wanted);
         else if (bar && (b || start)) bar = false;
         else if (b) { if (m.leave()) return; if (up.s.close) up.root.querySelector<HTMLElement>(up.s.close)?.click(); else if (up.s.esc !== false) escape(); }
-        else if (start && up.root.matches('.hud-menu')) escape();
+        else if (start && up.s.start) escape();
     };
 }
 
@@ -245,6 +250,7 @@ export function startFocus() {
         const pad = rawPad();
         if (!pad) { raf = 0; take(''); return; }
         raf = requestAnimationFrame(frame);
+        seen(pad);   // (at once, so the first press shows the ring too)
         step(pad, now, Math.min(0.05, (now - last) / 1000)); last = now;
     };
     const go = () => { raf ||= requestAnimationFrame(frame); };
