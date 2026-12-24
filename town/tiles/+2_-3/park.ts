@@ -34,6 +34,9 @@ const WALLS: [XZ[], number][] = [
     [[[658, 546.9], [700, 572.1], [728, 588.4]], 0.6],
 ];
 
+/** Fieldstones, most of them overgrown. */
+const MOSSY = ['#6f7f3c', '#7f8f45', '#5f6f38', '#7a776c', '#8b9150', '#66645b'].map((c) => new Color(c));
+
 const TIMBER = new Color('#5a4232'), ROOF = new Color('#3f3129'), FASCIA = new Color('#2e241e');
 const BOARD_BACK = new Color('#6b5240'), BLACK = new Color('#1d1e1f'), STEEL = new Color('#2b2d2f');
 const GRAVEL = new Color('#7d766a'), STONE = new Color('#7d7a74'), ASH = new Color('#2f2c29');
@@ -58,7 +61,7 @@ export function buildPark(h: H) {
     // The old stone walls through the wood, where the laser sees them (Laserdata skog, © Lantmäteriet,
     // processed): with openings where a path or a lane goes through.
     const yard = { m: solid, solid: walk, y: h, month: 1 };
-    for (const [line, high] of WALLS) stoneWall(yard, line, high, 0.9);
+    for (const [line, high] of WALLS) stoneWall(yard, line, high, 0.9, undefined, MOSSY);
 
     // ---- the club's board: u back along tee 1, v towards the mat ----------
     {
