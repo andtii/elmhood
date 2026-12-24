@@ -884,7 +884,7 @@ export const Player = component((ctx) => {
         if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic
         if (input.justPressed('emotes') && !gameNow() && !frozen && !bare) toggleWheel(true);
-        if (input.justPressed('mic') && !gameNow() && !frozen) void toggleMic();
+        if (input.justPressed('mic') && !gameNow() && !frozen && !bare) void toggleMic();
         still = frozen;
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
         if (selfie.on) {
