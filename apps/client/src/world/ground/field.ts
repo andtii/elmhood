@@ -7,8 +7,8 @@ import type { XZ } from '@elmhood/town-kit';
 
 export const FAR = 8;          // field value meaning "well outside"
 const SPECK = 1.1, SPECK_SIZE = 4;   // how far from the surfaces about it, and how many samples, at most
-/** How far outside both a sample on the seam between two shapes may lie (m). */
-const SEAM = 0.3;
+/** How far outside both a sample on the seam between two shapes may lie (m): a street drawn narrower than its fronts are paved up to leaves 0.65 between. */
+const SEAM = 0.4;
 export const FIELD_RES = 1;    // metres per sample
 
 /** As an owner: the shape is taken out of what is stamped so far. */
