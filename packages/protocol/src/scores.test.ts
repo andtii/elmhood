@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryPlayerStore, PLAIN, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { sha256Hex, type PlayerKind } from './jointoken.ts';
-import { ARCADE_GAMES, handleScores, memoryScoreStore, mergeTop, paceLimit, PLAY_MAX_MS, SCORE, SCORE_PACE, SCORES_PATH, SERVER_LISTS, takeResults, type ScoresReply, type TopLists } from './scores.ts';
+import { ARCADE_GAMES, PAGE_GAMES, handleScores, memoryScoreStore, mergeTop, paceLimit, PLAY_MAX_MS, SCORE, SCORE_PACE, SCORES_PATH, SERVER_LISTS, takeResults, type ScoresReply, type TopLists } from './scores.ts';
 import { swedishWeek } from './civil.ts';
 import type { GameResult } from './games.ts';
 
@@ -92,6 +92,13 @@ test('scores: refused without a session, from elsewhere, for an unknown game or 
     assert.equal((await h.post('ann', { game: 'algen', score: 6 })).status, 200);
 });
 
+test('scores: fishing off a jetty has a list of its own, within its pace', async () => {
+    const h = await hall(['ann', 'account']);
+    assert.equal((await h.post('ann', { game: 'fiske', score: 135, ms: 60_000 })).status, 200);
+    assert.equal((await h.get()).top.fiske?.[0]?.score, 135);
+    assert.equal((await h.post('ann', { game: 'fiske', score: 3_999, ms: 5_000 })).status, 422);
+});
+
 test('scores: a banned player can\'t, and old entries go', async () => {
     const h = await hall(['ann', 'account'], ['bo', 'account']);
     assert.equal((await h.post('ann', { game: 'luftpuck', score: 7 })).status, 200);
@@ -102,7 +109,8 @@ test('scores: a banned player can\'t, and old entries go', async () => {
 });
 
 test('scores: every game has a pace, and the limit grows with the time played up to its cap', () => {
-    assert.deepEqual(Object.keys(SCORE_PACE).sort(), [...ARCADE_GAMES].sort());
+    assert.deepEqual(Object.keys(SCORE_PACE).sort(), [...PAGE_GAMES].sort());
+    for (const g of ARCADE_GAMES) assert.ok(PAGE_GAMES.includes(g));
     assert.equal(paceLimit('tegelkross', 0), 1_000);
     assert.equal(paceLimit('tegelkross', 60_000), 7_000);
     assert.equal(paceLimit('algen', PLAY_MAX_MS), 200_000);

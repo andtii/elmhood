@@ -10,7 +10,7 @@ export const X_ORDER = [
     'train', 'vehicle', 'ski',
     'arcade', 'minigolf', 'pool', 'shuffle', 'basket', 'bowling', 'boule',
     'glide', 'linbana', 'board', 'bike', 'taxi', 'flyg', 'fjall', 'carried',
-    'tramp', 'konsert', 'graffiti', 'tame',
+    'tramp', 'konsert', 'graffiti', 'tame', 'fiske',
 ] as const;
 export type XWhat = (typeof X_ORDER)[number];
 /** Those that a seat is offered beside, over their prompt ("Sätt dig" is Z, not X); by the others one doesn't sit down. */
