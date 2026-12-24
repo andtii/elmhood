@@ -1,5 +1,6 @@
 // Procedural canvas textures for vegetation (made once, shared by all tiles).
 import { CanvasTexture, SRGBColorSpace, RepeatWrapping, LinearMipmapLinearFilter } from 'three';
+import { BARK_COLUMNS, BARK_RIM, barkU, type Bark } from './placement.ts';
 import { rng } from './rand.ts';
 
 function canvas(w: number, h: number) {
@@ -120,27 +121,34 @@ export const hedgeTexture = (() => {
 })();
 
 /**
- * Bark (BARK_M of a trunk, placement.ts): u 0..0.5 furrowed (long plates parted by dark jagged cracks), u 0.5..1 birch (white, thin dark
- * lines across, a few black scars). v runs up the trunk and repeats; a birch's dark foot is in its corners' colours (species.ts).
+ * Bark (BARK_M of a trunk, placement.ts): a column each (barkU there): plates (oak, pine: long ones parted by dark jagged cracks), birch (white, thin dark
+ * lines across, a few black scars), ridges (linden, maple: grey, finely furrowed lengthwise), scales (spruce: small round flakes). v runs up the trunk and repeats; a birch's dark foot is in its corners' colours (species.ts).
  */
 export const barkTexture = (() => {
-    const W = 512, H = 512, half = W / 2;
-    const [c, g] = canvas(W, H);
+    const cell = 256, H = 512, rim = cell * BARK_RIM, half = cell - 2 * rim;   // (half: once round a trunk)
+    const [c, g] = canvas(cell * BARK_COLUMNS, H);
     const r = rng(11);
-    /** Draws it again a whole turn away, so what crosses an edge of a cell goes on at the other one. */
-    const round = (x0: number, draw: () => void) => {
-        g.save(); g.beginPath(); g.rect(x0, 0, half, H); g.clip();
-        for (const dx of [-half, 0, half]) for (const dy of [-H, 0, H]) { g.save(); g.translate(x0 + dx, dy); draw(); g.restore(); }
+    /** The column of a bark, its rims too, in one colour. */
+    const fill = (b: Bark, colour: string) => { g.fillStyle = colour; g.fillRect(barkU(b)[0] * cell * BARK_COLUMNS - rim, 0, cell, H); };
+    /** Draws it again a whole turn away, so what crosses an edge of a trunk's turn goes on at the other one, and in the rims. `near`: x, y and how far from there it reaches: copies that don't come
+     *  into the column aren't drawn. */
+    const round = (b: Bark, draw: () => void, near?: readonly [number, number, number]) => {
+        const x0 = barkU(b)[0] * cell * BARK_COLUMNS;
+        g.save(); g.beginPath(); g.rect(x0 - rim, 0, cell, H); g.clip();
+        for (const dx of [-half, 0, half]) for (const dy of [-H, 0, H]) {
+            if (near && (Math.abs(near[0] + dx - half / 2) > half / 2 + rim + near[2] || Math.abs(near[1] + dy - H / 2) > H / 2 + near[2])) continue;
+            g.save(); g.translate(x0 + dx, dy); draw(); g.restore();
+        }
         g.restore();
     };
     // furrowed: long plates, some lighter than others, parted by jagged cracks that run up it and by short slanting ones between those
-    g.fillStyle = 'hsl(27, 15%, 43%)'; g.fillRect(0, 0, half, H);
-    const COLS = 13, STEPS = 18, wide = half / COLS;
+    fill('plates', 'hsl(27, 15%, 43%)');
+    const COLS = 11, STEPS = 18, wide = half / COLS;
     // where crack k is at step s; its first step is its last, so the picture meets itself
     const xs = Array.from({ length: COLS }, (_, k) => Array.from({ length: STEPS }, () => (k + 0.5) * wide + (r() - 0.5) * wide * 0.7)), crack = (k: number, s: number) => xs[(k + COLS) % COLS]![s % STEPS]! + Math.floor(k / COLS) * half;
     for (let k = 0; k < COLS; k++) for (let s = Math.floor(r() * 3); s < STEPS;) {
         const n = 2 + Math.floor(r() * 4), l = 36 + r() * 15, hue = 24 + r() * 6, from = s, slant = (r() - 0.5) * 18, slant2 = (r() - 0.5) * 18;
-        round(0, () => {
+        round('plates', () => {
             const y = (q: number) => (q / STEPS) * H;
             g.fillStyle = `hsl(${hue}, 15%, ${l}%)`; g.beginPath(); g.moveTo(crack(k, from), y(from) - slant);
             for (let q = from; q <= from + n; q++) g.lineTo(crack(k, q), y(q) - (q === from ? slant : q === from + n ? slant2 : 0));
@@ -151,25 +159,42 @@ export const barkTexture = (() => {
         s += n;
     }
     // the grain, up and down
-    for (let i = 0; i < 520; i++) { const x = r() * half, y = r() * H, w = 0.8 + r() * 1.2, h = 6 + r() * 26, dark = r() < 0.6; round(0, () => { g.fillStyle = dark ? 'rgba(50,40,33,0.35)' : 'rgba(200,184,164,0.22)'; g.fillRect(x, y, w, h); }); }
+    for (let i = 0; i < 520; i++) { const x = r() * half, y = r() * H, w = 0.8 + r() * 1.2, h = 6 + r() * 26, dark = r() < 0.6; round('plates', () => { g.fillStyle = dark ? 'rgba(50,40,33,0.35)' : 'rgba(200,184,164,0.22)'; g.fillRect(x, y, w, h); }, [x, y, 34]); }
     for (let k = 0; k < COLS; k++) {
         const ws = Array.from({ length: STEPS }, () => 1.6 + r() * 4.2);
         // (its lit edge first, then the dark)
-        for (const [o, more, colour] of [[1.4, 0, 'rgba(186,168,148,0.5)'], [0, 0, '#352b24']] as const) round(0, () => {
+        for (const [o, more, colour] of [[1.4, 0, 'rgba(186,168,148,0.5)'], [0, 0, '#352b24']] as const) round('plates', () => {
             g.fillStyle = colour; g.beginPath();
             for (let s = 0; s <= STEPS; s++) g.lineTo(crack(k, s) - ws[s % STEPS]! / 2 + o, (s / STEPS) * H);
             for (let s = STEPS; s >= 0; s--) g.lineTo(crack(k, s) + ws[s % STEPS]! / 2 + o + more, (s / STEPS) * H);
             g.closePath(); g.fill();
         });
     }
+    /** `n` marks here and there, none reaching farther than `reach` from where it is. */
+    const spots = (b: Bark, n: number, reach: number, draw: (x: number, y: number) => () => void) => { for (let i = 0; i < n; i++) { const x = r() * half, y = r() * H; round(b, draw(x, y), [x, y, reach]); } };
     // birch
-    g.fillStyle = '#e9e7df'; g.fillRect(half, 0, half, H);
-    const mark = (n: number, draw: (x: number, y: number) => () => void) => { for (let i = 0; i < n; i++) { const d = draw(r() * half, r() * H); round(half, d); } };
-    mark(34, (x, y) => { const w = 25 + r() * 60, h = 10 + r() * 30, warm = r() < 0.4; return () => { g.fillStyle = warm ? 'rgba(214,190,165,0.22)' : 'rgba(150,152,146,0.2)'; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
-    mark(150, (x, y) => { const w = 5 + r() * 26, h = 0.8 + r() * 1.7, a = 0.35 + r() * 0.5; return () => { g.fillStyle = `rgba(52,46,42,${a})`; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
+    fill('birch', '#e9e7df');
+    spots('birch', 34, 90, (x, y) => { const w = 25 + r() * 60, h = 10 + r() * 30, warm = r() < 0.4; return () => { g.fillStyle = warm ? 'rgba(214,190,165,0.22)' : 'rgba(150,152,146,0.2)'; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
+    spots('birch', 150, 36, (x, y) => { const w = 5 + r() * 26, h = 0.8 + r() * 1.7, a = 0.35 + r() * 0.5; return () => { g.fillStyle = `rgba(52,46,42,${a})`; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
     // scars where boughs have been: small ones, and some as wide as a hand is long, which are what one sees of a birch across a field
-    const scar = (n: number, wide: number, high: number) => mark(n, (x, y) => { const w = wide * (0.7 + r() * 0.6), h = high * (0.7 + r() * 0.6), s = r() < 0.5 ? -1 : 1; return () => { g.fillStyle = 'rgba(30,26,24,0.92)'; g.beginPath(); g.moveTo(x - w, y + h * 0.7); g.quadraticCurveTo(x - w * 0.2, y - h * 1.5, x + s * 2, y - h); g.quadraticCurveTo(x + w * 0.3, y - h * 1.2, x + w, y + h * 0.8); g.quadraticCurveTo(x, y + h * 0.1, x - w, y + h * 0.7); g.fill(); }; });
-    scar(5, 22, 9); scar(6, 58, 24);
+    const scar = (n: number, wide: number, high: number) => spots('birch', n, 2 * wide, (x, y) => { const w = wide * (0.7 + r() * 0.6), h = high * (0.7 + r() * 0.6), s = r() < 0.5 ? -1 : 1; return () => { g.fillStyle = 'rgba(30,26,24,0.92)'; g.beginPath(); g.moveTo(x - w, y + h * 0.7); g.quadraticCurveTo(x - w * 0.2, y - h * 1.5, x + s * 2, y - h); g.quadraticCurveTo(x + w * 0.3, y - h * 1.2, x + w, y + h * 0.8); g.quadraticCurveTo(x, y + h * 0.1, x - w, y + h * 0.7); g.fill(); }; });
+    scar(5, 19, 8); scar(5, 46, 19);
+    // ridges: grey, with long narrow furrows that part and meet, a lit edge by each, and a pale or greenish bloom here and there
+    fill('ridges', 'hsl(30, 9%, 38%)');
+    spots('ridges', 26, 90, (x, y) => { const w = 14 + r() * 34, h = 24 + r() * 60, c = r() < 0.5 ? 'rgba(150,150,138,0.18)' : r() < 0.5 ? 'rgba(112,120,92,0.2)' : 'rgba(70,62,54,0.2)'; return () => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
+    spots('ridges', 230, 100, (x, y) => {
+        const l = 26 + r() * 62, w = 1.3 + r() * 2.5, lean = (r() - 0.5) * 13, bend = (r() - 0.5) * 9, a = 0.5 + r() * 0.35;
+        const slit = (o: number, c: string) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + o - lean, y - l); g.quadraticCurveTo(x + o + bend + w, y, x + o + lean, y + l); g.quadraticCurveTo(x + o + bend - w, y, x + o - lean, y - l); g.fill(); };
+        return () => { slit(1.7, 'rgba(168,158,144,0.36)'); slit(0, `rgba(56,49,43,${a})`); };
+    });
+    // scales: small thin flakes, lighter at their loose lower edge, brown between them
+    fill('scales', 'hsl(22, 15%, 23%)');
+    spots('scales', 760, 18, (x, y) => {
+        const w = 6.5 + r() * 7, h = 5.5 + r() * 7, turn = (r() - 0.5) * 0.9, hue = 20 + r() * 12, sat = 8 + r() * 8, l = 30 + r() * 13;
+        return () => {
+            for (const [dy, k, light] of [[1.8, 1.08, 15], [0.6, 1.02, l + 7], [-0.6, 0.94, l]] as const) { g.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`; g.beginPath(); g.ellipse(x, y + dy, w * k, h * k, turn, 0, Math.PI * 2); g.fill(); }
+        };
+    });
     const t = finish(c);
     t.wrapT = RepeatWrapping;
     return t;

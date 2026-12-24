@@ -4,13 +4,13 @@
 import { Color, Vector3, type BufferGeometry } from 'three';
 import { Geo, type V3 } from './geo.ts';
 import { LITE } from '../../device.ts';
-import { BARK_M } from './placement.ts';
+import { BARK_M, barkU, type Bark } from './placement.ts';
 import { rng } from './rand.ts';
 
 export type Bare = { wood: BufferGeometry; twigs: BufferGeometry; /** the same two, coarse, for a little way off */ midWood: BufferGeometry; midTwigs: BufferGeometry };
 /** How a kind grows without its leaves: within the same egg as its leafy crown (species.ts), so that a tree is as high and as wide the year round. */
 type Grows = {
-    seed: number; /** the trunk: where the lowest boughs leave it, and its radius (m) */ from: number; r: number; birch?: boolean;
+    seed: number; /** the trunk: where the lowest boughs leave it, and its radius (m) */ from: number; r: number; birch?: boolean; bark: Bark;
     /** the crown's middle over the ground and its half width and height (m), out to the tips of its twigs */ centre: number; rx: number; ry: number;
     boughs: number; /** how far out of the straight way a bough's knee lies, of its length */ crook?: number; /** how much of the way to its end a bough has risen where it leaves the trunk: near 1 it goes level, near 0 straight up along it */ level: number;
     /** branches on a bough, twigs on a branch, and how many of them fork */ branches: number; twigs: number; fork: number;
@@ -31,15 +31,15 @@ const v3 = (p: Vector3): V3 => [p.x, p.y, p.z];
 
 /** The wood and the twigs of a kind; `coarse`: a tenth of them, its boughs flat pieces too. */
 function grow(k: Grows, coarse = false): [wood: BufferGeometry, twigs: BufferGeometry] {
-    const wood = new Geo(), twigs = new Geo(), r = rng(k.seed), r2 = rng(k.seed + 1), U = k.birch ? 0.5 : 0, high = k.centre + k.ry * 0.96;
-    const limb = (a: Vector3, b: Vector3, ra: number, rb: number, seg: number, c = WOOD, top = WOOD, from = 0) => wood.tube(v3(a), v3(b), ra, rb, seg, c, U, U + 0.5, from / BARK_M, (from + a.distanceTo(b)) / BARK_M, top);
+    const wood = new Geo(), twigs = new Geo(), r = rng(k.seed), r2 = rng(k.seed + 1), [U, U1] = barkU(k.bark), high = k.centre + k.ry * 0.96;
+    const limb = (a: Vector3, b: Vector3, ra: number, rb: number, seg: number, c = WOOD, top = WOOD, from = 0) => wood.tube(v3(a), v3(b), ra, rb, seg, c, U, U1, from / BARK_M, (from + a.distanceTo(b)) / BARK_M, top);
     /** A bough, three-sided with an edge up: snow lies along that, and its sides stay bark. */
     const bough = (a: Vector3, b: Vector3, ra: number, rb: number) => {
         const d = b.clone().sub(a).normalize(), side = across(d), top = new Vector3().crossVectors(side, d), n = wood.count, long = a.distanceTo(b) / BARK_M;
         if (top.y < 0) top.negate();
         for (let i = 0; i <= 3; i++) {
             const t = (i / 3) * 6.283, out = top.clone().multiplyScalar(Math.cos(t)).addScaledVector(side, Math.sin(t));
-            wood.vert(v3(a.clone().addScaledVector(out, ra)), out, U + i / 6, 0, WOOD); wood.vert(v3(b.clone().addScaledVector(out, rb)), out, U + i / 6, long, WOOD);
+            wood.vert(v3(a.clone().addScaledVector(out, ra)), out, U + (U1 - U) * i / 3, 0, WOOD); wood.vert(v3(b.clone().addScaledVector(out, rb)), out, U + (U1 - U) * i / 3, long, WOOD);
         }
         const flip = new Vector3().crossVectors(top, side).dot(d) > 0;
         for (let i = 0; i < 3; i++) { const q = n + i * 2; if (flip) wood.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else wood.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
@@ -109,13 +109,13 @@ const BOUGH = new Color(0.16, 0.115, 0.085), PALE = new Color(0.5, 0.47, 0.43), 
 
 const KINDS: Record<string, Grows> = {
     // broad and domed, dense with fine reddish twigs, its boughs up and out
-    linden: { seed: 1101, from: 2.9, r: 0.27, centre: 7.4, rx: 4.5, ry: 4.7, boughs: LITE ? 12 : 15, level: 0.42, branches: 5, twigs: LITE ? 4 : 6, fork: LITE ? 0.45 : 0.9, long: 0.95, hang: 0, twig: new Color(0.115, 0.075, 0.052), tip: new Color(0.17, 0.085, 0.055) },
+    linden: { seed: 1101, bark: 'ridges', from: 2.9, r: 0.27, centre: 7.4, rx: 4.5, ry: 4.7, boughs: LITE ? 12 : 15, level: 0.42, branches: 5, twigs: LITE ? 4 : 6, fork: LITE ? 0.45 : 0.9, long: 0.95, hang: 0, twig: new Color(0.115, 0.075, 0.052), tip: new Color(0.17, 0.085, 0.055) },
     // low and round, its boughs wide apart and stout to their ends, its twigs few and thick
-    maple: { seed: 1202, from: 2.2, r: 0.29, centre: 6.6, rx: 5, ry: 4.1, boughs: LITE ? 12 : 14, level: 0.55, branches: 5, twigs: LITE ? 4 : 5, fork: LITE ? 0.45 : 0.85, long: 0.85, hang: 0, twig: new Color(0.13, 0.1, 0.075), tip: new Color(0.16, 0.1, 0.07) },
+    maple: { seed: 1202, bark: 'ridges', from: 2.2, r: 0.29, centre: 6.6, rx: 5, ry: 4.1, boughs: LITE ? 12 : 14, level: 0.55, branches: 5, twigs: LITE ? 4 : 5, fork: LITE ? 0.45 : 0.85, long: 0.85, hang: 0, twig: new Color(0.13, 0.1, 0.075), tip: new Color(0.16, 0.1, 0.07) },
     // wide and low on a stout trunk, its boughs nearly level, its twigs short, thick and in bunches
-    oak: { seed: 1606, from: 2, r: 0.43, centre: 6.5, rx: 6, ry: 4.2, boughs: LITE ? 12 : 14, level: 0.6, crook: 0.2, branches: 6, twigs: LITE ? 4 : 6, fork: LITE ? 0.5 : 1, long: 0.7, hang: 0, twig: new Color(0.12, 0.095, 0.075), tip: new Color(0.15, 0.105, 0.075) },
+    oak: { seed: 1606, bark: 'plates', from: 2, r: 0.43, centre: 6.5, rx: 6, ry: 4.2, boughs: LITE ? 12 : 14, level: 0.6, crook: 0.2, branches: 6, twigs: LITE ? 4 : 6, fork: LITE ? 0.5 : 1, long: 0.7, hang: 0, twig: new Color(0.12, 0.095, 0.075), tip: new Color(0.15, 0.105, 0.075) },
     // white and slender, its boughs steep, its long thin twigs hanging in veils
-    birch: { seed: 1303, from: 4.6, r: 0.17, birch: true, centre: 9.2, rx: 2.3, ry: 4.6, boughs: LITE ? 11 : 13, level: 0.3, branches: 4, twigs: LITE ? 4 : 6, fork: LITE ? 0.4 : 0.8, long: 1.25, hang: 0.85, twig: new Color(0.085, 0.055, 0.05), tip: new Color(0.11, 0.06, 0.055) },
+    birch: { seed: 1303, bark: 'birch', from: 4.6, r: 0.17, birch: true, centre: 9.2, rx: 2.3, ry: 4.6, boughs: LITE ? 11 : 13, level: 0.3, branches: 4, twigs: LITE ? 4 : 6, fork: LITE ? 0.4 : 0.8, long: 1.25, hang: 0.85, twig: new Color(0.085, 0.055, 0.05), tip: new Color(0.11, 0.06, 0.055) },
 };
 const made: Partial<Record<string, Bare>> = {};
 /** A bare tree of a kind, or null where it has none of its own yet. */
