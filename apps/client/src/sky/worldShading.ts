@@ -6,7 +6,8 @@
 //
 // `wxLampLight` (vec3, the lamps' and the player's flashlight's light at this pixel) is there for materials that set their own
 // light after lights_fragment_end (kuller/material.ts). A material can say how the weather takes to
-// it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
+// it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form), `wxFilm` (how much of a film of water stands
+// between them: 1 on asphalt, less on what drinks it, which is darker and dull instead).
 // `defines: { NO_WEATHER: '' }` keeps both off (animals).
 import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, ShaderChunk, ShaderLib, Vector3, Vector4 } from 'three';
 import { LITE } from '../device.ts';
@@ -93,7 +94,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform vec3 uGround, uTorchWay;
     uniform vec4 uShelterY;
     uniform vec3 uRain;
-    float wxSnow = 1.0, wxPuddle = 0.0;
+    float wxSnow = 1.0, wxPuddle = 0.0, wxFilm = 1.0;
     vec3 wxLampLight = vec3( 0.0 );
     #ifdef SNOW_DRIFTS
         uniform sampler2D tDrifts;
@@ -219,7 +220,7 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
             float lie = smoothstep( 0.6, 0.95, up );
             float pool = wxPuddle * smoothstep( 0.985, 0.998, up ) * smoothstep( 0.7, 0.745, 0.7 * n + 0.3 * f ) * smoothstep( 0.35, 0.8, wet );
             // (grass drinks it: shining as a street does, a lawn went grey)
-            roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.42 ), wet * lie * ( 0.2 + 0.8 * wxPuddle ) );
+            roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.42 ), wet * lie * ( 0.2 + 0.8 * wxPuddle * wxFilm ) );
             roughnessFactor = mix( roughnessFactor, 0.06, pool );
             float close = smoothstep( 16.0, 6.0, length( vViewPosition ) ) * pool * uRain.y;
             if ( close > 0.01 ) {
@@ -242,14 +243,14 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
             // the film of water between the puddles is a mirror too when one looks along it: a wet road is pale far off, and dark at one's feet
             float along = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
             along *= along;
-            float film = wxPuddle * lie * wet * min( 1.0, 1.7 * along * along ) * ( 0.75 + 0.25 * f ) * ( 1.0 - pool ) * ( 1.0 - 0.6 * uLampMap.w );
+            float film = wxPuddle * wxFilm * lie * wet * min( 1.0, 1.7 * along * along ) * ( 0.75 + 0.25 * f ) * ( 1.0 - pool ) * ( 1.0 - 0.6 * uLampMap.w );
             diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36 ), film );
             metalnessFactor = max( metalnessFactor, 0.86 * film );
             roughnessFactor -= 0.17 * film;
             wxPool = pool;
-            wxShine = wxPuddle * lie * max( wet * ( 0.35 + 0.35 * f ), pool );
+            wxShine = wxPuddle * lie * max( wet * wxFilm * ( 0.35 + 0.35 * f ), pool );
         #endif
-        diffuseColor.rgb *= 1.0 - wet * ( 0.12 + 0.2 * clamp( up, 0.0, 1.0 ) );
+        diffuseColor.rgb *= 1.0 - wet * ( 0.12 + ( 0.2 + 0.16 * ( 1.0 - wxFilm ) ) * clamp( up, 0.0, 1.0 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.94, 0.92, 0.89 ) * ( 0.94 + 0.06 * f ), snow );
         #ifdef SNOW_DRIFTS
         float off = length( vViewPosition ), drift = snow * smoothstep( 0.8, 0.97, up ) * smoothstep( ${DRIFTS_END}.0, ${DRIFTS_END / 4}.0, off );

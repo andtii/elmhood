@@ -112,6 +112,7 @@ const FRAG_COLOUR = /* glsl */`
     float lies = said(vSurf.z);
     wxSnow = lies >= 0.0 ? lies : t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
     wxPuddle = t < 2.5 ? 1.0 : 0.0;
+    wxFilm = t > 1.5 && t < 2.5 ? 0.1 : 1.0; // (gravel drinks the water: dark and dull between its puddles)
     #endif
 }
 `;
@@ -131,7 +132,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-13';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-14';
     return m;
 }
 
