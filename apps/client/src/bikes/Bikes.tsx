@@ -7,6 +7,8 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { bicycle } from '../townsfolk/company.ts';
 import { stillPatches, under, type Patch } from '../world/stillPatches.ts';
 import { onlySeen } from '../world/few.ts';
+import { reflective } from '../sky/reflex.ts';
+import { REFLECTOR } from '../world/cycle.ts';
 import { PROPS_LOD_DISTANCE } from '../world/props/furniture.ts';
 import { stance } from './pose.ts';
 import { away, bikes, isBicycle, paintOf, slots, standing, tileSlots } from './store.ts';
@@ -19,6 +21,8 @@ bikeMaterial.onBeforeCompile = (s, r) => {
     s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = vec4( color, 1.0 );\n#ifdef USE_INSTANCING_COLOR\nif ( color.g > 0.99 ) vColor.rgb = instanceColor.rgb;\n#endif');
 };
 bikeMaterial.customProgramCacheKey = () => 'bicycle-1';
+// (the red behind and the white in front, told by their own colours, which no paint has, send one's own lamp's light back)
+reflective(bikeMaterial, REFLECTOR);
 
 /** How far over one leans on its kickstand (rad). */
 const KICK = 0.1;

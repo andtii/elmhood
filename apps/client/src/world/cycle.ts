@@ -60,6 +60,10 @@ function thinTyre(n = 15) {
 /** The cranks and pedals of a bicycle nobody rides, as they were left. */
 export const plainPedals = () => [1, -1].flatMap((s) => [tube([s * 0.065, 0.3, 0.05], [s * 0.065, 0.3 + s * 0.09, 0.05 - s * 0.12], 0.011, steel), tube([s * 0.07, 0.3 + s * 0.09, 0.05 - s * 0.12], [s * 0.16, 0.3 + s * 0.09, 0.05 - s * 0.12], 0.026, dark)]);
 
+/** The lamps' glass, which is a reflector too; and which pixels of a bicycle are one of them, by its colour (GLSL). */
+export const LAMPS = { front: '#e6e6de', rear: '#a8231d' };
+export const REFLECTOR = 'step( 0.7, vColor.g ) + step( 0.3, vColor.r ) * step( vColor.g, 0.05 )';
+
 /** A bicycle that faces −z, its wheels' middles at `front` and `rear` along z, without its wheels: what is fixed, and what turns with the handlebars. */
 export function bikeParts(paint: Color | string, front: number, rear: number): { frame: BufferGeometry[]; fore: BufferGeometry[] } {
     const crank: P = [0, 0.3, 0.05], seat: P = [0, 0.74, 0.21], neck: P = [0, 0.7, -0.37], collar: P = [0, 0.8, -0.345];
@@ -75,13 +79,13 @@ export function bikeParts(paint: Color | string, front: number, rear: number): {
             painted(boxBut(0.022, 0.07, rear - 0.02, 5).translate(0.05, 0.31, 0.05 + (rear - 0.05) / 2), dark),
             guard(WHEEL, rear, WHEEL + 0.018, -0.75, 1.5, paint),
             // the lamp on it
-            painted(boxBut(0.045, 0.06, 0.03, 3, 5).translate(0, 0.52, rear + 0.3), '#a8231d'),
+            painted(boxBut(0.045, 0.06, 0.03, 3, 5).translate(0, 0.52, rear + 0.3), LAMPS.rear),
         ],
         fore: [
             tube(neck, [0, 0.95, -0.305], 0.018, paint), ...[-1, 1].map((s) => tube([0, 0.7, -0.37], [s * 0.045, WHEEL, front], 0.011, paint)),
             tube([-0.2, 0.985, -0.32], [0.2, 0.985, -0.32], 0.012, steel), ...[-1, 1].map((s) => tube([s * 0.2, 0.985, -0.32], [s * 0.29, 0.975, -0.2], 0.016, dark)),
             // the lamp before the handlebars
-            painted(boxBut(0.06, 0.06, 0.05, 4).translate(0, 0.86, -0.375), '#e6e6de'),
+            painted(boxBut(0.06, 0.06, 0.05, 4).translate(0, 0.86, -0.375), LAMPS.front),
         ],
     };
 }
