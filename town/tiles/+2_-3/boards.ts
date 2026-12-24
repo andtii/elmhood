@@ -62,10 +62,12 @@ export function drawBanner(c: CanvasRenderingContext2D, w: number, h: number) {
     c.fillText('The Discgolfers Supplier', w / 2, h * 0.78);
 }
 
-export function drawDogPark(c: CanvasRenderingContext2D, w: number, h: number) {
+function waymark(c: CanvasRenderingContext2D, w: number, h: number, label: string) {
     c.fillStyle = '#2f5a3a'; c.fillRect(0, 0, w, h);
     c.strokeStyle = '#e9efe4'; c.lineWidth = h * 0.05; c.strokeRect(h * 0.06, h * 0.06, w - h * 0.12, h - h * 0.12);
     c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = `700 ${h * 0.34}px ${SANS}`;
-    c.fillText('Hundleksparken', w / 2, h * 0.52, w * 0.9);
+    c.fillText(label, w / 2, h * 0.52, w * 0.9);
 }
+
+export const drawDogPark = (c: CanvasRenderingContext2D, w: number, h: number) => waymark(c, w, h, 'Hundleksparken');

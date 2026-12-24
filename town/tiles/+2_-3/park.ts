@@ -1,7 +1,7 @@
 // The things by the football pitch off Radhusvägen that the pipeline doesn't make (see refs.md):
-//   - the club's information board (Älmhult Discgolf), in the wood south-west of
-//     the pitch, facing the first tee: two timber posts under a small plank roof, the course board and a
-//     sponsor banner below it, and a black bin beside it;
+//   - the club's information board (Älmhult Discgolf) by the first tee of the 18-hole course: two timber
+//     posts with struts under a small plank roof, the course board, a sponsor's banner below it, a black bin;
+//   - the old stone walls through the wood;
 //   - the fire pit south of the pitch (OSM w802866051): a gravel pad, a ring of stones with a grill
 //     grate and log benches round it;
 //   - at Hundleksparken (OSM w1558506102), the fenced dog park east of the pitch (its fence is
@@ -10,21 +10,29 @@
 // one trimesh of everything you bump into. The text on the
 // boards is in boards.ts, drawn at the places `boards` gives. (The disc golf courses that start here
 // are in discgolf.ts and games.json.)
-import games from './games.json';
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, beamBetween, bench, boulderWall, frameBox, MOSSY, type V3 } from '@elmhood/town-kit';
 import type { DrawnBoard } from '../../../apps/client/src/world/drawnBoards.ts';
 import { drawBanner, drawCourse, drawDogPark } from './boards.ts';
+import { angleOf, by } from './discgolf.ts';
 
 export type XZ = [number, number];
 type H = (x: number, z: number) => number;
 
-/** The club's board: parallel to the mat, about 3 m to its right. */
-export const TEE_BOARD: XZ = [551.35, 665.45];
+/** The club's board, as in the photo: parallel to the first mat on its right, a little behind its middle. */
+export const TEE_BOARD: XZ = by(1, -2, 2.45);
 /** The fire pit (OSM w802866051), as mapped. */
 export const FIREPIT: XZ[] = [[552.39, 640.04], [557.83, 641.63], [557.01, 646.31], [551.68, 645.99], [552, 643.31]];
 /** Hundleksparken (OSM w1558506102), the fence line as mapped (drawn by the pipeline). */
 export const DOG_PARK: XZ[] = [[581.47, 572.88], [588.24, 598.98], [627.94, 588.71], [621.16, 562.61]];
+
+/** The stone walls: their lines and how high they still stand. */
+const WALLS: [XZ[], number][] = [
+    [[[546, 697.7], [592, 697.5], [632, 697.2], [672, 697]], 0.5],
+    [[[543, 601.2], [590, 612.1], [627, 620.8]], 0.55],
+    [[[632.5, 621.9], [661, 628.7], [693.5, 636]], 0.68],
+    [[[658, 546.9], [700, 572.1], [738, 594.5]], 0.6],
+];
 
 const TIMBER = new Color('#5a4232'), ROOF = new Color('#3f3129'), FASCIA = new Color('#2e241e');
 const BOARD_BACK = new Color('#6b5240'), BLACK = new Color('#1d1e1f'), STEEL = new Color('#2b2d2f');
@@ -41,42 +49,52 @@ export function buildPark(h: H) {
         if (collide) frameBox(walk, f, u0, u1, v0, v1, y0, y1, col);
     };
 
+    const waymark = (sf: LocalFrame, draw: DrawnBoard['draw']) => {
+        box(sf, -0.04, 0.04, -0.03, 0.03, -0.2, 1.75, TIMBER);
+        box(sf, -0.45, 0.45, 0.03, 0.05, 1.35, 1.75, new Color('#2f5a3a'), false);
+        boards.push({ draw, from: sf.P(-0.43, 0.052, 1.37), to: sf.P(0.43, 0.052, 1.37), h: 0.36 });
+    };
+
+    // The old stone walls through the wood, where the laser sees them (Laserdata skog, © Lantmäteriet,
+    // processed): with openings where a path or a lane goes through.
+    const yard = { m: solid, solid: walk, y: h, month: 1 };
+    for (const [line, high] of WALLS) boulderWall(yard, line, { h: high, w: 1.1, tones: MOSSY });
+
     // ---- the club's board: u back along tee 1, v towards the mat ----------
     {
         const g = h(...TEE_BOARD);
-        const first = games.boards.find((b) => b.id === 'discgolf18')!.holes[0]!;
-        const ahead = first.via?.[0] ?? first.basket;
-        const f = new LocalFrame(...TEE_BOARD, Math.atan2(first.tee.z - ahead.z, first.tee.x - ahead.x), g);
-        for (const u of [-1.62, 1.62]) box(f, u - 0.075, u + 0.075, -0.075, 0.075, -0.3, 2.42, TIMBER);
-        box(f, -1.55, 1.55, -0.04, 0.0, 0.8, 2.2, BOARD_BACK);                   // the board's back
-        box(f, -1.55, 1.55, -0.02, 0.05, 2.14, 2.22, TIMBER, false);              // frame round it
-        box(f, -1.55, 1.55, -0.02, 0.05, 0.78, 0.86, TIMBER, false);
-        box(f, -1.69, 1.69, -0.09, 0.09, 2.36, 2.46, TIMBER, false);              // top beam
-        // the plank roof: two shallow slopes over the board, ridge along it
-        const ridge = 2.78, eave = 2.42, over = 0.72, L = 1.95;
+        const f = new LocalFrame(...TEE_BOARD, angleOf(1) + Math.PI, g);
+        for (const u of [-0.925, 0.925]) {
+            box(f, u - 0.07, u + 0.07, -0.07, 0.07, -0.3, 2.35, TIMBER);
+            // a strut from each post down to the ground behind it
+            const top = f.P(u, -0.05, 1.8), foot = f.P(u, -1.5, 0), y = h(foot[0], foot[2]) - 0.1;
+            for (const m of [solid, walk]) beamBetween(m, [top[0], top[2]], [foot[0], foot[2]], top[1], y, 0.1, 0.1, TIMBER);
+        }
+        box(f, -0.86, 0.86, -0.03, 0.02, 0.92, 2.14, BOARD_BACK);                 // the board's back
+        box(f, -0.86, 0.86, -0.03, 0.05, 2.14, 2.2, TIMBER, false);               // the rail over it
+        // the plank roof: two slopes over the board, ridge along it
+        const ridge = 2.85, eave = 2.3, over = 0.72, L = 1.3;
         const slope = (s: number) => {
             const P = f.P;
             const a = P(-L, 0, ridge + 0.04), b = P(L, 0, ridge + 0.04), c = P(L, s * over, eave), d = P(-L, s * over, eave);
-            solid.quad(a, b, c, d, ROOF, f.N(0, s * 0.5, 1));
-            solid.quad(d, c, b, a, ROOF, f.N(0, -s * 0.5, -1));
-            beamBetween(solid, [c[0], c[2]], [d[0], d[2]], eave - 0.12, eave - 0.12, 0.04, 0.14, FASCIA);
+            solid.quad(a, b, c, d, ROOF, f.N(0, s * 0.6, 1));
+            solid.quad(d, c, b, a, ROOF, f.N(0, -s * 0.6, -1));
+            beamBetween(solid, [c[0], c[2]], [d[0], d[2]], g + eave - 0.08, g + eave - 0.08, 0.04, 0.12, FASCIA);
+            // the rafters at the gables, open below as in the photo
+            for (const u of [-L + 0.04, L - 0.04]) { const e = P(u, s * over, eave - 0.05), r = P(u, 0, ridge - 0.05); beamBetween(solid, [e[0], e[2]], [r[0], r[2]], e[1], r[1], 0.06, 0.12, FASCIA); }
         };
         slope(1); slope(-1);
-        for (const u of [-L, L]) {   // gable ends
-            const P = f.P;
-            solid.tri(P(u, -over, eave), P(u, over, eave), P(u, 0, ridge), FASCIA, f.N(Math.sign(u), 0, 0));
-            solid.tri(P(u, over, eave), P(u, -over, eave), P(u, 0, ridge), FASCIA, f.N(-Math.sign(u), 0, 0));
-        }
-        boards.push({ draw: drawCourse, from: f.P(-1.5, 0.056, 0.86), to: f.P(1.5, 0.056, 0.86), h: 1.28 });
-        // the sponsor banner on two low stakes in front of the posts' feet
-        for (const u of [-1.15, 1.15]) box(f, u - 0.03, u + 0.03, 0.12, 0.17, -0.2, 0.78, TIMBER);
-        box(f, -1.25, 1.25, 0.17, 0.19, 0.18, 0.76, new Color('#f2f2ee'));
-        boards.push({ draw: drawBanner, from: f.P(-1.22, 0.195, 0.2), to: f.P(1.22, 0.195, 0.2), h: 0.54 });
-        // black bin to the left of the board
-        const [bx, , bz] = f.P(-2.15, 0.35, 0);
+        box(f, -L, L, -0.05, 0.05, ridge - 0.16, ridge - 0.02, TIMBER, false);    // the ridge beam, on the posts
+        for (const u of [-0.925, 0.925]) box(f, u - 0.05, u + 0.05, -0.05, 0.05, 2.35, ridge - 0.1, TIMBER, false);
+        boards.push({ draw: drawCourse, from: f.P(-0.85, 0.026, 0.93), to: f.P(0.85, 0.026, 0.93), h: 1.2 });
+        // the sponsor's banner between the posts, below the board
+        box(f, -0.86, 0.86, 0, 0.02, 0.16, 0.86, new Color('#f2f2ee'));
+        boards.push({ draw: drawBanner, from: f.P(-0.85, 0.026, 0.17), to: f.P(0.85, 0.026, 0.17), h: 0.68 });
+        // the black bin at the far post
+        const [bx, , bz] = f.P(-1.27, 0.05, 0);
         const bin = new LocalFrame(bx, bz, f.angle, h(bx, bz));
-        box(bin, -0.27, 0.27, -0.27, 0.27, 0, 0.92, BLACK);
-        box(bin, -0.3, 0.3, -0.3, 0.3, 0.92, 0.98, BLACK, false);
+        box(bin, -0.2, 0.2, -0.2, 0.2, 0, 0.85, BLACK);
+        box(bin, -0.22, 0.22, -0.22, 0.22, 0.85, 0.9, BLACK, false);
     }
 
     // ---- fire pit: gravel pad, stone ring, grate and log benches ------------------------------
@@ -124,16 +142,10 @@ export function buildPark(h: H) {
         const mid: XZ = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         const signAt: XZ = [mid[0] - inward[0] * 0.4, mid[1] - inward[1] * 0.4];
         const sf = new LocalFrame(signAt[0], signAt[1], Math.atan2(d[1], d[0]), h(...signAt));
-        box(sf, -0.04, 0.04, -0.03, 0.03, -0.2, 1.75, TIMBER);
-        box(sf, -0.45, 0.45, 0.03, 0.05, 1.35, 1.75, new Color('#2f5a3a'), false);
-        // the board faces out of the park (+v is away from it); seen from there, -u is on the left
-        boards.push({ draw: drawDogPark, from: sf.P(-0.43, 0.052, 1.37), to: sf.P(0.43, 0.052, 1.37), h: 0.36 });
+        waymark(sf, drawDogPark);
         // a bench and a dog-waste bin inside, near the west side
         const inside = (s: number, t: number): XZ => [mid[0] + d[0] * s + inward[0] * t, mid[1] + d[1] * s + inward[1] * t];
-        const bf = new LocalFrame(...inside(4, 2.2), Math.atan2(d[1], d[0]), h(...inside(4, 2.2)));
-        box(bf, -0.8, 0.8, -0.2, 0.2, 0.42, 0.47, BENCH);
-        box(bf, -0.8, 0.8, -0.24, -0.2, 0.47, 0.85, BENCH);
-        for (const u of [-0.65, 0.65]) box(bf, u - 0.04, u + 0.04, -0.2, 0.2, 0, 0.42, STEEL);
+        bench(yard, ...inside(4, 2.2), Math.atan2(d[1], d[0]), 1.6, BENCH);
         const wf = new LocalFrame(...inside(-2.5, 1.0), 0, h(...inside(-2.5, 1.0)));
         box(wf, -0.03, 0.03, -0.03, 0.03, 0, 0.75, STEEL);
         box(wf, -0.2, 0.2, 0.03, 0.33, 0.55, 1.0, new Color('#2f6a3a'));
