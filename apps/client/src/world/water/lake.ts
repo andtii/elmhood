@@ -18,10 +18,13 @@ export const WADE = 0.9;
 /** How far up the land the shore's band of sand and stones is looked for (m): the ground's material draws it by
  *  height over the water's level (ground/materials.ts SHORE_FRAG), from a vertex attribute of (level × near, near). */
 export const SHORE_REACH = 15;
+/** How near the shore a place `d` m from it is, 1..0: in the water and at its edge 1, and on land less and less, so that where the land lies as low as
+ *  the shore itself for a long way (a road's bank between two lakes) the sand still gives way to grass some metres in. */
+export const nearShore = (d: number) => (d >= SHORE_REACH ? 0 : Math.max(0.03, Math.min(1, 1 - (d - 0.5) / 5)));
 /** Sets vertex k's shore attribute from the lake field there (null: no lake near). */
 export function setShore(out: Float32Array, k: number, sh: { d: number; level: number } | null) {
-    const near = sh && sh.d < SHORE_REACH ? 1 : 0;
-    out[k * 2] = near ? sh!.level : 0; out[k * 2 + 1] = near;
+    const near = sh ? nearShore(sh.d) : 0;
+    out[k * 2] = near ? sh!.level * near : 0; out[k * 2 + 1] = near;
 }
 
 const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANK, BASIN, DEEP, DEEP_AT, FREEBOARD, lakeDepth, SHALLOW, SHELF, shoreDistance, shoreGround, waterQuads } from './lake.ts';
+import { BANK, BASIN, DEEP, DEEP_AT, FREEBOARD, lakeDepth, nearShore, setShore, SHALLOW, SHELF, SHORE_REACH, shoreDistance, shoreGround, waterQuads } from './lake.ts';
 
 describe('lakes', () => {
     it('the water deepens from the shore, smoothly', () => {
@@ -18,6 +18,14 @@ describe('lakes', () => {
         expect(shoreGround(-SHELF, land, level)).toBeCloseTo(level - SHALLOW, 6);
         // low land by the water stays as it is (never raised)
         expect(shoreGround(3, 99.5, level)).toBe(99.5);
+    });
+    it('the shore\'s sand is all there in the water and at its edge, and gives way to grass some metres in, however low the land lies', () => {
+        expect(nearShore(-30)).toBe(1); expect(nearShore(0.5)).toBe(1);
+        expect(nearShore(2)).toBeGreaterThan(0.69); expect(nearShore(5)).toBeLessThan(0.2); expect(nearShore(SHORE_REACH)).toBe(0);
+        // the level is read back as it was, however near
+        const out = new Float32Array(2);
+        for (const d of [-3, 1, 4, 9]) { setShore(out, 0, { d, level: 136.38 }); expect(out[0]! / out[1]!).toBeCloseTo(136.38, 3); }
+        setShore(out, 0, null); expect([...out]).toEqual([0, 0]);
     });
     it('the distance to the shore, both ways, from a mask', () => {
         // a 10 × 1 strip: land, land, land, water × 7; 10 m a pixel
