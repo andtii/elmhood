@@ -29,6 +29,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { buildGraph, len2, type RoadsJson } from '../../packages/traffic/src/graph.ts';
 import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
+import { sharesOf, type TrafficFile } from '../../packages/traffic/src/share.ts';
 import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
 import { pick, pointOn } from '../../packages/traffic/src/motion.ts';
@@ -52,7 +53,7 @@ const root = new URL('../../', import.meta.url);
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`town/${f}`, root), 'utf8')) as T;
 const AREA = opt('area') ?? '';
 const TRAINS = (opt('trains') ?? 'on') !== 'off';
-const g = buildGraph(withLinks(read<RoadsJson>(AREA ? `areas/${AREA}/roads.gen.json` : 'roads.gen.json'), AREA, read<LinkFile>('links.gen.json')));
+const g = buildGraph(withLinks(read<RoadsJson>(AREA ? `areas/${AREA}/roads.gen.json` : 'roads.gen.json'), AREA, read<LinkFile>('links.gen.json'))), shares = sharesOf(read<TrafficFile>('traffic.json'), AREA);
 const crossings = read<CrossingFile>('crossings.json').crossings.filter((c) => c.area === AREA);
 const P = g.paths;
 
@@ -106,7 +107,7 @@ for (const seed of SEEDS) {
     }
     return null;
   };
-  const tr = new Traffic(g, seed);
+  const tr = new Traffic(g, seed, shares);
   tr.fixedBusy = BUSY;
   const live1: Spot = { id: 1, x: 84.84, z: -24.67, vx: 0, vz: 0 };
   const live2: Spot = { id: 2, x: 73.2, z: -60.1, vx: 0, vz: 0 };

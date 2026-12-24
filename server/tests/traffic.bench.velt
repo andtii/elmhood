@@ -11,6 +11,7 @@ import {
   findTown,
   loadTraffic,
   loadAreaTraffic,
+  loadShares,
   loadLinks,
   loadCrossings,
   setCrossings,
@@ -22,6 +23,7 @@ import { People } from "../../packages/traffic/src/people";
 import { loadBusRoad } from "../src/busroad";
 import { Closing } from "../../packages/protocol/src/crossings";
 import { LONGEST } from "../../packages/buses/src/room";
+import { sharesOf } from "../../packages/traffic/src/share";
 import { beforeStep, afterStep } from "../../packages/traffic/src/links";
 
 type Walk = { players: number; steps: number; at: number[] };
@@ -32,7 +34,7 @@ export async function main(): Promise<void> {
   const walk = JSON.parse<Walk>(await readFile(file));
   const town = await findTown("auto");
   const links = await loadLinks(town);
-  const tr = await loadTraffic(town, "", links, 0, 7);
+  const tr = await loadTraffic(town, "", links, 0, 7, sharesOf(await loadShares(town), ""));
   const areas = await loadAreaTraffic(town, links, 7);
   const crossings = await loadCrossings(town);
   if (tr == null || crossings == null) {
