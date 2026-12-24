@@ -5,9 +5,9 @@ import { resolve } from 'node:path';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
 import { SurfaceBuilder } from './builder.ts';
 import { carriageway, inRing } from './carriageway.ts';
-import { lying } from './plough.ts';
+import { SALT_LEFT, lying } from './plough.ts';
 import { buildRoads } from './roads.ts';
-import { SURF } from './surf.ts';
+import { SALTED, SURF } from './surf.ts';
 
 it('no street, junction or roundabout is deeper than its own edges say; car parks that lie side by side are', () => {
     let streets = 0, lots = 0;
@@ -35,4 +35,20 @@ it('a junction has little snow all over and no lanes, a street by itself its lan
     expect(near.length).toBeGreaterThan(2);
     // (told as how much may lie, `lying`, not as a distance)
     for (const v of near) { expect(v).toBeGreaterThan(lying(0) - 1e-6); expect(v).toBeLessThan(lying(0.35)); }
+});
+
+it('a national road is bare past a small street that comes out on it, and the street isn\'t salted', () => {
+    const { t, streets } = loadedTile(resolve(process.cwd(), '../..'), '+53_+65')!, b = new SurfaceBuilder();
+    buildRoads(t, b, new SurfaceBuilder(), streets);
+    // (by Eneryda)
+    const at = [13329.24, -16373.19] as const, said: number[] = [], streetToo: number[] = [];
+    for (let i = 0; i < b.pos.length / 3; i++) {
+        const type = b.srf[i * 3]!, z = b.srf[i * 3 + 2]!, off = Math.hypot(b.pos[i * 3]! - at[0], b.pos[i * 3 + 2]! - at[1]);
+        if (off > 25 || type > 0.5) continue;
+        if (Math.abs(type - SURF.asphalt - SALTED) < 1e-6 && z > lying(0) - 1e-6) said.push(z - lying(0));
+        if (type < 1e-6) streetToo.push(z);
+    }
+    expect(said.length).toBeGreaterThan(5);
+    expect(Math.max(...said)).toBeLessThan(SALT_LEFT + 1e-6);
+    expect(streetToo.length).toBeGreaterThan(5);
 });

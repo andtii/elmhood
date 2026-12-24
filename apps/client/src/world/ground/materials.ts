@@ -11,7 +11,7 @@ import { MeshStandardMaterial, Vector3, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
 import { ballastTexture, detailTexture, macroTexture, snowTexture, BALLAST_PERIOD, DETAIL_PERIOD } from './textures.ts';
 
-import type { Cut } from './surf.ts';
+import { SALTED, type Cut } from './surf.ts';
 export { SURF, type Cut } from './surf.ts';
 
 const VERT_PARS = /* glsl */`
@@ -109,8 +109,10 @@ const FRAG_COLOUR = /* glsl */`
     // thin ridge where two lanes meet, by the distance from the carriageway's edge (vSurf.z) lane by lane (3.25 m);
     // open asphalt (a square, a car park, a surface with no edge) driven over everywhere: snow in patches
     // (plough.ts says the same in numbers, tested); paths are trodden, those of the homes and their drives cleared (said)
-    float lies = said(vSurf.z);
-    wxSnow = lies >= 0.0 ? lies : t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    // (the large roads are salted: bare, and wet with it while snow lies round them)
+    float lies = said(vSurf.z), salt = t < 0.5 ? clamp(t * ${(1 / SALTED).toFixed(4)}, 0.0, 1.0) : 0.0;
+    wxBrine = salt * min(1.0, 2.0 * uGround.x);
+    wxSnow = lies >= 0.0 ? lies : t < 0.5 ? mix(ploughed(vSurf.z), salted(vSurf.z), salt) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
     wxPuddle = t < 2.5 ? 1.0 : 0.0;
     wxFilm = t > 1.5 && t < 2.5 ? 0.1 : 1.0; // (gravel drinks the water: dark and dull between its puddles)
     #endif
@@ -132,7 +134,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-14';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-15';
     return m;
 }
 

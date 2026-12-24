@@ -5,7 +5,8 @@
 // it takes the tiles' road material: snow, wet, the lamps. A dashed middle line on a road of two lanes
 // both ways. Pure: it runs in the light worker.
 
-import { MAIN_ROAD } from '../ground/asphalt.ts';
+import { MAIN_ROAD, isSalted } from '../ground/asphalt.ts';
+import { SALTED, SURF } from '../ground/surf.ts';
 import { gridHeight } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { lineDist, segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -59,11 +60,13 @@ const YARD_LIFT = 0.04, RIM = 1.6;
 export const TREE_ROOM = 2.8;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), YARD = lin('#8b8069'), YARD_RIM = lin('#737a50'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196'), TARRED = lin(TAR), FRESH = lin(NEW);
+/** A road's asphalt: salted in winter or not. */
+const asphaltOf = (r: FarRoad) => S_ASPHALT + (isSalted(r.k) ? SALTED : 0);
 type RGB = [number, number, number];
 /** A corner with a colour of its own, and how much snow may lie on it (plough.ts). */
 type Look = V & { c?: RGB; snow?: number };
 // ground/surf.ts SURF
-const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
+const S_ASPHALT = SURF.asphalt, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
 /** A deck over the line: its slab under the road, the edge beam beyond the road, the kerb on it, the railing's top
  *  and its posts' spacing, a pier's thickness, the longest span between piers, a pier's room to a rail (m). */
 /** The stone on a bank's front, a little above the ground (m). */
@@ -198,8 +201,8 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
             && !parts.some((o) => o.pts !== pts && o.pts.length > 1 && lineDist(o.pts, x, z) < o.r.w / 2);
         const { mends, cracks } = mendsOf({ pts, width: r.w, edge: `${r.k}${r.p[0]},${r.p[1]};${Math.round(pts[0]![0])},${Math.round(pts[0]![1])}`, lined: middleLine(r), country: true }, [], free);
         const flat = (poly: number[][]): V[] => poly.map(([x, , z]) => ({ x: x!, z: z!, s: 0, t: 0 }));
-        for (const p of mends.flatMap(mendPieces)) lay(flat(p.poly), MEND_LIFT, p.new === undefined ? TARRED : ASPHALT.map((c, k) => c + (FRESH[k]! - c) * p.new!) as [number, number, number], S_ASPHALT, half, p.new === undefined ? TAR_ROUGH : NEW_ROUGH, off);
-        for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, ASPHALT.map((c, k) => c + (TARRED[k]! - c) * CRACK) as [number, number, number], S_ASPHALT, half, NEW_ROUGH, off);
+        for (const p of mends.flatMap(mendPieces)) lay(flat(p.poly), MEND_LIFT, p.new === undefined ? TARRED : ASPHALT.map((c, k) => c + (FRESH[k]! - c) * p.new!) as [number, number, number], asphaltOf(r), half, p.new === undefined ? TAR_ROUGH : NEW_ROUGH, off);
+        for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, ASPHALT.map((c, k) => c + (TARRED[k]! - c) * CRACK) as [number, number, number], asphaltOf(r), half, NEW_ROUGH, off);
     };
     /** A way of gravel, `w` wide, with what cars have made of it across it (ground/wheelTracks.ts), `worn` 0..1 so far along it. */
     const gravel = (quads: V[][], w: number, lift: number, worn: (s: number) => number) => {
@@ -236,7 +239,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
         if (pts.length < 2) continue;
         const line = shaped(part, r.w), quads = laid(line), half = r.w / 2, end = line.s0 + line.pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line.pts[i]![0], p[1] - line.pts[i]![1]), 0);
         if (r.g) gravel(quads, r.w, ROAD_LIFT - UNDER_ASPHALT, (s) => Math.min(1, line.first ? (s - line.s0) / 6 : 1, line.last ? (end - s) / 6 : 1));
-        else for (const q of quads) lay(q, ROAD_LIFT, ASPHALT, S_ASPHALT, half);
+        else for (const q of quads) lay(q, ROAD_LIFT, ASPHALT, asphaltOf(r), half);
         const near = nearby(line.pts, line.s0);
         if (!near) continue;
         if (middleLine(r)) for (const q of dashes(near.pts, near.s0)) {
@@ -408,7 +411,7 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], ra
         const L = len[len.length - 1]!, half = d.r.w / 2, top = d.y + ROAD_LIFT, under = d.y - SLAB, edge = half + BEAM;
         // a deck over a dip slopes from its one end's height to the other's (one over the line is level)
         const off = (s: number) => ((d.y2 ?? d.y) - d.y) * (Math.min(Math.max(s, 0), L) / (L || 1));
-        const c = d.r.g ? GRAVEL : ASPHALT, type = d.r.g ? S_GRAVEL : S_ASPHALT;
+        const c = d.r.g ? GRAVEL : ASPHALT, type = d.r.g ? S_GRAVEL : asphaltOf(d.r);
         const side = (i: number): XZ => {
             const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
             return [-dz / l, dx / l];

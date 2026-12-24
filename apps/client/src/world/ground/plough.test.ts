@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CLEARED, GRAVEL, KERB, LANE, OPEN, isCleared, lying, ploughed, SLUSH, TRACK } from './plough.ts';
+import { isSalted } from './asphalt.ts';
+import { SALTED, SURF } from './surf.ts';
+import { CLEARED, GRAVEL, KERB, LANE, OPEN, isCleared, lying, ploughed, salted, SALT_LEFT, SLUSH, TRACK } from './plough.ts';
 
 describe('what is cleared or driven', () => {
     it('says itself how much may lie, past any distance to an edge', () => {
@@ -30,5 +32,14 @@ describe('ploughed streets in snow', () => {
     it('a square or a car park: driven over everywhere, as before', () => {
         expect(ploughed(99)).toBeCloseTo(OPEN, 3);
         for (let d = 0; d <= 12; d += 0.05) { const v = ploughed(d); expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+    });
+    it('a national road is salted: bare but along its edges, and asphalt all the same', () => {
+        expect(salted(0)).toBeCloseTo(KERB, 2);
+        for (let d = 0.9; d <= 12; d += 0.1) expect(salted(d)).toBeCloseTo(SALT_LEFT, 5);
+        // (so little that none shows, whatever the snow's pattern: worldShading.ts takes 1.35 of it over a smoothstep of 0.3)
+        const x = (1.35 * SALT_LEFT) / 0.3; expect(x * x * (3 - 2 * x)).toBeLessThan(0.06);
+        expect(['primary', 'primary_link', 'trunk'].every(isSalted)).toBe(true);
+        expect(['secondary', 'tertiary', 'residential', 'service', 'footway'].some(isSalted)).toBe(false);
+        expect(SURF.asphalt + SALTED).toBeLessThan(0.5);         // the shader's bound for asphalt
     });
 });

@@ -2,7 +2,7 @@
 // unioned surface draped exactly on the terrain grid, granite kerbs along its edge, raised
 // paved pavements behind the kerb, footways / paths / tracks as ribbons just above the ground,
 // and crisp road markings (centre / edge / lane lines, zebra crossings).
-import { ASPHALT, KERB, MAIN_ROAD, PAVEMENT, isMain } from './asphalt.ts';
+import { ASPHALT, KERB, MAIN_ROAD, PAVEMENT, isMain, isSalted } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
@@ -15,8 +15,8 @@ import { onTriangles, side, type Poly } from './cut.ts';
 import { fringe, kindAt, mouthsOf } from './gravelMouth.ts';
 import { layPoly } from './layPoly.ts';
 import { wheelTracks } from './wheelTracks.ts';
-import { GRAVEL as SNOWY, WIDE, lying, ploughed } from './plough.ts';
-import { SURF } from './surf.ts';
+import { GRAVEL as SNOWY, SALT_LEFT, WIDE, lying, ploughed, salted } from './plough.ts';
+import { SALTED, SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
@@ -145,14 +145,15 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         const vmap = new Map<number, number>();
         const mains = drive.filter((d) => d.cls === 0 && isMain(d.r.kind));
         /** How much of a bigger road's asphalt lies at a point: its own is its all over, and a street's within some metres of it eases into that. */
-        const main = (x: number, z: number) => mains.reduce((m, d) => Math.max(m, Math.min(1, 1 - (lineDist(d.r.pts, x, z) - d.r.width / 2 - 0.3) / 3)), 0);
+        const near = (some: typeof mains) => (x: number, z: number) => some.reduce((m, d) => Math.max(m, Math.min(1, 1 - (lineDist(d.r.pts, x, z) - d.r.width / 2 - 0.3) / 3)), 0);
+        const main = near(mains), salt = near(mains.filter((d) => isSalted(d.r.kind)));
         const vert = (x: number, z: number, cls: number, lot: 0 | 1 | 2 | 3 = 0) => {
             const key = (Math.round((x - t.bounds.minX) * 64) * 20000 + Math.round((z - t.bounds.minZ) * 64)) * 12 + cls + lot * 3;
             let v = vmap.get(key);
             if (v === undefined) {
                 const [nx, ny, nz] = normal(g, x, z);
                 const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : mains.length ? mixed(C.asphalt, C.main, main(x, z)) : C.asphalt;
-                const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt;
+                const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt + SALTED * salt(x, z);
                 const lay = cls === 2 ? SLAB / BLOCK : 1;
                 v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, cls === 1 ? lying(SNOWY.open) : lot === 3 ? lying(crossed(x, z)) : lot === 2 ? OPEN_FROM : Math.min(lot ? LOT_RIM : Infinity, Math.max(0, -fc.at(x, z))));
                 vmap.set(key, v);
@@ -172,7 +173,11 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             }
             return Math.min(1, Math.max(0, 1 - Math.max(0, second) / EASE));
         };
-        const crossed = (x: number, z: number) => { const j = junction(x, z), own = ploughed(Math.max(0, -fc.at(x, z))); return own + (CROSSED - own) * j; };
+        // (by the salt too: a street's own lanes and what the traffic leaves in a junction, or next to nothing on a national road)
+        const crossed = (x: number, z: number) => {
+            const d = Math.max(0, -fc.at(x, z)), k = salt(x, z), mix = (street: number, bare: number) => street + (bare - street) * k, own = mix(ploughed(d), salted(d));
+            return own + (mix(CROSSED, SALT_LEFT) - own) * junction(x, z);
+        };
         /** 1: in a car park's rim, 2: inside that, 3: in a junction or by it */
         const placeOf = (a: XZ, b: XZ, c: XZ): 0 | 1 | 2 | 3 => {
             const x = (a[0] + b[0] + c[0]) / 3, z = (a[1] + b[1] + c[1]) / 3;
@@ -308,7 +313,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     for (const m of mouthsOf(fc, finer)) for (const p of fringe(m, (x, z) => fc.at(x, z) < -0.05 && !onGravel(x, z))) layPoly(marks, g, p, ROAD_LIFT + 0.002, C.gravel, SURF.gravel, 1, () => lying(SNOWY.open));
     if (streets) paintStreets(t, streets, marks, fc, onGravel);
     const asphalted = drive.filter((d) => d.cls === 0 && d.r.kind !== 'service' && !d.r.bridge && !d.r.tunnel).map((d) => ({
-        kerb: d.kerb, country: !d.kerb, pts: d.r.pts, width: d.r.width, edge: d.r.edge, asphalt: isMain(d.r.kind) ? C.main : C.asphalt, lined: isMain(d.r.kind) || d.r.kind === 'unclassified' || d.r.width >= 7,
+        kerb: d.kerb, country: !d.kerb, salted: isSalted(d.r.kind), pts: d.r.pts, width: d.r.width, edge: d.r.edge, asphalt: isMain(d.r.kind) ? C.main : C.asphalt, lined: isMain(d.r.kind) || d.r.kind === 'unclassified' || d.r.width >= 7,
     }));
     const laid = asphalted.filter((s) => s.kerb);   // (a road without a kerb has no pipes under it, so no iron, and is mended as a country road)
     const offZebra = (p: XZ) => !dips.some((d) => Math.hypot(p[0] - d.q[0], p[1] - d.q[1]) < d.w / 2 + 2.5);
