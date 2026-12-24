@@ -16,7 +16,7 @@ import { vehicleMaterial } from '../vehicles/material.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { inFrame, onTrack, TRACK } from './depot.ts';
-import { JUMPS, tyres, WRECK, WRECKS, type Jump } from './track.ts';
+import { FLOOR_CELL, floorAt, JUMPS, tyres, WRECK, WRECKS, type Jump } from './track.ts';
 
 /** Made within this distance of the track's middle (m), let go beyond the second. */
 const MAKE = 320, DROP = 420;
@@ -98,9 +98,12 @@ export const Track = component((ctx) => {
             if (ground(p.x, p.z) === null) return false;
         }
         const parts: BufferGeometry[] = [], colliders: RAPIER.Collider[] = [];
-        // the floor: packed earth over the ground, in 2 m squares that follow it
-        const nA = Math.ceil(TRACK.half), nB = Math.ceil(TRACK.wide), pos: number[] = [];
-        const at = (i: number, k: number) => { const p = onTrack((i / nA) * TRACK.half, (k / nB) * TRACK.wide); return [p.x, ground(p.x, p.z)! + 0.035, p.z]; };
+        // the floor: packed earth over the ground, in squares that follow it (track.ts)
+        const nA = Math.ceil(TRACK.half / FLOOR_CELL), nB = Math.ceil(TRACK.wide / FLOOR_CELL), pos: number[] = [];
+        const at = (i: number, k: number) => {
+            const a = (i / nA) * TRACK.half, b = (k / nB) * TRACK.wide, p = onTrack(a, b);
+            return [p.x, floorAt((x, z) => ground(x, z)!, a, b), p.z];
+        };
         for (let i = -nA; i < nA; i++) for (let k = -nB; k < nB; k++) {
             const a = at(i, k), b = at(i + 1, k), c = at(i + 1, k + 1), d = at(i, k + 1);
             pos.push(...a, ...d, ...c, ...a, ...c, ...b);

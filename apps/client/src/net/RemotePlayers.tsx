@@ -37,7 +37,7 @@ import { alongVehicle } from '../vehicles/along.ts';
 import { inTrain, type Rider } from '../trains/inside/others.ts';
 import { RiddenBoard } from '../skateboard/model.ts';
 import { boardKindOf, isBoardId } from '../skateboard/parks.ts';
-import { isTaxiId } from '../taxi/rank.ts';
+import { isCarId } from '../taxi/carIds.ts';
 import { figureOf } from '../townsfolk/company.ts';
 import { boardTip } from '../skateboard/tip.ts';
 import { DARK } from '../flashlight/state.ts';
@@ -133,7 +133,7 @@ export const RemotePlayers = component((ctx) => {
             // on a swing, a seesaw, a slide: where that has them, leaning with it (swings/)
             if (e.a.group.rotation.x) e.a.group.rotation.x = 0;
             onToy(e.a.group, r.samples[r.samples.length - 1]?.e.seat, pose.yaw, pose.anim);
-            const has = riders.get(id), taxi = isTaxiId(has), ridden = taxi ? undefined : has, board = isBoardId(ridden) ? ridden : undefined;
+            const has = riders.get(id), taxi = isCarId(has), ridden = taxi ? undefined : has, board = isBoardId(ridden) ? ridden : undefined;
             if (e.bike && e.bike.id !== ridden) { e.bike.unseat(); e.bike = undefined; }
             if (e.board && e.board.id !== board) { e.board.dispose(); e.board = undefined; }
             if (board && !e.board) { e.board = new RiddenBoard(board, boardKindOf(board)); e.board.seat(e.a); }

@@ -27,6 +27,23 @@ export function jumpHeight(j: Jump, a: number, b: number): number {
     return u < 0 || u > j.len ? 0 : (u / j.len) * j.high;
 }
 
+/** The floor of packed earth lies in squares this big (m), and this high over the ground. */
+export const FLOOR_CELL = 1, FLOOR_UP = 0.035;
+/** How finely `floorAt` looks over the ground (m). */
+const LOOK = 0.25;
+/** How high the floor's corner at (a, b) (track frame) lies: over the highest ground in the four squares it is a corner
+ *  of. Then each square lies over the highest ground under it (none of its corners is lower), and the ground, whose
+ *  folds run across the squares (it is made of 5 m triangles), never shows through. Where it falls away the floor
+ *  lies a little over it, as a layer of earth would. */
+export function floorAt(ground: (x: number, z: number) => number, a: number, b: number): number {
+    let top = -Infinity;
+    for (let da = -FLOOR_CELL; da <= FLOOR_CELL + 1e-9; da += LOOK) for (let db = -FLOOR_CELL; db <= FLOOR_CELL + 1e-9; db += LOOK) {
+        const p = onTrack(a + da, b + db);
+        top = Math.max(top, ground(p.x, p.z));
+    }
+    return top + FLOOR_UP;
+}
+
 /** The places of the tyres round the edge (world x, z). */
 export function tyres(): { x: number; z: number }[] {
     const out: { x: number; z: number }[] = [];

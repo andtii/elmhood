@@ -35,3 +35,26 @@ test('everything is on the track, clear of the trucks, and the jumps are clear o
     const ends = tyres().map((t) => inFrame(t.x, t.z)).filter((f) => Math.abs(Math.abs(f.a) - TRACK.half) < 0.01 && Math.abs(f.b) < TRACK.wide - 0.01);
     for (const f of ends) expect(Math.abs(f.b)).toBeGreaterThanOrEqual(GAP / 2);
 });
+
+test('the floor lies over the ground everywhere, also where the ground folds across its squares', async () => {
+    const { FLOOR_CELL, FLOOR_UP, floorAt } = await import('./track.ts');
+    // ground of 5 m triangles with sharp ridges and hollows, as the terrain is
+    const post = (i: number, j: number) => 140 + 0.9 * Math.sin(i * 1.7 + j * 0.9) + 0.6 * ((i * 7 + j * 3) % 4) / 4;
+    const ground = (x: number, z: number) => {
+        const fx = x / 5, fz = z / 5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+        const a = post(i, j), b = post(i + 1, j), c = post(i, j + 1), d = post(i + 1, j + 1);
+        return u >= v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;   // (split a-d, as the terrain)
+    };
+    let least = Infinity;
+    for (let a = -20; a < 20; a += FLOOR_CELL) for (let b = -10; b < 10; b += FLOOR_CELL) {
+        const h00 = floorAt(ground, a, b), h10 = floorAt(ground, a + FLOOR_CELL, b), h01 = floorAt(ground, a, b + FLOOR_CELL), h11 = floorAt(ground, a + FLOOR_CELL, b + FLOOR_CELL);
+        for (let s = 0.05; s < 1; s += 0.1) for (let t = 0.05; t < 1; t += 0.1) {
+            // the floor's two triangles: corners (0,0) (0,1) (1,1) and (0,0) (1,1) (1,0)
+            const h = t >= s ? h00 + (h11 - h01) * s + (h01 - h00) * t : h00 + (h10 - h00) * s + (h11 - h10) * t;
+            const p = onTrack(a + s * FLOOR_CELL, b + t * FLOOR_CELL);
+            least = Math.min(least, h - ground(p.x, p.z));
+        }
+    }
+    expect(least).toBeGreaterThan(0.005);
+    expect(least).toBeLessThan(FLOOR_UP + 0.3);
+});

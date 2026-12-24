@@ -26,7 +26,7 @@ import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
 import { pruneHeights } from './heights.ts';
 import { bikes } from '../bikes/store.ts';
-import { isTaxiId } from '../taxi/rank.ts';
+import { isCarId } from '../taxi/carIds.ts';
 import { mine, taxis } from '../taxi/taxis.ts';
 
 /** Draw cars within this distance of the player (m); the server sends the 3×3 tiles around us. */
@@ -167,8 +167,8 @@ export const Cars = component((ctx) => {
         exhaust.flush();
         if (++frames % 600 === 0) {
             pruneHeights();
-            for (const id of rides.keys()) if (!view?.cars.has(id) && !isTaxiId(id)) rides.delete(id);
-            for (const id of levels.keys()) if (!view?.cars.has(id) && !isTaxiId(id)) levels.delete(id);
+            for (const id of rides.keys()) if (!view?.cars.has(id) && !isCarId(id)) rides.delete(id);
+            for (const id of levels.keys()) if (!view?.cars.has(id) && !isCarId(id)) levels.delete(id);
         }
     });
 
