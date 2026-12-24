@@ -10,7 +10,7 @@
 // gravity, jumps, landings and sliding on steep ground. It rides on carriers (train cars) and
 // is pushed out of their way. Frames draw it interpolated between the last two ticks.
 import { component } from 'sigx';
-import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
+import { useThree, useActionMap, usePointerLock } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
@@ -167,6 +167,8 @@ import { flyg, flygPress } from '../flyg/state.ts';
 import { atPortal as atFlyg, inPortal as inFlyg } from '../flyg/portal.ts';
 import { atPortal, inPortal } from '../paradis/portal.ts';
 import { LIFTS, atBoarding, getOffAt, rideSeat, rideStep } from '../paradis/lift.ts';
+import { useActions } from '../input/actions.ts';
+import { TOWN } from '../input/buttons.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -189,15 +191,16 @@ export const Player = component((ctx) => {
     const three = useThree();
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
-    const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV'], fly: ['KeyF'], flick: ['GamepadX'], hold: ['GamepadY'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'], selfie: ['GamepadDown'] },
+    const keys = useActionMap(
+        { jump: ['Space'], run: ['ShiftLeft', 'ShiftRight'], view: ['KeyV'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR'], events: ['KeyO'], bike: ['KeyX'], bus2: ['KeyZ'], torch: ['KeyQ'], flick: [], hold: [], map: [], selfie: [] },   // (the last ones have only a button)
         {
             axes: {
-                forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
-                strafe: { neg: ['KeyA', 'ArrowLeft'], pos: ['KeyD', 'ArrowRight'], stick: GamepadAxis.LeftX },
+                forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] },
+                strafe: { neg: ['KeyA', 'ArrowLeft'], pos: ['KeyD', 'ArrowRight'] },
             },
         },
     );
+    const input = useActions(keys, TOWN);
     const canvas = three.gl!.domElement as HTMLCanvasElement;
     const lock = usePointerLock({ target: canvas });
     // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
@@ -868,12 +871,12 @@ export const Player = component((ctx) => {
         if (input.justPressed('torch') && !frozen && !aimingDisc) toggleFlashlight();
         me.pitch = pitch;
         const keysF = input.axis('forward');
-        const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -input.axes[1]!;
         // Catch the approach even when running. Release and press again to step away.
         stopAtLie = aimingDisc && (!wasAiming || stopAtLie) && Math.abs(forward) > 0.05;
         wasAiming = aimingDisc;
         // on a trampoline the stick and WASD ask for tricks, they don't walk (trampoline/)
-        const side = frozen && !selfie.on ? 0 : input.axis('strafe') || touch.moveX, onTramp = !!tramp.on;
+        const side = frozen && !selfie.on ? 0 : input.axis('strafe') || input.axes[0]! || touch.moveX, onTramp = !!tramp.on;
         bounceIn.trick = onTramp ? stickTrick(forward, side) : null;
         // on water skis the sides swing one out; in the air they, and up and down, are tricks
         const onSki = !!skier.ski;

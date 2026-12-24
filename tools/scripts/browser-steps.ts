@@ -4,7 +4,7 @@
 
 /** Every step of browser-check.ts, in the order it runs them. */
 export const STEPS = [
-    'pages', 'load', 'sky', 'context', 'desktop', 'walk', 'solid', 'hud', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match',
+    'pages', 'load', 'sky', 'context', 'desktop', 'walk', 'pad', 'solid', 'hud', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match',
     'ambience', 'mic', 'places', 'crossing', 'events', 'history', 'lobby', 'arcade', 'bus', 'version', 'resume', 'restart',
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -18,7 +18,7 @@ export const PARTS: readonly (readonly Step[])[] = [
     // the desktop page, which draws the town
     ['pages', 'load', 'sky', 'context', 'desktop'],
     // two players near the square
-    ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic'],
+    ['walk', 'pad', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic'],
     // (history here: a cabinet's pull request has news too, and so needs no third job)
     ['history', 'arcade', 'resume', 'restart'],
     // the phone's page; a second one at the crossing, which waits for its train beside all the rest; and MOVED

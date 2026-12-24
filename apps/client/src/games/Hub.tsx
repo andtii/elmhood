@@ -26,6 +26,8 @@ import { TopLists } from './TopLists.tsx';
 import type { ListDef } from './topLists.ts';
 import type { GameInfo, GameKind } from '@elmhood/protocol';
 import './hub.css';
+import { gamepad } from '../input/pad.ts';
+import { BUTTON, TOWN } from '../input/buttons.ts';
 
 /** "Gå med" from outside the games' views (a friend's invitation, the friends' list): by way of the game's own lobby, which
  *  carries the press out (the jump, then the server) and says what became of it. */
@@ -89,9 +91,9 @@ export const Hub = component((ctx) => {
             wantRoster('hub', hub.open);
             pad.reset();
         }
-        const p = navigator.getGamepads?.()[0];
+        const p = gamepad();
         if (!p) return;
-        if (pad.pressed(p, 9)) toggleHub();
+        if (pad.pressed(p, BUTTON[TOWN.games])) toggleHub();
         if (hub.open) pad.step(p, back);
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });

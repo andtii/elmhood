@@ -25,6 +25,7 @@ import { gameScreen } from './gameScreen.ts';
 import { pressLeave, quitGame } from './Leave.tsx';
 import type { GameKind } from '@elmhood/protocol';
 import './gamelobby.css';
+import { gamepad } from '../input/pad.ts';
 
 /** Open `kind`'s lobby, for the board `board` (its id; '' for the nearest). */
 export function openLobby(kind: GameKind, board = '') {
@@ -105,7 +106,7 @@ export const GameLobby = component((ctx) => {
         carryOut(() => { const g = myGame(); if (g && !inLobby(g)) closeLobby(); });
         const g = myGame();
         if (g && g.kind === lobbyScreen.kind && !inLobby(g) && g.phase !== 'over') closeLobby();
-        const p = navigator.getGamepads?.()[0];
+        const p = gamepad();
         if (p) pad.step(p, closeLobby);
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });

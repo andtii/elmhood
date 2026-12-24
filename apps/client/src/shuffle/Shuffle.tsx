@@ -28,7 +28,7 @@ import { shufSounds } from './sound.ts';
 import { typingIn } from '../hud/typing.ts';
 
 import { padNav } from '../games/pad.ts';
-import { gamepad } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
 import { verdict } from './shot.ts';
 

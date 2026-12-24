@@ -19,6 +19,7 @@ import { nightfall } from './nightfall.ts';
 import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole } from './course.ts';
 import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, postsOf, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
+import { gamepad } from '../input/pad.ts';
 
 const { damp, smoothstep } = T.MathUtils;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -273,17 +274,17 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 controls.aim = start.aim;
             }
             if (rolling) lie = '';
-            const gamepad = navigator.getGamepads?.()[0];
+            const gp = gamepad();
             const dialog = !!document.querySelector('.lv-ask');
             if (dialog) {
                 clear();
-                if (gamepad) pad.step(gamepad, () => document.querySelector<HTMLButtonElement>('.lv-ask button')?.click());
+                if (gp) pad.step(gp, () => document.querySelector<HTMLButtonElement>('.lv-ask button')?.click());
             } else {
-                if (gamepad && pad.pressed(gamepad, 3) && !fresh) mini.survey = !mini.survey;
-                if (gamepad && pad.pressed(gamepad, 0) && !fresh) { if (ready) controls.strike = true; else skip(); }
+                if (gp && pad.pressed(gp, 3) && !fresh) mini.survey = !mini.survey;
+                if (gp && pad.pressed(gp, 0) && !fresh) { if (ready) controls.strike = true; else skip(); }
                 if (ready) {
                     const axis = (i: number, lo: string, hi: string) => {
-                        const v = gamepad?.axes[i] ?? 0;
+                        const v = gp?.axes[i] ?? 0;
                         const held = (code: string) => keys.has(code) && performance.now() - keys.get(code)! > 150;
                         return Number(held(hi)) - Number(held(lo)) + (Math.abs(v) > 0.15 ? v ** 3 : 0);
                     };

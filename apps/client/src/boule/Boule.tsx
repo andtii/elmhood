@@ -8,7 +8,7 @@
 // makes the real one a little off). Keys here, pointers and touch in BouleHud.tsx.
 import { useTableRoom } from '../games/table/lazy.ts';
 import { padNav } from '../games/pad.ts';
-import { gamepad } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';

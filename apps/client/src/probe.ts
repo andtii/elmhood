@@ -6,6 +6,7 @@
 //
 //   __elmhood.state()        joined, connected, our id, players online, tiles loaded, light cells shown, travelling
 //                            (a ?pos= jump not landed yet), carry, fps
+//   __elmhood.playing()      what one plays with now: 'keys', 'pad' or 'touch' (input/playing.ts)
 //   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
 //   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
 //   __elmhood.who()          who we are (pid, the name others see, our look code) and who the other
@@ -215,6 +216,7 @@ import type { Camera, Scene, WebGLRenderer } from 'three';
 import { light, waterAt } from './world/light/state.ts';
 import { lakesOfTile } from './world/water/townWater.ts';
 import type { CarPose } from '@elmhood/traffic';
+import { playing } from './input/playing.ts';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -247,6 +249,7 @@ export function installProbe() {
             joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
             tilesLoaded: hud.tilesLoaded, lightShown: light.shown.size, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
         }),
+        playing: () => playing.by,
         player: () => {
             const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;
             return p ? { x: r3(p.p.x), y: r3(p.p.y), z: r3(p.p.z), yaw: r3(me.yaw) } : null;

@@ -8,7 +8,8 @@ import { badminton as B } from '@elmhood/sports';
 import { view } from './frame.ts';
 import { sendPad } from '../games/sendPad.ts';
 import { EndScreen, MOVE_KEYS, takesKey } from '../court/sides.ts';
-import { gamepad, moving } from '../court/moving.ts';
+import { moving } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 
 /** What the HUD shows. */
 export const bad = signal({

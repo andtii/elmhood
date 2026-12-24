@@ -13,7 +13,8 @@ import { touch } from '../touch/input.ts';
 import { isTeamSport, rulesFor, sportOf } from './sports.ts';
 import { happening, readTeam, teamView, type Frame } from './frame.ts';
 import { EndScreen, MOVE_KEYS, sideOf, takesKey } from './sides.ts';
-import { gamepad, moving } from './moving.ts';
+import { moving } from './moving.ts';
+import { gamepad } from '../input/pad.ts';
 
 import { sendPad } from '../games/sendPad.ts';
 

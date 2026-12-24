@@ -14,6 +14,7 @@ import { NO_INPUT, newRider, restart, speedOf, step, type Event, type Gear, type
 import { FjallScene, LOOKS } from './scene.ts';
 import { fjallProbe } from './state.ts';
 import './fjallet.css';
+import { gamepad } from '../input/pad.ts';
 
 /** The hill on the page now: the bar over it has the way out and the sound (games/GameBar.tsx). */
 const here = signal({ on: false });
@@ -95,7 +96,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
         const i: Input = { ...NO_INPUT };
         let sx = (held.right ? 1 : 0) - (held.left ? 1 : 0), py = (held.up ? 1 : 0) - (held.down ? 1 : 0);
         let jump = !!held.jump, boost = !!held.boost, grab = held.g1 ? 1 : held.g2 ? 2 : held.g3 ? 3 : held.g4 ? 4 : 0;
-        const gp = navigator.getGamepads?.()[0];
+        const gp = gamepad();
         if (gp) {
             const b = (n: number) => !!gp.buttons[n]?.pressed;
             const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;

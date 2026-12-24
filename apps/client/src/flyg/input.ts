@@ -1,6 +1,7 @@
 // Keys, mouse, touch and a gamepad made into one steering (flight.ts: Input) and the few presses the game has.
 // Up is up. A key comes on over a moment, so a tap is a small turn.
-import { listen, steerStick, stick } from '../portalgame/controls.ts';
+import { steerStick, stick } from '../input/pad.ts';
+import { listen } from '../portalgame/controls.ts';
 import type { Input } from './flight.ts';
 
 export type Press = 'act' | 'pause';
