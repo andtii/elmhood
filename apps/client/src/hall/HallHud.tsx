@@ -231,7 +231,7 @@ export const HallHud = component((ctx) => {
                         </div>
                         {st.error && <em class="note-err">{st.error}</em>}
                         <div class="note-row">
-                            <button onClick={close}>Avbryt</button>
+                            <button class="note-cancel" onClick={close}>Avbryt</button>
                             <button class="primary" disabled={st.busy || !st.text.trim()} onClick={() => void submit()}>Sätt upp</button>
                         </div>
                         <small class="muted">Alla som spelar kan läsa lappen. Du kan flytta och ta ner dina egna lappar.</small>

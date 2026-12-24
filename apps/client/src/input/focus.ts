@@ -157,7 +157,7 @@ const SCREENS: readonly { at: string; first?: readonly string[]; esc?: false; wa
     { at: '.lv-ask' },
     { at: '.kc', first: ['.kc-shuffle'] },
     { at: '.em-wheel' },
-    { at: '.note-writer', first: ['textarea'], close: '.note-row:last-child button' },
+    { at: '.note-writer', first: ['textarea'], close: '.note-cancel' },
     { at: '.hud .hud-menu, .hud .hud-help', first: ['.menu-grid .menu-tile', '.board-start button'] },
     { at: '.hi', first: ['.hi-card'] },
     { at: '.ev-view' },
