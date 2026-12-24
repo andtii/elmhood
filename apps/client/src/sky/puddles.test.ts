@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ShaderChunk, ShaderLib } from 'three';
+import { surfaceMaterial } from '../world/ground/materials.ts';
+import { SURF } from '../world/ground/surf.ts';
 import { rainfall } from './worldShading.ts';
 
 describe('puddles', () => {
@@ -17,5 +19,15 @@ describe('puddles', () => {
         expect(at('metalnessmap_fragment')).toBeLessThan(at('normal_fragment_maps'));
         expect(at('normal_fragment_maps')).toBeLessThan(at('lights_physical_fragment'));
         expect(ShaderChunk.lights_fragment_end).toContain('( 1.0 - 0.38 * wxPool )');
+    });
+    it('lie on gravel too, but no film of water between them, which mirrors the sky on asphalt', () => {
+        const text = ShaderChunk.normal_fragment_maps;
+        expect(text).toContain('float film = wxPuddle * wxFilm * lie * wet');
+        expect(text).toContain('wxShine = wxPuddle * lie * max( wet * wxFilm *');
+        expect(ShaderChunk.fog_pars_fragment + ShaderLib.standard.fragmentShader + ShaderChunk.common).toContain('wxFilm = 1.0;');
+        const s = { uniforms: {}, vertexShader: '', fragmentShader: '#include <color_fragment>' };
+        surfaceMaterial.onBeforeCompile(s as never, null as never);
+        expect(s.fragmentShader).toContain(`wxPuddle = t < ${SURF.gravel}.5 ? 1.0 : 0.0;`);
+        expect(s.fragmentShader).toContain(`wxFilm = t > ${SURF.gravel - 1}.5 && t < ${SURF.gravel}.5 ?`);
     });
 });
