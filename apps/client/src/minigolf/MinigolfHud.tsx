@@ -10,7 +10,7 @@ import { told } from '../input/playing.ts';
 import { sendGame } from '../net/net.ts';
 import { play } from '../games/state.ts';
 import { HOLES } from './holes.ts';
-import { ballColour, courseName, courseOf, NEW, mini, miniCard, controls, miniPress, overPar, parText, played, totalPar } from './store.ts';
+import { ballColour, courseName, courseOf, mini, miniCard, controls, miniPress, overPar, parText, played, totalPar } from './store.ts';
 import { rows } from './putting.ts';
 import { carry } from './sim.ts';
 import { gameScreen } from '../games/gameScreen.ts';
@@ -18,7 +18,7 @@ import { playAgain } from '../games/Leave.tsx';
 import { myTurn } from '../hud/xTurn.ts';
 import './minigolf.css';
 
-const TEXT = { down: NEW ? 'Gå in genom dörren' : 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
+const TEXT = { down: 'Gå ut till sommarbanan', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
 const press = () => {
     miniPress.pressed = true;
 };

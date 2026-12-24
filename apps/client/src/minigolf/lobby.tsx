@@ -5,7 +5,7 @@ import { boardMax, MINI_CELLAR, MINI_SUMMER, miniPars, type Board, type Characte
 import { sendGame } from '../net/net.ts';
 import { myGame, play } from '../games/state.ts';
 import { NAMES } from './sommar/names.ts';
-import { courseName, miniPick, NEW } from './store.ts';
+import { courseName, miniPick } from './store.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -48,13 +48,12 @@ function Art(props: { looks: CharacterLook[] }) {
 
 /** The course: of the round I wait for, else the one I picked for a round of my own. */
 const chosen = () => { const g = myGame(); return g?.kind === 'minigolf' && g.phase !== 'over' ? g.mode ?? MINI_CELLAR : miniPick.course; };
-/** Which course (the summer course is offered with `?bangolf=ny` alone, as yet; `can`: whether one may pick). */
+/** Which course (`can`: whether one may pick). */
 function Courses(props: { can: boolean; pick: (course: number) => void }) {
     const now = chosen();
-    if (!NEW && now === MINI_CELLAR) return null;
     return (
         <div class="mgl-courses">
-            {[MINI_CELLAR, MINI_SUMMER].map((k) => (
+            {[MINI_SUMMER, MINI_CELLAR].map((k) => (
                 <button class={now === k ? 'mgl-course on' : 'mgl-course'} aria-pressed={now === k} disabled={!props.can} onClick={() => props.pick(k)}>
                     {k === MINI_SUMMER ? '🌴 Sommarbanan' : 'Källaren'}<small>{miniPars(k).length} hål</small>
                 </button>
@@ -68,7 +67,7 @@ function Room(props: { g: GameInfo }) {
     return (
         <>
             <Courses can={host && g.phase === 'lobby'} pick={(k) => { miniPick.course = k; sendGame('mode', g.id, k); }} />
-            {!host && NEW && g.phase === 'lobby' && <p class="gl-muted">Den som väntade först väljer bana.</p>}
+            {!host && g.phase === 'lobby' && <p class="gl-muted">Den som väntade först väljer bana.</p>}
         </>
     );
 }
@@ -96,7 +95,7 @@ function Info(props: { board: Board | null }) {
 registerLobby({
     kind: 'minigolf',
     title: 'Bangolf',
-    tagline: 'Haganäs · Slå par på tre rader med sex hål',
+    tagline: 'Haganäs · Sommarbanan på ön eller källarens 18 hål',
     theme: { bg: '#092c33', panel: '#17454b', accent: '#ffd184', accentInk: '#092c33', accentEdge: '#a15a28', ink: '#F6EFE4' },
     Art,
     Info,

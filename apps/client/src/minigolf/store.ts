@@ -12,10 +12,8 @@ import { myTurn } from '../hud/xTurn.ts';
 /** Most strokes on a hole: the ball is picked up after it. */
 export const MOST = MINI_MOST;
 
-/** `?bangolf=ny`: the summer course (sommar/) may be picked, and the door leads to it, until it is there for everybody. */
-export const NEW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('bangolf') === 'ny';
-/** The course a round of my own is on, picked in the lobby. */
-export const miniPick = signal({ course: NEW ? MINI_SUMMER : MINI_CELLAR });
+/** The course a round of my own is on, picked in the lobby: the summer course (sommar/) or the cellar. */
+export const miniPick = signal({ course: MINI_SUMMER });
 export const courseOf = (c: { course?: number } | null) => c?.course ?? MINI_CELLAR;
 export const courseName = (course: number) => (course === MINI_SUMMER ? 'Sommarbanan' : 'Bangolfen');
 

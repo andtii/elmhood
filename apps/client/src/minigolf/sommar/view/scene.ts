@@ -36,9 +36,14 @@ const HAZE = new Color(0.44, 0.74, 0.98), THICK = 0.0014, haze = `${HAZE.r}, ${H
 export type Look = 'ball' | 'survey' | 'door';
 export type Frame = { x: number; y: number; z: number; seen: boolean; ready: boolean; aim: number; power: number; shot: Shot | null; elapsed: number; t: number; strokes: number; /** the ball's (a round: whose it is) */ colour?: string };
 
+/** How far up (px) a picture is moved for the ball and the putter to clear the `covered` px at its foot: they are a tenth of its height up, and a little more in a narrow one. */
+export const liftOver = (w: number, h: number, covered: number) => Math.max(0, covered + 6 - (w < 0.75 * h ? 0.15 : 0.09) * h);
+
 export class SummerView {
     readonly cam = new PerspectiveCamera(49, 1.7, 0.05, 4000);
     look: Look = 'door';
+    private covered = 0;
+    private raised = 0;
     /** share of the points drawn, 1 in full; it goes down by itself on a slow machine */
     private wait = 3; private since = 99;
     scale = 1; gpuMs = 0; frameMs = 16;
@@ -75,6 +80,8 @@ export class SummerView {
 
     resize(w: number, h: number) { this.w = w; this.h = h; const k = Math.min(devicePixelRatio, Math.sqrt(this.set.points / Math.max(1, w * h))) * this.scale; this.gl.setSize(Math.round(w * k), Math.round(h * k), false); this.cam.aspect = w / Math.max(1, h); this.cam.updateProjectionMatrix(); }
     jump() { this.cut = true; }
+    /** The lowest `px` of the page are covered (the meter): the ball is drawn above them. */
+    clear(px: number) { this.covered = px; }
     /** Has the card make its programs, many at once and beside the page, before the first picture. */
     async ready() { await this.gl.compileAsync(this.scene, this.cam); }
     /** On to hole i (from 0): the camera glides over there. */
@@ -119,7 +126,8 @@ export class SummerView {
             this.eye.set(...fromHole(this.at, to(u + this.side, u * 0.6), to(back, v - 1.75 * wide), g + to((1.28 - 0.18 * near) * wide, 2.75 * wide) + 0.75 * wheel)); this.aimAt.set(...fromHole(this.at, to(u, u * 0.75), v + to(3.4 - 2.8 * near - 2.5 * close, 0.62), g + to((0.42 - 0.4 * near) * (1 - close), 0)));
             // the volcano from high up: its lane leads back towards oneself
             const over = h.theme === 'volcano' ? smooth(2.0, 3.2, v) * (1 - smooth(6.3, 6.9, v)) : 0; if (over) { this.eye.lerp(this.v.set(...fromHole(this.at, VOLCANO.x + 0.1, VOLCANO.y - 2.3 * wide, 4.1 * wide)), over); this.aimAt.lerp(this.v.set(...fromHole(this.at, VOLCANO.x + 0.1, VOLCANO.y - 0.1, 0.2)), over); } }
-        const k = this.cut || still ? 1 : 1 - Math.exp(-dt * (f.shot ? 9 : 2.6)); this.cam.position.lerp(this.eye, k); this.cam.quaternion.slerp(this.Q.setFromRotationMatrix(this.M.lookAt(this.eye, this.aimAt, this.cam.up)), k); this.cut = false;
+        const k = this.cut || still ? 1 : 1 - Math.exp(-dt * (f.shot ? 9 : 2.6)); this.cam.position.lerp(this.eye, k); this.cam.quaternion.slerp(this.Q.setFromRotationMatrix(this.M.lookAt(this.eye, this.aimAt, this.cam.up)), k);
+        const want = this.look === 'ball' ? liftOver(this.w, this.h, this.covered) : 0; this.raised += (want - this.raised) * k; this.cam.setViewOffset(this.w, this.h, 0, this.raised, this.w, this.h); this.cut = false;
 
         // the shadows' square keeps in steps of its own points, or they would crawl
         const q = 22 / this.set.shade * 8, mid = this.sun.target.position.set(Math.round((place.x + (this.cam.position.x - place.x) * 0.4) / q) * q, 3, Math.round((Math.max(place.z - 7, this.cam.position.z - 4.5)) / q) * q); this.sun.position.set(mid.x + SUN[0] * 30, mid.y + SUN[1] * 30, mid.z + SUN[2] * 30);

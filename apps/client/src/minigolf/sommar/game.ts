@@ -121,6 +121,7 @@ export function openSummer(onClose: () => void, ways: Ways = {}): Summer {
     /** Everybody in the round, their score against par, and whose turn it is. */
     const people = () => {
         const c = myMiniCard(); if (!c) return; const key = `${c.game}:${c.v}:${play.myId}`; if (key === whoKey) return; whoKey = key;
+        q('.so-who').hidden = c.players.length < 2;
         q('.so-who').replaceChildren(...c.players.map((p) => { const row = document.createElement('div'), dot = document.createElement('i'); row.className = p.id === c.turn ? 'so-now' : ''; dot.className = 'mg-dot'; dot.style.background = ballColour(c, p.id); row.append(dot, `${p.id === play.myId ? 'Du' : p.name}${p.away ? ' (borta)' : ''} ${parText(overPar(p.strokes, c.hole, c.over, MINI_SUMMER))}`); return row; }));
     };
     const end = (word: string) => { over = true; card[hole] = strokes; const last = hole === SOMMAR.length - 1, sum = card.reduce((a, b) => a + b, 0), par = SOMMAR.reduce((a, b, i) => a + (card[i] ? b.par : 0), 0);
@@ -143,7 +144,8 @@ export function openSummer(onClose: () => void, ways: Ways = {}): Summer {
     let held: { x: number; aim: number; id: number } | null = null;
     drag.addEventListener('pointerdown', (e) => { if (ready) { drag.setPointerCapture(e.pointerId); held = { x: e.clientX, aim, id: e.pointerId }; } });
     drag.addEventListener('pointermove', (e) => { if (ready && held?.id === e.pointerId) aim = held.aim + (e.clientX - held.x) * 0.004; }); drag.addEventListener('lostpointercapture', () => { held = null; });
-    range.addEventListener('input', () => { power = Number(range.value); }); q('.mg-meter .mg-hit').addEventListener('click', hit); q('.so-look').addEventListener('click', survey); q('.so-who').hidden = !round; q('.so-others').hidden = round || !ways.others; q('.so-others').addEventListener('click', () => { close(); ways.others?.(); });
+    range.addEventListener('input', () => { power = Number(range.value); }); q('.mg-meter .mg-hit').addEventListener('click', hit); q('.so-look').addEventListener('click', survey);  q('.so-others').hidden = round || !ways.others; q('.so-others').addEventListener('click', () => { close(); ways.others?.(); });
+    let tall = 0;   // the page's height when the meter was last measured
     const resize = () => view?.resize(root.clientWidth, root.clientHeight); addEventListener('resize', resize);
     const hands = (dt: number) => {
         const g = gamepad();
@@ -175,7 +177,7 @@ export function openSummer(onClose: () => void, ways: Ways = {}): Summer {
         view.draw({ x, y, z, seen: !hidden, ready, aim, power, shot, elapsed: el, t: shot && round && !mine ? (shot.t0 + el) % 86400 : clock(), strokes, colour }, dt);
         if (shot && el >= shot.time + (shot.water ? 1.1 : 0)) finish(shot);   // one sees the splash out first
         if (note && now > noteTill) note = '';
-        text(tip, note || (round && mini.note && now < mini.noteUntil ? mini.note : c && c.players.length > 1 && c.turn >= 0 && c.turn !== play.myId ? `${nameIn(c, c.turn)}s tur` : TIPS[hole]!)); text(q('.so-strokes'), `Slag ${strokes}`); text(q('.so-look'), view.look === 'survey' ? 'Följ' : 'Överblick'); meter.hidden = !ready; hud.hidden = false; tip.hidden = over;
+        text(tip, note || (round && mini.note && now < mini.noteUntil ? mini.note : c && c.players.length > 1 && c.turn >= 0 && c.turn !== play.myId ? `${nameIn(c, c.turn)}s tur` : TIPS[hole]!)); text(q('.so-strokes'), `Slag ${strokes}`); text(q('.so-look'), view.look === 'survey' ? 'Följ' : 'Överblick'); if (meter.hidden === ready || tall !== root.clientHeight) { meter.hidden = !ready; if (ready) { tall = root.clientHeight; view.clear(tall - meter.offsetTop); } } hud.hidden = false; tip.hidden = over;
         text(q('.so-power'), `${Math.round(power * 100)} %`); if (document.activeElement !== range || Math.abs(Number(range.value) - power) > 0.004) range.value = String(power);
         text(q('.mg-meter small'), `På plan filt ≈ ${metres(carry(power))}${before ? ` · Förra slaget ${Math.round(before * 100)} %` : ''}`);
         if (!ms.hidden) text(ms, `${(1000 / view.frameMs).toFixed(0)} fps · grafik ${view.gpuMs.toFixed(1)} ms · ${view.gl.domElement.width}×${view.gl.domElement.height} · ${(view.gl.info.render.triangles / 1e6).toFixed(2)} M trianglar · ${view.gl.info.render.calls} anrop`);
