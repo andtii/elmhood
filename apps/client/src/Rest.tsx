@@ -92,7 +92,10 @@ export { MoverBodies } from './physics/MoverBodies.tsx';
 import { ParkedCars } from './parking/ParkedCars.tsx';
 export { ParkedColliders } from './parking/ParkedColliders.tsx';
 import { Cars } from './traffic/Cars.tsx';
+import { carsMade, someCarModels } from './traffic/models.ts';
 import { startTraffic } from './traffic/store.ts';
+import { slotTime } from './world/slots.ts';
+import { timed } from './meter/timing.ts';
 export { TaxiBodies } from './taxi/TaxiBodies.tsx';
 export { RefuseBody } from './refuse/RefuseBody.tsx';
 import { Trips } from './taxi/Trips.tsx';
@@ -205,6 +208,11 @@ export const Later = component((ctx) => {
     let next = Infinity;
     // (the cars' roads are on their way meanwhile, so the street isn't empty for long)
     whenStanding(() => { next = performance.now() + 1500; startTraffic(); });
-    useFrame(() => { const now = performance.now(); if (now >= next && s.n < LATER.length) { s.n++; next = now + 100; } });
+    useFrame((_, dt) => {
+        // (the cars' models first, a little in each frame: the first of them asks for every car's)
+        if (next === Infinity || !(carsMade() || timed('trafik', () => someCarModels(slotTime(dt * 1000, ''))))) return;
+        const now = performance.now();
+        if (now >= next && s.n < LATER.length) { s.n++; next = now + 100; }
+    });
     return () => <>{LATER.slice(0, s.n).map((make) => make())}</>;
 });

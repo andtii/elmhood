@@ -79,7 +79,8 @@ export const Sky = component((ctx) => {
     let env: WebGLRenderTarget | null = null;
     const look = new BakedLook();
     let sway = 0, seasonDay = '', outside = 1, down = 0;
-    let bakeIn = 0, frames = 0;
+    /** `sky`: the version of the clouds' picture the image-based light was baked with (it comes from a worker) */
+    let bakeIn = 0, frames = 0, sky = -1;
 
     const fog = new Fog('#c7d5df', 180, 900);
     three.scene.background = null;
@@ -96,6 +97,7 @@ export const Sky = component((ctx) => {
 
     const bake = () => {
         const was = env;
+        sky = u.uNoise.value.version;
         env = pmrem.fromScene(envScene, 0, 0.1, 10);
         three.scene.environment = env.texture;
         was?.dispose();
@@ -173,9 +175,10 @@ export const Sky = component((ctx) => {
         updateLamps(me.position.x, me.position.z, l.night, aloft(e), litShare(e.hour));
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
 
-        // after the first frames, only when the sky has changed: it costs a few milliseconds
+        // after the first frames, only when the clouds' picture has come or the sky has changed: it costs a few milliseconds
         bakeIn -= dt;
-        if (!env || (bakeIn <= 0 && look.changed(q.sun, l))) { if (!env) look.changed(q.sun, l); bakeIn = BAKE_EVERY; bake(); }
+        const anew = !env || sky !== u.uNoise.value.version;
+        if (anew || (bakeIn <= 0 && look.changed(q.sun, l))) { if (anew) look.changed(q.sun, l); bakeIn = BAKE_EVERY; bake(); }
     };
     update(0);
     skyLight.due = () => look.differs(q.sun, light);

@@ -97,11 +97,28 @@ export function* modelParts(s: CarSpec, more?: More): Generator<void, CarModel> 
 
 let models: CarModel[] | null = null;
 
-/** The car models, two for each of the simulation's types (`kind >> 4`). */
-export function carModels(): CarModel[] {
-    if (!models) models = SPECS.map((s) => modelFrom(s));
-    return models;
+let making: Generator<void, CarModel[]> | null = null;
+function* allOfThem(): Generator<void, CarModel[]> {
+    const out: CarModel[] = [];
+    for (const s of SPECS) { out.push(yield* modelParts(s)); yield; }
+    return out;
 }
+
+/** The car models, two for each of the simulation's types (`kind >> 4`); what isn't made yet is made now. */
+export const carModels = (): CarModel[] => models ??= whole(making ??= allOfThem());
+
+/** Makes the car models for about `ms`, one part at least: true once all are made. (All at once took a phone a third of a second.) */
+export function someCarModels(ms: number, now: () => number = () => performance.now()): boolean {
+    const t0 = now();
+    while (!models) {
+        const s = (making ??= allOfThem()).next();
+        if (s.done) models = s.value;
+        else if (now() - t0 >= ms) return false;
+    }
+    return true;
+}
+/** Are they all made? */
+export const carsMade = () => !!models;
 
 const draw = (kind: number, id: number, salt: number) => (mix(id % 999983, kind * 4 + salt) % 9973) / 9973;
 /** Which model car `id` (or a parking bay's seed) of this `kind` is: everyone sees the same. */

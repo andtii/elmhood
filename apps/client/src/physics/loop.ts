@@ -15,6 +15,7 @@ import { debug } from './debug.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { me } from '../state.ts';
 import { add, timing } from '../meter/timing.ts';
+import { physicsSteps } from '../start/warm.ts';
 import { noSoftBodies } from './noSoftBodies.ts';
 
 export const STEP = 1 / 60;
@@ -62,6 +63,7 @@ export const PhysicsLoop = component((ctx) => {
         const s0 = performance.now();
         world.step();
         const s1 = performance.now();
+        if (!stats.ticks) physicsSteps();
         for (const fn of post) fn(dt, world);
         const t1 = performance.now();
         stats.tickMs += (t1 - t0 - stats.tickMs) * 0.05;

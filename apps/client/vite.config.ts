@@ -95,6 +95,7 @@ export default defineConfig({
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
+    worker: { plugins: () => [physicsFile(true)] },
     server: { port: ports.client, proxy, fs: { allow: [root] } },
     preview: { port: ports.client, proxy },
     // an address that is no page or file is 404, as on elmhood.com (deploy/cloudflare/wrangler.jsonc)
@@ -122,16 +123,18 @@ function weighStart(bundle: Record<string, { type: 'chunk'; code: string } | { t
 /** The physics engine's script, in its package. */
 const PHYSICS = 'rapier3d-compat/dist/rapier.mjs';
 
-/** The physics engine's WebAssembly as a file of its own, not as text inside its script (tools/scripts/physicsFile.ts). Build only. */
-function physicsFile(): Plugin {
+/** The physics engine's WebAssembly as a file of its own, not as text inside its script (tools/scripts/physicsFile.ts); a worker's
+ *  engine is given it by whoever made the worker (src/start/physics.worker.ts). Build only. */
+function physicsFile(inWorker = false): Plugin {
     return {
         name: 'elmhood:physics-file',
         apply: 'build',
         transform(code, id) {
             const file = id.split('?')[0]!.replace(/\\/g, '/');
             if (!file.endsWith(PHYSICS)) return;
-            const beside = file.replace(/rapier\.mjs$/, 'rapier_wasm3d_bg.wasm'), r = withoutWasm(code, 'physicsFile(physicsUrl)');
+            const beside = file.replace(/rapier\.mjs$/, 'rapier_wasm3d_bg.wasm'), r = withoutWasm(code, inWorker ? 'self.physics()' : 'physicsFile(physicsUrl)');
             if (!r.wasm.equals(readFileSync(beside))) this.error(`${beside} is not the WebAssembly inside ${file}`);
+            if (inWorker) return { code: r.code, map: null };
             const get = fileURLToPath(new URL('./src/start/physicsFile.ts', import.meta.url)).replace(/\\/g, '/');
             return { code: `import physicsUrl from ${JSON.stringify(`${beside}?url`)};\nimport { physicsFile } from ${JSON.stringify(get)};\n${r.code}`, map: null };
         },
