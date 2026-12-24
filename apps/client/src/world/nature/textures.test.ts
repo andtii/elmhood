@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../paintsNothing.ts';
 import type { Canvas } from './paint.ts';
+import { BARK_COLUMNS } from './placement.ts';
 
 /** Stands in for the browser's. */
 class FakeWorker {
@@ -28,7 +29,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe("the plants' pictures", () => {
     it('are plain, as large as they will be, until the worker has painted them: then the same textures have what it sent', async () => {
         const { here, of } = await fresh(FakeWorker), worker = FakeWorker.last;
-        expect([of.leaves, of.hedge, of.bark].map((t) => [t.image.width, t.image.height])).toEqual([[1024, 256], [256, 256], [1024, 512]]);
+        expect([of.leaves, of.hedge, of.bark].map((t) => [t.image.width, t.image.height])).toEqual([[1024, 256], [256, 256], [256 * BARK_COLUMNS, 512]]);
         const was = of.leaves.version, bark = of.bark.version, image = picture();
         worker.onmessage!({ data: { name: 'leaves', image } });
         expect(of.leaves.version).toBeGreaterThan(was);

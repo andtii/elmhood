@@ -1,6 +1,6 @@
 // What the pictures of the plants hold: leaves, hedges, bark. Painting them takes some 0.4 s at a phone's speed, so a worker does it (paint.worker.ts); until they
 // come the plants have plain ones (textures.ts). No page and no three.js in here.
-import { BARK_COLUMNS, BARK_RIM, barkU, type Bark } from './placement.ts';
+import { BARK_COLUMNS, BARK_RIM, barkU, type Skin } from './placement.ts';
 import { rng } from './rand.ts';
 
 export type Canvas = HTMLCanvasElement | OffscreenCanvas;
@@ -122,17 +122,17 @@ function plainHedge(canvas: Canvas) {
 
 /**
  * Paints the picture of the barks (BARK_M of a trunk, placement.ts): a column each (barkU there): plates (oak, pine: long ones parted by dark jagged cracks), birch (white, thin dark
- * lines across, a few black scars), ridges (linden, maple: grey, finely furrowed lengthwise), scales (spruce: small round flakes). v runs up the trunk and repeats; a birch's dark foot is in its corners' colours (species.ts).
+ * lines across, a few black scars), ridges (linden, maple: grey, finely furrowed lengthwise), scales (spruce: small round flakes), granite (a wood's stones: grains and lichen). v runs up the trunk and repeats; a birch's dark foot is in its corners' colours (species.ts).
  */
 function paintBark(canvas: Canvas) {
     const cell = 256, H = 512, rim = cell * BARK_RIM, half = cell - 2 * rim;   // (half: once round a trunk)
     const g = sized(canvas, cell * BARK_COLUMNS, H);
     const r = rng(11);
     /** The column of a bark, its rims too, in one colour. */
-    const fill = (b: Bark, colour: string) => { g.fillStyle = colour; g.fillRect(barkU(b)[0] * cell * BARK_COLUMNS - rim, 0, cell, H); };
+    const fill = (b: Skin, colour: string) => { g.fillStyle = colour; g.fillRect(barkU(b)[0] * cell * BARK_COLUMNS - rim, 0, cell, H); };
     /** Draws it again a whole turn away, so what crosses an edge of a trunk's turn goes on at the other one, and in the rims. `near`: x, y and how far from there it reaches: copies that don't come
      *  into the column aren't drawn. */
-    const round = (b: Bark, draw: () => void, near?: readonly [number, number, number]) => {
+    const round = (b: Skin, draw: () => void, near?: readonly [number, number, number]) => {
         const x0 = barkU(b)[0] * cell * BARK_COLUMNS;
         g.save(); g.beginPath(); g.rect(x0 - rim, 0, cell, H); g.clip();
         for (const dx of [-half, 0, half]) for (const dy of [-H, 0, H]) {
@@ -171,7 +171,7 @@ function paintBark(canvas: Canvas) {
         });
     }
     /** `n` marks here and there, none reaching farther than `reach` from where it is. */
-    const spots = (b: Bark, n: number, reach: number, draw: (x: number, y: number) => () => void) => { for (let i = 0; i < n; i++) { const x = r() * half, y = r() * H; round(b, draw(x, y), [x, y, reach]); } };
+    const spots = (b: Skin, n: number, reach: number, draw: (x: number, y: number) => () => void) => { for (let i = 0; i < n; i++) { const x = r() * half, y = r() * H; round(b, draw(x, y), [x, y, reach]); } };
     // birch
     fill('birch', '#e9e7df');
     spots('birch', 34, 90, (x, y) => { const w = 25 + r() * 60, h = 10 + r() * 30, warm = r() < 0.4; return () => { g.fillStyle = warm ? 'rgba(214,190,165,0.22)' : 'rgba(150,152,146,0.2)'; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
@@ -195,12 +195,17 @@ function paintBark(canvas: Canvas) {
             for (const [dy, k, light] of [[1.8, 1.08, 15], [0.6, 1.02, l + 7], [-0.6, 0.94, l]] as const) { g.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`; g.beginPath(); g.ellipse(x, y + dy, w * k, h * k, turn, 0, Math.PI * 2); g.fill(); }
         };
     });
+    // granite: grains of grey, white, black and a little red, and pale crusts of lichen
+    fill('granite', 'hsl(28, 4%, 51%)');
+    spots('granite', 30, 60, (x, y) => { const w = 12 + r() * 40, h = 10 + r() * 34, dark = r() < 0.6; return () => { g.fillStyle = dark ? 'rgba(60,58,58,0.13)' : 'rgba(214,212,204,0.14)'; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, Math.PI * 2); g.fill(); }; });
+    spots('granite', 1500, 5, (x, y) => { const w = 1.2 + r() * 2.8, h = 1.2 + r() * 2.8, k = r(), a = 0.3 + r() * 0.4; return () => { g.fillStyle = k < 0.42 ? `rgba(46,44,46,${a})` : k < 0.84 ? `rgba(222,218,210,${a})` : `rgba(168,120,100,${a})`; g.fillRect(x, y, w, h); }; });
+    spots('granite', 14, 24, (x, y) => { const blots = Array.from({ length: 6 }, () => [(r() - 0.5) * 20, (r() - 0.5) * 20, 3 + r() * 7] as const); return () => { g.fillStyle = 'rgba(196,204,182,0.42)'; for (const [dx, dy, w] of blots) { g.beginPath(); g.arc(x + dx, y + dy, w, 0, Math.PI * 2); g.fill(); } }; });
 }
 /** The mean of each bark's picture: a trunk far off looks the same with either. */
-const PLAIN: Record<Bark, string> = { plates: '#746356', birch: '#ccc8bf', ridges: '#686158', scales: '#62564d' };
+const PLAIN: Record<Skin, string> = { plates: '#746356', birch: '#ccc8bf', ridges: '#686158', scales: '#62564d', granite: '#89857f' };
 function plainBark(canvas: Canvas) {
     const g = sized(canvas, 256 * BARK_COLUMNS, 512);
-    for (const b of Object.keys(PLAIN) as Bark[]) { g.fillStyle = PLAIN[b]; g.fillRect((barkU(b)[0] * BARK_COLUMNS - BARK_RIM) * 256, 0, 256, 512); }
+    for (const b of Object.keys(PLAIN) as Skin[]) { g.fillStyle = PLAIN[b]; g.fillRect((barkU(b)[0] * BARK_COLUMNS - BARK_RIM) * 256, 0, 256, 512); }
 }
 
 /** Each picture: how it is painted, and what stands for it until then. */
