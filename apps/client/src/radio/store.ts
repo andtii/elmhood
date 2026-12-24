@@ -17,10 +17,11 @@ const HOUR = 3_600_000;
 /** `?radio=off` hides the radio (tests, slow phones). */
 export const RADIO_OFF = new URLSearchParams(location.search).get('radio') === 'off';
 
-const kept = (loadJson(KEY) ?? {}) as { station?: unknown; before?: unknown; volume?: unknown };
+const kept = (loadJson(KEY) ?? {}) as { station?: unknown; before?: unknown; again?: unknown; volume?: unknown };
 const saved = {
     station: typeof kept.station === 'string' ? kept.station : '',
     before: typeof kept.before === 'string' ? kept.before : '',
+    again: typeof kept.again === 'string' ? kept.again : '',
     volume: typeof kept.volume === 'number' ? Math.min(1, Math.max(0, kept.volume)) : 0.8,
 };
 
@@ -29,6 +30,8 @@ export const radio = signal({
     station: saved.station,
     /** what was on before a place's station (`places`) was chosen: back to it when the player leaves */
     before: saved.before,
+    /** a place's station that played when the player left the place: it comes on again when they are back */
+    again: saved.again,
     /** the places the player is at now (`atPlace`): a place's station can be chosen only there */
     here: [] as string[],
     volume: saved.volume,
@@ -42,7 +45,7 @@ export const radio = signal({
     tick: 0,
 });
 
-const save = () => saveJson(KEY, { station: radio.station, before: radio.before, volume: radio.volume });
+const save = () => saveJson(KEY, { station: radio.station, before: radio.before, again: radio.again, volume: radio.volume });
 
 let loading: Promise<RadioManifest | null> | null = null;
 /** The manifest, fetched once. */
@@ -58,8 +61,11 @@ export function loadManifest(): Promise<RadioManifest | null> {
 
 export const stationById = (id: string): RadioStation | null => radio.manifest?.stations.find((s) => s.id === id) ?? null;
 
-/** The stations that can be chosen here, in the wheel's order. */
-export const openStations = (): RadioStation[] => radio.manifest?.stations.filter((s) => stationOpen(s, radio.here)) ?? [];
+/** The stations that can be chosen here, in the wheel's order: a place's own first, so it is one press away. */
+export const openStations = (): RadioStation[] => {
+    const all = radio.manifest?.stations.filter((s) => stationOpen(s, radio.here)) ?? [];
+    return [...all.filter((s) => s.places?.length), ...all.filter((s) => !s.places?.length)];
+};
 
 /** A station that can be heard here, by id; null for one of another place's (or none). */
 export const openById = (id: string): RadioStation | null => { const st = stationById(id); return st && stationOpen(st, radio.here) ? st : null; };
@@ -69,6 +75,8 @@ export function tune(id: string) {
     const st = id ? stationById(id) : null;
     if (st && !stationOpen(st, radio.here)) return;   // another place's station: not here
     const cur = stationById(radio.station);
+    // chosen away from (or turned off) by the player at its place: it doesn't come on by itself next time
+    if (cur?.places?.length || st?.places?.length) radio.again = '';
     // from an everywhere station (or off) to a place's: remember where we were, to go back there
     if (st?.places?.length) { if (!cur?.places?.length) radio.before = radio.station; } else radio.before = '';
     radio.station = id;
@@ -83,9 +91,10 @@ export function setVolume(v: number) {
 
 /** The player is at a place (a game's own, as a station's `places` names it) until the returned function is
  *  called (once, however often). Its stations can be chosen meanwhile; leaving, a station of it goes back to
- *  what played before it, or off. */
+ *  what played before it, or off, and comes on again the next time. */
 export function atPlace(id: string): () => void {
     radio.here = [...radio.here, id];
+    if (radio.again) void loadManifest().then(() => { if (openById(radio.again)) tune(radio.again); });
     let gone = false;
     return () => {
         if (gone) return;
@@ -103,6 +112,7 @@ function settle() {
     if (!m || !radio.station) return;
     const to = stationHere(m.stations, radio.here, radio.station, radio.before);
     if (to === radio.station) return;
+    if (stationById(radio.station)?.places?.length) radio.again = radio.station;
     radio.station = to;
     radio.before = '';
     save();
