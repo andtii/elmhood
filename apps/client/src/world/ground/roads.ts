@@ -22,6 +22,7 @@ import { layMends, layYards } from './layMends.ts';
 import { yardWay } from './yardPaint.ts';
 import { nearTrack, trackAt, tracksOver } from './atTracks.ts';
 import { lowAt, lowKerbs, nearLow } from './driveKerbs.ts';
+import { kerbRuns, type EdgePiece } from './kerbRuns.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
 import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, nearestOnSeg, onBridge, tunnelMouth } from '@elmhood/protocol';
@@ -142,17 +143,23 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, finer, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : finer ? 0 : (drive[0] ?? parking[0])?.cls ?? 0) },
             (a, b, c, cls) => surface.triUp(vert(a[0], a[1], cls), vert(b[0], b[1], cls), vert(c[0], c[1], cls), true));
         const segs = polygonise(fc, MERGE);
+        const pieces: (EdgePiece & { along: number })[] = [];
         edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed, along) => {
             const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-            if (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) return;
-            if (tunnelMouth(mx, mz)) return;
             // a pavement beside it has a kerb even where the street has none
-            if (kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
+            const kerb = (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) || tunnelMouth(mx, mz) ? null : !!kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0);
+            pieces.push({ a, b, na, nb, kerb, along });
+        });
+        const walks = roads.filter((r) => !DRIVE.has(r.kind) && !r.bridge && !r.tunnel);
+        lows.push(...kerbRuns(pieces, (p) => walks.some((r) => lineDist(r.pts, p[0], p[1]) < r.width / 2 + 0.5)));   // (what follows goes by them: the pavement sinks with its kerb)
+        for (const { a, b, na, nb, kerb, along } of pieces) {
+            const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+            if (kerb) {
                 const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
                 const dipped = dips.some((d) => Math.hypot(mx - d.q[0], mz - d.q[1]) < d.w / 2 + 5) || nearLow(lows, mx, mz, L / 2) || nearTrack(tracks, mx, mz, L / 2);
                 inPieces(dipped, a, b, na, nb, (p, q, np, nq, from) => kerbPiece(surface, g, p, q, np, nq, top(p[0], p[1]), top(q[0], q[1]), along + from));
-            } else skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
-        });
+            } else if (kerb === false) skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
+        }
     }
 
     // --- pavements: asphalt, or concrete slabs aligned with their street
