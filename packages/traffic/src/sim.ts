@@ -534,10 +534,11 @@ export class Traffic {
   }
 
   /** Car `c` has waited PERSON_WAIT for someone, and `o` has stood still that long: it goes on at walking pace. Those
-   *  that come after it wait PERSON_AGAIN, until `o` moves. */
+   *  that come after it wait PERSON_AGAIN, until `o` moves. A bus (ids under 0: packages/buses road.ts) is never waited
+   *  out: it leaves by its timetable, and nobody drives through it meanwhile. */
   private waitedOut(c: Car, o: Spot): boolean {
     if (this.hurries(c)) return true;
-    if (c.personAt < 0 || this.crowd.stillFor(o) < PERSON_WAIT) return false;
+    if (o.id < 0 || c.personAt < 0 || this.crowd.stillFor(o) < PERSON_WAIT) return false;
     const waits = this.now - c.personAt;
     if (waits < PERSON_WAIT) return waits >= PERSON_AGAIN && this.crowd.waitedFor(o);
     this.crowd.waitedOut(o);
@@ -1123,8 +1124,8 @@ export class Traffic {
     }
     for (const o of this.people) {
       if (len2(o.x - this.g.nodeX[node], o.z - this.g.nodeZ[node]) > 80) continue;
-      // someone standing still in the road that long is waited out, as anywhere (waitedOut): the car comes on in
-      if (this.crowd.stillFor(o) >= PERSON_WAIT) continue;
+      // someone standing still in the road that long is waited out, as anywhere (waitedOut): the car comes on in; not a bus
+      if (o.id >= 0 && this.crowd.stillFor(o) >= PERSON_WAIT) continue;
       for (const l of lanes) {
         project(P[l], o.x, o.z, this.pr);
         if (this.pr.d >= Math.max(CAR_HALF_WIDTH + wideOf(o), P[l].half)) continue;

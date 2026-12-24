@@ -236,6 +236,11 @@ Nothing of it is sent.
   every bus 15 times a second cost 13 to 20 % of the traffic's instructions.
 - Without a timetable, or with `BUSES_IN_TRAFFIC=off` (`wrangler secret put BUSES_IN_TRAFFIC`; it restarts the server),
   the cars drive as before.
+- A car behind a bus that stands (at the first stop of a trip up to two and a half minutes) waits until it leaves, and never creeps through it as
+  it does past somebody who won't move (`waitedOut` in `sim.ts`); only one that must off a closed crossing's track does. The bus always leaves,
+  by its timetable: 204 s is the longest one stands. Measured 2026-12-24 in Älmhult, eight whole Wednesdays with somebody in every bus: 12 cars a
+  day through a standing bus before, 3 after (cars it touches as it comes in or leaves). At station A at most three cars stand behind it, 25 m,
+  none of them in a junction. Overtaking isn't built: it would be for some 18 cars a day in the whole kommun.
 - **Every town's buses.** The server lays the lines between the towns (`town/bus-lines/`) and each town's own timetable together
   (`wholeTimetable` in `packages/buses/src/lay.ts`), each trip once; a page lays the lines over its town's with the same code (`withLine`), so
   a bus is at the same place in both: `apps/client/src/buses/whole.test.ts` holds them together in every town. Only the buses that drive

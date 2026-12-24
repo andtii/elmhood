@@ -348,6 +348,29 @@ test('somebody who drives past a zebra crossing isn\'t about to walk over it', (
   assert.ok(slowest(true) > 10, 'not for one in a car');
 });
 
+test('a car waits behind a bus that stands, however long, and drives on when it has gone', () => {
+  const g = buildGraph(road(600));
+  /** Where the car's front is after 50 and 170 s behind what stands at 200 m, and 10 s after that has gone. */
+  const behind = (id: number): number[] => {
+    const tr = new Traffic(g, 1), crowd = new People(), out: number[] = [];
+    tr.spawning = false;
+    tr.place(CAR, 16, T0, northbound(g), 20, 13.9);
+    const it: Spot = { id, x: 1.6, z: -200, vx: 0, vz: 0, drives: true }, me: Spot = { id: 5, x: 60, z: -200, vx: 0, vz: 0, rides: true };
+    for (let now = T0 + TICK; now <= T0 + 180000; now += TICK) {
+      const there = now <= T0 + 170000, people = there && id >= 0 ? [me, it] : [me];
+      crowd.update(now, people, there && id < 0 ? [it] : []);
+      tr.step(now, people, [], crowd);
+      if (now === T0 + 50000 || now === T0 + 170000 || now === T0 + 180000) out.push(tr.cars.has(CAR) ? front(tr, CAR) : 600);     // (at the road's end it is gone)
+    }
+    return out;
+  };
+  const [first, last, gone] = behind(-1);
+  assert.ok(first > 180 && last < 198 && Math.abs(last - first) < 0.1, `it stands behind the bus: ${first} and ${last}`);
+  assert.ok(gone > 210, `and drives on: ${gone}`);
+  // (somebody in a car of their own who stands in the road is waited out, as before)
+  assert.ok(behind(1)[1] > 210);
+});
+
 test('no car enters a junction a bus is about to drive through, and one in it already drives on out', () => {
   const g = buildGraph(gridRoads(6, 110, -300, 300)), tr = new Traffic(g, 11), crowd = new People();
   tr.fixedBusy = 1;
