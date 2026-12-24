@@ -17,6 +17,9 @@ function source(material: ReturnType<typeof waterMaterial>) {
 it('keeps the lake vertex and fragment source identical to main before the brook', () => {
     const lake = source(waterMaterial());
     const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+    // After reviewing an intentional lake shader change, run this file in Vitest.
+    // Copy the Received hash into the matching assertion and rerun. If both
+    // changed, the fragment mismatch appears once the vertex assertion passes.
     expect(digest(lake.vertexShader)).toBe('072c2ac07447a6b3f495e3f1705d70fb6f1fe9c4d4aea38f909d8cdc691f2558');
     expect(digest(lake.fragmentShader)).toBe('328f1e76069f35048e4f44ae0ce65c10731c68170c74fa2c60f540ae0ff0315f');
 });
