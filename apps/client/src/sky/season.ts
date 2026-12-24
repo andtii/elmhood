@@ -23,6 +23,9 @@ export const monthOf = (day: number) => DAYS.filter((d) => d < day).length;
 /** The months somebody may sit out in a garden, if the day is warm enough (townsfolk/yardwork.ts), and its parasol isn't furled (world/gardens/models.ts). */
 export const sitsOut = (month: number) => month >= 4 && month <= 9;
 
+/** Do the snow stakes stand along the country roads (world/light/roadLook.ts)? From 1 November to 15 April, whether snow lies or not. */
+export const stakesOut = (date: string) => { const d = dayOfYear(date); return d >= 305 || d <= 105; };
+
 /** 0 before `a`, 1 after `b`. */
 const ramp = (v: number, a: number, b: number) => Math.max(0, Math.min(1, (v - a) / (b - a)));
 

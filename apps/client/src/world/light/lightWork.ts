@@ -389,7 +389,7 @@ export function brookMap(b: MidBlock, classes: Uint8Array, blocks?: BrookBlocks)
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). `listed`: the level crossings
  *  whose crosses and signals are drawn elsewhere (town/crossings.json). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks | null, pastures: readonly Pasture[] = []): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks | null, pastures: readonly Pasture[] = [], winter = false): LightCell {
     const c = cellCorner(tx, ty);
     // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
     const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
@@ -508,7 +508,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
             rails, (x, z) => banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))),
             // the stone laid on the bank's front under each end of a deck
             overpasses.filter((o) => o.r.b === 'over').flatMap((o) => conesOf(o, rails, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))),
-            crossings, listed, places, countrySigns(farRoads), channels?.details) : null };
+            crossings, listed, places, countrySigns(farRoads), channels?.details, winter) : null };
 }
 
 /** Ground height `h` at (x, z) with the banks over it, but not within RAIL_ROOM of a rail (a bank's front ends before:

@@ -36,6 +36,8 @@ import { BROOK_REACH, levelBrookNormals, nearWater } from '../water/streams.ts';
 import { waterQuads } from '../water/lake.ts';
 import { tickWater, setLakeRoom, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
+import { environment } from '../../sky/environment.ts';
+import { stakesOut } from '../../sky/season.ts';
 import { edgeSigs, landingOf, lightCap, remakeDue, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { registerTerrain, unregisterTerrain } from '../terrain.ts';
@@ -252,7 +254,7 @@ export const LightGround = component((ctx) => {
         coming.add(id);
         // the tiles' painted colours along the same edges, which the cell's colours blend into (tileColour.ts)
         const colours = tileEdgeColours(tx, ty, (x, y) => tileData.get(tileId(x, y)));
-        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours, litest: LITEST })
+        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours, litest: LITEST, winter: stakesOut(environment.date) })
             .then((cell) => draw({ ...cell, key: edgeKey(edges), sig: edgeSigs(edges) }, line, () => !gone && !cancelled.has(id), solid))
             .then((m) => {
                 if (!m) return;
