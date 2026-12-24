@@ -21,7 +21,7 @@ function uneven(s: number, r: number, d: number): number {
 
 /** One stone's face in a wall's side, course `r` between two uneven lines, its corners a little askew, standing out of the wall behind it. */
 function fieldstone(b: Yard, f: LocalFrame, u0: number, u1: number, y0: (u: number) => number, y1: (u: number) => number, side: number, w: (y: number) => number, r: number, stones: readonly Color[]) {
-    const k = r * 9, j = (n: number) => (placeChance(f.cx + u0 * 7, f.cz + r * 5 + side, n + k) - 0.5) * 0.08, c = FIELD[Math.floor(placeChance(f.cx + u0 * 3, f.cz + r, k + side) * stones.length)]!, out = 0.03 + Math.abs(j(9));
+    const k = r * 9, j = (n: number) => (placeChance(f.cx + u0 * 7, f.cz + r * 5 + side, n + k) - 0.5) * 0.08, c = stones[Math.floor(placeChance(f.cx + u0 * 3, f.cz + r, k + side) * stones.length)]!, out = 0.03 + Math.abs(j(9));
     const at = (u: number, y: number): V3 => f.P(u, side * (w(y) + out), y), g = 0.008;
     b.m.quad(at(u0 + g, y0(u0) + g + j(1) / 2), at(u1 - g, y0(u1) + g + j(2) / 2), at(u1 - g - Math.abs(j(3)), y1(u1) - g + j(4) / 2), at(u0 + g + Math.abs(j(5)), y1(u0) - g + j(6) / 2), c, f.N(j(7) * 3, side, 0.2 + j(8) * 3));
 }
