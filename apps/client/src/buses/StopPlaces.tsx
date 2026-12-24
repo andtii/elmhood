@@ -16,9 +16,10 @@ import { dropCollider } from '../physics/dropCollider.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { BUSES_OFF, busPlan, homePlan } from './store.ts';
 import type { Prepared } from '@elmhood/buses';
-import { placeTop, room, stopPlace, stopsIn, stopsOut, type Section, type StopOut } from './stopPlace.ts';
+import { noGrass } from '../world/nature/noGrass.ts';
+import { INNER, OUTER, placeTop, room, stopPlace, stopsIn, stopsOut, type Section, type StopOut } from './stopPlace.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
-import { tileData } from '../world/tileIndex.ts';
+import { hasTile, tileData } from '../world/tileIndex.ts';
 
 const NEAR = 260, FAR = 320;        // build within / drop beyond (m)
 const KERB_W = 0.14, DEEP = 0.6;    // the kerb stone's width; how far down its sides go into the ground (m)
@@ -57,6 +58,7 @@ export const StopPlaces = component((ctx) => {
         dropCollider(rapier.world, m.collider);
         groundColliders.delete(m.collider);
         removeFloor(m.s.key);
+        noGrass.drop(m.s.key);
         root.remove(m.mesh); m.mesh.geometry.dispose();
         made.delete(m.s.key);
     };
@@ -73,15 +75,17 @@ export const StopPlaces = component((ctx) => {
             const place = stopPlace(s, heightAt);
             if (!place) continue;
             if (inTown.has(s)) {
-                const c = tileOfWorld(s.x, s.z), t = tileData.get(tileId(c.tx, c.ty));
-                if (!t) continue;
-                if (!room(s, place, t)) { stops = stops.filter((o) => o !== s); continue; }
+                const c = tileOfWorld(s.x, s.z), id = tileId(c.tx, c.ty), t = tileData.get(id);
+                // (one of the village's stops outside its tiles stands by a country road, as those between the towns)
+                if (!t && hasTile(id) !== false) continue;
+                if (t && !room(s, place, t)) { stops = stops.filter((o) => o !== s); continue; }
             }
             const b = build(place), t = b.trimesh()!, mesh = new Mesh(b.geometry()!, surfaceMaterial);
             mesh.receiveShadow = true;
             root.add(mesh);
             const collider = solidMesh(world, R, t);
             groundColliders.add(collider);          // the pole stands on it (stopFoot.ts), and what is dropped there
+            noGrass.put(s.key, { pts: place.map((c) => [(c.in[0] + c.out[0]) / 2, (c.in[1] + c.out[1]) / 2] as const), off: (OUTER - INNER) / 2 });
             addFloor(s.key, (x, z) => placeTop(place, x, z));
             made.set(s.key, { s, place, mesh, collider });
         }
