@@ -34,6 +34,10 @@ export function flockIn(id: string, x0: number, z0: number, date: string, w: Wat
     const r = rng(hashString(`fowl:${id}`)), want = r(), kind: FowlKind = r() < 0.3 ? 'swan' : 'mallard', seed = Math.floor(r() * 2 ** 31);
     const bath = baths.find(([x, z]) => x > x0 - 60 && x < x0 + CELL + 60 && z > z0 - 60 && z < z0 + CELL + 60);
     if (want > SHARE && !bath) return null;
+    // (open water from edge to edge has no shore to keep to: known at once, not after asking round every spot)
+    let dry = false;
+    for (let x = x0 + 5; x < x0 + CELL && !dry; x += 10) for (let z = z0 + 5; z < z0 + CELL && !dry; z += 10) dry = (w.depth(x, z) ?? 1) < 0;
+    if (!dry) return null;
     const spots: { x: number; z: number; o: number }[] = [], M = 16;
     for (let x = x0 + M; x <= x0 + CELL - M; x += 9) for (let z = z0 + M; z <= z0 + CELL - M; z += 9) spots.push({ x, z, o: bath ? Math.abs(Math.hypot(x - bath[0], z - bath[1]) - 26) : 0 });
     // (in an order of the cell's own; by a bathing place the nearest first)
