@@ -39,7 +39,7 @@ const MAKE: Record<Pet, () => PetModel> = {
         return { body: joined(p.body), head: about(p.head, neck), tail: about(p.tail, root), leg: joined(dogLeg(grey(1), grey(1.5))), size: 1, neck, root, at: DOG_LEG, lies: false, walk: 0.55, run: 1.5, bounds: 3.6, wag: 13, wide: 0.45 };
     },
     cat: () => {
-        const p = catParts(grey(1), grey(0.55), grey(1.8), new Color(0.05, 0.05, 0.08), new Color(1.6, 2.4, 0.8)), neck: V3 = [0, 0.29, -0.15], root: V3 = [0, 0.28, 0.17];
+        const p = catParts(grey(1), grey(0.55), grey(1.8), new Color(0.05, 0.05, 0.08), new Color(1.6, 2.4, 0.8)), neck: V3 = [0, 0.29, -0.15], root: V3 = [0, 0.26, 0.17];
         return { body: joined(p.body), head: about(p.head, neck), tail: about(p.tail, root), leg: joined(catLeg(grey(1), grey(1.8))), size: 1.15, neck, root, at: CAT_LEG, lies: false, walk: 0.42, run: 1.3, bounds: 3.2, wag: 1.7, wide: 0.22 };
     },
     moose: () => {
