@@ -1171,7 +1171,7 @@ export class World {
     }
     if (action == "sit") {
       const pos: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
-      const err = this.arcades.sit(id, machine, seats, x, z, pos, first);
+      const err = this.arcades.sit(id, machine, seats, x, z, pos, first, Date.now());
       if (err != null) {
         return [{ socket: m.socket, machine: machine.clone(), seats: [], from: 0, data: err, away: [] }];
       }

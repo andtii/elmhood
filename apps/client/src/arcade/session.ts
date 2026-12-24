@@ -33,10 +33,10 @@ const KEYS: Record<string, keyof Pad> = {
     Space: 'a', Enter: 'a', KeyJ: 'a', KeyX: 'a', KeyZ: 'b', ShiftLeft: 'b', ShiftRight: 'b', KeyK: 'b',
 };
 
-/** The game being played, its screen and its loop: alive while the machine is open. */
 /** The host sends 20 frames a second: this long (ms) without one is told. */
 const QUIET = 2500;
 
+/** The game being played, its screen and its loop: alive while the machine is open. */
 export class Session {
     readonly canvas = document.createElement('canvas');
     private g?: CanvasRenderingContext2D;

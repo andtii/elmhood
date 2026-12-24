@@ -17,9 +17,13 @@ export const ARCADE_RATE = 40;
 /** A machine's id at most (characters). */
 export const ARCADE_ID_MAX = 48;
 
+/** `first` counts for this long after the server started (ms): later it knows itself who ran the game, and nobody may sit down before
+ *  the host of a running one. */
+export const ARCADE_FIRST_MS = 120_000;
+
 /** sit: take a seat at `machine` (with `seats` seats, standing at x, z); stand: leave it; pad: what
  *  a seated player holds (to the host); frame: the host's screen (to the others). `first`: sit down as the
- *  host again (they ran the game when the server started anew, which keeps no seats). */
+ *  host again (they ran the game when the server started anew, which keeps no seats; ARCADE_FIRST_MS). */
 export type ArcadeAction = 'sit' | 'stand' | 'pad' | 'frame';
 
 /** Client -> server. */

@@ -149,6 +149,14 @@ export function test_the_host_is_host_again() {
   const a = new Arcades();
   assertEq(a.sit(2, "m", 4, 0, 0, at(0, 0)), null);
   assertEq(a.sit(3, "m", 4, 0, 0, at(0, 0)), null);
-  assertEq(a.sit(1, "m", 4, 0, 0, at(0, 0), true), null);
+  assertEq(a.sit(1, "m", 4, 0, 0, at(0, 0), true, a.began + 60000), null);
   assertEq(a.seatsOf("m").join(","), "1,2,3,0");
+}
+
+/** Later the server knows who runs the game: nobody sits down before them. */
+export function test_nobody_takes_over_a_running_game() {
+  const a = new Arcades();
+  assertEq(a.sit(2, "m", 4, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(1, "m", 4, 0, 0, at(0, 0), true, a.began + 130000), null);
+  assertEq(a.seatsOf("m").join(","), "2,1,0,0");
 }

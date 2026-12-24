@@ -3,7 +3,7 @@
 // seated player's pad goes to the host, the host's frame to the others. Nothing of a game is kept
 // here. A machine is known only while somebody sits at it. Plain synchronous state, kept inside
 // World behind its Mutex; who must hear a change of seats is collected for the next tick.
-import { ARCADE_SEATS, ARCADE_NEAR, ARCADE_LEAVE, ARCADE_DATA_MAX, ARCADE_RATE, ARCADE_ID_MAX } from "../../packages/protocol/src/arcade";
+import { ARCADE_FIRST_MS, ARCADE_SEATS, ARCADE_NEAR, ARCADE_LEAVE, ARCADE_DATA_MAX, ARCADE_RATE, ARCADE_ID_MAX } from "../../packages/protocol/src/arcade";
 import { Pos } from "./hideseek";
 
 /** Where a player sits: the machine, and where they stood when they sat down. */
@@ -33,6 +33,9 @@ export class Arcades {
   /** those whose connection broke: World holds their seat, or gives it up (`stand`) */
   private away: i64[] = [];
 
+  /** when this server started (Date.now ms) */
+  began: number = Date.now();
+
   /** The machine `id` sits at, or "". */
   machineOf(id: i64): string {
     const s = this.seated.get(id);
@@ -54,8 +57,9 @@ export class Arcades {
     this.dirty.push(machine.clone());
   }
 
-  /** `id`, standing at `pos`, sits at `machine` (which has `seats` seats, at x, z), after those there, or before them (`first`). Null, or why not. */
-  sit(id: i64, machine: string, seats: i64, x: number, z: number, pos: Pos | null, first: bool = false): string | null {
+  /** `id`, standing at `pos`, sits at `machine` (which has `seats` seats, at x, z), after those there, or before them (`first`, and
+   *  only while this server is new at `now`: until then the pages know who ran the game). Null, or why not. */
+  sit(id: i64, machine: string, seats: i64, x: number, z: number, pos: Pos | null, first: bool = false, now: number = 0): string | null {
     if (machine.length == 0 || machine.length > (ARCADE_ID_MAX as usize)) {
       return "unknown machine";
     }
@@ -97,7 +101,7 @@ export class Arcades {
     if (free < 0) {
       return "the machine is full";
     }
-    if (first) {
+    if (first && now - this.began < (ARCADE_FIRST_MS as number)) {
       let k = free as usize;
       while (k > 0) {
         const before = list[k - 1];
