@@ -27,9 +27,16 @@ if ( vKind > 0.5 && vKind < 1.5 ) {   // the moquette: dark blue with green, tur
 }`)
         .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
 if ( vKind > 1.5 && vKind < 2.5 ) totalEmissiveRadiance += vec3( 1.0, 0.95, 0.85 ) * ( 0.3 + 1.6 * uCabin );
-else if ( vKind > 2.5 && vKind < 3.5 ) totalEmissiveRadiance += diffuseColor.rgb * 0.25;
 else if ( vKind > 4.5 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.12 + 0.5 * uCabin );
-else if ( vKind > 3.5 ) totalEmissiveRadiance += diffuseColor.rgb * 0.8;
-else totalEmissiveRadiance += diffuseColor.rgb * 0.22 * uCabin;   // the lamps' light on everything inside`);
+else {
+    // the ceiling's lamps on everything inside, most on what faces up; a button and a screen shine a little by themselves too
+    vec3 lit = vec3( 1.0, 0.95, 0.86 ) * ( 0.62 + 0.38 * max( inverseTransformDirection( normal, viewMatrix ).y, 0.0 ) ) * uCabin;
+    totalEmissiveRadiance += diffuseColor.rgb * ( vKind > 3.5 ? vec3( 0.8 ) : vKind > 2.5 ? lit + 0.25 : lit );
+}`)
+        // the street's lamps are over the roof: only a little of them comes in as one passes by (sky/worldShading.ts lights as if there were none)
+        .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+#ifdef WORLD_SHADING
+reflectedLight.indirectDiffuse -= diffuseColor.rgb * wxLampLight * 0.85;
+#endif`);
 };
-insideMaterial.customProgramCacheKey = () => 'bus-inside-2';
+insideMaterial.customProgramCacheKey = () => 'bus-inside-3';

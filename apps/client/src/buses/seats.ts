@@ -92,6 +92,9 @@ export function seatPlan(s: BusSpec): SeatPlan {
     return { floor, ceil, wall, front: f + 0.12, rear: r - 0.08, cab, pram, bench, podium: PODIUM, seats, poles, aisle: 0.27 };
 }
 
+/** The poles to hold on to in a doorway from z0 to z1 ([x, z]): one by each side of it, one in its middle. In a bus far off (models.ts) and in one with an inside alike. */
+export const doorPoles = (s: BusSpec, z0: number, z1: number): [number, number][] => { const x = s.width / 2 - 0.28; return [[x, z0 + 0.07], [x, z1 - 0.07], [0.15, (z0 + z1) / 2]]; };
+
 /** Is (x, z) in a door's opening on the right (where nothing may stand)? */
 export function inDoorway(s: BusSpec, x: number, z: number): boolean {
     return x > 0 && s.doors.some(([a, b]) => z > a - 0.05 && z < b + 0.05);
