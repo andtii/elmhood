@@ -4,7 +4,7 @@
 // pitch and the mower), and the ducks on the pond. Picking up and going to a spot is done by walking
 // there; a person is talked to with J (AdventureHud.tsx). Nothing is sent: it is this player's own.
 import { component } from 'sigx';
-import { Group, InstancedMesh, Object3D, type Mesh, type Sprite } from 'three';
+import { Group, InstancedMesh, Mesh, Object3D, type Sprite } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -20,7 +20,8 @@ import { waterAt } from '../world/light/state.ts';
 import { activeQuests, mark, markOf, snagStarted, stepOf, tally, type Errand, type Item, type Quest } from './quests.ts';
 import { snagNote } from './Snags.tsx';
 import { CELLS, cellAt, cellsUnder, onField } from './mow.ts';
-import { makeBeacon, makeBed, makeDuck, makeErrand, makeItem, makeMower, makePlant, markMat, markSprite, sparkle, TUFT, tuftMat } from './models.ts';
+import { drakeGeometry, fowlMaterial, henGeometry } from '../wildlife/waterfowlModel.ts';
+import { makeBeacon, makeBed, makeErrand, makeItem, makeMower, makePlant, markMat, markSprite, sparkle, TUFT, tuftMat } from './models.ts';
 import { pickSound, snagSound } from './sound.ts';
 import { inLiatorp } from './zone.ts';
 
@@ -38,7 +39,9 @@ type Ref = { q: Quest; i: number };
 type Pick = { key: string; x: number; z: number; item: Item; refs: Ref[]; g: Group };
 type Visit = { key: string; x: number; z: number; label: string; errand: Errand; refs: Ref[]; done: boolean; g: Group; beam: Mesh };
 type Person = { n: Npc; a: Avatar; sign: Sprite };
-type Duck = { g: Group; cx: number; cz: number; r: number; w: number; p: number };
+/** The lakes' own (wildlife/Waterfowl.tsx): a drake and a hen by turns. */
+const DUCKS = [drakeGeometry(), henGeometry()].map((g) => [g, fowlMaterial] as const);
+type Duck = { g: Mesh; cx: number; cz: number; r: number; w: number; p: number };
 
 const ground = (x: number, z: number) => heightAt(x, z) ?? me.position.y;
 const gotten = (q: Quest) => adv.save.quests[q.id]?.got ?? [];
@@ -97,7 +100,7 @@ export const AdventureWorld = component((ctx) => {
         for (const [x, z] of TOMATOES) { const p = makePlant('tomat'); p.position.set(x, ground(x, z), z); garden.add(p); }
         // the ducks on the pond, swimming slow circles
         POND_DUCKS.forEach(([cx, cz, r], i) => {
-            const g = makeDuck(i % 2 === 1);
+            const g = new Mesh(...DUCKS[i % 2]!);
             garden.add(g);
             ducks.push({ g, cx, cz, r, w: (i % 2 ? -1 : 1) * (0.12 + 0.03 * i), p: i * 1.7 });
         });

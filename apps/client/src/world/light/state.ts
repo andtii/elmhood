@@ -21,7 +21,11 @@ export const farAt = (x: number, z: number) => !!light.far?.has(`f${Math.floor(x
 
 /** The water of the cells shown (LightCell.water: its level by 10 m pixel, NaN none), by cell id. */
 const lakes = new Map<string, Float32Array>();
-export const setLake = (id: string, water: Float32Array | null) => { if (water && water.some((v) => !Number.isNaN(v))) lakes.set(id, water); else lakes.delete(id); };
+/** Which of those pixels are the lake itself (LightCell.lake), by cell id. */
+const masks = new Map<string, Uint8Array>();
+export const setLake = (id: string, water: Float32Array | null, lake?: Uint8Array) => {
+    if (water && water.some((v) => !Number.isNaN(v))) { lakes.set(id, water); if (lake) masks.set(id, lake); } else { lakes.delete(id); masks.delete(id); }
+};
 
 /** The towns' water (water/townWater.ts sets it): the level at (x, z) in a town tile's lakes, or null. */
 export const townWater = { at: (_x: number, _z: number): number | null => null };
@@ -33,6 +37,12 @@ export function waterAt(x: number, z: number): number | null {
     const i = Math.min(LAKE_N - 1, Math.floor((x - tx * LIGHT) / (LIGHT / LAKE_N))), j = Math.min(LAKE_N - 1, Math.floor((z + (ty + 1) * LIGHT) / (LIGHT / LAKE_N)));
     const l = m[j * LAKE_N + i]!;
     return Number.isNaN(l) ? null : l;
+}
+
+/** Is (x, z) in a lake itself? waterAt also answers on the banks round one, and on low land beside it. */
+export function inLake(x: number, z: number): boolean {
+    const tx = Math.floor(x / LIGHT), ty = Math.floor(-z / LIGHT), m = masks.get(tileId(tx, ty)), px = LIGHT / LAKE_N;
+    return m ? m[Math.min(LAKE_N - 1, Math.floor((z + (ty + 1) * LIGHT) / px)) * LAKE_N + Math.min(LAKE_N - 1, Math.floor((x - tx * LIGHT) / px))] === 1 : townWater.at(x, z) !== null;
 }
 
 /** Is the water at (x, z) deeper than one wades (WADE) over the ground `ground` gives? Closed to the player:
