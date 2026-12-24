@@ -7,7 +7,7 @@ import { figureLight } from '../../sky/materials.ts';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../../vehicles/coat.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
-import { BOGIE, BOX, FITTING, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
+import { BARK, BOGIE, BOX, FITTING, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
 import { NEARBY, UNDER_IT } from './under.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
@@ -408,6 +408,8 @@ const COLOUR = /* glsl */ `
 }
 #ifdef COAT
 ${NEARBY}
+if ( vWhat.y == ${MATT}.0 && vWhat.x == ${PAINT}.0 ) diffuseColor.rgb = canvas( diffuseColor.rgb, vSpot );
+if ( vWhat.y == ${BARK}.0 && vWhat.x == ${PAINT}.0 ) diffuseColor.rgb = bark( diffuseColor.rgb, vSpot );
 if ( vWhat.x == ${PAINT}.0 && worn > 0.0 && vSpot.y < 1.3 ) diffuseColor.rgb = mix( diffuseColor.rgb, vOn > 0.75 ? wheel( diffuseColor.rgb ) : vOn < 0.25 ? underFloor( diffuseColor.rgb, vSpot ) : diffuseColor.rgb, worn );
 #endif
 `;
@@ -417,7 +419,7 @@ const GLOW = /* glsl */ `
 float coat = 0.0;
 #ifdef COAT
 // what is painted (not logs or canvas, nor what is under the floor or between the cars, which is black and matt) has the cars' clear coat
-if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x == ${NUMBER}.0 || vWhat.x == ${WORD}.0 || vWhat.x == ${FITTING}.0 ) && vWhat.y != ${MATT}.0 && ( vWhat.y > 0.5 || max( vColor.r, max( vColor.g, vColor.b ) ) > 0.09 ) ) {
+if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x == ${NUMBER}.0 || vWhat.x == ${WORD}.0 || vWhat.x == ${FITTING}.0 ) && vWhat.y != ${MATT}.0 && vWhat.y != ${BARK}.0 && ( vWhat.y > 0.5 || max( vColor.r, max( vColor.g, vColor.b ) ) > 0.09 ) ) {
     ${HOW_COATED}
     // less of the sky's light reaches it the nearer the ground
     diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.35, 1.5, vSpot.y ) );
@@ -480,7 +482,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * ( 0.25 + 0.8 * coat );
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-17';
+    m.customProgramCacheKey = () => 'train-18';
     return m;
 }
 let material: MeshToonMaterial | null = null;
