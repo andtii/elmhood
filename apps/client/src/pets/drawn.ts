@@ -1,7 +1,7 @@
 // Animals of one kind of the pets' models (models.ts), however many, in a draw call for each part: those that follow a player (Pets.tsx),
 // the townsfolk's dogs (wildlife/dogs.ts) and the villas' cats (wildlife/Cats.tsx). Nothing is made before the first one is pushed.
 import { Vector3, type Color, type Group, type Matrix4 } from 'three';
-import { figureMaterial } from '../kuller/material.ts';
+import { softMaterial } from '../kuller/material.ts';
 import { breath, BREATH_SEEN, muzzleOf, type Lungs } from '../world/breath.ts';
 import { Pool } from '../wildlife/pool.ts';
 import { newParts, petModel, posePet, type Doing, type Pet } from './models.ts';
@@ -14,7 +14,7 @@ export class Drawn {
     /** One at `base` (its feet, heading and size), `d` m from the player, `t` s into its tail's going, `dt` s since the last picture. */
     push(a: Doing, base: Matrix4, t: number, tint: Color, lungs: Lungs, d: number, dt: number) {
         const m = petModel(this.kind);
-        const pools = this.pools ??= [m.body, m.head, m.leg, ...(m.tail ? [m.tail] : [])].map((g, i) => new Pool(g, figureMaterial, this.root, i === 2 ? this.room * 4 : this.room, true));
+        const pools = this.pools ??= [m.body, m.head, m.leg, ...(m.tail ? [m.tail] : [])].map((g, i) => new Pool(g, softMaterial, this.root, i === 2 ? this.room * 4 : this.room, true));
         posePet(m, a, base, t, parts);
         if (breath.now > 0 && d < BREATH_SEEN) {
             const z = m.muzzle ??= muzzleOf(m.head), e = base.elements, k = Math.hypot(e[8]!, e[10]!) || 1;

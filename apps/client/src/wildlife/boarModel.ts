@@ -35,8 +35,11 @@ export function boarBody(): BufferGeometry {
             [0.16, 0.1, 0.42, 0, 0.4, -0.02, BELLY],            // belly
             ...thighs(BOAR_RIG.legs, [0.088, 0.16, 0.12], 0.05, COAT),
         ], 0.05),
-        ell(0.055, 0.09, 0.25, 0, 0.835, -0.2, CREST, 8, 6),   // bristly crest, high over the shoulders
-        ell(0.05, 0.07, 0.27, 0, 0.745, 0.12, CREST, 8, 6),    // and on down the back
+        // the bristly mane, from the neck over the shoulders and on down the back in one ridge
+        ...melted([
+            [0.046, 0.075, 0.17, 0, 0.815, -0.33, CREST, 7, 5], [0.052, 0.085, 0.2, 0, 0.85, -0.18, CREST, 7, 5],
+            [0.048, 0.08, 0.22, 0, 0.8, 0.02, CREST, 7, 5], [0.038, 0.06, 0.22, 0, 0.745, 0.21, CREST, 7, 5],
+        ], 0.05),
         tail,
         ell(0.03, 0.05, 0.03, 0, 0.39, 0.55, CREST, 6, 4),     // tail tuft
     ]);
