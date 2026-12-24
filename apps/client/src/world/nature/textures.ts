@@ -95,7 +95,9 @@ export const leafTexture = (() => {
     needles(sx + 10, my, sx + S - 9, my, 9, 41);
     // a light spot where the bough begins, for what stands in a wood with colours of its own (species.ts WHITE)
     g.fillStyle = '#ecebe4'; g.fillRect(sx + 1, my + 1, 10, 10);
-    return finish(c);
+    const t = finish(c);
+    t.wrapT = RepeatWrapping;   // (an oak's cards lie two pictures up: species.ts UV_OAK)
+    return t;
 })();
 
 /** Tileable leafy texture for clipped hedges and bushes (repeat-wrapped, world-scaled uvs: LEAVES metres of it): the dark

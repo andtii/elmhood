@@ -203,12 +203,13 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
         });
         const broad = sp !== 'spruce' && sp !== 'pine';
         // bare twigs throw next to no shadow (and the shadow map can't tell them from leaves)
-        const shadow = !(broad && seasonLook.value.x < 0.35);
+        const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { leaves, autumn, dull };
+        const shadow = !(broad && (sp === 'oak' && autumn > 0 ? dull > 0.62 : leaves < 0.35));
         const stand = (trunk: BufferGeometry, crown: BufferGeometry) => new Stand(n, [
             { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: mats.leaves, tinted: true, shadow },
         ], object);
         // those that have shed their leaves have boughs and twigs of their own while they are near (bare.ts)
-        const own = broad ? bareModel(sp) : null, shed = Uint8Array.from(list, (it) => (own && treeNow(it.x, it.z, seasonLook.value.x, seasonLook.value.y).bare ? 1 : 0)), some = shed.includes(1);
+        const own = broad ? bareModel(sp) : null, shed = Uint8Array.from(list, (it) => (own && treeNow(it, now).bare ? 1 : 0)), some = shed.includes(1);
         const bareStand = (wood: BufferGeometry, twig: BufferGeometry) => new Stand(n, [{ geo: wood, mat: boughs ??= boughMaterial(), tinted: false, shadow: true }, { geo: twig, mat: twigs ??= twigMaterial(), tinted: false, shadow: false }], object);
         return {
             shed: some ? shed : null, part: new Uint16Array(some ? n : 0),

@@ -25,6 +25,8 @@ export const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
 /** (a hair inside its cell: a corner on the line between birch and pine counts as leaves, which turn and fall, materials.ts `seasonal`) */
 const UV_PINE: [number, number, number, number] = [1 / 2 + 0.002, 0, 3 / 4, 1];
 export const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.05, 0.2];
+/** An oak's are the broad ones, two pictures up: so the shader knows it, for it turns by its own clock (turn.ts). */
+const UV_OAK: [number, number, number, number] = [0, 2, 1 / 4, 3], CORE_OAK: [number, number, number, number] = [1 / 8, 2.5, 0.05, 0.2];
 const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.05, 0.2];
 const CORE_PINE: [number, number, number, number] = [5 / 8, 0.5, 0.04, 0.16];
 /** A light spot inside the bough's root, where it is never seen on a tree: for what has colours of its own (undergrowth.ts). */
@@ -157,19 +159,19 @@ function broadleaf(s: CrownSpec): Model {
 
     // distant model: a few solid clumps, so that a wood far off is no row of balls. No leaf cards: what is cut out of a picture costs a tablet
     // far more than its triangles
-    const lr = rng(s.seed + 99), bark = s.birch ? new Color(0.55, 0.55, 0.52) : new Color(0.12, 0.09, 0.07), bough = new Color(0.16, 0.125, 0.105);
+    const lr = rng(s.seed + 99), bark = s.birch ? new Color(0.55, 0.55, 0.52) : new Color(0.12, 0.09, 0.07), bough = new Color(0.16, 0.125, 0.105), v = s.uv === UV_OAK ? 1 : 0;   // (v: an oak's, as in its cards)
     low.tube([0, -0.3, 0], [0, s.centre, 0], s.trunkR, s.trunkR * 0.6, 3, bark, FAR_TRUNK, FAR_TRUNK);
     for (const [i, [x, y, z, w, h]] of (s.birch ? BIRCH_CLUMPS : CLUMPS).entries()) {
         const tone = 0.92 + lr() * 0.16;
         low.blob([x * s.rx, s.centre + y * s.ry, z * s.rx], [w * s.rx, h * s.ry, w * s.rx], i ? -1 : 0, 0.2, lr,
-            (ny) => s.far.clone().multiplyScalar(tone * (0.8 + 0.3 * (y + ny * h)) * (0.85 + lr() * 0.3)), [FAR_LEAVES, 0]);
+            (ny) => s.far.clone().multiplyScalar(tone * (0.8 + 0.3 * (y + ny * h)) * (0.85 + lr() * 0.3)), [FAR_LEAVES, v]);
     }
     // the same tree bare: thin boughs, a leaf of two triangles each
     for (let i = 0; i < 9; i++) {
         const a = i * 2.4 + lr(), up = i / 8, out = s.rx * (0.95 - 0.6 * up) * (0.8 + lr() * 0.25), x = Math.cos(a), z = Math.sin(a), k = low.count;
         const y0 = s.trunkTop + (s.centre - s.trunkTop) * up * 0.9, y1 = s.centre + s.ry * (-0.25 + 1.15 * up), w = 0.2;
         const n: V3 = [x, 0.4, z];
-        for (const p of [[-z * w, y0, x * w], [z * w, y0 + w, -x * w], [x * out, y1, z * out]] as V3[]) low.vert(p, n, FAR_BOUGHS, 0, bough);
+        for (const p of [[-z * w, y0, x * w], [z * w, y0 + w, -x * w], [x * out, y1, z * out]] as V3[]) low.vert(p, n, FAR_BOUGHS, v, bough);
         low.idx.push(k, k + 1, k + 2, k, k + 2, k + 1);
     }
     return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
@@ -308,7 +310,7 @@ export function speciesModels(): Record<Species, Model> {
             coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 5, bark: 'ridges', seed: 101, far: hsl(0.275, 0.62, 0.13) }),
         // oak: a stout trunk that soon parts in crooked boughs, a low crown wider than it is high, in clumps with gaps between
         oak: broadleaf({ H: 11, trunkTop: 2.5, trunkR: 0.42, centre: 6.5, rx: 5.6, ry: 3.9, clusters: 32, cardsPer: 3, cardSize: 2.9,
-            coreScale: 0.55, uv: UV_BROAD, core: CORE_BROAD, branches: 6, crooked: true, bark: 'plates', seed: 606, far: hsl(0.262, 0.6, 0.105) }),
+            coreScale: 0.55, uv: UV_OAK, core: CORE_OAK, branches: 6, crooked: true, bark: 'plates', seed: 606, far: hsl(0.262, 0.6, 0.105) }),
         // maple: broader, rounder crown
         maple: broadleaf({ H: 11, trunkTop: 3.0, trunkR: 0.28, centre: 6.6, rx: 4.6, ry: 3.8, clusters: 28, cardsPer: 3, cardSize: 3.1,
             coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 6, bark: 'ridges', seed: 202, far: hsl(0.28, 0.62, 0.12) }),

@@ -24,7 +24,7 @@ export const lying = ({ bare, turned }: { bare: boolean; turned: number }, autum
 /** All the patches there may be under a tree, the same ones each time, and which come first: `from`, the share that must lie for it to be there. */
 function under(t: TreeInst): (Litter & { from: number })[] {
     if (t.sp === 'spruce' || t.sp === 'pine') return [];
-    const r = rng(hashXZ(t.x, t.z, 71)), wide = SIZE[t.sp].crown * t.s * 1.2, most = Math.min(t.wood ? WOOD : MOST, Math.max(2, Math.round((wide / PATCH) ** 2 * (t.wood ? 0.95 : 1.7)))), hue = colourOf(t.x, t.z);
+    const r = rng(hashXZ(t.x, t.z, 71)), wide = SIZE[t.sp].crown * t.s * 1.2, most = Math.min(t.wood ? WOOD : MOST, Math.max(2, Math.round((wide / PATCH) ** 2 * (t.wood ? 0.95 : 1.7)))), hue = colourOf(t.x, t.z, t.sp === 'oak');
     return Array.from({ length: most }, (_, k) => {
         const a = k * 2.4 + r() * 0.8, d = wide * Math.sqrt((k + 0.3 + r() * 0.5) / most), yaw = r() * 6.28, s = 0.8 + r() * 0.5;
         // (which of a tree's patches come first is by chance: not those by its trunk)
@@ -53,7 +53,7 @@ export function litterOf(trees: readonly TreeInst[], { leaves, autumn, dull }: {
     const out: Litter[] = [];
     let i = 0;
     for (const t of trees) {
-        const share = lying(treeNow(t.x, t.z, leaves, autumn), autumn, dull);
+        const share = lying(treeNow(t, { leaves, autumn, dull }), autumn, dull);
         for (const { from, ...l } of under(t)) {
             const top = tops?.[i++] ?? NaN;
             if (share <= 0 || from >= share || top === KERB) continue;
@@ -100,7 +100,7 @@ export function gutters(kerbs: readonly Kerb[], trees: readonly Pick<TreeInst, '
         if (by.length) for (let s = Math.ceil(along / GUTTER) * GUTTER; s < along + long; s += GUTTER) {
             const f = (s - along) / long, x = a[0] + dx * f, z = a[1] + dz * f, r = rng(hashXZ(x, z, 137)), far = (t: { x: number; z: number }) => Math.hypot(t.x - x, t.z - z), tree = by.reduce((p, q) => (far(q) < far(p) ? q : p));
             if (far(tree) > SWEPT || r() > 1.35 - far(tree) / SWEPT) continue;
-            out.push(x, z, Math.atan2(-n[0], -n[1]), 0.85 + r() * 0.3, r(), sampleGrid(grid, x, z) + lift, colourOf(tree.x, tree.z));
+            out.push(x, z, Math.atan2(-n[0], -n[1]), 0.85 + r() * 0.3, r(), sampleGrid(grid, x, z) + lift, colourOf(tree.x, tree.z, tree.sp === 'oak'));
         }
     }
     return Float32Array.from(out);

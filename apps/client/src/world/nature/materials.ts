@@ -8,7 +8,7 @@
 import { DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { AMBIENT_SKY, plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
-import { TURNED, TURN_GLSL } from './turn.ts';
+import { OAK_GLSL, TURNED, TURN_GLSL } from './turn.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
 import { BARS_GAP, BARS_U, BLOCK_U, BOARD, BRICK_U, COPING_U, STONE_U, BOARDS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U, WOOD_U } from './barrierGeo.ts';
 
@@ -68,7 +68,7 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg6:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}${o.clipped ? 'clipped' : ''}`;
+    m.customProgramCacheKey = () => `veg7:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}${o.clipped ? 'clipped' : ''}`;
     return m;
 }
 
@@ -104,11 +104,16 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far', 
                 at = instanceMatrix[3].xz;
             #endif
             ${TURN_GLSL}
-            float bare = step(uSeason.x, h1 * 0.98 + 0.01), sheds = ${bush ? 'step(0.2, fract(h1 * 173.3))' : '1.0'};
+            float bare = step(uSeason.x, h1 * 0.98 + 0.01), turns = smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), sheds = ${bush ? 'step(0.2, fract(h1 * 173.3))' : '1.0'};
+            ${bush ? '' : `// (an oak says so in its v: species.ts)
+            if (uv.y > ${cards ? '1.5' : '0.5'}) {
+                ${OAK_GLSL}
+                ${cards ? 'vMapUv.y -= 2.0;' : ''}
+            }`}
             bare *= sheds;
-            vTree = broad * vec3(bare, sheds * smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), ${bush ? 'mix(-1.0, h3, sheds)' : 'h3'});
+            vTree = broad * vec3(bare, sheds * turns, ${bush ? 'mix(-1.0, h3, sheds)' : 'h3'});
             ${cards ? `// the solid core that fills a leafy crown would be a ball in a bare one
-            if (vTree.x > 0.5${bush ? '' : ' && uv.y > 0.1 && uv.y < 0.9'}) transformed = vec3(0.0, transformed.y, 0.0);`
+            if (vTree.x > 0.5${bush ? '' : ' && vMapUv.y > 0.1 && vMapUv.y < 0.9'}) transformed = vec3(0.0, transformed.y, 0.0);`
                 : 'if (uv.x > 0.5 && (uv.x > 1.5) != (bare > 0.5)) transformed = vec3(0.0, transformed.y, 0.0);'}
         }`);
     s.fragmentShader = s.fragmentShader
