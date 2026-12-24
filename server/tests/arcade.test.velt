@@ -61,7 +61,7 @@ export function test_frames_go_from_the_host_and_pads_to_it() {
   // the host gets up: the next one seated is the host
   a.stand(1);
   const seats = a.seatsOf("m");
-  assertEq(seats[0], 0);
+  assertEq(seats.join(","), "2,3,0,0");
   assertEq(a.relay(2, "frame", "mine now").length, 1);
   assertEq(a.relay(3, "pad", "1,0")[0].to, 2);
 }
@@ -111,4 +111,52 @@ export function test_messages_are_limited() {
     big = big + "xxxxxxxxxx";
   }
   assertEq(a.relay(1, "frame", big).length, 0);
+}
+
+/** Two at a machine and a line that breaks: the seat is kept, and the same one runs the game after as before. */
+export function test_a_seat_is_kept_for_one_whose_line_breaks() {
+  const a = new Arcades();
+  const pos = new Map<i64, Pos>();
+  pos.set(1, at(0, 0));
+  pos.set(2, at(1, 0));
+  assertEq(a.sit(1, "m", 2, 0, 0, at(0, 0)), null);
+  assert(!a.hold(1), "alone there: nobody waits");
+  assertEq(a.sit(2, "m", 2, 0, 0, at(1, 0)), null);
+  a.tick(pos);
+  assert(a.hold(1), "kept");
+  pos.delete(1);
+  let two = heard(a.tick(pos), 2);
+  assertEq(two.length, 1);
+  assertEq(two[0].seats.join(","), "1,2");
+  assertEq(two[0].away.join(","), "1");
+  assertEq(a.tick(pos).length, 0);
+  // back on a new connection, before anybody knows where they stand: the page sits down again, and has its seat
+  a.rekey(1, 7);
+  assertEq(a.sit(7, "m", 2, 0, 0, null), null);
+  two = heard(a.tick(pos), 2);
+  assertEq(two[0].seats.join(","), "7,2");
+  assertEq(two[0].away.length, 0);
+  // given up: the other runs the game, and whoever comes after them doesn't take it over
+  assert(a.hold(7), "kept again");
+  a.stand(7);
+  assertEq(a.seatsOf("m").join(","), "2,0");
+  assertEq(a.sit(8, "m", 2, 0, 0, at(0, 0)), null);
+  assertEq(a.seatsOf("m").join(","), "2,8");
+}
+
+/** A server started anew keeps no seats: whoever ran the game sits down first, also when they come last. */
+export function test_the_host_is_host_again() {
+  const a = new Arcades();
+  assertEq(a.sit(2, "m", 4, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(3, "m", 4, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(1, "m", 4, 0, 0, at(0, 0), true, a.began + 60000), null);
+  assertEq(a.seatsOf("m").join(","), "1,2,3,0");
+}
+
+/** Later the server knows who runs the game: nobody sits down before them. */
+export function test_nobody_takes_over_a_running_game() {
+  const a = new Arcades();
+  assertEq(a.sit(2, "m", 4, 0, 0, at(0, 0)), null);
+  assertEq(a.sit(1, "m", 4, 0, 0, at(0, 0), true, a.began + 130000), null);
+  assertEq(a.seatsOf("m").join(","), "2,1,0,0");
 }

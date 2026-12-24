@@ -10,8 +10,10 @@ import { PROBE } from '../physics/debug.ts';
 import { CABINETS, type FullScreen, type GameView, type CabinetControls } from './games/cabinets.ts';
 import { pressed, DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
 import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
-import { Link } from './link.ts';
-import { myIdNow, online, sendMessage } from '../net/net.ts';
+import { Link, type LinkNews } from './link.ts';
+import { myIdNow, online, remotes, sendMessage } from '../net/net.ts';
+import { BRIEF_HOLD_MS } from '../../../../packages/protocol/src/limits.ts';
+import { say } from '../hud/say.ts';
 import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
@@ -30,6 +32,9 @@ const KEYS: Record<string, keyof Pad> = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Space: 'a', Enter: 'a', KeyJ: 'a', KeyX: 'a', KeyZ: 'b', ShiftLeft: 'b', ShiftRight: 'b', KeyK: 'b',
 };
+
+/** The host sends 20 frames a second: this long (ms) without one is told. */
+const QUIET = 2500;
 
 /** The game being played, its screen and its loop: alive while the machine is open. */
 export class Session {
@@ -57,8 +62,9 @@ export class Session {
     private get partner() { return this.practice?.partner; }
     get seats(): CabinetControls['seats'] {
         if (this.partner) return 'local';
+        if (this.waits) return 'waiting';
         if (!this.link?.together) return this.link?.refused ? 'full' : 'solo';
-        return this.link.host || this.heard ? 'online' : 'waiting';
+        return 'online';
     }
     private prev: Pad = { ...NO_PAD };
     private acc = 0;
@@ -72,6 +78,9 @@ export class Session {
     readonly link: Link | null = null;
     /** a guest has had a frame from the host */
     private heard = false;
+    private heardAt = 0;
+    /** We wait for the one who runs the game: a line is broken, or nothing has come from them for a while. */
+    private get waits() { return !!this.link && (this.link.waits || (!this.link.host && (!this.heard || performance.now() - this.heardAt > QUIET))); }
     onClose: () => void = () => {};
 
     constructor(readonly def: GameDef, private readonly module?: FullScreen, private readonly practice?: Practice) {
@@ -89,6 +98,8 @@ export class Session {
             link.onFrame = this.onFrame;
             link.onSeats = this.onSeats;
             arcadeLink.onMsg = link.onMsg;
+            link.onNews = this.onNews;
+            arcadeLink.onLine = (up) => link.line(up, performance.now());
             link.sit(seats, arcadeSpot.x, arcadeSpot.z);
             this.link = link;
         }
@@ -207,6 +218,7 @@ export class Session {
         try { g.unpack(data.slice(k + 1)); } catch { return; }
         g.view = this.link?.seat ?? 0;
         this.heard = true;
+        this.heardAt = performance.now();
         this.played = steps;
         const phase = ph === 'p' ? 'play' : ph === 'o' ? 'over' : 'ready';
         if (phase === 'over' && this.phase !== 'over') this.gameOver(g.scoreOf(g.view));
@@ -220,10 +232,24 @@ export class Session {
         const link = this.link, g = this.game;
         if (!link || !isSeatGame(g)) return;
         g.view = link.seat;
+        for (const id of link.order) { const r = remotes.get(id); if (r) this.names.set(id, r.name); }
         if (link.host) {
             g.packAll();
             if (this.heard) { this.heard = false; this.game = this.make(); this.phase = 'ready'; }
         }
+    };
+
+    /** the others' names, also when they are gone */
+    private names = new Map<number, string>();
+    /** Somebody's line broke or is there again: told in the words of the games at a board. */
+    private onNews = (what: LinkNews, id: number) => {
+        const who = this.names.get(id) || 'Den andra', waits = this.link!.waits;
+        if (what === 'back') for (const q of this.link!.order) if (id >= 0 && !this.names.has(q) && q !== myIdNow()) this.names.set(q, who);
+        const line = what === 'away' ? `${id < 0 ? 'Du' : who} tappade kontakten, ${waits ? 'vänta lite' : 'datorn spelar så länge'}`
+            : id < 0 ? (what === 'back' ? 'Du är tillbaka vid maskinen' : 'Du spelar vidare mot datorn')
+            : what === 'back' ? `${who} är tillbaka` : `${who} kom inte tillbaka`;
+        // (what one waits for stands there until it comes)
+        say(line, waits ? BRIEF_HOLD_MS : undefined);
     };
 
     private draw() {
@@ -256,12 +282,12 @@ export class Session {
             g.fillStyle = 'rgba(7,6,12,0.75)'; g.fillRect(0, GH - 14, GW, 14);
             g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 9px "Courier New", monospace'; g.fillStyle = '#ffc845';
             g.fillText(`${link.order.length} VID MASKINEN · DU ÄR SPELARE ${link.seat + 1}${link.host ? ' · DU STYR' : ''}`, GW / 2, GH - 7);
-            if (!link.host && !this.heard) { g.fillStyle = '#f4f0ff'; g.font = 'bold 12px "Courier New", monospace'; g.fillText('VÄNTAR PÅ SPELARE 1…', GW / 2, GH / 2 + 90); }
         } else if (link?.refused) {
             g.fillStyle = 'rgba(7,6,12,0.75)'; g.fillRect(0, GH - 14, GW, 14);
             g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 9px "Courier New", monospace'; g.fillStyle = '#ffc845';
             g.fillText(link.refused === 'the machine is full' ? 'MASKINEN ÄR FULL · DU SPELAR MOT DATORN' : 'DU SPELAR MOT DATORN', GW / 2, GH - 7);
         }
+        if (this.waits) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f0ff'; g.font = 'bold 12px "Courier New", monospace'; g.fillText(link!.together ? 'VÄNTAR PÅ SPELARE 1…' : 'INGEN KONTAKT, VÄNTA LITE…', GW / 2, GH / 2 + 90); }
         if (this.phase === 'over' && (this.record || this.place)) {
             g.textAlign = 'center'; g.font = 'bold 14px "Courier New", monospace';
             g.fillStyle = Math.floor(this.t * 4) % 2 ? '#3dff9b' : '#2de2e6';
@@ -278,7 +304,8 @@ export class Session {
     dispose() {
         cancelAnimationFrame(this.raf);
         this.view?.dispose();
-        if (this.link) { this.link.stand(); if (arcadeLink.onMsg === this.link.onMsg) arcadeLink.onMsg = null; }
+        if (this.link?.waits) say('');
+        if (this.link) { this.link.stand(); if (arcadeLink.onMsg === this.link.onMsg) arcadeLink.onMsg = arcadeLink.onLine = null; }
         window.removeEventListener('keydown', this.down, true);
         window.removeEventListener('keyup', this.up, true);
         window.removeEventListener('blur', this.blur);

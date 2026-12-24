@@ -10,8 +10,7 @@ import { BoardGames } from "../src/boardgames";
 import { Board, CourseHole, GolfMsg, decodeServer, ServerMessage, GameInfo, GolfCard } from "../src/protocol";
 import { BOARD_COUNT_MS, SEAT_HOLD_MS, SEEKER_HOLD_MS } from "../../packages/protocol/src/games";
 import { Pos, HideSeek, COUNT, AWAY_GRACE } from "../src/hideseek";
-import { CALL_HOLD_MS } from "../../packages/protocol/src/calls";
-import { LINE_DEAD_MS } from "../../packages/protocol/src/limits";
+import { LINE_DEAD_MS, BRIEF_HOLD_MS } from "../../packages/protocol/src/limits";
 import { mint } from "./token.test";
 import { nextOf } from "./wait";
 
@@ -500,7 +499,7 @@ export async function test_a_line_that_says_nothing_is_dead_and_the_seat_is_held
   assertEq(w.boardGames.gameOf(2) >= 0, true);                   // back in her seat
 }
 
-/** Not in any game: a call alone holds the place, CALL_HOLD_MS. */
+/** Not in any game: a call alone holds the place, BRIEF_HOLD_MS. */
 export async function test_a_call_goes_on_over_a_line_that_breaks() {
   const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
   const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
@@ -527,10 +526,10 @@ export async function test_a_call_goes_on_over_a_line_that_breaks() {
   assertEq(told[0].away.length, 0);
   // gone for longer: the call is over
   w.leave(3, true);
-  w.games(now + CALL_HOLD_MS - 1000);
-  assertEq(w.callTick(now + CALL_HOLD_MS - 1000)[0].call, 1);
-  w.games(now + CALL_HOLD_MS + 5000);
-  told = w.callTick(now + CALL_HOLD_MS + 5000);
+  w.games(now + BRIEF_HOLD_MS - 1000);
+  assertEq(w.callTick(now + BRIEF_HOLD_MS - 1000)[0].call, 1);
+  w.games(now + BRIEF_HOLD_MS + 5000);
+  told = w.callTick(now + BRIEF_HOLD_MS + 5000);
   assertEq(told.length, 1);
   assertEq(told[0].call, -1);
   // put out by a moderator: nothing is held

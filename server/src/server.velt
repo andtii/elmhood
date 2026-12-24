@@ -408,10 +408,10 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       case "arcade": {
         // the arcade's machines for more than one (arcade.velt): seats, a pad to the host, a frame from it
         const now = performance.now();
-        const out: ArcadeOutgoing[] = world.with((w) => w.arcade(id, msg.action, msg.machine ?? "", (msg.seats ?? 0) as i64, msg.x ?? 0, msg.z ?? 0, msg.data ?? "", now));
+        const out: ArcadeOutgoing[] = world.with((w) => w.arcade(id, msg.action, msg.machine ?? "", (msg.seats ?? 0) as i64, msg.x ?? 0, msg.z ?? 0, msg.data ?? "", now, msg.first ?? false));
         const sends: Promise<void>[] = [];
         for (const o of out) {
-          sends.push(reply(o.socket, { type: "arcade", machine: o.machine, seats: o.seats, from: o.from, data: o.data }));
+          sends.push(reply(o.socket, { type: "arcade", machine: o.machine, seats: o.seats, from: o.from, data: o.data, away: o.away }));
         }
         await Promise.all(sends);
         return true;
@@ -727,7 +727,7 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     }
     const arcade: ArcadeOutgoing[] = world.with((w) => w.arcadeTick());
     for (const a of arcade) {
-      sends.push(reply(a.socket, { type: "arcade", machine: a.machine, seats: a.seats, from: a.from, data: a.data }));
+      sends.push(reply(a.socket, { type: "arcade", machine: a.machine, seats: a.seats, from: a.from, data: a.data, away: a.away }));
     }
     const golf: GolfOutgoing[] = world.with((w) => w.golfTick());
     for (const g of golf) {

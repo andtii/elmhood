@@ -24,8 +24,8 @@ export const arcadeUi = signal({
  *  many seats it has (more than one: players at it play together, arcade.ts in the protocol). */
 export const arcadeSpot = { machine: '', x: 0, z: 0, seats: 1 };
 
-/** The server's arcade messages (net.ts hands them on), for the machine being played. */
-export const arcadeLink: { onMsg: ((m: ArcadeOutMsg) => void) | null } = { onMsg: null };
+/** The server's arcade messages (net.ts hands them on), for the machine being played, and whether there is a connection. */
+export const arcadeLink: { onMsg: ((m: ArcadeOutMsg) => void) | null; onLine: ((up: boolean) => void) | null } = { onMsg: null, onLine: null };
 
 /** X, the gamepad's RB or a tap on the prompt. */
 export const arcadePress = { pressed: false };
