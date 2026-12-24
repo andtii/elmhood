@@ -2,7 +2,7 @@
 // guessed: refs.md. Its colours (and the windscreens) are the shader's: `krosatag` in material.ts.
 import { CarBuilder, HEAD, KROSATAG, MARK, NUMBER, PAINT, SIGN, STRIPES, TAIL, surface, type V3 } from './build.ts';
 import { ROW, aspect, uvOf } from './atlas.ts';
-import { DARK, UNDER, bellows, bogie, doorway, endWall, hull, onSide, pantograph, widthAt, type Door, type Win } from './shapes.ts';
+import { DARK, LABEL, RELEASE, UNDER, bellows, bogie, fittings, doorway, endWall, hull, onSide, pantograph, widthAt, type Door, type Win } from './shapes.ts';
 import type { CarModel } from './car.ts';
 
 const WHITE = '#e4e6e3', YELLOW = '#f3b41f', RED = '#c8332e';
@@ -188,6 +188,7 @@ function car(panto: boolean): CarModel {
         // a step under each door
         for (const q of doors) b.box(q.x - 0.72, q.x + 0.72, 0.62, 0.92, Math.min(side * 1.2, side * 1.5), Math.max(side * 1.2, side * 1.5), UNDER, 't');
     }
+    fittings(b, SECTION, paint, doors.flatMap((d): [number, number, number][] => [[RELEASE, d.x + 0.78, 1.72], [LABEL, d.x + 0.78, 1.52]]), { at: [8.98, 12.26, 15.54, 21.84].map(at), y0: 2.05, y1: 3.07 });
     // what hangs under the floor
     b.into = 'both';
     for (const [d0, d1, y] of [[7.4, 9.3, 0.36], [9.6, 12.6, 0.42], [13.0, 14.4, 0.5], [14.7, 18.6, 0.38]] as const) b.box(at(d1), at(d0), y, 0.92, -1.32, 1.32, d1 > 12 && d1 < 13 ? dark : UNDER, 't');

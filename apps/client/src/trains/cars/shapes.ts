@@ -1,6 +1,6 @@
 // The parts the train models share: a car's hull with its windows and doorways, the doors' leaves,
 // bogies, bellows, a pantograph.
-import { INSIDE, RIBS, STRIPES, surface, type CarBuilder, type Surface, type V3 } from './build.ts';
+import { INSIDE, FITTING, RIBS, STRIPES, surface, type CarBuilder, type Surface, type V3 } from './build.ts';
 
 export const WHEEL_R = 0.43;
 /** half the wheelbase of a bogie */
@@ -57,6 +57,21 @@ export function onSide(b: CarBuilder, section: [number, number][], side: number,
         if (uv) { const v = (y: number) => uv[1] + (uv[3] - uv[1]) * (y - y0) / (y1 - y0); b.sheet(q, [uv[0], v(a), uv[2], v(c)], s, out); }
         else b.quad(...q, s, out);
     }
+}
+
+/** Small things on a car's side, a quad each (what they look like: under.ts), with half their width and height (m). */
+export const LID = 1, RELEASE = 2, LABEL = 3;
+const JOINT_OF = 4, HALF: Record<number, [number, number]> = { [LID]: [0.2, 0.11], [RELEASE]: [0.065, 0.085], [LABEL]: [0.055, 0.04] };
+/** Those things, each at (x, y) on both sides, and the joints between the wall's sheets at `joints`, from y0 to y1. `s`: the paint they are on. */
+export function fittings(b: CarBuilder, section: [number, number][], s: Surface, things: [number, number, number][], joints: { at: number[]; y0: number; y1: number }) {
+    const was = b.into, on: Surface = { ...s, kind: FITTING };
+    b.into = 'near';
+    for (const side of [1, -1]) {
+        for (const [what, x, y] of things) { const [w, h] = HALF[what]!; b.fit = what; onSide(b, section, side, x - w, x + w, y - h, y + h, 0.01, on, [-w, -h, w, h]); }
+        b.fit = JOINT_OF;
+        for (const x of joints.at) onSide(b, section, side, x - 0.02, x + 0.02, joints.y0, joints.y1, 0.006, on, [-0.02, 0, 0.02, 1]);
+    }
+    b.fit = 0; b.into = was;
 }
 
 const sorted = (v: number[]) => [...v].sort((a, b) => a - b).filter((x, i, l) => i === 0 || x - l[i - 1]! > 1e-3);
