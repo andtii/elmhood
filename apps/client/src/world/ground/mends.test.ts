@@ -4,7 +4,7 @@ import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from './builder.ts';
 import { layMends } from './layMends.ts';
-import { crackPieces, mendsOf, type MendedStreet } from './mends.ts';
+import { crackPieces, mendPieces, mendsOf, type MendedStreet } from './mends.ts';
 
 const street: MendedStreet = { pts: [[2, 50], [600, 50]], width: 6, edge: 'w1:0' }, on = (p: XZ) => Math.abs(p[1] - 50) < 2.95;
 /** Ground with a fold every 5 m. */
@@ -50,5 +50,18 @@ describe('what has been mended in a street', () => {
         expect(Math.max(...ends)).toBeLessThan(0.02); expect(ends[0]).toBeLessThan(0.003);
         expect(new Set(all.slice(0, 39).map((q) => q[0]![2]!.toFixed(3))).size).toBeGreaterThan(20);
         expect(crackPieces({ pts: pts.slice(0, 6) })).toHaveLength(15);
+    });
+    it('are most of them old and nearly as grey as the street, some new and dark, their sides not quite true', () => {
+        const all = Array.from({ length: 40 }, (_, i) => mendsOf({ ...street, edge: `w${i}:0` }, [], on).mends).flat(), old = all.filter((m) => m.old);
+        expect(all.length).toBeGreaterThan(60);
+        expect(old.length / all.length).toBeGreaterThan(0.6); expect(old.length / all.length).toBeLessThan(0.88);
+        for (const m of all) { if (m.old) expect(m.dark).toBeLessThan(0.33); else expect(m.dark).toBeGreaterThan(0.4); }
+        // an old one has no joint of tar, a new one has; and none goes outside what it was laid out as
+        for (const m of all) {
+            const parts = mendPieces(m);
+            expect(parts.filter((q) => q.new === undefined).length).toBe(m.old ? 0 : 4);
+            for (const [x, , z] of parts.flatMap((q) => q.poly)) { const dx = x! - m.p[0], dz = z! - m.p[1]; expect(Math.abs(dx * m.t[0] + dz * m.t[1])).toBeLessThan(m.hu + 1e-6); expect(Math.abs(dz * m.t[0] - dx * m.t[1])).toBeLessThan(m.hv + 1e-6); }
+        }
+        expect(new Set(all.map((m) => { const [a, b] = mendPieces(m)[0]!.poly; return Math.hypot(a![0]! - b![0]!, a![2]! - b![2]!).toFixed(3); })).size).toBeGreaterThan(all.length * 0.8);
     });
 });
