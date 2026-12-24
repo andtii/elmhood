@@ -12,6 +12,10 @@ export const TROUGH = 3.85;
 const HALF = 0.19, OVER = 0.05, DEEP = 0.6;
 /** Its height goes by the ground at these places along it (m). */
 const STEADY = [-6, -4, -2, 0, 2, 4, 6];
+/** Its lids lie no higher than this over the rails' tops (m; less than 0: under them), some ten centimetres over the ballast's crown. Where the ground is
+ *  higher, a bank by a bridge or the side of a cutting, it goes down into the earth, twice as fast as that rises, and not up over it. */
+export const HIGHEST = -0.1;
+const level = (y: number, top: number) => (y > top + HIGHEST ? top + HIGHEST - Math.min(DEEP, 2 * (y - top - HIGHEST)) : y);
 /** Each tile draws it to its own border, and there it lies on the ground, which the two have the same just there; over this far from it (m) it comes to its own height. */
 const EASE = 8;
 
@@ -42,6 +46,25 @@ export function sinks(S: Section, walled: (x: number, z: number) => boolean): nu
     return 0;
 }
 
+/** A piece of it that shows between two that are in the earth is at least so long (m): shorter ones would be scraps of lid in the grass. */
+const SHOWS = 15;
+/** Which sections `S` of a track have it: those of `has` whose ground, `land` at the trough, is low enough for it to show, in pieces of some length, and
+ *  two more past each end of one, where it goes down. */
+export function troughShown(S: readonly Section[], has: (i: number) => boolean, land: (S: Section) => number): (i: number) => boolean {
+    const ups: boolean[] = [], longs: boolean[] = [], up = (i: number) => (ups[i] ??= has(i) && land(S[i]!) + OVER <= S[i]!.y + HIGHEST);
+    const long = (i: number): boolean => {
+        if (i < 0 || i >= S.length || !up(i)) return false;
+        if (longs[i] !== undefined) return longs[i]!;
+        let a = i, b = i;
+        while (a > 0 && S[i]!.s - S[a]!.s < SHOWS && up(a - 1)) a--;
+        while (b < S.length - 1 && S[b]!.s - S[a]!.s < SHOWS && up(b + 1)) b++;
+        // (where it ends at a road or a platform, or the track does, it isn't the earth that hides the rest)
+        const hidden = (k: number) => k >= 0 && k < S.length && has(k);
+        return longs[i] = S[b]!.s - S[a]!.s >= SHOWS || !hidden(a - 1) && !hidden(b + 1);
+    };
+    return (i) => has(i) && [0, -1, 1, -2, 2].some((k) => long(i + k));
+}
+
 /** Draws it from A to B, on the ground `land(S, o, along)`, o m to the side and so far on; `far`: how far along it is from the trough at a section to the tile's border (m); `ends`: which of its ends are open to see; `under`: how far it has gone down there (m). */
 export function layTrough(b: SurfaceBuilder, A: Section, B: Section, land: (S: Section, o: number, along: number) => number, far: (S: Section) => number, type: number, ends: [boolean, boolean], under: (S: Section) => number = () => 0) {
     const row = (S: Section) => {
@@ -50,7 +73,7 @@ export function layTrough(b: SurfaceBuilder, A: Section, B: Section, land: (S: S
         // (as steady as a real one, over the ground's coarse folds, and never under them)
         const d = far(S), k = Math.min(1, d / EASE), w = k * k * (3 - 2 * k), near = Math.min(1.5, d);
         const fold = Math.max(...[TROUGH - HALF, TROUGH + HALF].flatMap((o) => [-near, 0, near].map((q) => on(o, q)))), here = on(TROUGH, 0);
-        const y = (here + OVER) * (1 - w) + Math.max(mid + OVER, fold + 0.02) * w, over = Math.max(y, here + 0.02 + (fold - here) * w) - under(S);
+        const y = (here + OVER) * (1 - w) + Math.max(mid + OVER, fold + 0.02) * w, over = level(Math.max(y, here + 0.02 + (fold - here) * w), S.y) - under(S);
         return { S, nx, nz, y: over, p: [TROUGH - HALF, TROUGH + HALF].map((q) => [S.x + nx * q, S.z + nz * q] as const) };
     };
     const a = row(A), c = row(B);
