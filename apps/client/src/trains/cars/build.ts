@@ -4,6 +4,7 @@
 // one, which also throws the near one's shadow.
 // Car frame: x forward (a cab looks along +x), y up from the top of the rail, z to the right.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { wearAt } from './wear.ts';
 
 export type V3 = [number, number, number];
 type V4 = [number, number, number, number];
@@ -194,7 +195,7 @@ export class CarBuilder {
                     const had = vertex.size, v = vertex.of(ints);
                     if (v === had) {
                         pos.push(p[0], p[1], p[2]); nrm.push(nx, ny, nz, 0);
-                        col.push(Math.round(t.s.c.r * 65535), Math.round(t.s.c.g * 65535), Math.round(t.s.c.b * 65535), 65535);
+                        col.push(Math.round(t.s.c.r * 65535), Math.round(t.s.c.g * 65535), Math.round(t.s.c.b * 65535), Math.round(wearAt(t.s.kind, p, nx / 127, m.how >= BOGIE) * 65535));
                         kind.push(t.s.kind, m.how, paint, slide);
                         data.push(q[0]!, q[1]!, q[2]!, q[3]!);
                     }

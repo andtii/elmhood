@@ -1,0 +1,11 @@
+{
+  "title": "Tågen har varit ute och åkt",
+  "text": "Tågen vid stationen har damm och rost från bromsarna, regndroppar när det regnar, och på vintern snö på taken och fastfrusen kring hjulen.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 5.5,
+    "z": 5,
+    "yaw": 1.57
+  },
+  "kind": "vehicle"
+}

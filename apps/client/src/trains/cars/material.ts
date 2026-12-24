@@ -4,11 +4,14 @@
 import { Color, MeshToonMaterial } from 'three';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
+import { ground } from '../../sky/worldShading.ts';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../../vehicles/coat.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
 import { BARK, BOGIE, BOX, FITTING, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
 import { NEARBY, UNDER_IT } from './under.ts';
+import { DROPS } from '../../vehicles/wear.ts';
+import { ENDWAYS, PANE_DROPS, SNOWED, WORN } from './wear.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
 export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
@@ -20,6 +23,7 @@ export const IN_PANE = 'boxed( vData.xy, vData.zw, min( 0.1, vData.z * 0.45 ) ) 
 const glsl = (c: string) => { const { r, g, b } = new Color(c); return `vec3( ${[r, g, b].map((v) => v.toFixed(5)).join(', ')} )`; };
 
 const VERT = /* glsl */ `
+uniform vec3 uGround;
 attribute vec4 aKind;    // what it is, how it moves, whose paint (a leaf: which way it slides + 1, and 4 x whose paint), how far a leaf slides (cm)
 attribute vec4 aData;    // a pane: place in it and half its size (a cab's: less than 0 wide); a mark: its place in the atlas; a wheel: middle, its bogie's pivot, how fast it turns
 attribute vec4 iMove;    // wheels' turn, doors open on the right and on the left, lamps
@@ -412,6 +416,7 @@ if ( vWhat.y == ${MATT}.0 && vWhat.x == ${PAINT}.0 ) diffuseColor.rgb = canvas( 
 if ( vWhat.y == ${BARK}.0 && vWhat.x == ${PAINT}.0 ) diffuseColor.rgb = bark( diffuseColor.rgb, vSpot );
 if ( vWhat.x == ${PAINT}.0 && worn > 0.0 && vSpot.y < 1.3 ) diffuseColor.rgb = mix( diffuseColor.rgb, vOn > 0.75 ? wheel( diffuseColor.rgb ) : vOn < 0.25 ? underFloor( diffuseColor.rgb, vSpot ) : diffuseColor.rgb, worn );
 #endif
+${WORN}
 `;
 
 const GLOW = /* glsl */ `
@@ -426,12 +431,13 @@ if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x 
     if ( coated > 0.0 ) {
         vec3 gv = normalize( vViewPosition );
         float gf = 1.0 - saturate( dot( normal, gv ) );
-        coated *= 1.0 - glassy;
+        coated *= ( 1.0 - glassy ) * ( 1.0 - min( 1.0, abs( vColor.a - 1.0 ) ) );
         ${COAT_ON}
     }
 }
 #endif
 if ( glassy > 0.0 ) {
+    ${DROPS('vSpot', '0.0', { to: PANE_DROPS, dn: `vec3( vColor.a < ${(ENDWAYS + 0.005).toFixed(3)} ? 1.0 : 0.0, 0.0, 0.5 )` })}
     vec3 sky = uSkyHorizon * uGlassLight, seen = vWhat.x == ${PANE}.0 && vData.z > 0.0 ? saloon( vSpot, normalize( vRay ), mod( vWhat.z, 8.0 ) > 3.5 ? 1.0 - 0.6 * min( uGlassLight, 1.0 ) : 0.0, sky ) : vec3( 0.02 ) + sky * 0.05;
     vec3 gv = normalize( vViewPosition );
     vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
@@ -439,7 +445,7 @@ if ( glassy > 0.0 ) {
     vec3 gs = skyTo( gr.y );
     if ( vWhat.x == ${PANE}.0 && vWhat.y == ${X55}.0 ) { float day = min( uGlassLight, 1.0 ); seen *= 1.0 - 0.88 * day; gs *= 1.0 - 0.72 * day; }   // (dark glass, one long band with what is between)
     diffuseColor.rgb *= 1.0 - glassy;
-    totalEmissiveRadiance += glassy * ( seen + gs * ( 0.06 + 0.5 * gf ) * uGlassLight );
+    totalEmissiveRadiance += glassy * ( seen + gs * ( 0.06 + 0.5 * gf + 0.3 * bead ) * uGlassLight );
 }
 totalEmissiveRadiance += shine;
 `;
@@ -449,10 +455,11 @@ function make() {
     m.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, {
             kullerShade: { value: SHADE }, uFigureLight: figureLight, tAtlas: { value: atlas() },
-            ...skyUniforms(),
+            uGround: { value: ground }, ...skyUniforms(),
         });
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\n${VERT}`)
+            .replace('#include <color_vertex>', `#include <color_vertex>\n${SNOWED(BOGIE, WHEELS)}`)
             .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nif ( aKind.y > ${BOGIE}.0 - 0.5 ) objectNormal = bogieTurn( objectNormal, false );`)
             .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
 if ( aKind.y > ${BOGIE}.0 - 0.5 ) transformed = bogieTurn( transformed, true );
@@ -482,7 +489,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * ( 0.25 + 0.8 * coat );
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-18';
+    m.customProgramCacheKey = () => 'train-19';
     return m;
 }
 let material: MeshToonMaterial | null = null;
