@@ -27,6 +27,9 @@ const beamTexture = () => canvas(64, 128, (g) => {
     const f = g.createLinearGradient(0, 0, 0, 128);
     f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.5, 'rgba(0,0,0,0.8)'); f.addColorStop(0.9, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = f; g.fillRect(0, 0, 64, 128);
+    const across = g.createLinearGradient(0, 0, 64, 0);
+    for (const [at, a] of [[0, 0], [0.06, 0.08], [0.24, 1], [0.76, 1], [0.94, 0.08], [1, 0]] as const) across.addColorStop(at, `rgba(0,0,0,${a})`);
+    g.fillStyle = across; g.fillRect(0, 0, 64, 128);
 });
 
 /** What falls out through a row of windows on the ground beside them: warm, strongest close to, paler between one window and the next (u along, v = 0 at the wall). */
@@ -93,11 +96,16 @@ export const LONG = 34;
 /** The same for a car, as far as its lamps reach: in rows, so that it can lie on a road that rises or falls ahead (`roadAhead`). */
 export function longBeamGeometry(nose: number): BufferGeometry {
     const g = new BufferGeometry(), pos: number[] = [], uv: number[] = [], nor: number[] = [], index: number[] = [];
+    // (five corners across, and the two halves split the other way round: as it widens, one piece across would bend the light to one side)
     [0, 0.12, 0.28, 0.5, 0.75, 1].forEach((t, i) => {
         // (a little higher over the road the farther off: it is seen at a flatter angle there)
         const half = 1.6 + 3.4 * Math.sqrt(t), y = 0.07 + 0.08 * t, z = -nose - 0.3 - LONG * t;
-        pos.push(-half, y, z, half, y, z); uv.push(0, t, 1, t); nor.push(0, 1, 0, 0, 1, 0);
-        if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2 + 1, i * 2 - 2, i * 2 + 1, i * 2);
+        for (let c = 0; c < 5; c++) {
+            pos.push(half * (c / 2 - 1), y, z); uv.push(c / 4, t); nor.push(0, 1, 0);
+            if (!i || c === 4) continue;
+            const a = i * 5 - 5 + c, b = a + 1, d = a + 5, e = a + 6;   // near left, near right, far left, far right
+            index.push(...(c < 2 ? [a, b, d, b, e, d] : [a, b, e, a, e, d]));
+        }
     });
     g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
     g.setIndex(index);
