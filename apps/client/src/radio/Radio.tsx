@@ -9,6 +9,7 @@ import { TOUCH } from '../device.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
+import { boardRadio } from '../skateboard/radio.ts';
 import { RadioPlayer } from './player.ts';
 import { describe, loadManifest, nextStation, nowOn, openStations, radio, RADIO_OFF, setVolume, stationById, tune } from './store.ts';
 import './radio.css';
@@ -24,10 +25,11 @@ const hm = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour
 export const Radio = component((ctx) => {
     if (RADIO_OFF) return () => null;
     radioPlayer.start();
+    const boards = boardRadio();
     const onKey = (e: KeyboardEvent) => { if (e.code === 'KeyY' && gameKey(e)) void nextStation(); };
     window.addEventListener('keydown', onKey);
     const timer = window.setInterval(() => { if (radio.station || isOpen('radio')) radio.tick++; }, 1000);
-    ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey); clearInterval(timer); radioPlayer.dispose(); });
+    ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey); clearInterval(timer); boards(); radioPlayer.dispose(); });
     return () => null;
 });
 

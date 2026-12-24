@@ -70,7 +70,7 @@ Pick the best take, download it (MP3 or WAV), then:
 pnpm radio add ~/Downloads/sist-ner-ar-en-prinskorv.mp3 --song sport-05
 ```
 
-Then `pnpm radio manifest`. Note in "Notes" which Suno model and plan you used, for the rights record.
+Then `pnpm radio manifest`. Make it in ElevenLabs (the owner's choice for all new songs; the blocks above work there too) and note its music model and plan in "Notes", for the rights record.
 
 ## Notes
 
