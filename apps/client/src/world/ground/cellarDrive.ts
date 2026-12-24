@@ -3,7 +3,7 @@
 import type { MeshBuilder, Paving, XZ } from '@elmhood/town-kit';
 import { Color } from 'three';
 import { floorAt, inSunk, onSunk, type Sunk } from '../../../../../packages/protocol/src/sunk.ts';
-import { side, type Poly, type Samples } from './cut.ts';
+import { cutQuads, type Samples } from './cut.ts';
 import { tint, type SurfaceBuilder, type Tint } from './builder.ts';
 import { SURF } from './surf.ts';
 
@@ -62,42 +62,13 @@ export function cellarDrive({ wall, long, a, w, foot }: CellarDoor, to: XZ, pavi
 const IN = 0.04;
 
 type Vec = [number, number, number];
-const area = (p: Poly) => { let s = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]!; s += p[i]![0]! * q[2]! - q[0]! * p[i]![2]!; } return Math.abs(s) / 2; };
-
 /** The ground's mesh without what is dug out of it: the triangles over a drive are cut along its sides, so nothing need be left out as it is drawn. `at`: each corner's
  *  numbers, so many each (a place first); `idx`: two triangles a square, row by row. */
 export function digOut(g: Samples, at: readonly { of: Float32Array; each: number }[], idx: readonly number[], drives: readonly Sunk[]): { of: Float32Array[]; idx: number[] } {
-    if (!drives.length) return { of: at.map((q) => q.of), idx: [...idx] };
-    const hit = new Map<number, Poly[]>(), more: number[][] = at.map(() => []), last = g.n - 2, clamp = (v: number) => Math.min(last, Math.max(0, Math.floor(v)));
-    const corner = (v: number) => at.flatMap((q) => Array.from(q.of.subarray(v * q.each, (v + 1) * q.each)));
-    for (const d of drives) {
-        const { L } = inSunk(d, ...d.b), h = d.w / 2, ring = ([[0, -h], [L, -h], [L, h], [0, h]] as const).map(([s, t]) => onSunk(d, s, t)), xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
-        for (let j = clamp((Math.min(...zs) - g.origin[1]) / g.step); j <= clamp((Math.max(...zs) - g.origin[1]) / g.step); j++) for (let i = clamp((Math.min(...xs) - g.origin[0]) / g.step); i <= clamp((Math.max(...xs) - g.origin[0]) / g.step); i++) for (const k of [0, 3]) {
-            const n = (j * (g.n - 1) + i) * 6 + k, whole = hit.get(n) ?? [[0, 1, 2].map((c) => corner(idx[n + c]!))];
-            let touched = false;
-            const left = whole.flatMap((p) => {
-                const out: Poly[] = [];
-                let rest = p;
-                for (let e = 0; e < 4 && rest.length > 2; e++) { const [a, b] = [ring[(e + 1) % 4]!, ring[e]!]; out.push(side(rest, a, b, -1)); rest = side(rest, a, b, 1); }
-                if (rest.length < 3 || area(rest) < 1e-5) return [p];
-                touched = true;
-                return out.filter((q) => q.length > 2 && area(q) > 1e-5);
-            });
-            if (touched) hit.set(n, left);
-        }
-    }
-    const out: number[] = [];
-    let next = at[0]!.of.length / at[0]!.each;
-    for (let n = 0; n < idx.length; n += 3) {
-        const cut = hit.get(n);
-        if (!cut) { out.push(idx[n]!, idx[n + 1]!, idx[n + 2]!); continue; }
-        for (const p of cut) {
-            for (const v of p) { let from = 0; at.forEach((q, k) => { more[k]!.push(...v.slice(from, from += q.each)); }); }
-            for (let k = 1; k + 1 < p.length; k++) out.push(next, next + k, next + k + 1);
-            next += p.length;
-        }
-    }
-    return { of: at.map((q, k) => { const all = new Float32Array(q.of.length + more[k]!.length); all.set(q.of); all.set(more[k]!, q.of.length); return all; }), idx: out };
+    return cutQuads(g, at, idx, drives.map((d) => {
+        const { L } = inSunk(d, ...d.b), h = d.w / 2;
+        return ([[0, -h], [L, -h], [L, h], [0, h]] as const).map(([s, t]) => onSunk(d, s, t));
+    }));
 }
 
 /** So far over the ground every drive's paving lies (shape.ts); its slope is drawn in so many pieces, or it would not follow a street that lies askew. */
