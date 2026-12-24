@@ -5,6 +5,7 @@
 // nobody sees it, so nobody pays for it. Its collider is the building's, always there.
 import { AdditiveBlending, Color, Mesh, MeshBasicMaterial, type Material } from 'three';
 import { bakeLamps, MeshBuilder } from '@elmhood/town-kit';
+import { environment } from '../../../../../apps/client/src/sky/environment.ts';
 import type { Ring, XZ } from './ring.ts';
 import { BAR, layout, type Piece } from './layout.ts';
 import { annulus, box, drum, framed, rod } from './kit.ts';
@@ -30,12 +31,15 @@ export function* interiorParts(r: Ring, mats: { neon: Material; halo: Material }
     yield;
     drawDecor(decor, r);
     yield;
-    const washed = yield* neonWash(r), washMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false });
+    const { skin, light } = yield* neonWash(r), washMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false });
     const bodyMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const parts: [MeshBuilder, Material, string][] = [[m, bodyMat, 'lokstallarna-inside'], [neon, mats.neon, 'neon-inside'], [halo, mats.halo, 'neon-glow-inside']];
-    const wash = new Mesh(washed, washMat);
+    // (the floor and the roof in the neon's light: a little lighter by day, for what comes in through the skylights. Drawn before the building's own)
+    const skinMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), floor = new Mesh(skin, skinMat), wash = new Mesh(light, washMat);
+    floor.name = 'neon-floor'; floor.renderOrder = -1;
+    floor.onBeforeRender = () => { skinMat.color.setScalar(1 + 0.3 * environment.daylight); };
     wash.name = 'neon-light'; wash.renderOrder = 1;
-    const meshes: Mesh[] = [wash], dispose = () => { meshes.forEach((x) => x.geometry.dispose()); washMat.dispose(); bodyMat.dispose(); };
+    const meshes: Mesh[] = [floor, wash], dispose = () => { meshes.forEach((x) => x.geometry.dispose()); for (const x of [washMat, skinMat, bodyMat]) x.dispose(); };
     // stopped half way (gone, or a part threw): what was made is freed
     let whole = false;
     try {

@@ -1,13 +1,17 @@
-// The light Lokstallarna's neon throws on what is round it: a thin layer over the floor, the walls, the roof boards and the columns, added
-// to what the sky's light leaves there (in the evening next to nothing). Worked out once per vertex from the tubes (building.tsx) and
-// the bar (interior.ts): no light source. Made and drawn with the furniture, for those who can look in.
+// The light Lokstallarna's neon throws on what is round it, worked out once per vertex from the tubes (building.tsx) and the bar
+// (interior.ts): no light source. The floor and the roof boards get a skin of their own in that light, close over the building's, solid and drawn
+// first: what lies under it isn't shaded then, so it costs less than nothing. The walls and the columns keep their bricks and get a thin layer
+// of light added to them, only where there is enough of it to see. Made and drawn with the furniture, for those who can look in.
 import { Color, type BufferGeometry } from 'three';
-import { bakeLamps, MeshBuilder, type RoomLamp, type V3 } from '@elmhood/town-kit';
+import { bakeLamps, lightOn, MeshBuilder, type RoomLamp, type V3 } from '@elmhood/town-kit';
 import { DOOR_H, DOOR_W, H_IN, H_OUT, OPEN, STALLS, stallFrame, WALL_T, type Ring, type XZ } from './ring.ts';
 import { BAR, CARPET_END, CARPET_SIDE, CARPETS, ZONES } from './layout.ts';
 
 /** What the light falls on, paler than it is drawn: worn concrete, bricks, boards and painted steel all shine a little. */
-const FLOOR = new Color('#a3a2ad'), BRICK = new Color('#a06b58'), BOARDS = new Color('#86705c'), STEEL = new Color('#8d90a0');
+const FLOOR = new Color('#a3a2ad'), BRICK = new Color('#a06b58'), BOARDS = new Color('#86705c'), STEEL = new Color('#8d90a0'), PIT = new Color('#2a2438');
+/** The light on the floor and the roof that isn't the neon's;
+ *  and what is taken off the light on a wall, so that it ends softly where there is too little of it to see. */
+const ELSE = [0.075, 0.07, 0.085] as const, OFF = [-0.045, -0.045, -0.045] as const;
 const PINK = [1, 0.17, 0.52], CYAN = [0.12, 0.8, 0.86], VIOLET = [0.45, 0.33, 1], AMBER = [1, 0.62, 0.17];
 const times = (c: readonly number[], k: number) => [c[0]! * k, c[1]! * k, c[2]! * k] as const;
 const mix = (p: XZ, q: XZ, t: number): XZ => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
@@ -38,9 +42,11 @@ export function neonLamps(r: Ring, fine: boolean): RoomLamp[] {
     return l;
 }
 
-/** The layer, a stall at a time. */
-export function* neonWash(r: Ring): Generator<void, BufferGeometry, void> {
-    const m = new MeshBuilder(), { y0 } = r, UP: V3 = [0, 1, 0], DOWN: V3 = [0, -1, 0];
+/** The skin of the floor and the roof, and the light on the walls and the columns, a stall at a time. */
+export function* neonWash(r: Ring): Generator<void, { skin: BufferGeometry; light: BufferGeometry }, void> {
+    const m = new MeshBuilder(), skin = new MeshBuilder(), lamps = neonLamps(r, true), { y0 } = r, UP: V3 = [0, 1, 0], DOWN: V3 = [0, -1, 0];
+    /** A piece of the layer of light, if there is any there to see. */
+    const lay = (a: V3, b: V3, c: V3, d: V3, col: Color, n: V3) => { if ([a, b, c, d].some((p) => Math.max(...lightOn(p, n, lamps, OFF)) > 0)) m.quad(a, b, c, d, col, n); };
     /** A wall between p and q facing n, from the floor to the roof (h0 over p, h1 over q), in cells; `door`: a doorway in the middle. */
     const wall = (p: XZ, q: XZ, n: XZ, h0: number, h1: number, door = true) => {
         const L = Math.hypot(q[0] - p[0], q[1] - p[1]), as = [0, 0.5 - DOOR_W / 2 / L, 0.5, 0.5 + DOOR_W / 2 / L, 1], cuts = door ? as.flatMap((a, i) => (i ? [(a + as[i - 1]!) / 2, a] : [a])) : Array.from({ length: Math.ceil(L / 1.3) + 1 }, (_, i, o = Math.ceil(L / 1.3)) => i / o);
@@ -49,7 +55,7 @@ export function* neonWash(r: Ring): Generator<void, BufferGeometry, void> {
         for (let i = 0; i + 1 < cuts.length; i++) for (let j = 0; j < 4; j++) {
             const a = cuts[i]!, b = cuts[i + 1]!, t = (a + b) / 2;
             if (door && j < 3 && Math.abs(t - 0.5) * L < DOOR_W / 2) continue;
-            m.quad(P(a, top(a, j)), P(b, top(b, j)), P(b, top(b, j + 1)), P(a, top(a, j + 1)), BRICK, [n[0], 0, n[1]]);
+            lay(P(a, top(a, j)), P(b, top(b, j)), P(b, top(b, j + 1)), P(a, top(a, j + 1)), BRICK, [n[0], 0, n[1]]);
         }
     };
     for (let k = 0; k < STALLS; k++) {
@@ -62,20 +68,25 @@ export function* neonWash(r: Ring): Generator<void, BufferGeometry, void> {
         for (let i = 0; i < W; i++) for (let j = 0; j + 1 < deep.length; j++) {
             if (carpet && i > 0 && i < W - 1 && j > 0 && j < deep.length - 2) continue;
             const t = deep[j]!, u = deep[j + 1]!;
-            m.quad(at(across(i, t), t, 0.008), at(across(i + 1, t), t, 0.008), at(across(i + 1, u), u, 0.008), at(across(i, u), u, 0.008), FLOOR, UP);
+            skin.quad(at(across(i, t), t, 0.008), at(across(i + 1, t), t, 0.008), at(across(i + 1, u), u, 0.008), at(across(i, u), u, 0.008), FLOOR, UP);
+        }
+        // the glazed pits (building.tsx), which lie lower than the skin
+        if (k === 4 || k === 5) for (let d = 3.5; d < 17.4; d += 1.4) {
+            const P = (d: number, w: number): V3 => { const p = f.at(d, w); return [p[0], y0 + 0.014, p[1]]; };
+            skin.quad(P(d, -0.62), P(d, 0.62), P(d + 1.4, 0.62), P(d + 1.4, -0.62), PIT, UP);
         }
         // the roof's boards, but for the skylight
         const ss = [0, 0.18, 0.5, 0.82, 1], ts = [a, 0.13, 0.26, 0.38, 0.56, 0.7, 0.85, b], h = (t: number) => H_IN + (H_OUT - H_IN) * t - 0.02;
         for (let i = 0; i + 1 < ss.length; i++) for (let j = 0; j + 1 < ts.length; j++) {
             const s = ss[i]!, q = ss[i + 1]!, t = ts[j]!, u = ts[j + 1]!;
-            if (j !== 3 || i === 0 || i === 3) m.quad(at(s, t, h(t)), at(q, t, h(t)), at(q, u, h(u)), at(s, u, h(u)), BOARDS, DOWN);
+            if (j !== 3 || i === 0 || i === 3) skin.quad(at(s, t, h(t)), at(q, t, h(t)), at(q, u, h(u)), at(s, u, h(u)), BOARDS, DOWN);
         }
         const inn = (p: XZ, d: number): XZ => [p[0] + f.out[0] * d, p[1] + f.out[1] * d];
         wall(inn(I0, WALL_T), inn(I1, WALL_T), f.out, h(a), h(a));
         // a shut door's leaves stand a little way into the wall
         if (!OPEN.includes(k)) for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) {
             const P = (u: number, v: number): V3 => { const p = f.at(0.4, (u - 1) * (DOOR_W / 2)); return [p[0], y0 + (v * DOOR_H) / 3, p[1]]; };
-            m.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), BOARDS, [f.out[0], 0, f.out[1]]);
+            lay(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), BOARDS, [f.out[0], 0, f.out[1]]);
         }
         wall(inn(O0, -WALL_T), inn(O1, -WALL_T), [-f.out[0], -f.out[1]], h(b), h(b), false);
         // the columns on the line to the next stall
@@ -83,7 +94,7 @@ export function* neonWash(r: Ring): Generator<void, BufferGeometry, void> {
             const c = mix(I1, O1, t), d = f.out, e: XZ = [-d[1], d[0]], w = 0.15;
             for (const [n, o] of [[d, e], [[-d[0], -d[1]] as XZ, e], [e, d], [[-e[0], -e[1]] as XZ, d]] as const) for (let y = 0; y < 5; y++) {
                 const P = (s: number, v: number): V3 => [c[0] + n[0] * w + o[0] * w * s, y0 + v, c[1] + n[1] * w + o[1] * w * s];
-                m.quad(P(-1, y), P(1, y), P(1, y + 1), P(-1, y + 1), STEEL, [n[0], 0, n[1]]);
+                lay(P(-1, y), P(1, y), P(1, y + 1), P(-1, y + 1), STEEL, [n[0], 0, n[1]]);
             }
         }
         if (k % 4 === 3) yield;
@@ -94,7 +105,9 @@ export function* neonWash(r: Ring): Generator<void, BufferGeometry, void> {
         wall(off(r.inner[k]!), off(r.outer[k]!), n, H_IN - 0.02, H_OUT - 0.02, false);
     }
     yield;
-    const geo = m.geometry();
+    const solid = skin.geometry(), light = m.geometry();
     yield;
-    return bakeLamps(geo, neonLamps(r, true), [0.035, 0.03, 0.045]);
+    bakeLamps(solid, lamps, ELSE);
+    yield;
+    return { skin: solid, light: bakeLamps(light, lamps, OFF) };
 }
