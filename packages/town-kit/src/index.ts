@@ -54,3 +54,4 @@ export * from './window-life.ts';
 export { carportAt } from './house-extras.ts';
 export { roomsAsBuildings, roomsFit } from './glass-room.ts';
 export { garageAt } from './villa-parts.ts';
+export * from './window-light.ts';

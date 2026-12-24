@@ -5,6 +5,7 @@
 import { BackSide, Color, MeshStandardMaterial, Vector3, type MeshStandardMaterialParameters } from 'three';
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { DOOR_GLSL, SEEN_GLSL } from './seen-facade.ts';
+import { WINDOWS_GLSL } from './window-light.ts';
 import { LIFE_GLSL } from './window-life.ts';
 import { drawnMeanwhile, FACADE_VERT, FACADE_VERT_HEAD, plainFacade } from './plain-facade.ts';
 
@@ -35,6 +36,7 @@ float fH2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 // How the surface leans at this pixel: how fast it rises out of the wall along u and v. The light goes by it (FRAG_RELIEF).
 vec2 fLean = vec2(0.0);
 float fNear = 0.0;       // 1 near by, 0 from some 25 m off: how much of it there is
+${WINDOWS_GLSL}
 float fNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -58,10 +60,10 @@ vec2 fLumps(vec2 q) {
 
 // Is the light on behind the window whose number is n? Lights it: the same one for every player.
 void fRoom(float n, vec2 gp, float shade) {
-  float h = fH1(n * 57.31 + vFB.w * 131.7);
+  float h = fLitFrom(n, vFB.w);
   if (h > fShare) return;
-  float k = fH1(n * 23.7 + vFB.w * 71.3);
-  fLitCol = k > 0.95 ? vec3(0.42, 0.58, 1.0) : mix(vec3(1.0, 0.46, 0.14), vec3(1.0, 0.68, 0.34), k);
+  float k = fRoomLight(n, vFB.w);
+  fLitCol = k > COLD ? vec3(0.42, 0.58, 1.0) : mix(vec3(1.0, 0.46, 0.14), vec3(1.0, 0.68, 0.34), k);
   // brightest up by the lamp, dimmer behind a curtain; just switched on or off: no sudden step
   fLit = shade * (0.5 + 0.5 * smoothstep(0.0, 0.9, gp.y)) * (0.45 + 0.55 * fH1(n * 91.9)) * smoothstep(0.0, 0.02, fShare - h);
 }
@@ -507,7 +509,7 @@ vec3 fRateW = fwidth(vFW), fAlong = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vV
           // a step / canopy line above the door on apartments
           if (fStyle == 2.0 || fStyle == 6.0) wStep = fBox(v, dtop + 0.1, dtop + 0.22, fw.y) * fBox(abs(bx), -1.0, dwh + 0.5, fw.x);
         } else if (hw > 0.22 && v < top - 0.3 && lvl >= 0.0 && (fStyle == 4.0 || fStyle == 5.0 ? lvl < 0.5 : true)) {
-          float r = colWise ? fH2(vec2(bi, edgeSeed * 7.0)) : fH2(vec2(bi + lvl * 31.0, edgeSeed * 7.0));
+          float r = fThere(bi, colWise ? 0.0 : lvl, edgeSeed);
           // houses: never leave a whole short wall blank
           if (colWise && n < 2.5) r *= 0.6;
           if (r < prob) {
@@ -524,7 +526,7 @@ vec3 fRateW = fwidth(vFW), fAlong = dFdx(vViewPosition) * dFdx(vFUV.x) + dFdy(vV
                 col *= 1.0 - 0.25 * sx * fBox(vy, sy - 0.2, sy - 0.06, fw.y) * smoothstep(sy - 0.2, sy - 0.06, vy);
               }
               wDraw = wPane = true; wBefore = col;
-              wAt = vec2(bx, vy); wHole = vec3(hw, wy0, wy1); wArch = arch; wMull = mull; wRnd = fH2(vec2(bi * 1.7 + lvl, edgeSeed + seed));
+              wAt = vec2(bx, vy); wHole = vec3(hw, wy0, wy1); wArch = arch; wMull = mull; wRnd = fNumber(bi, lvl, edgeSeed, seed);
             }
           }
         }
@@ -656,7 +658,7 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <normal_fragment_begin>', FRAG_RELIEF)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-23';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-24';
   drawnMeanwhile(mat, plainFacade(buildingUniforms));
   return mat;
 }

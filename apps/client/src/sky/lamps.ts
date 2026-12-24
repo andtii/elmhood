@@ -10,10 +10,20 @@ import { smooth } from './light.ts';
 import { LAMP_SPAN, LAMP_TEXELS, LAMP_Y0, lampMap, lampTexture } from './worldShading.ts';
 
 /** A lamp: where its light comes from (world), how far it reaches along the ground (m), how bright (1: a street lamp). */
-export type Lamp = { x: number; y: number; z: number; r: number; k: number; /** a small one by a door: its glow is drawn with the others' (doorHalos) */ small?: boolean; /** a room's: its light ends just outside this outline (world x, z) */ within?: readonly (readonly [number, number])[] };
+export type Lamp = { x: number; y: number; z: number; r: number; k: number; /** a small one by a door: its glow is drawn with the others' (doorHalos) */ small?: boolean; /** a home's window: lit while the share of lit ones is above this (light.ts, litShare) */ from?: number; /** where the pool of its light has its middle, when that isn't right under it (x, z) */ pool?: readonly [number, number]; /** a room's: its light ends just outside this outline (world x, z) */ within?: readonly (readonly [number, number])[] };
 
 /** The lamps by doors, from x, y, z of each: a soft light on the steps and the wall. */
 export const lampsAt = (at: ArrayLike<number>): Lamp[] => Array.from({ length: at.length / 3 }, (_, i) => ({ x: at[3 * i]!, y: at[3 * i + 1]!, z: at[3 * i + 2]!, r: 6, k: 0.8, small: true }));
+
+/** The light out of the homes' windows on the ground floor (town-kit's groundWindows: x, y, z, the way out, from which share it is lit): faint, a step out from the glass. */
+export const windowLamps = (at: ArrayLike<number>): Lamp[] => Array.from({ length: at.length / 6 }, (_, i) => {
+    // (it comes from behind the glass: the wall round the window has none of it)
+    const o = 6 * i, x = at[o]!, z = at[o + 2]!, nx = at[o + 3]!, nz = at[o + 4]!;
+    return { x: x - 0.4 * nx, y: at[o + 1]! + 0.5, z: z - 0.4 * nz, r: 3.6, k: 0.3, from: at[o + 5]!, pool: [x + 1.3 * nx, z + 1.3 * nz] };
+});
+/** How many of the homes' windows are lit, as the map was drawn; so much more or less and it is drawn anew. */
+let share = 0;
+const SHARES = 0.04;
 
 const groups = new Map<string, Lamp[]>();
 let dirty = true;
@@ -89,42 +99,65 @@ export function half(v: number): number {
  *  through the wall on this map, would draw the mean down and leave a dark bite at the top of the wall. */
 export function splat(lamps: Iterable<Lamp>, x0: number, z0: number, out: Float32Array, n = N, m = M) {
     for (const l of lamps) {
-        const i0 = Math.max(0, Math.ceil((l.x - l.r - x0) / m - 0.5)), i1 = Math.min(n - 1, Math.floor((l.x + l.r - x0) / m - 0.5));
-        const j0 = Math.max(0, Math.ceil((l.z - l.r - z0) / m - 0.5)), j1 = Math.min(n - 1, Math.floor((l.z + l.r - z0) / m - 0.5));
-        const r2 = l.r * l.r, up = l.y - LAMP_Y0;
+        const px = l.pool ? l.pool[0] : l.x, pz = l.pool ? l.pool[1] : l.z;
+        const i0 = Math.max(0, Math.ceil((px - l.r - x0) / m - 0.5)), i1 = Math.min(n - 1, Math.floor((px + l.r - x0) / m - 0.5));
+        const j0 = Math.max(0, Math.ceil((pz - l.r - z0) / m - 0.5)), j1 = Math.min(n - 1, Math.floor((pz + l.r - z0) / m - 0.5));
+        const r2 = l.r * l.r, up = l.y - LAMP_Y0, within = l.within;
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-            const dx = l.x - (x0 + (i + 0.5) * m), dz = l.z - (z0 + (j + 0.5) * m), d2 = dx * dx + dz * dz;
+            const x = x0 + (i + 0.5) * m, z = z0 + (j + 0.5) * m, dx = l.x - x, dz = l.z - z, d2 = (px - x) ** 2 + (pz - z) ** 2;
             if (d2 >= r2) continue;
             let v = l.k * falloff2(d2 / r2);
             // (over two texels, or its walls are striped)
-            if (v > 0 && l.within) v *= Math.max(0, 1 - outsideDist(l.within, l.x - dx, l.z - dz) / (2 * m));
+            if (v > 0 && within) v *= Math.max(0, 1 - outsideDist(within, l.x - dx, l.z - dz) / (2 * m));
             if (v <= 0) continue;
             const o = (j * n + i) * 4;
             out[o] += v; out[o + 1] += v * up;
-            if (l.within) out[o + 1] += (out[o]! * (l.y - LAMP_Y0) - out[o + 1]!) * Math.min(1, v / 0.1);
+            if (within) out[o + 1] += (out[o]! * (l.y - LAMP_Y0) - out[o + 1]!) * Math.min(1, v / 0.1);
             out[o + 2] += v * dx; out[o + 3] += v * dz;
         }
     }
 }
 
-function redraw() {
+/** Lays the windows' faint light over the others' in the map. The map has one height and one way at each place: where a street lamp shines, a low
+ *  window's would drag its light down off the wall (dark over an edge). So there it takes the way and the height the light has, and adds little. */
+export function overlay(faint: Float32Array, out: Float32Array) {
+    for (let o = 0; o < out.length; o += 4) {
+        const v = faint[o]!;
+        if (v === 0) continue;
+        const was = out[o]!, t = Math.min(1, was / 0.015), add = v * (1 - 0.7 * Math.min(1, was / 0.25)), k = was > 0 ? t * add / was : 0, own = (1 - t) * add / v;
+        out[o] = was + add;
+        for (let j = 1; j < 4; j++) out[o + j]! += out[o + j]! * k + faint[o + j]! * own;
+    }
+}
+const faint = new Float32Array(N * N * 4);
+
+/** The map is made in two halves, a frame each when one only walks on: the lamps' light summed up, then handed to the graphics card. */
+let painted = false;
+function paint() {
     acc.fill(0);
-    const x0 = cx - LAMP_SPAN / 2, z0 = cz - LAMP_SPAN / 2;
-    const all = [...groups.values()].flat();
-    splat(all.filter((l) => !l.within), x0, z0, acc);
-    splat(all.filter((l) => l.within), x0, z0, acc);
+    const near: Lamp[] = [], rooms: Lamp[] = [], windows: Lamp[] = [], reach = LAMP_SPAN / 2 + 2;
+    for (const list of groups.values()) for (const l of list) if ((l.from === undefined || l.from < share) && Math.abs(l.x - cx) < reach + l.r && Math.abs(l.z - cz) < reach + l.r) (l.within ? rooms : l.from !== undefined ? windows : near).push(l);
+    splat(near, cx - LAMP_SPAN / 2, cz - LAMP_SPAN / 2, acc);
+    if (windows.length) { faint.fill(0); splat(windows, cx - LAMP_SPAN / 2, cz - LAMP_SPAN / 2, faint); overlay(faint, acc); }
+    splat(rooms, cx - LAMP_SPAN / 2, cz - LAMP_SPAN / 2, acc);
+    dirty = false; painted = true;
+}
+function show() {
     const data = lampTexture.image.data as unknown as Uint16Array;
-    for (let i = 0; i < acc.length; i++) data[i] = acc[i] === 0 ? 0 : half(acc[i]!);
+    // (most of it is dark: that is cleared at once)
+    data.fill(0);
+    for (let i = 0; i < acc.length; i += 4) if (acc[i] !== 0) { data[i] = half(acc[i]!); data[i + 1] = half(acc[i + 1]!); data[i + 2] = half(acc[i + 2]!); data[i + 3] = half(acc[i + 3]!); }
     lampTexture.needsUpdate = true;
-    lampMap.x = x0; lampMap.y = z0;
+    lampMap.x = cx - LAMP_SPAN / 2; lampMap.y = cz - LAMP_SPAN / 2;
     glow();
-    dirty = false;
+    painted = false;
 }
 
 /** How well lamps light the place (x, z) up for the eyes, 0 (none near) .. 1 (one lamp beside, or a street of them). */
 export function lampsRound(x: number, z: number, all: Iterable<readonly Lamp[]> = groups.values()): number {
     let sum = 0;
     for (const list of all) for (const l of list) {
+        if (l.from !== undefined) continue;
         const d2 = (l.x - x) ** 2 + (l.z - z) ** 2;
         if (d2 < 4900) sum += l.k * (l.small ? 0.35 : 1) * (1 - d2 / 4900) ** 2;
     }
@@ -159,8 +192,8 @@ export const aloft = (a: { fog: number; rain: number; snowfall: number }) => Mat
 /** How hazy the air is for the lamps now, 0..1 (the cars' too: headlights.ts). */
 export const hazy = { value: 0 };
 
-/** Once a frame: how bright the lamps are (0 by day), how much glows round them (0..1: `aloft`), and the map round the player. */
-export function updateLamps(x: number, z: number, night: number, fog = 0) {
+/** Once a frame: how bright the lamps are (0 by day), how much glows round them (0..1: `aloft`), the share of the homes' windows that are lit, and the map round the player. */
+export function updateLamps(x: number, z: number, night: number, fog = 0, windows = share) {
     lampMap.w = night;
     hazy.value = smooth(fog, 0.05, 0.7);
     const { size, strong } = glowIn(hazy.value);
@@ -170,9 +203,14 @@ export function updateLamps(x: number, z: number, night: number, fog = 0) {
     doorMaterial.opacity = 0.9 * night * strong;
     bulb.value.setRGB(1, 0.84, 0.58).multiplyScalar(0.5 + 0.7 * night);
     if (night <= 0.001) return;
+    if (Math.abs(windows - share) >= SHARES) { share = windows; dirty = true; }
+    if (painted) { show(); return; }
     if (!dirty && Math.abs(x - cx) < MOVE && Math.abs(z - cz) < MOVE) return;
+    // (the first time, and after a jump, at once: the old map is of another place)
+    const near = Math.abs(x - cx) < 2 * MOVE && Math.abs(z - cz) < 2 * MOVE;
     cx = Math.round(x / 20) * 20; cz = Math.round(z / 20) * 20;
-    redraw();
+    paint();
+    if (!near) show();
 }
 
 /** The colour of a lamp's glowing glass (linear, unlit): pale by day. */
