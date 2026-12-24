@@ -1,5 +1,6 @@
 // The nine holes of the summer course (sommar/), out of doors on an island: each in its own frame as the
 // cellar's are, of the same pieces (../course.ts), but longer and lying on hills. All nine are built.
+import { NAMES } from './names.ts';
 import type { Box, Hole, Mover, P2, P3, Ride, Zone } from '../course.ts';
 import { DEEP } from './floor.ts';
 
@@ -107,7 +108,7 @@ const tube = (s: number): P3[] => { const { x, y, rise, out } = VOLCANO; return 
 
 export const SOMMAR: Hole[] = [
     {
-        n: 1, name: 'Ångloket', theme: 'rail', par: 2, winds: true,
+        n: 1, name: NAMES[0], theme: 'rail', par: 2, winds: true,
         // over a back, across the railway on the level, up a gentle rise and into the bowl round the cup
         decks: [{ id: 'lane', ring: lollipop(0.68, 8.75, 1.3), zones: [
             { k: 'ridge', from: [0, 1.5], to: [0, 4.0], h: 0.15 },
@@ -122,7 +123,7 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.7], cup: [0, 8.75], line: [[0, 0.7], [0, 8.75]],
     },
     {
-        n: 2, name: 'Vattentornet', theme: 'tower', par: 3, winds: true,
+        n: 2, name: NAMES[1], theme: 'tower', par: 3, winds: true,
         // up to the tower's gate, through a pipe under its pond, over the brook by the bridge
         decks: [
             { id: 'up', ring: [[-0.6, 0], [0.6, 0], [0.6, 3.85], [-0.6, 3.85]], zones: [{ k: 'rise', from: [0, 1.3], to: [0, 3.1], h: PIPE }, dip(0.6, 0.9, 4.6, 0.05)] },
@@ -135,7 +136,7 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.6], cup: [0.62, 11.05], line: [[0, 0.6], [0, 3.7], [0, 7.4], [0, 9], [0.62, 11.05]], cupDeck: 'down',
     },
     {
-        n: 3, name: 'Blå lådan', theme: 'store', par: 3, winds: true,
+        n: 3, name: NAMES[2], theme: 'store', par: 3, winds: true,
         // in at the sliding doors, round the rack, over the belt that carries it to the loading door, and down the ramp
         decks: [{ id: 'lane', ring: [[-0.6, 0], [0.6, 0], [0.6, STORE.y0 + 0.11], [1.15, STORE.y0 + 0.11], ...lollipop(0.425, 9.6, 1.3).slice(2).map(([x, y]): P2 => [x + 0.725, y]), [STORE.out[0], STORE.y1 - 0.11], [-1.15, STORE.y1 - 0.11], [-1.15, STORE.y0 + 0.11], [-0.6, STORE.y0 + 0.11]],
         walls: [[[STORE.rack[0], STORE.rack[1]], [1.15, STORE.rack[1]]]],
@@ -148,7 +149,7 @@ export const SOMMAR: Hole[] = [
         tee: [0.25, 0.6], cup: [0.9, 9.75], line: [[0.25, 0.6], [-0.45, 3.6], [-0.6, 4.4], [0.725, 6.2], [0.725, 8], [0.9, 9.75]],
     },
     {
-        n: 4, name: 'Straffen i krysset', theme: 'football', par: 3, winds: true,
+        n: 4, name: NAMES[3], theme: 'football', par: 3, winds: true,
         // past the dummies and the keeper into the goal; its corners lie high up on the banked sides, and a ball
         // through one of them comes down by the cup
         decks: [
@@ -164,7 +165,7 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.8], cup: [0, 8.9], line: [[0, 0.8], [0, GOAL.y - 0.1], [0, GOAL.back + 0.3], [0, 8.9]], cupDeck: 'behind',
     },
     {
-        n: 5, name: 'Linnés trädgård', theme: 'garden', par: 3, winds: true,
+        n: 5, name: NAMES[4], theme: 'garden', par: 3, winds: true,
         // up to a terrace, the bends banked on their outer side, down to a green like a dish
         decks: [{ id: 'lane', ring: [...beside(GARDEN.half, 0, 8.9), ...lollipop(GARDEN.half, 10.2, 1.25).slice(3), ...beside(-GARDEN.half, 0, 8.9).reverse()], zones: [
             { k: 'rise', from: [0, 1.0], to: [0, 2.4], h: 0.09 }, { k: 'rise', from: [0, 5.4], to: [0, 6.8], h: 0.04 }, { k: 'rise', from: [0, 7.9], to: [0, 9.1], h: -0.08 },
@@ -174,7 +175,7 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.6], cup: [0, 10.2], line: [[0, 0.6], ...beside(0, 1.5, 9, 0.5), [0, 10.2]],
     },
     {
-        n: 6, name: 'Bryggan på Möckeln', theme: 'lake', par: 3, winds: true,
+        n: 6, name: NAMES[5], theme: 'lake', par: 3, winds: true,
         // over the bank down to the water, out on a jetty that rocks, over the gap with the ferry (the ball rolls on by
         // itself on it), and up to the green; what misses the ferry falls in the lake
         decks: [
@@ -188,7 +189,7 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.6], cup: [0, 9.7], line: [[0, 0.6], [0, 9.7]],
     },
     {
-        n: 7, name: 'Sågverket', theme: 'mill', par: 3, winds: true,
+        n: 7, name: NAMES[6], theme: 'mill', par: 3, winds: true,
         // up to the wheel and in under it between two paddles, over a conveyor to the right and one to the left, between the stumps
         // and down to the green
         decks: [{ id: 'lane', ring: [[-0.62, 0], [0.62, 0], [0.62, 3.6], [MILL.half, 4.1], [MILL.half, 7], [0.62, 7.5], ...lollipop(0.62, 10.2, 1.25).slice(2), [-0.62, 7.5], [-MILL.half, 7], [-MILL.half, 4.1], [-0.62, 3.6]], zones: [
@@ -200,7 +201,7 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.6], cup: [0, 10.2], line: [[0, 0.6], [0, 10.2]],
     },
     {
-        n: 8, name: 'Älgen i skogen', theme: 'forest', par: 3, winds: true,
+        n: 8, name: NAMES[7], theme: 'forest', par: 3, winds: true,
         // while the moose has its head up, straight on beneath it; when it grazes, its antlers send the ball off to the left, round the
         // boulders and in to the green from the side
         decks: [
@@ -212,7 +213,7 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.6], cup: [0, 9.4], line: [[0, 0.6], [0, 4], [-1.65, 4.6], [-1.65, 6.9], [-0.9, 7.6], [0, 8.2], [0, 9.4]],
     },
     {
-        n: 9, name: 'Vulkanen', theme: 'volcano', par: 4, winds: true,
+        n: 9, name: NAMES[8], theme: 'volcano', par: 4, winds: true,
         // up round the volcano and into its crater; down through the tube whose turn it is, and out to a green by the sea
         decks: [
             { id: 'up', ring: volcanoRing(), zones: [

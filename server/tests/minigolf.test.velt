@@ -4,7 +4,7 @@
 import { MiniRound } from "../src/minigolf";
 import { BoardGames } from "../src/boardgames";
 import { Board, MiniMsg } from "../src/protocol";
-import { MINI_MOST, MINI_PARS, MINI_REST_MS } from "../../packages/protocol/src/minigolf";
+import { MINI_CELLAR, MINI_MOST, MINI_PARS, MINI_REST_MS, MINI_SUMMER, MINI_SUMMER_PARS } from "../../packages/protocol/src/minigolf";
 import { BOARD_COUNT_MS } from "../../packages/protocol/src/games";
 import { Pos } from "../src/hideseek";
 
@@ -226,4 +226,83 @@ export function test_a_ball_where_the_new_lane_has_no_floor_is_putted_from_the_t
   assertEq(r.hit(1, lost, 1000), null);
   assertEq(r.card().players[0].y, 0.4);
   assertEq(r.card().players[0].strokes[0], 2);                         // the strokes stay
+}
+
+/** `n` players' round on the summer course, everybody at par but p1, a stroke under on the first hole. */
+export function test_the_summer_course_is_nine_holes_with_pars_of_its_own() {
+  const r = new MiniRound(7, "haganas", [1, 2], ["p1", "p2"], MINI_SUMMER);
+  assertEq(r.card().course ?? -1, MINI_SUMMER);
+  for (let k = 0; k < MINI_SUMMER_PARS.length; k++) {
+    assertEq(r.isOver(), false);
+    for (let i = 0; i < 2; i++) {
+      const id = r.card().turn as i64;
+      play(r, id, (k == 0 && id == 1 ? MINI_SUMMER_PARS[k] - 1 : MINI_SUMMER_PARS[k]) as i64, 1000);
+    }
+  }
+  const c = r.card();
+  assertEq(r.isOver(), true);
+  assertEq(c.hole, 8);
+  assertEq(c.winners.length, 1);
+  assertEq(c.winners[0], 1);
+}
+
+export function test_nobody_joins_the_summer_courses_last_hole_once_it_has_begun() {
+  const r = new MiniRound(7, "haganas", [1], ["p1"], MINI_SUMMER);
+  for (let k = 0; k < 8; k++) {
+    play(r, 1, 2, 1000);
+  }
+  assertEq(r.holeNow(), 8);
+  assertEq(r.seats(4), 3);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);
+  assertEq(r.seats(4), 0);
+}
+
+export function test_a_saved_round_keeps_its_course() {
+  const r = new MiniRound(7, "haganas", [1], ["p1"], MINI_SUMMER);
+  play(r, 1, 2, 1000);
+  const seats: Map<i64, string> = new Map();
+  seats.set(1, "p1");
+  const ids: Map<string, i64> = new Map();
+  ids.set("p1", 9);
+  const kept = r.save(seats) ?? "";
+  const back = MiniRound.restored(8, "haganas", kept, ids);
+  assertEq(back != null, true);
+  if (back != null) {
+    assertEq(back.course, MINI_SUMMER);
+    assertEq(back.card().hole, 1);
+  }
+  // saved by a server that knew the cellar alone
+  const before = MiniRound.restored(8, "haganas", kept.replace(",\"course\":1", ""), ids);
+  assertEq(before != null, true);
+  if (before != null) {
+    assertEq(before.course, MINI_CELLAR);
+  }
+  // no such course, and a hole the summer course hasn't
+  assertEq(MiniRound.restored(8, "haganas", kept.replace("\"course\":1", "\"course\":5"), ids) == null, true);
+  assertEq(MiniRound.restored(8, "haganas", kept.replace("\"hole\":1", "\"hole\":9"), ids) == null, true);
+}
+
+export function test_the_host_picks_the_course_in_the_lobby() {
+  const g = new BoardGames();
+  const boards: Board[] = [];
+  boards.push({ id: "haganas", kind: "minigolf", name: "Bangolfen", x: 0, z: 0 });
+  g.setBoards(boards);
+  const names = new Map<i64, string>();
+  names.set(1, "ann");
+  names.set(2, "bo");
+  names.set(3, "cia");
+  const here: Pos = { x: 1, z: 1 };
+  assertEq(g.open(1, "ann", "haganas", here, 0), null);
+  assertEq(g.open(2, "bo", "haganas", here, 0), null);
+  assertEq(g.list(0)[0].mode ?? -1, MINI_CELLAR);
+  assertEq(g.mode(2, MINI_SUMMER as i64), "den som väntar först väljer");
+  assertEq(g.mode(1, 2), "källaren eller sommarbanan");
+  assertEq(g.mode(1, MINI_SUMMER as i64), null);
+  assertEq(g.list(0)[0].mode ?? -1, MINI_SUMMER);
+  assertEq(g.start(1, 0, names), null);
+  assertEq(g.mode(1, MINI_CELLAR as i64), "matchen har redan börjat");
+  assertEq(g.miniCards()[0].card.course ?? -1, MINI_SUMMER);
+  // a round of one's own at once, on the course asked for
+  assertEq(g.play(3, "cia", "haganas", here, 0, names, MINI_SUMMER as i64), null);
+  assertEq(g.miniCards()[1].card.course ?? -1, MINI_SUMMER);
 }

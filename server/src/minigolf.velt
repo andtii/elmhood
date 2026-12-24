@@ -15,7 +15,7 @@
 // MINI_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
 import { Round, whole } from "./round";
 import { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "./protocol";
-import { MINI_PARS, MINI_MOST, MINI_V_MAX, MINI_SIZE, MINI_REACH, MINI_REST_MS, MINI_CLOCK_S, MINI_IDLE_MS, MINI_STATE_MAX } from "../../packages/protocol/src/minigolf";
+import { miniHoles, miniPar, MINI_CELLAR, MINI_SUMMER, MINI_MOST, MINI_V_MAX, MINI_SIZE, MINI_REACH, MINI_REST_MS, MINI_CLOCK_S, MINI_IDLE_MS, MINI_STATE_MAX } from "../../packages/protocol/src/minigolf";
 
 /** A hole played before the player joined (as disc golf's MISSED). */
 const MISSED: number = -1;
@@ -33,7 +33,7 @@ type Player = {
 
 /** A round as it is saved: the players in their order, by seat (`late`: from the next hole), whose turn. */
 type SavedPlayer = { seat: string; name: string; strokes: number[]; x: number; y: number; done: bool; late: bool; s?: number };
-type Saved = { hole: number; turn: string; players: SavedPlayer[] };
+type Saved = { hole: number; turn: string; players: SavedPlayer[]; course?: number };
 
 function ok(v: number): bool {
   return v == v && v > -1e6 && v < 1e6;
@@ -62,12 +62,15 @@ export class MiniRound implements Round {
   private late: Player[] = [];
   /** when somebody last putted (0: not ticked yet): nobody for MINI_IDLE_MS ends it */
   private since: number = 0;
+  /** which course (minigolf.ts MINI_CELLAR, MINI_SUMMER) */
+  course: number = 0;
   /** counts the changes: a card goes out when it moves */
   v: i64 = 1;
 
-  /** A round for `ids` (in the order they joined, called `names`). */
-  constructor(game: i64, board: string, ids: i64[], names: string[]) {
+  /** A round for `ids` (in the order they joined, called `names`) on `course`. */
+  constructor(game: i64, board: string, ids: i64[], names: string[], course: number = MINI_CELLAR) {
     this.game = game;
+    this.course = course;
     this.board = board;
     for (let i = 0; i < ids.length; i++) {
       this.players.push({ id: ids[i], name: names[i].clone(), strokes: [], x: 0, y: 0, s: 0, done: false, away: false });
@@ -109,7 +112,7 @@ export class MiniRound implements Round {
 
   /** How many more can join now, of `most` in all: none on the last hole once it has begun. */
   seats(most: number): number {
-    if (this.over || (this.hole as number >= MINI_PARS.length - 1 && !this.fresh())) {
+    if (this.over || (this.hole as number >= miniHoles(this.course) - 1 && !this.fresh())) {
       return 0;
     }
     return Math.max(0, most - this.players.length - this.late.length);
@@ -204,7 +207,7 @@ export class MiniRound implements Round {
       sorted.splice(at, 0, p);
     }
     this.players = sorted;
-    if (k + 1 >= MINI_PARS.length) {
+    if (k + 1 >= miniHoles(this.course)) {
       this.finish();
       return;
     }
@@ -228,7 +231,7 @@ export class MiniRound implements Round {
     let n = 0.0;
     for (let k: usize = 0; k < p.strokes.length; k++) {
       if (p.strokes[k] != MISSED && (this.over || k < (this.hole as usize))) {
-        n = n + p.strokes[k] - MINI_PARS[k];
+        n = n + p.strokes[k] - miniPar(this.course, k as number);
       }
     }
     return n;
@@ -463,7 +466,7 @@ export class MiniRound implements Round {
       }
       players.push({ seat: seat.clone(), name: p.name.clone(), strokes, x: p.x, y: p.y, done: p.done, late: this.find(p.id) == null, s: p.s });
     }
-    const out: Saved = { hole: this.hole as number, turn: seats.get(this.turn) ?? "", players };
+    const out: Saved = { hole: this.hole as number, turn: seats.get(this.turn) ?? "", players, course: this.course };
     return JSON.stringify(out);
   }
 
@@ -471,10 +474,11 @@ export class MiniRound implements Round {
    *  lacks are left out), all of them away until they come back. Null when it isn't a round. */
   static restored(game: i64, board: string, state: string, ids: Map<string, i64>): MiniRound | null {
     const s = JSON.parse<Saved>(state);
-    if (!whole(s.hole, 0, MINI_PARS.length - 1)) {
+    const course = s.course ?? MINI_CELLAR;   // (missing: saved by a server that knew the cellar alone)
+    if ((course != MINI_CELLAR && course != MINI_SUMMER) || !whole(s.hole, 0, miniHoles(course) - 1)) {
       return null;
     }
-    const r = new MiniRound(game, board, [], []);
+    const r = new MiniRound(game, board, [], [], course);
     r.over = false;
     r.hole = s.hole as i64;
     for (const p of s.players) {
@@ -518,7 +522,7 @@ export class MiniRound implements Round {
     return {
       game: this.game as number, board: this.board.clone(), hole: this.hole as number, turn: this.turn as number, players,
       shot: s == null ? null : { id: s.id, x: s.x, y: s.y, aim: s.aim, v: s.v, t: s.t, at: s.at, s: s.s },
-      over: this.over, winners: this.winners.map((w) => w as number), v: this.v as number,
+      over: this.over, winners: this.winners.map((w) => w as number), v: this.v as number, course: this.course,
     };
   }
 }

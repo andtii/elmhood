@@ -24,7 +24,7 @@ export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'f
  *  course's board lists its holes (discgolf.ts) and may say how sheltered it is from the wind
  *  (`wind`, the share of the town's wind on the course; WIND_SHELTER when it doesn't). A bangolf
  *  board (minigolf.ts) stands by its course's door: the holes are the course's own (its tile's
- *  minigolf.ts), the same 18 everywhere. */
+ *  minigolf.ts), the same 18 everywhere (or the summer course's nine: the round's mode). */
 export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[]; wind?: number; court?: Court; table?: BoardTable };
 
 /** A table a game is played at (pool, shuffleboard, pingis; a bowling lane, `length` from the foul

@@ -3,6 +3,7 @@
 // mountains with the waterfall. The ground meets each lane's edge, hills and all.
 import { edgeDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import { clamp } from '../../../../../packages/gamekit/src/num.ts';
 import type { HolePlace, P2 } from '../course.ts';
 import { heightOf, ringsOf } from './floor.ts';
 import { BED, RAIL_LENGTH, railAt, SOMMAR, VOLCANO, WATERS, winding, YARDS } from './holes.ts';
@@ -15,7 +16,6 @@ export const DOOR = { x: 2.7, z: 4.4, yaw: 0.35 };
 export const FALL = { x: 9, z: -96, top: 37, foot: 5.2, width: 7 };
 const MID = { x: 122, z: -150 }, R = 209;
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 export const smooth = (a: number, b: number, v: number) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 

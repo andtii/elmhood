@@ -4,13 +4,13 @@
 // (every player's strokes; also in the Lekar panel while a round is played).
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
-import { MINI_PARS, miniToPar, type MiniCard } from '@elmhood/protocol';
+import { MINI_CELLAR, MINI_PARS, miniPars, miniToPar, type MiniCard } from '@elmhood/protocol';
 import { MINIGOLF, padLine } from '../input/games.ts';
 import { told } from '../input/playing.ts';
 import { sendGame } from '../net/net.ts';
 import { play } from '../games/state.ts';
 import { HOLES } from './holes.ts';
-import { ballColour, mini, miniCard, controls, miniPress, overPar, parText, played, totalPar } from './store.ts';
+import { ballColour, courseName, courseOf, NEW, mini, miniCard, controls, miniPress, overPar, parText, played, totalPar } from './store.ts';
 import { rows } from './putting.ts';
 import { carry } from './sim.ts';
 import { gameScreen } from '../games/gameScreen.ts';
@@ -18,7 +18,7 @@ import { playAgain } from '../games/Leave.tsx';
 import { myTurn } from '../hud/xTurn.ts';
 import './minigolf.css';
 
-const TEXT = { down: new URLSearchParams(location.search).get('bangolf') === 'ny' ? 'Gå in genom dörren' : 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
+const TEXT = { down: NEW ? 'Gå in genom dörren' : 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
 const press = () => {
     miniPress.pressed = true;
 };
@@ -28,8 +28,9 @@ gameScreen({ kind: 'minigolf', on: () => mini.playing, full: true, leave: () => 
 
 /** The round's card: a row per player, the hole being played marked; the totals against par. */
 export function MiniTable(props: { card: MiniCard }) {
-    const c = props.card;
-    const row = (from: number) => HOLES.slice(from, from + 9);
+    const c = props.card,
+        holes = miniPars(courseOf(c)).map((par, i) => ({ n: i + 1, par }));
+    const row = (from: number) => holes.slice(from, from + 9);
     const cell = (n: number | undefined, par: number, k: number) => {
         const v = n ?? 0,
             now = !c.over && k === c.hole;
@@ -41,7 +42,7 @@ export function MiniTable(props: { card: MiniCard }) {
     };
     return (
         <>
-            {[0, 9].map((from) => (
+            {(holes.length > 9 ? [0, 9] : [0]).map((from) => (
                 <table class="mg-table">
                     <tr>
                         <th>Hål</th>
@@ -69,7 +70,7 @@ export function MiniTable(props: { card: MiniCard }) {
             ))}
             {c.players.map((p) => {
                 const tot = played(p.strokes),
-                    o = overPar(p.strokes, c.hole, c.over);
+                    o = overPar(p.strokes, c.hole, c.over, courseOf(c));
                 return (
                     <div class="mg-sum">
                         {c.players.length > 1 && c.winners.includes(p.id) ? '🏆 ' : ''}
@@ -86,12 +87,14 @@ function Card() {
     const c = miniCard.card,
         won = !!c && c.winners.includes(play.myId);
     if (!c) return null;
-    const alone = c.players.length < 2,
+    const course = courseOf(c),
+        title = `Protokoll · ${courseName(course)}`,
+        alone = c.players.length < 2,
         aces = (c.players.find((p) => p.id === play.myId)?.strokes ?? []).filter((n) => n === 1).length;
     return (
         <div class="mg-card" onPointerDown={stop}>
             <div class="mg-card-head">
-                <b>{alone ? 'Protokoll · Bangolfen' : won ? '🏆 Du vann!' : 'Protokoll · Bangolfen'}</b>
+                <b>{!alone && won ? '🏆 Du vann!' : title}</b>
                 <button
                     class="mg-x"
                     onClick={() => {
@@ -103,13 +106,13 @@ function Card() {
             </div>
             {alone && (
                 <div class="mg-result">
-                    {c.players[0]?.done && c.hole === HOLES.length - 1
-                        ? `${played(c.players[0].strokes)} slag · ${parText(overPar(c.players[0].strokes, c.hole, true))}`
+                    {c.players[0]?.done && c.hole === miniPars(course).length - 1
+                        ? `${played(c.players[0].strokes)} slag · ${parText(overPar(c.players[0].strokes, c.hole, true, course))}`
                         : 'Rundan avbröts'}
                 </div>
             )}
             <MiniTable card={c} />
-            {alone && (
+            {alone && course === MINI_CELLAR && (
                 <div class="mg-rows">
                     {rows(c.players[0]!.strokes, MINI_PARS).map((n, i) => (
                         <span>
@@ -119,13 +122,13 @@ function Card() {
                 </div>
             )}
             <div class="mg-sum small">
-                {aces ? `${aces} hole in one! ` : ''}Par {totalPar()}. {alone && mini.best > 0 ? `Personbästa: ${mini.best} slag` : ''}
+                {aces ? `${aces} hole in one! ` : ''}Par {totalPar(course)}. {alone && mini.best > 0 ? `Personbästa: ${mini.best} slag` : ''}
             </div>
             <button
                 class="mg-hit"
                 onClick={() => {
                     mini.card = false;
-                    playAgain(c.board, c.game);
+                    playAgain(c.board, c.game, course);
                 }}
             >
                 Spela igen

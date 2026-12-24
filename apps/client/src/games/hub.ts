@@ -111,7 +111,7 @@ const AFTER_KEY = 'elmhood:after-game';
 
 /** An action on its way: the jump, then the message, then into the game. */
 export type Pending = {
-    action: GameAction; kind: GameKind; board?: string; game?: number; goal: Goal | null;
+    action: GameAction; kind: GameKind; board?: string; game?: number; mode?: number; goal: Goal | null;
     /** performance.now(): when it began, when the jump went out (0: none), when we stood there, when it was sent */
     began: number; jumped: number; there: number; sent: number;
 };

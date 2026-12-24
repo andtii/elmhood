@@ -15,7 +15,7 @@ import { golfRoundActive, myCard } from '../discgolf/store.ts';
 import { myMiniCard } from '../minigolf/store.ts';
 import { closeLobby, openLobby } from './GameLobby.tsx';
 import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
-import { holesAt } from './boards.ts';
+import { holesOf } from './boards.ts';
 import { playPlaces, type PlayPlace } from './places.ts';
 import { sledding } from '../sledding/state.ts';
 import { teleport } from '../state.ts';
@@ -112,7 +112,7 @@ export const Hub = component((ctx) => {
                         <p class="tl-open"><button class="hub-btn" onClick={() => { hub.lists = true; }}>🏆 Topplistor</button></p>
                         {mine && mine.phase !== 'over' && (
                             <div class="hub-mine-bar">
-                                <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, holesAt(mine.board))}</span>
+                                <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, holesOf(mine))}</span>
                                 <button class="hub-btn hub-small" onClick={() => openLobby(mine.kind, mine.board)}>Till lobbyn</button>
                                 <button class="hub-btn hub-small hub-ghost" onClick={() => pressLeave()}>Lämna</button>
                             </div>

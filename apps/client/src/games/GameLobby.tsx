@@ -12,7 +12,7 @@ import { lookFromSeed, type GameInfo } from '@elmhood/protocol';
 import { me } from '../state.ts';
 import { wantRoster } from '../map/store.ts';
 import { closePanel, gameKey } from '../hud/panels.ts';
-import { BOARDS, holesAt } from './boards.ts';
+import { BOARDS, holesOf } from './boards.ts';
 import { Figure } from './figure.tsx';
 import { myGame, play, isAway } from './state.ts';
 import { freeBoard, hub, joinWord } from './hub.ts';
@@ -53,7 +53,7 @@ function Session(props: { g: GameInfo; def: GameLobbyDef; place: string }) {
             <span class="gl-figs">{g.players.slice(0, 4).map((id) => <span class={`gl-mini${isAway(g, id) ? ' gl-away' : ''}`}><Figure look={lookFor(id, nameFor(id, g))} size={34} /></span>)}</span>
             <span class="gl-session-text">
                 <b>{g.host === play.myId ? 'Din grupp' : `${g.hostName || '…'}s ${def.words.session}`}</b>
-                <small>{props.place}{sessionState(g, holesAt(g.board))} · {g.players.length} av {def.most}{g.seats > 0 && g.phase !== 'lobby' ? ` · ${g.seats} plats${g.seats > 1 ? 'er' : ''} kvar` : ''}</small>
+                <small>{props.place}{sessionState(g, holesOf(g))} · {g.players.length} av {def.most}{g.seats > 0 && g.phase !== 'lobby' ? ` · ${g.seats} plats${g.seats > 1 ? 'er' : ''} kvar` : ''}</small>
             </span>
             {!mine && <button class="gl-btn gl-small" disabled={!!hub.pending || g.seats <= 0} onClick={() => joinGroup(g)}>{joinWord(g)}</button>}
         </li>
@@ -149,7 +149,7 @@ export const GameLobby = component((ctx) => {
                     )}
                     {here && here.phase !== 'lobby' && (
                         <div class="gl-bar">
-                            <span>Du är med: {sessionState(here, holesAt(here.board)).toLowerCase()}.</span>
+                            <span>Du är med: {sessionState(here, holesOf(here)).toLowerCase()}.</span>
                             <button class="gl-btn gl-small" onClick={closeLobby}>Tillbaka till spelet</button>
                         </div>
                     )}

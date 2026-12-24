@@ -14,3 +14,5 @@
 .so-done button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 .so-ms { position: absolute; left: 10px; bottom: 10px; padding: 4px 8px; border-radius: 6px; background: #000a; color: #fff; font: 12px ui-monospace, monospace; }
 .so .so-hud { background: none; }
+.so-who div { display: flex; align-items: center; gap: 6px; padding: 1px 0; opacity: .75; }
+.so-who .so-now { opacity: 1; font-weight: 700; }

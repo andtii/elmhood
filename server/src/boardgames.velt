@@ -9,6 +9,7 @@ import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, Mi
 import { Made, Round } from "./round";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
+import { MINI_CELLAR, MINI_SUMMER } from "../../packages/protocol/src/minigolf";
 import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
 import { PoolRound } from "./pool";
 import { ShuffleRound } from "./shuffle";
@@ -38,7 +39,7 @@ type Game = {
   match: MatchSeats | null;  // a match the server runs (the team games), once started
   away: i64[];       // who dropped out and is held (World.leave): no host while away
   sides: Map<i64, i64>;  // a team game: who plays for which side (0, 1), chosen in the lobby
-  mode: i64;         // pingis: singel, dubbel or rundpingis (games.ts PINGIS_*); boule: every one for themself or teams (boule.ts); chosen in the lobby
+  mode: i64;         // pingis: singel, dubbel or rundpingis (games.ts PINGIS_*); boule: every one for themself or teams (boule.ts); bangolf: the course (minigolf.ts); chosen in the lobby
 };
 
 /** Who sits where in a match (matches.velt plays it): a player per seat, 0 nobody (the computer).
@@ -247,8 +248,9 @@ export class BoardGames {
     return full ? "spelet var fullt: du väntar på ett nytt" : null;
   }
 
-  /** The games hub's "Ny grupp": a lobby of `id`'s own at board `boardId`, even when another waits there. */
-  host(id: i64, name: string, boardId: string, at: Pos | null, now: number): string | null {
+  /** The games hub's "Ny grupp": a lobby of `id`'s own at board `boardId`, even when another waits there
+   *  (`mode`: bangolf's course). */
+  host(id: i64, name: string, boardId: string, at: Pos | null, now: number, mode: i64 = 0): string | null {
     if (this.gameOf(id) >= 0) {
       return "du är redan med i ett spel";
     }
@@ -263,12 +265,12 @@ export class BoardGames {
     if (why != null) {
       return why;
     }
-    this.lobby(id, name, b, now);
+    this.lobby(id, name, b, now, mode);
     return null;
   }
 
-  /** A new lobby at `b` with `id` as its host; its id. */
-  private lobby(id: i64, name: string, b: Board, now: number): i64 {
+  /** A new lobby at `b` with `id` as its host; its id. `asked`: bangolf's course, the cellar unless it is another. */
+  private lobby(id: i64, name: string, b: Board, now: number, asked: i64 = 0): i64 {
     const gid = this.nextId;
     this.nextId = gid + 1;
     const players: i64[] = [];
@@ -277,14 +279,14 @@ export class BoardGames {
     if (isMatch(b.kind)) {
       sides.set(id, 0);
     }
-    const mode: i64 = 0;
+    const mode: i64 = b.kind == "minigolf" && asked == MINI_SUMMER as i64 ? asked : 0;
     this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, round: null, match: null, away: [], sides, mode });
     return gid;
   }
 
   /** The games hub's "Spela nu": `id` starts a game of their own at board `boardId` at once (it
-   *  counts down, then is played; alone if nobody joins). Near the board or the first hole's tee. */
-  play(id: i64, name: string, boardId: string, at: Pos | null, now: number, names: Map<i64, string>): string | null {
+   *  counts down, then is played; alone if nobody joins). Near the board or the first hole's tee. `mode`: bangolf's course. */
+  play(id: i64, name: string, boardId: string, at: Pos | null, now: number, names: Map<i64, string>, mode: i64 = 0): string | null {
     if (this.gameOf(id) >= 0) {
       return "du är redan med i ett spel";
     }
@@ -305,7 +307,7 @@ export class BoardGames {
     if (oneAtATime(b.kind) && this.busy(b.id)) {
       return "bordet är upptaget: gå med eller vänta";
     }
-    this.lobby(id, name, b, now);
+    this.lobby(id, name, b, now, mode);
     return this.start(id, now, names);
   }
 
@@ -419,11 +421,12 @@ export class BoardGames {
     }
   }
 
-  /** `id`, the host of a pingis lobby, picks its game (`mode`): one that has places for all there. */
+  /** `id`, the host of a pingis lobby, picks its game (`mode`): one that has places for all there. In boule's
+   *  each for themself or teams, in bangolf's the course. */
   mode(id: i64, mode: i64): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    if (g == null || (g.kind != "pingis" && g.kind != "boule")) {
+    if (g == null || (g.kind != "pingis" && g.kind != "boule" && g.kind != "minigolf")) {
       return "du väntar inte på någon pingismatch";
     }
     if (g.phase != "lobby") {
@@ -431,6 +434,13 @@ export class BoardGames {
     }
     if (g.host != id) {
       return "den som väntar först väljer";
+    }
+    if (g.kind == "minigolf") {
+      if (mode != MINI_CELLAR as i64 && mode != MINI_SUMMER as i64) {
+        return "källaren eller sommarbanan";
+      }
+      g.mode = mode;
+      return null;
     }
     if (g.kind == "boule") {
       // every one for themself (0) or two teams (1)
@@ -622,7 +632,7 @@ export class BoardGames {
       g.round = new GolfRound(gid, g.board.clone(), holes, g.players.clone(), called, sheltered == null ? WIND_SHELTER : sheltered);
     }
     if (g.kind == "minigolf") {
-      g.round = new MiniRound(gid, g.board.clone(), g.players.clone(), called);
+      g.round = new MiniRound(gid, g.board.clone(), g.players.clone(), called, g.mode as number);
     }
     if (g.kind == "pingis") {
       const t = b == null ? null : b.table;
@@ -1014,7 +1024,7 @@ export class BoardGames {
     this.nextId = gid + 1;
     const players = r.seated();
     const host = h != null && contains(players, h) ? h : players[0];
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: r, match: null, away: [], sides: new Map<i64, i64>(), mode: 0 });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: r, match: null, away: [], sides: new Map<i64, i64>(), mode: r instanceof MiniRound ? r.course as i64 : 0 });
   }
 
   /** A saved match played on here, as `restore` for a round. */
@@ -1272,7 +1282,7 @@ export class BoardGames {
       if (sided(g.kind)) {
         out[out.length - 1].sides = g.players.map((p) => (g.sides.get(p) ?? 0) as number);
       }
-      if (g.kind == "pingis" || g.kind == "boule") {
+      if (g.kind == "pingis" || g.kind == "boule" || g.kind == "minigolf") {
         out[out.length - 1].mode = g.mode as number;
       }
     }

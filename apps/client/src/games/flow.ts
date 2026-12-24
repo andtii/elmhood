@@ -11,6 +11,7 @@ import { outdoorTable } from './spots.ts';
 import { tableHere } from '../hall/tables.ts';
 import { lookOf } from './figure.tsx';
 import { busy, isHide, myGame, play } from './state.ts';
+import { miniPick } from '../minigolf/store.ts';
 import { boardGoal, freeBoard, groupGoal, hub, nearestBoard, nextStep, quickMatch, teeGoal, within, type Pending } from './hub.ts';
 
 /** A board's table in a room (a pub's pool or shuffleboard), where it stands now: one goes to it, on
@@ -70,8 +71,9 @@ export function pressGame(kind: GameKind, what: Press, board?: Board | null) {
         const found = quickMatch(board ? play.games.filter((g) => g.board === board.id) : play.games, kind, play.myId);
         if (found) return joinGroup(found);
     }
-    if (what === 'host') return start({ action: 'host', kind, board: b.id, goal: boardGoal(b, roomTable(b)) });
-    return start({ action: 'play', kind, board: b.id, goal: teeGoal(b, roomTable(b)) });
+    const mode = kind === 'minigolf' ? miniPick.course : undefined;   // (its lobby's: which course)
+    if (what === 'host') return start({ action: 'host', kind, mode, board: b.id, goal: boardGoal(b, roomTable(b)) });
+    return start({ action: 'play', kind, mode, board: b.id, goal: teeGoal(b, roomTable(b)) });
 }
 
 /** One step of the press under way; `done` when the game took over (the view closes then). */
@@ -93,7 +95,7 @@ export function carryOut(done: () => void) {
         else teleport(p.goal.x, p.goal.z, p.goal.yaw, p.kind === 'kurragomma' && p.action === 'join' ? 'beside' : 'spot');
         p.jumped = now;
     } else if (step === 'send') {
-        sendGame(p.action, p.game, undefined, p.board);
+        sendGame(p.action, p.game, p.mode, p.board);
         p.sent = now;
     }
 }

@@ -1,7 +1,11 @@
 // Bangolf's own lobby (games/GameLobby.tsx draws the screen): the cellar under Haganässkolan with
 // its ceiling lights, a windmill, the water tower in miniature and a ball on its way to the flag;
 // the 18 holes with their names and pars; the words of its buttons. Our own drawing (SVG).
-import { boardMax, MINI_PARS, type Board, type CharacterLook } from '@elmhood/protocol';
+import { boardMax, MINI_CELLAR, MINI_SUMMER, miniPars, type Board, type CharacterLook, type GameInfo } from '@elmhood/protocol';
+import { sendGame } from '../net/net.ts';
+import { myGame, play } from '../games/state.ts';
+import { NAMES } from './sommar/names.ts';
+import { courseName, miniPick, NEW } from './store.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -42,19 +46,48 @@ function Art(props: { looks: CharacterLook[] }) {
     );
 }
 
+/** The course: of the round I wait for, else the one I picked for a round of my own. */
+const chosen = () => { const g = myGame(); return g?.kind === 'minigolf' && g.phase !== 'over' ? g.mode ?? MINI_CELLAR : miniPick.course; };
+/** Which course (the summer course is offered with `?bangolf=ny` alone, as yet; `can`: whether one may pick). */
+function Courses(props: { can: boolean; pick: (course: number) => void }) {
+    const now = chosen();
+    if (!NEW && now === MINI_CELLAR) return null;
+    return (
+        <div class="mgl-courses">
+            {[MINI_CELLAR, MINI_SUMMER].map((k) => (
+                <button class={now === k ? 'mgl-course on' : 'mgl-course'} aria-pressed={now === k} disabled={!props.can} onClick={() => props.pick(k)}>
+                    {k === MINI_SUMMER ? '🌴 Sommarbanan' : 'Källaren'}<small>{miniPars(k).length} hål</small>
+                </button>
+            ))}
+        </div>
+    );
+}
+/** In the waiting room its host picks the course. */
+function Room(props: { g: GameInfo }) {
+    const g = props.g, host = g.host === play.myId;
+    return (
+        <>
+            <Courses can={host && g.phase === 'lobby'} pick={(k) => { miniPick.course = k; sendGame('mode', g.id, k); }} />
+            {!host && NEW && g.phase === 'lobby' && <p class="gl-muted">Den som väntade först väljer bana.</p>}
+        </>
+    );
+}
+
 /** The course: the facts and every hole's name and par. */
 function Info(props: { board: Board | null }) {
     const b = props.board;
     if (!b) return <p class="gl-muted">Det finns ingen bangolfbana i stan än.</p>;
+    const course = chosen(), pars = miniPars(course), summer = course === MINI_SUMMER;
     return (
         <>
-            <h3 class="gl-h" style={{ marginTop: 0 }}>{b.name}</h3>
+            <h3 class="gl-h" style={{ marginTop: 0 }}>{summer ? courseName(course) : b.name}</h3>
+            {!myGame() && <Courses can pick={(k) => { miniPick.course = k; }} />}
             <div class="dgl-facts">
-                <span class="dgl-fact"><b>18</b><small>hål</small></span>
-                <span class="dgl-fact"><b>{MINI_PARS.reduce((s, p) => s + p, 0)}</b><small>par</small></span>
+                <span class="dgl-fact"><b>{pars.length}</b><small>hål</small></span>
+                <span class="dgl-fact"><b>{pars.reduce((s, p) => s + p, 0)}</b><small>par</small></span>
                 <span class="dgl-fact"><b>{boardMax('minigolf')}</b><small>spelare som mest</small></span>
             </div>
-            <ol class="mgl-holes">{HOLES.map((h) => <li><b>{h.n}</b><span>{h.name}</span><small>par {h.par}</small></li>)}</ol>
+            <ol class="mgl-holes">{pars.map((par, i) => <li><b>{i + 1}</b><span>{summer ? NAMES[i] : HOLES[i]?.name}</span><small>par {par}</small></li>)}</ol>
             <p class="gl-muted">Dra för att sikta, ställ in styrkan och tryck på Slå. Med handkontroll styr du med vänsterspaken, slår med A och byter vy med Y. En boll i taget: var och en spelar hela hålet, sedan nästa. Sju slag som mest på ett hål. Ensam eller upp till {boardMax('minigolf')}; andra kan hoppa in från nästa hål.</p>
         </>
     );
@@ -67,7 +100,8 @@ registerLobby({
     theme: { bg: '#092c33', panel: '#17454b', accent: '#ffd184', accentInk: '#092c33', accentEdge: '#a15a28', ink: '#F6EFE4' },
     Art,
     Info,
-    spec: (b) => (b ? boardSpec(b) : { icon: '⛳', title: 'Bangolf', sub: '', max: boardMax('minigolf'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
+    spec: (b) => (b ? { ...boardSpec(b), ...(chosen() === MINI_SUMMER && { title: courseName(MINI_SUMMER), sub: `9 hål · par ${miniPars(MINI_SUMMER).reduce((s, p) => s + p, 0)} · upp till ${boardMax('minigolf')} spelare` }) } : { icon: '⛳', title: 'Bangolf', sub: '', max: boardMax('minigolf'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
     words: { solo: 'Spela ensam nu', host: 'Ny runda', quick: 'Hoppa in', session: 'runda', none: 'Ingen spelar just nu: starta en runda' },
     most: boardMax('minigolf'),
+    Room,
 });
