@@ -40,6 +40,7 @@ export const EmoteWheel = component((ctx) => {
                                     style={{ transform: `translate(${(R * Math.cos(a)).toFixed(1)}px, ${(R * Math.sin(a)).toFixed(1)}px)` }}
                                     onPointerEnter={() => { ui.hover = i; }}
                                     onPointerLeave={() => { if (ui.hover === i) ui.hover = -1; }}
+                                    onFocus={() => { ui.hover = i; }}
                                     onClick={em.go}
                                 >
                                     <span class="em-icon">{em.icon}</span>

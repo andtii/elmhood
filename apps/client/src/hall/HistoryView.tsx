@@ -7,13 +7,11 @@
 import { component } from 'sigx';
 import { NEWS_PATH, type News, type NewsKind } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
-import { padNav } from '../games/pad.ts';
 import { hud } from '../state.ts';
 import { browse, dayLabel, KINDS, KIND_ORDER, kindOf, shortDay } from './history.ts';
 import { closeHistory, goToNews, historyUi, openHistory } from './historyUi.ts';
 import { wishes } from './wishes.ts';
 import './history.css';
-import { gamepad } from '../input/pad.ts';
 
 const Clock = () => (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -31,7 +29,6 @@ const small = (n: News) => (n.picture ? `${NEWS_PATH}/${n.id}${n.small ? '.small
 
 export const HistoryView = component((ctx) => {
     const ui = ctx.signal({ kind: '' as NewsKind | '', q: '', section: '', narrow: window.innerWidth < 760 });
-    const pad = padNav('.hi', '.hi-card');
     let search: HTMLInputElement | null = null;
 
     const cards = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.hi .hi-card'));
@@ -73,13 +70,7 @@ export const HistoryView = component((ctx) => {
     const onResize = () => { ui.narrow = window.innerWidth < 760; };
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
-    let was = false;
-    const timer = window.setInterval(() => {
-        if (historyUi.open !== was) { was = historyUi.open; pad.reset(); }
-        const p = gamepad();
-        if (p && historyUi.open) pad.step(p, () => { if (ui.narrow && historyUi.sel) historyUi.sel = ''; else closeHistory(); });
-    }, 100);
-    ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize); clearInterval(timer); });
+    ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize); });
 
     const pick = (n: News) => { historyUi.sel = n.id; };
 

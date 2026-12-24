@@ -20,12 +20,10 @@ import { inviteFriend } from './invite.ts';
 import { LobbyCard } from './Lobby.tsx';
 import { inLobby } from './lobbyRules.ts';
 import { lobbyDef, lobbyScreen, sessionsOf, sessionState, type GameLobbyDef } from './lobbyScreen.ts';
-import { padNav } from './pad.ts';
 import { gameScreen } from './gameScreen.ts';
 import { pressLeave, quitGame } from './Leave.tsx';
 import type { GameKind } from '@elmhood/protocol';
 import './gamelobby.css';
-import { gamepad } from '../input/pad.ts';
 
 /** Open `kind`'s lobby, for the board `board` (its id; '' for the nearest). */
 export function openLobby(kind: GameKind, board = '') {
@@ -86,7 +84,6 @@ function Invites(props: { g: GameInfo }) {
 
 export const GameLobby = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
-    const pad = padNav('.gl', '.gl-main');
     let roster0 = false;
     const onKey = (e: KeyboardEvent) => {
         if (!gameKey(e) || !lobbyScreen.open) return;
@@ -99,15 +96,12 @@ export const GameLobby = component((ctx) => {
         if (lobbyScreen.open !== roster0) {
             roster0 = lobbyScreen.open;
             wantRoster('lobby', lobbyScreen.open);
-            pad.reset();
         }
         if (!lobbyScreen.open) return;
         // in: a lobby stays here (its waiting room); a game being played takes over the screen
         carryOut(() => { const g = myGame(); if (g && !inLobby(g)) closeLobby(); });
         const g = myGame();
         if (g && g.kind === lobbyScreen.kind && !inLobby(g) && g.phase !== 'over') closeLobby();
-        const p = gamepad();
-        if (p) pad.step(p, closeLobby);
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });
 

@@ -94,9 +94,9 @@ export const Menu = component(() => {
                 </header>
                 <div class="menu-grid">
                     {gameNow() && <Tile icon="map" label="Karta" k="M" onClick={act(() => mapToggle.fn?.(true))} />}
+                    <Tile icon="games" label="Spel" k="L" badge={gamesBadge()} onClick={() => openHub()} />
                     <Tile icon="train" label="Tåg" k="T" onClick={() => openPanel('trains')} />
                     {!BUSES_OFF && busPlan() && <Tile icon="bus" label="Buss" k="B" onClick={() => openPanel('buses')} />}
-                    <Tile icon="games" label="Spel" k="L" badge={gamesBadge()} onClick={() => openHub()} />
                     <Tile icon="friends" label="Vänner" badge={waiting() ? `${waiting()} vill` : unread() ? `${unread()} nya` : ''} onClick={() => openPanel('friends')} />
                     <Tile icon="chat" label="Chatt" k="C" badge={chat.mine ? `${chat.mine.members.length} med` : ''} onClick={openChat} />
                     <Tile icon="figure" label="Figur" k="K" onClick={act(openCreator)} />

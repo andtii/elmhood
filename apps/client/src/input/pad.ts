@@ -17,12 +17,27 @@ export function pick(pads: readonly (Gamepad | null)[], before: number): number 
 }
 
 let last = -1;
-/** The gamepad one plays with, whichever slot it is in; null when there is none. */
-export function gamepad(): Gamepad | null {
+/** The gamepad one plays with, whichever slot it is in; null when there is none. Only for what shows buttons to go
+ *  between (focus.ts) and what asks what one plays with: the town and the games ask `gamepad`. */
+export function rawPad(): Gamepad | null {
     if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
     const pads = [...navigator.getGamepads()];
     last = pick(pads, last);
     return pads[last] ?? null;
+}
+
+/** Whether a menu or a panel has the controller (focus.ts): `all` of it, or its `buttons` while one walks on. */
+export const taken = { by: '' as '' | 'all' | 'buttons' };
+let letGo = true;
+export function take(by: typeof taken.by) { if (by) letGo = false; taken.by = by; }
+/** The gamepad for the town and the games: nothing is pressed on it while a menu or a panel has it, nor afterwards
+ *  until what was held there is let go. */
+export function gamepad(): Gamepad | null {
+    const pad = rawPad();
+    if (!pad) { letGo = true; return null; }
+    if (!taken.by && !letGo && !pad.buttons.some((b) => b.pressed)) letGo = true;
+    if (letGo) return pad;
+    return taken.by === 'buttons' ? { mapping: pad.mapping, axes: [pad.axes[0] ?? 0, pad.axes[1] ?? 0, 0, 0], buttons: [] as readonly GamepadButton[] } as unknown as Gamepad : null;
 }
 
 /** Presses: whether button `b` went down since it was last asked about. */

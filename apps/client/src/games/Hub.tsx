@@ -15,7 +15,6 @@ import { myMiniCard } from '../minigolf/store.ts';
 import { closeLobby, openLobby } from './GameLobby.tsx';
 import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
 import { holesAt } from './boards.ts';
-import { padNav } from './pad.ts';
 import { playPlaces, type PlayPlace } from './places.ts';
 import { sledding } from '../sledding/state.ts';
 import { teleport } from '../state.ts';
@@ -26,8 +25,6 @@ import { TopLists } from './TopLists.tsx';
 import type { ListDef } from './topLists.ts';
 import type { GameInfo, GameKind } from '@elmhood/protocol';
 import './hub.css';
-import { gamepad } from '../input/pad.ts';
-import { BUTTON, TOWN } from '../input/buttons.ts';
 
 /** "Gå med" from outside the games' views (a friend's invitation, the friends' list): by way of the game's own lobby, which
  *  carries the press out (the jump, then the server) and says what became of it. */
@@ -74,7 +71,6 @@ export function leaveGame() {
 
 export const Hub = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
-    const pad = padNav('.hub', '.hub-tile, .hub-place, .tl-on');
     let roster0 = false;
     const onKey = (e: KeyboardEvent) => {
         if (!gameKey(e)) return;
@@ -89,12 +85,7 @@ export const Hub = component((ctx) => {
         if (hub.open !== roster0) {
             roster0 = hub.open;
             wantRoster('hub', hub.open);
-            pad.reset();
         }
-        const p = gamepad();
-        if (!p) return;
-        if (pad.pressed(p, BUTTON[TOWN.games])) toggleHub();
-        if (hub.open) pad.step(p, back);
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });
 
@@ -117,7 +108,7 @@ export const Hub = component((ctx) => {
                     <div class="hub-body">
                         <h1 class="hub-h1">Alla spel</h1>
                         <p class="hub-sub">Varje spel har sin plats i stan och sin egen lobby. Välj ett spel för att se vilka som spelar och vara med.</p>
-                        <p class="tl-open"><button class="hub-btn" onClick={() => { hub.lists = true; pad.reset(); }}>🏆 Topplistor</button></p>
+                        <p class="tl-open"><button class="hub-btn" onClick={() => { hub.lists = true; }}>🏆 Topplistor</button></p>
                         {mine && mine.phase !== 'over' && (
                             <div class="hub-mine-bar">
                                 <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, holesAt(mine.board))}</span>

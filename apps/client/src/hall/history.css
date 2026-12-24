@@ -63,7 +63,7 @@
 .hi-card { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: #F6EFE412; color: inherit; font: inherit; text-align: left; cursor: pointer;
   box-shadow: inset 0 -3px 0 var(--c); animation: hi-rise 0.36s calc(0.08s + var(--i) * 0.03s) both; transition: background 0.15s, transform 0.15s; }
 .hi-card:hover { background: #F6EFE41f; }
-.hi-card.on, .hi-card:focus-visible, .hi-card.pad-focus { outline: 3px solid #F2C14E; outline-offset: 0; }
+.hi-card.on, .hi-card:focus-visible { outline: 3px solid #F2C14E; outline-offset: 0; }
 .hi-card img, .hi-card .hi-nopic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--c); }
 .hi-card-text { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; min-width: 0; }
 .hi-card-text em { font: normal 700 11px Nunito, sans-serif; color: var(--c); filter: brightness(1.6); letter-spacing: 0.02em; }
@@ -82,7 +82,7 @@
 .hi-go { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; border: 0; border-radius: 14px; background: #F2C14E; color: #2E3A5C; font: 600 18px Fredoka, Nunito, sans-serif; cursor: pointer; }
 .hi-go:hover { background: #f6cf6c; }
 .hi-go kbd { background: #2E3A5C22; color: #2E3A5C; }
-.hi-go.pad-focus, .hi-go:focus-visible { outline: 3px solid #F6EFE4; }
+.hi-go:focus-visible { outline: 3px solid #F6EFE4; }
 .hi-back { margin-bottom: 10px; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: #F6EFE41a; color: inherit; font: 700 15px Nunito, sans-serif; cursor: pointer; }
 
 /* a phone: the list, or one piece whole */
