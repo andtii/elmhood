@@ -8,11 +8,12 @@ import { LITE } from '../../device.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { asSeen, inView, mayBeInView } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
+import { log, stump } from './deadwood.ts';
 import { Geo } from './geo.ts';
 import { rng } from './rand.ts';
 import { sedge } from './sedge.ts';
 import { BOUGH, UV_BIRCH, WHITE, speciesModels } from './species.ts';
-import { LOG_LONG, LOG_R, type Growth } from './undergrowthPlan.ts';
+import { LOG_LONG, type Growth } from './undergrowthPlan.ts';
 
 /** How far (m) from the camera it stands; it grows up out of the ground over the last metres. */
 const REACH = LITE ? 26 : 36, GROWS = 9;
@@ -44,7 +45,6 @@ function stalks(): BufferGeometry {
     return g.geometry();
 }
 
-const PALE = new Color(0.36, 0.25, 0.13), GREY = new Color(0.12, 0.1, 0.085), MOSS = new Color(0.1, 0.15, 0.04);
 /** A young spruce (species.ts), down on the ground. Its boughs look more to the side: made so small and wide they
  *  would all face up, and be nothing but snow in winter. */
 function young(): BufferGeometry {
@@ -59,29 +59,6 @@ function young(): BufferGeometry {
         n.setXYZ(i, v.x, v.y, v.z);
     }
     return g;
-}
-
-/** The stump of a felled tree: roots spreading at its foot, moss up one side, the cut gone grey. */
-function stump(): BufferGeometry {
-    const g = new Geo(), r = rng(68), N = 8, ring = (y: number, rad: number, wild: number, c: (i: number) => Color, up: number) => Array.from({ length: N }, (_, i) => { const a = (i / N) * 6.283, d = rad * (1 + (i % 2 ? -wild : wild) + (r() - 0.5) * wild); return g.vert([Math.cos(a) * d, y, Math.sin(a) * d], [Math.cos(a), up, Math.sin(a)], WHITE[0], WHITE[1], c(i)); });
-    const side = (i: number) => (i < 2 ? MOSS : GREY), a = ring(-0.04, 0.34, 0.2, (i) => (i < 4 ? MOSS : GREY), 0.5), b = ring(0.12, 0.21, 0.05, side, 0.1), c = ring(0.33, 0.19, 0.03, side, 0);
-    for (const [low, high] of [[a, b], [b, c]] as const) for (let i = 0; i < N; i++) { const j = (i + 1) % N; g.idx.push(low[i]!, high[i]!, low[j]!, low[j]!, high[i]!, high[j]!); }
-    const cut = ring(0.33, 0.19, 0.03, () => PALE.clone().multiplyScalar(0.75), 9), mid = g.vert([0.02, 0.385, 0], [0, 1, 0], WHITE[0], WHITE[1], PALE);
-    for (let i = 0; i < N; i++) g.idx.push(mid, cut[(i + 1) % N]!, cut[i]!);
-    return g.geometry();
-}
-
-/** A trunk that fell long ago: half sunk, moss along its back, broken short branches, one end thinner. */
-function log(): BufferGeometry {
-    const g = new Geo(), r = rng(69), N = 7, half = LOG_LONG / 2, at = [-half, -half * 0.35, half * 0.4, half], rad = [1.15, 1.05, 0.9, 0.72].map((k) => k * LOG_R);
-    const rings = at.map((x, k) => Array.from({ length: N }, (_, i) => { const a = (i / N) * 6.283 + 0.2, up = Math.sin(a), bark = up > 0.45 ? MOSS : GREY; return g.vert([x, rad[k]! * (0.72 + up) , Math.cos(a) * rad[k]! + (k === 1 ? 0.04 : 0)], [0, up, Math.cos(a)], WHITE[0], WHITE[1], bark.clone().multiplyScalar(0.85 + r() * 0.3)); }));
-    for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) { const j = (i + 1) % N, p = rings[k]!, q = rings[k + 1]!; g.idx.push(p[i]!, p[j]!, q[i]!, p[j]!, q[j]!, q[i]!); }
-    for (const [k, s] of [[0, -1], [3, 1]] as const) {
-        const end = Array.from({ length: N }, (_, i) => { const a = (i / N) * 6.283 + 0.2; return g.vert([at[k]!, rad[k]! * (0.72 + Math.sin(a)), Math.cos(a) * rad[k]!], [s, 0, 0], WHITE[0], WHITE[1], PALE.clone().multiplyScalar(0.7)); });
-        for (let i = 1; i < N - 1; i++) g.idx.push(end[0]!, end[i]!, end[i + 1]!);
-    }
-    for (const [x, a, h] of [[-0.9, 0.5, 0.4], [0.5, -0.7, 0.5], [1.5, 0.3, 0.32]] as const) g.tube([x, LOG_R * 1.2, 0], [x + 0.14, LOG_R * 1.2 + h * Math.cos(a), h * Math.sin(a)], 0.028, 0.012, 3, GREY, WHITE[0], WHITE[0], WHITE[1], WHITE[1]);
-    return g.geometry();
 }
 
 /** A fern's colour through its year, on the bough's green: green, then yellow from the tips in, then the brown of bracken that has withered. */
@@ -110,15 +87,15 @@ export type PutStand = (most: number, geo: BufferGeometry, tinted?: boolean, mat
 let made: Record<'berries' | 'stalks' | 'stump' | 'log' | 'young' | 'rough' | 'yellow' | 'brown' | 'bare' | 'sedge' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where
- *  nothing may stand (a path, a house); asked once for each, when the camera comes near. */
-export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: PutStand): (() => void) | null {
+ *  nothing may stand (a path, a house); asked once for each, when the camera comes near. `bark`: the trunks' material, for stumps and fallen ones. */
+export function buildUndergrowth(t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean, stand: PutStand, bark?: Material): (() => void) | null {
     if (!list.length) return null;
     const models = made ??= { berries: berries(), stalks: stalks(), stump: stump(), log: log(), young: young(), rough: rough('green'), yellow: rough('yellow'), brown: rough('brown'), bare: rough(null), sedge: sedge(false), straw: sedge(true) }, up = new Vector3(0, 1, 0), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), slope = new Vector3(), p = new Vector3(), sv = new Vector3();
     // (the ferns turn a little before the trees and wither with them; in winter they are gone and the sedge is straw)
     const { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { berries: leaves < 0.35 ? models.stalks : models.berries, young: models.young, stump: models.stump, log: models.log, rough: leaves < 0.35 ? models.bare : autumn > 0.7 ? models.brown : autumn > 0.15 ? models.yellow : models.rough, sedge: dull > 0.4 ? models.straw : models.sedge };
     const kinds = (['berries', 'rough', 'sedge', 'young', 'stump', 'log'] as const).flatMap((kind) => {
         const own = list.filter((g) => g.kind === kind);
-        return own.length ? [{ own, y: own.map((g) => sampleGrid(t.terrain[0], g.x, g.z) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind]) }] : [];
+        return own.length ? [{ own, y: own.map((g) => sampleGrid(t.terrain[0], g.x, g.z) - 0.03), m: new Float32Array(own.length * 16), c: new Float32Array(own.length * 3).fill(1), order: new Uint16Array(own.length), near: new Uint16Array(own.length), n: 0, /** how far one reaches from its foot (m) */ wide: kind === 'log' ? LOG_LONG * 0.7 : 2, may: new Int8Array(own.length), stand: stand(own.length, now[kind], false, kind === 'stump' || kind === 'log' ? bark : undefined) }] : [];
     });
     /** Has those in view drawn. */
     const fill = () => {

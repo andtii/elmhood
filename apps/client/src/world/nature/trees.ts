@@ -113,7 +113,7 @@ function low(name: string, build: (stand: PutStand) => (() => void) | null): Tre
     return off && { object, dispose: () => { off(); stands.forEach((s) => s.meshes.forEach((im) => im.dispose())); } };
 }
 /** A wood's undergrowth (undergrowth.ts): `clear` says where nothing may stand. */
-export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand));
+export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand, mats.bark));
 /** The leaves that have fallen from `trees` (litter.ts). */
 export const litter = (t: GenTile, trees: readonly TreeInst[], tops?: ArrayLike<number>) => low('litter', (stand) => buildLitter(t, trees, stand, tops));
 /** The leaves the wind has gathered in a tile (litter.ts), of the heaps its worker found. */
