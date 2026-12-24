@@ -1,8 +1,9 @@
 // What Haganäsbadet's room looks like from inside, in steps (hall/room.ts): walls and floor, what stands and hangs in it,
-// what shines, and the dark pane in its doorway while it isn't drawn. Its measures are badhus.ts'. All of it made up (refs.md).
+// what shines, and the dark pane in its doorway while it isn't drawn. Its light is its own lamps' and a little from the water, worked out once per
+// vertex (an unlit material); its windows go by the day (panes). Its measures are badhus.ts'. All of it made up (refs.md).
 import { BufferGeometry, Color } from 'three';
-import { frameBox, MeshBuilder, type LocalFrame } from '@elmhood/town-kit';
-import { BENCHES, CEIL, CHAIR, D0, D1, DOOR_H, EAST_WALL, FLOOR, OU1, P0, P1, Q0, Q1, RACK, ROUND, U0, U1, V0, V1, f } from './badhus.ts';
+import { bakeLamps, frameBox, MeshBuilder, roomTiles, roomWall, shadeCorners, sheet, type LocalFrame, type RoomBox, type RoomHole, type RoomLamp } from '@elmhood/town-kit';
+import { BENCHES, CEIL, CHAIR, D0, D1, DOOR_H, FLOOR, OU1, P0, P1, Q0, Q1, RACK, ROUND, U0, U1, V0, V1, f } from './badhus.ts';
 
 const DECK = new Color('#c4cfd2'), TILES = new Color('#e4ecec'), BAND = new Color('#5f9fb8'), UPPER = new Color('#f0eee7'), CEILING = new Color('#d8c3a0'), BEAM = new Color('#b98d5c'), JAMB = new Color('#5b6166');
 const WOOD = new Color('#c9a071'), LEG = new Color('#7b8488'), DOOR = new Color('#6f97a5'), PANE = new Color('#dbe8ee'), LAMP = new Color('#fffaf0'), DRAIN = new Color('#8fa3aa'), JOINT = new Color('#b7c3c7'), YELLOW = new Color('#e9b93a'), RED = new Color('#d8483f'), WHITE = new Color('#f4f4f1');
@@ -14,35 +15,66 @@ export function lid(): BufferGeometry {
     return m.geometry();
 }
 
-/** The room in steps (hall/room.ts): walls and floor; then what stands and hangs in it; then what shines. */
+/** The lamps under the ceiling, and the windows high up in the south wall: [u0, u1]. */
+const LAMPS: [number, number][] = [], WINDOWS: [number, number][] = [], W0 = FLOOR + 2.5, W1 = CEIL - 0.7;
+for (let v = V0 + 5.5; v < V1 - 1; v += 5) for (let u = U0 + 4; u < U1 - 1; u += 5.6) LAMPS.push([u, v]);
+for (let u = U0 + 2; u < U1 - 4; u += 7) WINDOWS.push([u, u + 4.8]);
+
+/** What the room is lit by: its lamps, and the light the water throws back. */
+const lamps = (f: LocalFrame): RoomLamp[] => [
+    ...LAMPS.map(([u, v]): RoomLamp => ({ at: f.P(u, v, CEIL - 0.25), reach: 9, light: [0.42, 0.41, 0.38] })),
+    ...[0.2, 0.5, 0.8].flatMap((a) => [0.25, 0.75].map((b): RoomLamp => ({ at: f.P(P0 + (P1 - P0) * b, Q0 + (Q1 - Q0) * a, FLOOR + 0.2), reach: 8, light: [0.02, 0.16, 0.2] }))),
+];
+const box: RoomBox = {
+    u0: U0, u1: U1, v0: V0, v1: V1, y0: FLOOR, y1: CEIL,
+    stands: [...BENCHES.map(([u0, u1, v0, v1]) => ({ u0, u1, v0, v1 })), { u0: CHAIR.u - 0.36, u1: CHAIR.u + 0.36, v0: CHAIR.v - 0.36, v1: CHAIR.v + 0.36 }, { u0: RACK.u - 0.3, u1: RACK.u + 0.3, v0: RACK.v - 1, v1: RACK.v + 1 }],
+};
+const lit = (m: MeshBuilder) => shadeCorners(bakeLamps(m.geometry(), lamps(f), [0.66, 0.67, 0.68]), f, box, 0.28, 0.9);
+
+/** The room in steps (hall/room.ts): the floor; walls and ceiling; what stands and hangs in it; what shines. */
 export const roomSteps = (add: (kind: 'lit' | 'glow', g: BufferGeometry) => void) => [
-    () => { const m = new MeshBuilder(); shell(m, f); add('lit', m.geometry()); },
-    () => { const m = new MeshBuilder(); things(m, f); add('lit', m.geometry()); },
-    () => { const m = new MeshBuilder(); lights(m, f); add('glow', m.geometry()); },
+    () => { const m = new MeshBuilder(); floor(m, f); add('lit', lit(m)); },
+    () => { const m = new MeshBuilder(); shell(m, f); add('lit', lit(m)); },
+    () => { const m = new MeshBuilder(); things(m, f); add('lit', lit(m)); },
+    () => { const m = new MeshBuilder(); for (const [u, v] of LAMPS) frameBox(m, f, u - 1.3, u + 1.3, v - 0.12, v + 0.12, CEIL - 0.1, CEIL, LAMP, { top: false }); add('glow', m.geometry()); },
 ];
 
-const shade = (c: Color, k: number) => c.clone().multiplyScalar(k);
+/** The frosted panes of its windows, seen from inside: as light as it is outside (tile.tsx). */
+export function panes(): BufferGeometry {
+    const m = new MeshBuilder();
+    for (const [a, b] of WINDOWS) m.quad(f.P(a, V1 + 0.22, W0), f.P(b, V1 + 0.22, W0), f.P(b, V1 + 0.22, W1), f.P(a, V1 + 0.22, W1), PANE, f.N(0, -1, 0));
+    return m.geometry();
+}
+
+function floor(m: MeshBuilder, f: LocalFrame) {
+    const pale = DECK.clone().lerp(TILES, 0.35);
+    for (const [u0, u1, v0, v1] of ROUND) roomTiles(m, f, { ...box, u0, u1, v0, v1 }, { size: 0.8, colour: (i, j) => ((i * 7 + j * 5) % 11 < 3 ? pale : DECK), joint: { colour: JOINT, width: 0.018 } });
+    // the drain along the pool, a step from its rim
+    const line = (u0: number, u1: number, v0: number, v1: number) => sheet(m, f.P(u0, v0, FLOOR + 0.01), f.N(u1 - u0, 0, 0), f.N(0, v1 - v0, 0), DRAIN, [0, 1, 0], 2);
+    for (const s of [0, 1]) { const u = s ? P1 + 0.75 : P0 - 0.75, v = s ? Q1 + 0.75 : Q0 - 0.75; line(u - 0.1, u + 0.1, Q0 - 0.85, Q1 + 0.85); line(P0 - 0.65, P1 + 0.65, v - 0.1, v + 0.1); }
+    frameBox(m, f, U1, OU1, D0, D1, FLOOR - 0.05, FLOOR, DECK, { under: false });
+}
 function shell(m: MeshBuilder, f: LocalFrame) {
-    const T = 0.04, B0 = FLOOR + 1.9, B1 = FLOOR + 2.2;
-    for (const [u0, u1, v0, v1] of ROUND) frameBox(m, f, u0, u1, v0, v1, FLOOR - 0.05, FLOOR, DECK, { under: false });
-    frameBox(m, f, U0, U1, V0, V1, CEIL, CEIL + 0.05, CEILING, { top: false });
-    /** Tiles up to a blue band, painted over it; each wall a little lighter or darker, so the corners show. */
-    const lining = (u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, k: number) => {
-        for (const [a, b, c] of [[FLOOR, B0, TILES], [B0, B1, BAND], [B1, CEIL, UPPER]] as const) if (Math.min(b, y1) > Math.max(a, y0)) frameBox(m, f, u0, u1, v0, v1, Math.max(a, y0), Math.min(b, y1), shade(c, k));
+    const look = { plaster: UPPER, skirting: DRAIN, trim: WHITE, bars: true, panel: { h: 1.9, colour: TILES, rail: BAND } };
+    /** Tiles up to a blue band, paint above it, and the joints between the tiles' rows. */
+    const wall = (a: [number, number], b: [number, number], n: [number, number], holes: RoomHole[], depth: number) => {
+        roomWall(m, f, a, b, n, FLOOR, CEIL, look, holes, depth);
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / len, (b[1] - a[1]) / len] as const;
+        const along = (y0: number, y1: number, o: number, c: Color) => {
+            const door = holes.find((h) => h.y0 <= FLOOR && h.y1 > y0);
+            for (const [p, q] of door ? [[0, door.a0 - 0.1], [door.a1 + 0.1, len]] as const : [[0, len]] as const)
+                sheet(m, f.P(a[0] + t[0] * p + n[0] * o, a[1] + t[1] * p + n[1] * o, y0), f.N(t[0] * (q - p), t[1] * (q - p), 0), f.N(0, 0, y1 - y0), c, f.N(n[0], n[1], 0), 1.2);
+        };
+        along(FLOOR + 1.93, FLOOR + 2.2, 0.012, BAND);
+        for (const y of [0.42, 0.72, 1.02, 1.32, 1.62]) along(FLOOR + y, FLOOR + y + 0.014, 0.006, JOINT);
     };
-    lining(U0, U0 + T, V0, V1, FLOOR, CEIL, 0.96); lining(U0, U1, V0, V0 + T, FLOOR, CEIL, 0.9); lining(U0, U1, V1 - T, V1, FLOOR, CEIL, 0.86);
-    for (const [v0, v1, y0, y1] of EAST_WALL) lining(U1 - T, U1, Math.max(V0, v0), Math.min(V1, v1), y0, y1, 0.92);
-    for (const [v0, v1] of [[D0 - 0.05, D0], [D1, D1 + 0.05]]) frameBox(m, f, U1 - T, OU1, v0, v1, FLOOR, FLOOR + DOOR_H + 0.05, JAMB);
-    frameBox(m, f, U1 - T, OU1, D0, D1, FLOOR + DOOR_H, FLOOR + DOOR_H + 0.05, JAMB); frameBox(m, f, U1 - T, OU1, D0, D1, FLOOR - 0.05, FLOOR, DECK, { under: false });
-    // big tiles: thin joints every other metre, and the drain along the pool, a step from its rim
-    const line = (u0: number, u1: number, v0: number, v1: number, c: Color, y = FLOOR + 0.006) => m.quad(f.P(u0, v0, y), f.P(u1, v0, y), f.P(u1, v1, y), f.P(u0, v1, y), c, [0, 1, 0]);
-    for (const [u0, u1, v0, v1] of ROUND) {
-        for (let u = Math.ceil(u0 / 2) * 2; u < u1; u += 2) line(u - 0.015, u + 0.015, v0, v1, JOINT);
-        for (let v = Math.ceil(v0 / 2) * 2; v < v1; v += 2) line(u0, u1, v - 0.015, v + 0.015, JOINT);
-    }
-    for (const s of [0, 1]) { const u = s ? P1 + 0.75 : P0 - 0.75, v = s ? Q1 + 0.75 : Q0 - 0.75; line(u - 0.1, u + 0.1, Q0 - 0.85, Q1 + 0.85, DRAIN, FLOOR + 0.01); line(P0 - 0.65, P1 + 0.65, v - 0.1, v + 0.1, DRAIN, FLOOR + 0.01); }
-    // glued wooden beams across, over the pool
-    for (let v = V0 + 3; v < V1 - 1; v += 5) frameBox(m, f, U0, U1, v - 0.12, v + 0.12, CEIL - 0.55, CEIL, BEAM, { top: false });
+    wall([U0, V0], [U0, V1], [1, 0], [], 0.2);
+    wall([U0, V0], [U1, V0], [0, 1], [], 0.2);
+    wall([U0, V1], [U1, V1], [0, -1], WINDOWS.map(([a, b]) => ({ a0: a - U0, a1: b - U0, y0: W0, y1: W1 })), 0.22);
+    wall([U1, V0], [U1, V1], [-1, 0], [{ a0: D0 - V0, a1: D1 - V0, y0: FLOOR, y1: FLOOR + DOOR_H }], OU1 - U1);
+    sheet(m, f.P(U0, V0, CEIL), f.N(U1 - U0, 0, 0), f.N(0, V1 - V0, 0), CEILING, [0, -1, 0], 1.4);
+    // glued wooden beams across, over the pool, in lengths for the light to fade along them
+    for (let v = V0 + 3; v < V1 - 1; v += 5) for (let i = 0; i < 12; i++) frameBox(m, f, U0 + ((U1 - U0) * i) / 12, U0 + ((U1 - U0) * (i + 1)) / 12, v - 0.12, v + 0.12, CEIL - 0.55, CEIL, BEAM, { top: false });
 }
 function things(m: MeshBuilder, f: LocalFrame) {
     for (const [u0, u1, v0, v1, y0, y1] of BENCHES) {
@@ -71,9 +103,4 @@ function things(m: MeshBuilder, f: LocalFrame) {
         const P = (r: number, k: number) => f.P(u, v + Math.cos((k * Math.PI) / 4) * r, FLOOR + 1.5 + Math.sin((k * Math.PI) / 4) * r);
         m.quad(P(0.2, i), P(0.36, i), P(0.36, i + 1), P(0.2, i + 1), i % 2 ? RED : WHITE, f.N(s, 0, 0));
     }
-}
-function lights(m: MeshBuilder, f: LocalFrame) {
-    for (let v = V0 + 5.5; v < V1 - 1; v += 5) for (let u = U0 + 4; u < U1 - 1; u += 5.6) frameBox(m, f, u - 1.3, u + 1.3, v - 0.12, v + 0.12, CEIL - 0.1, CEIL, LAMP, { top: false });
-    // frosted panes where the south wall has its windows, high up
-    for (let u = U0 + 2; u < U1 - 4; u += 7) frameBox(m, f, u, u + 4.8, V1 - 0.07, V1 - 0.04, FLOOR + 2.5, CEIL - 0.7, PANE);
 }
