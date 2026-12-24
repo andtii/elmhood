@@ -9,7 +9,7 @@ import { CALL_MOST, RING_MS } from "../../packages/protocol/src/calls";
 type Ring = { call: i64; to: i64; toPid: string; from: i64; at: number; sent: bool };
 
 /** What one member must hear: its call's state. */
-export type CallHeard = { id: i64; call: i64; members: i64[]; ringing: string[] };
+export type CallHeard = { id: i64; call: i64; members: i64[]; ringing: string[]; away: i64[] };
 /** A ring to tell. */
 export type RingOut = { to: i64; call: i64; from: i64; size: i64 };
 
@@ -35,6 +35,7 @@ function without(list: i64[], id: i64): i64[] {
 export class Calls {
   private calls: Map<i64, i64[]> = new Map<i64, i64[]>(); // call -> its members, in the order they came
   private rings: Ring[] = [];
+  private away: i64[] = []; // members whose connection broke: World holds their place, or gives it up (`leave`)
   private heard: Map<i64, string> = new Map<i64, string>(); // connection -> the state it last heard
   private nextId: i64 = 1;
 
@@ -148,12 +149,39 @@ export class Calls {
       }
     }
     this.rings = left;
+    this.away = without(this.away, id);
     if (call >= 0) {
       const list = this.calls.get(call);
       if (list != null) {
         this.calls.set(call, without(list, id));
       }
       this.settle(call);
+    }
+  }
+
+  /** `id`'s connection broke. True: they are in a call with somebody, and their place is kept until `rekey` or `leave`. */
+  hold(id: i64): bool {
+    const call = this.callOf(id);
+    const list = call < 0 ? null : this.calls.get(call);
+    if (list == null || list.length < 2) {
+      return false;
+    }
+    this.rings = this.rings.filter((r) => r.to != id && r.from != id);
+    this.heard.delete(id);
+    if (!has(this.away, id)) {
+      this.away.push(id);
+    }
+    return true;
+  }
+
+  /** The member who was `old` is `id` now: back on a new connection. */
+  rekey(old: i64, id: i64) {
+    const call = this.callOf(old);
+    const list = call < 0 ? null : this.calls.get(call);
+    this.away = without(this.away, old);
+    if (list != null) {
+      const now: i64[] = list.map((m) => m == old ? id : m);
+      this.calls.set(call, now);
     }
   }
 
@@ -204,10 +232,12 @@ export class Calls {
       const call = this.callOf(id);
       let members: i64[] = [];
       const ringing: string[] = [];
+      let away: i64[] = [];
       if (call >= 0) {
         const list = this.calls.get(call);
         if (list != null) {
           members = list.clone();
+          away = members.filter((x) => has(this.away, x));
         }
         for (const r of this.rings) {
           if (r.call == call) {
@@ -215,13 +245,13 @@ export class Calls {
           }
         }
       }
-      const key = call < 0 ? "" : `${call}:${members.join(",")}:${ringing.join(",")}`;
+      const key = call < 0 ? "" : `${call}:${members.join(",")}:${ringing.join(",")}:${away.join(",")}`;
       const was = this.heard.get(id);
       if ((was == null && key == "") || was == key) {
         continue;
       }
       this.heard.set(id, key.clone());
-      out.push({ id, call, members, ringing });
+      out.push({ id, call, members, ringing, away });
     }
     return out;
   }

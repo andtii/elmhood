@@ -20,6 +20,7 @@ import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY, LINE_DEAD_MS } from "../../packages/protocol/src/limits";
+import { CALL_HOLD_MS } from "../../packages/protocol/src/calls";
 import { GAME_ACT_MS, RESULT_TOLD_MS, RESULTS_MOST, SAVE_FRESH_MS, SEAT_HOLD_MS, SEEKER_HOLD_MS } from "../../packages/protocol/src/games";
 import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
@@ -120,7 +121,7 @@ export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "nobody" } | { type: "refused"; error: string };
 /** Where a notice goes (to the player online with that public id), with who sends it, or why not. */
 /** A call's state for one client, and a ring to tell (calls.velt). */
-export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[] };
+export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[]; away: number[] };
 /** An arcade message for one client (arcade.velt): seats (`from` 0, `data` "", or why a seat was
  *  refused), a pad or a frame. */
 export type ArcadeOutgoing = { socket: WebSocket; machine: string; seats: number[]; from: number; data: string };
@@ -188,8 +189,9 @@ export type Who = { pid: string; name: string; guest: bool; look: string; test?:
  *  connection of the same player that this one replaces (null if none). */
 export type Joined = { error: string; name: string; replaced: WebSocket | null; replacedId: i64 };
 
-/** A player who dropped out of a game: the connection id their seat still has, and until when (Date.now ms). */
-type Away = { id: i64; until: number };
+/** A player who dropped out of a game, a call or both: the connection id their place still has, their name, and until when (Date.now ms;
+ *  0: they were in none) the seat in the game and the place in the call are held. */
+type Away = { id: i64; name: string; until: number; call: number };
 
 /** What `save` writes; a save of another version is not restored. */
 const SAVE_VERSION: number = 1;
@@ -362,6 +364,7 @@ export class World {
       const ms = Date.now();
       this.hideseek.leave(a.id, ms);
       this.boardGames.leave(a.id, ms, this.names());
+      this.calls.leave(a.id);
     }
     return socket;
   }
@@ -618,6 +621,11 @@ export class World {
       return;
     }
     this.away.delete(key);
+    if (a.call > now) {
+      this.calls.rekey(a.id, id);
+    } else {
+      this.calls.leave(a.id);
+    }
     if (a.until <= now) {
       this.hideseek.leave(a.id, now);
       this.boardGames.leave(a.id, now, this.names());
@@ -705,26 +713,37 @@ export class World {
       if (online.has(seat)) {
         this.boardGames.setAway(id, false, this.names());
       } else if (this.boardGames.gameOf(id) >= 0) {
-        this.away.set(seat.clone(), { id, until: now + SEAT_HOLD_MS });
+        this.away.set(seat.clone(), { id, name: "", until: now + SEAT_HOLD_MS, call: 0 });
         this.boardGames.setAway(id, true, this.names());
       }
     }
   }
 
-  /** Seats held as long as they are held (SEAT_HOLD_MS, a seeker's SEEKER_HOLD_MS) are given up: their players leave their games. */
+  /** Places held as long as they are held (a seat in a game SEAT_HOLD_MS, a seeker's SEEKER_HOLD_MS, a call's CALL_HOLD_MS) are given up: their
+   *  players leave the game, the call. */
   private expireAway(now: number) {
     const over: string[] = [];
     for (const [k, a] of this.away) {
-      if (a.until <= now) {
+      if ((a.until > 0 && a.until <= now) || (a.call > 0 && a.call <= now)) {
         over.push(k.clone());
       }
     }
     for (const k of over) {
       const a = this.away.get(k);
-      this.away.delete(k);
-      if (a != null) {
+      if (a == null) {
+        continue;
+      }
+      if (a.until > 0 && a.until <= now) {
+        a.until = 0;
         this.hideseek.leave(a.id, now);
         this.boardGames.leave(a.id, now, this.names());
+      }
+      if (a.call > 0 && a.call <= now) {
+        a.call = 0;
+        this.calls.leave(a.id);
+      }
+      if (a.until == 0 && a.call == 0) {
+        this.away.delete(k);
       }
     }
   }
@@ -752,18 +771,23 @@ export class World {
     const name = m.name.clone();
     const now = Date.now();
     const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
-    if (hold && inGame) {
+    const inCall = hold && this.calls.hold(id);
+    if (inGame && hold || inCall) {
       const key = seatKey(m.pid, m.asked);
       const before = this.away.get(key);
       if (before != null && before.id != id) {
         // an older seat of theirs that never came back: given up
         this.hideseek.leave(before.id, now);
         this.boardGames.leave(before.id, now, this.names());
+        this.calls.leave(before.id);
       }
       // the seeker of a running round: the hiders can't wait long for them
-      this.away.set(key, { id, until: now + (this.hideseek.seeks(id) ? SEEKER_HOLD_MS : SEAT_HOLD_MS) });
-      this.boardGames.setAway(id, true, this.names());
-      this.hideseek.setAway(id, true, now, this.names());
+      const until = inGame ? now + (this.hideseek.seeks(id) ? SEEKER_HOLD_MS : SEAT_HOLD_MS) : 0;
+      this.away.set(key, { id, name: name.clone(), until, call: inCall ? now + CALL_HOLD_MS : 0 });
+      if (inGame) {
+        this.boardGames.setAway(id, true, this.names());
+        this.hideseek.setAway(id, true, now, this.names());
+      }
     } else {
       this.hideseek.leave(id, now);
       this.boardGames.leave(id, now, this.names());
@@ -772,7 +796,9 @@ export class World {
     this.chats.forget(id);
     this.friendBook.forget(id);
     this.blockBook.forget(id);
-    this.calls.forget(id);
+    if (!inCall) {
+      this.calls.forget(id);
+    }
     this.arcades.forget(id);
     if (m.hasState) {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
@@ -1786,11 +1812,20 @@ export class World {
       for (const x of h.members) {
         members.push(x as number);
         const o = this.members.get(x);
-        names.push(o == null ? "" : o.name.clone());
+        names.push(o == null ? this.awayName(x) : o.name.clone());
       }
-      out.push({ socket: m.socket, call: h.call as number, members, names, ringing: h.ringing.clone() });
+      out.push({ socket: m.socket, call: h.call as number, members, names, ringing: h.ringing.clone(), away: h.away.map((x) => x as number) });
     }
     return out;
+  }
+
+  private awayName(id: i64): string {
+    for (const a of this.away.values()) {
+      if (a.id == id) {
+        return a.name.clone();
+      }
+    }
+    return "";
   }
 
   ringTick(): RingOutgoing[] {

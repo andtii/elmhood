@@ -1,7 +1,7 @@
 // With whom we talk now (the rule: whom.ts), for the mesh, the loudness and the HUD. The mic stays one switch
 // (mic.ts), which going into a game or out of it never turns: one whose mic is on is told who hears them.
 import { signal } from 'sigx';
-import { inCall } from '../friends/calls.ts';
+import { call, inCall } from '../friends/calls.ts';
 import { myGame, play } from '../games/state.ts';
 import { remotes } from '../net/net.ts';
 import { isHeldBack, mayTalkTo } from '../account/members.ts';
@@ -34,7 +34,7 @@ export function switchTalk() {
 
 /** Works out with whom we talk now. */
 export function decide(): Whom {
-    const g = myGame(), { to, choice } = whomTo(inCall.size > 0, !!g, wants);
+    const g = myGame(), { to, choice } = whomTo(call.id >= 0, !!g, wants);
     if (!choice) wants = 'call';
     if (to === 'near') { group.clear(); playersOf(play.games, playing); } else {
         if (to === 'call') { group.clear(); for (const id of inCall) group.add(id); } else inGame(g!, play.myId, group);
