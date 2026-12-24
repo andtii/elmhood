@@ -102,6 +102,13 @@ export const TRUNK: Record<Species, { r: number; h: number }> = {
 export const MIN_TRUNK_R = 0.1, MIN_TRUNK_H = 2.5;
 /** How much of a trunk the bark's picture covers, up along it (m); it goes on again above that. */
 export const BARK_M = 2;
+/** The barks side by side in the picture (textures.ts barkTexture), each with a rim of itself over again: so much (of its column) at either side, that none runs
+ *  into its neighbour where the picture is drawn small. */
+const BARKS = ['plates', 'birch', 'ridges', 'scales'] as const;
+export type Bark = typeof BARKS[number];
+export const BARK_COLUMNS = BARKS.length, BARK_RIM = 1 / 16;
+/** From where to where (u) a bark lies in the picture, its rims left out: once round a trunk. */
+export const barkU = (b: Bark): [number, number] => { const k = BARKS.indexOf(b); return [(k + BARK_RIM) / BARK_COLUMNS, (k + 1 - BARK_RIM) / BARK_COLUMNS]; };
 
 /** Trunk colliders of a tile as flat [x, yBottom, z, radius, height] per tree (a capsule or
  *  cylinder standing on the ground from yBottom to yBottom + height). */
