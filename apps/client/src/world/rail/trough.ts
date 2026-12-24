@@ -33,15 +33,24 @@ export function hasTrough(e: RailEdge, S: Section, data: RailData, taken: (x: nu
     return ![-0.6, 0, 0.6].some((o) => taken(...at(TROUGH + o)));
 }
 
-/** Draws it from A to B, on the ground `land(S, o, along)`, o m to the side and so far on; `far`: how far along it is from the trough at a section to the tile's border (m); `ends`: which of its ends are open to see. */
-export function layTrough(b: SurfaceBuilder, A: Section, B: Section, land: (S: Section, o: number, along: number) => number, far: (S: Section) => number, type: number, ends: [boolean, boolean]) {
+/** It goes down into the earth before a platform's end: from so far off (m), and it is DEEP down this near. */
+const DOWN = [9, 4] as const;
+/** How far down it has gone at S (m), by where the platforms are. */
+export function sinks(S: Section, walled: (x: number, z: number) => boolean): number {
+    const o = troughSide(S) * TROUGH, x = S.x - S.tz * o, z = S.z + S.tx * o;
+    for (let d = 0; d < DOWN[0]; d += 0.5) if (walled(x + S.tx * d, z + S.tz * d) || walled(x - S.tx * d, z - S.tz * d)) return DEEP * Math.min(1, (DOWN[0] - d) / (DOWN[0] - DOWN[1]));
+    return 0;
+}
+
+/** Draws it from A to B, on the ground `land(S, o, along)`, o m to the side and so far on; `far`: how far along it is from the trough at a section to the tile's border (m); `ends`: which of its ends are open to see; `under`: how far it has gone down there (m). */
+export function layTrough(b: SurfaceBuilder, A: Section, B: Section, land: (S: Section, o: number, along: number) => number, far: (S: Section) => number, type: number, ends: [boolean, boolean], under: (S: Section) => number = () => 0) {
     const row = (S: Section) => {
         const s = troughSide(S), nx = -S.tz * s, nz = S.tx * s, on = (o: number, d: number) => land(S, s * o, d);
         const mid = STEADY.reduce((q, d) => q + on(TROUGH, d), 0) / STEADY.length;
         // (as steady as a real one, over the ground's coarse folds, and never under them)
         const d = far(S), k = Math.min(1, d / EASE), w = k * k * (3 - 2 * k), near = Math.min(1.5, d);
         const fold = Math.max(...[TROUGH - HALF, TROUGH + HALF].flatMap((o) => [-near, 0, near].map((q) => on(o, q)))), here = on(TROUGH, 0);
-        const y = (here + OVER) * (1 - w) + Math.max(mid + OVER, fold + 0.02) * w, over = Math.max(y, here + 0.02 + (fold - here) * w);
+        const y = (here + OVER) * (1 - w) + Math.max(mid + OVER, fold + 0.02) * w, over = Math.max(y, here + 0.02 + (fold - here) * w) - under(S);
         return { S, nx, nz, y: over, p: [TROUGH - HALF, TROUGH + HALF].map((q) => [S.x + nx * q, S.z + nz * q] as const) };
     };
     const a = row(A), c = row(B);
