@@ -2,9 +2,14 @@
 // the other side when it has gone over. When it comes is the radar's word (weather.ts), so everybody sees the same one. Made the
 // first time there is one, as the rainbow is; the sky's own shader pays nothing for it.
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, ShaderMaterial } from 'three';
+import { LITEST } from '../device.ts';
 import type { makeDome } from './dome.ts';
 import { smooth, veilOf, type Light } from './light.ts';
 import { SHOWER_SEEN, type SeenShower } from './weather.ts';
+
+/** The shower this device shows: none on a phone. There a second layer over the sky cost 9 % of a frame in the rain (December 2026), so its mesh is never
+ *  made and its shader never compiled: a phone's sky is as it was without showers. */
+export const shownHere = <T,>(seen: T | null): T | null => (LITEST ? null : seen);
 
 /** How fast it drives (m/s), how high its cloud hangs, half as wide as it is, and how much of it one looks through (m). */
 const PACE = 12, BASE = 1300, HALF = 4200, DEEP = 1200;

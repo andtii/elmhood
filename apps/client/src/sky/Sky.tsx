@@ -17,7 +17,7 @@ import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, overrides, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
-import { curtainOf, makeCurtain } from './curtain.ts';
+import { curtainOf, makeCurtain, shownHere } from './curtain.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
 import { BakedLook, cloudBottom, fogReach, inCellar, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
@@ -122,10 +122,11 @@ export const Sky = component((ctx) => {
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
         u.uCloud.value = overrides.noClouds ? 0 : e.cloudCover;
         // (what the radar has just seen comes over some seconds, and fades where it stood)
-        if (e.seen || curtainK > 0) {
-            const c = e.seen ? curtainOf(e.seen, e.windDirection, { fog: e.fog, night: l.night }) : curtainWas, k = e.seen ? c.k : 0;
+        const coming = shownHere(e.seen);
+        if (coming || curtainK > 0) {
+            const c = coming ? curtainOf(coming, e.windDirection, { fog: e.fog, night: l.night }) : curtainWas, k = coming ? c.k : 0;
             curtainK = curtainK < 0 ? k : curtainK + (k - curtainK) * (1 - Math.exp(-dt / 6));
-            if (!e.seen && curtainK < 0.005) curtainK = 0;
+            if (!coming && curtainK < 0.005) curtainK = 0;
             if (curtainK > 0.01 && !curtain) { curtain = makeCurtain(u); bowAt.add(curtain.mesh); }
             curtainWas = c;
             curtain?.set(c, curtainK, l);
