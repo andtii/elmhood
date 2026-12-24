@@ -1,10 +1,10 @@
 // Freight trains: Green Cargo's Rd2 (an Rc2 done up, the body it shares with SJ's Rc6: rc.ts) and the wagons it
 // pulls: steel coils under a tarpaulin, containers, timber. What they are made from and what is guessed:
 // refs.md. When they run is made up: packages/protocol/src/freight.ts. They pass without stopping.
-import { BOX, CarBuilder, MATT, NUMBER, PAINT, RIBS, SJBLACK, TAIL, surface, type Surface, type V3 } from './build.ts';
+import { BARK as LOG, BOX, CarBuilder, MATT, NUMBER, PAINT, RIBS, SJBLACK, TAIL, surface, type Surface, type V3 } from './build.ts';
 import { HEADEND, HEAD_, NUMBER_UV, ROOM, rc } from './rc.ts';
 import { buffers, type Section } from './loco.ts';
-import { DARK, UNDER, bogie, endWall, hull, onSide, widthAt } from './shapes.ts';
+import { BRAKE, CARD, DARK, LABEL, UNDER, bogie, endWall, fittings, hull, onSide, widthAt } from './shapes.ts';
 import type { CarModel } from './car.ts';
 
 // ---- the two words, as bent strokes ----------------------------------------------------------------
@@ -101,7 +101,7 @@ const rd2 = () => rc({
 });
 
 // ---- what the wagons share -------------------------------------------------------------------------
-const tail = surface('#8a1a16', TAIL), yellow = surface('#e0b02e');
+const tail = surface('#8a1a16', TAIL), yellow = surface('#e0b02e'), IRON = surface('#4a4744'), RUBBER = surface('#1d1d1f');
 const WHEELS = { r: 0.46, frame: [0.42, 0.72] as [number, number], half: 0.9 };
 
 /** The frame: a beam a side, deeper between the bogies, the bogies, buffers, and a red lamp at each corner. */
@@ -122,12 +122,18 @@ function frame(b: CarBuilder, len: number, pivot: number, top: number, s: Surfac
         b.box(Math.min(e * end, e * (end - 0.12)), Math.max(e * end, e * (end - 0.12)), top - 0.36, top, -1.3, 1.3, s);
         buffers(b, e * end, e * len / 2);
         b.into = 'near';
+        // the coupling and the brakes' hoses, which hang down to those of the next one
+        b.beam([e * end, 0.98, 0], [e * (end + 0.34), 0.95, 0], 0.04, DARK); b.beam([e * (end + 0.3), 0.96, 0], [e * len / 2, 0.84, 0], 0.028, IRON);
+        for (const z of [-0.38, 0.38]) { b.beam([e * end, 0.94, z], [e * (end + 0.26), 0.68, z * 0.9], 0.022, RUBBER); b.beam([e * (end + 0.26), 0.68, z * 0.9], [e * len / 2, 0.6, z * 0.8], 0.022, RUBBER); }
         for (const z of [-1, 1]) {
             b.cylinder('x', e * (end + 0.03), top - 0.1, z * 1.12, 0.075, 0.03, 10, DARK, tail);
             b.beam([e * (end - 0.5), top - 0.5, z * 1.33], [e * (end - 0.5), top + 0.02, z * 1.33], 0.018, yellow);
             b.beam([e * (end - 0.5), top - 0.5, z * 1.33], [e * (end - 0.1), top - 0.5, z * 1.33], 0.018, yellow);
         }
     }
+    // its papers, the wheel of its brake and a few labels, where the beam is deep
+    const px = to > 2 ? 2.6 : 0.6, my = (deep + top) / 2;
+    fittings(b, [[1.28, 0.3], [1.28, 1.6]], s, [[CARD, px, my], [BRAKE, -px, my], [LABEL, px - 0.4, my + 0.06], [LABEL, end - 0.75, top - 0.1], [LABEL, 0.9 - end, top - 0.1]], { at: [], y0: 0, y1: 0 });
     bogie(b, pivot, false, WHEELS); bogie(b, -pivot, true, WHEELS);
 }
 const wagon = (b: CarBuilder, len: number, pivot: number, high: number): CarModel =>
@@ -155,12 +161,11 @@ function coil(cloth: string, hoop: string, steel: string, board: string): CarMod
     for (const s of [1, -1]) {
         for (const e of [1, -1]) {
             onSide(b, HOOD, s, e * (E - 0.62) - 0.42, e * (E - 0.62) + 0.42, 1.28, 2.5, 0.03, surface(board));
-            onSide(b, HOOD, s, e * (E - 0.62) - 0.3, e * (E - 0.62) + 0.3, 1.42, 1.62, 0.035, surface('#d9dbd8'));
-            onSide(b, HOOD, s, e * (E - 0.62) - 0.3, e * (E - 0.62) + 0.3, 1.74, 1.78, 0.035, surface('#d9dbd8'));
-            onSide(b, HOOD, s, e * (E - 0.62) - 0.3, e * (E - 0.62) + 0.3, 1.88, 1.92, 0.035, surface('#d9dbd8'));
             b.box(e * (E + 0.07) - 0.1, e * (E + 0.07) + 0.1, 2.05, 2.16, s > 0 ? 1.5 : -1.64, s > 0 ? 1.64 : -1.5, yellow);
         }
     }
+    // what is written on the boards
+    fittings(b, [[1.532, 1.1], [1.532, 2.7]], surface(board), [1, -1].flatMap((e): [number, number, number][] => [[CARD, e * (E - 0.8), 1.56], [CARD, e * (E - 0.44), 1.56], [LABEL, e * (E - 0.62), 1.94], [LABEL, e * (E - 0.62), 2.12]]), { at: [], y0: 0, y1: 0 });
     return wagon(b, COIL, 3.5, 4.1);
 }
 
@@ -180,8 +185,8 @@ function box(b: CarBuilder, x: number, colour: string, frameColour: string) {
         for (const e of [1, -1]) b.box(Math.min(x + e * h, x + e * (h - 0.16)) - 0.02, Math.max(x + e * h, x + e * (h - 0.16)) + 0.02, y0 + 0.15, y1 - 0.09, a, c, rail);
         // its number, written upwards, and a yellow plate
         for (let i = 0; i < 9; i++) if (i !== 4) b.box(x + s * 3.72 - 0.05, x + s * 3.72 + 0.05, 3.62 - i * 0.14, 3.71 - i * 0.14, s > 0 ? z : -z - 0.015, s > 0 ? z + 0.015 : -z, surface('#d5d4ce'));
-        b.box(x - s * 3.1 - 0.16, x - s * 3.1 + 0.16, 1.5, 1.85, s > 0 ? z : -z - 0.015, s > 0 ? z + 0.015 : -z, yellow);
     }
+    fittings(b, [[z + 0.004, 1.2], [z + 0.004, 4]], surface(colour), [[CARD, x - 3.1, 1.75], [LABEL, x - 2.8, 1.62], [LABEL, x - 2.8, 1.78], [LABEL, x + 3.1, 1.5]], { at: [], y0: 0, y1: 0 });
     for (const e of [1, -1]) {
         // the doors' bars (one end of a real one; here both)
         for (const u of [-0.75, -0.3, 0.3, 0.75]) b.beam([x + e * (h + 0.03), y0 + 0.12, u], [x + e * (h + 0.03), y1 - 0.1, u], 0.02, rail);
@@ -198,7 +203,7 @@ function containers(a: [string, string], c: [string, string]): CarModel {
 }
 
 // ---- timber --------------------------------------------------------------------------------------------
-const BARK = ['#7a5237', '#6b4a35', '#8a6142', '#74503a'].map((c) => surface(c, PAINT, MATT)), CUT = ['#d9ac6f', '#cf9d5e', '#e0b87e'].map((c) => surface(c, PAINT, MATT));
+const BARK = ['#7a5237', '#6b4a35', '#8a6142', '#74503a'].map((c) => surface(c, PAINT, LOG)), CUT = ['#d9ac6f', '#cf9d5e', '#e0b87e'].map((c) => surface(c, PAINT, LOG));
 /** One pile, 5.4 m long, its middle at x: logs lying along the wagon, held by three stakes a side. */
 function pile(b: CarBuilder, x: number, seed: number) {
     const r = 0.145, half = 2.7, rows = 9, y0 = 1.3, n = 8;
@@ -214,8 +219,8 @@ function pile(b: CarBuilder, x: number, seed: number) {
             for (let f = 0; f < 6; f++) {
                 const a = (f / 6) * Math.PI * 2, c = ((f + 1) / 6) * Math.PI * 2, m = (a + c) / 2, up = Math.sin(m), out = Math.cos(m) * (z || 1);
                 if ((edge && out > -0.02 && up > -0.9) || (top && up > 0.1)) b.quad(pt(a, -1), pt(c, -1), pt(c, 1), pt(a, 1), wood, [0, up, Math.cos(m)]);
-                if (f > 0 && f < 5) for (const e of [-1, 1]) b.tri(pt(0, e), pt(a, e), pt(c, e), end, [e, 0, 0]);
             }
+            for (const e of [-1, 1]) b.logEnd(x + e * long, y, z, q, e, 6, end);
         }
     }
     // dark between the logs
