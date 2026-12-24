@@ -32,8 +32,8 @@ function build(p: Section[]): SurfaceBuilder {
         const at = (m: number, y: number, n: [number, number, number], c: Tint, u: number, k: number) => b.v(s.in[0] + nx * m, y, s.in[1] + nz * m, ...n, c, s.a, u, k, 0.92);
         const yk = s.yIn + (s.yOut - s.yIn) * (KERB_W / w);
         return [
-            [at(0, s.yIn - DEEP, [-nx, 0, -nz], KERB, 0, SURF.granite), at(0, s.yIn, [-nx, 0, -nz], KERB, DEEP, SURF.granite)],
-            [at(0, s.yIn, [0, 1, 0], KERB, 0, SURF.granite), at(KERB_W, yk, [0, 1, 0], KERB, KERB_W, SURF.granite)],
+            [at(0, s.yIn - DEEP, [-nx, 0, -nz], KERB, 0, SURF.kerb), at(0, s.yIn, [-nx, 0, -nz], KERB, DEEP, SURF.kerb)],
+            [at(0, s.yIn, [0, 1, 0], KERB, 0, SURF.kerb), at(KERB_W, yk, [0, 1, 0], KERB, KERB_W, SURF.kerb)],
             [at(KERB_W, yk, [0, 1, 0], WALK, 0, SURF.asphalt), at(w, s.yOut, [0, 1, 0], WALK, w, SURF.asphalt)],
             [at(w, s.yOut, [nx, 0, nz], WALK, 0, SURF.asphalt), at(w, s.yOut - DEEP, [nx, 0, nz], WALK, DEEP, SURF.asphalt)],
         ].map((v) => ({ v, nx, nz }));

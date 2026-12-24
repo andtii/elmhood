@@ -19,6 +19,10 @@ const SHORT: Record<string, number> = {
     '9022007065076001': 3.5,   // Baggåsvägen (line 129, on G 657): the road it is named after joins right behind the pole
 };
 const STEP = 2;
+/** How close together the ground under it is looked at (m). */
+const FOLD = 0.25;
+/** So much higher its verge side may be than its kerb (m, over 2.5 m). */
+const LEAN = 0.25;
 /** Over the road (m): the top, and the least it is over the ground beside it. The ramps' feet lie LOW over the ground. */
 const TOP = 0.13, OVER = 0.04, LOW = 0.02;
 /** Where the road's own surface is asked for, and how it lies over the ground (world/ground/roads.ts ROAD_LIFT). */
@@ -94,6 +98,17 @@ export function stopPlace({ line: l, x, z, behind }: Omit<StopOut, 'key'>, at: (
     for (let k = 0; k < n; k++) along.push(-behind + (k * (behind + AHEAD)) / n);
     along.push(AHEAD, AHEAD + RAMP);
     const out: Section[] = [];
+    /** The ground under the strip from `from` to `to` m along it, each place with how far across it is (0..1). Null where some isn't there yet. */
+    const under = (from: number, to: number) => {
+        const all: [number, number][] = [];
+        for (let k = 0, n = Math.ceil((to - from) / FOLD); k <= n; k++) {
+            const s = s0 + from + ((to - from) * k) / n, m = Math.ceil((OUTER - INNER) / FOLD);
+            if (s < 0 || s > l.len) continue;
+            pointAt(l, s, o);
+            for (let q = 0; q <= m; q++) { const v = INNER + ((OUTER - INNER) * q) / m, g = at(o.x - o.dz * v, o.z + o.dx * v); if (g === null) return null; all.push([q / m, g + OVER]); }
+        }
+        return all;
+    };
     for (const [i, a] of along.entries()) {
         const s = s0 + a;
         if (s < 0 || s > l.len) continue;
@@ -103,8 +118,14 @@ export function stopPlace({ line: l, x, z, behind }: Omit<StopOut, 'key'>, at: (
         const pIn = side(INNER), pOut = side(OUTER), gIn = at(...pIn), gOut = at(...pOut), road = at(...side(ROAD_AT));
         if (gIn === null || gOut === null || road === null) return null;
         if (i === 0 || i === along.length - 1) { out.push({ a, in: pIn, out: pOut, yIn: gIn + LOW, yOut: gOut + LOW }); continue; }
-        const y = Math.max(road + ROAD_LIFT + TOP, gIn + OVER, gOut + OVER);
-        out.push({ a, in: pIn, out: pOut, yIn: y, yOut: y });
+        // over the ground of the pieces at both sides of it, folds in their middle too (but for the ramps: they go down to it)
+        const ground = under(i > 1 ? along[i - 1]! : a, i < along.length - 2 ? along[i + 1]! : a);
+        if (!ground) return null;
+        // the kerb no higher than it must be: where the verge rises the strip leans up with it, so much at the most
+        let yIn = Math.max(road + ROAD_LIFT + TOP, ...ground.filter(([v]) => v < 0.3).map(([, g]) => g));
+        const yOut = Math.max(yIn, ...ground.filter(([v]) => v >= 0.3).map(([v, g]) => yIn + (g - yIn) / v));
+        yIn = Math.max(yIn, yOut - LEAN);
+        out.push({ a, in: pIn, out: pOut, yIn, yOut });
     }
     return out.length > 1 ? out : null;
 }
