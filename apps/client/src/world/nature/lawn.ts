@@ -95,6 +95,6 @@ export function buildLawn(t: GenTile, patches: Float32Array, stand: PutStand): (
         const grey = linear.r * 0.3 + linear.g * 0.59 + linear.b * 0.11;
         out[at] = linear.r + (grey * 1.5 - linear.r) * dull; out[at + 1] = linear.g + (grey * 1.15 - linear.g) * dull; out[at + 2] = linear.b + (grey * 0.7 - linear.b) * dull;
     };
-    const offs = [...by].map(([name, list]) => scatter(t, list, stand(list.length, lawnPatch(name), true, mat), { reach: REACH, grows: 0.01, wide: LAWN_PATCH, hidden: () => environment.snowCover > SNOWED, ...(!WINTERS.has(name) && { tint }) }));
+    const offs = [...by].map(([name, list]) => scatter(t, list, stand(list.length, lawnPatch(name), true, mat), { reach: REACH, grows: 0.01, wide: LAWN_PATCH, clear: LAWN_PATCH, hidden: () => environment.snowCover > SNOWED, ...(!WINTERS.has(name) && { tint }) }));
     return offs.length ? () => offs.forEach((off) => off()) : null;
 }

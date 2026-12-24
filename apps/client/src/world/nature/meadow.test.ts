@@ -50,4 +50,8 @@ it('stands clear of what was laid on the ground while the game runs, until it is
     expect([noGrass.at(3, 5, 2), noGrass.at(3.5, 5, 2), noGrass.at(0, 14, 2)]).toEqual([true, false, false]);
     noGrass.drop('strip');
     expect(noGrass.at(0, 5, 2)).toBe(false); expect(noGrass.version).toBe(was + 2);
+    // nor in a room one can walk into, and right beside it
+    noGrass.room([[50, 50], [60, 50], [60, 58], [50, 58]]);
+    expect([noGrass.inRoom(55, 54, 0.5), noGrass.inRoom(60.4, 54, 0.5), noGrass.inRoom(62, 54, 0.5)]).toEqual([true, true, false]);
+    expect(noGrass.version).toBe(was + 3);
 });
