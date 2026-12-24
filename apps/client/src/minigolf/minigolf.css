@@ -26,6 +26,7 @@
 .mg-score { left:12px; transform:none; bottom:max(14px,env(safe-area-inset-bottom)); font-size:12px; }
 .mg-meter { bottom:max(12px,env(safe-area-inset-bottom)); width:min(430px,93vw); box-sizing:border-box; flex-wrap:wrap; gap:0 10px; padding:9px 14px; font-size:13px; }
 .mg-how,.mg-meter small { width:100%; text-align:center; }
+[data-by="pad"] .mg-how { white-space:normal; }
 .mg-meter input { flex:1; min-width:52px; height:36px; accent-color:#ffbf62; cursor:pointer; }
 .mg-hit { color:#342310; background:linear-gradient(#ffe49e,#ffb858); box-shadow:0 3px #ab5826; padding:8px 24px; font:bold 17px Nunito,sans-serif; }
 .mg-card { max-height:94dvh; overflow:auto; border:1px solid #ffc66a; }
