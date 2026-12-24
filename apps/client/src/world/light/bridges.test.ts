@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LIGHT, railsNear, roadsNear } from './lightWork.ts';
-import { pointsOf, type FarRoad } from './roads.ts';
+import { meetsAt, pointsOf, type FarRoad } from './roads.ts';
 
 const root = resolve(process.cwd(), '../..');
 const line = JSON.parse(readFileSync(resolve(root, 'town/line.gen.json'), 'utf8')) as { edges: { pts: [number, number, number][] }[] };
@@ -23,6 +23,15 @@ describe('bridges on the light ground', () => {
     it('the bridge over Södra stambanan on the road Älmhult-Diö gets ramps: the line is at ground level there', () => {
         const bridge = bridges.find((r) => pointsOf(r).some(([x, z]) => Math.hypot(x - 2895, z + 5530) < 30))!;
         expect(bridge.b).toBe('over');
+    });
+
+    it('a road comes up to both ends of each bridge over the line, and asphalt is laid from the one to the other', () => {
+        for (const r of bridges.filter((q) => q.b === 'over')) {
+            const pts = pointsOf(r), all = meetsAt(r, pts);
+            for (const e of [pts[0]!, pts[pts.length - 1]!]) expect(all.some(([p]) => p === e)).toBe(true);
+            // (each away from the deck, not back over it)
+            for (const [e, dx, dz] of all) { const o = e === pts[0] ? pts[1]! : pts[pts.length - 2]!, l = Math.hypot(o[0] - e[0], o[1] - e[1]); expect((dx * (o[0] - e[0]) + dz * (o[1] - e[1])) / l).toBeLessThan(0.3); }
+        }
     });
 
     it('every cell lays its own part of a bridge on the ground, and none of one with a gap', () => {

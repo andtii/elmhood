@@ -83,6 +83,18 @@ describe('the stops of the lines there are', () => {
             }
         }
     });
+    it('and so have a village\'s own stops that lie outside its tiles', () => {
+        let n = 0;
+        for (const a of readdirSync(join(root, 'areas')).filter((a) => existsSync(join(root, `areas/${a}/buses.json`)))) for (const s of stopsIn(prepare(read(`areas/${a}/buses.json`) as BusTimetable))) {
+            const c = tileOfWorld(s.x, s.z);
+            if (existsSync(join(root, 'tiles', tileId(c.tx, c.ty)))) continue;
+            n++;
+            const place = stopPlace(s, flat)!;
+            expect(placeTop(place, s.x, s.z), s.key).not.toBeNull();
+            for (const c of place) for (const u of [0.15, 0.5, 1]) expect(pastEdge(c.in[0] + (c.out[0] - c.in[0]) * u, c.in[1] + (c.out[1] - c.in[1]) * u), `${s.key} at ${s.x.toFixed(0)}, ${s.z.toFixed(0)}, ${c.a} m along, ${u} across`).toBeGreaterThan(-0.15);
+        }
+        expect(n).toBeGreaterThan(2);
+    });
 });
 
 describe('the stops in the villages', () => {

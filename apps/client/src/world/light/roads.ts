@@ -283,7 +283,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
     // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)
     for (const q of cones) lay(q.map(([x, z]) => ({ x, z, s: 0, t: 0 })), CONE_LIFT, STONE, S_GRANITE, 99);
     const d: Out = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] };
-    const solid = deckMesh(decks, rails, ground, d);
+    const solid = deckMesh(decks, rails, ground, d, (x, z) => (inCell(x, z) ? gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z) : ground(x, z)));
     // level crossings (crossings.ts): the concrete panels in the track, level with the rails, each track's drawn by the
     // cell its crossing point is in; the crosses by the cell they stand in, on that cell's ground
     const signs: Out = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] };
@@ -360,8 +360,20 @@ export function piersOf(L: number, crossings: { s: number; sin: number }[], clea
     return all.filter((s) => s > 4 && s < L - 4 && clear(s)).sort((a, b) => a - b);
 }
 
+/** The asphalt between a deck's end and the road reaches so far out on the road (m). */
+const LAP = 1.4;
+/** The ends of a deck's line `pts` that a road comes down from, with its way from there: a bridge over the line's (`FarRoad.s`). */
+export function meetsAt(r: FarRoad, pts: XZ[]): [XZ, number, number][] {
+    return (r.s ?? []).flatMap(({ p }): [XZ, number, number][] => {
+        const x = p[0]! / 10, z = p[1]! / 10, e = [pts[0]!, pts[pts.length - 1]!].find((q) => Math.hypot(q[0] - x, q[1] - z) < 0.3);
+        if (!e || p.length < 6) return [];
+        const dx = p[3]! / 10 - x, dz = p[4]! / 10 - z, l = Math.hypot(dx, dz) || 1;
+        return [[e, dx / l, dz / l]];
+    });
+}
+
 /** The decks of bridges over the line into `o` (the roads' one mesh); returns what is solid of them. */
-function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], rails: ArrayLike<number>, ground: (x: number, z: number) => number, o: Out) {
+function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], rails: ArrayLike<number>, ground: (x: number, z: number) => number, o: Out, drawn = ground) {
     const sv: number[] = [], si: number[] = [];
     const vert = (p: V3, n: V3, c: V3, type: number, edge: number) => {
         o.pos.push(p[0], p[1], p[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(p[0] + p[1], p[2] + p[1]); o.srf.push(type, 0.95, edge);
@@ -414,6 +426,12 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], ra
                 quad([at(s0, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP), at(s0, sg * r0, top + RAIL_TOP)], n, STEEL, S_GRANITE);
                 quad([at(s0, sg * r0, top + KERB), at(s1, sg * r0, top + KERB), at(s1, sg * r0, top + RAIL_TOP), at(s0, sg * r0, top + RAIL_TOP)], n, STEEL, S_GRANITE, { solid: true, draw: false });
             }
+        }
+        // where the road comes up to it at a slant or a little lower than it, asphalt from the deck's end down to the road: no wedge of grass between them
+        for (const [e, dx, dz] of meetsAt(d.r, pts)) {
+            const far: XZ = [e[0] + dx * LAP, e[1] + dz * LAP], [nx, nz] = side(e === pts[0] ? 0 : pts.length - 1), g = -nx * dz + nz * dx > 0 ? 1 : -1, y = d.y + off(e === pts[0] ? 0 : L) + ROAD_LIFT;
+            const on = (u: number): V3 => [e[0] + nx * u * g, y, e[1] + nz * u * g], out = (u: number): V3 => { const x = far[0] - dz * u, z = far[1] + dx * u; return [x, drawn(x, z) + ROAD_LIFT + 0.012, z]; };
+            for (const [a, b] of [[half, 0], [0, -half]] as const) quad([on(a), out(a), out(b), on(b)], [0, 1, 0], c, type, { edges: [a, a, b, b].map((u) => half - Math.abs(u)) });
         }
         // the railings' posts
         for (let s = POSTS / 2; s < L; s += POSTS) for (const sg of [1, -1]) {

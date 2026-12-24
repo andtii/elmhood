@@ -6,6 +6,7 @@ import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
 import { groundColourAt, meadowOf } from '../light/tileColour.ts';
+import { noGrass } from './noGrass.ts';
 import { MEADOW_CELL, MEADOW_N, kindOf, meadowMask, type MeadowMask } from './meadowPlan.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
@@ -41,4 +42,12 @@ it('no grass stands high in a crop, and the strips between the fields do', () =>
     expect(at.filter((h) => h === 0).length).toBeGreaterThan(800);
     expect(at.filter((h) => h === 0.9).length).toBeGreaterThan(100);
     expect(Math.max(...at)).toBeLessThanOrEqual(1);
+});
+
+it('stands clear of what was laid on the ground while the game runs, until it is gone', () => {
+    const was = noGrass.version;
+    noGrass.put('strip', { pts: [[0, 0], [0, 10]], off: 1.25 });
+    expect([noGrass.at(3, 5, 2), noGrass.at(3.5, 5, 2), noGrass.at(0, 14, 2)]).toEqual([true, false, false]);
+    noGrass.drop('strip');
+    expect(noGrass.at(0, 5, 2)).toBe(false); expect(noGrass.version).toBe(was + 2);
 });
