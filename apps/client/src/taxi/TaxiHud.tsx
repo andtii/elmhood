@@ -20,11 +20,11 @@ export const TaxiPrompt = component((ctx) => {
     return () => {
         const p = myTurn('taxi') ? taxiUi.prompt : '';
         if (!ui.free || taxiUi.offer || (fingers() && hud.carry) || (!p && !taxiUi.road)) return null;
-        if (p === 'none') return <div class="chat-prompt" role="status"><span>Alla taxibilar är ute. En kommer snart tillbaka.</span></div>;
+        if (p === 'none') return <div class="chat-prompt" role="status"><span>{taxiUi.kind === 'monster' ? 'Båda monstertruckarna är ute. En kommer snart tillbaka.' : 'Alla taxibilar är ute. En kommer snart tillbaka.'}</span></div>;
         return (
             <div class="board-prompts" onPointerDown={(e: Event) => e.stopPropagation()}>
                 {taxiUi.road && <PromptButton cls="board-btn" text="Till vägen" k="R" press={() => { taxiPress.road = true; }} />}
-                {p && <PromptButton cls="board-btn" icon="car" text={p === 'in' ? 'Kör taxi' : 'Kliv ur'} k="X" press={tapX('taxi')} />}
+                {p && <PromptButton cls="board-btn" icon="car" text={p === 'in' ? (taxiUi.kind === 'monster' ? 'Kör monstertruck' : 'Kör taxi') : 'Kliv ur'} k="X" press={tapX('taxi')} />}
             </div>
         );
     };

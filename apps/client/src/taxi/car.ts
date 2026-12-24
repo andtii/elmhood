@@ -15,16 +15,22 @@ import { forCrossing, forPeople, forZebras, lookFor, stopping, type Closed, type
 export const TOP = 50 / 3.6;
 export const CAR: RideKind = { cruise: TOP, sprint: TOP, back: 2.2, accel: 2.8, coast: 1.1, brake: 7, crash: 8, grip: 5, turn: 1.1, follow: 3.5, ahead: 1.1, hill: 0.4, lean: 0, round: 4.2 };
 
-/** The axles, from its middle (m); the box over the ground: half its height, and how high its middle is. */
-const AXLE = 1.52, BOX_H = 0.45, BOX_UP = 0.92;
-/** Where it looks for a step: under its bumper (m from its middle). */
-const NOSE = DRIVE_HALF_LEN + 0.05;
-/** From its front wheels to under its bumper: so much up is a step it can't take, so much down an edge (m). Neither does it go to. */
-const STEP = 0.34, DROP = 0.8;
+/** What kind of car it is: how it goes (`kind`, `top` m/s at most), how big (half its length and width, its axles from its
+ *  middle, its box over the ground: half its height and how high its middle is), what it climbs (`step` up, `drop` down,
+ *  from its front wheels to under its bumper), how fast it may go turned hard (`bend`), off the streets at least (`rough`
+ *  m/s: 0 keeps what is round it allows) and whether it leaves the ground over a crest (`air`). The taxi's is TAXI; a
+ *  monster truck's is in monster/truck.ts. */
+export type CarSpec = { kind: RideKind; top: number; halfLen: number; halfWid: number; axle: number; boxH: number; boxUp: number; step: number; drop: number; bend: number; rough: number; air: boolean };
+export const TAXI: CarSpec = { kind: CAR, top: TOP, halfLen: DRIVE_HALF_LEN, halfWid: DRIVE_HALF_WID, axle: 1.52, boxH: 0.45, boxUp: 0.92, step: 0.34, drop: 0.8, bend: 5.2, rough: 0, air: false };
+/** Falling (m/s²); in the air at least this long before it can land again (s), and it leaves the ground over a crest only
+ *  going up at this much (m/s) and this far over the ground ahead (m). */
+const G = 9.81, AIR_MIN = 0.12, LIFT = 1.2, OVER = 0.12;
+/** Over an edge higher than this (m) it falls rather than steps down. */
+const FALL = 0.35;
 /** It stops this far short of a wall (m), and never comes nearer than this. */
 const OFF_WALL = 0.3, SKIN = 0.05;
-/** Turned hard it goes no faster than this (m/s), and comes down to it at so many m/s²: nobody has to know that one brakes before a bend. */
-const BEND = 5.2, EASE = 4.5;
+/** Turned hard it comes down to its `bend` at so many m/s²: nobody has to know that one brakes before a bend. */
+const EASE = 4.5;
 /** Pulling out of the rank: so far on and so long (m, s). */
 const OUT_ON = 5, OUT_TIME = 1.7;
 /** What it feels ahead for: all but loose things and sensors (Rapier's QueryFilterFlags). */
@@ -33,19 +39,19 @@ const SOLID = 4 | 8;
 const PATIENCE = 6;
 
 /** A car's height and pitch at (x, z) turned `yaw`, from the ground under its axles; false where there is none (`out` as it was). */
-export function onWheels(x: number, y: number, z: number, yaw: number, out: { y: number; pitch: number }): boolean {
+export function onWheels(x: number, y: number, z: number, yaw: number, out: { y: number; pitch: number }, axle = TAXI.axle, most = 0.35): boolean {
     const s = Math.sin(yaw), c = Math.cos(yaw);
-    const f = underOnPath(x - s * AXLE, y, z - c * AXLE), r = underOnPath(x + s * AXLE, y, z + c * AXLE);
+    const f = underOnPath(x - s * axle, y, z - c * axle), r = underOnPath(x + s * axle, y, z + c * axle);
     if (f === null && r === null) return false;
     const yf = f ?? r!, yr = r ?? f!;
     out.y = (yf + yr) / 2;
-    out.pitch = Math.max(-0.35, Math.min(0.35, Math.atan2(yf - yr, 2 * AXLE)));
+    out.pitch = Math.max(-most, Math.min(most, Math.atan2(yf - yr, 2 * axle)));
     return true;
 }
 
 export type Wheel = { ahead: number; aim: number; brake: boolean };
 /** What is round it now. `limit`: the most it may do here (m/s). */
-export type Round = { who: readonly Who[]; n: number; zebras: readonly Place[]; closed: Closed | null; limit: number; pace: number; edge: (x: number, z: number, vx: number, vz: number) => boolean };
+export type Round = { who: readonly Who[]; n: number; zebras: readonly Place[]; closed: Closed | null; limit: number; pace: number; edge: (x: number, z: number, vx: number, vz: number) => boolean; /** in a street, not beside one */ street?: boolean };
 
 export class Car {
     readonly ride: Ride;
@@ -59,6 +65,12 @@ export class Car {
     private at = { x: 0, y: 0, z: 0 };
     private readonly fit = { y: 0, pitch: 0 };
     private atZebra = 0;
+    /** In the air: going up (m/s) and for how long (s); `rise`: how fast the ground under it went up the last tick. */
+    vy = 0;
+    air = 0;
+    private rise = 0;
+    /** a landing's bump, for the springs and the sound (m/s down it came at), taken by whoever draws it */
+    landed = 0;
     private readonly box: RAPIER.Shape;
     /** ...and what is felt with when it stands against something already, so that it can always get away. */
     private readonly core: RAPIER.Shape;
@@ -67,11 +79,11 @@ export class Car {
     private readonly d = { x: 0, y: 0, z: 0 };
     private readonly going: Going = { x: 0, y: 0, z: 0, yaw: 0, rate: 0, v: 0 };
 
-    constructor(R: typeof RAPIER, x: number, y: number, z: number, yaw: number) {
+    constructor(R: typeof RAPIER, x: number, y: number, z: number, yaw: number, readonly spec: CarSpec = TAXI) {
         this.ride = { v: 0, yaw, rate: 0, stuck: 0 };
         this.at = { x, y, z };
-        this.box = new R.Cuboid(DRIVE_HALF_WID - 0.04, BOX_H, DRIVE_HALF_LEN - 0.03);
-        this.core = new R.Cuboid(DRIVE_HALF_WID - 0.2, BOX_H - 0.15, DRIVE_HALF_LEN - 0.2);
+        this.box = new R.Cuboid(spec.halfWid - 0.04, spec.boxH, spec.halfLen - 0.03);
+        this.core = new R.Cuboid(spec.halfWid - 0.2, spec.boxH - 0.15, spec.halfLen - 0.2);
         this.settle();
     }
 
@@ -84,7 +96,7 @@ export class Car {
         // (yaw, then up by its pitch)
         const a = Math.sin(yaw / 2), b = Math.cos(yaw / 2), e = Math.sin(this.pitch / 2), f = Math.cos(this.pitch / 2), q = this.q;
         q.x = b * e; q.y = a * f; q.z = -a * e; q.w = b * f;
-        this.c.x = x; this.c.y = y + BOX_UP; this.c.z = z;
+        this.c.x = x; this.c.y = y + this.spec.boxUp; this.c.z = z;
     }
 
     /** Whether something solid stands in it there. */
@@ -107,7 +119,40 @@ export class Car {
 
     /** Down on its wheels where it is. */
     private settle() {
-        if (onWheels(this.at.x, this.at.y, this.at.z, this.ride.yaw, this.fit)) { this.at.y = this.fit.y; this.pitch = this.fit.pitch; }
+        if (this.wheels()) { this.at.y = this.fit.y; this.pitch = this.fit.pitch; }
+    }
+    private wheels() { return onWheels(this.at.x, this.at.y + (this.air ? 0.3 : 0), this.at.z, this.ride.yaw, this.fit, this.spec.axle, this.spec.air ? 0.5 : 0.35); }
+
+    /** How fast it may go here (m/s): the street's limit, or off the streets at least its own `rough`. */
+    limitIn(round: Round): number {
+        const k = this.spec;
+        return k.rough && !round.street ? Math.max(round.limit, k.rough) : round.limit;
+    }
+
+    /** Down on its wheels, or on through the air: over a crest going up fast enough it leaves the ground (`spec.air`),
+     *  falls, and lands where the ground meets it. */
+    private fly(dt: number) {
+        if (!this.spec.air) { this.settle(); return; }
+        const p = this.at, was = p.y, seen = this.wheels();
+        // (the ground is looked for only so far below: high up, nothing yet)
+        const ground = seen ? this.fit.y : -Infinity;
+        if (!seen && !this.air) { this.vy = Math.max(0, this.rise); this.air = dt; p.y = was + this.vy * dt; return; }
+        if (this.air > 0) {
+            this.vy -= G * dt;
+            p.y += this.vy * dt;
+            this.air += dt;
+            // the nose drops a little as it flies
+            this.pitch += (Math.max(-0.3, Math.min(0.3, Math.atan2(this.vy, Math.max(4, Math.abs(this.ride.v))))) - this.pitch) * Math.min(1, dt * 2);
+            // it lands when a wheel meets the ground (not the middle between them: over a lip one axle is still above it)
+            const touch = seen ? ground + Math.abs(Math.tan(this.fit.pitch)) * this.spec.axle : -Infinity;
+            if (p.y <= touch && this.air > AIR_MIN && this.vy < 0) { this.landed = -this.vy; p.y = Math.max(ground, Math.min(p.y, touch)); this.vy = 0; this.air = 0; this.rise = 0; this.pitch = this.fit.pitch; }
+            return;
+        }
+        // on the ground: over a crest (the ground falls away faster than it was rising) it flies on as it was going,
+        // and over an edge it falls
+        if ((this.rise > LIFT && ground < was - OVER) || ground < was - FALL) { this.vy = Math.max(0, this.rise); this.air = dt; p.y = was + this.vy * dt; return; }
+        this.rise = (ground - was) / dt;
+        p.y = ground; this.pitch = this.fit.pitch;
     }
 
     /** Stands at (x, y, z) now. */
@@ -168,12 +213,15 @@ export class Car {
         const r = this.ride, p = this.at, back = i.ahead < -0.1 ? r.v <= 0.05 : r.v < 0;
         const most = this.allowed(round, back, b);
         this.atZebra = this.zebra < 0.5 && Math.abs(r.v) < 0.3 ? this.atZebra + dt : this.zebra < 90 ? this.atZebra : 0;
-        const turned = Math.max(0, Math.min(1, (Math.abs(wrapAngle(i.aim - r.yaw)) - 0.12) / 0.35)), bend = TOP + (BEND - TOP) * turned;
-        const limit = Math.min(bend, round.limit) * round.pace, was = r.yaw;
+        const k = this.spec, turned = Math.max(0, Math.min(1, (Math.abs(wrapAngle(i.aim - r.yaw)) - 0.12) / 0.35)), bend = k.top + (k.bend - k.top) * turned;
+        const here = this.limitIn(round);
+        const limit = Math.min(bend, here) * round.pace, was = r.yaw;
         if (r.v > bend) r.v = Math.max(bend, r.v - EASE * dt);
         // the gas asks for a share of the limit here, so a slower street is come down to softly
-        const ahead = i.ahead > 0 ? (i.ahead * limit) / TOP : i.ahead;
-        stepRide(r, { ahead: ahead > 0 && ahead <= 0.05 ? 0.06 : ahead, aim: i.aim, fast: false, brake: i.brake || (!back && most <= 0), slope: this.pitch, block: back ? 99 : most }, dt, CAR);
+        // (in the air the wheels neither drive nor steer)
+        const ahead = this.air ? 0 : i.ahead > 0 ? (i.ahead * limit) / k.top : i.ahead;
+        if (this.air) r.rate = 0;
+        else stepRide(r, { ahead: ahead > 0 && ahead <= 0.05 ? 0.06 : ahead, aim: i.aim, fast: false, brake: i.brake || (!back && most <= 0), slope: this.pitch, block: back ? 99 : most }, dt, k.kind);
         if (back && -r.v > most) r.v = -most;
         // turning it sweeps its corners round: not into anything
         if (r.yaw !== was && this.touches(p.x, p.y, p.z, r.yaw, b) && !this.touches(p.x, p.y, p.z, was, b)) { r.yaw = was; r.rate = 0; }
@@ -181,12 +229,14 @@ export class Car {
         const way = go < 0 ? -1 : 1, fx = -Math.sin(r.yaw) * way, fz = -Math.cos(r.yaw) * way;
         if (go !== 0) {
             const far = Math.abs(go), room = this.free(fx, Math.sin(this.pitch) * way, fz, far + 2 * SKIN, b) - SKIN;
-            const at = p.y + Math.tan(this.pitch) * way * AXLE, nose = underOnPath(p.x + fx * NOSE, at, p.z + fz * NOSE);
-            const step = nose === null || nose - at > STEP || nose - at < -DROP;
-            if (step || room < far || round.edge(p.x + fx * DRIVE_HALF_LEN, p.z + fz * DRIVE_HALF_LEN, fx * 3, fz * 3)) { go = step || room <= 0 || room >= far ? 0 : room * way; r.v = 0; this.held = 'wall'; }
+            const nosed = k.halfLen + 0.05, at = p.y + Math.tan(this.pitch) * way * k.axle, nose = this.air ? null : underOnPath(p.x + fx * nosed, at, p.z + fz * nosed);
+            // (in the air nothing under it is a step; only what is solid ahead stops it)
+            // (no ground found under its nose: an edge for a taxi, a crest to fly off for a truck)
+            const step = !this.air && (nose === null ? !k.air : nose - at > k.step || nose - at < -(k.air ? 99 : k.drop));
+            if (step || room < far || round.edge(p.x + fx * k.halfLen, p.z + fz * k.halfLen, fx * 3, fz * 3)) { go = step || room <= 0 || room >= far ? 0 : room * way; r.v = 0; this.held = 'wall'; }
         }
         p.x += Math.abs(go) * fx; p.z += Math.abs(go) * fz;
-        this.settle();
+        this.fly(dt);
         this.stuck = i.ahead !== 0 && this.held === 'wall' && Math.abs(r.v) < 0.2 ? this.stuck + dt : Math.abs(r.v) > 1 ? 0 : this.stuck;
         b.motor.vx = b.motor.vz = b.motor.vy = 0;
         b.moveTo(p.x, p.y + FOOT + 0.04, p.z, dt);

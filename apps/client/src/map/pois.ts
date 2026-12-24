@@ -184,6 +184,10 @@ export function hillPois(hills: readonly SledHill[], snow: boolean): Poi[] {
         land: footOf(h), prio: 3, bg: snow ? '#1d3f5e' : '#d5ecb4', ink: snow ? '#e8f6ff' : '#27401b' }));
 }
 
+/** The monster truck track (monster/depot.ts): one lands by the trucks, facing along it. */
+export const truckPoi = (t: { name: string; x: number; z: number; yaw: number }, at: { x: number; z: number }): Poi =>
+    ({ id: 'monstertruck', group: 'plats', icon: '🛻', name: t.name, what: 'Kör monstertruck', x: t.x, z: t.z, land: { x: at.x, z: at.z, yaw: t.yaw }, prio: 3, bg: '#2f9e44', ink: '#ffffff' });
+
 /** The taxi rank (taxi/rank.ts): one lands on the pavement beside it. */
 export const taxiPoi = (r: { name: string; x: number; z: number; yaw: number }): Poi =>
     ({ id: 'taxi', group: 'plats', icon: '🚕', name: r.name, what: 'Kör taxi', x: r.x, z: r.z, land: { x: r.x, z: r.z, yaw: r.yaw - Math.PI / 2, beside: true }, prio: 3, bg: '#f2b705', ink: '#1d1d1f' });

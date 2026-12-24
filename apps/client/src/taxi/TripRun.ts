@@ -96,7 +96,8 @@ export class TripRun {
     private get goal(): Stop | null { return this.trip && (this.phase === 'fetch' ? this.trip.from : this.phase === 'drive' ? this.trip.to : null); }
 
     update(dt: number) {
-        if (!mine.on) { if (this.phase || taxiUi.trip) this.stop(); return; }
+        // (trips are a taxi's: a monster truck fetches nobody)
+        if (!mine.on || mine.kind !== 'taxi') { if (this.phase || taxiUi.trip) this.stop(); return; }
         const g = traffic.graph;
         // only in Älmhult: a town of the region has its own streets, and its places aren't these
         if (!g || traffic.area !== '' || !this.places) { if (this.phase) this.stop(); return; }

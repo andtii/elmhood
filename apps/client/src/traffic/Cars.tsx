@@ -26,7 +26,7 @@ import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
 import { pruneHeights } from './heights.ts';
 import { bikes } from '../bikes/store.ts';
-import { isTaxiId } from '../taxi/rank.ts';
+import { isCarId } from '../taxi/carIds.ts';
 import { mine, taxis } from '../taxi/taxis.ts';
 
 /** Draw cars within this distance of the player (m); the server sends the 3×3 tiles around us. */
@@ -154,6 +154,7 @@ export const Cars = component((ctx) => {
         const cabs = taxis(performance.now());
         for (let i = 0; i < cabs.n; i++) {
             const c = cabs.list[i]!;
+            if (c.kind !== 'taxi') continue;   // (a monster truck is drawn by monster/Trucks.tsx)
             if ((c.x - px) ** 2 + (c.z - pz) ** 2 > VIEW * VIEW || (mine.hidden && c.id === bikes.mine)) continue;
             pose.x = c.x; pose.z = c.z; pose.yaw = c.yaw; pose.v = c.v; pose.kind = 0; pose.len = models[TAXI]!.len;
             ground.y = c.y; ground.pitch = c.pitch;
@@ -166,8 +167,8 @@ export const Cars = component((ctx) => {
         exhaust.flush();
         if (++frames % 600 === 0) {
             pruneHeights();
-            for (const id of rides.keys()) if (!view?.cars.has(id) && !isTaxiId(id)) rides.delete(id);
-            for (const id of levels.keys()) if (!view?.cars.has(id) && !isTaxiId(id)) levels.delete(id);
+            for (const id of rides.keys()) if (!view?.cars.has(id) && !isCarId(id)) rides.delete(id);
+            for (const id of levels.keys()) if (!view?.cars.has(id) && !isCarId(id)) levels.delete(id);
         }
     });
 
