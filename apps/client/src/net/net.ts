@@ -162,6 +162,7 @@ function lost(name: string) {
     friendsOnClose();
     safetyOnClose();
     callOnClose();
+    arcadeLink.onLine?.(false);
     hud.connected = false;
     clearInterval(sendTimer);
     remotes.clear();
@@ -313,6 +314,7 @@ function onMessage(m: ServerMessage) {
             safetyOnWelcome();
             cardsOnWelcome();
             callOnWelcome();
+            arcadeLink.onLine?.(true);
             break;
         case 'bikes': onBikes(m.list); break;
         case 'online': hud.players = m.players; break;
@@ -329,7 +331,9 @@ function onMessage(m: ServerMessage) {
         case 'basket': onBkCard(m.card); break;
         case 'bowling': onBowlCard(m.card); break;
         case 'boule': onBouleCard(m.card); break;
-        case 'arcade': arcadeLink.onMsg?.(m); break;
+        case 'arcade': // (a seat kept for one who walked off meanwhile, or loaded the page anew)
+            if (arcadeLink.onMsg) arcadeLink.onMsg(m); else if (m.seats.length) send({ type: 'arcade', action: 'stand' });
+            break;
         case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); badWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;

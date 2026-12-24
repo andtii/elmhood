@@ -18,15 +18,17 @@ export const ARCADE_RATE = 40;
 export const ARCADE_ID_MAX = 48;
 
 /** sit: take a seat at `machine` (with `seats` seats, standing at x, z); stand: leave it; pad: what
- *  a seated player holds (to the host); frame: the host's screen (to the others). */
+ *  a seated player holds (to the host); frame: the host's screen (to the others). `first`: sit down as the
+ *  host again (they ran the game when the server started anew, which keeps no seats). */
 export type ArcadeAction = 'sit' | 'stand' | 'pad' | 'frame';
 
 /** Client -> server. */
-export type ArcadeMsg = { type: 'arcade'; action: ArcadeAction; machine?: string; seats?: number; x?: number; z?: number; data?: string };
+export type ArcadeMsg = { type: 'arcade'; action: ArcadeAction; machine?: string; seats?: number; x?: number; z?: number; data?: string; first?: boolean };
 /** Server -> client: the seats of the machine you sit at (client ids, 0 free; the first taken is
  *  the host), when they change; or a pad (from `from`, to the host) or a frame (from the host).
- *  An empty `machine` with no seats: you no longer sit anywhere. */
-export type ArcadeOutMsg = { type: 'arcade'; machine: string; seats: number[]; from?: number; data?: string };
+ *  An empty `machine` with no seats: you no longer sit anywhere. `away`: those of the seats whose connection
+ *  broke, kept for them a while (BRIEF_HOLD_MS). */
+export type ArcadeOutMsg = { type: 'arcade'; machine: string; seats: number[]; from?: number; data?: string; away?: number[] };
 
 /** The host of a machine: the first seat taken, 0 when none is. */
 export function hostOf(seats: number[]): number {

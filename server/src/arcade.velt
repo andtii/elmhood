@@ -11,7 +11,7 @@ type Seat = { machine: string; x: number; z: number };
 type Tokens = { left: number; at: number };
 
 /** One message to one connection: seats (`data` empty, `from` 0) or a pad or a frame. */
-export type ArcadeSend = { to: i64; machine: string; seats: i64[]; from: i64; data: string };
+export type ArcadeSend = { to: i64; machine: string; seats: i64[]; from: i64; data: string; away: i64[] };
 
 function hostIn(seats: i64[]): i64 {
   for (const s of seats) {
@@ -30,6 +30,8 @@ export class Arcades {
   private dirty: string[] = [];
   /** players who lost their seat since the last tick (they hear an empty machine) */
   private stood: i64[] = [];
+  /** those whose connection broke: World holds their seat, or gives it up (`stand`) */
+  private away: i64[] = [];
 
   /** The machine `id` sits at, or "". */
   machineOf(id: i64): string {
@@ -52,22 +54,22 @@ export class Arcades {
     this.dirty.push(machine.clone());
   }
 
-  /** `id`, standing at `pos`, sits at `machine` (which has `seats` seats, at x, z). Null, or why not. */
-  sit(id: i64, machine: string, seats: i64, x: number, z: number, pos: Pos | null): string | null {
+  /** `id`, standing at `pos`, sits at `machine` (which has `seats` seats, at x, z), after those there, or before them (`first`). Null, or why not. */
+  sit(id: i64, machine: string, seats: i64, x: number, z: number, pos: Pos | null, first: bool = false): string | null {
     if (machine.length == 0 || machine.length > (ARCADE_ID_MAX as usize)) {
       return "unknown machine";
     }
     if (seats < 1 || seats > (ARCADE_SEATS as i64)) {
       return "a machine has 1 to 4 seats";
     }
+    if (this.machineOf(id) == machine) {
+      return null;                                  // (and back on a new connection, before we know where they are)
+    }
     if (pos == null) {
       return "no place yet";
     }
     if (Math.hypot(pos.x - x, pos.z - z) > ARCADE_NEAR) {
       return "too far from the machine";
-    }
-    if (this.machineOf(id) == machine) {
-      return null;
     }
     this.stand(id);
     let list = this.machines.get(machine);
@@ -95,13 +97,69 @@ export class Arcades {
     if (free < 0) {
       return "the machine is full";
     }
-    list[free as usize] = id;
+    if (first) {
+      let k = free as usize;
+      while (k > 0) {
+        const before = list[k - 1];
+        list[k] = before;
+        k--;
+      }
+      list[0] = id;
+    } else {
+      list[free as usize] = id;
+    }
     this.seated.set(id, { machine: machine.clone(), x, z });
     this.mark(machine);
     return null;
   }
 
-  /** `id` gets up (also when it walks off or goes). */
+  /** `id`'s connection broke. True: somebody else sits there too, and the seat is kept until `rekey` or `stand`. */
+  hold(id: i64): bool {
+    const machine = this.machineOf(id);
+    if (machine == "") {
+      return false;
+    }
+    let others = false;
+    for (const s of this.seatsOf(machine)) {
+      if (s != 0 && s != id) {                          // (their line may be broken too: both have half a minute)
+        others = true;
+      }
+    }
+    if (!others) {
+      return false;
+    }
+    this.away.push(id);
+    this.tokens.delete(id);
+    this.mark(machine);
+    return true;
+  }
+
+  private isAway(id: i64): bool {
+    for (const a of this.away) {
+      if (a == id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The one who was `old` is `id` now: back on a new connection, in the same seat. */
+  rekey(old: i64, id: i64) {
+    const s = this.seated.get(old);
+    if (s == null) {
+      return;
+    }
+    this.away = this.away.filter((a) => a != old);
+    this.seated.delete(old);
+    const machine = s.machine.clone();
+    this.seated.set(id, { machine: machine.clone(), x: s.x, z: s.z });
+    const seats: i64[] = this.seatsOf(machine).map((q) => q == old ? id : q);
+    this.machines.set(machine.clone(), seats);
+    this.mark(machine);
+  }
+
+  /** `id` gets up (also when it walks off or goes); those behind move up, so that the next to sit down never comes before them
+   *  (and takes over their game: the first seat runs it). */
   stand(id: i64) {
     const s = this.seated.get(id);
     if (s == null) {
@@ -109,21 +167,18 @@ export class Arcades {
     }
     this.seated.delete(id);
     this.stood.push(id);
+    this.away = this.away.filter((a) => a != id);
     const list = this.machines.get(s.machine);
     if (list != null) {
-      let any = false;
-      let i: usize = 0;
-      while (i < list.length) {
-        if (list[i] == id) {
-          list[i] = 0;
-        }
-        if (list[i] != 0) {
-          any = true;
-        }
-        i++;
-      }
-      if (!any) {
+      const left: i64[] = list.filter((q) => q != 0 && q != id);
+      const n = list.length;
+      if (left.length == 0) {
         this.machines.delete(s.machine);
+      } else {
+        while (left.length < n) {
+          left.push(0);
+        }
+        this.machines.set(s.machine.clone(), left);
       }
     }
     this.mark(s.machine);
@@ -164,24 +219,25 @@ export class Arcades {
     const seats = this.seatsOf(machine);
     const host = hostIn(seats);
     if (action == "pad" && host != id && host != 0) {
-      out.push({ to: host, machine: machine.clone(), seats: [], from: id, data: data.clone() });
+      out.push({ to: host, machine: machine.clone(), seats: [], from: id, data: data.clone(), away: [] });
     } else if (action == "frame" && host == id) {
       for (const s of seats) {
         if (s != 0 && s != id) {
-          out.push({ to: s, machine: machine.clone(), seats: [], from: id, data: data.clone() });
+          out.push({ to: s, machine: machine.clone(), seats: [], from: id, data: data.clone(), away: [] });
         }
       }
     }
     return out;
   }
 
-  /** Those who walked farther than ARCADE_LEAVE from where they sat down (or whose place is gone)
+  /** Those who walked farther than ARCADE_LEAVE from where they sat down
    *  get up; then the seats each one must hear of. */
   tick(pos: Map<i64, Pos>): ArcadeSend[] {
     const off: i64[] = [];
     for (const [id, s] of this.seated) {
       const p = pos.get(id);
-      if (p == null || Math.hypot(p.x - s.x, p.z - s.z) > ARCADE_LEAVE) {
+      // (no place yet: back on a new connection, or their line is broken)
+      if (p != null && Math.hypot(p.x - s.x, p.z - s.z) > ARCADE_LEAVE) {
         off.push(id);
       }
     }
@@ -191,14 +247,15 @@ export class Arcades {
     const out: ArcadeSend[] = [];
     for (const id of this.stood) {
       if (this.machineOf(id) == "") {
-        out.push({ to: id, machine: "", seats: [], from: 0, data: "" });
+        out.push({ to: id, machine: "", seats: [], from: 0, data: "", away: [] });
       }
     }
     for (const m of this.dirty) {
       const seats = this.seatsOf(m);
+      const away = seats.filter((q) => q != 0 && this.isAway(q));
       for (const s of seats) {
         if (s != 0) {
-          out.push({ to: s, machine: m.clone(), seats: seats.clone(), from: 0, data: "" });
+          out.push({ to: s, machine: m.clone(), seats: seats.clone(), from: 0, data: "", away: away.clone() });
         }
       }
     }

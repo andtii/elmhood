@@ -13,8 +13,6 @@
 export const CALL_MOST = 6;
 /** A ring nobody answers stops after this long (ms). */
 export const RING_MS = 30_000;
-/** Whoever's connection breaks in the middle of a call (another network, the page loaded anew) keeps their place in it this long (ms). */
-export const CALL_HOLD_MS = 30_000;
 /** How loud a call member is, whatever the distance (0..1; voice/gain.ts gives those near 1 within 2 m). */
 export const CALL_GAIN = 0.9;
 
@@ -23,7 +21,7 @@ export const CALL_GAIN = 0.9;
 export type CallAction = 'ring' | 'answer' | 'decline' | 'leave';
 
 /** Our call as it is now: its members (connection ids, us among them), their names, and the public ids being rung;
- *  call -1: none (it ended, or we left). `away`: the members whose connection broke, their place kept (CALL_HOLD_MS). */
+ *  call -1: none (it ended, or we left). `away`: the members whose connection broke, their place kept (BRIEF_HOLD_MS). */
 export type CallState = { type: 'call'; call: number; members: number[]; names: string[]; ringing: string[]; away?: number[] };
 /** We are rung into call `call` by `sender` (a public id), with `size` in it. */
 export type RingMsg = { type: 'ring'; call: number; sender: string; senderName: string; size: number };
