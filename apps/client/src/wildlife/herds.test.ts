@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { inRing } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { makeHerds, deerPose, inCentre, type DeerPose } from './herds.ts';
 import { makeSounders } from './boars.ts';
@@ -40,6 +41,20 @@ describe('deer herds', () => {
         }
         expect(tiles).toBeGreaterThan(30);
         expect(deer).toBeGreaterThan(tiles);
+    });
+
+    it('stand in no car park, nor walk through one', () => {
+        let lots = 0;
+        for (const id of ids.filter((_, i) => i % 5 === 0)) {
+            const t = load(id), rings = t.areas.filter((a) => a.kind === 'parking').map((a) => a.ring);
+            if (!rings.length) continue;
+            lots++;
+            for (const h of [...makeHerds(t), ...makeSounders(t), ...makeRabbits(t)]) for (const a of h.spots) for (const b of h.spots) for (let u = 0; u <= 0.5; u += 0.25) {
+                const x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u;
+                if (rings.some((r) => inRing(r, x, z))) expect.fail(`${h.id} at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+            }
+        }
+        expect(lots).toBeGreaterThan(20);
     });
 
     it('never walk through a house, and are quick to make', () => {

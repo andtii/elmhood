@@ -7,7 +7,7 @@ import { rng } from '../world/nature/rand.ts';
 import { greenSpots } from './boars.ts';
 import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
 
-const OPTS: HerdOpts = { clear: 2.5, spread: [0.8, 1.6], jitter: [0, 3], tries: 5, period: [22, 25] };
+const OPTS: HerdOpts = { clear: 2.5, spread: [0.8, 1.6], jitter: [0, 3], tries: 5, period: [22, 25], carParks: true };
 
 export function makeRabbits(t: GenTile): Herd[] {
     const r = rng(hashString(`rabbit:${t.id}`));
