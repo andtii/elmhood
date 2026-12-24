@@ -2,7 +2,8 @@
 // door, a step at a time (world/slots.ts), and drawn only where one can look into it: to those inside,
 // from before its front, and a shut one only right by the door. Else dark panes stand in its windows
 // and doorways (`lid`). Its light goes by the place's opening hours: full while it is open, only a few
-// lamps when it is shut, when one can still walk in (AGENTS.md section 18).
+// lamps when it is shut, when one can still walk in (AGENTS.md section 18). By day the light of the sky comes in
+// through the same panes (windowLight.ts).
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { loadPlaces, openNow, places } from '../places/store.ts';
@@ -10,6 +11,8 @@ import { me } from '../state.ts';
 import { hallUi } from './notes.ts';
 import { tellRoom } from './shown.ts';
 import { inSlots } from '../world/slots.ts';
+import { environment } from '../sky/environment.ts';
+import { addDay, dayStep, skyThrough, windowsOf } from './windowLight.ts';
 
 /** How light the room is when its place is shut, for a part without colours of its own for that
  *  (`userData.shut`, town-kit's bakeOpenAndShut and shutGlow): what its lamps light, a floor of boards,
@@ -72,14 +75,21 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
     const pictures: CanvasTexture[] = [];
     let state: 'none' | 'making' | 'made' = 'none', gone = false, wait = Math.random() * 0.3;
     // the parts with colours for both, the kinds dimmed as a whole, and what the room shows now
-    const twice: { geometry: BufferGeometry; open: BufferAttribute; shut: BufferAttribute }[] = [], once = new Set<RoomKind>();
-    let isOpen: boolean | null = null;
+    type Twice = { geometry: BufferGeometry; open: BufferAttribute; shut: BufferAttribute; day: Float32Array | null; now: BufferAttribute | null };
+    const twice: Twice[] = [], once = new Set<RoomKind>(), windows = windowsOf(o.lid, o.out);
+    let isOpen: boolean | null = null, isDay = 0;
     const some: { mesh: Mesh; when: NonNullable<RoomPart['when']> }[] = [];
+    const later: (() => void)[] = [];
     const add = (kind: RoomKind, geometry: BufferGeometry, { picture, when }: RoomPart = {}) => {
         if (picture) { pictures.push(picture); mats[kind].map = picture; }
         const mesh = new Mesh(geometry, mats[kind]), shut = geometry.userData.shut as BufferAttribute | undefined;
-        if (shut) twice.push({ geometry, open: geometry.getAttribute('color') as BufferAttribute, shut });
-        else once.add(kind);
+        if (shut) {
+            const t: Twice = { geometry, open: geometry.getAttribute('color') as BufferAttribute, shut, day: null, now: null }, bare = geometry.userData.bare as BufferAttribute | undefined;
+            delete geometry.userData.bare;
+            twice.push(t);
+            // (no day in a cellar)
+            if (bare && !when) later.push(() => { t.day = skyThrough(geometry, bare, windows); });
+        } else once.add(kind);
         isOpen = null;
         mesh.name = `${o.name} ${kind}`;
         if (when) some.push({ mesh, when });
@@ -98,16 +108,18 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
         // a shut one is made a little before it shows
         if (state === 'none' && (show || roomShows({ ...at, distance: at.distance / 2 }, SHUT_REACH, false))) {
             state = 'making';
-            inSlots(o.steps(add).map((s) => () => { if (!gone) s(); })).then(() => { state = 'made'; });
+            const run = (steps: (() => void)[]) => inSlots(steps.map((s) => () => { if (!gone) s(); }));
+            run(o.steps(add)).then(() => run(later)).then(() => { state = 'made'; });
         }
         inside.visible = show && state === 'made';
         lid.visible = !inside.visible;
         if (!inside.visible) return;
         for (const s of some) s.mesh.visible = s.when(me.position);
-        if (open === isOpen) return;
-        isOpen = open;
+        const day = dayStep(environment.daylight);
+        if (open === isOpen && day === isDay) return;
+        isOpen = open; isDay = day;
         for (const k of once) mats[k].color.setScalar(open ? 1 : SHUT[k]);
-        for (const t of twice) t.geometry.setAttribute('color', open ? t.open : t.shut);
+        for (const t of twice) { const lamps = open ? t.open : t.shut; t.geometry.setAttribute('color', t.day && day ? (t.now = addDay(lamps, t.day, day, t.now ?? lamps.clone())) : lamps); }
     });
     return {
         group,

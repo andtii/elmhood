@@ -76,13 +76,14 @@ export function sheet(m: MeshBuilder, o: V3, a: V3, b: V3, colour: Color, normal
 
 /** A room's light twice over: its colours with every lamp, which the geometry keeps, and those with only
  *  the lamps that stay on when the place is shut (and `dim` of what is everywhere), in
- *  `userData.shut` for whoever draws it to swap in. */
+ *  `userData.shut` for whoever draws it to swap in, beside its own colours in no light at all (`userData.bare`). */
 export function bakeOpenAndShut(geo: BufferGeometry, lamps: readonly RoomLamp[], ambient: readonly [number, number, number], dim = 0.5): BufferGeometry {
   const col = geo.getAttribute('color'), own = col.clone();
   geo.setAttribute('color', own);
   bakeLamps(geo, lamps.filter((l) => l.stays), [ambient[0] * dim, ambient[1] * dim, ambient[2] * dim]);
   geo.setAttribute('color', col);
   geo.userData.shut = own;
+  geo.userData.bare = col.clone();
   return bakeLamps(geo, lamps, ambient);
 }
 
