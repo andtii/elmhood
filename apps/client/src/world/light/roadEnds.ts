@@ -64,14 +64,15 @@ export function endOf(roads: readonly FarRoad[], p: XZ, q: XZ, w: number): { ben
 }
 
 /** The passages of roads through a place: every road that has a point there, with its ways on from it (one at its end). */
-type Pass = { r: FarRoad; arms: XZ[] };
+type Pass = { r: FarRoad; arms: XZ[]; /** each arm: the place's index in the road's points, and which way along them it goes */ ways: { k: number; to: 1 | -1 }[] };
 const passed = new WeakMap<readonly FarRoad[], Map<string, Pass[]>>();
-function passes(roads: readonly FarRoad[]): Map<string, Pass[]> {
+export function passes(roads: readonly FarRoad[]): Map<string, Pass[]> {
     let m = passed.get(roads);
     if (m) return m;
     passed.set(roads, m = new Map());
     for (const r of roads) if (laid(r)) for (let k = 0; k + 1 < r.p.length; k += 2) {
-        const p = pointAt(r, k), arms = [k - 2, k + 2].filter((j) => j >= 0 && j + 1 < r.p.length).map((j) => unit(p, pointAt(r, j))), key = keyOf(p), l = m.get(key), q = { r, arms };
+        const p = pointAt(r, k), ways = ([-1, 1] as const).filter((to) => k + 2 * to >= 0 && k + 2 * to + 1 < r.p.length).map((to) => ({ k, to }));
+        const arms = ways.map(({ to }) => unit(p, pointAt(r, k + 2 * to))), key = keyOf(p), l = m.get(key), q = { r, arms, ways };
         if (l) l.push(q); else m.set(key, [q]);
     }
     return m;

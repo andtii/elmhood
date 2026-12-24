@@ -17,6 +17,7 @@ import { onPlace, type Place } from './farms.ts';
 import type { Packed, Trimesh } from '../packed.ts';
 import { BASIN_AT, WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
+import { countrySigns } from './countrySigns.ts';
 import { vergeOf } from './roadLook.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { crossingGround, levelCrossings } from './crossings.ts';
@@ -469,7 +470,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
             rails, (x, z) => banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))),
             // the stone laid on the bank's front under each end of a deck
             overpasses.filter((o) => o.r.b === 'over').flatMap((o) => conesOf(o, rails, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))),
-            crossings, listed, places) : null };
+            crossings, listed, places, countrySigns(farRoads)) : null };
 }
 
 /** Ground height `h` at (x, z) with the banks over it, but not within RAIL_ROOM of a rail (a bank's front ends before:

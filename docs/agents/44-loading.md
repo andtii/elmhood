@@ -62,6 +62,8 @@ cell underfoot first, nearest and in front of the camera next, a cap on how many
   narrower as the file is read, so whatever goes by a road's `w` there follows. Its wheel tracks and the snow in them are the towns' (`across` in `ground/wheelTracks.ts`). A road that comes out on
   another ends at that one's edge, wider there (`mouthOf`); what stands or lies along a road keeps clear of it (`besideOf`, `mouthsOf`). Its verge of grass, and how far out from it a wood's
   trees stand, is `vergeOf`: the verge is in the cell's ground colours, 5 m apart.
+- **Give-way signs out there** (`world/light/countrySigns.ts`, pure, tested on every road): some 180, where a paved public road comes out on a tertiary or larger one, by the towns' rule (`givingWay` in
+  `world/ground/giveWay.ts`, which the pipeline's `streets.ts` reads too: change it and `pnpm build-streets --all` is due). Private ways and gravel have none. They are in the crosses' mesh (`RoadBatch.crosses`), in plain colours, no picture (`yieldPost` in `props/signModel.ts`).
 - **The power lines** (`apps/client/src/power/`, tested): the ones the map has, no others (`town/power.gen.json`, `pnpm build-power` from the extract): steel masts, poles, pairs of poles, wires that sag, some 240 in all, in towns and out
   there alike, three draw calls near one and none away from them. The wood under them is opened (`POWER_CLEARINGS`; a light cell colours it as a verge). How they look is a guess by the map's `tower` and `pole`; where masts are not mapped (`GAP`) no wires hang.
 - **Where a field meets a wood** (`world/light/woodEdge.ts`, pure, tested): young birches, spruces and bushes come out of the wood in thickets, and in some fields lies a heap of cleared stones

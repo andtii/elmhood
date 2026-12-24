@@ -22,9 +22,12 @@ export function outline(s: Shape): [number, number][] {
     return out;
 }
 
-const BLUE = '#00529a', RED = '#dd2b33', YELLOW = '#ffcf08', WHITE = '#f6f6f2', BLACK = '#101114';
+export const RED = '#dd2b33', YELLOW = '#ffcf08';
+const BLUE = '#00529a', WHITE = '#f6f6f2', BLACK = '#101114';
 type Ctx = CanvasRenderingContext2D;
 type P = [number, number];
+/** The yellow of the give-way sign in its red (cm, y down), counter-clockwise from the front, from the corner its outline begins at. */
+export const YIELD: readonly P[] = [[36, -32], [-36, -32], [0, 30.5]];
 
 const poly = (g: Ctx, col: string, ...pts: P[]) => { g.fillStyle = col; g.beginPath(); for (const p of pts) g.lineTo(...p); g.closePath(); g.fill(); };
 const line = (g: Ctx, w: number, ...pts: P[]) => { g.lineWidth = w; g.beginPath(); for (const p of pts) g.lineTo(...p); g.stroke(); };
@@ -112,7 +115,7 @@ export function paintFront(g: Ctx, k: Front) {
         return;
     }
     switch (k) {
-        case 'yield': g.fillStyle = RED; g.fillRect(-60, -60, 120, 120); poly(g, YELLOW, [-36, -32], [36, -32], [0, 30.5]); break;
+        case 'yield': g.fillStyle = RED; g.fillRect(-60, -60, 120, 120); poly(g, YELLOW, ...YIELD); break;
         case 'stop': field(g, s, WHITE, 3.2, RED); write(g, 'STOP', 20, 60, WHITE, 1.5); break;
         case 'roundabout': blue(); for (let i = 0; i < 3; i++) {
             g.save(); g.rotate((i / 3) * Math.PI * 2); g.strokeStyle = WHITE; g.lineWidth = 4.4; g.lineCap = 'butt';
