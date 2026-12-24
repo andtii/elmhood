@@ -8,6 +8,7 @@ import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
 import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
+import { NEARBY, UNDER_IT } from './under.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
 export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
@@ -26,6 +27,7 @@ attribute vec4 iTrain;   // bogies' turn (front, rear), its row in the atlas, a 
 flat varying vec4 vWhat; // kind, paint, lamps, row
 varying vec4 vData;
 varying vec3 vSpot, vRay;
+flat varying float vTurn, vOn;   // how far the wheel has turned; 1 on a wheel, 0.5 on what else is on a bogie
 vec3 bogieTurn( vec3 p, bool point ) {
     float at = point ? aData.z : 0.0;
     if ( aKind.y > ${WHEELS}.0 - 0.5 ) {
@@ -42,6 +44,7 @@ vec3 bogieTurn( vec3 p, bool point ) {
 
 const FRAG = /* glsl */ `
 flat varying vec4 vWhat;
+flat varying float vTurn, vOn;
 varying vec4 vData;
 varying vec3 vSpot, vRay;
 uniform sampler2D tAtlas;
@@ -391,8 +394,13 @@ const COLOUR = /* glsl */ `
         float g = ( vSpot.x + vSpot.z ) * 3.6;
         diffuseColor.rgb *= mix( 0.62 + 0.46 * smoothstep( 0.14, 0.3, abs( fract( g ) - 0.5 ) ), 0.88, smoothstep( 0.25, 0.7, fwidth( g ) ) );
     } else if ( kind == ${RIBS}.0 ) diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.15, 0.5, abs( fract( vSpot.x * 11.0 ) - 0.5 ) );
+    else if ( kind == ${STRIPES}.0 && vOn > 0.25 ) diffuseColor.rgb *= coils( vSpot );
     else if ( kind == ${STRIPES}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), clamp( 0.5 - ( abs( fract( ( vSpot.y + abs( vSpot.z ) ) * 9.0 ) - 0.5 ) - 0.25 ) / max( fwidth( vSpot.y ) * 9.0 + fwidth( vSpot.z ) * 9.0, 1e-4 ), 0.0, 1.0 ) );
 }
+#ifdef COAT
+${NEARBY}
+if ( vWhat.x == ${PAINT}.0 && worn > 0.0 && vSpot.y < 1.3 ) diffuseColor.rgb = mix( diffuseColor.rgb, vOn > 0.75 ? wheel( diffuseColor.rgb ) : vOn < 0.25 ? underFloor( diffuseColor.rgb, vSpot ) : diffuseColor.rgb, worn );
+#endif
 `;
 
 const GLOW = /* glsl */ `
@@ -442,6 +450,8 @@ else if ( aKind.y > ${LEAF}.0 - 0.5 ) {
     transformed += vec3( ( mod( aKind.z, 4.0 ) - 1.0 ) * aKind.w * 0.01 * smoothstep( 0.2, 1.0, open ), 0.0, side * 0.07 * smoothstep( 0.0, 0.25, open ) );
 }
 vWhat = vec4( aKind.x, aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? floor( aKind.z / 4.0 ) : aKind.z, iMove.w, iTrain.z );
+vTurn = iMove.x * aData.w;
+vOn = aKind.y > ${WHEELS}.0 - 0.5 ? 1.0 : aKind.y > ${BOGIE}.0 - 0.5 ? 0.5 : 0.0;
 vData = aData;
 // (an open door's leaf hangs before the car's side: nothing to look into, so its pane is dark glass)
 if ( aKind.x == ${PANE}.0 && aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 && ( position.z > 0.0 ? iMove.y : iMove.z ) > 0.05 ) vData.z = -abs( vData.z );
@@ -451,6 +461,7 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
 #endif`);
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', `#include <common>\nuniform float kullerShade;\nuniform vec3 uFigureLight;\n${SKY_IN_IT}\n${COAT}${FRAG}`)
+            .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${UNDER_IT}`)
             .replace('#include <color_fragment>', COLOUR)
             .replace('#include <emissivemap_fragment>', GLOW)
             .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -460,7 +471,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * ( 0.25 + 0.8 * coat );
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-15';
+    m.customProgramCacheKey = () => 'train-16';
     return m;
 }
 let material: MeshToonMaterial | null = null;

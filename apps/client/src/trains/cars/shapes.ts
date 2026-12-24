@@ -1,13 +1,13 @@
 // The parts the train models share: a car's hull with its windows and doorways, the doors' leaves,
 // bogies, bellows, a pantograph.
-import { INSIDE, RIBS, surface, type CarBuilder, type Surface, type V3 } from './build.ts';
+import { INSIDE, RIBS, STRIPES, surface, type CarBuilder, type Surface, type V3 } from './build.ts';
 
 export const WHEEL_R = 0.43;
 /** half the wheelbase of a bogie */
 export const AXLE_HALF = 1.35;
 
 export const DARK = surface('#1c1e22'), UNDER = surface('#2a2c30'), STEEL = surface('#6b6f73'), RUBBER = surface('#222327');
-const TREAD = surface('#a4a39d'), WHEEL = surface('#3d3a37'), FRAME = surface('#303236'), SPRING = surface('#5a5d60');
+const TREAD = surface('#a4a39d'), WHEEL = surface('#3d3a37'), FRAME = surface('#303236'), SPRING = surface('#5a5d60'), COIL = surface('#6f7173', STRIPES);
 const FLOOR = surface('#5d6166', INSIDE), WALL = surface('#c3c7c9', INSIDE), LIGHT = surface('#fff6e2', INSIDE), EDGE = surface('#e8c33a', INSIDE);
 const LIP = surface('#d8b22e'), BUTTON = surface('#3fae5a');
 /** How far a door's step stands out from the side (m): clear of a platform's edge. */
@@ -213,8 +213,9 @@ export function bogie(b: CarBuilder, x: number, rear: boolean, { r, frame: [lo, 
             for (const s of [-1, 1]) {
                 const cx = x + s * half;
                 b.box(cx - 0.15, cx + 0.15, r - 0.15, r + 0.14, z * 1.06 - 0.1, z * 1.06 + 0.11, DARK, 'b');
-                round(b, cx, r, z * 1.06 + z * 0.115, 0.1, 8, STEEL, z);
-                b.cylinder('y', cx, r + 0.2, z * 1.04, 0.085, 0.07, 6, SPRING, null);
+                round(b, cx, r, z * 1.06 + z * 0.115, 0.1, 12, STEEL, z);
+                // (coils: the stripes go aslant round them)
+                for (const o of [-0.235, 0.235]) b.cylinder('y', cx + o, (r - 0.13 + lo + up) / 2, z * 1.05, 0.07, (lo + up - r + 0.13) / 2, 6, COIL, null);
             }
         }
         b.box(x - 0.35, x + 0.35, lo + 0.04, hi + 0.16, -1, 1, FRAME, 'RL');
@@ -225,9 +226,10 @@ export function bogie(b: CarBuilder, x: number, rear: boolean, { r, frame: [lo, 
         b.into = 'near';
         for (const z of [-1, 1]) {
             const cx = x + s * half;
-            b.cylinder('z', cx, r, z * 0.785, r, 0.065, 16, TREAD, WHEEL);
-            round(b, cx, r, z * 0.88, r * 0.62, 10, STEEL, z);
-            b.box(cx - 0.04, cx + 0.04, r - 0.24 * k, r + 0.24 * k, z * 0.885 - 0.006, z * 0.885 + 0.006, WHEEL, 'tb');   // so one sees it turn
+            // (the rim, the hub and the bolts on it are drawn: under.ts)
+            b.cylinder('z', cx, r, z * 0.785, r, 0.065, 24, TREAD, null);
+            round(b, cx, r, z * 0.85, r, 24, WHEEL, z);
+            round(b, cx, r, z * 0.72, r, 8, WHEEL, -z);
         }
         b.cylinder('z', x + s * half, r, 0, 0.09, 0.72, 6, STEEL, null);
     }, 1 / k);
