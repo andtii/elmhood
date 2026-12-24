@@ -1,7 +1,7 @@
 // A driver's trips as they go: a call, the way to whoever called, they get in, the way there, they get
 // out and it is paid (trips.ts, route.ts). It is the driver's own: the others only see that somebody sits
 // in the back (the anim). Loaded when somebody first drives a taxi; run by Trips.tsx.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, RingGeometry, Sphere } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, Sphere } from 'three';
 import type { TownPlace } from '@elmhood/protocol';
 import type { Graph } from '@elmhood/traffic';
 import { ambienceBus } from '../ambience/bus.ts';
@@ -16,6 +16,7 @@ import { environment } from '../sky/environment.ts';
 import { traffic } from '../traffic/store.ts';
 import { getPaid, kronor } from '../wallet/store.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
+import { placeMark, type MarkLook } from '../world/placeMark.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
 import { nearestLane } from './lanes.ts';
 import { findWay, onWay, type Way } from './route.ts';
@@ -23,6 +24,8 @@ import { JOLTS, SOFT, fare, farText, pickTrip, stopsOf, type Stop, type Trip } f
 import { mine } from './taxis.ts';
 import { taxiPress, taxiUi } from './ui.ts';
 
+/** The way's and the stop's colour; the mark over the stop hangs over the car's roof, as wide as the car is long. */
+const YELLOW = '#ffd23f', STOP: MarkLook = { r: 2.3, thick: 0.12, up: 2.1 };
 /** The first call comes so soon after one sets off, the next so soon after a trip or a no, and one is up for so long (s). */
 const FIRST = 5, NEXT = 7, UP = 25;
 /** One is there within this of the stop's lane (m), standing still. */
@@ -61,8 +64,9 @@ export class TripRun {
     private places: readonly TownPlace[] | null = null;
     private drawn = { x: NaN, z: NaN };
     private readonly line: Mesh<BufferGeometry, MeshBasicMaterial>;
-    private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
-    private time = 0;
+    private ring: Mesh | null = null;
+    /** the stop it is over */
+    private over: Stop | null = null;
     /** so many of the line's corners are drawn */
     private idxs = 0;
     private readonly pos = new BufferAttribute(new Float32Array(ROOM * 2 * 3), 3);
@@ -70,7 +74,7 @@ export class TripRun {
 
     constructor() {
         this.root.name = 'taxi trip';
-        const flat = (o: number) => new MeshBasicMaterial({ color: new Color('#ffd23f'), transparent: true, opacity: o, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const flat = (o: number) => new MeshBasicMaterial({ color: new Color(YELLOW), transparent: true, opacity: o, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
         // one buffer for good, written anew as one drives on
         const geo = new BufferGeometry();
         geo.setAttribute('position', this.pos.setUsage(DynamicDrawUsage));
@@ -79,9 +83,8 @@ export class TripRun {
         geo.boundingSphere = new Sphere(undefined, AHEAD);
         this.line = new Mesh(geo, flat(0.62));
         this.line.frustumCulled = false;
-        this.ring = new Mesh(new RingGeometry(2.1, 2.6, 40).rotateX(-Math.PI / 2), flat(0.85));
-        this.line.visible = this.ring.visible = false;
-        this.root.add(this.line, this.ring);
+        this.line.visible = false;
+        this.root.add(this.line);
         void loadPlaces().then((l) => { this.places = l; });
         void loadFolk();
     }
@@ -90,7 +93,6 @@ export class TripRun {
     private get goal(): Stop | null { return this.trip && (this.phase === 'fetch' ? this.trip.from : this.phase === 'drive' ? this.trip.to : null); }
 
     update(dt: number) {
-        this.time += dt;
         if (!mine.on) { if (this.phase || taxiUi.trip) this.stop(); return; }
         const g = traffic.graph;
         // only in Älmhult: a town of the region has its own streets, and its places aren't these
@@ -249,11 +251,14 @@ export class TripRun {
     /** The line along the street ahead, and the ring where one stops. */
     private draw() {
         const to = this.goal, w = this.way;
-        this.ring.visible = !!to;
-        if (to) {
-            const y = heightAt(to.on.x, to.on.z);
-            if (y === null) this.ring.visible = false;
-            else { this.ring.position.set(to.on.x, y + ROAD_LIFT + OVER, to.on.z); this.ring.scale.setScalar(1 + 0.08 * Math.sin(this.time * 4)); }
+        if (to !== this.over) this.unmark();
+        if (to && !this.ring) {
+            const { x, z } = to.on, y = heightAt(x, z);
+            if (y !== null) {
+                this.root.add(this.ring = placeMark(YELLOW, (dx, dz) => (heightAt(x + dx, z + dz) ?? y) - y, STOP));
+                this.ring.position.set(x, y + ROAD_LIFT, z);
+                this.over = to;
+            }
         }
         this.line.visible = !!to && !!w && this.idxs > 0;
         if (!to || !w || Math.hypot(mine.x - this.drawn.x, mine.z - this.drawn.z) < 2) return;
@@ -311,7 +316,7 @@ export class TripRun {
         mine.fare = false;
         taxiPress.take = taxiPress.pass = false;
         if (this.who) { this.root.remove(this.who.group); this.who.dispose(); this.who = null; }
-        this.line.visible = this.ring.visible = false;
+        this.line.visible = false; this.unmark();
         Object.assign(taxiUi, { offer: '', trip: '', tripSmall: '' });
     }
 
@@ -329,5 +334,6 @@ export class TripRun {
         return { ahead, phase: this.phase, from: this.trip?.from, to: this.trip?.to, left: this.left, metres: this.metres, way: this.way?.pts.length ?? 0, stops: this.stops?.length ?? 0, jolts: this.jolts };
     }
 
-    dispose() { this.end(0); this.line.geometry.dispose(); this.line.material.dispose(); this.ring.geometry.dispose(); this.ring.material.dispose(); }
+    dispose() { this.end(0); this.line.geometry.dispose(); this.line.material.dispose(); }
+    private unmark() { this.ring?.geometry.dispose(); this.ring?.removeFromParent(); this.ring = this.over = null; }
 }
