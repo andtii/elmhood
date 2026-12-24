@@ -16,7 +16,8 @@ export const MOOSE_RIG: Rig = {
 };
 
 const COAT = new Color('#4b3424');      // dark brown
-const DARK = new Color('#2e2018');      // hump, mane, bell
+const DARK = new Color('#2e2018');      // mane, bell, belly
+const HUMP = new Color('#3d2a1d');
 const LEGS = new Color('#b9a58a');      // the pale grey-beige legs
 const MUZZLE = new Color('#5c4231');
 const BLACK = new Color('#120d0a');
@@ -29,7 +30,8 @@ export function mooseBody(): BufferGeometry {
         ...melted([
             [0.36, 0.42, 0.88, 0, 1.38, 0.05, COAT, 14, 10],    // barrel
             [0.37, 0.5, 0.42, 0, 1.5, -0.45, COAT, 14, 10],     // deep chest
-            [0.27, 0.3, 0.38, 0, 1.78, -0.4, DARK, 12, 8],      // the hump over the shoulders
+            [0.25, 0.3, 0.44, 0, 1.76, -0.42, HUMP, 12, 8],     // the hump over the shoulders,
+            [0.25, 0.24, 0.5, 0, 1.68, -0.02, HUMP, 10, 7],     // sloping off along the back
             [0.31, 0.36, 0.34, 0, 1.4, 0.6, COAT],              // haunch, lower than the shoulders
             [0.26, 0.16, 0.7, 0, 1.08, 0.0, DARK],              // belly
             ...thighs(MOOSE_RIG.legs, [0.15, 0.34, 0.21], 0.12, COAT),
