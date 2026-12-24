@@ -3,7 +3,7 @@
 // the banks. The street, the banks, the concrete and the stairs themselves are the client's
 // (world/ground/underpass.ts), laid out by the same numbers (@elmhood/protocol tunnel.ts). See refs.md.
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, bar, beamBetween, blooming, cylinder, frameBox, lathe, leaves, placeChance, type V3, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, bar, beamBetween, blooming, cylinder, frameBox, lathe, leaves, placeChance, shrub, type V3, type Yard } from '@elmhood/town-kit';
 import { KOPMANTUNNELN as T, along, onTunnel, tunnelFloor, tunnelPath, tunnelPoint, tunnelStairs } from '@elmhood/protocol';
 import type { Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import type { BoardSheet } from '../-2_+0/boards.ts';
@@ -275,20 +275,18 @@ function cover(m: MeshBuilder, side: Side, from: End, to: End, col: Color, k0 = 
     }
 }
 
-type Plant = { k: [number, number]; every: number; rows: number; r: [number, number]; h: [number, number]; col: string[] };
+type Plant = { k: [number, number]; every: number; rows: number; r: [number, number]; h: [number, number] };
 
 /** Shrubs on a bank, in rows up it, none quite like the next. */
 function shrubs(b: Yard, side: Side, from: End, to: End, p: Plant) {
-    const summer = blooming(b), bare = new Color('#5d543c');
     for (let row = 0; row < p.rows; row++) {
         const k = mix(p.k[0], p.k[1], p.rows > 1 ? row / (p.rows - 1) : 0.5), x0 = reach(from, side, k, 0.5), x1 = reach(to, side, k, -0.5);
         for (let i = 0; x0 + (i + 0.5) * p.every < x1; i++) {
             const c = (n: number) => placeChance(i * 1.7 + row * 9.1 + side, x0 + n, n);
             const x = x0 + (i + 0.5 + (row % 2 ? 0.5 : 0) + (c(1) - 0.5) * 0.6) * p.every, q = bank(side, x, Math.min(1, Math.max(0, k + (c(2) - 0.5) * 0.12)));
             if (byStairs(x, q.u, 0.7)) continue;
-            const [px, , pz] = at(x, q.u, 0), r = mix(p.r[0], p.r[1], c(3)), h = mix(p.h[0], p.h[1], c(4)), col = new Color(p.col[Math.floor(c(5) * p.col.length)]);
-            if (!summer) col.lerp(bare, 0.7);
-            leaves(b, new LocalFrame(px, pz, c(6) * 6.28, q.y), 0, 0, r, r * mix(0.8, 1, c(7)), -0.25, h + 0.25, col, null, 7);
+            const [px, , pz] = at(x, q.u, 0), r = mix(p.r[0], p.r[1], c(3)), h = mix(p.h[0], p.h[1], c(4));
+            shrub(b, [px, q.y - 0.08, pz], r, h + 0.08);
         }
     }
 }
@@ -307,27 +305,27 @@ function* banks(b: Yard): Generator<void, void, undefined> {
     slabs(b);
     // west of the railway, to the north: rows of small shrubs in bark, ivy at the foot
     cover(b.m, 1, -38, 20.9, MULCH, 0.04, 0.9); yield;
-    shrubs(b, 1, -38, 21, { k: [0.1, 0.1], every: 0.8, rows: 1, r: [0.45, 0.65], h: [0.12, 0.25], col: ['#6f9440', '#7da048'] }); yield;
-    shrubs(b, 1, -36, 21, { k: [0.3, 0.55], every: 1.25, rows: 2, r: [0.38, 0.52], h: [0.35, 0.55], col: ['#4a5f35', '#53683a', '#5b5a3a'] }); yield;
-    shrubs(b, 1, -30, 20.5, { k: [0.8, 0.8], every: 1.7, rows: 1, r: [0.4, 0.6], h: [0.3, 0.6], col: ['#6f7a3f', '#8a7a45', '#5d7a3c'] }); yield;
+    shrubs(b, 1, -38, 21, { k: [0.1, 0.1], every: 1.12, rows: 1, r: [0.5, 0.73], h: [0.12, 0.25] }); yield;
+    shrubs(b, 1, -36, 21, { k: [0.3, 0.55], every: 1.75, rows: 2, r: [0.43, 0.58], h: [0.35, 0.55] }); yield;
+    shrubs(b, 1, -30, 20.5, { k: [0.8, 0.8], every: 2.38, rows: 1, r: [0.45, 0.67], h: [0.3, 0.6] }); yield;
     // to the south: thick shrubs
-    shrubs(b, -1, -40, 19, { k: [0.2, 0.95], every: 1.5, rows: 3, r: [0.9, 1.25], h: [0.6, 1.1], col: ['#5f8a3a', '#567f38', '#6a9140', '#4e7636'] }); yield;
+    shrubs(b, -1, -40, 19, { k: [0.2, 0.95], every: 2.1, rows: 3, r: [1.01, 1.4], h: [0.6, 1.1] }); yield;
     // east of it, to the south: thick shrubs, right down to the wall
-    shrubs(b, -1, 65.5, 107, { k: [0.12, 0.95], every: 1.3, rows: 3, r: [0.8, 1.15], h: [0.5, 1], col: ['#5f8f35', '#6b9a3a', '#54822f'] }); yield;
+    shrubs(b, -1, 65.5, 107, { k: [0.12, 0.95], every: 1.82, rows: 3, r: [0.9, 1.29], h: [0.5, 1] }); yield;
     // and to the north: low brown ones by the stairs, then flower beds
     cover(b.m, 1, 73, 101, MULCH, 0.04, 0.9); yield;
-    shrubs(b, 1, 73, 86, { k: [0.2, 0.68], every: 1.1, rows: 2, r: [0.7, 0.95], h: [0.35, 0.6], col: ['#6b6a40', '#75693f', '#667040'] }); yield;
-    shrubs(b, 1, 86, 106, { k: [0.2, 0.75], every: 1, rows: 2, r: [0.45, 0.7], h: [0.25, 0.55], col: ['#6c9240', '#83a04c', '#5b8238', '#8f8a4a'] }); yield;
+    shrubs(b, 1, 73, 86, { k: [0.2, 0.68], every: 1.54, rows: 2, r: [0.78, 1.06], h: [0.35, 0.6] }); yield;
+    shrubs(b, 1, 86, 106, { k: [0.2, 0.75], every: 1.4, rows: 2, r: [0.5, 0.78], h: [0.25, 0.55] }); yield;
     // gravel by the faces of the tunnel
     cover(b.m, 1, 21, WEST, GRAVEL); yield;
     cover(b.m, -1, 19.5, WEST, GRAVEL); yield;
     cover(b.m, 1, EAST, 72.9, BARK); yield;
     cover(b.m, -1, EAST, 66.5, BARK); yield;
     // the bed between the street and the cycle path, where the low wall ends: one thick mound of small leaves
-    for (let x = 98; x < 110.5; x += 0.95) for (let u = low(x) + 1; u < along(T.inner, x) - 0.75; u += 0.95) {
+    for (let x = 98; x < 110.5; x += 1.25) for (let u = low(x) + 1; u < along(T.inner, x) - 0.75; u += 1.15) {
         const c = (n: number) => placeChance(x * 3.3 + u, u, n), k = (u - low(x)) / (along(T.inner, x) - low(x)), [px, , pz] = at(x + (c(1) - 0.5) * 0.5, u + (c(2) - 0.5) * 0.3, 0);
         if (Math.hypot(x - 107.6, u - 5.2) < 0.8 || px > 109.3 + Math.max(0, -258.43 - pz) * 1.3) continue;
-        leaves(b, new LocalFrame(px, pz, c(3) * 6.28, mix(wallL(x), tunnelPath(x), k)), 0, 0, 0.72, 0.66, -0.3, 0.75 + 0.3 * c(4), new Color(blooming(b) ? ['#4f7034', '#587a38', '#476630'][Math.floor(c(5) * 3)] : '#5a5238'), null, 7);
+        shrub(b, [px, mix(wallL(x), tunnelPath(x), k) - 0.05, pz], 0.8, 0.5 + 0.3 * c(4));
     }
     // a steel cabinet among the plants
     const c = bank(1, 91.5, 0.25), [cx, , cz] = at(91.5, c.u, 0), [ex, , ez] = at(92.5, c.u, 0), f = new LocalFrame(cx, cz, Math.atan2(ez - cz, ex - cx), c.y);
@@ -422,7 +420,8 @@ function corners(b: Yard, boards: BoardSheet) {
     [85.4, 87.1, 92.6, 94.3].forEach((v, i) => {
         const [px, , pz] = at(v, outN(v) + 0.9, 0), o = new LocalFrame(px, pz, 0, b.y(px, pz));
         lathe(b.m, o, 0, 0, [[0.26, 0], [0.36, 0.6], [0.33, 0.6], [0.3, 0.52], [0.001, 0.52]], STEEL, 10);
-        leaves(b, o, 0, 0, 0.32, 0.32, 0.5, 0.25, new Color(blooming(b) ? '#5f7d3c' : '#57553a'), blooming(b) ? new Color(['#8a5bb8', '#e3e0ee', '#c9537d', '#e3b93a'][i]) : null, 8);
+        if (blooming(b)) shrub(b, [px, o.P(0, 0, 0.48)[1], pz], 0.3, 0.38, new Color(['#8a5bb8', '#e3e0ee', '#c9537d', '#e3b93a'][i]), true);
+        else leaves(b, o, 0, 0, 0.32, 0.32, 0.5, 0.25, new Color('#57553a'), null, 8);
         frameBox(b.solid, o, -0.34, 0.34, -0.34, 0.34, -0.1, 0.6, STEEL);
     });
     redFence(b, [[120.2, -278.3], [119.9, -276.4], [109.7, -278.1], [90.4, -281.6], [76.9, -284.1], [77.8, -288.3]]);
