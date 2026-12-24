@@ -17,7 +17,7 @@ import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, overrides, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
-import { curtainOf, makeCurtain, shownHere, ShownShower } from './curtain.ts';
+import { curtainOf, makeCurtain, ShownShower } from './curtain.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
 import { BakedLook, cloudBottom, fogReach, inCellar, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
@@ -122,9 +122,8 @@ export const Sky = component((ctx) => {
         u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
         u.uCloud.value = overrides.noClouds ? 0 : e.cloudCover;
-        const coming = shownHere(e.seen);
-        if (coming || shown.s) {
-            shown.step(dt, coming);
+        if (e.seen || shown.s) {
+            shown.step(dt, e.seen);
             const c = curtainOf(shown.s, e.windDirection, { fog: e.fog, night: l.night }), k = c.k * shown.k;
             if (k > 0.01 && !curtain) { curtain = makeCurtain(u); bowAt.add(curtain.mesh); }
             curtain?.set(c, k, shown.s?.snow ?? 0, l);

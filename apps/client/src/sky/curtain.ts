@@ -7,9 +7,9 @@ import type { makeDome } from './dome.ts';
 import { smooth, veilOf, type Light } from './light.ts';
 import { SHOWER_SEEN, type SeenShower } from './weather.ts';
 
-/** The shower this device shows: none on a phone. There a second layer over the sky cost 9 % of a frame in the rain (December 2026), so its mesh is never
- *  made and its shader never compiled: a phone's sky is as it was without showers. */
-export const shownHere = <T,>(seen: T | null): T | null => (LITEST ? null : seen);
+/** On a phone all of it is worked out at the corners of its mesh, and there are more of them: a pixel only gets its colour, ready to be laid over the sky.
+ *  As it is elsewhere, with its cloud's edge and the streaks in the rain looked up in each pixel, it cost a phone 9 % of a frame (December 2026). */
+const AT_CORNERS = LITEST;
 
 /** How fast it drives (m/s), how high its cloud hangs, half as wide as it is, and how much of it one looks through (m). */
 const PACE = 12, BASE = 1300, HALF = 4200, DEEP = 1200;
@@ -46,7 +46,9 @@ export class ShownShower {
     }
 }
 
-const STEPS = 40, UP = 12;
+const STEPS = AT_CORNERS ? 64 : 40, UP = AT_CORNERS ? 28 : 12;
+/** How high up row `j` lies where it reaches `t`: evenly, or few in the rain, which is even, and the rest close together in the cloud. */
+const RAIN_ROWS = 5, rowAt = (j: number, t: number) => !AT_CORNERS ? j * t / UP : j <= RAIN_ROWS ? j * 0.82 / RAIN_ROWS : 0.82 + (j - RAIN_ROWS) * (t - 0.82) / (UP - RAIN_ROWS);
 /** Its cloud thins upwards, by so much for the height over its base and for that squared: white as the picture may be, it is gone at `top`. (One that
  *  went on to the end of the mesh was cut off flat.) */
 const LEAN = 0.34, ROUND = 0.23, SIDES = 0.75;
@@ -74,20 +76,21 @@ void main() {
     float soft = 0.72 + 1.1 * swell + 0.5 * (texture2D(uNoise, vec2(x * 0.5, vAt.y * uHigh * 0.5) + uDrift * 2.0).g - 0.5);
     vVeil = vec4(x, mix(0.74 + 0.3 * (1.0 - far) * swell, soft, uSnow), far * (0.7 + 1.2 * swell) * (1.0 - uSnow), smoothstep(1.0, 0.45, abs(vAt.x + 0.08 * sin(vAt.y * 5.0))));
 }`;
-const FRAG = /* glsl */`
+/** What it looks like at a place on it (`vAt`, `vVeil`): its colour, and how much of the sky it hides. */
+const LOOK = /* glsl */`
 uniform vec3 uColour, uCloudLit;
-uniform float uK, uHalf;
-uniform vec2 uDrift;
-uniform sampler2D uNoise;
-varying vec2 vAt;
-varying vec4 vVeil;
-void main() {
+uniform float uK;
+vec4 look() {
     vec3 colour = uColour;
     float rain = 0.0, over = 0.0, cloud = 0.0;
     if (vAt.y < 1.12) {
+        #ifdef AT_CORNERS
+            rain = vVeil.y * vVeil.w;     // (streaks are finer than the mesh)
+        #else
         // (waves of straight lines: a sine costs more, and nobody sees the difference in rain)
         vec3 w = abs(fract(vVeil.x * vec3(2.069, 4.934, 10.663) + vec3(0.25, 0.52, 0.35)) - 0.5) * 4.0 - 1.0;
         rain = (vVeil.y - vVeil.z * dot(w, vec3(0.13, 0.09, 0.05))) * vVeil.w;
+        #endif
     }
     if (vAt.y > 0.82) {
         // its cloud: a dark belly, white and ragged higher up, out of the picture the sky's clouds are made of
@@ -99,22 +102,29 @@ void main() {
         over = smoothstep(0.82, 1.12, vAt.y);
         colour = mix(colour, uCloudLit, 0.85 * smoothstep(1.1, 2.1, vAt.y + 0.5 * (ragged - 0.6)));
     }
-    gl_FragColor = vec4(colour, min(uK * mix(rain, cloud, over), 1.0));
-    #include <colorspace_fragment>
+    return vec4(colour, min(uK * mix(rain, cloud, over), 1.0));
 }`;
+/** The two shaders: with `corners`, `look` is asked in the first one and the second hands its answer on, made ready for the screen. */
+export const showerShaders = (corners: boolean) => corners ? {
+    vert: VERT.replace('void main() {', `#include <colorspace_pars_fragment>\nvarying vec4 vLook;\n#define AT_CORNERS\n${LOOK}\nvoid main() {`).replace(/}$/, '    vLook = sRGBTransferOETF(look());\n}').replace('varying vec2 vAt;\nvarying vec4 vVeil;', 'vec2 vAt;\nvec4 vVeil;'),
+    frag: 'varying vec4 vLook;\nvoid main() { gl_FragColor = vLook; }',
+} : {
+    vert: VERT,
+    frag: `uniform float uHalf;\nuniform vec2 uDrift;\nuniform sampler2D uNoise;\nvarying vec2 vAt;\nvarying vec4 vVeil;\n${LOOK}\nvoid main() {\n    gl_FragColor = look();\n    #include <colorspace_fragment>\n}`,
+};
 
 /** `sky`: the dome's uniforms (dome.ts): its cloud is made of the same picture, as white as the others. */
 export function makeCurtain(sky: Pick<ReturnType<typeof makeDome>['uniforms'], 'uCloudLit' | 'uDrift' | 'uNoise'>) {
     const pos: number[] = [], index: number[] = [];
     for (let i = 0; i <= STEPS; i++) for (let j = 0; j <= UP; j++) {
         const x = i / STEPS * 2 - 1;
-        pos.push(x, j * top(x) / UP, 0);
+        pos.push(x, rowAt(j, top(x)), 0);
         if (i < STEPS && j < UP) { const v = i * (UP + 1) + j, w = v + UP + 1; index.push(v, w, v + 1, v + 1, w, w + 1); }
     }
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3)); geo.setIndex(index);
     const u = { uBearing: { value: 0 }, uHalf: { value: 0 }, uHigh: { value: 0 }, uSnow: { value: 0 }, uK: { value: 0 }, uColour: { value: new Color() }, uCloudLit: sky.uCloudLit, uDrift: sky.uDrift, uNoise: sky.uNoise };
-    const mat = new ShaderMaterial({ name: 'shower', vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: 2, transparent: true, depthWrite: false, toneMapped: false });
+    const shaders = showerShaders(AT_CORNERS), mat = new ShaderMaterial({ name: 'shower', vertexShader: shaders.vert, fragmentShader: shaders.frag, uniforms: u, side: 2, transparent: true, depthWrite: false, toneMapped: false });
     const mesh = new Mesh(geo, mat);
     mesh.name = 'shower'; mesh.frustumCulled = false;
     mesh.renderOrder = 5.4;      // over the sky and its clouds, under the rainbow, behind the town
