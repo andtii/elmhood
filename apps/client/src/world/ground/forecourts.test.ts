@@ -30,7 +30,14 @@ describe('the asphalt before a large house', () => {
         expect(drainsOf({ ...f, deep: 2 })).toEqual([]);
         expect(asStreet(f).pts[0]![1]).toBeCloseTo(5 + f.deep / 2, 3); expect(asStreet(f).width).toBe(f.deep);
     });
-    it('is always seen to be of another grey than the pavement, the same along one street', () => {
-        for (let i = 0; i < 40; i++) { const g = { ...f, edge: `w${i}:0:0:1:3` }; expect(Math.abs(ageOf(g))).toBeGreaterThanOrEqual(0.5); expect(ageOf({ ...g, edge: `w${i}:0:0:1:30` })).toBe(ageOf(g)); }
+    it('is always seen to be of another grey than the pavement', () => {
+        for (let i = 0; i < 40; i++) { const age = Math.abs(ageOf({ along: `w${i}:0:1` })); expect(age).toBeGreaterThanOrEqual(0.5); expect(age).toBeLessThanOrEqual(1); }
+    });
+    it('has one grey along a side of the street, round its bend too, and another across it', () => {
+        const bent = { pts: [[0, 0], [30, 0], [60, 8]] as XZ[], width: 6, edge: 'w1:0' }, both = forecourtsOf(bent, 2, ([x, z]) => x > 1 && x < 59 && Math.abs(z) < 20);
+        const ages = (side: string) => both.filter((q) => q.along === `w1:0:${side}`).map(ageOf);
+        expect(ages('1').length).toBe(2); expect(ages('-1').length).toBe(2);
+        expect(new Set(ages('1')).size).toBe(1); expect(new Set(ages('-1')).size).toBe(1);
+        expect(ages('1')[0]).not.toBe(ages('-1')[0]);
     });
 });

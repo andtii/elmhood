@@ -7,8 +7,8 @@ import { rng } from '../nature/rand.ts';
 import type { Poly } from './cut.ts';
 import type { MendedStreet } from './mends.ts';
 
-/** A straight piece of it along a street: from `a` to `b` where the pavement ends, `out` away from the street, so deep (m); `far`: how deep at each step from `a` to `b`. */
-export type Forecourt = { a: XZ; b: XZ; out: XZ; deep: number; far: number[]; edge: string };
+/** A straight piece of it along a street: from `a` to `b` where the pavement ends, `out` away from the street, so deep (m); `far`: how deep at each step from `a` to `b`; `along`: which street, and which side of it. */
+export type Forecourt = { a: XZ; b: XZ; out: XZ; deep: number; far: number[]; edge: string; along: string };
 
 /** Looked at so close; one shallower or shorter is only a wide pavement; the deepest there is (m). */
 const STEP = 1, SHALLOW = 1.6, SHORT = 5, DEEPEST = 14;
@@ -29,7 +29,7 @@ export function forecourtsOf(s: { pts: readonly XZ[]; width: number; edge: strin
                 for (let by = 0.2; by > 0.02; by /= 2) deep += k <= n && free(at(k * STEP, deep - by)) ? 0 : -by;
                 if (deep >= SHALLOW) { if (from < 0) from = k; deeps.push(deep); continue; }
                 // (as deep as most of it is)
-                if (from >= 0 && (deeps.length - 1) * STEP >= SHORT) all.push({ a: at(from * STEP, 0), b: at((k - 1) * STEP, 0), out, deep: [...deeps].sort((p, q) => p - q)[Math.floor(deeps.length / 2)]!, far: deeps, edge: `${s.edge}:${i}:${side}:${from}` });
+                if (from >= 0 && (deeps.length - 1) * STEP >= SHORT) all.push({ a: at(from * STEP, 0), b: at((k - 1) * STEP, 0), out, deep: [...deeps].sort((p, q) => p - q)[Math.floor(deeps.length / 2)]!, far: deeps, edge: `${s.edge}:${i}:${side}:${from}`, along: `${s.edge}:${side}` });
                 from = -1; deeps = [];
             }
         }
@@ -77,4 +77,4 @@ export function groundOf({ a, b, out, far }: Forecourt): Poly[] {
 }
 
 /** How much newer (above 0) or paler with age (below) it is than the pavement: -1..1, the same for all of a street's side. */
-export const ageOf = ({ edge }: Forecourt) => { const r = rng(hashString(`${edge.split(':').slice(0, -2).join(':')} age`))(); return r < 0.5 ? -0.5 - r : r; };
+export const ageOf = ({ along }: Pick<Forecourt, 'along'>) => { const r = rng(hashString(`${along} age`))(); return r < 0.5 ? -0.5 - r : r; };
