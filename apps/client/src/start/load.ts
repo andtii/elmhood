@@ -8,6 +8,7 @@ import { keepHere, takeHere } from '../storage.ts';
 import { afterFailure, once } from './once.ts';
 import { aheadLink, gameFiles, inTurn, shouldPrefetch } from './files.ts';
 import { physicsAhead } from './physicsFile.ts';
+import { warmPhysics } from './warm.ts';
 import { reached } from './times.ts';
 
 type GameModule = typeof import('../Game.tsx');
@@ -24,6 +25,8 @@ export const gameModule = (): GameModule | null => mod;
 const listed = () => gameFiles(document.querySelector('meta[name="elmhood-game"]')?.getAttribute('content'));
 
 let fetched = false;
+const engineAhead = (file: string) => void physicsAhead(file).then((b) => { if (b) warmPhysics(b); });
+
 /** Fetch the game's files ahead, at the lowest priority, without running them: called once the title
  *  screen is drawn (title/Title.tsx), so they don't share the line with what it needs. */
 export function prefetchGame(after = 1000): void {
@@ -45,7 +48,7 @@ export function prefetchGame(after = 1000): void {
         // the scripts first: the game shows something with them, before the physics engine's binary, the largest, has come
         const [first, last] = inTurn(files);
         let left = first.length;
-        const then = () => { if (--left <= 0) for (const f of last.splice(0)) physicsAhead(f); };
+        const then = () => { if (--left <= 0) for (const f of last.splice(0)) engineAhead(f); };
         for (const f of first) fetchAhead(f, then);
     }, after);
 }
@@ -54,7 +57,7 @@ export function prefetchGame(after = 1000): void {
  *  for, and the physics engine's comes beside it. One that doesn't come is asked for again when they walk in. */
 export function gameAhead(): void {
     import('../Game.tsx').catch(() => {});
-    for (const f of inTurn(listed())[1]) physicsAhead(f);
+    for (const f of inTurn(listed())[1]) engineAhead(f);
 }
 
 /** How walking in loads the game: its import, loading the page anew (false: can't, say so instead),

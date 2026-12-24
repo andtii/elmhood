@@ -6,9 +6,11 @@ import { chunkFailed, TRY_AGAIN_MS } from '../version/watch.ts';
 let ahead: { url: string; bytes: Promise<ArrayBuffer | null> } | null = null;
 const whole = (url: string) => new URL(url, location.href).href;
 
-/** Fetch the file at `url` now, after whatever else is on its way. (Read to its end: what nobody reads stops coming.) */
-export function physicsAhead(url: string): void {
+/** Fetch the file at `url` now, after whatever else is on its way. (Read to its end: what nobody reads stops coming.) Resolves
+ *  with what came, null when it didn't. */
+export function physicsAhead(url: string): Promise<ArrayBuffer | null> {
     ahead ??= { url: whole(url), bytes: fetch(url, { priority: 'low' }).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) };
+    return ahead.bytes;
 }
 
 /** The file at `url`: what was fetched ahead, or else fetched now and asked for again after each of `waits` (ms); the

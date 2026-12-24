@@ -21,6 +21,7 @@ class Shared {
             t.generateMipmaps = true;
             t.anisotropy = this.anisotropy;
             t.needsUpdate = true;
+            makeTextures();
             if (!asked) this.fill();
         }
         return this.texture;
@@ -37,6 +38,8 @@ class Shared {
 let asked: Worker | null = null;
 const detail = new Shared(detailPixels, DETAIL_SIZE), macro = new Shared(macroPixels, MACRO_SIZE), clouds = new Shared(cloudPixels, CLOUD_SIZE, 1), ballast = new Shared(ballastPixels, BALLAST_SIZE), snow = new Shared(snowPixels, SNOW_SIZE, 2);
 
+const all = { clouds, macro, detail, ballast, snow };
+
 export const detailTexture = () => detail.get();
 export const macroTexture = () => macro.get();
 export const ballastTexture = () => ballast.get();
@@ -45,7 +48,7 @@ export const snowTexture = () => snow.get();
 /** The clouds' (sky/dome.ts): until it comes a clear sky has none. */
 export const cloudTexture = () => clouds.get();
 
-/** Has them made in a worker: called when there will soon be ground to draw. */
+/** Has them made in a worker, the first time one is asked for or as soon as there will be ground to draw. */
 export function makeTextures() {
     if (asked || typeof Worker === 'undefined') return;
     let worker: Worker;
@@ -53,12 +56,13 @@ export function makeTextures() {
         worker = new Worker(new URL('./textures.worker.ts', import.meta.url), { type: 'module', name: 'textures' });
     } catch { return; }
     asked = worker;
-    worker.onmessage = ({ data }: MessageEvent<{ detail: Pixels; macro: Pixels; clouds: Pixels; ballast: Pixels; snow: Pixels }>) => {
-        detail.fill(data.detail); macro.fill(data.macro); clouds.fill(data.clouds); ballast.fill(data.ballast); snow.fill(data.snow);
-        worker.terminate();
+    let left = Object.keys(all).length;
+    worker.onmessage = ({ data: { of, pixels } }: MessageEvent<{ of: keyof typeof all; pixels: Pixels }>) => {
+        all[of].fill(pixels);
+        if (!--left) worker.terminate();
     };
     worker.onerror = (e) => {   // it didn't start
         console.warn(`no texture worker: ${e.message}`);
-        detail.fill(); macro.fill(); clouds.fill(); ballast.fill(); snow.fill();
+        for (const t of Object.values(all)) t.fill();
     };
 }

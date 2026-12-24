@@ -45,6 +45,7 @@
     "load": "node tools/scripts/load.ts",
     "perf": "node tools/scripts/perf.ts",
     "browser:moves": "node tools/scripts/browser-moves.ts",
+    "browser:start": "node tools/scripts/browser-start.ts",
     "browser:round": "node tools/scripts/browser-round.ts",
     "check:browser": "node tools/scripts/browser-check.ts",
     "pr:watch": "node tools/scripts/pr-watch.ts",

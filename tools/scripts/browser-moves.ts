@@ -2,7 +2,7 @@
 // cycles out of town, drives a taxi, runs into a village, rides a bus and a train and plays a match, and every time its main thread is held longer than 50 ms:
 // how long, where, and by which of our functions. All the page complains of is noted as on the round. By hand, never in CI.
 //
-//   pnpm browser:moves [--no-build] [--only run,bike,car,village,bus,train,jumps,match,walls] [--minutes 5] [--slow 1] [--times 1] [--json <file>]
+//   pnpm browser:moves [--no-build] [--only run,bike,car,village,bus,train,jumps,match,walls] [--minutes 5] [--slow 1] [--times 1] [--json <file>] [--chromium <path>]
 //
 // What it says and what not: the picture's draw calls are skipped, so three.js' own work is in it and the graphics card's is
 // not (software WebGL says nothing about a real one). The page's processor is held back `--slow` times (1: this machine's own
@@ -14,7 +14,8 @@ import type { CDPSession, Page } from 'playwright-core';
 import { opt } from './args.ts';
 import { tell, type Complaints } from './complaints.ts';
 import { LocalTown, SLOT, sleep, until } from './localTown.ts';
-import { cut, heaviest, inside, linesOf, sourceIn, type Profile, type TraceEvent } from './perf-read.ts';
+import { heaviest, inside } from './perf-read.ts';
+import { builtSource, trace } from './holds.ts';
 import { SOFTWARE_GL } from './softwareGl.ts';
 import { enterTown, listen } from './townPage.ts';
 import { buildWalkNet, readTown, type Roads, type XZ } from './walknet.ts';
@@ -41,7 +42,7 @@ const ev = <T, A>(page: Page, fn: (e: Probe, a: A) => T, a?: A): Promise<T> =>
 const t0 = Date.now(), log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s}`);
 const said: Complaints = new Map(), holds: Hold[] = [], notes: string[] = [];
 const spent = new Map<string, number>();
-const src = sourceIn((f) => { const map = join(ROOT, 'apps/client/dist/assets', `${f}.map`); return existsSync(map) ? linesOf(JSON.parse(readFileSync(map, 'utf8'))) : null; });
+const src = builtSource();
 
 // ---------------------------------------------------------------- the ways
 
@@ -83,12 +84,9 @@ const toTheRight = (way: XZ[], m: number): XZ[] => way.map((p, i) => {
 
 /** Runs `during` with the page's holds noted. */
 async function watched(page: Page, browser: CDPSession, cdp: CDPSession, trip: string, during: () => Promise<void>) {
-    const events: TraceEvent[] = [], where: [number, number, number][] = [];
-    const take = (m: { value: unknown[] }) => { for (const e of m.value as TraceEvent[]) if (e.name === 'thread_name' || (e.name === 'RunTask' && (e.dur ?? 0) > 20_000)) events.push(e); };
-    browser.on('Tracing.dataCollected', take);
+    const where: [number, number, number][] = [];
     await cdp.send('Performance.enable');
-    await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start');
-    await browser.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', '__metadata'], excludedCategories: ['*'] } });
+    const end = await trace(browser, cdp, HELD);
     let on = true;
     const began = Date.now();
     const follow = (async () => {
@@ -100,20 +98,16 @@ async function watched(page: Page, browser: CDPSession, cdp: CDPSession, trip: s
     })();
     try { await during(); } catch (e) { notes.push(`${trip}: ${(e as Error).message.split('\n')[0]}`); log(`${trip}: ${(e as Error).message.split('\n')[0]}`); }
     on = false; await follow;
-    const done = new Promise<void>((r) => browser.once('Tracing.tracingComplete', () => r()));
-    await browser.send('Tracing.end'); await done; browser.off('Tracing.dataCollected', take);
-    const { profile } = await cdp.send('Profiler.stop') as unknown as { profile: Profile & { startTime: number } };
+    const { tasks } = await end();
     const seconds = (Date.now() - began) / 1000, far = where.slice(1).reduce((s, p, i) => s + Math.min(100, Math.hypot(p[1] - where[i]![1], p[2] - where[i]![2])), 0);
     spent.set(trip, (spent.get(trip) ?? 0) + seconds);
-    // the page's own main thread: the one the profile is of has the most long tasks (one page is open)
-    const mains = new Set(events.filter((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain').map((e) => `${e.pid}:${e.tid}`)), first = where[0]?.[0] ?? 0, last = where.at(-1)?.[0] ?? Infinity;
-    const mine = events.filter((e) => e.name === 'RunTask' && mains.has(`${e.pid}:${e.tid}`) && e.ts > first && e.ts < last && e.dur! > HELD * 1000);
+    const first = where[0]?.[0] ?? 0, last = where.at(-1)?.[0] ?? Infinity, mine = tasks.filter((e) => e.ts > first && e.ts < last);
     for (const e of mine) {
-        const part = cut(profile, e.ts, e.ts + e.dur!), p = where.reduce((a, b) => (Math.abs(b[0] - e.ts) < Math.abs(a[0] - e.ts) ? b : a));
-        holds.push({ trip, time: (e.ts - first) / 1e6, cpu: (e.tdur ?? e.dur!) / 1000, clock: e.dur! / 1000, x: p[1], z: p[2], by: heaviest(part, src), most: inside(part, src).slice(0, 60) });
+        const p = where.reduce((a, b) => (Math.abs(b[0] - e.ts) < Math.abs(a[0] - e.ts) ? b : a));
+        holds.push({ trip, time: (e.ts - first) / 1e6, cpu: e.own, clock: e.clock, x: p[1], z: p[2], by: heaviest(e.part, src), most: inside(e.part, src).slice(0, 60) });
     }
     if (opt('json')) writeFileSync(opt('json')!, JSON.stringify({ slow: SLOW, spent: [...spent], holds, notes }));
-    log(`${trip}: ${seconds.toFixed(0)} s, ${(far / 1000).toFixed(1)} km, ${mine.length} holds over ${HELD} ms, the longest ${Math.max(0, ...mine.map((e) => e.dur! / 1000)).toFixed(0)} ms`);
+    log(`${trip}: ${seconds.toFixed(0)} s, ${(far / 1000).toFixed(1)} km, ${mine.length} holds over ${HELD} ms, the longest ${Math.max(0, ...mine.map((e) => e.clock)).toFixed(0)} ms`);
 }
 
 // ---------------------------------------------------------------- moving
@@ -249,7 +243,7 @@ const { chromium } = await import('playwright-core');
 try {
     await town.serve();
     for (let n = 0; n < TIMES; n++) for (trip of ONLY) {
-        const t = TRIPS[trip]!(), b = await chromium.launch({ args: [...SOFTWARE_GL], handleSIGINT: false, handleSIGTERM: false });
+        const t = TRIPS[trip]!(), b = await chromium.launch({ executablePath: opt('chromium'), args: [...SOFTWARE_GL], handleSIGINT: false, handleSIGTERM: false });
         open = b;
         try {
             // an iPad on its side: a touch screen, so the client draws as it does there

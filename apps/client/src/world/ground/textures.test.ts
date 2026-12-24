@@ -25,13 +25,22 @@ describe('the ground textures', () => {
         expect(detail.image).toMatchObject({ width: 1, height: 1 });
         const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4), clouds: new Uint8Array(256 * 256 * 4), ballast: new Uint8Array(512 * 512 * 4), snow: new Uint8Array(256 * 256 * 4) };
         const v = detail.version;
-        FakeWorker.last.onmessage!({ data: made });
+        for (const [of, pixels] of Object.entries(made)) { expect(FakeWorker.last.stopped).toBe(false); FakeWorker.last.onmessage!({ data: { of, pixels } }); }
         expect(t.detailTexture()).toBe(detail);
         expect(detail.image).toEqual({ data: made.detail, width: 1024, height: 1024 });
         expect(let_go).toHaveBeenCalledTimes(1);   // the grey one's place on the graphics card is too small
         expect(detail.version).toBeGreaterThan(v);
         expect(t.macroTexture().image.width).toBe(256);   // first asked for afterwards
         expect(FakeWorker.last.stopped).toBe(true);
+    });
+    it('has the worker asked by whoever wants one first: the sky does, before there is ground', async () => {
+        const t = await fresh(FakeWorker);
+        expect(t.cloudTexture().image.width).toBe(1);
+        const asked = FakeWorker.last;
+        t.makeTextures();
+        expect(FakeWorker.last).toBe(asked);
+        asked.onmessage!({ data: { of: 'clouds', pixels: new Uint8Array(256 * 256 * 4) } });
+        expect(t.cloudTexture().image.width).toBe(256);
     });
     it('are made on the spot without a worker, or when it does not start', { timeout: 60_000 }, async () => {
         const t = await fresh(undefined);

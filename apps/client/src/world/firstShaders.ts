@@ -16,7 +16,7 @@ export const firstOf = (tile: Object3D): Object3D[] => tile.children.filter((o) 
 /** One thing with each of their shaders. Colours as theirs: three numbers for the streets, four for the
  *  houses. (The road's paint shares the streets'.) */
 export function firstThings(): { root: Group; dispose(): void } {
-    makeTextures();   // (in their worker: a shader that asks for them before that makes them here and now)
+    makeTextures();
     const root = new Group(), map = new Texture(), grounds = [terrainMaterial(map), terrainMaterial(map, [{ a: [0, 0], b: [1, 0], hw: 1 }])];
     const put = (material: Material, colours = 0) => {
         const g = new BufferGeometry();
