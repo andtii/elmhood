@@ -5,7 +5,7 @@
 import { Color } from 'three';
 import type { MeshBuilder, V3 } from '@elmhood/town-kit';
 import { stallFrame, OPEN, STALLS, WALL_T, H_IN, H_OUT, type Ring, type XZ } from './ring.ts';
-import { BAR, STAGE, type Piece } from './layout.ts';
+import { BAR, CARPET_END, CARPET_SIDE, CARPETS, STAGE, type Piece } from './layout.ts';
 import { box, drum, framed, rod } from './kit.ts';
 import { C, neonCol, type Tube } from './palette.ts';
 
@@ -68,11 +68,13 @@ export type Decor = { m: MeshBuilder; neon: MeshBuilder; halo: MeshBuilder; tube
 export function drawDecor(d: Decor, r: Ring) {
     const y0 = r.y0;
     // ── the carpet in the game stalls: dark, with bright bits that glow under the black light
-    for (const k of [2, 3, 9, 10, 11, 12]) {
-        const f = stallFrame(r, k), d0 = WALL_T + 0.7, d1 = f.depth - WALL_T - 0.7, y = y0 + 0.016;
-        const w0 = f.width(d0) / 2 - 0.35, w1 = f.width(d1) / 2 - 0.35;
+    for (const k of CARPETS) {
+        const f = stallFrame(r, k), d0 = WALL_T + CARPET_END, d1 = f.depth - WALL_T - CARPET_END, y = y0 + 0.016;
+        const w0 = f.width(d0) / 2 - CARPET_SIDE, w1 = f.width(d1) / 2 - CARPET_SIDE;
         const P = (dd: number, w: number): V3 => { const p = f.at(dd, w); return [p[0], y, p[1]]; };
-        d.m.quad(P(d0, -w0), P(d0, w0), P(d1, w1), P(d1, -w1), new Color('#16112a'), [0, 1, 0]);
+        // (in cells, for the neon's light to fade over it: wash.ts)
+        const C0 = new Color('#2c2356'), D = 10, W = 6, at = (i: number, j: number) => P(d0 + ((d1 - d0) * i) / D, (w0 + ((w1 - w0) * i) / D) * ((2 * j) / W - 1));
+        for (let i = 0; i < D; i++) for (let j = 0; j < W; j++) d.m.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), C0, [0, 1, 0]);
         // a border of light along its edges
         const cols = [N.P, N.C, N.A, N.G, N.V];
         for (let dd = d0 + 0.2; dd < d1 - 0.15; dd += 0.32) for (let w = -1; w <= 1; w += 0.065) {
@@ -86,7 +88,9 @@ export function drawDecor(d: Decor, r: Ring) {
             else if (k2 < 0.22) d.neon.quad([c[0] + cs * 0.6, yy, c[2] + sn * 0.6], [c[0] - sn * 0.6, yy, c[2] + cs * 0.6], [c[0] - cs * 0.6, yy, c[2] - sn * 0.6], [c[0] + sn * 0.6, yy, c[2] - cs * 0.6], col, [0, 1, 0]);
             else d.neon.quad([c[0] + cs, yy, c[2] + sn], [c[0] + cs + sn * 0.25, yy, c[2] + sn - cs * 0.25], [c[0] - cs + sn * 0.25, yy, c[2] - sn - cs * 0.25], [c[0] - cs, yy, c[2] - sn], col, [0, 1, 0]);
         }
-        for (const s of [-1, 1]) d.tube(P(d0, s * w0), P(d1, s * w1), neonCol(k === 11 || k === 12 ? N.G : k < 4 ? N.O : N.C).multiplyScalar(0.8), 0.012);
+        // (a little over it: the glow lies flat, and at the carpet's own height the two would flicker)
+        const over = (p: V3): V3 => [p[0], p[1] + 0.01, p[2]];
+        for (const s of [-1, 1]) d.tube(over(P(d0, s * w0)), over(P(d1, s * w1)), neonCol(k === 11 || k === 12 ? N.G : k < 4 ? N.O : N.C).multiplyScalar(0.8), 0.012);
     }
     // ── a picture in neon pixels on the inside of each shut door
     let n = 0;

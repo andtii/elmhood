@@ -3,19 +3,22 @@
 // and the smaller things round them (decor.ts).
 // Loaded only when the player comes near the roundhouse (building.tsx): from the rest of the town
 // nobody sees it, so nobody pays for it. Its collider is the building's, always there.
-import { Color, Mesh, type Material } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { AdditiveBlending, Color, Mesh, MeshBasicMaterial, type Material } from 'three';
+import { bakeLamps, MeshBuilder } from '@elmhood/town-kit';
+import { environment } from '../../../../../apps/client/src/sky/environment.ts';
 import type { Ring, XZ } from './ring.ts';
 import { BAR, layout, type Piece } from './layout.ts';
 import { annulus, box, drum, framed, rod } from './kit.ts';
+import { neonLamps, neonWash } from './wash.ts';
 import { C, neonCol, tuber, type Tube } from './palette.ts';
 import { drawDecor, drawThing, onTable, type Decor } from './decor.ts';
 
-/** The furniture's meshes, in the shell's materials: body (lit), neon tubes, their glow. */
+/** The furniture's meshes: what the hall's neon lights (wash.ts; unlit by the sky), and in the shell's materials neon tubes and their glow;
+ *  and the neon's light on the hall itself. */
 export type Interior = { meshes: Mesh[]; dispose(): void };
 
 /** The furniture, a part at a time: it yields between them (building.tsx runs one a step, world/slots.ts). */
-export function* interiorParts(r: Ring, mats: { body: Material; neon: Material; halo: Material }): Generator<void, Interior, void> {
+export function* interiorParts(r: Ring, mats: { neon: Material; halo: Material }): Generator<void, Interior, void> {
     const m = new MeshBuilder(), neon = new MeshBuilder(), halo = new MeshBuilder(), tube = tuber(neon, halo);
     const decor: Decor = { m, neon, halo, tube };
     let n = 0;
@@ -27,8 +30,16 @@ export function* interiorParts(r: Ring, mats: { body: Material; neon: Material; 
     }
     yield;
     drawDecor(decor, r);
-    const parts: [MeshBuilder, Material, string][] = [[m, mats.body, 'lokstallarna-inside'], [neon, mats.neon, 'neon-inside'], [halo, mats.halo, 'neon-glow-inside']];
-    const meshes: Mesh[] = [], dispose = () => meshes.forEach((x) => x.geometry.dispose());
+    yield;
+    const { skin, light } = yield* neonWash(r), washMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false });
+    const bodyMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    const parts: [MeshBuilder, Material, string][] = [[m, bodyMat, 'lokstallarna-inside'], [neon, mats.neon, 'neon-inside'], [halo, mats.halo, 'neon-glow-inside']];
+    // (the floor and the roof in the neon's light: a little lighter by day, for what comes in through the skylights. Drawn before the building's own)
+    const skinMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), floor = new Mesh(skin, skinMat), wash = new Mesh(light, washMat);
+    floor.name = 'neon-floor'; floor.renderOrder = -1;
+    floor.onBeforeRender = () => { skinMat.color.setScalar(1 + 0.3 * environment.daylight); };
+    wash.name = 'neon-light'; wash.renderOrder = 1;
+    const meshes: Mesh[] = [floor, wash], dispose = () => { meshes.forEach((x) => x.geometry.dispose()); for (const x of [washMat, skinMat, bodyMat]) x.dispose(); };
     // stopped half way (gone, or a part threw): what was made is freed
     let whole = false;
     try {
@@ -36,7 +47,7 @@ export function* interiorParts(r: Ring, mats: { body: Material; neon: Material; 
             yield;
             const mesh = new Mesh(b.geometry(), mat);
             mesh.name = name;
-            if (b === m) mesh.castShadow = mesh.receiveShadow = true;
+            if (b === m) { yield; bakeLamps(mesh.geometry, neonLamps(r, false), [0.3, 0.29, 0.33]); }
             if (b === halo) mesh.renderOrder = 2;
             meshes.push(mesh);
         }

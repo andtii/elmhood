@@ -45,3 +45,4 @@ the building's shape is real, the inside is invented).
 - The real turntable pit may be larger and its exact place is fitted from the footprint's curve.
 - The open doors are the three facing the yard's lowest ground; the ground in front is graded by
   the pipeline only, so the aprons are drawn with `heightAt`.
+- The neon's light on the floor, walls, roof boards, columns and furniture (`wash.ts`) is worked out from where the tubes hang: how strong it is, is a guess.

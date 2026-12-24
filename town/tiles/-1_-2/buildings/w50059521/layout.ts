@@ -24,6 +24,9 @@ export const ZONES: Zone[] = [
     { k: 14, name: 'LOKET', colour: '#ffc845' },
 ];
 
+/** The stalls with a carpet, and how far it lies from the end walls and from the lines to the next stalls (m). */
+export const CARPETS = [2, 3, 9, 10, 11, 12], CARPET_END = 0.7, CARPET_SIDE = 0.35;
+
 /** A piece of furniture: a box of size w (across) × l (along its facing) × h, standing at (x, z),
  *  its front facing (fx, fz). `kind` says how it is drawn. */
 export type Piece = { kind: string; x: number; z: number; fx: number; fz: number; w: number; l: number; h: number; y?: number; colour?: string };
