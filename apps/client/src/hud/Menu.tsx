@@ -26,6 +26,9 @@ import { account, canSignIn, isAccount, loadAccount } from '../account/store.ts'
 import { mayFly } from '../account/members.ts';
 import { fotoUrl } from '../foto/key.ts';
 import { Icon, type IconName } from './icons.tsx';
+import { shareView } from '../share/view.ts';
+import { onTrain } from '../trains/riding.ts';
+import { ridden } from '../vehicles/rider.ts';
 import { closePanel, isOpen, openPanel } from './panels.ts';
 import { setCalm, toggleDebug, togglePerf, togglePhoto, view } from './view.ts';
 import { openHub } from '../games/Hub.tsx';
@@ -110,6 +113,7 @@ export const Menu = component(() => {
                     {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Bli medlem eller logga in'}</span></button>}
                     {account.info?.role && <a class="menu-row" href="/admin/" target="_blank"><Icon name="figure" /><span>Ordning i stan: spelare och lappar</span></a>}
                     <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>{told({ keys: 'Hjälp och tangenter', touch: 'Hjälp: så spelar du', pad: 'Hjälp: handkontrollen' })}</span><Key k="H" /></button>
+                    {!gameNow() && !ridden() && !onTrain() && <button class="menu-row" onClick={act(() => void shareView())}><Icon name="share" /><span>Dela vyn: en länk till precis det du ser</span></button>}
                     <button class="menu-row" onClick={act(openSelfie)}><Icon name="camera" /><span>Selfie med kompisarna</span></button>
                     <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>
                     {account.info?.role === 'admin' && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}

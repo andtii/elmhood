@@ -522,7 +522,7 @@ export const Player = component((ctx) => {
             t.x = to.x; t.z = to.z; t.yaw = to.yaw;
             const y = to.y;
             b.place(t.x, y + 0.3, t.z);
-            me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
+            me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = t.pitch ?? -0.1; flying = false; hud.flying = false;
             travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z, still: !travel.settling }; travel.settling = false;
             me.position.set(t.x, y, t.z);
             return;

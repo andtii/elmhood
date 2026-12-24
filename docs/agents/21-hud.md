@@ -17,6 +17,7 @@
 | Calm mode (the corners fade while you walk; the rule is pure, tested), photo mode (P), the first-visit hints | `apps/client/src/hud/Calm.tsx`, `calm.ts`, `view.ts` |
 | Touch: joystick, Hoppa, Spring, the mic (on / off), Hälsa round the bottom right corner; pick up / throw as a prompt | `apps/client/src/touch/TouchControls.tsx`, `touch.css` |
 | Whose X is where several things offer something on it (a bicycle by a portal): one order, `X_ORDER`, read by the key and by every prompt (pure, tested); what each does, and when it is here: `ways` in `player/Player.tsx` | `apps/client/src/hud/xTurn.ts` |
+| "Dela vyn" in the menu: a link to where one stands and what one looks at (`?pos=x,z,yaw,pitch`), made only when it is pressed, with nothing else in it; not in a game nor aboard anything. Writing and reading such a place, for links, what a device keeps of it and the reports (pure, tested); handing any link to a phone's share sheet or the clipboard (the songs' too) | `apps/client/src/share/view.ts`; `pos.ts`; `link.ts` |
 | The overlap check | `apps/client/src/hud/boxes.ts`, `tools/scripts/hud-overlap.ts`, `hud` in `browser-check.ts` (section 17) |
 
 - A key of the game's isn't one typed in a field: ask `gameKey(e)` (`hud/panels.ts`; not a held key either) or `typingIn(target)` (`hud/typing.ts`).

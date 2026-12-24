@@ -3,6 +3,7 @@
 import { deviceLine } from '../device.ts';
 import type { Camera, Scene, WebGLRenderer } from 'three';
 import { renderView } from '../world/renderView.ts';
+import { writePos } from '../share/pos.ts';
 import { hud, me } from '../state.ts';
 import { stats as physics } from '../physics/loop.ts';
 import { cause, Frames, HITCH } from './frames.ts';
@@ -169,7 +170,7 @@ export function report(): string {
     const heap = heapMB();
     return [
         `Elmhood prestanda ${new Date().toISOString().slice(0, 16)}Z`,
-        `plats: ruta ${hud.tile}, ${me.position.x.toFixed(0)},${me.position.z.toFixed(0)} (pos=${me.position.x.toFixed(0)},${me.position.z.toFixed(0)},${me.yaw.toFixed(2)})`,
+        `plats: ruta ${hud.tile}, ${me.position.x.toFixed(0)},${me.position.z.toFixed(0)} (pos=${writePos({ x: me.position.x, z: me.position.z, yaw: me.yaw, pitch: me.pitch })})`,
         `${n1(s.fps)} fps, ${n1(s.avg)} ms; värsta 1 % ${n1(s.worst)} ms, längsta ${n1(s.longest)} ms (${s.frames} bilder)`,
         `javascript ${n1(now.js)} ms, grafikkort ${Number.isNaN(now.gpu) ? 'okänt' : `${n1(now.gpu)} ms`}`,
         `hack över ${HITCH} ms: ${s.hitches} på 10 s, ${now.hitches} på ${Math.round((Date.now() - now.since) / 1000)} s`,

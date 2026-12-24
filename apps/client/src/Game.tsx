@@ -90,7 +90,7 @@ export function walkIn(name: string, j: Joined) {
     fromUrl().then(async (h) => {
         if (!h) return;
         // in a town (or one whose list is on its way): at once, as ever
-        if (hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) !== false) { teleport(h.x, h.z, h.yaw, h.beside ? 'beside' : undefined); return; }
+        if (hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) !== false) { teleport(h.x, h.z, h.yaw, h.beside ? 'beside' : undefined, undefined, undefined, h.pitch); return; }
         // between the towns: where light ground can be is known once the far blocks' index is here (a moment
         // after the start); then on clear ground (not on the rails or in a lake), as a jump from the map
         const from = { x: me.position.x, z: me.position.z };
@@ -98,7 +98,7 @@ export function walkIn(name: string, j: Joined) {
         // not late: never after the player has jumped, walked off or gone into a game meanwhile
         if (travel.target || busy() || Math.hypot(me.position.x - from.x, me.position.z - from.z) > 1) return;
         if (!landsAt(h.x, h.z)) { sayNoGround(); return; }
-        teleport(h.x, h.z, h.yaw, 'spot');
+        teleport(h.x, h.z, h.yaw, 'spot', undefined, undefined, h.pitch);
     });
 }
 

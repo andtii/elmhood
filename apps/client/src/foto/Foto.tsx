@@ -5,6 +5,7 @@ import { component, type Define } from 'sigx';
 import { sidesOf, type JobReply, type PhotoJob } from '@elmhood/protocol';
 import { Icon } from '../hud/icons.tsx';
 import { passkeySignIn } from '../admin/api.ts';
+import { writePos } from '../share/pos.ts';
 import { api } from './api.ts';
 import { Camera, FilePick } from './Camera.tsx';
 import { FotoMap } from './FotoMap.tsx';
@@ -196,7 +197,7 @@ const Jobs = component((ctx) => {
                                 <JobPhotos id={j.id} />
                                 <div class="foto-row">
                                     {j.state === 'open' && <button class="foto-btn yellow" onClick={() => { void navigator.clipboard?.writeText(say(j)); f.copied = j.id; }}>{f.copied === j.id ? 'Kopierat' : 'Kopiera till en agent'}</button>}
-                                    <a class="foto-btn" href={`${import.meta.env.BASE_URL}?pos=${j.x.toFixed(1)},${j.z.toFixed(1)}`} target="_blank">Se i spelet</a>
+                                    <a class="foto-btn" href={`${import.meta.env.BASE_URL}?pos=${writePos({ x: j.x, z: j.z })}`} target="_blank">Se i spelet</a>
                                     <button class="foto-btn" onClick={() => void setJobState(j, j.state === 'open' ? 'done' : 'open')}>{j.state === 'open' ? 'Klart' : 'Öppna igen'}</button>
                                     <button class="foto-btn" onClick={() => { if (confirm(`Ta bort fotojobb ${j.id} och dess bilder?`)) void removeJob(j); }}>Ta bort</button>
                                 </div>
