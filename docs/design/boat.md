@@ -157,7 +157,10 @@ connect. The creek ends where a full town tile takes over.
 
 The forest floor draws sedge and stones on the cut surface within 25 m.
 Culverts join the road batch. The renderer sorts ground by view.
-Feet and eyes share the complete bed. Moving water joins the lake mesh
+The worker folds redundant corners into their neighbours where the bank
+is straight enough. It keeps the cell borders fixed. Feet and eyes use
+the same close mesh. When no reach in the cell is near enough to show
+water, the same vertices carry a coarser index in the same draw. Moving water joins the lake mesh
 within about 64 m. Beyond that the bed alone carries the channel. A paler strip suggests the bed
 under the shallow edge. It stays opaque, and only the shader moves the
 current. No channel data goes to the server.

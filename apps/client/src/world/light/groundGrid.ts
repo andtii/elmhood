@@ -1,10 +1,11 @@
 // Same grid on either side of the worker boundary. Only wet cells need a cut.
+import { thinCut } from './thinCut.ts';
 import { conform } from '../ground/conform.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { cutQuads, side, type Poly } from '../ground/cut.ts';
 import type { Brook } from '../water/streams.ts';
 
-export type GroundGrid = { bedStart?: number; pos: Float32Array; uv: Float32Array; normals: Float32Array; shore: Float32Array; index: Uint16Array | Uint32Array };
+export type GroundGrid = { far?: Uint32Array; bedStart?: number; pos: Float32Array; uv: Float32Array; normals: Float32Array; shore: Float32Array; index: Uint16Array | Uint32Array };
 
 export function groundGrid(c: { x: number; z: number }, cell: { heights: Float32Array; normals: Float32Array; shore: Float32Array },
     n: number, step: number, colourStep: number, colours: number, brook?: Brook): GroundGrid {
@@ -44,7 +45,26 @@ export function groundGrid(c: { x: number; z: number }, cell: { heights: Float32
     const vertices = Array.from(pos).concat(added);
     const x1 = c.x + (n - 1) * step, z1 = c.z + (n - 1) * step;
     const mesh = conform(vertices, idx, fillStart, step, (x, z) => x >= c.x - 1e-7 && x <= x1 + 1e-7 && z >= c.z - 1e-7 && z <= z1 + 1e-7);
-    return { pos: Float32Array.from(vertices), uv: of[1]!, normals: of[2]!, shore: of[3]!, ...mesh };
+    const near = thinCut(vertices, mesh.index, mesh.bedStart, n, step, .02);
+    // Keep both outlines identical at cell edges. The coarse version draws
+    // only beyond the water. Collision and the walking lookup use near.
+    const far = thinCut(vertices, near.index.slice(), near.bedStart, n, step, .09).index;
+    // The clipping stage emits separate corners per polygon. Keep the
+    // original grid first, then pack just the corners the mesh still uses.
+    const used = new Uint32Array(vertices.length / 3);
+    let next = n * n;
+    for (const v of near.index) if (v >= n * n && !used[v]) used[v] = next++;
+    for (const list of [near.index, far]) for (let i = 0; i < list.length; i++) list[i] = used[list[i]!] || list[i]!;
+    const pack = (a: ArrayLike<number>, stride: number) => {
+        const out = new Float32Array(next * stride);
+        for (let i = 0; i < used.length; i++) {
+            if (i >= n * n && !used[i]) continue;
+            const to = used[i] || i;
+            for (let k = 0; k < stride; k++) out[to * stride + k] = a[i * stride + k]!;
+        }
+        return out;
+    };
+    return { pos: pack(vertices, 3), uv: pack(of[1]!, 2), normals: pack(of[2]!, 3), shore: pack(of[3]!, 2), ...near, far };
 }
 
 // Return exactly the polygon removed from this triangle, in three strips.

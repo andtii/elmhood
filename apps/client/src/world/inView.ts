@@ -7,8 +7,8 @@ import { N, sortInParts, type Parts } from '../../../../packages/town-kit/src/in
 import { Frustum, Matrix4, type BufferGeometry, type Camera, type Mesh } from 'three';
 
 /** Puts a geometry's triangles in order for `drawInView` (town-kit's in-parts.ts). `upTo`: only so many of its index; what comes after them is a group of its own, always drawn whole. */
-export function inParts<T extends BufferGeometry>(g: T, upTo?: number): T {
-    const parts = sortInParts(g.getAttribute('position').array, g.index!.array as Uint16Array | Uint32Array, upTo);
+export function inParts<T extends BufferGeometry>(g: T, upTo?: number, bands?: readonly number[]): T {
+    const parts = sortInParts(g.getAttribute('position').array, g.index!.array as Uint16Array | Uint32Array, upTo, bands);
     g.userData = { parts };   // (the whole of it no longer goes by width: lod.ts)
     return g;
 }
@@ -37,14 +37,16 @@ function look(mesh: Mesh, parts: Parts, camera: Camera) {
 }
 
 /** Has only the stretch of the mesh drawn that is in view, in the picture and in the shadow map alike. Its geometry is from `inParts`. */
-export function drawInView(mesh: Mesh) {
+export function drawInView(mesh: Mesh, coarse?: () => boolean) {
     const g = mesh.geometry, parts = g.userData.parts as Parts;
     const end = parts.from[N * N]!;
     const fit = (camera: Camera, group: { start: number } | null) => {
         if (group && group.start >= end) { g.setDrawRange(0, Infinity); return; }
         look(mesh, parts, camera);
         const { a, b } = seen;
-        if (a > b) g.setDrawRange(0, 0); else g.setDrawRange(parts.from[a]!, parts.from[b + 1]! - parts.from[a]!);
+        // An optional second band shares bounds but has its own indices.
+        const first = coarse?.() ? N * N : 0;
+        if (a > b) g.setDrawRange(0, 0); else g.setDrawRange(parts.from[first + a]!, parts.from[first + b + 1]! - parts.from[first + a]!);
     };
     mesh.onBeforeRender = (_r, _s, camera, _g, _m, group) => fit(camera, group as unknown as { start: number } | null);
     mesh.onBeforeShadow = (_r, _o, _c, shadowCamera, _g, _m, group) => fit(shadowCamera, group as unknown as { start: number } | null);
