@@ -12,9 +12,9 @@
 // are in discgolf.ts and games.json.)
 import games from './games.json';
 import { Color } from 'three';
-import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, beamBetween, bench, frameBox, stoneWall, type V3 } from '@elmhood/town-kit';
 import type { DrawnBoard } from '../../../apps/client/src/world/drawnBoards.ts';
-import { drawBanner, drawCourse, drawDogPark } from './boards.ts';
+import { drawBanner, drawCourse, drawDogPark, drawNextTee } from './boards.ts';
 
 export type XZ = [number, number];
 type H = (x: number, z: number) => number;
@@ -40,6 +40,19 @@ export function buildPark(h: H) {
         frameBox(solid, f, u0, u1, v0, v1, y0, y1, col);
         if (collide) frameBox(walk, f, u0, u1, v0, v1, y0, y1, col);
     };
+
+    const waymark = (sf: LocalFrame, draw: DrawnBoard['draw']) => {
+        box(sf, -0.04, 0.04, -0.03, 0.03, -0.2, 1.75, TIMBER);
+        box(sf, -0.45, 0.45, 0.03, 0.05, 1.35, 1.75, new Color('#2f5a3a'), false);
+        boards.push({ draw, from: sf.P(-0.43, 0.052, 1.37), to: sf.P(0.43, 0.052, 1.37), h: 0.36 });
+    };
+
+    // The stone runs stop short of the paths.
+    const yard = { m: solid, solid: walk, y: h, month: 1 };
+    stoneWall(yard, [[647, 624.6], [663, 628.2], [684, 632.9]], 0.62);
+    stoneWall(yard, [[657, 696], [672.5, 696]], 0.55);
+    stoneWall(yard, [[710, 577.9], [731, 590.5]], 0.68);
+    waymark(new LocalFrame(716, 664, Math.PI / 2, h(716, 664)), drawNextTee);
 
     // ---- the club's board: u back along tee 1, v towards the mat ----------
     {
@@ -124,16 +137,10 @@ export function buildPark(h: H) {
         const mid: XZ = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         const signAt: XZ = [mid[0] - inward[0] * 0.4, mid[1] - inward[1] * 0.4];
         const sf = new LocalFrame(signAt[0], signAt[1], Math.atan2(d[1], d[0]), h(...signAt));
-        box(sf, -0.04, 0.04, -0.03, 0.03, -0.2, 1.75, TIMBER);
-        box(sf, -0.45, 0.45, 0.03, 0.05, 1.35, 1.75, new Color('#2f5a3a'), false);
-        // the board faces out of the park (+v is away from it); seen from there, -u is on the left
-        boards.push({ draw: drawDogPark, from: sf.P(-0.43, 0.052, 1.37), to: sf.P(0.43, 0.052, 1.37), h: 0.36 });
+        waymark(sf, drawDogPark);
         // a bench and a dog-waste bin inside, near the west side
         const inside = (s: number, t: number): XZ => [mid[0] + d[0] * s + inward[0] * t, mid[1] + d[1] * s + inward[1] * t];
-        const bf = new LocalFrame(...inside(4, 2.2), Math.atan2(d[1], d[0]), h(...inside(4, 2.2)));
-        box(bf, -0.8, 0.8, -0.2, 0.2, 0.42, 0.47, BENCH);
-        box(bf, -0.8, 0.8, -0.24, -0.2, 0.47, 0.85, BENCH);
-        for (const u of [-0.65, 0.65]) box(bf, u - 0.04, u + 0.04, -0.2, 0.2, 0, 0.42, STEEL);
+        bench(yard, ...inside(4, 2.2), Math.atan2(d[1], d[0]), 1.6, BENCH);
         const wf = new LocalFrame(...inside(-2.5, 1.0), 0, h(...inside(-2.5, 1.0)));
         box(wf, -0.03, 0.03, -0.03, 0.03, 0, 0.75, STEEL);
         box(wf, -0.2, 0.2, 0.03, 0.33, 0.55, 1.0, new Color('#2f6a3a'));
