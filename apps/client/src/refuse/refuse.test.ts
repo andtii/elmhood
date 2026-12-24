@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { placeBus, poseOf, prepare, schedOf, tailFirst, type BusPose, type Place, type Prepared } from '@elmhood/buses';
 import { REFUSE_EACH, TRUCK, TRUCK_WIDTH, refuseDay, refuseTimetable, type RefuseWay } from '@elmhood/protocol';
-import { refuseModel } from './model.ts';
+import { TURN, sideAt } from './lights.ts';
+import { BEACONS, HOPPER, refuseModel } from './model.ts';
 import { planOf, turnsOf } from './plan.ts';
 import { inside, solidTo } from './rules.ts';
 
@@ -91,6 +92,17 @@ describe('the refuse truck', () => {
         expect(b.max.z - b.min.z).toBeGreaterThan(TRUCK - 0.1);
         // (its mirrors reach out over that)
         expect(b.max.x).toBeLessThan(TRUCK_WIDTH / 2 + 0.25);
+    });
+});
+
+describe('its lights', () => {
+    it('are lit on one side and then the other, slowly, the same for everybody', () => {
+        expect([0, TURN - 1, TURN, 2 * TURN].map(sideAt)).toEqual([0, 0, 1, 0]);
+        expect(1000 / TURN).toBeLessThanOrEqual(2);
+    });
+    it('sit on its roofs, and the lamp over the hopper lights what is inside', () => {
+        for (const [x, y, z] of BEACONS) { expect(x).toBeLessThan(TRUCK_WIDTH / 2); expect(y).toBeGreaterThan(2.4); expect(Math.abs(z)).toBeLessThan(TRUCK / 2); }
+        expect(HOPPER.half).toBeLessThan(TRUCK_WIDTH / 2); expect(HOPPER.back).toBeLessThan(TRUCK / 2); expect(HOPPER.hi - HOPPER.lo).toBeGreaterThan(0.8);
     });
 });
 

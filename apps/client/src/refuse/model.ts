@@ -54,6 +54,11 @@ function cab(b: VehicleBuilder, far: boolean) {
 /** The loader's side, from the body round to its foot: [z, y]. It bulges out over the hopper, which is open behind. */
 const TAIL_LINE: [number, number][] = [[LOAD, H], [LOAD + 0.55, H - 0.02], [R - 0.42, 2.62], [R - 0.12, 2.2], [R - 0.04, 1.12], [R - 0.2, 0.62], [LOAD, 0.62]];
 
+/** The amber lamps on its roofs, those on the right: their middles. */
+export const BEACONS: readonly V3[] = [[0.72, CAB_TOP + 0.075, F + 0.81], [0.98, 2.58, R - 0.35]];
+/** The hopper: half its width, its floor, its roof, and from where to where along the truck. */
+export const HOPPER = { half: HX - 0.19, lo: 1.12, hi: 2.2, front: LOAD + 0.35, back: R - 0.04 };
+
 function loader(b: VehicleBuilder, far: boolean) {
     const n = TAIL_LINE.length, mid: [number, number] = [LOAD + 0.5, 1.6], w = HX - 0.02;
     const OPEN = 3;     // the stretch that is the hopper's mouth
@@ -178,8 +183,7 @@ export function refuseModel(): RefuseModel {
     b.into = 'both';
     for (const sx of [1, -1]) {
         const s = AMBER[sx < 0 ? 0 : 1];
-        b.box(sx * 0.72 - 0.11, sx * 0.72 + 0.11, CAB_TOP, CAB_TOP + 0.15, F + 0.7, F + 0.92, s);
-        b.box(sx * 0.98 - 0.09, sx * 0.98 + 0.09, 2.52, 2.64, R - 0.42, R - 0.28, s);
+        for (const [k, [x, y, z]] of BEACONS.entries()) { const [w, h, l] = k ? [0.09, 0.06, 0.07] : [0.11, 0.075, 0.11]; b.box(sx * x - w, sx * x + w, y - h, y + h, z - l, z + l, s); }
     }
     for (const sx of [1, -1]) {
         b.wheel(sx * (HX - 0.05 - 0.15), AXLES[0], { r: WHEEL, w: 0.3, rim: WHEEL * 0.6, spokes: 0, lorry: 'out' }, true);
