@@ -66,7 +66,7 @@ export function normalsOf(pos: Float32Array, index: Uint32Array): Float32Array {
     return n;
 }
 
-/** How many of a wood's trees shed their leaves: linden, maple and birch in the forest's mix (nature/placement.ts). */
+/** How many of a wood's trees shed their leaves: linden, oak, maple and birch in the forest's mix (nature/placement.ts). */
 const LEAF_TREES = 0.3;
 /** A vertex's `cell` that also says how much of it sheds its leaves, 0..1. Read by BlockLayer.tsx, which makes it a whole number again (so under a half). */
 export const LEAF_ROOM = 0.4, leafyCell = (sub: number, share: number) => sub + LEAF_ROOM * share;

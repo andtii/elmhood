@@ -21,6 +21,7 @@ type Shape = { y: number; r: number; h: number; cone?: { low: number; top: numbe
 const SHAPES: Record<Species, Shape> = {
     linden: { y: 7.0, r: 3.6, h: 4.0 },
     maple: { y: 6.4, r: 4.2, h: 3.5 },
+    oak: { y: 6.3, r: 5.1, h: 3.6 },
     birch: { y: 9.0, r: 2.4, h: 4.2 },
     spruce: { y: 9, r: 2.8, h: 7.5, cone: { low: 1.7, top: 16.5 } },
     pine: { y: 14.5, r: 2.6, h: 2.2 },

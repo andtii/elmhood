@@ -18,7 +18,7 @@ function finish(c: HTMLCanvasElement) {
 
 /**
  * A leaf cluster seen from outside: many small leaves, dense in the middle and ragged at the
- * rim (alpha-tested). Three clusters side by side: broad leaves (linden / maple),
+ * rim (alpha-tested). Three clusters side by side: broad leaves (linden / maple / oak),
  * small birch leaves on hanging twigs, pine needle tufts, whose very centres are solid, so
  * crown-core geometry can sample an opaque texel; and a spruce's bough from the trunk (left) out to
  * its tip, seen from above, its middle line solid.

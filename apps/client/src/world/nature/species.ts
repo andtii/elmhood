@@ -43,7 +43,7 @@ type CrownSpec = {
     centre: number; rx: number; ry: number;
     clusters: number; cardsPer: number; cardSize: number;
     coreScale: number; uv: typeof UV_BROAD; core: typeof CORE_BROAD;
-    branches: number; birch?: boolean; seed: number;
+    branches: number; /** its boughs go out nearly level and bend up */ crooked?: boolean; birch?: boolean; seed: number;
     /** the far crown's colour: what the leaf cards come to, seen from there */ far: Color;
 };
 
@@ -90,9 +90,13 @@ function broadleaf(s: CrownSpec): Model {
     for (let i = 0; i < s.branches; i++) {
         const a = (i / s.branches) * Math.PI * 2 + r() * 0.8;
         const from: V3 = [lean[0] * 0.8, s.trunkTop * (0.75 + r() * 0.25), lean[2] * 0.8];
-        const reach = 0.55 + r() * 0.3;
-        const to: V3 = [Math.cos(a) * s.rx * reach, s.centre + (r() * 0.5 + 0.05) * s.ry * (s.birch ? 0.6 : 1), Math.sin(a) * s.rx * reach];
-        limb(trunk, from, to, s.trunkR * 0.45, s.trunkR * 0.12, 5, BARK, birch, 0);
+        const reach = (0.55 + r() * 0.3) * (s.crooked ? 0.82 : 1);
+        const to: V3 = [Math.cos(a) * s.rx * reach, s.centre + (r() * 0.5 + 0.05) * s.ry * (s.birch || s.crooked ? 0.6 : 1), Math.sin(a) * s.rx * reach];
+        if (s.crooked) {
+            const knee: V3 = [Math.cos(a - 0.35) * s.rx * reach * 0.55, from[1] + (to[1] - from[1]) * 0.36, Math.sin(a - 0.35) * s.rx * reach * 0.55];
+            limb(trunk, from, knee, s.trunkR * 0.55, s.trunkR * 0.36, 5, BARK, false, 0);
+            limb(trunk, knee, to, s.trunkR * 0.36, s.trunkR * 0.12, 5, BARK, false, 2);
+        } else limb(trunk, from, to, s.trunkR * 0.45, s.trunkR * 0.12, 5, BARK, birch, 0);
     }
     if (!s.birch) limb(trunk, lean, [lean[0], s.centre + s.ry * 0.6, lean[2]], s.trunkR * 0.6, s.trunkR * 0.15, 5, BARK, birch, lean[1] + 0.3);
     else limb(trunk, lean, [lean[0] * 1.5, s.centre + s.ry * 0.85, lean[2] * 1.5], s.trunkR * 0.6, s.trunkR * 0.12, 5, BARK, birch, lean[1] + 0.3);
@@ -302,7 +306,10 @@ export function speciesModels(): Record<Species, Model> {
         // small-leaved linden: tall, dense, ovate crown (the classic Swedish street tree)
         linden: broadleaf({ H: 12, trunkTop: 3.6, trunkR: 0.26, centre: 7.4, rx: 3.9, ry: 4.4, clusters: 26, cardsPer: 3, cardSize: 3.0,
             coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 5, seed: 101, far: hsl(0.275, 0.62, 0.13) }),
-        // maple / oak: broader, rounder crown
+        // oak: a stout trunk that soon parts in crooked boughs, a low crown wider than it is high, in clumps with gaps between
+        oak: broadleaf({ H: 11, trunkTop: 2.5, trunkR: 0.42, centre: 6.5, rx: 5.6, ry: 3.9, clusters: 32, cardsPer: 3, cardSize: 2.9,
+            coreScale: 0.55, uv: UV_BROAD, core: CORE_BROAD, branches: 6, crooked: true, seed: 606, far: hsl(0.262, 0.6, 0.105) }),
+        // maple: broader, rounder crown
         maple: broadleaf({ H: 11, trunkTop: 3.0, trunkR: 0.28, centre: 6.6, rx: 4.6, ry: 3.8, clusters: 28, cardsPer: 3, cardSize: 3.1,
             coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 6, seed: 202, far: hsl(0.28, 0.62, 0.12) }),
         // birch: white trunk visible high up, narrow airy crown of hanging twigs

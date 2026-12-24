@@ -12,7 +12,7 @@ export type Bare = { wood: BufferGeometry; twigs: BufferGeometry; /** the same t
 type Grows = {
     seed: number; /** the trunk: where the lowest boughs leave it, and its radius (m) */ from: number; r: number; birch?: boolean;
     /** the crown's middle over the ground and its half width and height (m), out to the tips of its twigs */ centre: number; rx: number; ry: number;
-    boughs: number; /** how much of the way to its end a bough has risen where it leaves the trunk: near 1 it goes level, near 0 straight up along it */ level: number;
+    boughs: number; /** how far out of the straight way a bough's knee lies, of its length */ crook?: number; /** how much of the way to its end a bough has risen where it leaves the trunk: near 1 it goes level, near 0 straight up along it */ level: number;
     /** branches on a bough, twigs on a branch, and how many of them fork */ branches: number; twigs: number; fork: number;
     /** how long a twig is (m), and how much it hangs (0: it bends up) */ long: number; hang: number; /** colour of the twigs, and of their tips */ twig: Color; tip: Color;
 };
@@ -83,7 +83,10 @@ function grow(k: Grows, coarse = false): [wood: BufferGeometry, twigs: BufferGeo
         const f = (i + 0.5) / k.boughs, y = -0.82 + 1.7 * f, a = i * 2.4 + r() * 0.4, wide = Math.sqrt(1 - y * y) * k.rx * 0.86, end = new Vector3(Math.cos(a) * wide, k.centre + y * k.ry * 0.9, Math.sin(a) * wide);
         const foot = at(Math.max(k.from + r() * 0.5, Math.min(high * 0.86, k.from + (end.y - k.from) * k.level + r() * 0.3))), rad = Math.max(0.02, thick(foot.y) * 0.5);
         // up and out, and over: the knee lies above the straight way there
-        const knee = foot.clone().lerp(end, 0.5).add(new Vector3(0, 0.1 * foot.distanceTo(end) * (end.y > foot.y ? 0.5 : 1.6), 0)), way = knee.clone().sub(foot).normalize(), on = end.clone().sub(knee).normalize(), reach = foot.distanceTo(end);
+        const knee = foot.clone().lerp(end, 0.5).add(new Vector3(0, 0.1 * foot.distanceTo(end) * (end.y > foot.y ? 0.5 : 1.6), 0));
+        // (a crooked kind's goes off to a side first, and up or down)
+        if (k.crook) { const off = k.crook * foot.distanceTo(end); knee.addScaledVector(across(end.clone().sub(foot).normalize()), (i % 2 ? 1 : -1) * off * (0.5 + 0.5 * Math.abs(Math.sin(i * 2.7)))).y += (i % 3 - 1) * 0.35 * off; }
+        const way = knee.clone().sub(foot).normalize(), on = end.clone().sub(knee).normalize(), reach = foot.distanceTo(end);
         if (coarse) { slip(foot, knee, rad, rad * 0.6, k.birch ? PALE : BOUGH, BOUGH); slip(knee, end, rad * 0.6, 0.01, k.birch ? k.twig : BOUGH, k.twig); }
         else { bough(foot, knee, rad, rad * 0.6); bough(knee, end, rad * 0.6, 0.012); }
         // (a coarse one without branches has its twigs along all of the bough)
@@ -109,6 +112,8 @@ const KINDS: Record<string, Grows> = {
     linden: { seed: 1101, from: 2.9, r: 0.27, centre: 7.4, rx: 4.5, ry: 4.7, boughs: LITE ? 12 : 15, level: 0.42, branches: 5, twigs: LITE ? 4 : 6, fork: LITE ? 0.45 : 0.9, long: 0.95, hang: 0, twig: new Color(0.115, 0.075, 0.052), tip: new Color(0.17, 0.085, 0.055) },
     // low and round, its boughs wide apart and stout to their ends, its twigs few and thick
     maple: { seed: 1202, from: 2.2, r: 0.29, centre: 6.6, rx: 5, ry: 4.1, boughs: LITE ? 12 : 14, level: 0.55, branches: 5, twigs: LITE ? 4 : 5, fork: LITE ? 0.45 : 0.85, long: 0.85, hang: 0, twig: new Color(0.13, 0.1, 0.075), tip: new Color(0.16, 0.1, 0.07) },
+    // wide and low on a stout trunk, its boughs nearly level, its twigs short, thick and in bunches
+    oak: { seed: 1606, from: 2, r: 0.43, centre: 6.5, rx: 6, ry: 4.2, boughs: LITE ? 12 : 14, level: 0.6, crook: 0.2, branches: 6, twigs: LITE ? 4 : 6, fork: LITE ? 0.5 : 1, long: 0.7, hang: 0, twig: new Color(0.12, 0.095, 0.075), tip: new Color(0.15, 0.105, 0.075) },
     // white and slender, its boughs steep, its long thin twigs hanging in veils
     birch: { seed: 1303, from: 4.6, r: 0.17, birch: true, centre: 9.2, rx: 2.3, ry: 4.6, boughs: LITE ? 11 : 13, level: 0.3, branches: 4, twigs: LITE ? 4 : 6, fork: LITE ? 0.4 : 0.8, long: 1.25, hang: 0.85, twig: new Color(0.085, 0.055, 0.05), tip: new Color(0.11, 0.06, 0.055) },
 };
