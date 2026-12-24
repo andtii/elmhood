@@ -71,4 +71,3 @@ function waymark(c: CanvasRenderingContext2D, w: number, h: number, label: strin
 }
 
 export const drawDogPark = (c: CanvasRenderingContext2D, w: number, h: number) => waymark(c, w, h, 'Hundleksparken');
-export const drawNextTee = (c: CanvasRenderingContext2D, w: number, h: number) => waymark(c, w, h, '← HÅL 9  50 M');
