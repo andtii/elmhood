@@ -126,7 +126,8 @@ export const Cars = component((ctx) => {
                 mirrored(inRoad, m, model.width * 0.36, model.headlamp[1] + 0.08, model.len / 2, cam, lit & BRAKE ? BRAKE_LAMP : RED_LAMP);
             }
             if (dark) {
-                if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
+                // (the one we drive lights the town itself: flashlight/state.ts)
+                if (light.night > 0.05 && d2 < BEAM * BEAM && id !== bikes.mine) beams.push(m);
                 // the glare of lamps that point our way (-z is forward)
                 if (pointsAt(pose.x, pose.z, pose.yaw, cam.x, cam.z)) {
                     const [hx, hy, hz] = model.headlamp;

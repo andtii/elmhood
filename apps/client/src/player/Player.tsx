@@ -154,7 +154,7 @@ import { AIR, immersion } from '../swim/dive.ts';
 import { entry, atBath, lake, lakeTemp, poolAt, swimLines, swimUi } from '../swim/state.ts';
 import { COLD, SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
 import { ASK, endOffer, offer, startOffer, tamePress, tameUi, turned } from '../wildlife/tame.ts';
-import { DARK, shine, toggleFlashlight } from '../flashlight/state.ts';
+import { DARK, headlamps, shine, toggleFlashlight } from '../flashlight/state.ts';
 import { reflexFrom } from '../sky/reflex.ts';
 import { light } from '../sky/materials.ts';
 import { torch, torchWay } from '../sky/worldShading.ts';
@@ -1045,6 +1045,7 @@ export const Player = component((ctx) => {
         }
         // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)
         const lit = shine(!car && !onTrain() && !aboardOf() && !(frozen && inRound), nx, ny, nz, yaw, pitch);
+        if (car) headlamps(nx, ny, nz, yaw, car.pitch);
         avatar.torch(lit);
         // the road signs send its light back, and that of the car one drives
         if (lit) reflexFrom(torch.x, torch.y, torch.z, 1.3, torchWay.x, torchWay.y, torchWay.z);

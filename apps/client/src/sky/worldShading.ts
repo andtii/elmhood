@@ -172,12 +172,14 @@ if ( uLampMap.w > 0.001 ) {
         #endif
     }
     if ( uTorch.w > 0.0 ) {
-        // the flashlight: a bright middle, a soft edge, weaker the farther off
+        // the flashlight: a bright middle, a soft edge, weaker the farther off; or the headlamps of the car one drives, which reach farther
+        float drive = uTorch.w - 1.0;
         vec3 away = wp - uTorch.xyz;
         float far = length( away );
         vec3 ray = away / max( far, 0.001 );
-        float mid = dot( ray, uTorchWay );
-        float beam = ( 0.35 * smoothstep( 0.86, 0.95, mid ) + 0.65 * smoothstep( 0.94, 0.99, mid ) ) * smoothstep( 30.0, 12.0, far ) / ( 1.0 + 0.012 * far * far );
+        float mid = dot( ray, uTorchWay ), rise = ray.y - uTorchWay.y;
+        mid += drive * 0.4 * max( 1.0 - mid * mid - rise * rise, 0.0 );   // (headlamps spread to the sides, more than twice as wide as high)
+        float beam = ( 0.35 * smoothstep( 0.86, 0.95, mid ) + 0.65 * smoothstep( 0.94, 0.99, mid ) ) * smoothstep( 30.0 + 30.0 * drive, 12.0 + 10.0 * drive, far ) / ( 1.0 + ( 0.012 - 0.0095 * drive ) * far * far );
         if ( beam > 0.0 ) wxLampLight += vec3( 3.6, 3.35, 2.7 ) * beam * ( 0.2 + 0.8 * max( - dot( inverseTransformDirection( normal, viewMatrix ), ray ), 0.0 ) ) * uLampMap.w;
     }
     reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight;
