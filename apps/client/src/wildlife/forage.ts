@@ -19,12 +19,13 @@ const OPEN: ReadonlySet<string> = new Set(['grass', 'paved', 'sand']), SMALLEST 
 const OFF = { road: 0.6, house: 1.2, barrier: 0.5, thing: 0.2 };
 const EIGHT: readonly XZ[] = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
 
-/** The places on the ground of a tile where a flock may come down. */
-export function openGround(t: GenTile): XZ[] {
+/** The places on the ground of a tile where a flock may come down, in steps of a few ms at most. */
+export function* openGround(t: GenTile): Generator<void, XZ[]> {
     const spots = greenSpots(t, OPEN, SMALLEST, false, 3);
     if (!spots.length) return [];
     const site = siteOf(t), g = t.terrain[0];
-    return spots.filter(([x, z]) => {
+    yield;
+    const open: XZ[] = [], fits = ([x, z]: XZ) => {
         const near = site.near(x, z, 8);
         if (near.onRoad(x, z, PATCH + OFF.road) || near.atPoint(x, z, PATCH + OFF.thing) || near.atBarrier(x, z, PATCH + OFF.barrier) || near.onTrack(x, z, 8) || near.inHouse(x, z)
             || placedRings().some((r) => outsideDist(r as XZ[], x, z) < PATCH + OFF.thing)) return false;
@@ -34,7 +35,9 @@ export function openGround(t: GenTile): XZ[] {
             return px > minX && px < maxX && pz > minZ && pz < maxZ && !near.inHouse(x + c * PATCH / 2, z + s * PATCH / 2) && !near.inHouse(x + c * (PATCH + OFF.house), z + s * (PATCH + OFF.house))
                 && !near.onArea(px, pz, /^(water|parking|platform|pitch|forest)$/) && Math.abs(sampleGrid(g, px, pz) - y) < 0.5;
         });
-    });
+    };
+    for (const [i, p] of spots.entries()) { if (fits(p)) open.push(p); if (i % 25 === 24) yield; }
+    return open;
 }
 
 /** Of those, a flock's own, near its first tree. */

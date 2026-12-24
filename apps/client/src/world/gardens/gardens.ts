@@ -2,6 +2,8 @@
 // its trees, the bushes are drawn as those are; the hedges and thujas are one mesh per tile and everything else another, drawn only near the camera.
 import { BufferAttribute, DynamicDrawUsage, Group, LOD, Mesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
+import { environment } from '../../sky/environment.ts';
+import { dayOfYear } from '../../sky/season.ts';
 import { hedgeMat } from '../nature/barriers.ts';
 import { buildBushes } from '../nature/trees.ts';
 import { barsShadow, propMaterial } from '../nature/materials.ts';
@@ -10,6 +12,7 @@ import type { Garden } from './plan.ts';
 import { gardenGeo, type Bushes, type GardenGeo } from './gardenGeo.ts';
 import { gardenCars } from '../../parking/parked.ts';
 import { layMats } from '../../trampoline/mats.ts';
+import '../nature/kitBushes.ts';   // (takes the bushes set out by hand, from before the first tile is there)
 import { asSeen, IN_FULL, sortSeen } from '../asSeen.ts';
 import { drawInView } from '../inView.ts';
 import { firstThrowRange, THROWS } from '../nearShadows.ts';
@@ -56,17 +59,8 @@ function fitBushes(t: GenTile, mesh: Mesh, { at, size, from }: Bushes): () => vo
     });
 }
 
-/** The tile with its gardens' fruit trees among its own. */
-export function withGardens(t: GenTile, gardens: Garden[]): GenTile {
-    if (!gardens.length) return t;
-    return {
-        ...t,
-        trees: [...t.trees, ...gardens.flatMap((g) => g.things.filter((x) => x.kind === 'tree').map((x): [number, number, number, string] => [x.x, x.z, x.s, x.hint ?? 'o']))],
-    };
-}
-
 /** Makes and draws gardens here and now (a tile.tsx with gardens of its own). */
-export const buildGardens = (t: GenTile, gardens: Garden[]) => drawGardens(t, gardenGeo(t, gardens));
+export const buildGardens = (t: GenTile, gardens: Garden[]) => drawGardens(t, gardenGeo(t, gardens, dayOfYear(environment.date)));
 
 /** Draws a tile's gardens as the worker made them (gardenGeo.ts). */
 export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; collider: Trimesh | null; dispose(): void } | null {

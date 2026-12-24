@@ -2,6 +2,7 @@
 // the vehicle's own frame: -z forward, y up from the road) and the glare of lamps that face you.
 // No light sources: a patch costs the pixels it covers.
 import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Color, type Matrix4 } from 'three';
+import { glowIn, hazy, inFog } from './lamps.ts';
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
     const c = document.createElement('canvas');
@@ -45,7 +46,8 @@ const windowTexture = () => canvas(128, 64, (g) => {
 });
 
 let mat: MeshBasicMaterial | null = null, windows: MeshBasicMaterial | null = null;
-const lightOnGround = (map: CanvasTexture, [factor, units]: readonly [number, number]) => new MeshBasicMaterial({
+/** A picture of light laid on what is there, `[factor, units]` drawn forward; its opacity is its strength. */
+export const lightOnGround = (map: CanvasTexture, [factor, units]: readonly [number, number]) => new MeshBasicMaterial({
     map, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending,
     polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: units,
 });
@@ -113,6 +115,9 @@ export function setBeams(night: number) {
     if (windows) windows.opacity = 1.0 * night;
 }
 
+/** How wide the glare is on a clear night (m). */
+const GLARE = 1.5;
+
 /** The glare of headlights seen from the front: one draw call of points, filled every frame. */
 export class Glare {
     private static readonly MAX = 160;
@@ -126,14 +131,14 @@ export class Glare {
         this.pos.setUsage(DynamicDrawUsage);
         g.setAttribute('position', this.pos);
         g.setDrawRange(0, 0);
-        this.mat = new PointsMaterial({
+        this.mat = inFog(new PointsMaterial({
             map: canvas(64, 64, (c) => {
                 const r = c.createRadialGradient(32, 32, 0, 32, 32, 32);
                 r.addColorStop(0, 'rgba(255,252,240,1)'); r.addColorStop(0.1, 'rgba(255,246,220,0.7)'); r.addColorStop(0.35, 'rgba(255,240,210,0.15)'); r.addColorStop(1, 'rgba(255,240,210,0)');
                 c.fillStyle = r; c.fillRect(0, 0, 64, 64);
             }),
-            size: 1.5, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false,
-        });
+            size: GLARE, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false,
+        }), GLARE);
         this.points = new Points(g, this.mat);
         this.points.frustumCulled = false;
         this.points.renderOrder = 6;
@@ -144,7 +149,9 @@ export class Glare {
         if (this.n < Glare.MAX) this.pos.setXYZ(this.n++, x, y, z);
     }
     flush(night: number) {
-        this.mat.opacity = 0.2 + 0.6 * night;
+        const { size, strong } = glowIn(hazy.value * night);
+        this.mat.size = GLARE * size;
+        this.mat.opacity = (0.2 + 0.6 * night) * strong;
         this.points.geometry.setDrawRange(0, this.n);
         this.points.visible = this.n > 0;
         if (this.n) this.pos.needsUpdate = true;

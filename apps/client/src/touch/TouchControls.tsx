@@ -2,6 +2,7 @@
 // drag anywhere else to look around, and four buttons round the bottom right corner: Hoppa,
 // Spring, the mic (a tap: on or off) and Hälsa (zone K in the HUD design), and in the dark the flashlight. Pick up / throw appears as a prompt
 // when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
+import { fingers } from '../input/playing.ts';
 import { component, effect } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { swimUi } from '../swim/state.ts';
@@ -84,6 +85,7 @@ export const TouchControls = component((ctx) => {
     }
 
     // there with the thumb on the stick: it looks around from here on
+    const offPad = effect(() => { if (!fingers()) { drop(); touch.jump = touch.down = false; } });
     const offAim = effect(() => { if (aiming() && stickId >= 0) { if (lookId < 0) { lookId = stickId; lx = sx; ly = sy; } drop(); } });
 
     // buttons: held ones set a flag while pressed, tap ones raise a one-shot
@@ -102,13 +104,14 @@ export const TouchControls = component((ctx) => {
     document.addEventListener('gesturestart', noGesture);
     document.addEventListener('dblclick', noGesture);
     ctx.onUnmounted(() => {
-        offAim.stop();
+        offAim.stop(); offPad.stop();
         document.removeEventListener('gesturestart', noGesture);
         document.removeEventListener('dblclick', noGesture);
         Object.assign(touch, { moveX: 0, moveY: 0, lookX: 0, lookY: 0, jump: false, jumpPressed: false, down: false });
     });
 
-    return () => (
+    // a hand controller is used: they are away until a finger touches the screen (input/playing.ts), and only the disc is still pulled
+    return () => !fingers() ? golfAiming() && <div class="touch dg-look" {...surface} /> : (
         <div class="touch" {...surface}>
             {ui.stick && (
                 <div class="stick" style={{ left: `${ui.bx}px`, top: `${ui.by}px` }}>

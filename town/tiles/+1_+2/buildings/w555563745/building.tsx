@@ -23,7 +23,7 @@ export default detail('Tandvårdshuset', (s) => {
     }
     // the back wall of the main house above the annex
     const back = new TileWall(m, f, -8.7, 2.82, 1, 0, 0, 1, 17.4);
-    back.boards(2.1, 17.4, 3.2, EAVE, YELLOW, 0.3);
+    back.boards(2.1, 9.6, 3.2, EAVE, YELLOW, 0.3);
     const ring: [number, number][] = [[-8.7, 0.4], [-8.7, 7.2], [0.9, 7.2], [0.9, 2.8], [-6.6, 2.8], [-6.6, 0.4]];
     flatRoof(m, f, ring, 3.35, 0.25, 0.16, ROOF, WHITE, WHITE);
     const rf = f.sub(0, VC, 0);
@@ -65,10 +65,10 @@ export default detail('Tandvårdshuset', (s) => {
     for (const u of [-1.5, 3.2]) chimney(m, f, u, VC, RIDGE - 0.6, RIDGE + 1.1, STEEL, 0.9);
     const annex = s.near(462, -517.2).w;
     windowRow(annex, 3, FL + 0.85, 1.2, 1.3, o);
-    windowRow(back, 3, BELT + 0.75, 1.2, 1.3, o, 9.8, 17);
     back.done();
     const north = s.near(455, -510).w;
     windowRow(north, 2, FL + 0.85, 1.2, 1.4, o);
+    windowRow(north, 3, BELT + 0.75, 1.2, 1.3, o);
     for (const [u, v] of [[3, -10.4], [-1, -10.6]]) barePole(m, f, u, v, s.ground(u, v), 9);
     for (const w of walls) w.done();
 });

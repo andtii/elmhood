@@ -25,7 +25,7 @@ import { seedOf, sitting } from './passengers.ts';
 import { displayText, nextCall } from './next.ts';
 import { OPEN } from './board.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
-import { busModels, type BusModel } from './models.ts';
+import { LINE_SHARE, busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
 import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { ride as myRide } from './riding.ts';
@@ -59,8 +59,12 @@ function signTexture(line: string, head: string, w: number, h: number): CanvasTe
     g.textBaseline = 'middle';
     const fs = Math.round(c.height * 0.72);
     g.font = `bold ${fs}px system-ui, sans-serif`;
-    g.fillText(line, c.height * 0.25, c.height / 2);
-    const lw = g.measureText(line).width + c.height * 0.6;
+    // (the number in a field of its own, as the sign at the back shows that alone)
+    const field = c.width * LINE_SHARE;
+    g.textAlign = 'center';
+    g.fillText(line, field / 2, c.height / 2, field - 8);
+    g.textAlign = 'left';
+    const lw = field + c.height * 0.1;
     g.font = `${Math.round(fs * 0.85)}px system-ui, sans-serif`;
     let text = head;
     while (text.length > 3 && g.measureText(text).width > c.width - lw - 8) text = text.slice(0, -2) + '…';
@@ -180,7 +184,7 @@ function passengers(p: Prepared, v: BusView, t: number) {
     const from = k === 0 ? sc.from : sc.arr[k]!;
     const stay = v.frame.standing && k < n && v.open > OPEN ? Math.max(0, Math.min(1, (tauOf(v.run, t) - from) / ((k === n - 1 ? sc.to : sc.dep[k]!) - from))) : -1;
     const own = myRide.key === v.key ? myRide.seat : -1;
-    v.inside!.seat(sitting(p, v.run.trip, v.key, k, stay).filter(([i]) => i !== own));
+    v.inside!.seat(sitting(p, v.run.trip, v.key, k, stay).filter(([i]) => i !== own), Math.max(0, v.dist - v.model.spec.len / 2));
 }
 
 /** The buses being drawn, by run (the sounds they make: ambience/townSounds.ts). */
@@ -262,6 +266,7 @@ export const Buses = component((ctx) => {
             }
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
+            if (v.inside) v.inside.open = v.open;
             v.night(light.night > 0.05);
             if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside, v.dist, dt);
             fleet.under(v.group.matrix, busModels()[kind], v.dist);

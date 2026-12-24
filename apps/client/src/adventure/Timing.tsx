@@ -1,8 +1,8 @@
 // A snag's timing game (twists.ts, `timing`): a mark runs back and forth over a bar; press J (or
 // the button) while it is in the green field. Hit it as many times as the step asks; a miss only
 // says "nästan". At the bottom of the screen, where the prompts go, while you stand at its spot.
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
 import { gameKey } from '../hud/panels.ts';
 import { promptTakenByOthers } from '../hud/promptFree.ts';
 import { adv, line } from './store.ts';
@@ -68,7 +68,7 @@ export const Timing = component((ctx) => {
                     <i class="zone" style={{ left: `${(g.c - g.w / 2) * 100}%`, width: `${g.w * 100}%` }} />
                     <i class="mark" style={{ left: `${g.pos * 100}%` }} />
                 </div>
-                <button class="adv-btn go" onClick={press}>{st.verb} när den är i det gröna{!TOUCH && <kbd>J</kbd>}</button>
+                <button class="adv-btn go" onClick={press}>{st.verb} när den är i det gröna<Key k="J" /></button>
             </div>
         );
     };

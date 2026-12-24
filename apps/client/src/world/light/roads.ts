@@ -5,7 +5,8 @@
 // it takes the tiles' road material: snow, wet, the lamps. A dashed middle line on a road of two lanes
 // both ways. Pure: it runs in the light worker.
 
-import { MAIN_ROAD } from '../ground/asphalt.ts';
+import { MAIN_ROAD, isSalted } from '../ground/asphalt.ts';
+import { SALTED, SURF } from '../ground/surf.ts';
 import { gridHeight } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { lineDist, segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -14,12 +15,14 @@ import { strip, type V, type XZ } from '../ground/strip.ts';
 import { besideAt, shaped, type Beside, type Laid, type Shaped } from './roadEnds.ts';
 import { across, GRAVEL as LOOSE } from '../ground/wheelTracks.ts';
 import { GRAVEL as SNOWY, lying } from '../ground/plough.ts';
-import { EDGE, POST, SHOULDER, edgeLined, edgePost, hasPosts, lin, shoulderOf } from './roadLook.ts';
-import { NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from '../ground/mends.ts';
+import { EDGE, POST, SHOULDER, edgeLined, edgePost, hasPosts, hasStakes, lin, shoulderOf, snowStake, STAKE } from './roadLook.ts';
+import { CRACK, NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf } from '../ground/mends.ts';
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
 import { Geo } from '../nature/geo.ts';
 import type { Place } from './farms.ts';
+import type { CountrySign } from './countrySigns.ts';
+import { YIELD_TOP, yieldPost } from '../props/signModel.ts';
 import { thingModel } from '../gardens/models.ts';
 
 /** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. A bridge's
@@ -34,6 +37,8 @@ export type RoadParts = { pos: Float32Array; nrm: Float32Array; col: Float32Arra
 export type RoadMesh = RoadParts & {
     /** its bridges' decks, piers and railings: drawn apart, as they throw a shadow (on the rails under them), or null */
     deck: RoadParts | null;
+    /** the crosses at its level crossings and the give-way signs, which shine back at one's lamps, or null */
+    crosses: RoadParts | null;
     /** what is solid of its bridges' decks (their tops and railings) and its level crossings (panels, posts), or null */
     solid: { v: Float32Array; i: Uint32Array } | null };
 
@@ -44,8 +49,10 @@ export const UNDER_ASPHALT = 0.012, SHOULDER_LIFT = 0.04;
 /** What has been mended lies as high as the paint, which it keeps clear of: lower it would flicker from high up, as it is
  *  all one mesh. And how rough the road's own asphalt is, which tells the two apart. */
 export const MEND_LIFT = PAINT_LIFT, ROAD_ROUGH = 0.92;
+/** Nothing else stands along a road so near a level crossing (m from its middle). */
+const BY_RAILS = 12;
 /** What is solid of a cross's post: half its width (m). */
-const POST_R = 0.07;
+const POST_R = 0.07, YIELD_R = 0.04;
 /** The middle line: its width and its dash and gap along the road (m), as on Swedish country roads. */
 export const LINE_W = 0.15, DASH = 3, GAP = 9;
 /** A yard's gravel lies so high over the ground (m), and has a rim so wide. */
@@ -55,11 +62,13 @@ const YARD_LIFT = 0.04, RIM = 1.6;
 export const TREE_ROOM = 2.8;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), YARD = lin('#8b8069'), YARD_RIM = lin('#737a50'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196'), TARRED = lin(TAR), FRESH = lin(NEW);
+/** A road's asphalt: salted in winter or not. */
+const asphaltOf = (r: FarRoad) => S_ASPHALT + (isSalted(r.k) ? SALTED : 0);
 type RGB = [number, number, number];
 /** A corner with a colour of its own, and how much snow may lie on it (plough.ts). */
 type Look = V & { c?: RGB; snow?: number };
 // ground/surf.ts SURF
-const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
+const S_ASPHALT = SURF.asphalt, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
 /** A deck over the line: its slab under the road, the edge beam beyond the road, the kerb on it, the railing's top
  *  and its posts' spacing, a pier's thickness, the longest span between piers, a pier's room to a rail (m). */
 /** The stone on a bank's front, a little above the ground (m). */
@@ -127,6 +136,14 @@ function dashes(pts: readonly XZ[], s0: number, off = 0, w = LINE_W, dash = DASH
  *  each square's diagonal from (i, j) to (i + 1, j + 1). */
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
 
+/** Put a model into the same surface batch as the nearby roads. */
+function appendGeo(d: Out, o: Geo, roughness: number) {
+    const at = d.pos.length / 3;
+    for (let k = 0; k < o.pos.length; k += 3) { d.tuv.push(o.pos[k]! + o.pos[k + 1]!, o.pos[k + 2]! + o.pos[k + 1]!); d.srf.push(S_PLAIN, roughness, 99); }
+    for (const [to, from] of [[d.pos, o.pos], [d.nrm, o.nor], [d.col, o.col]] as const) for (const v of from) to.push(v);
+    for (const k of o.idx) d.idx.push(at + k);
+}
+
 /** `l` as far as to where it first comes in (`inside`: on the yard), a metre in on it, with a point 4 m before; `stop`: how far along it comes in. */
 function withPoint(l: Shaped, inside: (p: XZ) => boolean): Shaped & { stop: number } {
     const pts: XZ[] = [], w: number[] = [];
@@ -148,16 +165,14 @@ function withPoint(l: Shaped, inside: (p: XZ) => boolean): Shaped & { stop: numb
 
 /** The roads of a cell laid on its ground: `parts` each a line with its road and how far along it begins. */
 export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
-    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = []): RoadMesh | null {
+    rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], yields: readonly CountrySign[] = [], details?: Geo, winter = false): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
     const all: Out = { pos, nrm, col, tuv, srf, idx }, size = (g.n - 1) * g.step, inCell = (x: number, z: number) => x >= g.x0 && x < g.x0 + size && z >= g.z0 && z < g.z0 + size;
     /** Stands `o` on the ground at (x, z), its front turned to `yaw`. */
     const stand = (to: Out, o: Geo, x: number, z: number, yaw: number) => {
-        const m = new Geo(), at = to.pos.length / 3, y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z);
+        const m = new Geo(), y = gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z);
         m.append(o, [x, y, z], yaw);
-        for (let k = 0; k < m.pos.length; k += 3) { to.tuv.push(m.pos[k]! + m.pos[k + 1]!, m.pos[k + 2]! + m.pos[k + 1]!); to.srf.push(S_PLAIN, 0.6, 99); }
-        for (const [a, b] of [[to.pos, m.pos], [to.nrm, m.nor], [to.col, m.col]] as const) for (const v of b) a.push(v);
-        for (const k of m.idx) to.idx.push(at + k);
+        appendGeo(to, m, .6);
         return y;
     };
     const samples = { step: g.step, n: g.n, origin: [g.x0, g.z0] as const, heights: g.heights };
@@ -188,8 +203,8 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
             && !parts.some((o) => o.pts !== pts && o.pts.length > 1 && lineDist(o.pts, x, z) < o.r.w / 2);
         const { mends, cracks } = mendsOf({ pts, width: r.w, edge: `${r.k}${r.p[0]},${r.p[1]};${Math.round(pts[0]![0])},${Math.round(pts[0]![1])}`, lined: middleLine(r), country: true }, [], free);
         const flat = (poly: number[][]): V[] => poly.map(([x, , z]) => ({ x: x!, z: z!, s: 0, t: 0 }));
-        for (const p of mends.flatMap(mendPieces)) lay(flat(p.poly), MEND_LIFT, p.new === undefined ? TARRED : ASPHALT.map((c, k) => c + (FRESH[k]! - c) * p.new!) as [number, number, number], S_ASPHALT, half, p.new === undefined ? TAR_ROUGH : NEW_ROUGH, off);
-        for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, TARRED, S_ASPHALT, half, TAR_ROUGH, off);
+        for (const p of mends.flatMap(mendPieces)) lay(flat(p.poly), MEND_LIFT, p.new === undefined ? TARRED : ASPHALT.map((c, k) => c + (FRESH[k]! - c) * p.new!) as [number, number, number], asphaltOf(r), half, p.new === undefined ? TAR_ROUGH : NEW_ROUGH, off);
+        for (const p of cracks.flatMap(crackPieces)) lay(flat(p), MEND_LIFT, ASPHALT.map((c, k) => c + (TARRED[k]! - c) * CRACK) as [number, number, number], asphaltOf(r), half, NEW_ROUGH, off);
     };
     /** A way of gravel, `w` wide, with what cars have made of it across it (ground/wheelTracks.ts), `worn` 0..1 so far along it. */
     const gravel = (quads: V[][], w: number, lift: number, worn: (s: number) => number) => {
@@ -226,7 +241,7 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
         if (pts.length < 2) continue;
         const line = shaped(part, r.w), quads = laid(line), half = r.w / 2, end = line.s0 + line.pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line.pts[i]![0], p[1] - line.pts[i]![1]), 0);
         if (r.g) gravel(quads, r.w, ROAD_LIFT - UNDER_ASPHALT, (s) => Math.min(1, line.first ? (s - line.s0) / 6 : 1, line.last ? (end - s) / 6 : 1));
-        else for (const q of quads) lay(q, ROAD_LIFT, ASPHALT, S_ASPHALT, half);
+        else for (const q of quads) lay(q, ROAD_LIFT, ASPHALT, asphaltOf(r), half);
         const near = nearby(line.pts, line.s0);
         if (!near) continue;
         if (middleLine(r)) for (const q of dashes(near.pts, near.s0)) {
@@ -250,14 +265,19 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
             if (edgeLined(r)) for (const q of dashes(near.pts, near.s0, side * (half - EDGE.in), EDGE.w, EDGE.dash, EDGE.gap)) {
                 if (open(q[0]!.s) && open(q[1]!.s) && !onPanel(crossings, q[0]!.x, q[0]!.z)) lay(q, PAINT_LIFT, PAINT, S_PAINT, EDGE.w / 2);
             }
-            if (hasPosts(r)) for (let i = 0, s = near.s0; i + 1 < near.pts.length; i++) {
-                const a = near.pts[i]!, b = near.pts[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, o = side * (half + POST.out);
-                for (let k = Math.ceil(s / POST.every) * POST.every; k < s + l; k += POST.every) {
-                    const x = a[0] + ux * (k - s) - uz * o, z = a[1] + uz * (k - s) + ux * o;
-                    if (open(k) && inCell(x, z) && !parts.some((q) => q.r !== r && q.pts.length > 1 && lineDist(q.pts, x, z) < q.r.w / 2 + 1)) stand(all, edgePost(), x, z, Math.atan2(ux, uz));
+            /** What stands along this edge, `out` m from the asphalt, one every `every` m from `first` m along the road on: not in a mouth, by a sign, at the rails or on another road. */
+            const along = (every: number, first: number, out: number, put: (x: number, z: number, yaw: number, k: number) => void) => {
+                for (let i = 0, s = near.s0; i + 1 < near.pts.length; i++) {
+                    const a = near.pts[i]!, b = near.pts[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, o = side * (half + out);
+                    for (let k = first + Math.ceil((s - first) / every) * every; k < s + l; k += every) {
+                        const x = a[0] + ux * (k - s) - uz * o, z = a[1] + uz * (k - s) + ux * o;
+                        if (open(k) && inCell(x, z) && !yields.some((q) => Math.hypot(q.x - x, q.z - z) < 4) && !crossings.some((c) => Math.hypot(c.x - x, c.z - z) < BY_RAILS) && !parts.some((q) => q.r !== r && q.pts.length > 1 && lineDist(q.pts, x, z) < q.r.w / 2 + 1)) put(x, z, Math.atan2(ux, uz), k);
+                    }
+                    s += l;
                 }
-                s += l;
-            }
+            };
+            if (hasPosts(r)) along(POST.every, 0, POST.out, (x, z, yaw) => stand(all, edgePost(), x, z, yaw));
+            if (winter && hasStakes(r)) along(STAKE.every, STAKE.first, STAKE.out, (x, z, yaw, k) => stand(all, snowStake((k * 0.618 + (side > 0 ? 0.37 : 0)) % 1), x, z, yaw));
         }
     }
     // the yards and the ways in to them (farms.ts), under the roads they come from; a yard's rim, where grass comes into the gravel, is RIM wide
@@ -281,20 +301,26 @@ export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r
     // the stone under the decks' ends, laid on the banks' fronts as the roads are (lightWork.ts conesOf)
     for (const q of cones) lay(q.map(([x, z]) => ({ x, z, s: 0, t: 0 })), CONE_LIFT, STONE, S_GRANITE, 99);
     const d: Out = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] };
-    const solid = deckMesh(decks, rails, ground, d);
+    const solid = deckMesh(decks, rails, ground, d, (x, z) => (inCell(x, z) ? gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z) : ground(x, z)));
     // level crossings (crossings.ts): the concrete panels in the track, level with the rails, each track's drawn by the
     // cell its crossing point is in; the crosses by the cell they stand in, on that cell's ground
-    for (const cr of crossings) panelMesh(d, cr, (k) => inCell(cr.tracks[k]!.x, cr.tracks[k]!.z), solid);
-    for (const cr of crossings) for (const c of crossesOf(cr, listed)) if (inCell(c.x, c.z)) {
-        const y = stand(d, post(false, cr.tracks.length), c.x, c.z, Math.atan2(c.fx, c.fz));
+    const signs: Out = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] };
+    for (const cr of crossings) panelMesh(d, cr, (k) => inCell(cr.tracks[k]!.x, cr.tracks[k]!.z), solid,
+        { at: (x, z) => gridHeight(g.heights, g.n, g.step, g.x0, g.z0, x, z) + ROAD_LIFT, c: cr.loose ? GRAVEL : ASPHALT, type: cr.loose ? S_GRAVEL : S_ASPHALT });
+    /** A post up to `top` that one walks into, not through. */
+    const stops = (x: number, y: number, z: number, top: number, r: number) => {
         const stem = new Geo(), n = solid.v.length / 3;
-        stem.box([c.x - POST_R, y - 0.3, c.z - POST_R], [c.x + POST_R, y + 3, c.z + POST_R], GREY);
+        stem.box([x - r, y - 0.3, z - r], [x + r, y + top, z + r], GREY);
         for (const v of stem.pos) solid.v.push(v);
         for (const k of stem.idx) solid.i.push(n + k);
-    }
-    if (!idx.length && !d.idx.length) return null;
+    };
+    for (const cr of crossings) for (const c of crossesOf(cr, listed)) if (inCell(c.x, c.z)) stops(c.x, stand(signs, post(false, cr.tracks.length), c.x, c.z, Math.atan2(c.fx, c.fz)), c.z, 3, POST_R);
+    // the give-way signs, in the same mesh: their red and yellow shine back as the crosses' do
+    for (const s of yields) if (inCell(s.x, s.z)) stops(s.x, stand(signs, yieldPost(), s.x, s.z, s.yaw), s.z, YIELD_TOP, YIELD_R);
+    if (details?.count) appendGeo(all, details, .95);
+    if (!idx.length && !d.idx.length && !signs.idx.length) return null;
     const asParts = (o: Out): RoadParts => ({ pos: Float32Array.from(o.pos), nrm: Float32Array.from(o.nrm), col: Float32Array.from(o.col), tuv: Float32Array.from(o.tuv), srf: Float32Array.from(o.srf), idx: Uint32Array.from(o.idx) });
-    return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null,
+    return { ...asParts({ pos, nrm, col, tuv, srf, idx }), deck: d.idx.length ? asParts(d) : null, crosses: signs.idx.length ? asParts(signs) : null,
         solid: solid.i.length ? { v: Float32Array.from(solid.v), i: Uint32Array.from(solid.i) } : null };
 }
 
@@ -356,8 +382,20 @@ export function piersOf(L: number, crossings: { s: number; sin: number }[], clea
     return all.filter((s) => s > 4 && s < L - 4 && clear(s)).sort((a, b) => a - b);
 }
 
+/** The asphalt between a deck's end and the road reaches so far out on the road (m). */
+const LAP = 1.4;
+/** The ends of a deck's line `pts` that a road comes down from, with its way from there: a bridge over the line's (`FarRoad.s`). */
+export function meetsAt(r: FarRoad, pts: XZ[]): [XZ, number, number][] {
+    return (r.s ?? []).flatMap(({ p }): [XZ, number, number][] => {
+        const x = p[0]! / 10, z = p[1]! / 10, e = [pts[0]!, pts[pts.length - 1]!].find((q) => Math.hypot(q[0] - x, q[1] - z) < 0.3);
+        if (!e || p.length < 6) return [];
+        const dx = p[3]! / 10 - x, dz = p[4]! / 10 - z, l = Math.hypot(dx, dz) || 1;
+        return [[e, dx / l, dz / l]];
+    });
+}
+
 /** The decks of bridges over the line into `o` (the roads' one mesh); returns what is solid of them. */
-function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], rails: ArrayLike<number>, ground: (x: number, z: number) => number, o: Out) {
+function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], rails: ArrayLike<number>, ground: (x: number, z: number) => number, o: Out, drawn = ground) {
     const sv: number[] = [], si: number[] = [];
     const vert = (p: V3, n: V3, c: V3, type: number, edge: number) => {
         o.pos.push(p[0], p[1], p[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(p[0] + p[1], p[2] + p[1]); o.srf.push(type, 0.95, edge);
@@ -380,7 +418,7 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], ra
         const L = len[len.length - 1]!, half = d.r.w / 2, top = d.y + ROAD_LIFT, under = d.y - SLAB, edge = half + BEAM;
         // a deck over a dip slopes from its one end's height to the other's (one over the line is level)
         const off = (s: number) => ((d.y2 ?? d.y) - d.y) * (Math.min(Math.max(s, 0), L) / (L || 1));
-        const c = d.r.g ? GRAVEL : ASPHALT, type = d.r.g ? S_GRAVEL : S_ASPHALT;
+        const c = d.r.g ? GRAVEL : ASPHALT, type = d.r.g ? S_GRAVEL : asphaltOf(d.r);
         const side = (i: number): XZ => {
             const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
             return [-dz / l, dx / l];
@@ -410,6 +448,12 @@ function deckMesh(decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[], ra
                 quad([at(s0, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP - 0.08), at(s1, sg * r0, top + RAIL_TOP), at(s0, sg * r0, top + RAIL_TOP)], n, STEEL, S_GRANITE);
                 quad([at(s0, sg * r0, top + KERB), at(s1, sg * r0, top + KERB), at(s1, sg * r0, top + RAIL_TOP), at(s0, sg * r0, top + RAIL_TOP)], n, STEEL, S_GRANITE, { solid: true, draw: false });
             }
+        }
+        // where the road comes up to it at a slant or a little lower than it, asphalt from the deck's end down to the road: no wedge of grass between them
+        for (const [e, dx, dz] of meetsAt(d.r, pts)) {
+            const far: XZ = [e[0] + dx * LAP, e[1] + dz * LAP], [nx, nz] = side(e === pts[0] ? 0 : pts.length - 1), g = -nx * dz + nz * dx > 0 ? 1 : -1, y = d.y + off(e === pts[0] ? 0 : L) + ROAD_LIFT;
+            const on = (u: number): V3 => [e[0] + nx * u * g, y, e[1] + nz * u * g], out = (u: number): V3 => { const x = far[0] - dz * u, z = far[1] + dx * u; return [x, drawn(x, z) + ROAD_LIFT + 0.012, z]; };
+            for (const [a, b] of [[half, 0], [0, -half]] as const) quad([on(a), out(a), out(b), on(b)], [0, 1, 0], c, type, { edges: [a, a, b, b].map((u) => half - Math.abs(u)) });
         }
         // the railings' posts
         for (let s = POSTS / 2; s < L; s += POSTS) for (const sg of [1, -1]) {

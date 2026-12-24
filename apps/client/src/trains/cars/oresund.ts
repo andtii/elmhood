@@ -2,7 +2,7 @@
 // since they were done up (from 2020). What it is made from and what is guessed: refs.md.
 import { CarBuilder, HEAD, MARK, NUMBER, RIBS, SIGN, TAIL, surface, type Surface, type V3 } from './build.ts';
 import { ROW, aspect, uvOf, type Mark } from './atlas.ts';
-import { DARK, UNDER, bellows, bogie, doorway, endWall, hull, onSide as sideOf, pantograph, widthAt, type Door, type LeafLook, type Win } from './shapes.ts';
+import { DARK, LABEL, LID, RELEASE, UNDER, bellows, bogie, fittings, doorway, endWall, hull, onSide as sideOf, pantograph, widthAt, type Door, type LeafLook, type Win } from './shapes.ts';
 import type { CarModel } from './car.ts';
 
 const grey = surface('#cfd2d6'), band = surface('#53575c'), dark = surface('#43464b'), skirt = surface('#4b4e53'), roof = surface('#9b9fa4'), red = surface('#e8452f');
@@ -143,6 +143,8 @@ function end(first: boolean): CarModel {
     // hatches along the shoulder of the roof
     b.into = 'near';
     for (const side of [1, -1]) for (const d of [6.6, 8.4]) b.quad(...onSide(side, at(d) - 0.7, at(d) + 0.5, 3.27, 3.46, 0.012), hatch, [0, 0.7, side]);
+    fittings(b, SECTION, grey, [[LID, at(12.6), 1.13], [LID, at(16.9), 1.13], [LID, at(20.4), 1.13], [LABEL, at(23.2), 1.12]], { at: [at(14.45), at(18.45), at(22.45)], y0: 0.95, y1: 3.22 });
+    fittings(b, SECTION, dark, [[RELEASE, at(10.1) + 0.84, 1.72], [LABEL, at(10.1) + 0.84, 1.52]], { at: [], y0: 0, y1: 0 });
     const front = at(4.7), back = -L + 3.9;
     bogie(b, front, false); bogie(b, back, true);
     b.into = 'both';
@@ -169,6 +171,8 @@ function middle(): CarModel {
     for (const d of doors) { doorway(b, d, SECTION, leafOf(red, false)); sign(b, d, red); }
     mark(b, 'pictograms', 0, 2.89, 0.42, dark);
     roofOf(b, -e + 0.3, e - 0.3, [[-8.6, -5.2], [1.5, 4.6]]);
+    fittings(b, SECTION, grey, [-1, 1].flatMap((s): [number, number, number][] => [[LID, s * 7.2, 1.13], [LABEL, s * 11.4, 1.12]]), { at: [-10.12, -7.97, 7.97, 10.12], y0: 0.95, y1: 3.22 });
+    fittings(b, SECTION, red, doors.flatMap((d): [number, number, number][] => [[RELEASE, d.x + 0.86, 1.72], [LABEL, d.x + 0.86, 1.52]]), { at: [], y0: 0, y1: 0 });
     pantograph(b, 9.4, 3.82, -1);
     bogie(b, 9.1, false); bogie(b, -9.1, true);
     b.into = 'both';

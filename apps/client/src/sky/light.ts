@@ -8,7 +8,8 @@ import { Color } from 'three';
 /** Colours at sun heights (degrees): straight up, along the horizon, near the sun; overcast up and along. */
 const SKY: [h: number, zenith: string, horizon: string, glow: string, glowK: number, greyUp: string, greyAlong: string][] = [
     [-16, '#070d1b', '#121d33', '#24365c', 0, '#10151f', '#1a212e'],
-    [-9, '#0b1630', '#1e2f50', '#4a4468', 0.35, '#141b27', '#222b3a'],
+    // (a June midnight: the sun is no lower than this, and the north stays pale)
+    [-9, '#11244a', '#304a70', '#8fa3ac', 0.75, '#18202d', '#2a3443'],
     [-5, '#16305a', '#4d5f86', '#b06a5a', 0.7, '#242d3c', '#3a4453'],
     [-2, '#28497c', '#93899c', '#e88a52', 0.95, '#3f4a59', '#5b6672'],
     [1, '#3c6ba5', '#d3b49c', '#ffa860', 1, '#5e6975', '#7f8890'],
@@ -49,6 +50,8 @@ export class Light {
     /** how grey the sky is, 0..1 */
     grey = 0;
     stars = 0;
+    /** how much of its colour what lies in the dark has lost to the eye, 0..1 (worldShading.ts) */
+    fade = 0;
     /** metres */
     fogNear = 180; fogFar = 900;
     /** the directional light: the sun's, or the moon's at night */
@@ -69,7 +72,7 @@ export class Light {
 
 /** How light what faces up is in the shade of a clear sky, at sun heights: the eye takes the evening's sky for as bright as
  *  noon's, so the ground under it can't lie black. (A clear sky's own light falls to a third of a grey one's.) */
-const SHADE: [h: number, light: number][] = [[-9, 0.245], [-5, 0.27], [-2, 0.34], [1, 0.48], [5, 0.52], [12, 0.52], [30, 0.44], [50, 0.42]];
+const SHADE: [h: number, light: number][] = [[-16, 0.245], [-9, 0.29], [-5, 0.3], [-2, 0.34], [1, 0.48], [5, 0.52], [12, 0.52], [30, 0.44], [50, 0.42]];
 /** How much of a sky's light comes from high up, on what faces up (dome.ts' gradient, summed). */
 const FROM_ABOVE = 0.91;
 /** How strong the sun is at its height. A low one lights little, but what it does reach, a wall, a tree top, it lights some
@@ -78,6 +81,8 @@ const FROM_ABOVE = 0.91;
 const STRONG: [h: number, key: number][] = [[-0.8, 0], [0, 0.3], [1, 1], [2, 1.9], [3, 2.9], [4, 3.8], [6, 4.9], [8, 5.4], [12, 5.7], [16, 5.4], [20, 4.5], [28, 3.4], [90, 3.4]];
 const luma = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
+/** How much colour the dark takes at night: grass and hedges aren't a day's green then (the owner's choice between this, none and 0.75). */
+const FADES = 0.4;
 /** How much more the light of a night is worth to eyes used to the dark. */
 const ADAPT = 1.1;
 const NIGHT_PLANTS = new Color('#8ea6da'), NIGHT_FIGURES = new Color('#7f93c8');
@@ -97,7 +102,8 @@ export function lightAt(q: LightIn, out: Light): Light {
     out.night = 1 - smooth(q.sun, -5, 1);
     // under thick cloud dusk comes a little earlier
     out.night = Math.max(out.night, (1 - smooth(q.sun, -2, 5)) * out.grey);
-    out.stars = (1 - smooth(q.sun, -12, -5)) * (1 - out.grey);
+    out.stars = (1 - smooth(q.sun, -16, -6)) * (1 - out.grey);
+    out.fade = FADES * out.night;
     out.glowK = mix(a.glowK, b.glowK, k) * (1 - out.grey);
     out.horizon.lerp(tmp.lerpColors(a.greyAlong, b.greyAlong, k), out.grey);
     out.zenith.lerp(tmp.lerpColors(a.greyUp, b.greyUp, k), out.grey);
@@ -108,7 +114,8 @@ export function lightAt(q: LightIn, out: Light): Light {
     out.fogFar = 900 * Math.pow(0.07, haze);
 
     // the sun until it has set, then the moon: whichever it is has no light at the change
-    const through = (1 - 0.94 * out.grey) * (1 - 0.35 * smooth(q.cloud, 0.2, 0.7));
+    // (none at all through a closed sky: the little that did glittered on the lake in the rain)
+    const through = (1 - 0.94 * out.grey) * (1 - smooth(out.grey, 0.7, 1)) * (1 - 0.35 * smooth(q.cloud, 0.2, 0.7));
     const sunK = smooth(q.sun, -0.8, 13);
     out.moonlight = q.sun < -1;
     if (!out.moonlight) {
@@ -189,6 +196,22 @@ export class BakedLook {
     }
 }
 
+/** What reaches a cellar of its lamps by way of its walls, from above and from below, and how light people and plants are there. */
+const CELLAR_UP = new Color('#e3d6c3'), CELLAR_DOWN = new Color('#d9cdbd'), CELLAR_SEEN = new Color(0.86, 0.8, 0.72);
+
+/** Down in a cellar the sky has no part in the light, whatever the hour: only its lamps, on as in the evening. `k`: how far down one
+ *  is, 0..1 (Sky.tsx lets it come and go). */
+export function inCellar(l: Light, k: number): Light {
+    if (k <= 0) return l;
+    l.keyIntensity *= 1 - k; l.shadow *= 1 - k; l.envIntensity *= 1 - k;
+    l.fillIntensity = mix(l.fillIntensity, 2.8, k);
+    l.fillUp.lerp(CELLAR_UP, k); l.fillDown.lerp(CELLAR_DOWN, k);
+    l.plants.lerp(CELLAR_SEEN, k); l.figures.lerp(CELLAR_SEEN, k);
+    l.night = mix(l.night, 1, k);
+    l.fade *= 1 - k; // its lamps show every colour
+    return l;
+}
+
 /** How much farther than light.ts' fog (900 m on a clear day) the haze closes when the camera sees
  *  `view` m: all the way on a clear day, no farther in fog, rain and snow. */
 export function fogReach(q: Pick<LightIn, 'fog' | 'rain' | 'snowfall'>, view: number): number {
@@ -196,13 +219,13 @@ export function fogReach(q: Pick<LightIn, 'fog' | 'rain' | 'snowfall'>, view: nu
     return Math.pow(Math.max(1, view / 900), 1 - haze);
 }
 
-/** How far one goes in thick fog for it to take all but a third of the light (of the haze's end), and in the hardest rain (m). */
-const FOG_REACH = 0.48, RAIN_REACH = 420;
+/** How far one goes in thick fog for it to take all but a third of the light (of the haze's end), and in the hardest rain and snow (m). */
+const FOG_REACH = 0.48, RAIN_REACH = 420, SNOW_REACH = 120;
 
-/** What fog and rain take of the light for every metre, from the first one (worldShading.ts' `thickFog`): `share`: how much of the haze goes by that
+/** What fog, rain and snow take of the light for every metre, from the first one (worldShading.ts' `thickFog`): `share`: how much of the haze goes by that
  *  and not by three's own curve, `per`: 1 / the metres that leave a third. Rain is thin: the far hills go first, by how hard it falls, a drizzle
- *  changes next to nothing. `far`: where the haze ends (m). */
-export function veilOf(fog: number, rain: number, far: number): { share: number; per: number } {
-    const thick = smooth(fog, 0.2, 0.6), wet = smooth(rain, 0.05, 0.4);
-    return { share: Math.max(thick, wet), per: thick / (far * FOG_REACH) + wet * rain / RAIN_REACH };
+ *  changes next to nothing. Falling snow hides far more: the end of the street goes. `far`: where the haze ends (m). */
+export function veilOf(fog: number, rain: number, snowfall: number, far: number): { share: number; per: number } {
+    const thick = smooth(fog, 0.2, 0.6), wet = smooth(rain, 0.05, 0.4), white = smooth(snowfall, 0.05, 0.4);
+    return { share: Math.max(thick, wet, white), per: thick / (far * FOG_REACH) + wet * rain / RAIN_REACH + white * snowfall / SNOW_REACH };
 }

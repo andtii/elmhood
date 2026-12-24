@@ -63,6 +63,7 @@
 .pin-start:active { transform: translateY(3px); }
 .pin-shortcut,.pin-record { margin-top: 17px; color: #bbc8e2; font: 600 13px/1.5 system-ui; white-space: pre-line; }
 .arc-over .pin-shortcut::after { content: ' / A på handkontroll'; }
+[data-by="pad"] .arc-over .pin-shortcut::after { content: none; }
 .pin-record { color: #ffd883; margin-top: 10px; overflow-wrap: anywhere; }
 .pin-record:empty { display: none; }
 @media (pointer: coarse) { .pin-shortcut { display: none; } }

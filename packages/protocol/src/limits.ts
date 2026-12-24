@@ -35,3 +35,11 @@ export const HIDE_FIND_RANGE = 4;
  *  one player, and `block` / `unblock` messages a connection may send a minute (each carries a list). */
 export const BLOCKS_MOST = 500;
 export const BLOCKS_A_MINUTE = 30;
+
+/** Nobody who is in town is silent for this long (ms; a page tells something every few seconds, a hidden one too: stateSend.ts): their line is dead, and
+ *  they are out of town as when it closes, their seat in a game held (games.ts, SEAT_HOLD_MS). */
+export const LINE_DEAD_MS = 30000;
+
+/** Whoever's connection breaks (another network, the page loaded anew) keeps their place in a group call and at an arcade machine this
+ *  long (ms): there the others stand and wait. (A seat in a game longer: games.ts.) */
+export const BRIEF_HOLD_MS = 30000;

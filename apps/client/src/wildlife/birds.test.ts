@@ -90,7 +90,10 @@ describe('birds', () => {
     it('come down clear of streets, houses, trees and things', () => {
         for (const id of centre) {
             const t = load(id), site = siteOf(t);
-            const bad = openGround(t).filter(([x, z]) => site.onRoad(x, z, PATCH) || site.inHouse(x, z) || site.atPoint(x, z, PATCH) || site.atBarrier(x, z, PATCH));
+            const steps = openGround(t);
+            let s = steps.next();
+            while (!s.done) s = steps.next();
+            const bad = s.value.filter(([x, z]) => site.onRoad(x, z, PATCH) || site.inHouse(x, z) || site.atPoint(x, z, PATCH) || site.atBarrier(x, z, PATCH));
             expect(bad, id).toEqual([]);
         }
     });

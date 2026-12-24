@@ -10,6 +10,7 @@ import { asSeen, inView, lastLook, mayBeInView } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
 import { Blades } from './blades.ts';
 import { grassMaterial } from './grassMaterial.ts';
+import { noGrass } from './noGrass.ts';
 import { MEADOW_CELL, MEADOW_N, kindOf, type MeadowMask } from './meadowPlan.ts';
 import { hashXZ, rng } from './rand.ts';
 import type { PutStand } from './undergrowth.ts';
@@ -140,6 +141,7 @@ export function buildMeadow(t: GenTile, mask: MeadowMask, stand: PutStand): () =
         const tall = highAt(i, j), kind = kindOf(mask, at);
         if (!tall || !kind || kind === 'forest') return (cells[at] = null);
         const { y: autumn, w: dull } = seasonLook.value, gx = minX + (i + 0.5) * MEADOW_CELL, gz = minZ + (j + 0.5) * MEADOW_CELL;
+        if (noGrass.at(gx, gz, HALF + 0.5)) return (cells[at] = null);
         // a stretch ends in lower and thinner grass: `inner` is how many of the four beside it have any
         const inner = [highAt(i - 1, j), highAt(i + 1, j), highAt(i, j - 1), highAt(i, j + 1)].reduce((n, h) => n + (h ? 0.25 : 0), 0);
         const seed = rng(hashXZ(gx, gz, 91)), f = seed(), rim = 0.45 + 0.55 * inner;
@@ -166,7 +168,7 @@ export function buildMeadow(t: GenTile, mask: MeadowMask, stand: PutStand): () =
     const put = (k: Kind, cell: Cell, at = cell.m) => { const to = kinds[k]; to.m.set(at, to.n * 16); to.c.set(cell.c, to.n++ * 3); };
     const far = asSeen(t.bounds, REACH + HALF, (x, z) => {
         for (const k of Object.values(kinds)) k.n = 0;
-        const { y: autumn, w: dull } = seasonLook.value, now = `${dull.toFixed(2)} ${autumn > 0}`, all = REACH + HALF;
+        const { y: autumn, w: dull } = seasonLook.value, now = `${dull.toFixed(2)} ${autumn > 0} ${noGrass.version}`, all = REACH + HALF;
         if (now !== season) { season = now; cells = []; }
         const cell = (v: number, o: number) => Math.floor((v - o) / MEADOW_CELL), clamp = (v: number) => Math.max(0, Math.min(MEADOW_N - 1, v));
         if (environment.snowCover < SNOWED && x > minX - all && x < minX + 250 + all && z > minZ - all && z < minZ + 250 + all) {

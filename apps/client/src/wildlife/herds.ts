@@ -7,6 +7,7 @@
 // a deer or two that wander the streets and squares (always in the town centre). Each herd picks
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
+import type { Color } from 'three';
 import { rng } from '../world/nature/rand.ts';
 import { hashString, inRing, segSegDist, tileOfWorld } from '@elmhood/protocol';
 import region from '../../../../town/region.json' with { type: 'json' };
@@ -14,7 +15,7 @@ import { placedRings } from './placed.ts';
 
 export type XZ = [number, number];
 
-export type Member = { ox: number; oz: number; phase: number; scale?: number; young?: boolean; male?: boolean };
+export type Member = { ox: number; oz: number; phase: number; scale?: number; young?: boolean; male?: boolean; /** laid over the kind's own colours (grazers.ts) */ coat?: Color };
 
 export type Herd = {
     id: string;
@@ -47,8 +48,8 @@ const STREET_CLEAR = 1.5; // the same on streets, where houses stand close
 const STREETS = new Set(['residential', 'living_street', 'pedestrian', 'service', 'unclassified', 'tertiary', 'footway']);
 const STEP = 6;           // metres between candidate spots along a street
 
-/** Building walls, shorelines and what is placed in the town (placed.ts) near a point, for keeping herds clear of them. */
-export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
+/** Building walls, shorelines and what is placed in the town (placed.ts) near a point, for keeping herds clear of them; `carParks`: those too, for their cars. */
+export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number, carParks = false) {
     type Ring = { f: XZ[]; minX: number; maxX: number; minZ: number; maxZ: number };
     const rings: Ring[] = [];
     const take = (f: XZ[]) => {
@@ -58,7 +59,7 @@ export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
         rings.push({ f, minX, maxX, minZ, maxZ });
     };
     for (const b of t.buildings) take(b.footprint);
-    for (const a of t.areas) if (a.kind === 'water') take(a.ring);
+    for (const a of t.areas) if (a.kind === 'water' || (carParks && a.kind === 'parking')) take(a.ring);
     for (const f of placedRings()) take(f as XZ[]);
     return {
         inside: ([x, z]: XZ) => rings.some(({ f, minX, maxX, minZ, maxZ }) => x >= minX && x <= maxX && z >= minZ && z <= maxZ && inRing(f, x, z)),
@@ -95,11 +96,13 @@ export type HerdOpts = {
     roam?: number;
     /** how far a young one stands from the herd's spot: [min, extra] (default [0.5, 1.2]) */
     youngSpread?: [number, number];
+    /** out of car parks: they would stand in the cars there */
+    carParks?: true;
     /** a further test for a spot (a === b) and for the walk between two spots */
     allow?: (a: XZ, b: XZ) => boolean;
 };
-const WOODS: HerdOpts = { clear: CLEAR, spread: [1.5, 2.5], jitter: [2, 3], tries: 3, period: [40, 40] };
-const STREET: HerdOpts = { clear: STREET_CLEAR, spread: [0.8, 0.7], jitter: [0, 1], tries: 8, period: [40, 40] };
+const WOODS: HerdOpts = { clear: CLEAR, spread: [1.5, 2.5], jitter: [2, 3], tries: 3, period: [40, 40], carParks: true };
+const STREET: HerdOpts = { clear: STREET_CLEAR, spread: [0.8, 0.7], jitter: [0, 1], tries: 8, period: [40, 40], carParks: true };
 
 /** One herd that moves between spots picked from `pool` near a home picked from `homes`; every
  *  spot sees every other one (no house or water in between), so any move is a straight walk. The
@@ -108,7 +111,7 @@ export function buildHerd(t: GenTile, r: () => number, id: string, pool: XZ[], h
     const home = homes[Math.floor(r() * homes.length)];
     const roam = o.roam ?? ROAM, ys = o.youngSpread ?? [0.5, 1.2];
     const near = pool.filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) < roam);
-    const walls = obstaclesNear(t, home, roam + 10);
+    const walls = obstaclesNear(t, home, roam + 10, o.carParks);
     const spots: XZ[] = [];
     for (let i = 0; i < MAX_SPOTS * o.tries && spots.length < MAX_SPOTS && near.length; i++) {
         const [x, z] = near[Math.floor(r() * near.length)];
@@ -177,9 +180,9 @@ function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
             }
         }
     }
-    // squares (mapped as parking or pedestrian areas): their middle, if it lies inside
+    // squares (mapped as pedestrian areas): their middle, if it lies inside
     for (const a of t.areas) {
-        if (a.kind !== 'parking' && a.kind !== 'pedestrian') continue;
+        if (a.kind !== 'pedestrian') continue;
         const n = a.ring.length;
         const c: XZ = [a.ring.reduce((s, q) => s + q[0], 0) / n, a.ring.reduce((s, q) => s + q[1], 0) / n];
         if (inRing(a.ring, c[0], c[1])) { out.push(c); sq.push(c); }

@@ -2,10 +2,10 @@
 // Pure, tested in flight.test.ts on the town's own houses and trees. Nothing is sent: every page reckons it from the clock.
 import { civilOf } from '@elmhood/protocol';
 import type { DeckFrame } from '../vehicles/deck.ts';
+import { Flights } from '../vehicles/flights.ts';
 import { paced, placeOn, rounded, sampled, spotAt, type Loop, type P } from '../vehicles/loop.ts';
-import { dayMin, momentOf, weekdayOf, type Limits } from '../world/badWeather.ts';
+import { weekdayOf, type Limits } from '../world/badWeather.ts';
 
-const MIN = 60_000;
 /** Its field, the grass pitch west of the railway: the basket's middle, and the ground there. */
 export const FIELD = { x: -330, z: -412, y: 140.12 };
 /** The first flight and the last (minutes into the Swedish day), and between them. */
@@ -38,30 +38,10 @@ export function way(k: number): Way {
 }
 export const WAY_COUNT = WAYS.length;
 
-/** `?balloon=<min>`: every day is a flying day, night and day, and the timetable so many minutes on; null: as it is. */
-export const pretend = { min: null as number | null };
-
 /** Is that day (days since 1970) one it flies: the first Saturday of its month. */
 export const flyingDay = (days: number) => civilOf(days).d <= 7 && weekdayOf(days) === 5;
-/** The Swedish day of a moment, and the minutes into it, as the timetable has them. */
-const local = (ms: number) => dayMin(ms + (pretend.min ?? 0) * MIN);
-const real = (day: number, min: number) => momentOf(day, min) - (pretend.min ?? 0) * MIN;
-const span = () => (pretend.min === null ? { first: FIRST, last: LAST } : { first: 0, last: 1440 - EVERY });
-const open = (day: number) => pretend.min !== null || flyingDay(day);
-
-/** The next flight at `ms` or after, that isn't called off: when it goes (ms). */
-export function nextFlight(ms: number, off: (at: number) => boolean = () => false): number {
-    const { day, min } = local(ms), { first, last } = span();
-    for (let d = 0; d < 40; d++) {
-        if (!open(day + d)) continue;
-        for (let s = first; s <= last; s += EVERY) if (d > 0 || s > min) { const at = real(day + d, s); if (!off(at)) return at; }
-    }
-    return NaN;
-}
-/** The next day it flies, today too until its last flight has gone: noon of it (ms). */
-export function nextDay(ms: number): number { const { day, min } = local(ms), { last } = span(); for (let d = 0; ; d++) if (open(day + d) && (d > 0 || min <= last)) return real(day + d, 720); }
-/** Does it fly today (from the morning until the last one has gone)? */
-export const flysToday = (ms: number) => { const { day, min } = local(ms); return open(day) && min <= span().last; };
+/** `?balloon=<min>` sets its `pretend`. */
+export const flights = new Flights({ first: FIRST, last: LAST, every: EVERY, before: BEFORE, open: flyingDay });
 
 export type BalloonFrame = DeckFrame & {
     /** how full of air it is: 0 packed on the field, 1 up */
@@ -78,21 +58,19 @@ const ease = (u: number) => { const t = Math.max(0, Math.min(1, u)); return t * 
 const burst = (t: number, every: number, on: number) => { const p = ((t % every) + every) % every; return Math.max(0, Math.min(1, p / 0.25, (on - p) / 0.35)); };
 const spot = { i: 0, u: 0, v: 0 }, place = { x: 0, z: 0, yaw: 0 };
 /** Which way it goes on a flight. */
-export const wayOf = (at: number) => { const { day, min } = local(at); return (Math.round(min / EVERY) + day) % WAYS.length; };
+export const wayOf = (at: number) => { const { day, min } = flights.local(at); return (Math.round(min / EVERY) + day) % WAYS.length; };
 
 /** The balloon at the server's time `ms`; `off(at)`: is the flight that goes at `at` called off? */
 export function balloonAt(ms: number, off: (at: number) => boolean, out: BalloonFrame): BalloonFrame {
-    const { day, min } = local(ms), { first, last } = span();
     out.x = FIELD.x; out.z = FIELD.z; out.y = FIELD.y; out.yaw = 0; out.slope = 0; out.standing = true; out.fill = 0; out.at = NaN; out.off = false; out.t = -1; out.fire = 0;
-    if (!open(day) || min < first - BEFORE) { if (pretend.min === null) return out; }
-    // the window we are in: BEFORE its flight goes until BEFORE the next
-    const n = Math.floor((min - (first - BEFORE)) / EVERY), slot = first + n * EVERY, since = min - (slot - BEFORE), goes = slot >= first && slot <= last;
-    const up = (s: number) => s >= first && s <= last && !off(real(day, s)), was = up(slot - EVERY) || (pretend.min !== null && slot === first), will = up(slot);
+    const g = flights.window(ms);
+    if (!g) return out;
+    const { day, slot } = g, since = g.since + BEFORE, was = flights.flies(day, slot - EVERY, off) || (flights.pretend !== null && flights.isFirst(slot)), will = flights.flies(day, slot, off);
     out.fill = will === was ? (will ? 1 : 0) : ease(will ? since / FILL : 1 - since / FILL);
-    if (!goes) return out;
-    out.at = real(day, slot); out.off = !will;
+    if (!g.goes) return out;
+    out.at = g.at; out.off = !will;
     if (!will) return out;
-    const t = (min - slot) * 60, k = wayOf(out.at), w = way(k);
+    const t = g.since * 60, k = wayOf(out.at), w = way(k);
     if (t < 0) { if (t > -150) out.fire = burst(t, 11, 2.2); return out; }
     if (t >= w.time) return out;
     out.standing = false; out.t = t;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODELS, carLength } from '@elmhood/traffic';
-import { carModels, modelOf, paintOf } from '../traffic/models.ts';
+import { besideOf, carModels, modelOf, paintOf } from '../traffic/models.ts';
+import { BESIDE, BRAKING, DRIVING, FARE, HOLLOW, NIGHT, TO_LEFT, TO_RIGHT } from './material.ts';
 import { busModels } from '../buses/models.ts';
 
 describe('vehicles', () => {
@@ -16,7 +17,8 @@ describe('vehicles', () => {
             expect(geo.boundingBox!.min.y).toBeCloseTo(0, 2);   // on the road
         }
         cars.forEach((m, i) => {
-            expect(m.geo.userData.near[1] / 3).toBeLessThan(3200);   // (a car park holds dozens near by)
+            expect(m.geo.userData.near[1] / 3).toBeLessThan(3350);   // (within 18 m)
+            expect(m.geo.userData.mid[1] / 3).toBeLessThan(2400);   // (a car park holds dozens near by)
             expect(m.len).toBe(carLength((i >> 1) * 16));
             expect(m.geo.userData.far[1] / 3).toBeLessThan(220);
             expect(Math.abs(m.geo.boundingBox!.max.z - m.len / 2)).toBeLessThan(0.1);
@@ -33,5 +35,14 @@ describe('vehicles', () => {
         }
         expect(seen.size).toBe(8);
         expect(paints.size).toBeGreaterThan(9);
+    });
+    it('about one driver in three has somebody beside them, the same car always', () => {
+        let n = 0;
+        for (let id = 1; id <= 3000; id++) { const b = besideOf((id % MODELS) * 16, id); expect(besideOf((id % MODELS) * 16, id)).toBe(b); if (b) n++; }
+        expect(n / 3000).toBeGreaterThan(0.3);
+        expect(n / 3000).toBeLessThan(0.4);
+        // (what a vehicle says of itself is one sum: each a power of two of its own)
+        const all = [NIGHT, BRAKING, TO_LEFT, TO_RIGHT, DRIVING, HOLLOW, FARE, BESIDE];
+        expect(all.reduce((a, b) => a + b, 0)).toBe(2 ** all.length - 1);
     });
 });

@@ -3,7 +3,7 @@
 .gr-panel p { margin: 0; padding: 0 4px; line-height: 1.4; }
 .gr-panel button { font: 600 15px Nunito, sans-serif; color: inherit; cursor: pointer; }
 .gr-panel button:disabled { opacity: 0.4; cursor: default; }
-.gr-panel button.pad-focus, .gr-big:focus-visible { outline: 3px solid #F2C14E; outline-offset: 2px; }
+.gr-big:focus-visible { outline: 3px solid #F2C14E; outline-offset: 2px; }
 .gr-tags { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .gr-tag { display: flex; align-items: center; gap: 10px; }
 .gr-tag div { flex: 1; min-width: 0; }

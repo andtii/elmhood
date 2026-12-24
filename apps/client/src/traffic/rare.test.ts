@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MODELS, carLength } from '@elmhood/traffic';
 import { CAR_WORDS, ONE_IN, RARE, drivenModel, rareModel, rareOf } from './rare.ts';
 import { sightingLine } from '../sightings.ts';
@@ -71,5 +71,19 @@ describe('the rare cars', () => {
         expect(rareSound('whine', 5, 0).gain).toBe(0);
         expect(rareSound('whine', 5, 14).gain).toBeGreaterThan(0.05);
         for (const k of ['v8', 'whine', 'putter'] as const) expect(rareSound(k, RARE_EAR + 1, 14).gain).toBeLessThan(0.003);
+    });
+});
+
+it('a rare one\'s model made a part a picture is the same as at once', () => {
+    vi.resetModules();
+    return import('./rare.ts').then((fresh) => {
+        let pictures = 1;
+        while (!fresh.rareReady(0)) pictures++;
+        expect(pictures).toBeGreaterThan(4);
+        const a = fresh.rareModel(0), b = rareModel(0);
+        expect(a).not.toBe(b);
+        expect(a.geo.userData).toEqual(b.geo.userData);
+        for (const k of ['position', 'color', 'aPart']) expect(a.geo.getAttribute(k).array).toEqual(b.geo.getAttribute(k).array);
+        expect(fresh.rareReady(0)).toBe(true);
     });
 });

@@ -7,13 +7,15 @@ import { signal } from 'sigx';
 import { isMatch, type Board, type ClientMessage, type GameInfo, type GameKind, type MatchOutMsg } from '@elmhood/protocol';
 import { Follower, readFrame, type Pad } from '@elmhood/gamekit';
 import { A, B, SPRINT, TEAM_GAMES, TeamPlay, sized, type TeamEvent, type TeamRules } from '@elmhood/sports';
+import { COURT, holds } from '../input/games.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
 import { isTeamSport, rulesFor, sportOf } from './sports.ts';
 import { happening, readTeam, teamView, type Frame } from './frame.ts';
 import { EndScreen, MOVE_KEYS, sideOf, takesKey } from './sides.ts';
-import { gamepad, moving } from './moving.ts';
+import { moving } from './moving.ts';
+import { gamepad } from '../input/pad.ts';
 
 import { sendPad } from '../games/sendPad.ts';
 
@@ -123,8 +125,7 @@ export function readPad(): Pad {
     if (gp) {
         const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
         if (Math.hypot(ax, ay) > 0.2) { mx = ax; my = ay; }
-        const bt = (i: number) => !!gp.buttons[i]?.pressed;
-        a ||= bt(0) || bt(7); b ||= bt(2) || bt(1); sprint ||= bt(4) || bt(5) || bt(6);
+        a ||= holds(gp, COURT.a); b ||= holds(gp, COURT.b); sprint ||= holds(gp, COURT.sprint);
     }
     if (Math.hypot(touch.moveX, touch.moveY) > 0.1) { mx = touch.moveX; my = -touch.moveY; }
     a ||= courtTouch.a || mouse.has(0); b ||= courtTouch.b || mouse.has(2); sprint ||= courtTouch.sprint || touch.run;

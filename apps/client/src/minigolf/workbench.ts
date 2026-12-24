@@ -52,7 +52,7 @@ function hit() {
     n++;
     sounds.putt(mini.power);
     view.event('hit', x, y, lying().z);
-    putt = playing(putting(HOLES[k]!, x, y, controls.aim, speedOf(mini.power), clock() - lag, s), performance.now(), mini.survey ? [] : looks.get(k)?.slow);
+    putt = playing(putting(HOLES[k]!, x, y, controls.aim, speedOf(mini.power), clock() - lag, s), performance.now(), mini.survey ? [] : looks.get(k)?.slow, looks.get(k)?.stay);
 }
 function draw(now: number) {
     requestAnimationFrame(draw);
@@ -63,7 +63,7 @@ function draw(now: number) {
     const t = p ? putt!.shot.t0 + p.since : clock() - (lag *= Math.exp(-dt * 1.5));
     if (p) lag = clock() - t;
     mini.ready = !putt && !v.opening;
-    view.update({ ball: p?.ball ?? lying(), visible: !p?.ball.hidden, colour: PINK, t, dt, turn: 0, s, shot: putt?.shot ?? null, since: p?.since ?? 0 });
+    view.update({ ball: p?.ball ?? lying(), visible: !p?.ball.hidden && !(p && putt!.shot.holed && p.since >= putt!.shot.time), colour: PINK, t, dt, turn: 0, s, shot: putt?.shot ?? null, since: p?.since ?? 0 });
     if (p?.done && (over += dt) > 0.6) {
         const e = putt!.shot;
         over = 0;

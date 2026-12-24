@@ -1,7 +1,7 @@
 // The summer course, played: loaded when one goes through the door. The loading, the aim and the stroke, the
 // few words on the screen, and out through the door again. So far all nine holes, alone.
 import { signal } from 'sigx';
-import { LITE, TOUCH } from '../../device.ts';
+import { LITE } from '../../device.ts';
 import { gameScreen } from '../../games/gameScreen.ts';
 import { padNav } from '../../games/pad.ts';
 import { typingIn } from '../../hud/typing.ts';
@@ -18,6 +18,9 @@ import { loadModels, type Models } from './models.ts';
 import { GRADES, SummerView, type Grade } from './view/scene.ts';
 import '../minigolf.css';
 import './sommar.css';
+import { hits, padLine, MINIGOLF as PAD } from '../../input/games.ts';
+import { gamepad } from '../../input/pad.ts';
+import { told } from '../../input/playing.ts';
 
 /** The course on the page now: the bar over it has the way out (games/GameBar.tsx). */
 const here = signal({ on: false });
@@ -49,7 +52,7 @@ export function openSummer(onClose: () => void): Summer {
     let view: SummerView | null = null, closed = false, raf = 0, last = 0, arrived = 0;
     let lie: [number, number] = [...h.tee] as [number, number], floor = 0, aim = 0, power = 0.5, strokes = 0, inside = false, shot: Shot | null = null, shotAt = 0, evAt = 0, holed = false, over = false, next = () => {}, note = '', noteTill = 0, before = 0, ready = false;
     const clock = () => (serverNow() / 1000) % 86400, say = (s: string, sec = 2.2) => { note = s; noteTill = performance.now() + sec * 1000; };
-    const aimed = () => { const s = address(h, ...lie, floor); aim = s.aim; power = s.power; q('.mg-how').textContent = `${TOUCH ? 'Dra för att sikta' : 'Dra eller ← → · ↑ ↓ styrka · Slå med mellanslag'} · Till hål ${metres(s.distance)}`; };
+    const aimed = () => { const s = address(h, ...lie, floor); aim = s.aim; power = s.power; q('.mg-how').textContent = `${told({ keys: 'Dra eller ← → · ↑ ↓ styrka · Slå med mellanslag', touch: 'Dra för att sikta', pad: padLine(PAD) })} · Till hål ${metres(s.distance)}`; };
     /** On to hole k. */
     const to = (k: number) => { hole = k; h = SOMMAR[k]!; q('.mg-hole').textContent = `${h.n} / 9`; q('.mg-bar strong').textContent = h.name; q('.so-par').textContent = `Par ${h.par}`; view?.hole(k); again(); };
     const again = () => { lie = [...h.tee] as [number, number]; floor = 0; strokes = 0; shot = null; holed = over = false; before = 0; done.hidden = true; note = ''; aimed(); if (view) view.look = 'ball'; };
@@ -67,7 +70,7 @@ export function openSummer(onClose: () => void): Summer {
         done.innerHTML = `<b>${word}</b><span>${h.name} på ${strokes} slag (par ${h.par})</span>${hole || last ? `<span>Totalt ${sum} slag (par ${par})</span>` : ''}<div><button class="mg-hit so-next">${last ? 'Spela från början' : 'Nästa hål'}</button><button class="so-again">Slå om hålet</button></div>`; done.hidden = false; next = () => { if (last) card.length = 0; to(last ? 0 : hole + 1); }; q('.so-next').addEventListener('click', () => next()); q('.so-again').addEventListener('click', again); };
 
     // ---------- the hands ----------
-    const keys = new Map<string, number>(), pad = padNav('.so-done', '.so-next');
+    const keys = new Map<string, number>(), pad = padNav('.so-done', '.so-next'), pressed = hits();
     const down = (e: KeyboardEvent) => {
         if (typingIn(e.target) && e.target !== range) return;
         if (!e.metaKey && !e.ctrlKey) e.stopPropagation(); // the town hears nothing of it
@@ -86,9 +89,9 @@ export function openSummer(onClose: () => void): Summer {
     range.addEventListener('input', () => { power = Number(range.value); }); q('.mg-meter .mg-hit').addEventListener('click', hit); q('.so-look').addEventListener('click', survey);
     const resize = () => view?.resize(root.clientWidth, root.clientHeight); addEventListener('resize', resize);
     const hands = (dt: number) => {
-        const g = navigator.getGamepads?.()[0];
+        const g = gamepad();
         if (over) { if (g) pad.step(g, () => close()); return; }
-        if (g && pad.pressed(g, 3)) survey(); if (g && pad.pressed(g, 0)) hit(); if (!ready) return;
+        if (g && pressed(g, PAD.look)) survey(); if (g && pressed(g, PAD.hit)) hit(); if (!ready) return;
         const now = performance.now(), on = (c: string) => Number(keys.has(c) && now - keys.get(c)! > 150), axis = (i: number, lo: string, hi: string) => { const v = g?.axes[i] ?? 0; return on(hi) - on(lo) + (Math.abs(v) > 0.15 ? v ** 3 : 0); }, st = Math.min(0.05, dt);
         aim += axis(0, 'ArrowLeft', 'ArrowRight') * st * (keys.has('ShiftLeft') ? 0.15 : 1.55); power = strength(power - axis(1, 'ArrowUp', 'ArrowDown') * st * 0.48);
     };

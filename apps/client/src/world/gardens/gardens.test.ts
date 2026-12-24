@@ -8,6 +8,9 @@ import { STREET, buildingFacade, onFrontSteps, houseLook, isHouse, refineBuildin
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { cornersOf, thingModel } from './models.ts';
 import { Geo } from '../nature/geo.ts';
+import { dayOfYear } from '../../sky/season.ts';
+import { workNow } from '../../townsfolk/yardwork.ts';
+import { bedLook } from '../nature/lawnPlan.ts';
 import { sampleGrid } from '../terrain.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { wayIn } from './wayIn.ts';
@@ -248,6 +251,28 @@ describe('gardens', () => {
         }
         expect(bad).toEqual([]);
     }, 60_000);
+    it('a flower bed goes by the day: bare, with bulbs, leaves, flowers and stalks, never many triangles', () => {
+        const bed = (day: number) => thingModel('flowers', 0.3, 1, day).rest, tris = (day: number) => bed(day).idx.length / 3, high = (day: number) => Math.max(...bed(day).pos.filter((_, i) => i % 3 === 1));
+        expect([20, 94, 95, 147, 148, 163, 277, 278, 325, 326].map(bedLook)).toEqual(['earth', 'earth', 'bulbs', 'bulbs', 'leaves', 'flowers', 'flowers', 'stalks', 'stalks', 'earth']);
+        expect(tris(20)).toBeLessThan(100);
+        for (const day of [130, 155, 196, 293]) { expect(tris(day), `${day}`).toBeLessThan(290); expect(high(day)).toBeGreaterThan(high(20) + 0.05); expect(high(day)).toBeLessThan(0.5); }
+    });
+    it('vegetables grow in the boxes of earth by the day, and none in winter', () => {
+        const high = (kind: 'beds' | 'greenhouse', day: number) => Math.max(...thingModel(kind, 0.3, 1, day).rest.pos.filter((_, i) => i % 3 === 1)), tris = (kind: 'beds' | 'greenhouse', day: number) => thingModel(kind, 0.3, 1, day).rest.idx.length / 3;
+        expect(high('beds', 20)).toBeCloseTo(0.35);   // (the boards)
+        expect(high('beds', 196)).toBeGreaterThan(high('beds', 130));
+        expect(high('beds', 130)).toBeGreaterThan(0.35);
+        expect(tris('greenhouse', 20)).toBeLessThan(tris('greenhouse', 196));
+        for (const kind of ['shed', 'playhouse', 'greenhouse', 'woodpile', 'beds', 'grill'] as const) for (const v of [0.1, 0.4, 0.7, 0.95]) expect(thingModel(kind, v).rest.idx.length / 3, kind).toBeLessThan(kind === 'greenhouse' ? 660 : 430);
+    });
+    it('a parasol is furled in the months nobody sits out in the gardens', () => {
+        const wide = (day: number) => { const { pos } = thingModel('table', 0.6, 1, day).rest; return Math.max(...pos.filter((_, i) => i % 3 === 0 && pos[i + 1]! > 1.3)); };
+        for (let month = 1; month <= 12; month++) {
+            const sits = workNow(month, { rain: 0, snowfall: 0, snowCover: 0, airTemperature: 22, wind: 1 }).some(([w]) => w === 'sit');
+            expect(wide(dayOfYear(`2026-${String(month).padStart(2, '0')}-01`)) > 1, `${month}`).toBe(sits);
+            expect(wide(dayOfYear(`2026-${String(month).padStart(2, '0')}-28`)) > 1, `${month}`).toBe(sits);
+        }
+    });
     it('the models are small', () => {
         for (const kind of ['shed', 'playhouse', 'trampoline', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'dryer', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox'] as const) for (const v of [0.1, 0.5, 0.9]) {
             const parts = Object.values(thingModel(kind, v));

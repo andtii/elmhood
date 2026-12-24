@@ -5,6 +5,7 @@ import type { MeshBuilder } from '../mesh-builder.ts';
 import type { Yard } from '../yard.ts';
 
 const TIMBER = new Color('#b0905f'), OLD = new Color('#8d8371'), WRAP = new Color('#dfe3e2'), CARD = new Color('#b08a5c'), RUST = new Color('#5d4a3c'), STEEL = new Color('#6f7477'), TYRE = new Color('#1d1e20');
+const ALU = new Color('#a9adae'), DOOR = new Color('#c9cbc7'), STRAP = new Color('#2b2d30'), AMBER = new Color('#c9791c'), RED = new Color('#a3201c');
 const both = (b: Yard, draw: (m: MeshBuilder) => void) => { draw(b.m); draw(b.solid); };
 
 /** Pallets (1.2 x 0.8 m) on each other, `n` high; `k`: 0..1, its own chance. */
@@ -29,27 +30,54 @@ export function goodsPack(b: Yard, x: number, z: number, angle: number, h: numbe
   frameBox(b.solid, f, -0.6, 0.6, -0.4, 0.4, -0.2, h, OLD);
 }
 
-/** A lorry's trailer, 13.6 m long, on its legs: a box of cloth or sheet metal in one colour, its wheels towards -u. */
+/** A lorry's trailer, 13.6 m long, on its legs: sides of cloth in one colour, strapped down, doors at its back; its wheels towards -u. */
 export function trailer(b: Yard, x: number, z: number, angle: number, colour: Color) {
-  const f = new LocalFrame(x, z, angle, b.y(x, z)), rail = colour.clone().multiplyScalar(0.72);
-  frameBox(b.m, f, -6.8, 6.8, -1.25, 1.25, 1.15, 3.95, colour);
-  for (const y of [1.15, 3.83]) for (const s of [-1, 1]) frameBox(b.m, f, -6.82, 6.82, s * 1.25 - 0.02, s * 1.25 + 0.02, y, y + 0.12, rail);
-  frameBox(b.m, f, -6.6, 6.6, -0.45, 0.45, 0.9, 1.15, STEEL);
-  for (const u of [-5.4, -4.1, -2.8]) for (const s of [-1, 1]) { const g = new LocalFrame(...(f.P(u, s * 1.05, 0).filter((_, i) => i !== 1) as [number, number]), angle, f.base); wheel(b.m, g, 0.5, 0.15); }
-  for (const s of [-1, 1]) frameBox(b.m, f, 4.1, 4.25, s * 0.8 - 0.07, s * 0.8 + 0.07, 0, 1, STEEL);
-  // (doors at its back, a bar under them)
-  for (const v of [-0.6, 0.6]) frameBox(b.m, f, -6.84, -6.8, v - 0.03, v + 0.03, 1.3, 3.8, STEEL);
-  frameBox(b.m, f, -6.75, -6.65, -1.15, 1.15, 0.5, 0.62, RUST);
+  const f = new LocalFrame(x, z, angle, b.y(x, z)), rail = colour.clone().multiplyScalar(0.72), m = b.m;
+  const box = (u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, col: Color) => frameBox(m, f, u0, u1, v0, v1, y0, y1, col);
+  box(-6.8, 6.8, -1.25, 1.25, 1.15, 3.95, colour);
+  box(-6.6, 6.6, -0.45, 0.45, 0.9, 1.15, STEEL);
+  for (const s of [-1, 1]) {
+    /** A small upright piece against the side, `o` out from the cloth. */
+    const patch = (u0: number, u1: number, y0: number, y1: number, o: number, col: Color) => m.quad(f.P(u0, s * (1.25 + o), y0), f.P(u1, s * (1.25 + o), y0), f.P(u1, s * (1.25 + o), y1), f.P(u0, s * (1.25 + o), y1), col, f.N(0, s, 0));
+    box(-6.82, 6.82, s * 1.25 - 0.02, s * 1.25 + 0.02, 3.83, 3.95, rail);
+    box(-6.82, 6.82, s * 1.25 - 0.03, s * 1.25 + 0.03, 1.08, 1.22, STEEL);
+    for (let i = 0; i < 12; i++) patch(-6.33 + i * 1.15, -6.28 + i * 1.15, 1.22, 1.62, 0.012, STRAP);
+    for (const u of [-5.9, -2, 2, 5.9]) patch(u - 0.06, u + 0.06, 1.12, 1.18, 0.04, AMBER);
+    for (const u of [-5.4, -4.1, -2.8]) wheel(m, f, u, s * 1.05, 0.5, 0.17, s);
+    // (the flap behind the last wheel, seen from both sides)
+    for (const o of [-1, 1]) m.quad(f.P(-6.05 + o * 0.01, s * 0.85, 0.3), f.P(-6.05 + o * 0.01, s * 1.22, 0.3), f.P(-6.05 + o * 0.01, s * 1.22, 1.08), f.P(-6.05 + o * 0.01, s * 0.85, 1.08), TYRE, f.N(o, 0, 0));
+    // the guard along the side, hung from the floor, between the wheels and the legs
+    for (const y of [0.48, 0.78]) box(-2, 3.5, s * 1.2 - 0.015, s * 1.2 + 0.015, y, y + 0.12, ALU);
+    for (const u of [-1.7, 0.75, 3.2]) box(u - 0.04, u + 0.04, s * 1.17 - 0.015, s * 1.17 + 0.015, 0.48, 1.15, STEEL);
+    // the leg, in its sleeve, on its foot
+    box(4.1, 4.26, s * 0.8 - 0.08, s * 0.8 + 0.08, 0.45, 1.15, STEEL);
+    box(4.13, 4.23, s * 0.8 - 0.05, s * 0.8 + 0.05, 0.05, 0.45, ALU);
+    box(4.02, 4.34, s * 0.8 - 0.14, s * 0.8 + 0.14, -0.05, 0.05, STEEL);
+    // a door: its leaf, its hinges, the rods that lock it, each with its handle
+    box(-6.83, -6.8, s < 0 ? -1.19 : 0.012, s < 0 ? -0.012 : 1.19, 1.24, 3.82, DOOR);
+    for (const y of [1.5, 2.15, 2.8, 3.45]) box(-6.845, -6.83, s * 1.15 - 0.09, s * 1.15 + 0.09, y, y + 0.07, STEEL);
+    for (const v of [0.22, 0.72]) { box(-6.87, -6.84, s * v - 0.015, s * v + 0.015, 1.2, 3.86, STEEL); box(-6.885, -6.865, s * (v + 0.13) - 0.15, s * (v + 0.13) + 0.15, 1.78, 1.82, STEEL); }
+    // the bumper's bracket and the lamps
+    box(-6.72, -6.6, s * 0.6 - 0.05, s * 0.6 + 0.05, 0.55, 1.15, STEEL);
+    box(-6.8, -6.7, s * 0.98 - 0.2, s * 0.98 + 0.2, 0.84, 0.99, TYRE);
+    for (const [v, w, col] of [[1.06, 0.1, RED], [0.87, 0.06, AMBER]] as const) m.quad(f.P(-6.81, s * v - w, 0.86), f.P(-6.81, s * v + w, 0.86), f.P(-6.81, s * v + w, 0.97), f.P(-6.81, s * v - w, 0.97), col, f.N(-1, 0, 0));
+  }
+  for (const u of [-5.4, -4.1, -2.8]) box(u - 0.06, u + 0.06, -0.9, 0.9, 0.44, 0.56, TYRE);
+  box(4.15, 4.2, -0.72, 0.72, 0.75, 0.8, STEEL);
+  box(-6.75, -6.62, -1.18, 1.18, 0.98, 1.08, STEEL);
+  box(-6.8, -6.7, -1.18, 1.18, 0.45, 0.58, ALU);
   frameBox(b.solid, f, -6.8, 6.8, -1.25, 1.25, -0.2, 3.95, colour);
 }
-/** Eight-sided, its axle across the frame. */
-function wheel(m: MeshBuilder, f: LocalFrame, r: number, hw: number) {
-  const at = (i: number, v: number) => f.P(Math.cos((i * Math.PI) / 4) * r, v, r + Math.sin((i * Math.PI) / 4) * r);
-  for (let i = 0; i < 8; i++) {
-    const c = Math.cos(((i + 0.5) * Math.PI) / 4), s = Math.sin(((i + 0.5) * Math.PI) / 4);
-    m.quad(at(i, -hw), at(i + 1, -hw), at(i + 1, hw), at(i, hw), TYRE, f.N(c, 0, s));
-    for (const v of [-hw, hw]) m.tri(f.P(0, v, r), at(i, v), at(i + 1, v), TYRE, f.N(0, Math.sign(v), 0));
+/** A lorry's wheel, `hw` half its width, its axle across the frame: the rim sunk in the tyre on the side `s` it is seen from. */
+function wheel(m: MeshBuilder, f: LocalFrame, u: number, v: number, r: number, hw: number, s: number) {
+  const N = 12, out = v + s * hw, at = (i: number, q: number, o: number) => f.P(u + Math.cos((i * 2 * Math.PI) / N) * q, o, r + Math.sin((i * 2 * Math.PI) / N) * q);
+  for (let i = 0; i < N; i++) {
+    const a = ((i + 0.5) * 2 * Math.PI) / N, c = Math.cos(a), k = Math.sin(a);
+    m.quad(at(i, r, v - s * hw), at(i + 1, r, v - s * hw), at(i + 1, r, out), at(i, r, out), TYRE, f.N(c, 0, k));
+    m.quad(at(i, r, out), at(i + 1, r, out), at(i + 1, r * 0.58, out), at(i, r * 0.58, out), TYRE, f.N(0, s, 0));
+    m.tri(at(i, r * 0.58, out), at(i + 1, r * 0.58, out), f.P(u, out - s * 0.13, r), ALU, f.N(-c * 0.4, s, -k * 0.4));
   }
+  frameBox(m, f, u - 0.09, u + 0.09, Math.min(out - s * 0.14, out - s * 0.02), Math.max(out - s * 0.14, out - s * 0.02), r - 0.09, r + 0.09, STEEL);
 }
 
 /** An open skip, 4.6 m long, its ends sloping. */

@@ -4,14 +4,15 @@
 // one, which also throws the near one's shadow.
 // Car frame: x forward (a cab looks along +x), y up from the top of the rail, z to the right.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { wearAt } from './wear.ts';
 
 export type V3 = [number, number, number];
 type V4 = [number, number, number, number];
 
 /** What a surface is (material.ts). */
-export const PAINT = 0, PANE = 1, HEAD = 2, TAIL = 3, INSIDE = 4, MARK = 5, SIGN = 6, NUMBER = 7, RIBS = 8, STRIPES = 9, /** letters in the surface's colour, on the paint of its livery */ WORD = 10, /** what is in the car, in its own light; the livery says what is drawn on it (inside/draw.ts) */ ROOM = 11;
+export const PAINT = 0, PANE = 1, HEAD = 2, TAIL = 3, INSIDE = 4, MARK = 5, SIGN = 6, NUMBER = 7, RIBS = 8, STRIPES = 9, /** letters in the surface's colour, on the paint of its livery */ WORD = 10, /** what is in the car, in its own light; the livery says what is drawn on it (inside/draw.ts) */ ROOM = 11, /** something small on a wall, drawn on its paint: which one is in its data (under.ts) */ FITTING = 12;
 /** Whose paint it is: the plain colour, or one the shader works out from the place on the car. */
-export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3, SJBLACK = 4, SNALL = 5, /** a container's corrugated walls (with RIBS) */ BOX = 6, X55 = 7, /** the plain colour of what has no paint: logs, canvas */ MATT = 8;
+export const PLAIN = 0, PAGATAG = 1, KROSATAG = 2, X2000 = 3, SJBLACK = 4, SNALL = 5, /** a container's corrugated walls (with RIBS) */ BOX = 6, X55 = 7, /** the plain colour of what has no paint: canvas */ MATT = 8, /** ... and of logs, with their bark */ BARK = 9;
 /** How a part moves: with the car, a door's leaf, the front or the rear bogie, their wheels. */
 export const FIXED = 0, LEAF = 1, BOGIE = 2, WHEELS = 4;
 
@@ -67,6 +68,8 @@ export class CarBuilder {
     private part: Part = STILL;
     /** where the car's nose ends (x), for paint that goes by it; a car without: -1 when the nearer end of the train is ahead of it, -2 when behind */
     nose = 0;
+    /** which fitting `sheet` draws */
+    fit = 0;
 
     private put(a: Corner, b: Corner, c: Corner, s: Surface, out: V3) {
         const n = normalOf(a.p, b.p, c.p);
@@ -83,7 +86,7 @@ export class CarBuilder {
 
     /** A quad with a piece of the atlas on it, corners from the bottom left as seen from in front: [u0, v0, u1, v1]. */
     sheet(q: [V3, V3, V3, V3], uv: V4, s: Surface, out: V3) {
-        const at = (p: V3, u: number, v: number): Corner => ({ p, d: [u, v, this.nose, 0] });
+        const at = (p: V3, u: number, v: number): Corner => ({ p, d: [u, v, this.nose, this.fit] });
         const [a, b, c, d] = [at(q[0], uv[0], uv[1]), at(q[1], uv[2], uv[1]), at(q[2], uv[2], uv[3]), at(q[3], uv[0], uv[3])];
         this.put(a, b, c, s, out); this.put(a, c, d, s, out);
     }
@@ -123,8 +126,18 @@ export class CarBuilder {
         for (let i = 0; i < n; i++) {
             const a = ((i + 0.5) / n) * Math.PI * 2, o: V3 = axis === 'x' ? [0, Math.sin(a), Math.cos(a)] : axis === 'y' ? [Math.cos(a), 0, Math.sin(a)] : [Math.cos(a), Math.sin(a), 0];
             this.quad(pt(i, -1), pt(i + 1, -1), pt(i + 1, 1), pt(i, 1), s, o);
-            if (cap) for (const e of [-1, 1]) this.tri(axis === 'x' ? [cx + e * half, cy, cz] : axis === 'y' ? [cx, cy + e * half, cz] : [cx, cy, cz + e * half], pt(i, e), pt(i + 1, e), cap, axis === 'x' ? [e, 0, 0] : axis === 'y' ? [0, e, 0] : [0, 0, e]);
+            // (a lamp's face knows its middle and its rim: what is behind the glass is drawn)
+            if (cap && axis === 'x' && (cap.kind === HEAD || cap.kind === TAIL)) {
+                const rim = (j: number): Corner => { const w = (j / n) * Math.PI * 2; return { p: pt(j, 1), d: [Math.cos(w), Math.sin(w), this.nose, 1] }; };
+                this.put({ p: [cx + half, cy, cz], d: [0, 0, this.nose, 1] }, rim(i), rim(i + 1), cap, [1, 0, 0]);
+            } else if (cap) for (const e of [-1, 1]) this.tri(axis === 'x' ? [cx + e * half, cy, cz] : axis === 'y' ? [cx, cy + e * half, cz] : [cx, cy, cz + e * half], pt(i, e), pt(i + 1, e), cap, axis === 'x' ? [e, 0, 0] : axis === 'y' ? [0, e, 0] : [0, 0, e]);
         }
+    }
+
+    /** The sawn end of a log at (x, y, z), of radius r, facing `dir` along x (its rings are drawn: under.ts): `n` sides, from `from` to `to` of them. */
+    logEnd(x: number, y: number, z: number, r: number, dir: number, n: number, s: Surface) {
+        const at = (i: number): Corner => { const a = (i / n) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a); return { p: [x, y + d * r, z + c * r], d: [c, d, 0, 5] }; };
+        for (let i = 1; i + 1 < n; i++) this.put(at(0), at(i), at(i + 1), { ...s, kind: FITTING }, [dir, 0, 0]);
     }
 
     /** A thin square beam between two points. */
@@ -182,7 +195,7 @@ export class CarBuilder {
                     const had = vertex.size, v = vertex.of(ints);
                     if (v === had) {
                         pos.push(p[0], p[1], p[2]); nrm.push(nx, ny, nz, 0);
-                        col.push(Math.round(t.s.c.r * 65535), Math.round(t.s.c.g * 65535), Math.round(t.s.c.b * 65535), 65535);
+                        col.push(Math.round(t.s.c.r * 65535), Math.round(t.s.c.g * 65535), Math.round(t.s.c.b * 65535), Math.round(wearAt(t.s.kind, p, nx / 127, m.how >= BOGIE) * 65535));
                         kind.push(t.s.kind, m.how, paint, slide);
                         data.push(q[0]!, q[1]!, q[2]!, q[3]!);
                     }

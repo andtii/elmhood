@@ -3,7 +3,7 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast; 5.3: a kerb's), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { lakeWeather, LAP } from '../water/material.ts';
 import { PLOUGH_GLSL } from './plough.ts';
@@ -11,7 +11,7 @@ import { MeshStandardMaterial, Vector3, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
 import { ballastTexture, detailTexture, macroTexture, snowTexture, BALLAST_PERIOD, DETAIL_PERIOD } from './textures.ts';
 
-import type { Cut } from './surf.ts';
+import { SALTED, type Cut } from './surf.ts';
 export { SURF, type Cut } from './surf.ts';
 
 const VERT_PARS = /* glsl */`
@@ -35,13 +35,13 @@ varying vec3 vSurf;
 varying vec2 vWxz;
 // small granite setts (smågatsten) in rows, each a little lighter or darker, earth and moss in the
 // joints; far off, where a stone is smaller than a pixel, their mean
-float setts(vec2 m) {
+float setts(vec2 m, vec2 wide) {
     vec2 p = m / vec2(0.13, 0.11);
     p.y += 0.18 * sin(p.x * 0.37);
     float row = floor(p.y);
     p.x += fract(sin(row * 12.9898) * 43758.5453);
     vec2 id = floor(p), f = abs(fract(p) - 0.5);
-    float px = max(fwidth(m.x), fwidth(m.y)) / 0.11;
+    float px = max(wide.x, wide.y) / 0.11;
     float stone = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
     float edge = max(f.x * 1.04, f.y);
     float joint = smoothstep(0.36 - px * 0.5, 0.47 + px * 0.5, edge);
@@ -78,10 +78,11 @@ const FRAG_COLOUR = /* glsl */`
     vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 mc = texture2D(uMacro, vWxz * 0.019);
     float t = vSurf.x;
+    vec2 wide = fwidth(vTuv); // (how much ground a pixel covers: read here, for in a branch a derivative is undefined)
     if (t > 8.5) diffuseColor.rgb *= texture2D(uBallast, vTuv * ${(1 / BALLAST_PERIOD).toFixed(5)}).rgb * (1.55 + 0.9 * dt.b) * (0.86 + 0.28 * mc.r); // (the gravel's grain, for where its stones are too small to see)
     else if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
     else {
-    float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv) + 0.1 * (dt.r - 0.5);
+    float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv, wide) + 0.1 * (dt.r - 0.5);
     float tone = 0.88 + 0.24 * mc.r;
     if (t < 0.5) {
         // a darker band of grime along the kerb (what has been mended is laid on it: mends.ts)
@@ -93,6 +94,11 @@ const FRAG_COLOUR = /* glsl */`
         tone *= 1.0 + (0.1 * (1.0 - smoothstep(0.15, 0.55, abs(lane - 0.76))) - 0.07 * (1.0 - smoothstep(0.1, 0.5, lane))) * step(vSurf.z, 7.0);
     } else if (t > 3.5 && t < 4.5) {
         tone = mix(0.8, 1.02, smoothstep(0.25, 0.6, texture2D(uMacro, vWxz * 0.09).b)); // worn paint
+    } else if (t > 5.1 && t < 5.5) {
+        // a kerb of stones a metre long: each a little lighter or darker, a joint between them that is gone before it is too thin to be drawn steadily
+        float w = max(wide.x, 1e-4), at = abs(fract(vTuv.x + 0.5) - 0.5);
+        tone *= 1.0 + 0.17 * (fract(sin(floor(vTuv.x) * 12.9898) * 43758.5453) - 0.5) * (1.0 - smoothstep(0.15, 0.45, w));
+        tone *= 1.0 - 0.55 * clamp((0.009 - at) / w + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.07, w));
     } else if (t > 6.5) {
         diffuseColor.rgb *= mix(vec3(0.95, 0.91, 0.84), vec3(1.03), smoothstep(0.3, 0.65, texture2D(uMacro, vWxz * 0.14).b)); // earth between the stones
     }
@@ -103,9 +109,12 @@ const FRAG_COLOUR = /* glsl */`
     // thin ridge where two lanes meet, by the distance from the carriageway's edge (vSurf.z) lane by lane (3.25 m);
     // open asphalt (a square, a car park, a surface with no edge) driven over everywhere: snow in patches
     // (plough.ts says the same in numbers, tested); paths are trodden, those of the homes and their drives cleared (said)
-    float lies = said(vSurf.z);
-    wxSnow = lies >= 0.0 ? lies : t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    // (the large roads are salted: bare, and wet with it while snow lies round them)
+    float lies = said(vSurf.z), salt = t < 0.5 ? clamp(t * ${(1 / SALTED).toFixed(4)}, 0.0, 1.0) : 0.0;
+    wxBrine = salt * min(1.0, 2.0 * uGround.x);
+    wxSnow = lies >= 0.0 ? lies : t < 0.5 ? mix(ploughed(vSurf.z), salted(vSurf.z), salt) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
     wxPuddle = t < 2.5 ? 1.0 : 0.0;
+    wxFilm = t > 1.5 && t < 2.5 ? 0.1 : 1.0; // (gravel drinks the water: dark and dull between its puddles)
     #endif
 }
 `;
@@ -125,7 +134,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-12';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-15';
     return m;
 }
 
@@ -134,6 +143,11 @@ export const surfaceMaterial = patchSurface(new MeshStandardMaterial({ vertexCol
 /** Road markings: same shading, pulled further towards the camera. */
 export const markingMaterial = patchSurface(new MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }));
 
+const BANK_VARYING = /* glsl */`
+#ifdef BROOK_BANKS
+varying vec2 vBank;
+#endif
+`;
 const TERRAIN_FRAG = /* glsl */`
 {
     vec3 c = diffuseColor.rgb;
@@ -148,10 +162,15 @@ const TERRAIN_FRAG = /* glsl */`
     // the tips are yellower than what is down between the blades
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 0.94), vec3(1.14, 1.0, 0.86), smoothstep(0.3, 0.7, grass)), green);
     // patches of drier / lusher grass
-    // in winter the grass is dull and straw-coloured
+    // in winter the grass is dull and straw-coloured, but where moss grows in it, down between the clumps, in soft patches: that stays green
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-    diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), green * uSeason.w * 0.75);
+    float moss = smoothstep(0.02, 0.15, 0.5 - d2.a + (mc.b - 0.5) * 0.45);
+    diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), vec3(0.86, 1.05, 0.38), moss), green * uSeason.w * 0.75);
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.85, 0.95, 0.85), vec3(1.15, 1.05, 0.78), smoothstep(0.35, 0.7, mc.g)), green);
+    #ifdef BROOK_BANKS
+        // Reuse the ground grain. Only true lake shores need waves and silt.
+        diffuseColor.rgb = diffuseColor.rgb * (1. - vBank.y) + vec3(1.,.82,.54) * vBank.x * (.85 + .3*d1.r);
+    #endif
 }
 `;
 
@@ -168,10 +187,13 @@ if (vShore.y > 0.02) {
     float r2 = fract(sin(dot(cell, vec2(39.3468, 11.135))) * 24634.6345);
     vec2 mid = vec2(0.3 + 0.4 * r1, 0.3 + 0.4 * r2);
     float size = 0.12 + 0.22 * r2;
-    float stone = step(0.45, r1) * (1.0 - smoothstep(size * 0.8, size, length(f - mid)));
     vec4 d = texture2D(uDetail, vWxz * 0.37);
+    // (none quite round, light on the side the sky lights and dark in under the other)
+    vec2 off = (f - mid) * vec2(0.8 + 0.7 * r2, 1.5 - 0.7 * r2) / size;
+    off.x += (3.0 * r1 - 2.1) * off.y;
+    float stone = step(0.55, r1) * (1.0 - smoothstep(0.75, 1.0, length(off) + 0.7 * (d.g - 0.5)));
     vec3 sand = vec3(0.25, 0.20, 0.12) * (0.85 + 0.3 * d.r);
-    vec3 grey = vec3(0.11, 0.105, 0.10) * (0.7 + 0.8 * r2);
+    vec3 grey = vec3(0.15, 0.145, 0.135) * (0.7 + 0.8 * r2) * (1.0 + 0.4 * clamp(-off.x - off.y, -1.0, 1.0));
     // A dark wet margin on the sand, advancing between the stones. The
     // bank is about 15 cm above the lake where the bed gives way to it.
     float lap = lapAt(vWxz);
@@ -212,7 +234,10 @@ for (int i = 0; i < ${MAX_CUTS}; i++) {
  *  to the triangles they reach (cutLast in shape.ts): a shader that may leave a pixel out costs an
  *  iPad's graphics card what is hidden behind it too. */
 export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): MeshStandardMaterial {
-    const m = new MeshStandardMaterial({ map, roughness: 1 }), cut = cuts.length > 0;
+    // Pushed back by its slope as it is seen: a hill's far side exactly edge-on has no depth to speak of, and won over walls standing before it
+    // (single pixels of grass in the walls of a room, 25 m off). What lies on it is pulled the other way (surfaceMaterial).
+    // Not where there is a lake: its water isn't, and the shore moved metres far off.
+    const m = new MeshStandardMaterial({ map, roughness: 1, polygonOffset: !shore, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), cut = cuts.length > 0;
     m.defines = { ...m.defines, SNOW_DRIFTS: '' };
     const segs = Array.from({ length: MAX_CUTS }, (_, i) => {
         const c = cuts[i];
@@ -234,15 +259,25 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
             .replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
         if (shore) s.vertexShader = s.vertexShader
-            .replace('#include <common>', '#include <common>\nattribute vec2 aShore;\nvarying vec2 vShore;\nvarying float vWy;')
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = aShore; vWy = (modelMatrix * vec4(transformed, 1.0)).y;');
+            .replace('#include <common>', '#include <common>\nattribute vec2 aShore;\nvarying vec2 vShore;\nvarying float vWy;' + BANK_VARYING)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+                vShore = aShore;
+                vWy = (modelMatrix * vec4(transformed, 1.0)).y;
+                #ifdef BROOK_BANKS
+                    vBank = vec2(0.);
+                    if (aShore.y < 0.) {
+                        vBank = vec2(aShore.x, -aShore.y);
+                        vShore = vec2(0.);
+                    }
+                #endif
+            `);
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uSeason;\n${cut ? `uniform vec4 uCut[${MAX_CUTS}];\nuniform vec3 uCutW[${MAX_CUTS}];\nuniform int uCutN;\n` : ''}varying vec2 vWxz;`)
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? CUT_FRAG : ''}`)
             .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}${shore ? SHORE_FRAG : ''}`);
         if (shore) s.uniforms.uLakeWeather = lakeWeather;
-        if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + LAP);
+        if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + BANK_VARYING + LAP);
     };
-    m.customProgramCacheKey = () => `elmhood-ground-terrain-6${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-7${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fairwaysOf, mownKind, mownList } from './mown.ts';
+import { fairwaysOf, mownKind, mownList, stripsOf, stripWide } from './mown.ts';
 import type { OsmArea } from './osm.ts';
 
 const square = (id: string, tags: Record<string, string>, x: number, w = 100): OsmArea => ({ id, tags, outer: [[x, 0], [x + w, 0], [x + w, 100], [x, 100]], holes: [] });
@@ -23,4 +23,12 @@ test('a fairway is circles from the tee by its bend to the basket', () => {
   assert.deepEqual(f.slice(0, 3), [0, 0, 10]);
   assert.deepEqual(f.slice(-3), [40, 40, 10]);
   assert.equal(f.length / 3, 12);
+});
+test('an airfield\'s grass strip is mown as wide as it is, a paved one is no grass', () => {
+  assert.equal(stripWide({ aeroway: 'runway', surface: 'asphalt' }), 0);
+  assert.equal(stripWide({ aeroway: 'taxiway', surface: 'paved' }), 0);
+  const way = { id: 'w1', tags: { aeroway: 'runway', surface: 'grass', width: '30' }, nodes: [1, 2], pts: [[0, 0], [0, 600]] as [number, number][], closed: false };
+  const [s] = stripsOf([way], () => true);
+  assert.deepEqual([Math.min(...s!.ring.filter((_, i) => i % 2 === 0)), Math.max(...s!.ring.filter((_, i) => i % 2 === 0))], [-15, 15]);
+  assert.deepEqual(stripsOf([way], () => false), []);
 });

@@ -3,6 +3,8 @@
 // dubbel or rundpingis, the first who waits picks; the server moves to a bigger one when more come),
 // and in dubbel the two sides. Our own drawing (SVG).
 import { PINGIS_DUBBEL, PINGIS_RUND, PINGIS_SINGEL, pingisPlaces, type Board, type CharacterLook, type GameInfo } from '@elmhood/protocol';
+import { PINGIS, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -58,7 +60,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>3</b><small>spel</small></span>
             </div>
             <p class="gl-muted">Singel och dubbel till 11 (vinn med två). I rundpingis springer alla runt bordet: slå bollen och spring till andra sidan. Missar du förlorar du ett liv, och de två sista spelar final. Datorn fyller ut om ni är för få.</p>
-            <p class="gl-muted">{TOUCH
+            <p class="gl-muted">{hands() === 'pad' ? `Racketen slår själv när bollen kommer. ${padLine(PINGIS)}.` : TOUCH
                 ? 'Racketen slår själv när bollen kommer. Följ ringen med fingret. Dra uppåt för långt, nedåt för kort. Skruv på en hög boll ger smash. Skär ger underskruv.'
                 : 'Racketen slår själv när bollen kommer. Följ ringen med musen, A och D eller spaken. På handkontroll ger A skruv och X skär. Mellanslag (klick) slår skruv, E (högerklick) slår skär, W och S slår långt och kort.'}</p>
         </>

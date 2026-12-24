@@ -1,12 +1,13 @@
 // Voice chat: one mic switch, on or off (U, or the chip's button; on touch screens the mic button in
 // TouchControls; the menu has it too), a chip with its state (zone F, bottom left), and why voice
 // doesn't work when it doesn't.
+import { fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { call, leaveCall } from '../friends/calls.ts';
 import { friends } from '../friends/store.ts';
 import { play } from '../games/state.ts';
 import { component } from 'sigx';
 import { VOICE } from '../config.ts';
-import { TOUCH } from '../device.ts';
 import { talk } from './talk.ts';
 import { toggleMic, voiceHud } from './mic.ts';
 import { Icon } from '../hud/icons.tsx';
@@ -19,7 +20,7 @@ export const MIC_KEY = VOICE.micKey.replace(/^Key/, '');
 /** "Samtal: Ann, Bo · ringer Cia · Lägg på": the group call we are in (friends/calls.ts). */
 function CallLine() {
     const others: string[] = [];
-    call.members.forEach((id, i) => { if (id !== play.myId) others.push(call.names[i]); });
+    call.members.forEach((id, i) => { if (id !== play.myId) others.push(call.away.includes(id) ? `${call.names[i]} (tappade kontakten)` : call.names[i]); });
     const rung = call.ringing.map((pid) => friends.list?.friends.find((f) => f.pid === pid)?.name ?? '').filter(Boolean);
     return (
         <div class="voice-call">
@@ -47,7 +48,7 @@ export const VoicePanel = component((ctx) => {
         const inCall = call.id >= 0;
         // on a touch screen the mic button (touch/TouchControls.tsx) shows the state: only say why
         // voice doesn't work, when it doesn't
-        if (TOUCH) return (v.message || VOICE_DEBUG || inCall) ? (
+        if (fingers()) return (v.message || VOICE_DEBUG || inCall) ? (
             <div class="voice touch" onPointerDown={stop}>
                 {inCall && <CallLine />}
                 {v.message && <div class="voice-msg">{v.message}</div>}
@@ -59,7 +60,7 @@ export const VoicePanel = component((ctx) => {
         return (
             <div class={cls} onPointerDown={stop}>
                 <button class={v.on ? 'voice-mic on' : 'voice-mic'} aria-pressed={v.on} title={v.on ? `${HEARS[talk.to]} hör dig. Stäng av mikrofonen (${MIC_KEY})` : `Slå på mikrofonen och prata med ${TO[talk.to]} (${MIC_KEY})`} onClick={() => toggleMic()}>
-                    <Icon name={v.on ? 'mic' : 'micOff'} size={16} /><span>{label}</span><kbd>{MIC_KEY}</kbd>
+                    <Icon name={v.on ? 'mic' : 'micOff'} size={16} /><span>{label}</span><Key k={MIC_KEY} />
                 </button>
                 {!inCall && v.peers > 0 && <span class="voice-peers" title="Spelare du hör och som hör dig">· {v.peers} hör dig</span>}
                 {inCall && <CallLine />}

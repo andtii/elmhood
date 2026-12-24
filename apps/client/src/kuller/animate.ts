@@ -18,7 +18,7 @@ import { downAt, legAt, standing, strideAt, type Leg } from './stride.ts';
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
 /** Animation states: the movement ones come from the speed; the rest are gestures. 'still': stands for
  *  something else to pose it (a bicycle, a board, a guitar), so it neither shifts its weight nor looks round. */
-export type FigureAnim = 'idle' | 'still' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled' | 'selfie';
+export type FigureAnim = 'idle' | 'still' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'fall' | 'jog' | 'ski' | 'skate' | 'sled' | 'selfie';
 
 /** How far open the mouth of somebody who speaks is at `t` s (0..1): syllables, some four or five a second and never quite alike; −1: shut, for breath, now and then. */
 export const mouthOpen = (t: number) => (Math.sin(t * 1.9 + Math.sin(t * 0.7)) < -0.8 ? -1 : smooth(-0.5, 0.9, Math.sin(t * 27 + 2.2 * Math.sin(t * 4.7))) * (0.6 + 0.4 * Math.sin(t * 7.9)));
@@ -52,7 +52,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let t = seed * 13.7, u = 0, speed = 0, offset = 0, blinkIn = 2 + seed * 3, blink = 0;
     let wW = 0, bW = 0, sW = 0, fW = 0;           // gesture blend weights: wave, blow, sit, fly
     let dW = 0, pW = 0, mW = 0;                   // emotes: dance, fart (puff), beer (mug)
-    let cW = 0, gW = 0;                           // under a parachute, on wings (glide/)
+    let cW = 0, gW = 0;                           // under a parachute, on wings or falling free, belly down (glide/)
     let jW = 0, kW = 0, puff = 0;                 // jogging, skiing (elljus/); out of breath 0..1
     let tW = 0;                                   // skating (skating/)
     let lW = 0;                                   // on a pulka (sledding/): sitting low, legs out
@@ -88,7 +88,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         dt = Math.min(Math.max(dt, 0), 0.1);
         t += dt;
         if (!Number.isFinite(rawSpeed) || rawSpeed < 0) rawSpeed = 0;
-        const flying = anim === 'fly' || anim === 'wings';
+        const flying = anim === 'fly' || anim === 'wings' || anim === 'fall';
         // face the way we move (strafing turns the body, backing up walks backwards)
         let want = 0, sign = 1;
         if (rawSpeed > 0.4 && Number.isFinite(dir)) {
@@ -137,7 +137,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         pW = approach(pW, anim === 'fart' ? 1 : 0, 8, dt);
         mW = approach(mW, anim === 'beer' ? 1 : 0, 6, dt);
         cW = approach(cW, anim === 'chute' ? 1 : 0, 5, dt);
-        gW = approach(gW, anim === 'wings' ? 1 : 0, 5, dt);
+        gW = approach(gW, anim === 'wings' || anim === 'fall' ? 1 : 0, 5, dt);
         jW = approach(jW, anim === 'jog' ? 1 : 0, 5, dt);
         kW = approach(kW, anim === 'ski' ? 1 : 0, 5, dt);
         tW = approach(tW, anim === 'skate' ? 1 : 0, 5, dt);

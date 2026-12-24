@@ -21,7 +21,7 @@ export const CALL_GAIN = 0.9;
 export type CallAction = 'ring' | 'answer' | 'decline' | 'leave';
 
 /** Our call as it is now: its members (connection ids, us among them), their names, and the public ids being rung;
- *  call -1: none (it ended, or we left). */
-export type CallState = { type: 'call'; call: number; members: number[]; names: string[]; ringing: string[] };
+ *  call -1: none (it ended, or we left). `away`: the members whose connection broke, their place kept (BRIEF_HOLD_MS). */
+export type CallState = { type: 'call'; call: number; members: number[]; names: string[]; ringing: string[]; away?: number[] };
 /** We are rung into call `call` by `sender` (a public id), with `size` in it. */
 export type RingMsg = { type: 'ring'; call: number; sender: string; senderName: string; size: number };

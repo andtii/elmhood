@@ -8,8 +8,9 @@ import { startServer } from "../src/server";
 import { World, Who } from "../src/world";
 import { BoardGames } from "../src/boardgames";
 import { Board, CourseHole, GolfMsg, decodeServer, ServerMessage, GameInfo, GolfCard } from "../src/protocol";
-import { BOARD_COUNT_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
+import { BOARD_COUNT_MS, SEAT_HOLD_MS, SEEKER_HOLD_MS } from "../../packages/protocol/src/games";
 import { Pos, HideSeek, COUNT, AWAY_GRACE } from "../src/hideseek";
+import { LINE_DEAD_MS, BRIEF_HOLD_MS } from "../../packages/protocol/src/limits";
 import { mint } from "./token.test";
 import { nextOf } from "./wait";
 
@@ -293,7 +294,7 @@ export function test_an_away_host_passes_a_kurragomma_lobby_on() {
   assertEq(h.start(2, 20, 0.99), null);                           // Bo starts it
 }
 
-export async function test_a_seeker_who_drops_ends_the_round_at_once() {
+export async function test_a_seeker_who_drops_has_a_moment_to_come_back() {
   const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
   const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
   const w = new World();
@@ -311,10 +312,34 @@ export async function test_a_seeker_who_drops_ends_the_round_at_once() {
   assertEq(w.game(1, "start", -1, -1, now, 0), null);             // pick 0: Ann seeks
   assertEq(w.games(now)[0].seeker, 1);
   w.leave(1, true);                                               // her connection drops
-  const g = w.games(now + 10)[0];
+  let g = w.games(Date.now())[0];
+  assertEq(g.phase, "counting");
+  assertEq(g.away.length, 1);
+  assertEq(g.away[0], 1);
+  assertEq(g.left > 0 && g.left <= 30000, true);
+  assertEq(w.join(3, ann, ws).error, "");                         // a blink: she seeks on, on another connection
+  g = w.games(Date.now())[0];
+  assertEq(g.phase, "counting");
+  assertEq(g.seeker, 3);
+  assertEq(g.away.length, 0);
+  w.leave(3, true);                                               // gone for good
+  assertEq(w.games(Date.now() + SEEKER_HOLD_MS - 1000)[0].phase, "counting");
+  g = w.games(Date.now() + SEEKER_HOLD_MS + 10)[0];
   assertEq(g.phase, "over");
   assertEq(g.winner, "hiders");
   assertEq(g.away.length, 0);
+  // she leaves on purpose: at once
+  const w3 = new World();
+  assertEq(w3.join(1, ann, ws).error, "");
+  assertEq(w3.join(2, bo, ws).error, "");
+  assertEq(w3.update(1, { kind: "player", x: 10, y: 140, z: 10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  assertEq(w3.update(2, { kind: "player", x: 11, y: 140, z: 10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  assertEq(w3.game(1, "create", -1, -1, now, 0), null);
+  const gid3 = w3.games(now)[0].id as i64;
+  assertEq(w3.game(2, "join", gid3, -1, now, 0), null);
+  assertEq(w3.game(1, "start", -1, -1, now, 0), null);
+  assertEq(w3.game(1, "leave", -1, -1, now, 0), null);
+  assertEq(w3.games(now + 10)[0].winner, "hiders");
   // a hider who drops is held instead
   const w2 = new World();
   assertEq(w2.join(1, ann, ws).error, "");
@@ -451,4 +476,70 @@ export async function test_the_newest_table_is_the_one_shown() {
       w.shuffleTick();
     }
   }
+}
+
+export async function test_a_line_that_says_nothing_is_dead_and_the_seat_is_held() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  w.boardGames.setBoards(boards());
+  const who: Who = { pid: "p_annannann", name: "Ann", guest: false, look: "" };
+  assertEq(w.join(1, who, ws).error, "");
+  assertEq(w.dropSilent(LINE_DEAD_MS * 9).length, 0);            // still loading: nobody has seen her
+  assertEq(w.update(1, { kind: "player", x: -29, y: 0, z: 1, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, 1000, false), null);
+  assertEq(w.game(1, "open", 0, 0, 1000, 0, "nine"), null);
+  assertEq(w.dropSilent(1000 + LINE_DEAD_MS).length, 0);
+  const gone = w.dropSilent(1001 + LINE_DEAD_MS);
+  assertEq(gone.length, 1);
+  assertEq(gone[0].name, "Ann");
+  assertEq(w.count(), 0);
+  assertEq(w.dropSilent(9999 + LINE_DEAD_MS).length, 0);
+  assertEq(w.leave(1, true), null);                              // the line itself closes after: nothing more happens
+  assertEq(w.join(2, who, ws).error, "");
+  assertEq(w.boardGames.gameOf(2) >= 0, true);                   // back in her seat
+}
+
+/** Not in any game: a call alone holds the place, BRIEF_HOLD_MS. */
+export async function test_a_call_goes_on_over_a_line_that_breaks() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  const ann: Who = { pid: "p_annannann", name: "Ann", guest: false, look: "" };
+  const bo: Who = { pid: "p_bobobobo", name: "Bo", guest: false, look: "" };
+  assertEq(w.join(1, ann, ws).error, "");
+  assertEq(w.join(2, bo, ws).error, "");
+  assertEq(w.setFriends(1, "p_annannann", ["p_bobobobo"], []), null);
+  const now = Date.now();
+  assertEq(w.call(1, "ring", "p_bobobobo", -1, now), null);
+  assertEq(w.call(2, "answer", "", 1, now), null);
+  assertEq(w.callTick(now).length, 2);
+  // Bo's line breaks: Ann sees it, with his name; he comes back into the call
+  w.leave(2, true);
+  let told = w.callTick(now + 100);
+  assertEq(told.length, 1);
+  assertEq(told[0].names.join(","), "Ann,Bo");
+  assertEq(told[0].away.length, 1);
+  assertEq(w.join(3, bo, ws).error, "");
+  told = w.callTick(now + 200);
+  assertEq(told.length, 2);
+  assertEq(told[0].members.join(","), "1,3");
+  assertEq(told[0].away.length, 0);
+  // gone for longer: the call is over
+  w.leave(3, true);
+  w.games(now + BRIEF_HOLD_MS - 1000);
+  assertEq(w.callTick(now + BRIEF_HOLD_MS - 1000)[0].call, 1);
+  w.games(now + BRIEF_HOLD_MS + 5000);
+  told = w.callTick(now + BRIEF_HOLD_MS + 5000);
+  assertEq(told.length, 1);
+  assertEq(told[0].call, -1);
+  // put out by a moderator: nothing is held
+  assertEq(w.join(4, bo, ws).error, "");
+  const later = Date.now();
+  assertEq(w.call(1, "ring", "p_bobobobo", -1, later), null);
+  assertEq(w.call(4, "answer", "", 2, later), null);
+  assertEq(w.callTick(later).length, 2);
+  w.leave(4, false);
+  assertEq(w.callTick(later + 100)[0].call, -1);
+  await ws.close();
+  server.close();
 }

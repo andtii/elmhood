@@ -34,6 +34,20 @@ describe('a mesh in parts', () => {
         const at = new Map(was.map((k, i) => [k, i]));
         for (let k = 0; k + 1 < from.length; k++) { const inIt = keys(g.index!.array, from[k], from[k + 1]).map((q) => at.get(q)!); expect(inIt).toEqual(inIt.toSorted((a, b) => a - b)); }
     });
+    it('selects one complete terrain band at a time, including on the way back', () => {
+        const bands = town(100), split = 210, mesh = new Mesh(inParts(bands, 300, [split]));
+        let coarse = false;
+        drawInView(mesh, () => coarse);
+        const camera = new OrthographicCamera(-150, 150, 150, -150, .1, 500);
+        camera.position.set(0, 100, 0);
+        camera.rotation.x = -Math.PI / 2;
+        camera.updateMatrixWorld();
+        for (const far of [false, true, false]) {
+            coarse = far;
+            (mesh.onBeforeRender as unknown as (r: null, s: null, c: Camera) => void)(null, null, camera);
+            expect(bands.drawRange).toEqual({ start: far ? split : 0, count: far ? 300 - split : split });
+        }
+    });
     it('goes from each part to one right beside it', () => {
         const cells = new BufferGeometry(), pos: number[] = [];
         for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) pos.push(x, 0, z, x + 1, 0, z, x, 0, z + 1);

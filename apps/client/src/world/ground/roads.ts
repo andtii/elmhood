@@ -2,7 +2,7 @@
 // unioned surface draped exactly on the terrain grid, granite kerbs along its edge, raised
 // paved pavements behind the kerb, footways / paths / tracks as ribbons just above the ground,
 // and crisp road markings (centre / edge / lane lines, zebra crossings).
-import { ASPHALT, KERB, MAIN_ROAD, PAVEMENT, isMain } from './asphalt.ts';
+import { ASPHALT, KERB, MAIN_ROAD, PAVEMENT, isMain, isSalted } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
@@ -12,15 +12,20 @@ import { kindFields } from './kinds.ts';
 import { mixed, SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles, side, type Poly } from './cut.ts';
+import { fringe, kindAt, mouthsOf } from './gravelMouth.ts';
+import { layPoly } from './layPoly.ts';
 import { wheelTracks } from './wheelTracks.ts';
-import { GRAVEL as SNOWY, lying } from './plough.ts';
-import { SURF } from './surf.ts';
+import { GRAVEL as SNOWY, SALT_LEFT, WIDE, lying, ploughed, salted } from './plough.ts';
+import { SALTED, SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
-import { layMends, layYards } from './layMends.ts';
+import { forecourtsOf } from './forecourts.ts';
+import { layForecourts, layMends, layYards } from './layMends.ts';
 import { yardWay } from './yardPaint.ts';
+import { nearTrack, trackAt, tracksOver } from './atTracks.ts';
 import { lowAt, lowKerbs, nearLow } from './driveKerbs.ts';
+import { kerbRuns, type EdgePiece } from './kerbRuns.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
 import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, nearestOnSeg, onBridge, tunnelMouth } from '@elmhood/protocol';
@@ -48,6 +53,14 @@ const PAVE_W = STREET.pavement;
 const MERGE = 5; // field cells per terrain cell
 /** A paved street is laid with small blocks (m), not with a pavement's slabs. */
 const BLOCK = 0.16;
+/** As far from any edge (m) as asphalt counts as open: past where a street's lanes end (plough.ts). */
+const OPEN_FROM = WIDE + 2;
+/** In a car park's rim no farther than this (m): by there the kerb's snow has gone over into about as much as lies inside. */
+const LOT_RIM = 0.53;
+/** The snow that may lie where streets meet (0..1), and over how many metres it eases into a street's own lanes. */
+const CROSSED = 0.2, EASE = 4;
+/** So much narrower at each side may a street be than the pipeline paved up to (m). */
+const SLACK = 1.3;
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
 const C = {
@@ -61,12 +74,20 @@ const C = {
 type Look = { c: Tint; type: number; rough: number };
 const SLABS: Look = { c: C.slabs, type: SURF.slabs, rough: 0.85 }, SETTS: Look = { c: C.cobbles, type: SURF.setts, rough: 0.9 }, WALK: Look = { c: C.walk, type: SURF.asphalt, rough: 0.92 };
 
-/** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else; `drives`: where the drives run, the kerb is lowered before them. */
-export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = [], drives: readonly { a: XZ; b: XZ; w: number }[] = []): Field {
+/** A stretch of whole kerb: from `a` to `b`, the way from the street up to it (n), and how far along the kerb it begins (m). */
+export type Kerb = { a: XZ; b: XZ; n: XZ; along: number };
+
+/** `kerbs` gets the kerbs that aren't lowered. `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else; `drives`: where the drives run, the kerb is lowered before them. */
+export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = [], drives: readonly { a: XZ; b: XZ; w: number }[] = [], kerbs: Kerb[] = []): Field {
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
     const { roads, drive, nDrive, parking, compat, cap, fc, pavedAreas: tilePaved, byEdge, owner } = carriageway(t, streets?.aprons);
+    // a car park has no lanes: inside its rim it is driven over everywhere, and the snow lies in patches (plough.ts)
+    const lots = parking.map(({ ring }) => ({ ring, x0: Math.min(...ring.map((p) => p[0])), x1: Math.max(...ring.map((p) => p[0])), z0: Math.min(...ring.map((p) => p[1])), z1: Math.max(...ring.map((p) => p[1])) }));
+    const lotAt = (x: number, z: number) => lots.some((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1 && inRing([x, z], l.ring));
+    // only there: a street's lanes go by its own edges, or they would lie in rings in a junction
+    fc.deepen(lotAt);
     // the paving before a town's shops is frontage paving like the tile's own: raised like a pavement, or a footway's
     const pavedAreas = [...tilePaved, ...(streets?.fronts ?? []).map((f) => ({ id: f.id, kind: 'paved', ring: f.ring, ...(f.level ? { level: f.level } : {}) }) as typeof tilePaved[0])];
     let loose = owner;
@@ -101,7 +122,15 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const zebras = findZebras(t, drive);
     const dips: Dip[] = [...zebras, ...(streets?.dips ?? []).flatMap((p) => nearestDrive(drive, p) ?? [])];
     const lows = lowKerbs(drives, (x, z) => fc.at(x, z));
-    const top = (x: number, z: number) => KERB_H * (1 - 0.85 * Math.max(dipAt(dips, x, z), lowAt(lows, x, z)));
+    const tracks = tracksOver(t.rails);
+    const top = (x: number, z: number) => KERB_H * (1 - 0.85 * Math.max(dipAt(dips, x, z), lowAt(lows, x, z))) * (1 - trackAt(tracks, x, z));
+
+    /** An edge in short pieces where it goes down to a crossing, so it does in a smooth ramp; else whole. */
+    const inPieces = (short: boolean, a: XZ, b: XZ, na: XZ, nb: XZ, piece: (p: XZ, q: XZ, np: XZ, nq: XZ, from: number) => void) => {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = short ? Math.max(1, Math.ceil(L / 0.55)) : 1;
+        const mix = (p: XZ, q: XZ, u: number): XZ => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+        for (let k = 0; k < n; k++) piece(mix(a, b, k / n), mix(a, b, (k + 1) / n), mix(na, nb, k / n), mix(na, nb, (k + 1) / n), (L * k) / n);
+    };
 
     // a yard of gravel, and a turning circle, just end in the grass
     const kerbOf = (o: number) => (o >= nDrive ? parking[o - nDrive]?.kerb !== false : o >= 0 && drive[o].kerb);
@@ -109,46 +138,75 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const isles = t.areas.filter((a) => a.kind === 'verge' && (a as { kerb?: boolean }).kerb);
     const onIsle = (x: number, z: number) => isles.some((a) => inRing([x, z], a.ring));
 
+
     // --- carriageway surface
+    let finer: ReturnType<typeof kindFields>;
     {
         const vmap = new Map<number, number>();
         const mains = drive.filter((d) => d.cls === 0 && isMain(d.r.kind));
         /** How much of a bigger road's asphalt lies at a point: its own is its all over, and a street's within some metres of it eases into that. */
-        const main = (x: number, z: number) => mains.reduce((m, d) => Math.max(m, Math.min(1, 1 - (lineDist(d.r.pts, x, z) - d.r.width / 2 - 0.3) / 3)), 0);
-        const vert = (x: number, z: number, cls: number) => {
-            const key = (Math.round((x - t.bounds.minX) * 64) * 20000 + Math.round((z - t.bounds.minZ) * 64)) * 3 + cls;
+        const near = (some: typeof mains) => (x: number, z: number) => some.reduce((m, d) => Math.max(m, Math.min(1, 1 - (lineDist(d.r.pts, x, z) - d.r.width / 2 - 0.3) / 3)), 0);
+        const main = near(mains), salt = near(mains.filter((d) => isSalted(d.r.kind)));
+        const vert = (x: number, z: number, cls: number, lot: 0 | 1 | 2 | 3 = 0) => {
+            const key = (Math.round((x - t.bounds.minX) * 64) * 20000 + Math.round((z - t.bounds.minZ) * 64)) * 12 + cls + lot * 3;
             let v = vmap.get(key);
             if (v === undefined) {
                 const [nx, ny, nz] = normal(g, x, z);
                 const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : mains.length ? mixed(C.asphalt, C.main, main(x, z)) : C.asphalt;
-                const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt;
+                const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt + SALTED * salt(x, z);
                 const lay = cls === 2 ? SLAB / BLOCK : 1;
-                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, cls === 1 ? lying(SNOWY.open) : Math.max(0, -fc.at(x, z)));
+                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, cls === 1 ? lying(SNOWY.open) : lot === 3 ? lying(crossed(x, z)) : lot === 2 ? OPEN_FROM : Math.min(lot ? LOT_RIM : Infinity, Math.max(0, -fc.at(x, z))));
                 vmap.set(key, v);
             }
             return v;
         };
+        // where streets meet the traffic goes every way: no lanes, which would lie in rings there, but nearly bare asphalt that eases into each street's own
+        const ways = drive.map((d) => { const m = d.r.width / 2 + EASE, xs = d.r.pts.map((p) => p[0]), zs = d.r.pts.map((p) => p[1]); return { d, x0: Math.min(...xs) - m, x1: Math.max(...xs) + m, z0: Math.min(...zs) - m, z1: Math.max(...zs) + m }; });
+        /** How far a place is in a junction: 1 on two streets at once, 0 from EASE m outside the second. */
+        const junction = (x: number, z: number) => {
+            let first = Infinity, second = Infinity, by: Info | null = null;
+            for (const { d, x0, x1, z0, z1 } of ways) {
+                if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+                const off = lineDist(d.r.pts, x, z) - d.r.width / 2;
+                if (by && compat(by.i, d.i)) { if (off < first) first = off; continue; }
+                if (off < first) { second = first; first = off; by = d; } else if (off < second) second = off;
+            }
+            return Math.min(1, Math.max(0, 1 - Math.max(0, second) / EASE));
+        };
+        // (by the salt too: a street's own lanes and what the traffic leaves in a junction, or next to nothing on a national road)
+        const crossed = (x: number, z: number) => {
+            const d = Math.max(0, -fc.at(x, z)), k = salt(x, z), mix = (street: number, bare: number) => street + (bare - street) * k, own = mix(ploughed(d), salted(d));
+            return own + (mix(CROSSED, SALT_LEFT) - own) * junction(x, z);
+        };
+        /** 1: in a car park's rim, 2: inside that, 3: in a junction or by it */
+        const placeOf = (a: XZ, b: XZ, c: XZ): 0 | 1 | 2 | 3 => {
+            const x = (a[0] + b[0] + c[0]) / 3, z = (a[1] + b[1] + c[1]) / 3;
+            const inside = [a, b, c].every((p) => fc.at(p[0], p[1]) < 0.02 - RIM);
+            return lotAt(x, z) ? (inside ? 2 : 1) : inside && [a, b, c].some((p) => junction(p[0], p[1]) > 0) ? 3 : 0;
+        };
         const strips = tilePaved.filter((a) => a.level === 'road').map((a) => ({ ring: a.ring, holes: a.holes, owner: byEdge.get(a.road ?? '') ?? nDrive })).map((s) => ({ ...s, cls: drive[s.owner]?.cls ?? 0 }));
-        const finer = kindFields(fc, { drive, compat, lots: parking, strips, fillet: FILLET });
+        finer = kindFields(fc, { drive, compat, lots: parking, strips, fillet: FILLET });
         mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, finer, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : finer ? 0 : (drive[0] ?? parking[0])?.cls ?? 0) },
-            (a, b, c, cls) => surface.triUp(vert(a[0], a[1], cls), vert(b[0], b[1], cls), vert(c[0], c[1], cls), true));
+            (a, b, c, cls) => { const lot = cls ? 0 : placeOf(a, b, c); surface.triUp(vert(a[0], a[1], cls, lot), vert(b[0], b[1], cls, lot), vert(c[0], c[1], cls, lot), true); });
         const segs = polygonise(fc, MERGE);
-        edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed) => {
+        const pieces: (EdgePiece & { along: number })[] = [];
+        edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed, along) => {
             const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-            if (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) return;
-            if (tunnelMouth(mx, mz)) return;
             // a pavement beside it has a kerb even where the street has none
-            if (kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
-                // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
-                const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-                const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) || nearLow(lows, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, L / 2) ? Math.max(1, Math.ceil(L / 0.55)) : 1;
-                const mix = (p: XZ, q: XZ, u: number): XZ => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
-                for (let k = 0; k < n; k++) {
-                    const p = mix(a, b, k / n), q = mix(a, b, (k + 1) / n);
-                    kerbPiece(surface, g, p, q, mix(na, nb, k / n), mix(na, nb, (k + 1) / n), top(p[0], p[1]), top(q[0], q[1]));
-                }
-            } else skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
+            const kerb = (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) || tunnelMouth(mx, mz) ? null : !!kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0);
+            pieces.push({ a, b, na, nb, kerb, along });
         });
+        const walks = roads.filter((r) => !DRIVE.has(r.kind) && !r.bridge && !r.tunnel);
+        lows.push(...kerbRuns(pieces, (p) => walks.some((r) => lineDist(r.pts, p[0], p[1]) < r.width / 2 + 0.5)));   // (what follows goes by them: the pavement sinks with its kerb)
+        for (const { a, b, na, nb, kerb, along } of pieces) {
+            const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+            if (kerb) {
+                const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                const dipped = dips.some((d) => Math.hypot(mx - d.q[0], mz - d.q[1]) < d.w / 2 + 5) || nearLow(lows, mx, mz, L / 2) || nearTrack(tracks, mx, mz, L / 2);
+                if (!dipped && L > 0.01) { const n: XZ = [na[0] + nb[0], na[1] + nb[1]], l = Math.hypot(n[0], n[1]) || 1; kerbs.push({ a, b, n: [n[0] / l, n[1] / l], along }); }
+                inPieces(dipped, a, b, na, nb, (p, q, np, nq, from) => kerbPiece(surface, g, p, q, np, nq, top(p[0], p[1]), top(q[0], q[1]), along + from));
+            } else if (kerb === false) skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
+        }
     }
 
     // --- pavements: asphalt, or concrete slabs aligned with their street
@@ -169,11 +227,15 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             return v;
         };
         // a pavement slopes down to a crossing: small pieces there
-        const bends = (x: number, z: number, S: number) => dips.some((d) => Math.hypot(x + S / 2 - d.q[0], z + S / 2 - d.q[1]) < d.w / 2 + S + 2) || nearLow(lows, x + S / 2, z + S / 2, S * 0.7);
+        const bends = (x: number, z: number, S: number) => dips.some((d) => Math.hypot(x + S / 2 - d.q[0], z + S / 2 - d.q[1]) < d.w / 2 + S + 2) || nearLow(lows, x + S / 2, z + S / 2, S * 0.7) || nearTrack(tracks, x + S / 2, z + S / 2, S * 0.7);
         mergedTriangles(fp, { cells: MERGE, whole: -0.5, kind: (o) => Math.max(0, o + 1), bends },
             (a, b, c, k) => surface.triUp(vert(a[0], a[1], k - 1), vert(b[0], b[1], k - 1), vert(c[0], c[1], k - 1), true));
         const segs = polygonise(fp, MERGE);
-        edges(segs, fp, () => 0, (a, b, na, nb) => skirt(surface, g, a, b, na, nb, PAVE_TOP, C.kerb, SURF.granite, true));
+        edges(segs, fp, () => 0, (a, b, na, nb) => {
+            const by = nearTrack(tracks, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+            const lift = (p: XZ) => (by ? ROAD_LIFT + top(p[0], p[1]) : PAVE_TOP);
+            inPieces(by, a, b, na, nb, (p, q, np, nq) => skirt(surface, g, p, q, np, nq, lift(p), C.kerb, SURF.granite, true, lift(q)));
+        });
     }
 
     // the cobbled ring round a roundabout's island, which long vehicles cut across: up from a low lip
@@ -245,10 +307,13 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         else for (const [i, j, k] of tris) flat.triUp(ids[i], ids[j], ids[k], true);
     }
     // --- markings
-    markings(t, drive, fc, compat, marks, g, zebras);
-    if (streets) paintStreets(t, streets, marks, fc);
+    markings(t, drive, fc, compat, marks, g, zebras, tracks);
+    // (nobody paints on loose gravel, and it is carried out over the asphalt where they meet)
+    const gravelled = finer?.find((k) => k.kind === 1)?.at, onGravel = (x: number, z: number) => !!gravelled && kindAt(fc, gravelled, x, z) < 0;
+    for (const m of mouthsOf(fc, finer)) for (const p of fringe(m, (x, z) => fc.at(x, z) < -0.05 && !onGravel(x, z))) layPoly(marks, g, p, ROAD_LIFT + 0.002, C.gravel, SURF.gravel, 1, () => lying(SNOWY.open));
+    if (streets) paintStreets(t, streets, marks, fc, onGravel);
     const asphalted = drive.filter((d) => d.cls === 0 && d.r.kind !== 'service' && !d.r.bridge && !d.r.tunnel).map((d) => ({
-        kerb: d.kerb, country: !d.kerb, pts: d.r.pts, width: d.r.width, edge: d.r.edge, asphalt: isMain(d.r.kind) ? C.main : C.asphalt, lined: isMain(d.r.kind) || d.r.kind === 'unclassified' || d.r.width >= 7,
+        kerb: d.kerb, country: !d.kerb, salted: isSalted(d.r.kind), pts: d.r.pts, width: d.r.width, edge: d.r.edge, asphalt: isMain(d.r.kind) ? C.main : C.asphalt, lined: isMain(d.r.kind) || d.r.kind === 'unclassified' || d.r.width >= 7,
     }));
     const laid = asphalted.filter((s) => s.kerb);   // (a road without a kerb has no pipes under it, so no iron, and is mended as a country road)
     const offZebra = (p: XZ) => !dips.some((d) => Math.hypot(p[0] - d.q[0], p[1] - d.q[1]) < d.w / 2 + 2.5);
@@ -258,9 +323,21 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     // (nor where something is painted, where two streets meet, nor over the tile's edge)
     const painted = (streets?.paint ?? []).flatMap((p) => (p.k === 'line' ? p.pts : [p.p]));
     const reach = drive.map((d) => { const m = d.r.width / 2, xs = d.r.pts.map((p) => p[0]), zs = d.r.pts.map((p) => p[1]); return [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m]; });
-    layMends(g, asphalted, iron.filter((i) => i.k === 'cover'), marks, (x, z) => fc.at(x, z), (p) => fc.at(p[0], p[1]) < -0.08 && offTracks(p) && !painted.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)
+    layMends(g, asphalted, iron.filter((i) => i.k === 'cover'), marks, (x, z) => { const d = fc.at(x, z); return d < -RIM && lotAt(x, z) ? -OPEN_FROM : d; }, (p) => fc.at(p[0], p[1]) < -0.08 && offTracks(p) && !painted.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)
         && Math.min(p[0] - t.bounds.minX, t.bounds.maxX - p[0], p[1] - t.bounds.minZ, t.bounds.maxZ - p[1]) > 0.1
         && drive.filter((d, i) => { const [x0, z0, x1, z1] = reach[i]!; return p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1 && lineDist(d.r.pts, p[0], p[1]) < d.r.width / 2; }).length < 2);
+
+    // the asphalt from the pavement on to a large house: its own joint, drains and mends
+    const before = pavedAreas.filter((a) => a.road && !a.level && stuff.get(byEdge.get(a.road) ?? -1) === WALK && a.surface !== 'sett' && a.surface !== 'red' && a.surface !== 'sedum')
+        .map((a) => ({ a, x0: Math.min(...a.ring.map((p) => p[0])), x1: Math.max(...a.ring.map((p) => p[0])), z0: Math.min(...a.ring.map((p) => p[1])), z1: Math.max(...a.ring.map((p) => p[1])) }));
+    if (before.length) {
+        const walked = roads.filter((r) => !drive.some((d) => d.r === r));
+        const paved = (p: XZ) => fp.at(p[0], p[1]) < -0.03 && top(p[0], p[1]) > KERB_H * 0.98 && stuff.get(fp.ownerAt(p[0], p[1])) === WALK
+            && Math.min(p[0] - t.bounds.minX, t.bounds.maxX - p[0], p[1] - t.bounds.minZ, t.bounds.maxZ - p[1]) > 0.1 && !walked.some((r) => lineDist(r.pts, p[0], p[1]) < r.width / 2 + 0.1);
+        const own = (p: XZ) => paved(p) && before.some((q) => p[0] > q.x0 && p[0] < q.x1 && p[1] > q.z0 && p[1] < q.z1 && inRing(p, q.a.ring) && !q.a.holes?.some((h) => inRing(p, h)));
+        // (a street drawn narrower than the map has it: what is left between is paved too)
+        layForecourts(g, laid.flatMap((s) => forecourtsOf(s, PAVE_W, (p) => own(p) || (lineDist(s.pts, p[0], p[1]) < s.width / 2 + PAVE_W + SLACK && paved(p)))), C.walk, marks, own, KERB_H);
+    }
 
     const yards = t.areas.filter((a) => a.kind === 'industrial' || a.kind === 'commercial');
     if (yards.length) {
@@ -290,7 +367,7 @@ function underDeckAt(g: Grid, x: number, z: number): boolean {
 }
 
 /** Chains contour segments: per-point outward normals averaged over the two adjacent segments. */
-function edges(segs: Seg[], f: Field, cls: (owner: number) => number, emit: (a: XZ, b: XZ, na: XZ, nb: XZ, cls: number) => void) {
+function edges(segs: Seg[], f: Field, cls: (owner: number) => number, emit: (a: XZ, b: XZ, na: XZ, nb: XZ, cls: number, along: number) => void) {
     // chain the (consistently oriented) marching-squares segments into polylines of one class
     const byStart = new Map<number, number>(), byEnd = new Map<number, number>();
     segs.forEach((s, i) => { byStart.set(s.ka, i); byEnd.set(s.kb, i); });
@@ -335,7 +412,8 @@ function edges(segs: Seg[], f: Field, cls: (owner: number) => number, emit: (a: 
             const m = Math.min(1.6, 2 / L);
             return [(x / L) * m, (z / L) * m] as XZ;
         });
-        for (let k = 0; k + 1 < P.length; k++) emit(P[k], P[k + 1], pn[k], pn[k + 1], sc[i0]);
+        // (`along`: how far along the whole line a piece begins)
+        for (let k = 0, along = 0; k + 1 < P.length; k++) { emit(P[k], P[k + 1], pn[k], pn[k + 1], sc[i0], along); along += Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]); }
     }
 }
 
@@ -370,14 +448,18 @@ export function normal(g: Grid, x: number, z: number): [number, number, number] 
     return [-dx / L, 1 / L, -dz / L];
 }
 
-/** Granite kerb along a carriageway edge: road-side face, top, back face down to the ground. */
-function kerbPiece(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, ta: number, tc: number) {
+/** Granite kerb along a carriageway edge: road-side face, top, back face down to the ground. `ua`: how far along the whole kerb it begins (m), by which its stones are laid. */
+function kerbPiece(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, ta: number, tc: number, ua: number) {
     const ha = sampleGrid(g, a[0], a[1]) + ROAD_LIFT, hc = sampleGrid(g, c[0], c[1]) + ROAD_LIFT;
-    const ya = ha + ta + 0.01, yc = hc + tc + 0.01;
+    // a little over the pavement, and hardly at all where the rails and their slabs lie on it (atTracks.ts)
+    const lip = (t: number) => 0.003 + Math.min(0.007, t);
+    const ya = ha + ta + lip(ta), yc = hc + tc + lip(tc);
     const ax2 = a[0] + na[0] * KERB_W, az2 = a[1] + na[1] * KERB_W, cx2 = c[0] + nc[0] * KERB_W, cz2 = c[1] + nc[1] * KERB_W;
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    const ua = a[0] + a[1], uc = ua + len;
-    const K = C.kerb, T = SURF.granite;
+    const uc = ua + len;
+    const K = C.kerb, T = SURF.kerb;
+    // its back edge as high over its own ground: the pavement goes by the ground there
+    const ga = sampleGrid(g, ax2, az2), gc = sampleGrid(g, cx2, cz2), ya2 = ga + ROAD_LIFT + ta + lip(ta), yc2 = gc + ROAD_LIFT + tc + lip(tc);
     // road-side face
     {
         const p0 = b.v(a[0], ha - 0.02, a[1], -na[0], 0, -na[1], K, ua, 0, T, 0.8);
@@ -390,27 +472,26 @@ function kerbPiece(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, ta:
     {
         const p0 = b.v(a[0], ya, a[1], 0, 1, 0, K, ua, 0, T, 0.75);
         const p1 = b.v(c[0], yc, c[1], 0, 1, 0, K, uc, 0, T, 0.75);
-        const p2 = b.v(cx2, yc, cz2, 0, 1, 0, K, uc, KERB_W, T, 0.75);
-        const p3 = b.v(ax2, ya, az2, 0, 1, 0, K, ua, KERB_W, T, 0.75);
+        const p2 = b.v(cx2, yc2, cz2, 0, 1, 0, K, uc, KERB_W, T, 0.75);
+        const p3 = b.v(ax2, ya2, az2, 0, 1, 0, K, ua, KERB_W, T, 0.75);
         b.triUp(p0, p1, p2, true); b.triUp(p0, p2, p3, true);
     }
     // back face (visible where no pavement follows)
     {
-        const ga = sampleGrid(g, ax2, az2), gc = sampleGrid(g, cx2, cz2);
-        const p0 = b.v(ax2, ya, az2, na[0], 0, na[1], K, ua, 0, T, 0.85);
-        const p1 = b.v(cx2, yc, cz2, nc[0], 0, nc[1], K, uc, 0, T, 0.85);
+        const p0 = b.v(ax2, ya2, az2, na[0], 0, na[1], K, ua, 0, T, 0.85);
+        const p1 = b.v(cx2, yc2, cz2, nc[0], 0, nc[1], K, uc, 0, T, 0.85);
         const p2 = b.v(cx2, gc - 0.04, cz2, nc[0], 0, nc[1], K, uc, 0.3, T, 0.85);
         const p3 = b.v(ax2, ga - 0.04, az2, na[0], 0, na[1], K, ua, 0.3, T, 0.85);
         b.quadFacing(p0, p1, p2, p3, na[0] + nc[0], na[1] + nc[1], true);
     }
 }
 
-/** Vertical edge face from a draped surface (lift above terrain) down into the ground. */
-function skirt(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, lift: number, col: Tint, type: number, solid = false) {
+/** Vertical edge face from a draped surface (`lift` above terrain, `liftC` at its other end) down into the ground. */
+function skirt(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, lift: number, col: Tint, type: number, solid = false, liftC = lift) {
     const ha = sampleGrid(g, a[0], a[1]), hc = sampleGrid(g, c[0], c[1]);
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]), ua = a[0] + a[1];
     const p0 = b.v(a[0], ha + lift, a[1], na[0], 0, na[1], col, ua, lift, type, 0.85);
-    const p1 = b.v(c[0], hc + lift, c[1], nc[0], 0, nc[1], col, ua + len, lift, type, 0.85);
+    const p1 = b.v(c[0], hc + liftC, c[1], nc[0], 0, nc[1], col, ua + len, liftC, type, 0.85);
     const p2 = b.v(c[0], hc - 0.04, c[1], nc[0], 0, nc[1], col, ua + len, 0, type, 0.85);
     const p3 = b.v(a[0], ha - 0.04, a[1], na[0], 0, na[1], col, ua, 0, type, 0.85);
     b.quadFacing(p0, p1, p2, p3, na[0] + nc[0], na[1] + nc[1], solid);
@@ -573,7 +654,7 @@ function findZebras(t: GenTile, drive: Info[]): Zebra[] {
     return zebras;
 }
 
-function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: number) => boolean, mb: SurfaceBuilder, g: Grid, zebras: Zebra[]) {
+function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: number) => boolean, mb: SurfaceBuilder, g: Grid, zebras: Zebra[], tracks: ReturnType<typeof tracksOver>) {
     for (const z of zebras) {
         const n: XZ = [-z.t[1], z.t[0]];
         const bar = 0.5, gap = 0.6, len = STREET.zebraLen;
@@ -667,7 +748,7 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
             };
             // pieces reach a little into the next tiles (pipeline build.ts): paint only our own part
             const mine = (p: XZ) => p[0] >= t.bounds.minX && p[0] <= t.bounds.maxX && p[1] >= t.bounds.minZ && p[1] <= t.bounds.maxZ;
-            const ok = (p: XZ) => mine(p) && !nearZebra(p) && !inJunction(p, d, ln.margin) && !(ln.margin === FILLET && astray(p));
+            const ok = (p: XZ) => mine(p) && !nearZebra(p) && trackAt(tracks, ...p) < 1 && !inJunction(p, d, ln.margin) && !(ln.margin === FILLET && astray(p));
             const period = ln.dash ? ln.dash + ln.gap : total;
             for (let s0 = ln.dash ? ln.gap / 2 : 0; s0 < total; s0 += period) {
                 const s1 = Math.min(total, s0 + (ln.dash || total));

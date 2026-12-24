@@ -7,7 +7,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { NEWS_PATH, type News } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
+import { keyName } from '../hud/Key.tsx';
 import { mapState } from '../map/store.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
@@ -192,8 +192,8 @@ export const History = component((ctx) => {
                 const list = newestFirst(wishes.all), up: News | null = list.length ? list[Math.floor(serverNow() / KIOSK_EVERY) % list.length]! : null;
                 const img = up?.picture ? picture(up.id) : null;
                 for (const f of b.kiosks) {
-                    const key = `${lettered}|${layoutRev}|${up?.id}|${!!img}`;
-                    if (key !== f.drawn) paint(f, key, () => drawKiosk(f.g, up, list.length, list.length ? shortDay(list.at(-1)!.date) : '', img, TOUCH ? '' : 'O'));
+                    const key = `${lettered}|${layoutRev}|${up?.id}|${!!img}|${keyName('O')}`;
+                    if (key !== f.drawn) paint(f, key, () => drawKiosk(f.g, up, list.length, list.length ? shortDay(list.at(-1)!.date) : '', img, keyName('O')));
                 }
             }
         }

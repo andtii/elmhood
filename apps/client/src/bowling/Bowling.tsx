@@ -5,12 +5,14 @@
 // X takes the ball: the camera stands on the approach; a drag on the ball moves it across, a drag
 // on the lane says where it should meet the pins (the curve shows its way, the spin bends it), and
 // the power bar (or Space) held and let go rolls it, the camera after it. As shuffleboard's.
+import { BUTTON } from '../input/buttons.ts';
+import { BOWLING, hits, holdOf } from '../input/games.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
-import { gamepad } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 import { padNav } from '../games/pad.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
-import { Group, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
+import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import { BOWL_HEAD, BOWL_HW, BOWL_R, BOWL_STEP_MS, BOWL_X_MOST, bowlAim, bowlPath, bowlPinsFrom, bowlStart, bowlStep, pinX, pinY, type Board, type BoardTable, type BowlCard, type BowlCue, type BowlRun } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -24,10 +26,9 @@ import { play } from '../games/state.ts';
 import { bedPoints, tableSight } from '../games/sight.ts';
 import { toTable, toWorld } from '../pool/frame.ts';
 import { AimLine, tableGroup } from '../pool/model.ts';
-import { lampLit } from '../pool/Pool.tsx';
 import { distGain } from '../pool/sound.ts';
 import { typingIn } from '../hud/typing.ts';
-import { Ball, buildBumpers, buildLane, foulZ, LANE_Y, Pins, Screen } from './model.ts';
+import { Ball, buildBumpers, buildLane, foulZ, LANE_Y, Pins, Screen, LAMPLIGHT } from './model.ts';
 import { BOWL_HOLD_MS, bowl, bowlCard, bowlNote, bowlPress, myBowlCard, sendBowl } from './store.ts';
 import { bowlSounds, murmur, rumble } from './sound.ts';
 import { load, save } from '../storage.ts';
@@ -149,8 +150,8 @@ export const Bowling = component((ctx) => {
     const st = ctx.signal({ v: 0 });
     const root = new Group();
     root.name = 'bowling';
-    const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-    lampLit(mat, 0.3);
+    // (the lanes lie indoors, under lamps that are always on: the sky's light, grey by day, has no part in them)
+    const mat = new MeshBasicMaterial({ vertexColors: true, color: LAMPLIGHT, toneMapped: false });
     const bumpMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
     const built = new Map<string, Built>();
     const solids: { id: string; y: number; vertices: Float32Array; indices: Uint32Array }[] = [];
@@ -159,16 +160,14 @@ export const Bowling = component((ctx) => {
     const nav = padNav('.bw-score', '.pl-again');
     const picker = padNav('.bw-pick', '.on');
     let entered = -1, trigger = false;
-    let meterAt = 0, spaceHeld = false;
+    let meterAt = 0, spaceHeld = false, byPad = false;
+    const hit = hits(), aHold = holdOf('A');
 
     function build(b: Board): Built {
         const t = tableHere(b), n = laneNo(b);
         const { geo, bed, solid } = buildLane(t.length, n);
         const group = tableGroup(t.x, t.y, t.z, t.yaw);
         const mesh = new Mesh(geo, mat);
-        mesh.receiveShadow = true;
-        lampLit(bed.material as MeshStandardMaterial, 0.3);
-        bed.receiveShadow = true;
         const bumpers = new Mesh(buildBumpers(t.length), bumpMat);
         bumpers.visible = false;
         const pins = new Pins(), ball = new Ball(), screen = new Screen(t.length), lines = new AimLine(7);
@@ -191,7 +190,7 @@ export const Bowling = component((ctx) => {
     function drop(id: string, x: Built) {
         root.remove(x.group);
         x.geo.dispose(); x.bed.geometry.dispose();
-        const bm = x.bed.material as MeshStandardMaterial;
+        const bm = x.bed.material as MeshBasicMaterial;
         bm.map?.dispose(); bm.dispose();
         x.bumpers.geometry.dispose();
         x.pins.dispose(); x.ball.dispose(); x.screen.dispose(); x.lines.dispose();
@@ -257,16 +256,23 @@ export const Bowling = component((ctx) => {
             const axis = (i: number) => Math.abs(pad.axes[i] ?? 0) > .14 ? pad.axes[i]! : 0;
             bowl.x = Math.min(BOWL_X_MOST, Math.max(-BOWL_X_MOST,bowl.x+axis(2)*dt*.6));
             bowl.aimX = Math.min(BOWL_HW, Math.max(-BOWL_HW,bowl.aimX+axis(0)*dt*.45));
-            if (nav.pressed(pad,4)) bowlAct.spin(bowl.spin-.25);
-            if (nav.pressed(pad,5)) bowlAct.spin(bowl.spin+.25);
-            if (nav.pressed(pad,2)) { picker.reset(); bowl.picking = true; }
-            if (nav.pressed(pad,3)) setBumpers(!bowl.bumpers);
-            if (mine && !mine.shot) mode.step(pad, bowlAct.leave);
-            else if (nav.pressed(pad,1)) bowlAct.leave();
+            // before the first ball the d-pad and A choose how to play
+            const choosing = !!mine && !mine.shot, left = hit(pad, BOWLING.left), right = hit(pad, BOWLING.right);
+            if (left && !(choosing && pad.buttons[BUTTON.Left]?.pressed)) bowlAct.spin(bowl.spin-.25);
+            if (right && !(choosing && pad.buttons[BUTTON.Right]?.pressed)) bowlAct.spin(bowl.spin+.25);
+            if (hit(pad, BOWLING.ball)) { picker.reset(); bowl.picking = true; }
+            if (hit(pad, BOWLING.bumpers)) setBumpers(!bowl.bumpers);
+            if (choosing) { mode.step(pad, bowlAct.leave); aHold.rest(); }
+            else {
+                if (hit(pad, BOWLING.away)) bowlAct.leave();
+                const a = aHold.look(pad);
+                if (a === 'down' && !spaceHeld) { spaceHeld = byPad = true; meterAt = performance.now(); bowl.pulling = true; }
+                else if (a && byPad) { spaceHeld = byPad = false; bowlAct.roll(); }
+            }
             const power = pad.buttons[7]?.value ?? 0;
-            if (power > .05) { trigger = bowl.pulling = true; bowl.power = Math.max(bowl.power,power); }
+            if (power > .05 && !spaceHeld) { trigger = bowl.pulling = true; bowl.power = Math.max(bowl.power,power); }
             else if (trigger) { trigger = false; bowlAct.roll(); }
-        } else trigger = false;
+        } else { aHold.rest(); if (byPad || trigger) { byPad = false; blur(); } }
         let prompt: '' | 'roll' | 'rack' = '', roll = 0, rollG = 0;
         for (const x of built.values()) {
             x.group.visible = !roomHides(loadedHalls(), x.t.x, x.t.y, x.t.z);

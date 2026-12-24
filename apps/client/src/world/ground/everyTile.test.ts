@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BufferGeometry } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { workTile } from '../tileWork.ts';
@@ -13,6 +13,13 @@ import { shapeGround } from './shape.ts';
 import type { StreetData } from './streetPaint.ts';
 import { OVER, propTops, topProps, type Surface } from './tops.ts';
 import { trianglesAt } from './trianglesAt.ts';
+
+// (what the kerbs of all of them are once kerbRuns has been over them)
+const kerbs = vi.hoisted(() => ({ stubs: 0, gaps: 0, ends: 0 }));
+vi.mock('./kerbRuns.ts', async (real) => {
+    const m = await real<typeof import('./kerbRuns.ts')>();
+    return { ...m, kerbRuns: (p: Parameters<typeof m.kerbRuns>[0]) => { const low = m.kerbRuns(p), n = m.shortRuns(p); kerbs.stubs += n.stubs; kerbs.gaps += n.gaps; kerbs.ends += n.ends; return low; } };
+});
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const json = (f: string) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : undefined);
@@ -161,5 +168,13 @@ describe('what furniture stands on', () => {
         expect(props).toBeGreaterThan(3000);
         expect(lifted).toBeGreaterThan(1500);
         expect(low.slice(0, 10)).toEqual([]);
+    }, 120_000);
+});
+
+describe('the kerbs', () => {
+    it('in no tile break off for a step or stand as a stub by themselves', () => {
+        everyTile();
+        expect(kerbs.stubs).toBe(0); expect(kerbs.gaps).toBe(0);
+        expect(kerbs.ends).toBeGreaterThan(1000);   // (at drives into yards, lanes without a kerb, where a pavement ends)
     }, 120_000);
 });

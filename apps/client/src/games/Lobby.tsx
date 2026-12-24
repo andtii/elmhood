@@ -3,8 +3,8 @@
 // figure, who is ready and who hosts, the free places, the host's Start and, for a game at a board,
 // the countdown. Everyone who can join sees it too, with Join. The first free place has "Bjud in"
 // for inviting a friend: it does nothing until the friends lane sets `inviteFriend.fn` (invite.ts).
+import { hands } from '../input/playing.ts';
 import type { GameInfo } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
 import { sendGame } from '../net/net.ts';
 import { isAway, play, secondsLeft } from './state.ts';
 import { Figure, lookOf } from './figure.tsx';
@@ -48,7 +48,7 @@ export function LobbyCard(props: { spec: LobbySpec; game: GameInfo | null; onJoi
             </li>,
         );
     }
-    const key = TOUCH ? '' : ' (J)';
+    const key = hands() === 'keys' ? ' (J)' : '';
     const out = (word: string) => props.onWait
         ? <button class="lk-btn lk-ghost" onClick={props.onWait}>Vänta i stan</button>
         : <button class="lk-btn lk-ghost" onClick={() => sendGame('leave')}>{word}</button>;

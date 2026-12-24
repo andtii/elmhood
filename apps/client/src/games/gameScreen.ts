@@ -14,6 +14,8 @@ export type GameScreen = {
     on?: () => boolean;
     /** that screen has everything: of the HUD only the bar, a panel and what is marked `data-game` show */
     full?: boolean;
+    /** a hand controller's Start is the game's own (a pause), and doesn't go to the bar (input/focus.ts) */
+    ownStart?: boolean;
     /** out of it, once a yes is given (default: out of the game, no more) */
     leave?: () => void;
 };
@@ -28,10 +30,10 @@ export function gameScreen(s: GameScreen) { screens.push(s); said.n++; }
 export const isOn = (g: GameInfo | null): boolean => !!g && g.phase !== 'lobby' && g.phase !== 'over';
 
 /** The game on this page now, or null: how to leave it, and whether it has the whole screen. */
-export function gameNow(g = myGame()): { leave: () => void; full: boolean } | null {
+export function gameNow(g = myGame()): { leave: () => void; full: boolean; ownStart?: boolean } | null {
     void said.n;
     const up = screens.find((s) => s.on?.());
-    if (up) return { leave: up.leave ?? quitGame, full: !!up.full };
+    if (up) return { leave: up.leave ?? quitGame, full: !!up.full, ...(up.ownStart && { ownStart: true }) };
     if (!isOn(g)) return null;
     return { leave: screens.find((s) => s.kind === g!.kind)?.leave ?? quitGame, full: false };
 }

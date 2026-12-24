@@ -11,10 +11,10 @@
 // the bus and its way: vehicles/sitters.ts), the display (its own canvas). Bus frame as models.ts.
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { insideMaterial as material, PLAIN, MOQUETTE, LAMP, BUTTON, SCREEN } from '../vehicles/insideMaterial.ts';
-import { sittersGeometry, SITS, type Sitter } from '../vehicles/sitters.ts';
+import { anew, sittersGeometry, SITS, type Shown, type Sitter } from '../vehicles/sitters.ts';
 import { DROPS, WIPED } from '../vehicles/wear.ts';
 import { SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../vehicles/coat.ts';
-import { seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, type BusSpec, type SeatPlan } from './seats.ts';
+import { REAR_PANE, seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, leavesOf, type BusSpec, type SeatPlan } from './seats.ts';
 
 type V3 = [number, number, number];
 
@@ -157,7 +157,14 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     // the back wall and the windscreen's frame
     m.quad([-w, fl, rear], [w, fl, rear], [w, s.winLo, rear], [-w, s.winLo, rear], LOWER, [0, 0, -1]);
     m.quad([-w, s.winHi, rear], [w, s.winHi, rear], [w, ceil, rear], [-w, ceil, rear], PANEL, [0, 0, -1]);
-    for (const sx of [-1, 1]) m.quad([sx * 0.45, s.winLo, rear], [sx * w, s.winLo, rear], [sx * w, s.winHi, rear], [sx * 0.45, s.winHi, rear], PANEL, [0, 0, -1]);
+    for (const sx of [-1, 1]) {
+        const x = REAR_PANE(s) - 0.02, k = sx * x;
+        m.quad([k, s.winLo, rear], [sx * w, s.winLo, rear], [sx * w, s.winHi, rear], [k, s.winHi, rear], PANEL, [0, 0, -1]);
+        // (the rear window's reveal, out to its pane)
+        m.quad([k, s.winLo, rear], [k, s.winLo, r], [k, s.winHi, r], [k, s.winHi, rear], DARK, [-sx, 0, 0]);
+        const y = sx < 0 ? s.winLo : s.winHi;
+        m.quad([-x, y, rear], [x, y, rear], [x, y, r], [-x, y, r], DARK, [0, -sx, 0]);
+    }
     // the destination sign's box over the windscreen
     m.box(-w, w, s.winHi - 0.05, ceil, f + 0.14, f + 0.42, CAB, PLAIN, 'tb');
     // the dashboard across the front
@@ -219,45 +226,59 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     return m.geometry();
 }
 
+const driverOf = (seed: number) => Math.floor(seed * 1000);
 /** Who sits in a bus (vehicles/sitters.ts `whoSits`) and the driver, on the seats of its plan. */
-function buildSitters(s: BusSpec, p: SeatPlan, seed: number, who: readonly (readonly [number, number])[]): BufferGeometry {
+function buildSitters(s: BusSpec, p: SeatPlan, seed: number, who: readonly (readonly [number, number])[], close: boolean): BufferGeometry {
     const at = (x: number, z: number, y: number, look: number): Sitter => ({ x, y: y + SEAT_H - SITS, z: z + MIDDLE, look });
     return sittersGeometry([
         ...who.map(([i, look]) => { const st = p.seats[i]!; return at(st.x, st.z, st.y, look); }),
         // the driver, in the cab's seat (the wheel is at f + 0.82)
-        at(-0.62, -s.len / 2 + 0.82 + 0.3, p.floor, Math.floor(seed * 1000)),
-    ]);
+        at(-0.62, -s.len / 2 + 0.82 + 0.3, p.floor, driverOf(seed)),
+    ], undefined, close);
 }
 /** A sitter's middle, behind the cushion's front edge (m). */
 const MIDDLE = 0.2;
 
 // ---------- the windows ----------
 
-const glassMaterial = new MeshStandardMaterial({ color: '#1a2a30', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false, side: FrontSide });
-glassMaterial.defines = { NO_WEATHER: '' };
-// the sky in it and the rain on it, as in the cars' panes (vehicles/coat.ts, wear.ts): more the flatter one looks at it, and there less is seen through it
-glassMaterial.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, skyUniforms());
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;\nflat varying float vFoot;\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvFoot = aKind;');
-    s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nflat varying float vFoot;\nvarying vec3 vSpot;\n${SKY_UNIFORMS}\n${SKY_TO}\n${WIPED}`)
-        .replace('#include <emissivemap_fragment>', `${DROPS('vSpot', `( vFoot > 0.0 ? wipedAt( vSpot, 1.0, vFoot, vec2( ${WIPERS[0].toFixed(2)}, ${WIPERS[1].toFixed(2)} ), ${WIPER_LONG.toFixed(2)} ) : 0.0 )`)}
+/** The panes' material, one a bus with an inside: its doors' panes slide with their leaves by `open` (as vehicles/material.ts has them). One a bus has done with is the next's: its shader is made. */
+type Glass = { m: MeshStandardMaterial; open: { value: number } };
+const spareGlass: Glass[] = [];
+function busGlass(): Glass {
+    const open = { value: 0 }, m = new MeshStandardMaterial({ color: '#1a2a30', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false, side: FrontSide });
+    m.defines = { NO_WEATHER: '' };
+    // the sky in it and the rain on it, as in the cars' panes (vehicles/coat.ts, wear.ts): more the flatter one looks at it, and there less is seen through it
+    m.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, skyUniforms());
+        s.uniforms.uOpen = open;
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;\nuniform float uOpen;\nflat varying float vFoot;\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvFoot = abs( aKind ) > 50.0 ? 0.0 : aKind;\nif ( abs( aKind ) > 50.0 ) transformed += vec3( 0.09 * smoothstep( 0.0, 0.3, uOpen ), 0.0, ( aKind - 100.0 * sign( aKind ) ) * smoothstep( 0.2, 1.0, uOpen ) );');
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', `#include <common>\nflat varying float vFoot;\nvarying vec3 vSpot;\n${SKY_UNIFORMS}\n${SKY_TO}\n${WIPED}`)
+            .replace('#include <emissivemap_fragment>', `${DROPS('vSpot', `( vFoot > 0.0 ? wipedAt( vSpot, 1.0, vFoot, vec2( ${WIPERS[0].toFixed(2)}, ${WIPERS[1].toFixed(2)} ), ${WIPER_LONG.toFixed(2)} ) : 0.0 )`)}
 ${SKY_IN_IT}
 vec3 gv = normalize( vViewPosition );
 float gf = 0.1 + 0.9 * pow( 1.0 - saturate( dot( normal, gv ) ), 4.0 );
 totalEmissiveRadiance += skyIn( gv ) * uGlassLight * ( 0.35 + 0.65 * gf );
 diffuseColor.a = mix( diffuseColor.a, 0.88, max( gf, 0.4 * bead ) );`);
-};
-glassMaterial.customProgramCacheKey = () => 'bus-glass-3';
+    };
+    m.customProgramCacheKey = () => 'bus-glass-4';
+    return { m, open };
+}
 
 /** The windows from outside: a faint tint and the sky's shine (the fleet's own panes are left out on a hollow bus). */
-function buildGlass(s: BusSpec): BufferGeometry {
+export function buildGlass(s: BusSpec): BufferGeometry {
     const m = new Shell();
     const hx = s.width / 2 + 0.005, f = -s.len / 2, r = s.len / 2, w0 = f + 0.5, w1 = r - 0.55;
     const spans: [number, number][] = [[w0, s.doors[0]![0]], [s.doors[0]![1], s.doors[1]![0]], [s.doors[1]![1], w1]];
     for (const [a, b] of spans) m.quad([hx, s.winLo, a], [hx, s.winLo, b], [hx, s.winHi, b], [hx, s.winHi, a], '#ffffff', [1, 0, 0]);
+    for (const [z0, z1] of s.doors) for (const { far, y0, y1, pane: [p, q, lo, hi] } of leavesOf(s, z0, z1)) {
+        const x = (y: number) => s.width / 2 + 0.002 - (0.02 * (y - y0)) / (y1 - y0);
+        m.quad([x(lo), lo, p], [x(lo), lo, q], [x(hi), hi, q], [x(hi), hi, p], '#ffffff', [1, 0, 0], Math.sign(far) * 100 + far);   // (its kind: a leaf's, how far it slides)
+    }
     m.quad([-hx, s.winLo, w0], [-hx, s.winLo, w1], [-hx, s.winHi, w1], [-hx, s.winHi, w0], '#ffffff', [-1, 0, 0]);
     m.quad([-hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.winLo + 0.05, f - 0.06], [hx * 0.9, s.height - 0.35, f - 0.06], [-hx * 0.9, s.height - 0.35, f - 0.06], '#ffffff', [0, 0, -1], s.winLo + 0.05);   // (its kind: how high its wipers turn)
+    // the rear window, bowed as the back is (models.ts)
+    for (const sx of [-1, 1]) { const x = sx * REAR_PANE(s); m.quad([0, s.winLo, r + 0.032], [x, s.winLo, r + 0.02], [x, s.winHi, r + 0.02], [0, s.winHi, r + 0.032], '#ffffff', [0, 0, 1]); }
     return m.geometry();
 }
 
@@ -314,7 +335,10 @@ export class Interior {
     private readonly people: Mesh;
     /** which seats have a passenger now */
     sitting: readonly number[] = [];
-    private who = '-';
+    private readonly folk: Shown = { who: '-', close: false };
+    private glass = spareGlass.pop() ?? busGlass();
+    /** how far its doors are open, 0..1 */
+    set open(k: number) { this.glass.open.value = k; }
     private canvas = document.createElement('canvas');
     private tex: CanvasTexture;
     private screen: MeshBasicMaterial;
@@ -324,7 +348,7 @@ export class Interior {
     constructor(readonly spec: BusSpec, private readonly seed: number) {
         const e = shellOf(spec);
         this.plan = e.plan;
-        const shell = new Mesh(e.shell, material), people = this.people = new Mesh(new BufferGeometry(), material), glass = new Mesh(e.glass, glassMaterial);
+        const shell = new Mesh(e.shell, material), people = this.people = new Mesh(new BufferGeometry(), material), glass = new Mesh(e.glass, this.glass.m);
         for (const m of [shell, people]) m.matrixAutoUpdate = false;
         glass.renderOrder = 2;
         glass.matrixAutoUpdate = false;
@@ -342,14 +366,12 @@ export class Interior {
         this.group.add(shell, people, glass, display);
     }
 
-    /** Who sits in it now ([seat, their number]); made anew only when somebody has got on or off. */
-    seat(who: readonly (readonly [number, number])[]) {
-        const k = who.join();
-        if (k === this.who) return;
-        this.who = k;
+    /** Who sits in it now ([seat, their number]), `away` metres from the camera; made anew only when somebody has got on or off, or one comes near. */
+    seat(who: readonly (readonly [number, number])[], away: number) {
+        if (!anew(this.folk, [driverOf(this.seed), ...who.map(([, w]) => w)], who.join(), away)) return;
         this.sitting = who.map(([i]) => i);
         this.people.geometry.dispose();
-        this.people.geometry = buildSitters(this.spec, this.plan, this.seed, who);
+        this.people.geometry = buildSitters(this.spec, this.plan, this.seed, who, this.folk.close);
     }
 
     /** What the display shows; it is drawn anew only when that changes. */
@@ -365,6 +387,7 @@ export class Interior {
         this.people.geometry.dispose();
         this.tex.dispose();
         this.screen.dispose();
+        spareGlass.push(this.glass);
         this.plane.dispose();
     }
 }

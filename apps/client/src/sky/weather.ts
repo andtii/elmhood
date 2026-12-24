@@ -25,6 +25,9 @@ export function fairWeather(month: number): Weather {
     return { airTemperature: MONTH_TEMP[month - 1] ?? 8, wind: 3, windDirection: 225, cloudCover: 0.35, rain: 0, snowfall: 0, snowCover: 0, wetness: 0, ice: 0, fog: 0 };
 }
 
+/** Weather `w` of month `now` as it is shown in month `month` (?date=): as warm as that one is. */
+export const asIn = (w: Weather, month: number, now: number): Weather => (month === now ? w : { ...w, airTemperature: fairWeather(month).airTemperature });
+
 const HOUR = 3_600_000;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -181,8 +184,33 @@ export function showerNow(rain: (minutesAgo: number) => number): number {
     return most;
 }
 
+/** What falls, 0..1 intensity each. */
+export type Falling = { rain: number; snow: number };
+/** A shower one sees from afar: `min` minutes until it is here (below 0: since it went), how hard it falls in it, and how much of it is snow (0..1). */
+export type SeenShower = { min: number; hard: number; snow: number };
+/** How long before it comes, and after it has gone, it can be seen (min). */
+export const SHOWER_SEEN = 24;
+/** So hard must it fall to be a shower one sees. */
+const FALLS = 0.12;
+
+/** The shower about, of rain or snow. Null: none, or it falls here now. `falling(m)`: what falls `m` minutes from now. */
+export function showerWay(falling: (min: number) => Falling): SeenShower | null {
+    const all = (m: number) => { const f = falling(m); return Math.min(1, f.rain + f.snow); };
+    if (all(0) >= FALLS) return null;
+    for (let m = 1; m <= SHOWER_SEEN; m++) for (const way of [1, -1]) {
+        const here = all(m * way);
+        if (here < FALLS) continue;
+        // (between the minutes, so that it comes evenly)
+        const before = all((m - 1) * way), at = m - 1 + (FALLS - before) / (here - before);
+        let hard = 0, rain = 0, snow = 0;
+        for (let k = 0; k < 10; k += 2) { const f = falling((m + k) * way); hard = Math.max(hard, Math.min(1, f.rain + f.snow)); rain += f.rain; snow += f.snow; }
+        return { min: way * Math.max(0.5, at), hard, snow: snow / (rain + snow) };
+    }
+    return null;
+}
+
 /** `?weather=`: what the sky and the ground look like instead of the forecast. */
-export function weatherOverride(name: string | null): (Partial<Weather> & { shower?: number }) | null {
+export function weatherOverride(name: string | null): (Partial<Weather> & { shower?: number; seen?: SeenShower }) | null {
     const dry = { rain: 0, snowfall: 0, snowCover: 0, wetness: 0, ice: 0, fog: 0 };
     switch (name) {
         // a clear, cold morning: frost on the grass and ice on the streets
@@ -192,10 +220,16 @@ export function weatherOverride(name: string | null): (Partial<Weather> & { show
         case 'cloudy': return { ...dry, cloudCover: 1, wind: 5 };
         case 'rain': return { ...dry, cloudCover: 1, rain: 0.7, wetness: 1, wind: 7, fog: 0.15 };
         // it has just rained, and the sun is out: a rainbow opposite it (rainbow.ts)
+        // a shower that is seven minutes off, on the side the wind comes from (curtain.ts), and one that has just gone
+        case 'coming': return { ...dry, cloudCover: 0.5, wind: 5, windDirection: 225, seen: { min: 7, hard: 0.6, snow: 0 } };
+        case 'snowcoming': return { ...dry, cloudCover: 0.45, snowCover: 1, airTemperature: -3, wind: 5, windDirection: 225, seen: { min: 7, hard: 0.6, snow: 1 } };
+        case 'near': return { ...dry, cloudCover: 0.8, wind: 6, windDirection: 225, seen: { min: 2, hard: 0.8, snow: 0 } };
+        case 'gone': return { ...dry, cloudCover: 0.4, wetness: 0.9, wind: 5, windDirection: 225, shower: 0.5, seen: { min: -7, hard: 0.6, snow: 0 } };
         case 'shower': return { ...dry, cloudCover: 0.4, wetness: 0.9, wind: 5, shower: 0.7 };
         case 'snow': return { ...dry, cloudCover: 1, snowfall: 0.7, snowCover: 1, airTemperature: -3, wind: 3, fog: 0.2 };
         // after the snow: a white town under a clear sky
         case 'winter': return { ...dry, cloudCover: 0.1, snowCover: 1, airTemperature: -6, wind: 2 };
+        case 'haze': return { ...dry, cloudCover: 1, fog: 0.35, wind: 1 };
         case 'fog': return { ...dry, cloudCover: 1, fog: 0.85, wind: 1, wetness: 0.3 };
         default: return null;
     }

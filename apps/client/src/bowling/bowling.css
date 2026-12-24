@@ -56,7 +56,6 @@
 .bw-score .bw-tot,.bw-score tr.bw-turn th { color:#ffb56b; }
 .bw-mode:empty { display:none !important; }
 .bw-pick { z-index:9; max-height:92vh; overflow:auto; }
-.bw-aim button.pad-focus, .bw-score button.pad-focus, .bw-pick button.pad-focus { outline:3px solid #8dfff0; }
 @media (max-width:1100px) {
     .bw-mode { top:var(--under-bar); left:auto; right:var(--edge-r); transform:none; max-width:calc(100vw - 210px); }
     .bw-aim .pl-hint { font-size:12px; }
@@ -86,7 +85,6 @@
     :is(.bw-aim, .bw-watch) .pl-tools button { font-size:11px; padding:8px 5px; }
 }
 .bw-aim .bw-spin { max-width:calc(100vw - 12px); }
-.bw-mode button.pad-focus { outline:2px solid #fff; }
 @media (max-width:480px) {
     .bw-aim .bw-spin button { padding:4px; min-width:33px; }
     .bw-aim .bw-spin .bw-bumps { margin-left:0; font-size:11px; }

@@ -6,6 +6,7 @@
 import { readDir, readFile, exists } from "velt/fs";
 import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
 import { Traffic, Gate } from "../../packages/traffic/src/sim";
+import { TrafficFile, sharesOf } from "../../packages/traffic/src/share";
 import { CrossingFile } from "../../packages/protocol/src/crossings";
 import { LinkFile, Join, withLinks, linkNode, idFirst, idLast } from "../../packages/traffic/src/links";
 
@@ -65,8 +66,9 @@ export function setCrossings(tr: Traffic, file: CrossingFile, key: string) {
 
 /** The traffic over the road graph in `dir` (town/), or null when there is none ("" = no traffic): the graph `key`
  *  ('' Älmhult's) with its halves of the `links`, its cars' ids the `index`th range (links.ts); its random draws from
- *  `seed`, or from the clock with none (0), so each start of the server is a day of its own. */
-export async function loadTraffic(dir: string, key: string = "", links: LinkFile | null = null, index: number = 0, seed: number = 0): Promise<Traffic | null> {
+ *  `seed`, or from the clock with none (0), so each start of the server is a day of its own; `shares`: the share of cars
+ *  its roads have (town/traffic.json). */
+export async function loadTraffic(dir: string, key: string = "", links: LinkFile | null = null, index: number = 0, seed: number = 0, shares: number[] = []): Promise<Traffic | null> {
   if (dir == "") {
     return null;
   }
@@ -79,12 +81,26 @@ export async function loadTraffic(dir: string, key: string = "", links: LinkFile
     const roads = withLinks(JSON.parse<RoadsJson>(await readFile(path)), key, links);
     const g = buildGraph(roads);
     console.log(`traffic: ${g.paths.length} lane paths from ${path} (graph ${g.hash})`);
-    const tr = new Traffic(g, seed != 0 ? seed : Date.now());
+    const tr = new Traffic(g, seed != 0 ? seed : Date.now(), shares);
     tr.ids(idFirst(index), idLast(index));
     return tr;
   } catch (e) {
     console.log(`traffic: could not read ${path}: ${e.message}`);
     return null;
+  }
+}
+
+/** How many cars the towns' bigger roads have (town/traffic.json); every road all of its own without the file. */
+export async function loadShares(dir: string): Promise<TrafficFile> {
+  const path = `${dir}/traffic.json`;
+  if (dir == "" || !(await exists(path))) {
+    return { roads: [] };
+  }
+  try {
+    return JSON.parse<TrafficFile>(await readFile(path));
+  } catch (e) {
+    console.log(`traffic: could not read ${path}: ${e.message}`);
+    return { roads: [] };
   }
 }
 
@@ -100,9 +116,10 @@ export async function loadAreaTraffic(dir: string, links: LinkFile | null = null
   }
   const keys = await readDir(`${dir}/areas`);
   keys.sort();
+  const shares = await loadShares(dir);
   let index = 1;
   for (const key of keys) {
-    const tr = await loadTraffic(`${dir}/areas/${key}`, key, links, index, seed != 0 ? seed + index : 0);
+    const tr = await loadTraffic(`${dir}/areas/${key}`, key, links, index, seed != 0 ? seed + index : 0, sharesOf(shares, key));
     index++;
     if (tr != null) {
       out.push({ key, traffic: tr });

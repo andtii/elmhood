@@ -6,6 +6,7 @@
 import { Color } from 'three';
 import { LocalFrame, frameBox } from './hand.ts';
 import { bikePlaces, type BikePlace } from './bike-places.ts';
+import { kitShrubs } from './shrub-places.ts';
 import { trampolines } from './trampolines.ts';
 import type { MeshBuilder, V3 } from './mesh-builder.ts';
 import { cylinder } from './parts/cylinder.ts';
@@ -87,7 +88,9 @@ export function bowl(b: Yard, x: number, z: number, k: number) {
     const f = spot(b, x, z, 0);
     lathe(b.m, f, 0, 0, [[0.34, 0], [0.5, 0.2], [0.72, 0.62], [0.66, 0.62], [0.64, 0.56]], BLACK, 12);
     lathe(b.m, f, 0, 0, [[0.66, 0.6], [0.005, 0.605]], EARTH, 12);
-    leaves(b, f, 0, 0, 0.64, 0.64, 0.5, blooming(b) ? 0.48 : 0.2, green(b), blooming(b) ? BLOOM[k % BLOOM.length] : null, 10);
+    // (three plants, their flowers all of a colour; in the cold half of the year only what is left of them)
+    if (blooming(b)) for (let i = 0; i < 3; i++) shrub(b, f.P(Math.cos(i * 2.1 + k) * 0.26, Math.sin(i * 2.1 + k) * 0.26, 0.55), 0.4, 0.42 + 0.12 * placeChance(x, z, i), BLOOM[k % BLOOM.length], true);
+    else leaves(b, f, 0, 0, 0.64, 0.64, 0.5, 0.2, green(b), null, 10);
     block(b, f, 0.6, 0.6, 0.66);
 }
 
@@ -176,7 +179,9 @@ export function bed(b: Yard, x: number, z: number, angle: number, l: number, w: 
     frameBox(b.m, f, -l / 2 + 0.1, l / 2 - 0.1, -w / 2 + 0.1, w / 2 - 0.1, 0.1, 0.15, EARTH);
     for (let i = 0; i < n; i++) {
         const u = -l / 2 + ((i + 0.5) * l) / n;
-        leaves(b, f, u, ((i % 2) - 0.5) * w * 0.18, (l / n) * 0.52, w * 0.36, 0.14, 0.25 + 0.14 * ((i * 7) % 3), green(b), blooming(b) && i % 3 !== 1 ? BLOOM[i % BLOOM.length] : null, 7);
+        const v = ((i % 2) - 0.5) * w * 0.18, high = 0.25 + 0.14 * ((i * 7) % 3);
+        if (blooming(b)) shrub(b, f.P(u, v, 0.14), Math.min((l / n) * 0.6, w * 0.42), high * 1.1, i % 3 !== 1 ? BLOOM[i % BLOOM.length]! : null, true);
+        else leaves(b, f, u, v, (l / n) * 0.52, w * 0.36, 0.14, high, green(b), null, 7);
     }
     block(b, f, l / 2, w / 2, 0.3);
 }
@@ -463,11 +468,18 @@ export function grill(b: Yard, x: number, z: number) {
     for (let i = 0; i < 3; i++) bar(b.m, f.P(Math.cos(i * 2.1) * 0.32, Math.sin(i * 2.1) * 0.32, 0), f.P(Math.cos(i * 2.1) * 0.1, Math.sin(i * 2.1) * 0.1, 0.68), 0.016, STEEL);
 }
 
-/** Round shrubs in a row between two points. */
+/** One shrub, `r` m out and `h` high, its foot at `y`; with `full`, a plant that is mostly flowers. In the game it is one of the gardens' bushes (shrub-places.ts), here a lump of leaves as `leaves` draws them. */
+export function shrub(b: Yard, [x, y, z]: [number, number, number], r: number, h: number, flowers: Color | null = null, full = false) {
+    if (kitShrubs.take) kitShrubs.take({ x, y, z, r, h, flowers, full });
+    else leaves(b, new LocalFrame(x, z, 0, y), 0, 0, r, r, 0, h, green(b), flowers, 7);
+}
+
+/** Round shrubs in a row between two points. In the game they are the gardens' bushes (shrub-places.ts). */
 export function shrubs(b: Yard, from: UV, to: UV, n: number, r = 0.55, flowers: Color | null = null) {
     for (let i = 0; i < n; i++) {
         const t = n > 1 ? i / (n - 1) : 0.5, x = from[0] + (to[0] - from[0]) * t, z = from[1] + (to[1] - from[1]) * t, k = r * (0.8 + 0.4 * placeChance(x, z));
-        leaves(b, spot(b, x, z, 0), 0, 0, k, k, -0.05, k * 1.7, green(b), summer(b) ? flowers : null, 7);
+        if (kitShrubs.take) kitShrubs.take({ x, y: b.y(x, z), z, r: k, flowers });
+        else leaves(b, spot(b, x, z, 0), 0, 0, k, k, -0.05, k * 1.7, green(b), summer(b) ? flowers : null, 7);
     }
 }
 

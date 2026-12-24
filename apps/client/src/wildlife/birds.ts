@@ -8,6 +8,7 @@ import { hashString, wrapAngle } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
 import { isYoung, placeTrees, type TreeInst } from '../world/nature/placement.ts';
+import { whole } from '../world/slots.ts';
 import { feeding, forage, groundOf, openGround } from './forage.ts';
 import { inRow, onLamps, onRoofs } from './rows.ts';
 
@@ -39,6 +40,7 @@ export type Flock = {
 const CROWN: Record<string, { y: number; r: number; h: number }> = {
     linden: { y: 7.4, r: 3.5, h: 3.8 },
     maple: { y: 6.6, r: 4.1, h: 3.3 },
+    oak: { y: 6.5, r: 5, h: 3.4 },
     birch: { y: 9.2, r: 2.3, h: 3.7 },
     spruce: { y: 11.5, r: 1.8, h: 5.0 },
     pine: { y: 14.5, r: 2.4, h: 1.9 },
@@ -77,8 +79,7 @@ function buildFlock(r: () => number, id: string, kind: BirdKind, pool: TreeInst[
 }
 
 export function makeFlocks(t: GenTile, hand?: { has(id: string): boolean }): Flock[] {
-    const steps = flocksIn(t, hand);
-    for (;;) { const s = steps.next(); if (s.done) return s.value; }
+    return whole(flocksIn(t, hand));
 }
 /** A tile's flocks, in steps of a few ms at most. `hand`: the buildings made by hand, whose roofs nobody here knows. */
 export function* flocksIn(t: GenTile, hand?: { has(id: string): boolean }): Generator<void, Flock[]> {
@@ -97,7 +98,7 @@ export function* flocksIn(t: GenTile, hand?: { has(id: string): boolean }): Gene
     // (by a chance of its own, so that the flocks and their trees stay as they were)
     const town0 = out.filter((f) => f.trees.length && town.length >= 6);
     if (town0.length) {
-        const open = openGround(t);
+        const open = yield* openGround(t);
         for (const f of town0) f.ground = groundOf(rng(hashString(`down:${f.id}`)), f.trees[0]!, open, t.terrain[0]);
         yield;
         for (const f of town0) f.high = f.kind === 'sparrow' ? onLamps(t, f) : yield* onRoofs(t, f, hand);

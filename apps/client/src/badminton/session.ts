@@ -1,5 +1,6 @@
 import { signal } from 'sigx';
 import { type Board, type ClientMessage, type MatchOutMsg, type GameInfo } from '@elmhood/protocol';
+import { BADMINTON, holds } from '../input/games.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
@@ -8,7 +9,8 @@ import { badminton as B } from '@elmhood/sports';
 import { view } from './frame.ts';
 import { sendPad } from '../games/sendPad.ts';
 import { EndScreen, MOVE_KEYS, takesKey } from '../court/sides.ts';
-import { gamepad, moving } from '../court/moving.ts';
+import { moving } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 
 /** What the HUD shows. */
 export const bad = signal({
@@ -104,8 +106,7 @@ export function readPad(): Pad {
     if (gp) {
         const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
         if (Math.hypot(ax, ay) > 0.2) { mx = ax; my = ay; }
-        const bt = (i: number) => !!gp.buttons[i]?.pressed;
-        a ||= bt(0) || bt(7); b ||= bt(2) || bt(1) || bt(6);
+        a ||= holds(gp, BADMINTON.a); b ||= holds(gp, BADMINTON.b);
     }
     if (Math.hypot(touch.moveX, touch.moveY) > 0.1) { mx = touch.moveX; my = -touch.moveY; }
     a ||= badTouch.a; b ||= badTouch.b;

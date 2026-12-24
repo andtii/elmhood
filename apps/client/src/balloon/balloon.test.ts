@@ -5,6 +5,7 @@ import { clock } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import { aboard } from '../state.ts';
 import { toLocal } from '../vehicles/cabin.ts';
+import { letGo } from '../vehicles/rider.ts';
 import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { remotes } from '../net/net.ts';
 import { FIELD, way, wayOf } from './flight.ts';
@@ -121,3 +122,18 @@ it('says when it flies, on the field and on the map', () => {
     expect(waitLine(T0 + 60_000)).toBe('Nästa ballong lyfter 10:30');
     expect(waitLine(T0 + 11 * 3_600_000)).toBe('Nästa flygdag: lördag 6 februari, kl. 10–20');
 });
+
+it('lets go of whoever jumps by the map in the air: the shut gate takes nobody back', () => {
+    clock.t = T0 - 20_000;
+    p.place(FIELD.x - 2.6, FIELD.y, FIELD.z);
+    run(1);
+    vehiclePress.main = true;
+    run(90);
+    expect([inBasket(), aboard.at?.t]).toEqual([true, KEY]);
+    letGo();
+    expect([inBasket(), aboard.at]).toEqual([false, undefined]);
+    p.place(FIELD.x + 20, FIELD.y, FIELD.z);
+    run(1);
+    expect(Math.hypot(p.curr.x - FIELD.x - 20, p.curr.z - FIELD.z)).toBeLessThan(0.1);
+    expect([inBasket(), aboard.at]).toEqual([false, undefined]);
+}, 60_000);

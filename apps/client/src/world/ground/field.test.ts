@@ -134,3 +134,23 @@ describe('Field.cutPolygon', () => {
         expect([f.ownerAt(16, 14), f.ownerAt(24, 14)]).toEqual([9, 0]);
     });
 });
+
+describe('how deep inside the asphalt a place is', () => {
+    const lot = (x0: number, x1: number): [number, number][] => [[x0, 10], [x1, 10], [x1, 40], [x0, 40]];
+    it('goes by the edge of all of it: none where two car parks lie side by side', () => {
+        const f = new Field(0, 0, 60, () => true, 0);
+        f.stampPolygon(lot(10, 25.2), undefined, 0); f.stampPolygon(lot(24.8, 40), undefined, 1);
+        expect(f.at(25, 25)).toBeGreaterThan(-0.3);   // (as each by itself has it)
+        const outline = [9, 10, 11].map((x) => f.at(x, 25));
+        f.deepen(() => true);
+        expect(f.at(25, 25)).toBeLessThan(-14); expect(f.at(25, 25)).toBeGreaterThan(-16);
+        expect(f.at(20, 13)).toBeCloseTo(-3, 1); expect(f.at(13, 25)).toBeCloseTo(-3, 1);
+        expect([9, 10, 11].map((x) => f.at(x, 25))).toEqual(outline);
+    });
+    it('is what it was in one shape by itself, and at the tile\'s border', () => {
+        const f = new Field(0, 0, 60, () => true, 0), g = new Field(0, 0, 60, () => true, 0);
+        for (const q of [f, g]) q.stampPolygon([[-5, 20], [65, 20], [65, 34], [-5, 34]], undefined, 0);
+        f.deepen(() => true);
+        for (let x = 0; x <= 60; x += 5) for (let z = 21; z < 34; z += 1) expect(f.at(x, z), `${x}, ${z}`).toBeCloseTo(g.at(x, z), 1);
+    });
+});

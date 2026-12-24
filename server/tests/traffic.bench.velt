@@ -2,23 +2,28 @@
 // them, with players walking as a load test's do (tools/scripts/traffic-walk.ts). Prints ms per step by
 // graph and a sum over everything sent to every player: two versions that print the same sum sent the
 // same cars. Not a test: velt build --release, then run it in server/ with the walk's file.
-// Before the file: "buses" has the cars keep clear of Älmhult's buses as in the server (busroad.velt), and a number
-// is the time it starts at (epoch ms).
+// Before the file: "buses" has the cars keep clear of the buses as in the server (busroad.velt), and a number
+// is the time it starts at (epoch ms); "alone" leaves out where they stand behind the cars at a closed crossing, "noway" that
+// cars keep out of a junction a bus is about to drive through.
 import { readFile } from "velt/fs";
 import { args } from "velt/process";
 import {
   findTown,
   loadTraffic,
   loadAreaTraffic,
+  loadShares,
   loadLinks,
   loadCrossings,
   setCrossings,
   joinTraffic,
   AreaTraffic,
 } from "../src/traffic";
-import { Spot } from "../../packages/traffic/src/sim";
+import { Spot, CarThere } from "../../packages/traffic/src/sim";
 import { People } from "../../packages/traffic/src/people";
 import { loadBusRoad } from "../src/busroad";
+import { Closing } from "../../packages/protocol/src/crossings";
+import { LONGEST } from "../../packages/buses/src/room";
+import { sharesOf } from "../../packages/traffic/src/share";
 import { beforeStep, afterStep } from "../../packages/traffic/src/links";
 
 type Walk = { players: number; steps: number; at: number[] };
@@ -29,7 +34,7 @@ export async function main(): Promise<void> {
   const walk = JSON.parse<Walk>(await readFile(file));
   const town = await findTown("auto");
   const links = await loadLinks(town);
-  const tr = await loadTraffic(town, "", links, 0, 7);
+  const tr = await loadTraffic(town, "", links, 0, 7, sharesOf(await loadShares(town), ""));
   const areas = await loadAreaTraffic(town, links, 7);
   const crossings = await loadCrossings(town);
   if (tr == null || crossings == null) {
@@ -59,8 +64,10 @@ export async function main(): Promise<void> {
   let measured = 0;
   // the Wednesday afternoon of the live test of 2026-12-16
   const start = given.length > 1 && given[given.length - 2] != "buses" ? Number(given[given.length - 2]) : 1797431225501;
-  const road = given.includes("buses") ? await loadBusRoad(town, crossings) : null;
+  const road = given.includes("buses") ? await loadBusRoad(town, crossings, all.map((a) => a.traffic.box)) : null;
   let onBuses = 0;
+  let asked = 0;
+  let settled = 0;
   let busMs = 0;
   const warm = 45 * 15;
   for (let k = 0; k < walk.steps; k++) {
@@ -87,6 +94,36 @@ export async function main(): Promise<void> {
     const on = k >= warm;
     let t = performance.now();
     beforeStep(joins);
+    if (road != null && k % 15 == 0) {
+      // closed as the gates below are: 70 s of every four minutes
+      const closed: Closing[] = [];
+      for (const a of all) {
+        for (let g = 0; g < a.traffic.gates.length; g++) {
+          const first = start + (Math.floor((k / 15 + g * 100) / 240) * 240 - g * 100) * 1000;
+          for (let n = 2; n >= 0; n--) {
+            const warn = first - n * 240000;
+            closed.push({ id: a.traffic.gates[g].id.clone(), warn, down: warn + 10000, from: warn + 25000, to: warn + 60000, up: warn + 70000 });
+          }
+        }
+      }
+      road.closed(closed);
+    }
+    if (road != null && road.due(now)) {
+      road.only(all.map((a) => a.traffic.somebody()));
+      const at: number[] = given.includes("alone") ? [] : road.asking(now);
+      if (at.length > 0) {
+        asked++;
+        const cars: CarThere[] = [];
+        for (const a of all) {
+          for (const c of a.traffic.carsRound(at, LONGEST)) {
+            cars.push(c);
+          }
+        }
+        if (road.settle(now, cars)) {
+          settled++;
+        }
+      }
+    }
     const buses: Spot[] = road != null ? road.at(now) : [];
     let u = performance.now();
     if (on) {
@@ -94,7 +131,7 @@ export async function main(): Promise<void> {
       onBuses += buses.length / 2;
     }
     t = u;
-    crowd.update(now, spots, buses);
+    crowd.update(now, spots, buses, road != null && !given.includes("noway") ? road.ahead() : []);
     u = performance.now();
     if (on) {
       joinMs += u - t;
@@ -158,6 +195,7 @@ export async function main(): Promise<void> {
       }
     }
   }
+  console.log(`looked ${asked} times for cars before a bus at a closed crossing, ${settled} buses behind some`);
   let steps = 0;
   let sends = 0;
   for (let i = 0; i < all.length; i++) {

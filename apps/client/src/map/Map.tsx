@@ -8,7 +8,9 @@
 // Labels (streets, places) come from town/addresses.gen.json and town/places.gen.json and are drawn here, crisp at any
 // zoom. Players come from the roster (store.ts), which the server sends about once a second
 // only while the map is open; players near us move with the snapshots instead.
+import { btn, hands } from '../input/playing.ts';
 import { component } from 'sigx';
+import { picture } from '../input/pad.ts';
 import { isOpen, parseTileId, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
@@ -445,6 +447,10 @@ export const TownMap = component((ctx) => {
         const t = view.scale < NAMES_UNTIL ? townNear(regionTowns, (px, pz) => toScreen(view, px, pz), sx, sy, reach + 16) : null;
         ui.sel = tapAt(x, z, BUILT.map((b) => b.b), t && { name: t.name, x: t.x, z: t.z, built: builtNames.has(t.name) }, groundWillBe);
     };
+    // a hand controller: the picture under a cross in its middle (input/focus.ts)
+    const cross = { pan: (dx: number, dy: number) => { view = panBy(view, dx, dy, bounds()); }, zoom: zoomBy, tap: () => tap(view.w / 2, view.h / 2) };
+    picture.by = cross;
+    ctx.onUnmounted(() => { if (picture.by === cross) picture.by = null; });
     const attach = (el: HTMLCanvasElement | null) => {
         if (el === canvas) return;
         canvas = el; mapProbe.canvas = el;
@@ -840,7 +846,9 @@ export const TownMap = component((ctx) => {
                         {mapState.note && <div class="map-note">{mapState.note}</div>}
                     </div>
                 )}
-                {!sel && !TOUCH && <div class="map-help">Dra för att flytta · hjulet zoomar · klicka på en plats eller en spelare för att hoppa dit · M eller Esc stänger</div>}
+                {hands() === 'pad' && <div class="map-cross" aria-hidden="true" />}
+                {!sel && hands() === 'pad' && <div class="map-help">{`Vänster spak flyttar · ${btn('LT')} och ${btn('RT')} zoomar · ${btn('A')} väljer det under korset · styrkorset går till knapparna · ${btn('B')} stänger`}</div>}
+                {!sel && hands() === 'keys' && <div class="map-help">Dra för att flytta · hjulet zoomar · klicka på en plats eller en spelare för att hoppa dit · M eller Esc stänger</div>}
             </div>
         );
     };

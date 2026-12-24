@@ -1,8 +1,9 @@
 // The menu (zone D): everything that isn't on screen all the time. A card under the toolbar on a
 // desktop, a sheet from the bottom on a phone. The keys (T, B, L, C, Y, K, E, F, V, P, H, F3) work
 // without it; the menu shows them so people learn them.
+import { told } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
 import { hud, me, resetPosition } from '../state.ts';
 import { rideView } from '../rideview/state.ts';
 import { touch } from '../touch/input.ts';
@@ -37,7 +38,6 @@ import { flashlight, toggleFlashlight } from '../flashlight/state.ts';
 import { CREDITS } from '../credits.ts';
 import { PLANE_FEEDS } from '../../../../packages/protocol/src/planeFeeds.ts';
 
-const Key = (p: { k: string }) => (TOUCH ? null : <kbd>{p.k}</kbd>);
 
 function Tile(p: { icon: IconName; label: string; k?: string; badge?: string; cls?: string; onClick: () => void }) {
     return (
@@ -97,9 +97,9 @@ export const Menu = component(() => {
                 </header>
                 <div class="menu-grid">
                     {gameNow() && <Tile icon="map" label="Karta" k="M" onClick={act(() => mapToggle.fn?.(true))} />}
+                    <Tile icon="games" label="Spel" k="L" badge={gamesBadge()} onClick={() => openHub()} />
                     <Tile icon="train" label="Tåg" k="T" onClick={() => openPanel('trains')} />
                     {!BUSES_OFF && busPlan() && <Tile icon="bus" label="Buss" k="B" onClick={() => openPanel('buses')} />}
-                    <Tile icon="games" label="Spel" k="L" badge={gamesBadge()} onClick={() => openHub()} />
                     <Tile icon="friends" label="Vänner" badge={waiting() ? `${waiting()} vill` : unread() ? `${unread()} nya` : ''} onClick={() => openPanel('friends')} />
                     <Tile icon="chat" label="Chatt" k="C" badge={chat.mine ? `${chat.mine.members.length} med` : ''} onClick={openChat} />
                     <Tile icon="figure" label="Figur" k="K" onClick={act(openCreator)} />
@@ -112,7 +112,7 @@ export const Menu = component(() => {
                     {gameNow() && call.id >= 0 && <button class="menu-row" onClick={act(leaveCall)}><Icon name="mic" /><span>Lägg på samtalet</span></button>}
                     {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Bli medlem eller logga in'}</span></button>}
                     {account.info?.role && <a class="menu-row" href="/admin/" target="_blank"><Icon name="figure" /><span>Ordning i stan: spelare och lappar</span></a>}
-                    <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>{TOUCH ? 'Hjälp: så spelar du' : 'Hjälp och tangenter'}</span><Key k="H" /></button>
+                    <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>{told({ keys: 'Hjälp och tangenter', touch: 'Hjälp: så spelar du', pad: 'Hjälp: handkontrollen' })}</span><Key k="H" /></button>
                     {!gameNow() && !ridden() && !onTrain() && <button class="menu-row" onClick={act(() => void shareView())}><Icon name="share" /><span>Dela vyn: en länk till precis det du ser</span></button>}
                     <button class="menu-row" onClick={act(openSelfie)}><Icon name="camera" /><span>Selfie med kompisarna</span></button>
                     <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>

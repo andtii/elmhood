@@ -9,7 +9,7 @@
 .hub-sub { margin: 0 0 14px; opacity: 0.8; }
 .hub-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .hub-tile { position: relative; display: flex; flex-direction: column; text-align: left; padding: 0; border: 3px solid transparent; border-radius: 20px; overflow: hidden; background: var(--gl-bg); color: #F6EFE4; cursor: pointer; box-shadow: 0 6px 18px #0004; font: inherit; }
-.hub-tile:hover, .hub-tile:focus-visible, .hub-tile.pad-focus { border-color: var(--gl-accent); outline: none; }
+.hub-tile:hover, .hub-tile:focus-visible { border-color: var(--gl-accent); outline: none; }
 .hub-tile-art { position: relative; display: block; height: 150px; overflow: hidden; }
 .hub-tile-text { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 4px; }
 .hub-tile-text b { font: 600 26px/1.1 Fredoka, Nunito, system-ui, sans-serif; }
@@ -21,7 +21,7 @@
 .hub-btn { min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: #F6EFE4; color: #2E3A5C; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
 .hub-btn.hub-small { min-height: 36px; font-size: 14px; border-radius: 999px; padding: 0 14px; white-space: nowrap; }
 .hub-btn.hub-ghost { background: #F6EFE422; color: #F6EFE4; }
-.hub-btn:focus-visible, .hub-btn.pad-focus, .hub-x.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
+.hub-btn:focus-visible { outline: 3px solid #9be3a5; outline-offset: 2px; }
 .hub-mine-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px; background: #2E3A5C; border: 2px solid #F2C14E88; }
 .hub-mine-bar span { flex: 1; min-width: 180px; }
 .hub-foot { margin: 16px 0 0; font-size: 13px; opacity: 0.8; text-align: center; }
@@ -44,7 +44,7 @@
 .hub-h2 { margin: 22px 0 10px; font: 600 20px Fredoka, Nunito, system-ui, sans-serif; }
 .hub-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 10px; }
 .hub-place { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 2px solid var(--gl-accent); border-radius: 16px; background: var(--gl-bg); color: #fff; text-align: left; cursor: pointer; font: inherit; }
-.hub-place:focus-visible, .hub-place.pad-focus { outline: 3px solid #9be3a5; outline-offset: 2px; }
+.hub-place:focus-visible { outline: 3px solid #9be3a5; outline-offset: 2px; }
 .hub-place-icon { font-size: 34px; }
 .hub-place .hub-tile-text { flex: 1; min-width: 0; }
 .hub-place .hub-tile-text b { font-size: 20px; }

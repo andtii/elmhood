@@ -506,7 +506,7 @@ export default component<BuildingDetailProps>((ctx) => {
             void import('./interior.ts').then(async (mod) => {
                 let built: Interior | null = null;
                 try {
-                    const ok = await stepThrough((function* () { built = yield* mod.interiorParts(r, { body: mat, neon: neonMat, halo: haloMat }); })(), () => gone, (f) => timed('handgjort', f, 'w50059521 furniture'));
+                    const ok = await stepThrough((function* () { built = yield* mod.interiorParts(r, { neon: neonMat, halo: haloMat }); })(), () => gone, (f) => timed('handgjort', f, 'w50059521 furniture'));
                     const b = built as Interior | null;
                     if (!ok || gone || inside) { b?.dispose(); return; }
                     if (!b) return;

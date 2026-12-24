@@ -10,8 +10,9 @@ import {
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { hud, jumpWait, me, savedInstead, teleport, travel } from '../state.ts';
-import { heightAt } from '../world/terrain.ts';
+import { heightAt, sampleGrid } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
+import { noGrass } from '../world/nature/noGrass.ts';
 import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, perched, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { isSwim } from '../swim/rules.ts';
@@ -156,8 +157,11 @@ export const Halls = component((ctx) => {
         for (const id of hallsByTile.keys()) {
             if (seenTiles.has(id) || !tileData.has(id)) continue;
             seenTiles.add(id);
-            for (const h of hallsOf(tileData.get(id) as GenTile)) {
+            const tile = tileData.get(id) as GenTile;
+            for (const h of hallsOf(tile)) {
                 knownHalls.push(h);
+                // (over a cellar the grass may grow)
+                if (h.ceilingY > sampleGrid(tile.terrain[0], h.floor[0]![0], h.floor[0]![1]) + 1) noGrass.room(h.floor);
                 for (const b of h.boards) { const v = boardGroup(b); boards.push(v); root.add(v.group); }
                 for (const d of h.doors) { const { group, view } = doorGroup(d); doors.push(view); root.add(group); placeDoor(view); }
             }

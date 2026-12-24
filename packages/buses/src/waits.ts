@@ -4,6 +4,7 @@
 // and the delays alone, so it is the same for everyone. One on its way over when the light comes on goes on.
 // Pure, tested in waits.test.ts.
 import { exp } from '../../protocol/src/trig.ts';
+import type { QueueRoom } from '../../protocol/src/buses.ts';
 import type { Closing, Crossing } from '../../protocol/src/crossings.ts';
 import { DOOR, EASE_RATE, GAP, LENGTH, passes, pointAt, poseOf, type BusPose, type Point, type Prepared, type Sched } from './plan.ts';
 
@@ -16,6 +17,9 @@ const ON = 8;
 /** Closings this long over still tell in how late a bus is (ms): it has made up the time of the longest by then. */
 export const REMEMBER = 10 * 60000;
 
+/** The server's closing and the page's are the same when they begin within this of each other (ms). */
+const SAME = 60000;
+
 /** One waiting behind another sets off this long after it (ms). */
 const NEXT = 2500;
 
@@ -23,7 +27,7 @@ const NEXT = 2500;
  *  starts to brake for it (s). */
 export type Halt = { s: number; tau: number; soft: number };
 /** Where a trip stops for a crossing: at the line; as one behind others there, farther back. */
-export type LineAt = Halt & { crossing: string; x: number; z: number };
+export type LineAt = Halt & { crossing: string; x: number; z: number; /** how fast it comes there (m/s) */ v: number };
 
 const pose: BusPose = { s: 0, v: 0, stop: -1, standing: false };
 function placeAt(sc: Sched, s: number): Halt {
@@ -50,7 +54,8 @@ export function linesOn(sc: Sched, crossings: readonly Crossing[]): LineAt[] {
             const s = at.s - c.line - SHORT - DOOR;
             if (s <= sc.s[0]! || s >= sc.s[sc.s.length - 1]!) continue;
             pointAt(sc.line, s, p);
-            out.push({ ...placeAt(sc, s), crossing: c.id, x: p.x, z: p.z });
+            const h = placeAt(sc, s);
+            out.push({ s: h.s, tau: h.tau, soft: h.soft, crossing: c.id, x: p.x, z: p.z, v: Math.max(1, pose.v) });
         }
     }
     out.sort((a, b) => a.tau - b.tau);
@@ -61,7 +66,9 @@ export function linesOn(sc: Sched, crossings: readonly Crossing[]): LineAt[] {
 /** One closing a run meets. `held`: it stops for it if it gets there before `up`, when it may go (ms); else it was too
  *  near to stop. `at`: where it stands. `due`: when it gets there (ms), as far as it was known when the light came on.
  *  `lag`: how far behind it is when it sets off again (s), with `rate` of its speed; null until then. */
-export type Wait = { line: LineAt; at: Halt; warn: number; opens: number; up: number; held: boolean; due: number; queue: number; lag: number | null; rate: number };
+export type Wait = { line: LineAt; at: Halt; warn: number; opens: number; up: number; held: boolean; due: number; queue: number; lag: number | null; rate: number;
+    /** so much later than its own turn it sets off, for the cars before it (ms); -1 until that is settled (room.ts) */
+    cars: number };
 /** Where a run is in its timetable's time, and how fast that goes (1: as the clock). */
 export type Going = { tau: number; rate: number };
 
@@ -103,8 +110,12 @@ export function going(waits: readonly Wait[], free: number, t: number, out: Goin
 
 /** The closings (on the buses' clock, ms) that tell now, in order of time. */
 export type ClosingsAt = (t: number) => readonly Closing[];
-/** A run that may be on the road: `free`, where it would be in its timetable at a moment if nothing held it (s). */
-export type OnWay = { key: string; sc: Sched; free: (t: number) => number };
+/** A run that may be on the road: `free`, where it would be in its timetable at a moment if nothing held it (s). `id`: its trip's and its date, the same in every
+ *  timetable it is in. */
+export type OnWay = { key: string; id: string; sc: Sched; free: (t: number) => number };
+
+/** Where wait `w` of `sc` stands with `back` m of cars before it. */
+export const stopBack = (sc: Sched, w: Wait, back: number): Halt => placeAt(sc, Math.max(sc.s[0]!, w.at.s - back));
 
 const NONE: Wait[] = [], G: Going = { tau: 0, rate: 1 };
 
@@ -115,10 +126,13 @@ let made = 0;
 export class BusWaits {
     private readonly crossings: readonly Crossing[];
     private readonly closings: ClosingsAt;
+    private readonly rooms: () => readonly QueueRoom[];
     /** which of a timetable's `met` is this one's */
     private readonly id: number;
 
-    constructor(crossings: readonly Crossing[], closings: ClosingsAt) {
+    /** `rooms`: what the server has settled of the cars before the buses (room.ts), all that still tells. */
+    constructor(crossings: readonly Crossing[], closings: ClosingsAt, rooms: () => readonly QueueRoom[] = () => []) {
+        this.rooms = rooms;
         this.crossings = crossings;
         this.closings = closings;
         this.id = ++made;
@@ -140,6 +154,8 @@ export class BusWaits {
         });
         // who stands behind whom, settled once; then how late each is as it sets off
         for (let k = 0; k < out.length; k++) for (let i = 0; i < out[k]!.length; i++) if (out[k]![i]!.queue < 0) this.queue(k, i, out, all);
+        const rooms = this.rooms();
+        if (rooms.length) for (let k = 0; k < out.length; k++) for (const w of out[k]!) if (w.held && w.lag === null && w.cars <= 0) this.behindCars(p, all[k]!, w, rooms);
         out.forEach((mine, i) => this.leave(mine, all[i]!.free, t));
         return out;
     }
@@ -153,7 +169,7 @@ export class BusWaits {
         }
         const i = mine.findIndex((x) => x.warn > c.warn), n = i < 0 ? mine.length : i;
         const togo = line.tau - going(mine, free(c.warn), c.warn, G, n).tau;
-        mine.splice(n, 0, { line, at: { s: line.s, tau: line.tau, soft: line.soft }, warn: c.warn, opens: c.up, up: c.up, held: togo > line.soft, due: c.warn + togo * 1000, queue: -1, lag: null, rate: 0 });
+        mine.splice(n, 0, { line, at: { s: line.s, tau: line.tau, soft: line.soft }, warn: c.warn, opens: c.up, up: c.up, held: togo > line.soft, due: c.warn + togo * 1000, queue: -1, lag: null, rate: 0, cars: -1 });
     }
 
     /** How many stand before the `k`th run at the line of its `i`th wait: as many places behind, and as much later off. */
@@ -166,12 +182,32 @@ export class BusWaits {
             if (j === k) continue;
             for (const o of waits[j]!) {
                 if (!o.held || o.line.crossing !== w.line.crossing || o.warn >= w.opens || o.opens <= w.warn || Math.hypot(o.line.x - w.line.x, o.line.z - w.line.z) > 6) continue;
-                if (o.due < w.due || (o.due === w.due && all[j]!.key < all[k]!.key)) w.queue++;
+                if (o.due < w.due || (o.due === w.due && all[j]!.id < all[k]!.id)) w.queue++;
             }
         }
         if (!w.queue) return;
         w.at = placeAt(sc, Math.max(sc.s[0]!, w.line.s - w.queue * (LENGTH.regional + GAP)));
         w.up = w.opens + w.queue * NEXT;
+    }
+
+    /** Wait `w` of `run` is so much farther back, and later off, as the server has settled. */
+    private behindCars(p: Prepared, run: OnWay, w: Wait, rooms: readonly QueueRoom[]) {
+        const of = run.key.split('|');
+        for (const r of rooms) {
+            if (r.crossing !== w.line.crossing || r.date !== of[1] || Math.abs(r.warn - w.warn) > SAME || r.trip !== p.tt.trips[Number(of[0])]!.id) continue;
+            w.at = stopBack(run.sc, w, r.back);
+            w.cars = r.after;
+            w.up += r.after;
+            return;
+        }
+    }
+
+    /** The waits at closed crossings whose room for the cars before them isn't settled yet, with their runs' keys. */
+    unsettled(p: Prepared, t: number): { key: string; w: Wait }[] {
+        const out: { key: string; w: Wait }[] = [], m = p.met.get(this.id);
+        if (m === undefined || !this.closings(t).some((c) => t >= c.warn && t < c.up)) return out;
+        for (const [key, mine] of m) for (const w of mine) if (w.held && w.cars < 0 && w.queue >= 0 && t >= w.warn && t < w.opens) out.push({ key, w });
+        return out;
     }
 
     private leave(mine: Wait[], free: (t: number) => number, t: number) {

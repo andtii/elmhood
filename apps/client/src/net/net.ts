@@ -2,15 +2,16 @@
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
 import { wornCostume } from '../adventure/wear.ts';
+import { behindCars } from '../buses/behindCars.ts';
 import { shining } from '../flashlight/state.ts';
 import { myAdvLevel } from '../adventure/store.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
-import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
+import { friendsOnClose, friendsOnWelcome, onInviteError, onNotice } from '../friends/store.ts';
 import { safetyOnClose, safetyOnWelcome } from '../safety/store.ts';
-import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
+import { callOnClose, callOnWelcome, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, StateSends, TICK_HZ, type ClientMessage, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
-import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
+import { gamesOnClose, onWelcome, play, setGames, takeBack } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { aboard, hud, me, sendHold, travel } from '../state.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
@@ -35,12 +36,16 @@ import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { mustReload, newVersion } from '../version/watch.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
-import { hear, type Sample } from './samples.ts';
-export { INTERP_DELAY, poseAt } from './samples.ts';
+import { hear, poseAt as poseOver, type Sample } from './samples.ts';
+import { heightAt } from '../world/terrain.ts';
+export { INTERP_DELAY } from './samples.ts';
+/** Where somebody is drawn at `now` (samples.ts), never sunk into the town's ground. */
+export const poseAt: typeof poseOver = (r, now, out) => poseOver(r, now, out, heightAt);
 import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
 import { callApi, joinAgain, type Joined } from './join.ts';
+import { Silence, TICK } from './silence.ts';
 
 /** Other entities in our interest area. `name`, `pid`, `guest` and `look` (the figure code, '' if
  *  unknown) come from the server's Peer for the id (`peers`). `test`: a load test's, nobody to call
@@ -128,8 +133,7 @@ export async function connect(name: string, first?: Joined) {
     if (j.kind === 'refused') { hud.out = j.error; return; }
     if (j.kind === 'later') {
         console.warn(`join: ${j.error}; trying again`);
-        setTimeout(() => connect(name), retry);
-        retry = Math.min(retry * 2, 15000);
+        tryLater(name);
         return;
     }
     const token = j.kind === 'token' ? j.token : undefined;
@@ -146,29 +150,69 @@ export async function connect(name: string, first?: Joined) {
         clearInterval(sendTimer);
         sendTimer = window.setInterval(() => sendState(), 1000 / TICK_HZ);
     };
-    ws.onmessage = (ev) => onMessage(JSON.parse(ev.data) as ServerMessage);
-    ws.onclose = () => {
-        friendsOnClose();
-        safetyOnClose();
-        callReset();
-        hud.connected = false;
-        clearInterval(sendTimer);
-        remotes.clear();
-        peers.clear();
-        setGames([]);
-        clearRoster();
-        resetChat();
-        resetBikes();
-        hud.players = 0;
-        myId = -1;
-        toBodies(null);
-        toCars(null);
-        // the same player joined in another window: that one plays now, until we take over (takeOver)
-        // and a page too old for the server is so until it is loaded again
-        if (replaced || newVersion.must) return;
-        setTimeout(() => connect(name), retry);
-        retry = Math.min(retry * 2, 15000);
-    };
+    ws.onmessage = (ev) => { silence.heard(); onMessage(JSON.parse(ev.data) as ServerMessage); };
+    ws.onclose = () => lost(name);
+    silence.heard();
+    watchLine();
+}
+
+/** The line is gone: nobody is seen until we are back. */
+function lost(name: string) {
+    ws = null;
+    friendsOnClose();
+    safetyOnClose();
+    callOnClose();
+    arcadeLink.onLine?.(false);
+    hud.connected = false;
+    clearInterval(sendTimer);
+    remotes.clear();
+    peers.clear();
+    gamesOnClose();
+    setGames([]);
+    clearRoster();
+    resetChat();
+    resetBikes();
+    hud.players = 0;
+    myId = -1;
+    toBodies(null);
+    toCars(null);
+    // the same player joined in another window: that one plays now, until we take over (takeOver)
+    // and a page too old for the server is so until it is loaded again
+    if (replaced || newVersion.must) return;
+    tryLater(name);
+}
+
+let trying: number | undefined;
+function tryLater(name: string) {
+    clearTimeout(trying);
+    trying = window.setTimeout(() => { trying = undefined; void connect(name); }, retry);
+    retry = Math.min(retry * 2, 15000);
+}
+
+/** Whether the server still says something (silence.ts). It owes us a word once we have said hello, and all the time it knows where we are. */
+const silence = new Silence();
+let watching = false;
+function watchLine() {
+    if (watching) return;
+    watching = true;
+    setInterval(() => { if (ws && silence.tick(myId < 0 || sends.told, performance.now())) letGo(); }, TICK);
+    // reason to doubt it: another network, the page seen again
+    const doubt = () => { if (ws) silence.doubt(); else if (trying !== undefined) { retry = 250; tryLater(hud.name); } };
+    window.addEventListener('online', doubt);
+    window.addEventListener('offline', doubt);
+    (navigator as { connection?: EventTarget }).connection?.addEventListener?.('change', doubt);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) doubt(); });
+}
+/** A dead line: a new one at once. (Closing it says so only after a long wait for an answer.) */
+function letGo() {
+    const old = ws;
+    if (!old) return;
+    console.warn('server: silent, connecting again');
+    old.onopen = old.onmessage = old.onclose = null;
+    old.close();
+    silence.heard();
+    retry = 250;
+    lost(hud.name);
 }
 
 let replaced = false;
@@ -238,8 +282,13 @@ const sends = new StateSends();
 
 /** Fifteen times a second; `first`: before a message the server takes by where we are. */
 function sendState(first = false) {
-    if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
-    if (sendHold.on) return;   // a rider's train going faster than trains do, where nothing is drawn
+    // mid-teleport the jump goes out as one 'teleport' once we land; a rider's train going faster than trains do, where nothing is drawn: our
+    // place isn't told, but that we are here is
+    if (travel.target || sendHold.on) {
+        const was = sends.stale(performance.now());
+        if (was) { sends.sent(was, performance.now()); say({ type: 'state', state: was }); }
+        return;
+    }
     if (sendHold.jump) { sendHold.jump = false; travel.arrived = true; }
     const p = me.position, v = me.velocity;
     const state = {
@@ -265,10 +314,12 @@ function onMessage(m: ServerMessage) {
             friendsOnWelcome();
             safetyOnWelcome();
             cardsOnWelcome();
-            callReset();
+            callOnWelcome();
+            arcadeLink.onLine?.(true);
             break;
         case 'bikes': onBikes(m.list); break;
         case 'online': hud.players = m.players; break;
+        case 'queue': behindCars.rooms = m.rooms; break;
         case 'roster': onRoster(m); break;
         case 'notice': onNotice(m); break;
         case 'call': onCallState(m); break;
@@ -281,7 +332,9 @@ function onMessage(m: ServerMessage) {
         case 'basket': onBkCard(m.card); break;
         case 'bowling': onBowlCard(m.card); break;
         case 'boule': onBouleCard(m.card); break;
-        case 'arcade': arcadeLink.onMsg?.(m); break;
+        case 'arcade': // (a seat kept for one who walked off meanwhile, or loaded the page anew)
+            if (arcadeLink.onMsg) arcadeLink.onMsg(m); else if (m.seats.length) send({ type: 'arcade', action: 'stand' });
+            break;
         case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); badWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
@@ -298,6 +351,7 @@ function onMessage(m: ServerMessage) {
             if (m.code === 'staff') hud.notice = said;
             if (performance.now() - lastGameAction < 3000) play.note = said;
             if (performance.now() - golfWire.lastSent < 3000) golf.note = said;
+            onInviteError(m.message, said);
             onGameRefused(said);
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
@@ -305,6 +359,8 @@ function onMessage(m: ServerMessage) {
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
         case 'signal': signaling.onSignal?.(m.from, m.data); break;
         case 'snapshot': {
+            // a hidden page's timer comes once a minute, the server's word still every other second
+            if (document.hidden && sends.stale(now)) sendState();
             asked = m.ask === undefined ? null : { ask: m.ask, at: now };
             // who is new to us (or changed) comes before where they are
             for (const p of m.peers ?? []) {

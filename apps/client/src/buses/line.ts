@@ -1,4 +1,4 @@
-// The buses between the towns (town/bus-lines/<name>.json, tools/scripts/busline.ts): a line's trips that call in
+// The buses between the towns (town/bus-lines/<name>.json, tools/scripts/busline.ts; laid by packages/buses lay.ts, as on the server): a line's trips that call in
 // several towns, each joined into one with its way through all of them and between them. A town's timetable has the
 // same trips cut to the town; here each is laid over its cut one (the same trip id), so the bus drives its whole way
 // in the town's plan: out of the town, between the towns, into the next one, one plan and one queue at every stop.
@@ -7,6 +7,7 @@
 // so the boards always have them. A line that goes on out of the kommun (562) drives out past the border and ends
 // there, out of sight. Pure.
 import type { BusTimetable } from '@elmhood/protocol';
+import { laid } from '@elmhood/buses';
 
 /** Each line's file (town/bus-lines/<name>.json) and the towns it joins ('' Älmhult, else their keys): as
  *  tools/scripts/busline.ts LINES (line.test.ts holds them to it). A town's player fetches only its lines. */
@@ -17,51 +18,7 @@ export const LINE_TOWNS: Record<string, string[]> = { '123-157': ['', 'dio', 'li
 export type WithLine = BusTimetable & { away: number[] };
 
 export function withLine(town: BusTimetable, line: BusTimetable | null): WithLine {
-    const before = (town as Partial<WithLine>).away ?? [];
-    if (!line) return { ...town, away: before };
-    const mine = new Set(town.trips.map((t) => t.id));
-    const over = line.trips.filter((t) => mine.has(t.id));
-    if (!over.length) return { ...town, away: before };
-    // the line's stops, routes, services and shapes in the town's lists (a stop the town has keeps its own: its sign)
-    const stops = [...town.stops], stopIdx = new Map(town.stops.map((s, i) => [s.id, i]));
-    const away: number[] = [];
-    const stopOf = (i: number) => {
-        if (i < 0) return i;
-        const s = line.stops[i]!;
-        let k = stopIdx.get(s.id);
-        if (k === undefined) { k = stops.length; stops.push(s); stopIdx.set(s.id, k); away.push(k); }
-        return k;
-    };
-    const routes = [...town.routes], routeIdx = new Map(town.routes.map((r, i) => [r.id, i]));
-    const routeOf = (i: number) => {
-        const r = line.routes[i]!;
-        let k = routeIdx.get(r.id);
-        if (k === undefined) { k = routes.length; routes.push(r); routeIdx.set(r.id, k); }
-        return k;
-    };
-    // services by the dates they run on (the two files may list their dates differently)
-    const dates = [...town.dates], dateIdx = new Map(town.dates.map((d, i) => [d, i]));
-    const services = [...town.services], svcIdx = new Map(town.services.map((s, i) => [s.map((d) => town.dates[d]).join(), i]));
-    const svcOf = (i: number) => {
-        const on = line.services[i]!.map((d) => line.dates[d]!), key = on.join();
-        let k = svcIdx.get(key);
-        if (k === undefined) {
-            k = services.length;
-            services.push(on.map((d) => { let j = dateIdx.get(d); if (j === undefined) { j = dates.length; dates.push(d); dateIdx.set(d, j); } return j; }));
-            svcIdx.set(key, k);
-        }
-        return k;
-    };
-    const shapes = [...town.shapes, ...line.shapes], shape0 = town.shapes.length;
-    const byId = new Map(over.map((t) => [t.id, t] as const));
-    const trips = town.trips.map((t) => {
-        const l = byId.get(t.id);
-        if (!l) return t;
-        const c = l.c.slice();
-        for (let k = 0; k < c.length; k += 4) c[k] = stopOf(c[k]!);
-        return { ...l, r: routeOf(l.r), svc: svcOf(l.svc), sh: shape0 + l.sh, c };
-    });
-    // the stops between the towns, as the town's list numbers them
-    const between = [...(town.between ?? []), ...(line.between ?? []).flatMap((i) => { const k = stopIdx.get(line.stops[i]!.id); return k === undefined ? [] : [k]; })];
-    return { ...town, dates, services, routes, stops, shapes, trips, away: [...before, ...away], between };
+    const away = town.away ?? [], mine = new Set(town.trips.map((t) => t.id));
+    if (!line?.trips.some((t) => mine.has(t.id))) return { ...town, away };
+    return { away, ...laid(town, line, true, false) };
 }

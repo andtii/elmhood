@@ -1,4 +1,4 @@
-// "Stig på", "Stopp", "Sätt dig", "Res dig", "Stig av": the HUD's prompt (zone E) at a bus's door or
+// "Stig på", "Stopp", "Hoppa ut", "Sätt dig", "Res dig", "Stig av": the HUD's prompt (zone E) at a bus's door or
 // the boat's gate and aboard (X, or a tap; "Sätt dig" / "Res dig" is the seats' button, Z: seats/), and a line
 // under the banner of the ride.
 import { component } from 'sigx';
@@ -10,7 +10,7 @@ import { SeatButton } from '../seats/SeatPrompt.tsx';
 import { seatUi } from '../seats/state.ts';
 import '../buses/buses.css';
 
-const TEXT = { '': '', on: 'Stig på', off: 'Stig av', stop: 'Stopp' };
+const TEXT = { '': '', on: 'Stig på', off: 'Stig av', stop: 'Stopp', jump: 'Hoppa ut' };
 
 export const VehiclePrompt = component((ctx) => {
     const ui = promptFree(ctx);

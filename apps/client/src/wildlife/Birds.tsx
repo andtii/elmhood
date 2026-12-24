@@ -1,4 +1,4 @@
-// Birds: the flocks of birds.ts, in a few InstancedMeshes (body, head, half a wing, legs) rewritten every
+// Birds: the flocks of birds.ts, in a few InstancedMeshes (body, head, half a wing, legs, closed wings) rewritten every
 // frame. Perched birds sit in the crown with their wings folded and turn now and then; on the ground they hop
 // about and peck (forage.ts); a flock flies with beating wings (jackdaws glide between beats). Walk under the
 // tree a flock sits in, or up to one on the ground, and it flies off to its next tree at once (each page's own;
@@ -16,7 +16,7 @@ import { poseAt, remotes } from '../net/net.ts';
 import { birdPose, flocksIn, KINDS, newPose, type Flock } from './birds.ts';
 import { liveFlocks, scaredFlocks } from './liveFlocks.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
-import { ARM, birdBody, birdHead, birdLegs, birdMaterial, birdWing, HEAD, LEGS, NECK, SIZE, TINT, WING_ROOT } from './birdModel.ts';
+import { ARM, birdBody, birdFolded, birdHead, birdLegs, birdMaterial, birdWing, HEAD, LEGS, NECK, SIZE, TINT, WING_ROOT } from './birdModel.ts';
 import { Pool } from './pool.ts';
 import { clatter } from './birdSound.ts';
 
@@ -31,9 +31,9 @@ const CALM = ['calm', 'off'].includes(new URLSearchParams(location.search).get('
 export const Birds = component((ctx) => {
     const root = new Group();
     root.name = 'birds';
-    const geos = [birdBody(), birdHead(), birdWing(), birdLegs()] as const;
+    const geos = [birdBody(), birdHead(), birdWing(), birdLegs(), birdFolded()] as const;
     // (no shadows: up in a crown's own, and too small on the ground)
-    const pools = geos.map((g, i) => new Pool(g, birdMaterial, root, i === 2 ? 256 : 128, false)), [bodies, heads, wings, legs] = pools as [Pool, Pool, Pool, Pool];
+    const pools = geos.map((g, i) => new Pool(g, birdMaterial, root, i === 2 ? 256 : 128, false)), [bodies, heads, wings, legs, folded] = pools as [Pool, Pool, Pool, Pool, Pool];
     const flocks = liveFlocks, scared = scaredFlocks;
     let sync = 1, making: { id: string; steps: ReturnType<typeof flocksIn> } | null = null;
     const pose = newPose(), other = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
@@ -130,20 +130,14 @@ export const Birds = component((ctx) => {
                     if (pose.ground) standsAt(pose.x, foot - LEGS * s, pose.z, pose.yaw, 0.02 * s, 0.05 * s, UNDER_FEET * contactAt(d, SMALL_FAR), 0.06 * s);
                     legs.push(tmp.compose(p.set(pose.x, foot + pose.hop - LEGS * s, pose.z), q.setFromEuler(e), sc), tint);
                 }
-                // wings: beating in flight (a jackdaw glides now and then; faster going up and landing), folded back else
-                let up: number, sweep: number, fold: number, tilt = 0;
-                if (pose.flying) {
-                    const hard = pose.way < 0.15 || pose.way > 0.88, glide = !hard && f.kind === 'jackdaw' && Math.sin(t * 0.9 + b.phase) > 0.55;
-                    const a = (t + b.phase) * K.flap * Math.PI * 2;
-                    up = glide ? 0.12 : (hard ? 1.1 : 0.85) * Math.sin(a) + 0.12;
-                    // the hand comes after: bent down as the wing is lifted, out straight as it is pressed down
-                    fold = glide ? -0.1 : -0.55 * Math.cos(a) - 0.2;
-                    sweep = 0.05;
-                } else { up = -0.06; sweep = 1.5; fold = 0; tilt = -1.1; } // along its side, the leading edge down
-                e.set(tilt, -sweep, up, 'YXZ');
-                part.makeRotationFromEuler(e).setPosition(WING_ROOT[0], WING_ROOT[1] - (pose.flying ? 0 : 0.022), WING_ROOT[2]);
-                // folded the hand lies along the tail
-                hand.makeRotationFromEuler(e.set(0, pose.flying ? -0.12 : -0.1, fold)).setPosition(pose.flying ? ARM : 0.06, 0, 0);
+                if (!pose.flying) { folded.push(m, tint); continue; }
+                // wings: beating in flight (a jackdaw glides now and then; faster going up and landing)
+                const hard = pose.way < 0.15 || pose.way > 0.88, glide = !hard && f.kind === 'jackdaw' && Math.sin(t * 0.9 + b.phase) > 0.55;
+                const a = (t + b.phase) * K.flap * Math.PI * 2, up = glide ? 0.12 : (hard ? 1.1 : 0.85) * Math.sin(a) + 0.12;
+                // the hand comes after: bent down as the wing is lifted, out straight as it is pressed down
+                const fold = glide ? -0.1 : -0.55 * Math.cos(a) - 0.2;
+                part.makeRotationFromEuler(e.set(0, -0.05, up)).setPosition(WING_ROOT[0], WING_ROOT[1], WING_ROOT[2]);
+                hand.makeRotationFromEuler(e.set(0, -0.12, fold)).setPosition(ARM, 0, 0);
                 hand.premultiply(part);
                 wings.push(tmp.multiplyMatrices(m, part), tint);
                 wings.push(tmp.multiplyMatrices(m, mirror).multiply(part), tint);

@@ -3,11 +3,16 @@
 // own ground material (grass, field, forest floor, road by the land's colour; the season), with the
 // forest's trees. Drawn only, for now: nothing is solid out there yet. Streamed like the tiles
 // (stream/plan.ts), each cell made in the light worker; the far layer hides under them (MidLayer.tsx).
+import { atOnce } from '../shadersAhead.ts';
+import { bedOf } from '../ground/trianglesAt.ts';
+import { drawInView, inParts } from '../inView.ts';
+import { groundGrid } from './groundGrid.ts';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { tileId, parseTileId } from '@elmhood/protocol';
+import { LITEST } from '../../device.ts';
 import { solidMesh } from '../../physics/solidMesh.ts';
 import { useTimedFrame } from '../../meter/timing.ts';
 import { hud, me } from '../../state.ts';
@@ -19,16 +24,20 @@ import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { RoadBatch } from './roadBatch.ts';
 import { HouseBatch } from './houseBatch.ts';
-import { buildTrees, drifts, litter, meadow, undergrowth } from '../nature/trees.ts';
+import { buildTrees, drifts, lawn, litter, meadow, undergrowth } from '../nature/trees.ts';
 import { placeTrees, trunkColliders } from '../nature/placement.ts';
 import { logColliders } from '../nature/undergrowthPlan.ts';
 import { siteBuilds } from './siteBuild.ts';
 import { cellCorner, cellHeight, YOUNG, COLOUR_N, COLOUR_STEP, LAKE_N, edgeKey, LIGHT, LIGHT_N, LIGHT_STEP, railsNear, tileEdges, type Edges, type LightCell } from './lightWork.ts';
 import { hasTile, tileData } from '../tileIndex.ts';
 import { tileEdgeColours } from './tileColour.ts';
+import { asSeen } from '../asSeen.ts';
+import { BROOK_REACH, levelBrookNormals, nearWater } from '../water/streams.ts';
 import { waterQuads } from '../water/lake.ts';
 import { tickWater, setLakeRoom, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { makeLight } from './lightWorker.ts';
+import { environment } from '../../sky/environment.ts';
+import { stakesOut } from '../../sky/season.ts';
 import { edgeSigs, landingOf, lightCap, remakeDue, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { registerTerrain, unregisterTerrain } from '../terrain.ts';
@@ -37,7 +46,7 @@ import { buildRailTile } from '../rail/trackMesh.ts';
 import type { RailData } from '../rail/railData.ts';
 import type { GenTile } from '@elmhood/town-kit';
 
-import { light, lightLanding, setLake } from './state.ts';
+import { light, lightLanding, pastures, setLake } from './state.ts';
 import { dropCollider } from '../../physics/dropCollider.ts';
 import { solidLater } from '../../physics/later.ts';
 
@@ -46,7 +55,7 @@ const TILE_WAIT = 6;
 
 const LEVEL: Level = { size: LIGHT, load: LOAD_RADIUS, unload: UNLOAD_RADIUS, cap: TILE_CAP, perPlan: 2, ahead: 4 };
 /** A cell drawn: its ground for heightAt (registered while it is shown), and which sides meet tiles (edgeKey). */
-type Made = { group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; roads: LightCell['roads']; houses: LightCell['houses']; dispose(): void };
+type Made = { bed?: ReturnType<typeof bedOf>; group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; roads: LightCell['roads']; houses: LightCell['houses']; pastures: LightCell['pastures']; dispose(): void };
 
 /** A cell's ground mesh, in world coordinates, its railway and its trees: three steps, each in a frame's
  *  slot (slots.ts), so a cell coming in never stalls a frame; `live()` says whether it is still wanted
@@ -65,9 +74,10 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     const handles: number[] = [];
     const id = tileId(cell.tx, cell.ty), later = `light ${id} ${++serial}`;
     const box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
-    const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
+    // (nothing of nothing: a cell with bushes and no trunks has an empty mesh of them, which the physics refuses)
+    const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid && i.length) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
     let gone = false;
-    const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, houses: cell.houses, dispose() {
+    const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, houses: cell.houses, pastures: cell.pastures, dispose() {
         gone = true;
         solidLater.cancel(later);
         for (const p of parts) p.dispose();
@@ -80,68 +90,89 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     const sitesComing = siteBuilds(cell.tx, cell.ty);
     await inSlots([
         () => {
-            const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
-            for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-                const k = j * n + i;
-                pos[k * 3] = c.x + i * LIGHT_STEP; pos[k * 3 + 1] = cell.heights[k]!; pos[k * 3 + 2] = c.z + j * LIGHT_STEP;
-                // a texel's middle at every COLOUR_STEP (lightCell's colours are taken there)
-                uv[k * 2] = ((i * LIGHT_STEP) / COLOUR_STEP + 0.5) / COLOUR_N; uv[k * 2 + 1] = ((j * LIGHT_STEP) / COLOUR_STEP + 0.5) / COLOUR_N;
-            }
-            // the same split as the tiles' terrain (sampleGrid): diagonal from (i, j) to (i+1, j+1)
-            const index = new Uint16Array((n - 1) * (n - 1) * 6);
-            let o = 0;
-            for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-                const a = j * n + i, b = a + 1, cc = a + n, d = cc + 1;
-                index[o++] = a; index[o++] = cc; index[o++] = d;
-                index[o++] = a; index[o++] = d; index[o++] = b;
-            }
+            const grid = cell.cut ?? groundGrid(c, cell, n, LIGHT_STEP, COLOUR_STEP, COLOUR_N);
+            const { pos, uv, normals, shore, index } = grid;
             const geo = new BufferGeometry();
             geo.setAttribute('position', new BufferAttribute(pos, 3));
-            geo.setAttribute('normal', new BufferAttribute(cell.normals, 3));
+            geo.setAttribute('normal', new BufferAttribute(normals, 3));
             geo.setAttribute('uv', new BufferAttribute(uv, 2));
-            geo.setAttribute('aShore', new BufferAttribute(cell.shore, 2));
-            geo.setIndex(new BufferAttribute(index, 1));
+            geo.setAttribute('aShore', new BufferAttribute(shore, 2));
+            const far = grid.far;
+            if (far) {
+                const both = new Uint32Array(index.length + far.length);
+                both.set(index); both.set(far, index.length);
+                geo.setIndex(new BufferAttribute(both, 1));
+                inParts(geo, both.length, [index.length]);
+            } else geo.setIndex(new BufferAttribute(index, 1));
             geo.computeBoundingSphere();
             const tex = new DataTexture(cell.colour, COLOUR_N, COLOUR_N, RGBAFormat);
             tex.colorSpace = SRGBColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearFilter; tex.needsUpdate = true;
-            const mat = terrainMaterial(tex, [], true);
+            const mat = atOnce(terrainMaterial(tex, [], true));
+            if (cell.cut) mat.defines = { ...mat.defines, BROOK_BANKS: '' };
             const mesh = new Mesh(geo, mat);
+            let coarse = false;
+            if (far) drawInView(mesh, () => coarse);
             mesh.receiveShadow = true;
             mesh.name = `light ${cell.tx}_${cell.ty}`;
             group.add(mesh);
             parts.push(geo, mat, tex);
-            solidOf(pos, Uint32Array.from(index), true);
+            const triangles = index instanceof Uint32Array ? index : Uint32Array.from(index);
+            if (cell.cut?.bedStart != null) made.bed = bedOf(pos, triangles.subarray(cell.cut.bedStart));
+            solidOf(pos, triangles, true);
             // its bridges' decks (roads.ts): their tops and railings are solid; under them the ground stays as it is
             if (cell.roads?.solid) solidOf(cell.roads.solid.v, cell.roads.solid.i, true);
             // its houses (houses.ts): drawn with every cell's in one batch (houseBatch.ts), solid with the cell
             if (cell.houses) solidOf(cell.houses.solid.vertices, cell.houses.solid.indices);
             // its lakes' water (world/water/): one mesh, the game's one water material
-            const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N);
-            if (wq.index.length) {
+            const wq = waterQuads(c.x, c.z, cell.water, LAKE_N, LIGHT / LAKE_N, cell.streams);
+            // (with no water to meet, its ground is pushed back as any: terrainMaterial)
+            if (!wq.index.length) mat.polygonOffset = true;
+            else {
                 const wg = new BufferGeometry();
                 wg.setAttribute('position', new BufferAttribute(wq.position, 3));
-                wg.setIndex(new BufferAttribute(wq.index, 1));
-                wg.computeVertexNormals(); wg.computeBoundingSphere(); setLakeRoom(wg);
-                const wm = new Mesh(wg, waterMaterial());
+                const drawn = cell.streams ? wq.index.slice() : wq.index;
+                wg.setIndex(new BufferAttribute(drawn, 1));
+                wg.computeVertexNormals();
+                if (cell.streams) levelBrookNormals(wg, cell.streams);
+                wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
+                const lakes = wq.index.length - (cell.streams?.index.length ?? 0);
+                const wm = new Mesh(wg, waterMaterial(!cell.streams ? 'lake' : lakes ? 'mixed' : 'brook'));
+                if (cell.streams) {
+                    parts.push({ dispose: asSeen(box, BROOK_REACH, (x, z) => {
+                        const count = nearWater(wq.position, wq.index, lakes, x, z, drawn);
+                        // Switch only when the last reach in the cell goes
+                        // out of range. Never simplify under visible water.
+                        coarse = count === lakes;
+                        wm.visible = count > 0;
+                        wg.setDrawRange(0, count);
+                        if (count > lakes) wg.index!.needsUpdate = true;
+                    }) });
+                }
                 wm.renderOrder = WATER_ORDER; wm.receiveShadow = true; wm.name = `light water ${cell.tx}_${cell.ty}`;
                 group.add(wm); parts.push(wg);
             }
             // a tile-like cell for the tiles' own rules (placement.ts, trackMesh.ts)
             const trees: GenTile['trees'] = [];
             for (let t = 0; t < cell.trees.length; t += 3) { const s = cell.trees[t + 2]!; trees.push([cell.trees[t]!, cell.trees[t + 1]!, Math.abs(s), s < -YOUNG ? 'tb' : s < 0 ? 'y' : 'f']); }
-            like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
+            like = { id, tx: cell.tx, ty: cell.ty, areas: [], buildings: [], homes: cell.homes, bounds: { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, terrain: [{ step: LIGHT_STEP, n, origin: [c.x, c.z], heights: [...cell.heights] }], trees } as unknown as GenTile;
         },
         () => {
             const grass = go() && like && meadow(like, cell.meadow);
             if (grass) { group.add(grass.object); parts.push(grass); }
+            const flowers = go() && like && cell.lawn.length && lawn(like, cell.lawn);
+            if (flowers) { group.add(flowers.object); parts.push(flowers); }
         },
         () => {
             // the forest's trees
-            if (!go() || !like || !like.trees.length) return;
+            if (!go() || !like || (!like.trees.length && !cell.under.length)) return;
             const placed = placeTrees(like);
             const woods = buildTrees(like, placed);
             if (woods) { group.add(woods.object); parts.push(woods); }
             for (const some of [litter(like, placed), drifts(like, placed)]) if (some) { group.add(some.object); parts.push(some); }
+            if (made.bed) for (const g of cell.under) {
+                const y = made.bed(g.x, g.z);
+                if (y != null) g.y = y;
+            }
             const under = undergrowth(like, cell.under);
             if (under) { group.add(under.object); parts.push(under); }
             if (solid && placed.length) { const t = trunkTrimesh(trunkColliders(placed)); solidOf(t.vertices, t.indices); }
@@ -189,7 +220,7 @@ export const LightGround = component((ctx) => {
     root.name = 'light ground';
     // every cell's roads in one mesh (roadBatch.ts)
     const roads = new RoadBatch();
-    root.add(roads.mesh, roads.decks);
+    root.add(roads.mesh, roads.decks, roads.crosses);
     // every cell's houses in one mesh (houseBatch.ts)
     const houses = new HouseBatch();
     root.add(houses.mesh);
@@ -207,7 +238,7 @@ export const LightGround = component((ctx) => {
         const m = made.get(id);
         if (!m) return;
         root.remove(m.group); m.dispose(); made.delete(id); roads.delete(id); houses.delete(id);
-        unregisterTerrain(id); setLake(id, null); lightLanding.delete(id);
+        unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); pastures.delete(id);
         light.shown.delete(id); light.version++;
     };
     // a cell waiting for the data of a tile beside it (to meet its edge): since when (performance.now())
@@ -223,7 +254,7 @@ export const LightGround = component((ctx) => {
         coming.add(id);
         // the tiles' painted colours along the same edges, which the cell's colours blend into (tileColour.ts)
         const colours = tileEdgeColours(tx, ty, (x, y) => tileData.get(tileId(x, y)));
-        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours })
+        makeLight({ url: new URL(`${import.meta.env.BASE_URL}far/f${bx}_${by}.bin?v=${version}`, location.href).href, tx, ty, rails: railsNear(line.edges, tx, ty), edges, colours, litest: LITEST, winter: stakesOut(environment.date) })
             .then((cell) => draw({ ...cell, key: edgeKey(edges), sig: edgeSigs(edges) }, line, () => !gone && !cancelled.has(id), solid))
             .then((m) => {
                 if (!m) return;
@@ -232,9 +263,10 @@ export const LightGround = component((ctx) => {
                 if (old) { root.remove(old.group); old.dispose(); }
                 else if (replace) { m.dispose(); return; }     // let go meanwhile
                 made.set(id, m); root.add(m.group); roads.set(id, m.roads); houses.set(id, m.houses?.mesh ?? null);
-                if (m.ground) registerTerrain(m.ground);
-                setLake(id, m.water);
+                if (m.ground) registerTerrain(m.ground, LITEST ? null : m.bed);
+                setLake(id, m.water, m.lake);
                 lightLanding.set(id, landingOf(tx, ty, m.lake, railsNear(line.edges, tx, ty, 0)));
+                if (m.pastures?.length) pastures.set(id, m.pastures); else pastures.delete(id);
                 light.shown.add(id); light.version++;
             })
             .catch((e) => {
@@ -296,7 +328,7 @@ export const LightGround = component((ctx) => {
 
     ctx.onUnmounted(() => {
         gone = true;
-        for (const [id, m] of made) { root.remove(m.group); m.dispose(); unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); }
+        for (const [id, m] of made) { root.remove(m.group); m.dispose(); unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); pastures.delete(id); }
         made.clear(); roads.dispose(); houses.dispose(); light.shown.clear(); light.version++;
     });
     return () => <primitive object={root} />;

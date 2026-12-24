@@ -9,6 +9,7 @@ import { assembleTile, tileJob, type TileObjects } from './tileMeshes.ts';
 import { detailLoaders, streetData, edgeWays } from './tileIndex.ts';
 import { letGo } from './letGo.ts';
 import { standStill } from './standStill.ts';
+import { firstOf } from './firstShaders.ts';
 import { shadersFor } from './shadersAhead.ts';
 import { inSlots, type Step } from './slots.ts';
 import { reached } from '../start/times.ts';
@@ -27,7 +28,7 @@ let serial = 0;
 /** A step of the work, its time added to `took`. */
 const stepOf = (took: { ms: number }) => (label: string, fn: Step) => () => timed(label, () => { const t0 = performance.now(), more = fn(); took.ms += performance.now() - t0; return more; });
 
-/** A tile's objects (its colliders yet to be made); `shown`: when all of it can be drawn. */
+/** A tile's objects (its colliders yet to be made); `shown`: when enough of it can be drawn to show it (firstShaders.ts). */
 async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{ objs: TileObjects; shown: Promise<void> }> {
     const streets = streetData.get(t.id), halls = hallsOf(t);
     const work = await workOn(tileJob(t, detailLoaders.get(t.id)?.keys() ?? [], streets, halls.flatMap((h) => h.cuts ?? []), edgeWays[t.id]));
@@ -43,7 +44,10 @@ async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{
     reached('built');
     letGo(objs.root);
     standStill(objs.root);
-    return { objs, shown: shadersFor(objs.root) };
+    // (its ground, streets and houses; the rest is asked for too, and drawn as each comes)
+    const shown = shadersFor(...firstOf(objs.root));
+    void shadersFor(objs.root);
+    return { objs, shown };
 }
 
 /** The objects of a tile that is loaded already, to show instead of its own. */

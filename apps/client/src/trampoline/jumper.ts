@@ -1,8 +1,11 @@
 // The local player on a trampoline: the hop up onto it, the bouncing (bounce.ts), the hop down again to where they
 // came from. While it lasts it moves the body itself, a tick at a time. Run by player/Player.tsx.
+import { btn, type By } from '../input/playing.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { Bounce, TOP, hopAt, type Hit, type Input } from './bounce.ts';
 import { FRAME_R, MAT_R, SOLID_HALF, matNear, type Mat } from './mats.ts';
+import { giveWay, roomOn } from './room.ts';
+import type { Other } from '../player/beside.ts';
 import { downSound, matSound, trickSound, upSound } from './sound.ts';
 import { TRICKS, animOf } from './tricks.ts';
 
@@ -18,8 +21,8 @@ export function roomBehind(yaw: number, free: (yaw: number) => number, enough: n
 }
 
 type P = { x: number; y: number; z: number };
-/** How near its frame one may step up (m), the time of the hop on or off (s), how far off the middle one bounces (m), and beside it one lands (m). */
-const REACH = 0.95, HOP = 0.45, ASIDE = 0.4, BESIDE = SOLID_HALF * Math.SQRT2 + 0.35;
+/** How near its frame one may step up (m), the time of the hop on or off (s), and how far beside it one lands (m). */
+const REACH = 0.95, HOP = 0.45, BESIDE = SOLID_HALF * Math.SQRT2 + 0.35;
 /** A jump this near its frame, and at most so far under the mat, is up on it (m). */
 const EDGE = 0.35, UP = 0.25;
 /** What one is told first, for so many hops. */
@@ -29,6 +32,8 @@ type On = { mat: Mat; spot: P; /** where they came from: there is a way out from
 
 export class Jumper {
     on: On | null = null;
+    /** `others`: who else is on a trampoline now (others.ts) */
+    constructor(private readonly others: (m: Mat) => readonly Other[] = () => []) {}
     /** What is said on the screen, and for how much longer (s). */
     line = ''; private said = 0; private combo: string[] = [];
     /** Where they last stood beside the trampoline they are at. */
@@ -58,8 +63,8 @@ export class Jumper {
     }
 
     private begin(b: PlayerBody, mat: Mat, from: P | null) {
-        const { x, y, z } = b.curr, d = Math.hypot(x - mat.x, z - mat.z), k = Math.min(1, ASIDE / (d || 1));
-        const spot = { x: mat.x + (x - mat.x) * k, y: mat.y, z: mat.z + (z - mat.z) * k };
+        const { x, y, z } = b.curr, d = Math.hypot(x - mat.x, z - mat.z), at = roomOn(x - mat.x, z - mat.z, this.others(mat));
+        const spot = { x: mat.x + at.x, y: mat.y, z: mat.z + at.z };
         // falling onto the mat one goes on as one came; from its edge it is a hop up
         const over = d < MAT_R && y > mat.y - 0.05;
         this.on = { mat, spot, from, hop: over ? null : { a: { x, y, z }, b: spot, t: 0, up: true }, b: new Bounce(Math.max(0, y - mat.y), Math.max(-7, Math.min(-1, b.motor.vy))), hops: 0 };
@@ -104,6 +109,11 @@ export class Jumper {
             return;
         }
         const s = o.b.tick(dt, i), high = Math.min(1, o.b.height / TOP);
+        if (s.land) {
+            // (somebody hopped up in the same moment, to the same place: the later one gives way)
+            const to = giveWay({ x: o.spot.x - o.mat.x, z: o.spot.z - o.mat.z }, this.others(o.mat));
+            if (to) { o.spot.x = o.mat.x + to.x; o.spot.z = o.mat.z + to.z; }
+        }
         // towards the place one bounces at, softly
         const k = Math.min(1, dt * 4);
         b.moveTo(p.x + (o.spot.x - p.x) * k, o.mat.y + o.b.y + FOOT, p.z + (o.spot.z - p.z) * k, dt);
@@ -120,11 +130,11 @@ export class Jumper {
     }
 
     /** The two lines for the screen: a trick or how high, and at first what to do. */
-    lines(touch: boolean): [string, string] {
+    lines(by: By): [string, string] {
         const o = this.on;
         if (!o || (o.hop && !o.hop.up)) return ['', ''];
         const high = `${o.b.height.toFixed(1).replace('.', ',')} m`, best = `Högst ${o.b.best.toFixed(1).replace('.', ',')} m`;
-        if (o.hops < TAUGHT) return [touch ? 'Tryck Hoppa när du landar' : 'Tryck mellanslag när du landar', touch ? 'Spaken i luften: volt och snurr' : 'W, S i luften: volt · A, D: snurr'];
+        if (o.hops < TAUGHT) return [{ touch: 'Tryck Hoppa när du landar', keys: 'Tryck mellanslag när du landar', pad: `Tryck ${btn('A')} när du landar` }[by], by === 'keys' ? 'W, S i luften: volt · A, D: snurr' : 'Spaken i luften: volt och snurr'];
         return [this.said > 0 && this.line ? this.line : high, best];
     }
 

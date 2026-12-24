@@ -3,7 +3,7 @@
 import type { Group, MeshStandardMaterial, Object3D } from 'three';
 import { me } from '../state.ts';
 import { dropPostSign, postSign } from './postSign.ts';
-import { heightAt } from './terrain.ts';
+import { standOn } from './ground/standOn.ts';
 
 /** How far off one is made and let go (m). */
 const NEAR = 160;
@@ -33,8 +33,10 @@ export class TimeSigns {
     keep(key: string, x: number, z: number, yaw: number, say: () => SignText) {
         const have = this.made.get(key);
         if (Math.hypot(x - me.position.x, z - me.position.z) > NEAR) { if (have) this.drop(key); return; }
-        const s = say(), text = JSON.stringify(s), y = heightAt(x, z);
-        if (have?.text === text || y == null) return;
+        const s = say(), text = JSON.stringify(s), y = standOn(x, z)?.y;
+        if (y === undefined) return;
+        if (have) have.sign.position.y = y;
+        if (have?.text === text) return;
         if (have) this.drop(key);
         const sign = postSign({ w: 1.7, y: 1.55, at: 0.82, top: 1.98 }, this.posts, (d) => paint(d, s));
         sign.position.set(x, y, z); sign.rotation.y = yaw;

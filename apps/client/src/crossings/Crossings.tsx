@@ -1,23 +1,25 @@
 // Draws the level crossing the player is near: posts, signals, gantries and barriers (model.ts). Made when its
 // ground is there, gone when far off; the lamps and barriers go by the shared clock, so everyone sees the same.
 import { component } from 'sigx';
+import { useThree } from '@sigx/three';
 import { AdditiveBlending, Color, Float32BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial } from 'three';
 import { barrierAt, type Crossing } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
 import { haloTexture } from '../sky/lamps.ts';
+import { lensMaterial } from '../world/lensMaterial.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
-import { surfaceMaterial } from '../world/ground/materials.ts';
+import { markingMaterial } from '../world/ground/materials.ts';
 import { standOn } from '../world/ground/standOn.ts';
-import { propMaterial } from '../world/nature/materials.ts';
 import { line, rail, type RailData } from '../world/rail/railData.ts';
 import { townRails } from '../world/rail/towns.ts';
 import { onRedraw } from '../world/redraw.ts';
-import { layoutOf, lampsAt, type Layout } from './layout.ts';
+import { layoutOf, lampsAt, seenFrom, type Layout } from './layout.ts';
 import { armGeo, armMatrix, lampGeo, railsIn, standing } from './model.ts';
+import { crossingPaint } from './paint.ts';
 import { closings, crossingNear, CROSSINGS_OFF } from './store.ts';
 
 /** The tracks over `c`: its town's, once they are here. */
@@ -36,18 +38,18 @@ function groundOf(l: Layout): ((x: number, z: number) => number) | null {
     return (x, z) => at.get(`${x},${z}`)!;
 }
 
-type Made = { crossing: Crossing; layout: Layout; roads: number[]; arms: InstancedMesh[]; of: [number, number][]; lamps: Record<'red1' | 'red2' | 'white', Mesh>; glow: Record<'red1' | 'red2', Points>; root: Group; rails?: Mesh; dispose(): void };
+type Made = { crossing: Crossing; layout: Layout; roads: number[]; arms: InstancedMesh[]; of: [number, number][]; lamps: Record<'red1' | 'red2' | 'white', Mesh>; glow: Record<'red1' | 'red2' | 'white', Points>; /** where each one's glows are, and which posts' are drawn (bits) */ glows: Record<'red1' | 'red2' | 'white', number[][]>; seen: number; root: Group; rails?: Mesh; laying?: Generator<void, BufferGeometry>; dispose(): void };
 
 const OFF_RED = new Color('#2c0808'), OFF_WHITE = new Color('#3a3a36'), ON_RED = new Color(1.6, 0.06, 0.04), ON_WHITE = new Color(1.3, 1.25, 1.1);
 
 export const Crossings = component((ctx) => {
-    const root = new Group(), m = new Matrix4();
+    const three = useThree(), root = new Group(), m = new Matrix4();
     root.name = 'crossings';
-    const prop = propMaterial(0.45), inStreet = propMaterial(0.8);
-    // (what lies in the street is drawn as much nearer as the street is, or that covers it from some metres off)
-    ({ polygonOffset: inStreet.polygonOffset, polygonOffsetFactor: inStreet.polygonOffsetFactor, polygonOffsetUnits: inStreet.polygonOffsetUnits } = surfaceMaterial);
-    inStreet.polygonOffsetFactor -= 1; inStreet.polygonOffsetUnits -= 1;
-    const glowMat = new PointsMaterial({ map: haloTexture(), color: '#ff3020', size: 1.6, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+    // (the red and the yellow, of the booms and the crosses, are the signs' sheet: they shine back at one's lamps)
+    const prop = crossingPaint();
+    const halo = (color: string, size: number) => new PointsMaterial({ map: haloTexture(), color, size, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+    // (the white one is weaker: it says that nothing comes)
+    const glowMat = halo('#ff3020', 1), openMat = halo('#fff3d8', 1);
     let made: Made | null = null, acc = 1;
 
     const build = (crossing: Crossing): Made | null => {
@@ -68,20 +70,23 @@ export const Crossings = component((ctx) => {
         const n = lens.map(() => 0);
         for (const a of layout.arms) { const k = lens.indexOf(a.len); of.push([k, n[k]!++]); }
         const lamp = (kind: 'red1' | 'red2' | 'white') => {
-            const { geo, at } = lampGeo(layout, kind, y), mat = new MeshBasicMaterial({ toneMapped: false }), mesh = new Mesh(geo, mat);
+            const { geo, at } = lampGeo(layout, kind, y), mat = lensMaterial(), mesh = new Mesh(geo, mat);
             trash.push(geo, mat); g.add(mesh);
             return { mesh, at };
         };
         const red1 = lamp('red1'), red2 = lamp('red2'), white = lamp('white');
-        const glow = (at: number[][]) => {
-            const geo = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at.flat(), 3)), p = new Points(geo, glowMat);
+        const glow = (at: number[][], mat = glowMat) => {
+            const geo = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at.flat(), 3));
+            geo.computeBoundingSphere();
+            const p = new Points(geo, mat);
             p.renderOrder = 6; p.visible = false; // over the sky, as the lamps' halos
             trash.push(geo); g.add(p);
             return p;
         };
         const out: Made = {
             crossing, layout, arms, of, root: g, roads: layout.arms.map((a) => y(...a.road)),
-            lamps: { red1: red1.mesh, red2: red2.mesh, white: white.mesh }, glow: { red1: glow(red1.at), red2: glow(red2.at) },
+            lamps: { red1: red1.mesh, red2: red2.mesh, white: white.mesh }, glow: { red1: glow(red1.at), red2: glow(red2.at), white: glow(white.at, openMat) },
+            glows: { red1: red1.at, red2: red2.at, white: white.at }, seen: -1,
             dispose: () => { root.remove(g); out.rails?.geometry.dispose(); for (const t of trash) t.dispose(); },
         };
         root.add(g);
@@ -99,11 +104,18 @@ export const Crossings = component((ctx) => {
         }
         if (!made) return;
         // the rails in the street, once its surface is solid: they lie on it
-        if (!made.rails && acc === 0 && standOn(made.crossing.x, made.crossing.z)?.sure && graphOf(made.crossing)) {
-            const rails = made.rails = new Mesh(railsIn(made.crossing, graphOf(made.crossing)!.edges.map((e) => line(e.pts)), (x, z) => {
+        if (!made.rails && !made.laying && acc === 0 && standOn(made.crossing.x, made.crossing.z)?.sure && graphOf(made.crossing)) {
+            made.laying = railsIn(made.crossing, graphOf(made.crossing)!.edges.map((e) => line(e.pts)), (x, z) => {
                 const s = standOn(x, z)?.y ?? 0;
                 return s - (heightAt(x, z) ?? s) > 0.02 ? s : null;
-            }, (x, z) => heightAt(x, z) ?? 0, made.layout.stops), inStreet);
+            }, (x, z) => heightAt(x, z) ?? 0, made.layout.stops);
+        }
+        // (a little a frame: thousands of rays, 50 ms at once)
+        for (const t0 = performance.now(); made.laying && performance.now() - t0 < 3;) {
+            const s = made.laying.next();
+            if (!s.done) continue;
+            made.laying = undefined;
+            const rails = made.rails = new Mesh(s.value, markingMaterial);   // (drawn nearer than the street, or that covers it from some metres off)
             rails.receiveShadow = true;
             made.root.add(rails);
         }
@@ -114,10 +126,26 @@ export const Crossings = component((ctx) => {
             (made.lamps[kind].material as MeshBasicMaterial).color.copy(kind === 'white' ? (on ? ON_WHITE : OFF_WHITE) : on ? ON_RED : OFF_RED);
         // (seen against the light of day a lamp hardly glows)
         glowMat.opacity = 0.9 - 0.65 * environment.daylight;
-        made.glow.red1.visible = l.red === 1; made.glow.red2.visible = l.red === 2;
+        const eye = three.camera!.position, seen = seenFrom(made.layout, eye.x, eye.z);
+        // a lamp's glow is seen only from the side it shines to
+        if (seen !== made.seen) {
+            made.seen = seen;
+            for (const kind of ['red1', 'red2', 'white'] as const) {
+                const g = made.glow[kind].geometry, at = g.getAttribute('position');
+                let n = 0;
+                made.glows[kind].forEach((p, i) => { if (seen & (1 << i)) at.setXYZ(n++, p[0]!, p[1]!, p[2]!); });
+                at.needsUpdate = true;
+                g.setDrawRange(0, n);
+            }
+        }
+        // (the glow is the eye's: it shrinks less than the lamp does, the farther off one stands)
+        const far = Math.min(2.4, Math.max(1, Math.hypot(eye.x - made.crossing.x, eye.z - made.crossing.z) / 20));
+        glowMat.size = 2.6 * far; openMat.size = 2 * far;
+        openMat.opacity = 0.75 - 0.6 * environment.daylight;
+        made.glow.red1.visible = l.red === 1; made.glow.red2.visible = l.red === 2; made.glow.white.visible = l.white;
     });
 
     const stopRedraw = onRedraw(() => { drop(); acc = 1; return Promise.resolve(); });
-    ctx.onUnmounted(() => { stopRedraw(); drop(); prop.dispose(); inStreet.dispose(); glowMat.dispose(); });
+    ctx.onUnmounted(() => { stopRedraw(); drop(); prop.dispose(); glowMat.dispose(); openMat.dispose(); });
     return () => (CROSSINGS_OFF ? null : <primitive object={root} />);
 });

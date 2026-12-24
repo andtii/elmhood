@@ -6,15 +6,15 @@
 // Games at a board (docs/design/games.md): walk up to a board and its lobby opens: join (J), say
 // you are ready, the first one there starts it and it counts down. While it is played the
 // screen has a game's frame and the hole's bar (discgolf/GolfHud.tsx).
+import { keyText, keyName } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { boardMax, GOLF_REACH, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
 import { me, travel } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
 import { roomHides } from '../hall/shown.ts';
 import { remotes, sendGame } from '../net/net.ts';
-import { play, myGame, secondsLeft, endsAt, counting, isHide, back, backText } from './state.ts';
+import { play, myGame, secondsLeft, endsAt, counting, isAway, isHide, back, backText } from './state.ts';
 import { BOARDS, boardIcon, boardNear, waitingAt } from './boards.ts';
 import { GolfCardTable, GolfHud } from '../discgolf/GolfHud.tsx';
 import { LobbyCard } from './Lobby.tsx';
@@ -121,7 +121,7 @@ function Panel() {
             <>
                 {here && <LobbyCard spec={boardSpec(here.board)} game={here.waiting} onJoin={() => openHere(here.board)} />}
                 <LobbyCard spec={hideSpec()} game={near} onJoin={() => { if (near) sendGame('join', near.id); else sendGame('create'); }} />
-                <p class="lk-muted">Ser du någon som lyser? Gå fram till den och tryck {TOUCH ? '"Gå med"' : 'J'} för att vara med.</p>
+                <p class="lk-muted">Ser du någon som lyser? Gå fram till den och tryck {keyName('J') || '"Gå med"'} för att vara med.</p>
                 {BOARDS.length > 0 && <p class="lk-muted">Spel vid en tavla: {BOARDS.map((b) => b.name).join(', ')}. Tavlorna finns på kartan.</p>}
             </>
         );
@@ -156,6 +156,15 @@ function resumeAtLie() {
     if (Math.hypot(p.x - me.position.x, p.z - me.position.z) > GOLF_REACH && !travel.target) {
         jumpToLie(c, p, h);
     }
+}
+
+/** What the hiders read while the seeker is away (their line broke: the server waits a moment for them), '' when they aren't. */
+const lost = (g: GameInfo) => (isAway(g, g.seeker) ? `${seekerName(g)} tappade kontakten, vänta lite` : '');
+/** The seeker's name, also while they are away: nobody with that number is in town then. */
+let seeker = { game: -1, name: '' };
+function seekerName(g: GameInfo): string {
+    if (!isAway(g, g.seeker)) seeker = { game: g.id, name: nameOf(g.seeker) };
+    return seeker.game === g.id ? seeker.name : 'Den som letar';
 }
 
 export const Lekar = component((ctx) => {
@@ -217,13 +226,13 @@ export const Lekar = component((ctx) => {
                 {join && (
                     <div class="lk-join">
                         <span>🙈 {join.hostName} vill leka kurragömma</span>
-                        <button class="lk-btn" onClick={() => sendGame('join', join.id)}>Gå med{TOUCH ? '' : ' (J)'}</button>
+                        <button class="lk-btn" onClick={() => sendGame('join', join.id)}>Gå med{keyText('J')}</button>
                     </div>
                 )}
                 {here && (
                     <div class="lk-join">
                         <span>{boardIcon(here.board)} {here.board.name}{here.waiting ? ` · ${here.waiting.hostName} väntar (${here.waiting.players.length} av ${boardMax(here.board.kind)})` : ''}</span>
-                        <button class="lk-btn" onClick={() => openLobby(here.board.kind, here.board.id)}>Spela{TOUCH ? '' : ' (J)'}</button>
+                        <button class="lk-btn" onClick={() => openLobby(here.board.kind, here.board.id)}>Spela{keyText('J')}</button>
                     </div>
                 )}
                 {board && g.phase === 'lobby' && !isOpen('lekar') && (
@@ -239,12 +248,12 @@ export const Lekar = component((ctx) => {
                 <GolfHud />
                 {g && isHide(g) && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div></div>
-                    : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}</div>)}
+                    : <div class="lk-pill">Göm dig! {lost(g) || `${seekerName(g)} räknar`} · {s}</div>)}
                 {g && g.phase === 'seeking' && (seeker
                     ? <div class="lk-pill">👀 Leta! Hittade {g.found.length} av {g.players.length - 1} · {clock(s)}</div>
                     : g.found.includes(play.myId)
                         ? <div class="lk-pill">Du blev hittad! {hidersLeft} gömmer sig fortfarande · {clock(s)}</div>
-                        : <div class="lk-pill">🤫 Göm dig! {nameOf(g.seeker)} letar · {clock(s)}</div>)}
+                        : <div class="lk-pill">{lost(g) ? `⏳ ${lost(g)}` : `🤫 Göm dig! ${seekerName(g)} letar`} · {clock(s)}</div>)}
                 {g && isHide(g) && g.phase === 'over' && (
                     <div class="lk-big lk-result"><div class="lk-title">{g.winner === 'seeker' ? `${nameOf(g.seeker)} hittade alla!` : 'De gömda vann!'}</div><div>Kurragömman är slut.</div></div>
                 )}

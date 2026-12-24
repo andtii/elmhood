@@ -81,3 +81,19 @@ describe('somebody who tells only when the last word no longer holds', () => {
         expect(r.worst).toBeLessThan(0.35);
     });
 });
+
+describe('somebody who falls, by what they told', () => {
+    const at = (y: number, vy: number, ms: number, ground?: (x: number, z: number) => number | null) =>
+        poseAt({ samples: [{ t: 0, e: { ...ent(0, 5), y, vy } }] }, ms + INTERP_DELAY, { x: 0, y: 0, z: 0, yaw: 0, anim: '' }, ground).y;
+    it('is never drawn below the ground they were above', () => {
+        const flat = () => 140;
+        expect(at(140.05, -55, 250)).toBeLessThan(127);
+        expect(at(140.05, -55, 250, flat)).toBe(140);
+        expect(at(139.95, -55, 250, flat)).toBe(139.95);   // their feet a little in it
+        expect(at(150, -10, 200, flat)).toBeCloseTo(148);   // in the air they fall as before
+        expect(at(150, 5, 200, flat)).toBeCloseTo(151);
+        // in a cellar, a pool, or where no ground is loaded: as before
+        expect(at(136, -10, 200, flat)).toBeCloseTo(134);
+        expect(at(140, -10, 200, () => null)).toBeCloseTo(138);
+    });
+});

@@ -30,7 +30,22 @@ export const edgeLined = (r: FarRoad) => !r.g && /^(primary|secondary|tertiary)$
 export const POST = { every: 50, out: 0.8 };
 export const hasPosts = (r: FarRoad) => !r.g && (r.k === 'primary' || r.k === 'secondary');
 
+/** The snow stakes of the winter (sky/season.ts stakesOut), in the gravel at the asphalt's edge of every paved public road: as the posts, but midway
+ *  between them where the road has those. `first`: so far along the road the first stands (m). A guess. */
+export const STAKE = { every: 50, first: 25, out: 0.35 };
+export const hasStakes = (r: FarRoad) => shoulderOf(r) > 0;
+
 export const SHOULDER = [lin('#8a8472'), lin('#74764f')] as const;
+
+const stakes: Geo[] = [];
+/** A snow stake, 1.5 m of orange plastic with a pale band at its top, three-sided, thicker than a real one so that one sees the next ones along the road, a little askew as the plough leaves them: by `v` (0..1) one of a few. */
+export function snowStake(v: number): Geo {
+    const LEANS = 4, k = Math.min(LEANS - 1, Math.floor(v * LEANS));
+    if (stakes[k]) return stakes[k]!;
+    const g = new Geo(), R = 0.037, a = k * 2.4, lean = 0.02 + 0.02 * k, at = (y: number): [number, number, number] => [Math.cos(a) * lean * y, y, Math.sin(a) * lean * y];
+    g.tube(at(-0.2), at(1.3), R, R, 3, hex('#ff5a0a')); g.tube(at(1.3), at(1.5), R, R, 3, hex('#f4f1e6'));
+    return stakes[k] = g;
+}
 
 /** A post by a large road, a metre high, with its black band and the reflector in it; +z looks along the road. */
 export function edgePost(): Geo {

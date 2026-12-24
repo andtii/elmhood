@@ -4,6 +4,8 @@
 // lane where it should go, the spin, the bumpers, the power bar held and let go. A strike is said
 // big. Pool's styles (pool/pool.css) and pull rules, as shuffleboard's.
 import { component } from 'sigx';
+import { BOWLING, named, padLine } from '../input/games.ts';
+import { hands, told } from '../input/playing.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { cleanFrames } from './challenge.ts';
 import { BOWL_HW, BOWL_X_MOST, bowlSpeed, bowlTotal, bowlAt, pinX, BOWL_BOT, BOWL_WATCH, bowlFrames, bowlMarks, type BowlCard, type BowlSeat } from '@elmhood/protocol';
@@ -219,7 +221,7 @@ const Aim = component(() => {
                 <Aside />
             </div>
             <div class="pl-hint">
-                {bowl.pulling ? 'Släpp för att rulla · dra ut åt sidan för att ångra'
+                {hands() === 'pad' ? padLine(BOWLING) : bowl.pulling ? 'Släpp för att rulla · dra ut åt sidan för att ångra'
                     : TOUCH ? 'Peka på käglorna · flytta klotet i sidled · dra ner kraften'
                     : 'A/D flytta · Q/E sikta · Z/C skruva · håll Space och släpp'}
                 {bowl.note ? <b> · {bowl.note}</b> : ''}
@@ -231,7 +233,7 @@ const Aim = component(() => {
             </div>
             <div class="pl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={() => { bar = null; bowl.pulling = false; bowl.power = 0; }}>
                 <div class="pl-fill" style={{ height: `${Math.round(bowl.power * 100)}%` }} />
-                <span>{bowl.pulling ? `${Math.round(bowlSpeed(bowl.power) * 3.6)} km/h` : TOUCH ? 'Dra ner\nsläpp' : 'Håll\nSpace'}</span>
+                <span>{bowl.pulling ? `${Math.round(bowlSpeed(bowl.power) * 3.6)} km/h` : told({ touch: 'Dra ner\nsläpp', keys: 'Håll\nSpace', pad: `Håll\n${named(BOWLING.roll)}` })}</span>
             </div>
         </div>
     );

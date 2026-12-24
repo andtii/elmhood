@@ -6,6 +6,7 @@
 //
 //   __elmhood.state()        joined, connected, our id, players online, tiles loaded, light cells shown, travelling
 //                            (a ?pos= jump not landed yet), carry, fps
+//   __elmhood.playing()      what one plays with now: 'keys', 'pad' or 'touch' (input/playing.ts)
 //   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
 //   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
 //   __elmhood.who()          who we are (pid, the name others see, our look code) and who the other
@@ -61,6 +62,7 @@
 //   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
 //                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
 //   __elmhood.waterski()     water skiing (waterski/): the prompt, the line, the anim, the motorboats drawn
+//   __elmhood.airplane()     the jump plane (airplane/): our ride, where it is, the line where it stands
 //   __elmhood.balloon()      the hot-air balloon (balloon/): our ride, where it is, the line on its field, how many others are aboard
 //   __elmhood.konsert()      the concert in the park (konsert/): the stage there, what is played, the line, dancing, how loud and where in the song
 //   __elmhood.boat()         the boat over Möckeln (boat/): our ride, where both are, when the next ones go from each jetty
@@ -74,7 +76,8 @@
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
 //   __elmhood.glide()        Vattentornet (glide/): what the prompt offers, the gear worn, flying or in the lift, the
-//                            screen's dark, height over the ground and speed (km/h) while flying
+//                            screen's dark, height over the ground and speed (km/h) while flying; glide(yaw, up): out into the
+//                            air here, `up` m higher, as from the jump plane
 //   __elmhood.seats()        sitting (seats/): what Z offers, the seat we sit on, the anim, the seats on offer near
 //   __elmhood.elljus()       the lit track (elljus/): ski tracks or not, what the player does on one ('' / jog / ski), the anim
 //   __elmhood.snowmen()      the snowmen (snowmen/): the season, whether the player may be thrown at, those near [key, x, z, m away, where it faces (rad)], balls thrown, hits
@@ -92,6 +95,8 @@
 //   __elmhood.children()     who is at the playground near the player (playing/Children.tsx): where, and what they do
 //   __elmhood.gardeners()    who works in the gardens near the player (townsfolk/Gardeners.tsx): where, with what
 //   __elmhood.cats()         the villas' cats near the player (wildlife/Cats.tsx): where each is and what it does
+//   __elmhood.squirrels()    the squirrels of the loaded tiles (wildlife/squirrels.ts), with their trees
+//   __elmhood.fowl()         the mallards and swans near by (wildlife/waterfowl.ts), a flock each
 //   __elmhood.moose()        the moose park (wildlife/tame.ts): the prompt, the nearest tame one and how far off, who comes, eating or not
 //   __elmhood.sled()         sledding (sledding/): snow on the hills, the pulka (speed, way), the anim
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
@@ -164,6 +169,7 @@ import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
 import { boatProbe } from './boat/riding.ts';
 import { skiBoats, skiUi } from './waterski/state.ts';
+import { planeProbe } from './airplane/riding.ts';
 import { balloonProbe } from './balloon/riding.ts';
 import { konsertProbe } from './konsert/state.ts';
 import { konsertDrawn } from './konsert/Konsert.tsx';
@@ -190,7 +196,7 @@ import { makePerf } from './perf.ts';
 import { now as meterNow } from './meter/meter.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
-import { glideUi } from './glide/ui.ts';
+import { glideUi, skyJump } from './glide/ui.ts';
 import { seatsOnOffer, seatUi } from './seats/state.ts';
 import { sitting } from './seats/sitting.ts';
 import { elljus } from './elljus/state.ts';
@@ -201,6 +207,8 @@ import { pets } from './pets/state.ts';
 import { trampUi } from './trampoline/state.ts';
 import { playingHere } from './playing/tileGrounds.ts';
 import { gardenersHere } from './townsfolk/tileYards.ts';
+import { liveSquirrels } from './wildlife/squirrels.ts';
+import { liveFowl } from './wildlife/waterfowl.ts';
 import { catsHere } from './wildlife/tileCats.ts';
 import { offer, tameUi } from './wildlife/tame.ts';
 import { allMats } from './trampoline/mats.ts';
@@ -212,6 +220,7 @@ import type { Camera, Scene, WebGLRenderer } from 'three';
 import { light, waterAt } from './world/light/state.ts';
 import { lakesOfTile } from './world/water/townWater.ts';
 import type { CarPose } from '@elmhood/traffic';
+import { playing } from './input/playing.ts';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -244,6 +253,7 @@ export function installProbe() {
             joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
             tilesLoaded: hud.tilesLoaded, lightShown: light.shown.size, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
         }),
+        playing: () => playing.by,
         player: () => {
             const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;
             return p ? { x: r3(p.p.x), y: r3(p.p.y), z: r3(p.p.z), yaw: r3(me.yaw) } : null;
@@ -332,6 +342,7 @@ export function installProbe() {
         bus: busProbe,
         boat: boatProbe,
         waterski: () => ({ ...skiUi, anim: me.anim, boats: skiBoats.map((b) => ({ ...b })) }),
+        airplane: planeProbe,
         balloon: balloonProbe,
         konsert: () => ({ ...konsertProbe(), stage: konsertDrawn.stage, band: !!konsertDrawn.band, sound: konsertDrawn.sound?.probe() ?? null }),
         busSkipTo,
@@ -339,7 +350,7 @@ export function installProbe() {
         rideView: rideViewProbe,
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
-        glide: () => ({ ...glideUi }),
+        glide: (fall?: number, up = 0) => { if (fall !== undefined) Object.assign(skyJump, { go: true, yaw: fall, up }); return { ...glideUi }; },
         seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, others: [...remotes.values()].map((r) => r.samples[r.samples.length - 1]?.e.seat ?? '').filter(Boolean), offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
         elljus: () => ({ ...elljus, anim: me.anim }),
         snowmen: () => ({ on: snowmen.on, aim: snowmen.aim, near: snowmen.items.slice(0, snowmen.n).map((s) => [s.key, Math.round(s.x), Math.round(s.z), Math.round(s.d), Math.round(s.yaw * 100) / 100]), thrown: snowmen.thrown, hits: snowmen.hits }),
@@ -358,6 +369,8 @@ export function installProbe() {
         children: () => [...playingHere].map(([key, at]) => ({ key, ...at })),
         gardeners: () => [...gardenersHere.values()].map(({ o, ...at }) => ({ key: o.key, work: o.work, ...at })),
         cats: () => [...catsHere].map(([h, { cat: c, where }]) => ({ id: h.id, where, x: c.x, z: c.z, yaw: c.yaw, v: c.v, sit: c.sit, paw: c.paw, spots: h.spots })),
+        squirrels: () => [...liveSquirrels.values()].flat(),
+        fowl: () => [...liveFowl.values()].filter((f) => !!f),
         moose: () => ({ prompt: tameUi.prompt, ...offer, anim: me.anim }),
         golf: () => {
             const d = golfLocal.disc;

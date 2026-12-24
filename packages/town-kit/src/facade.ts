@@ -49,6 +49,10 @@ const SHOP = new Set(['retail', 'commercial', 'supermarket', 'retail;yes', 'kios
 const OFFICE = new Set(['office', 'school', 'college', 'university', 'kindergarten', 'public', 'civic', 'hospital', 'train_station', 'government']);
 const INDUSTRIAL = new Set(['industrial', 'warehouse', 'factory', 'container', 'greenhouse', 'manufacture', 'hangar']);
 const GARAGE = new Set(['garage', 'garages', 'carport']);
+/** A roof on posts. */
+export const CANOPY_KINDS: ReadonlySet<string> = new Set(['roof', 'carport']);
+/** Has a garage or a shed walls, and so a door? (Their style is that of carports, open roofs and trolley shelters too.) */
+export const walled = (b: { kind: string }) => !CANOPY_KINDS.has(b.kind) && b.kind !== 'trolleys';
 const SHED = new Set(['shed', 'roof', 'barn', 'service', 'hut', 'stable', 'storage_tank', 'allotment_house', 'trolleys']);
 const CHURCH = new Set(['church', 'chapel', 'cathedral', 'religious']);
 

@@ -14,6 +14,8 @@ export const LINK_NEAR = 1500, LINK_FAR = 2000;
 export const HANDOVER_WAIT = 1500;
 /** A graph whose fetch failed (a phone losing signal for a moment) is fetched again after this (ms). */
 export const RETRY_AFTER = 5000;
+/** A town whose cars the server last told of this long ago (ms) is let go: a country road may be empty a while. */
+export const HEARD_KEEP = 60000;
 
 /** One road graph's cars. */
 export type AreaCars = {
@@ -28,8 +30,11 @@ export class TrafficAreas {
     readonly areas = new Map<string, AreaCars>();
     /** whose cars are drawn: '' Älmhult, else a town's key */
     area = '';
-    /** the towns of the hand-overs the player is near: their cars are drawn too (joined.ts) */
+    /** the towns of the hand-overs the player is near, and those whose cars the server tells us of: drawn too (joined.ts) */
     linked: string[] = [];
+    /** until when a town whose cars we were told of counts as near: it tells only of cars round the player, and a town's
+     *  roads run on far out in the country, beyond its box and its hand-overs */
+    private heard = new Map<string, number>();
     /** cars gone at a link's end, kept until the other town's message takes them on (or a moment has passed) */
     private pending = new Map<number, { key: string; until: number }>();
     private pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
@@ -111,6 +116,10 @@ export class TrafficAreas {
                 if (d < LINK_NEAR || (d < LINK_FAR && this.linked.includes(k))) linked.push(k);
             }
         }
+        for (const [k, until] of this.heard) {
+            if (this.now() >= until && !this.areas.get(k)?.view?.cars.size) this.heard.delete(k);
+            else if (k !== key && !linked.includes(k)) linked.push(k);
+        }
         if (key === this.area && linked.join() === this.linked.join()) return;
         this.area = key;
         this.linked = linked;
@@ -151,6 +160,7 @@ export class TrafficAreas {
         }
         this.again();
         const key = m.area ?? '';
+        if (m.c.length && this.roadsOf(key)) this.heard.set(key, this.now() + HEARD_KEEP);
         let a = this.areas.get(key);
         if (!a) {
             // cars of a town we have no graph of yet (the first after a jump, before follow() saw
@@ -180,7 +190,7 @@ export class TrafficAreas {
         a.view.apply(segs, gone, this.now());
         this.changed();
         // a town left behind whose last cars are gone
-        if (key !== '' && key !== this.area && !this.linked.includes(key) && a.view.cars.size === 0) this.areas.delete(key);
+        if (key !== '' && key !== this.area && !this.linked.includes(key) && !this.heard.has(key) && a.view.cars.size === 0) this.areas.delete(key);
     }
 
     /** Is the server's lane graph for `key` ours? (No cars rather than wrong ones.) */

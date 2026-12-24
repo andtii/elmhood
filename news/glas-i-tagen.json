@@ -1,0 +1,11 @@
+{
+  "title": "Glas i tågens fönster",
+  "text": "Ställ dig på perrongen intill Krösatåget, Pågatåget eller Öresundståget: himlen och taken speglas i rutorna, och när det regnar sitter det droppar på dem.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 5.5,
+    "z": 5,
+    "yaw": 1.57
+  },
+  "kind": "vehicle"
+}

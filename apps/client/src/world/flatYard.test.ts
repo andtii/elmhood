@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, addBuilding, buildingFacade, facadeStyle, patios, stairDoors, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, addBuilding, buildingFacade, facadeStyle, patios, stairDoors, type XZ, balconyThings } from '@elmhood/town-kit';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { StreetSides } from '../../../../packages/protocol/src/barriersOff.ts';
 import { DRIVE } from './ground/carriageway.ts';
@@ -71,6 +71,7 @@ describe('the yards of the flats', () => {
                 if (y.gardens.some((g) => g.fences.some((h) => distToLine(at(1), h.pts) < 1.2))) bad.push(`${id} ${b.id}: a hedge across its patio`);
             }
             addBuilding(m, b, { ...how, details: { solid: new MeshBuilder(), site: how } });
+            balconyThings(m, b, how, { boxes: 'flowers', out: true });   // (in summer, when they have most on them)
             if (m.triangles > 4500) bad.push(`${id} ${b.id}: ${m.triangles} triangles`);
         }
         expect(bad).toEqual([]);

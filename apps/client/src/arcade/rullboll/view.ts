@@ -1,3 +1,4 @@
+import { orPad } from '../words.ts';
 import * as T from 'three';
 import { arcadeRenderer, fitRenderer } from '../three.ts';
 import { Parts } from '../../games/table/parts.ts';
@@ -125,7 +126,7 @@ export class LaneView {
         if (changed) {
             this.element.dataset.phase = phase;
             this.panel.querySelector('h1')!.textContent = phase === 'ready' ? 'Rullboll' : game.score + ' poäng';
-            this.button.textContent = (phase === 'ready' ? 'Spela' : 'Spela igen') + (TOUCH ? '' : '　↵');
+            this.button.textContent = (phase === 'ready' ? 'Spela' : 'Spela igen') + orPad(TOUCH ? '' : '　↵', (k) => '　' + k.a);
         }
         if (!playing && this.record.textContent !== record) this.record.textContent = record;
     }

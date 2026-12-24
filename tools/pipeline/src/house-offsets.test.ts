@@ -78,6 +78,10 @@ test('none ends up deeper in a street or another house than it was', () => {
   assert.ok(listed.join().includes('room for 50 %'));
   const l = [...street(), house('lm1', 14, -9.5, null, { is: 'lm' })];                 // a shed 1.5 m behind w1: half a metre into it is built onto it
   assert.deepEqual(of(offsets(l, [])).w1, [0, -2]);
+  const thin = [...street(), { ...l[6]!, ring: [[16, -3], [22, -3], [22, -1.8], [16, -1.8]] as XZ[] }];   // a shed 1.2 m deep at 1.8 m: not swallowed
+  assert.deepEqual(of(offsets(thin, [])).w1, [0, -2]);
+  thin[6]!.ring = [[16, -2.2], [22, -2.2], [22, -1], [16, -1]];                          // at 1 m: 2 m would be over half of it
+  assert.deepEqual(of(offsets(thin, [])).w1, [0, -1.5]);
   l[6] = house('w6', 14, -9.5, null, { is: 'hand' });                                  // another house, that stays
   assert.ok(Math.abs(of(offsets(l, [])).w1![1]) <= 1.55);
 });

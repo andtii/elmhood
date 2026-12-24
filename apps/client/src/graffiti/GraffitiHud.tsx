@@ -5,7 +5,6 @@ import { COLOUR_NAMES, PARTS_MOST, STENCILS, TAG_COLOURS, TAG_GRID, TAG_KEEP_S, 
 import { account, isAccount } from '../account/store.ts';
 import { isHeldBack, stopGuest } from '../account/members.ts';
 import { dayLabel } from '../events/format.ts';
-import { padNav } from '../games/pad.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, isOpen } from '../hud/panels.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
@@ -39,7 +38,6 @@ function fresh(n: number, parts: readonly TagPart[]): TagPart {
 
 export const GraffitiPanel = component((ctx) => {
     const ui = ctx.signal({ parts: [] as TagPart[], on: -1, before: [] as Tag[], sure: 0 });
-    const nav = padNav('.gr-panel', '.gr-stencil');
     let big: HTMLCanvasElement | null = null, dragging = false, was = false;
     const draw = () => {
         const g = big?.getContext('2d');
@@ -86,22 +84,14 @@ export const GraffitiPanel = component((ctx) => {
     // what one stands before, and the panel shut once one has walked off
     const look = setInterval(() => {
         const open = isOpen('graffiti');
-        if (open !== was) { was = open; ui.sure = 0; nav.reset(); }
+        if (open !== was) { was = open; ui.sure = 0; }
         if (!open) return;
         const { x, z } = me.position;
         if (!atWall(x, z)) { closePanel('graffiti'); return; }
         const now = tagsAt(graffiti.tags, x, z);
         if (now.map((t) => t.id).join() !== ui.before.map((t) => t.id).join()) { ui.before = now; ui.sure = 0; }
     }, 200);
-    let frame = 0;
-    const pads = () => {
-        frame = requestAnimationFrame(pads);
-        if (!isOpen('graffiti')) return;
-        const pad = navigator.getGamepads?.().find((p) => p);
-        if (pad) nav.step(pad, () => closePanel('graffiti'));
-    };
-    pads();
-    ctx.onUnmounted(() => { removeEventListener('keydown', key, true); clearInterval(look); cancelAnimationFrame(frame); });
+    ctx.onUnmounted(() => { removeEventListener('keydown', key, true); clearInterval(look); });
 
     const go = async () => { if (ui.parts.length && await spray(slotFor(graffiti.tags, me.position.x, me.position.z), ui.parts.map((p) => ({ ...p })))) { set([], -1); } };
     const row = (t: Tag) => {

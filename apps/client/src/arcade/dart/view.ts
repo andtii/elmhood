@@ -1,3 +1,4 @@
+import { orPad } from '../words.ts';
 import * as T from 'three';
 import { synth } from '../../ambience/synth.ts';
 import { TOUCH } from '../../device.ts';
@@ -80,7 +81,7 @@ export class DartView {
         const playing = !ready && g.phase !== 'menu' && !g.over;
         this.hud.hidden = !playing;
         this.panel.hidden = playing;
-        const key = TOUCH ? 'A' : 'Mellanslag';
+        const key = orPad(TOUCH ? 'A' : 'Mellanslag', (k) => k.a);
         if (!playing) {
             const menu = !ready && !g.over;
             this.title.textContent = ready ? 'Dart' : menu ? 'Spelval' : g.players.length === 1 ? 'Resultat' :
@@ -113,7 +114,7 @@ export class DartView {
         const goal = g.mode === 'halve' ? 'Mål ' + g.goalName : g.mode === 'runt' ? 'Mål ' + g.status(player) :
             g.countdown ? 'Sikta på ' + target.label : 'Omgång ' + g.turnPts + ' p';
         const cue = player.seat !== g.view ? 'Vänta på din tur' : g.release === 'late' ? 'Ostadigt!' :
-            g.release === 'steady' ? 'Släpp nu!' : g.held ? 'Håll kvar…' : 'Pilarna siktar · Håll ' + key + ' och släpp';
+            g.release === 'steady' ? 'Släpp nu!' : g.held ? 'Håll kvar…' : orPad('Pilarna', (k) => k.go) + ' siktar · Håll ' + key + ' och släpp';
         const throws = g.stuck.map(q => q.label).join('   ·   ');
         this.prompt.textContent = aim ? goal + '    /    ' + cue : throws;
         this.prompt.className = aim && stage === 'steady' ? 'steady' : '';

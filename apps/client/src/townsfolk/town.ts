@@ -49,6 +49,9 @@ export function heldBy(k: Pick<Walker, 'w' | 'pause' | 'tracks' | 'slow'> & { sn
     return Math.max(0, lag - (t - from) * CATCH_UP);
 }
 
+/** So long before they set off people have their way ready (ms): their door opens as they come. */
+const SOON = 2000;
+
 /** How far (m) walker k is at moment t, without what this client holds them up (`lag`). */
 export function wayAt(k: Pick<Walker, 'w' | 'pause'> & { sniffs?: Walker['sniffs'] }, t: number, lag = 0): number {
     const v = (k.w.speed * k.w.hurry) / 1000;
@@ -137,31 +140,31 @@ export class Town {
         for (const [id, k] of this.walkers) {
             const s = this.along(k, t);
             // (whose bus it is has their route before they set off)
-            if ((s < 0 && !k.w.bus) || s >= k.path.len) { this.walkers.delete(id); continue; }
+            if ((t < k.w.start - SOON && !k.w.bus) || s >= k.path.len) { this.walkers.delete(id); continue; }
             pathAt(k.path, s, at);
             // may come nearer again before long
             if (Math.hypot(at.x - x, at.z - z) > view + 250) this.walkers.delete(id);
         }
         this.todo.length = 0;
         const { net, walks } = this;
-        for (let i = this.after(t - LONGEST); i < walks.length && walks[i].start <= t; i++) {
+        for (let i = this.after(t - LONGEST); i < walks.length && walks[i].start <= t + SOON; i++) {
             const w = walks[i];
             if (this.walkers.has(w.id) || this.over.has(w.id)) continue;
             if (w === this.looking) continue;
             const ax = net.x[w.from], az = net.z[w.from], bx = net.x[w.to], bz = net.z[w.to];
-            const d = w.span;
+            const d = w.span, since = Math.max(0, t - w.start) / 1000;
             // a route at most 3 times the crow's way; done by now at the latest
-            if (((t - w.start) / 1000) * w.speed > d * 3 + 150) continue;
+            if (since * w.speed > d * 3 + 150) continue;
             // within the ellipse a detour of half the way again could reach
             if (Math.hypot(ax - x, az - z) + Math.hypot(bx - x, bz - z) - 2 * view > d * 1.5 + 60) continue;
             // where they are by now, if they walk straight and somewhat slowly
-            const f = Math.min(1, (((t - w.start) / 1000) * w.speed) / (d * 1.4 + 1));
+            const f = Math.min(1, (since * w.speed) / (d * 1.4 + 1));
             w.near = Math.hypot(ax + (bx - ax) * f - x, az + (bz - az) * f - z);
             if (!w.via && w.near > view + d * 0.4 + 60) continue;
             this.todo.push(w);
         }
         for (const from of [this.guests, this.riders, this.post]) for (const l of from.values()) for (const w of l) {
-            if ((t < w.start && !w.bus) || w === this.looking || this.walkers.has(w.id) || this.over.has(w.id)) continue;
+            if ((t < w.start - SOON && !w.bus) || w === this.looking || this.walkers.has(w.id) || this.over.has(w.id)) continue;
             const v = w.via?.[0] ?? w.from;
             w.near = w.post ? roundNear(w.post, w.start, t, x, z) : Math.hypot(net.x[v] - x, net.z[v] - z);
             if (w.near < view + 100) this.todo.push(w);
@@ -169,13 +172,13 @@ export class Town {
         this.todo.sort((a, b) => b.near! - a.near!);
     }
 
-    /** What is on in town: people gather at vertex `v` from `start` to `end`. */
     /** How far to the right one keeps along `route`: hardly at all on a door's own way, down its steps and through its gate. */
     private lanes(route: number[], lane: number) {
         const out = outOf(this.net, route[0]!).length - 1, home = route.length - outOf(this.net, route[route.length - 1]!).length;
         return (k: number) => (k < out || k > home ? Math.max(-0.1, Math.min(0.1, lane)) : lane);
     }
 
+    /** What is on in town: people gather at vertex `v` from `start` to `end`. */
     gather(on: { key: string; v: number; door: number; start: number; end: number; spots?: readonly NonNullable<Walk['stand']>[] }[]) {
         for (const key of this.guests.keys()) if (!on.some((e) => e.key === key)) this.guests.delete(key);
         for (const e of on) if (!this.guests.has(e.key)) this.guests.set(e.key, guests(this.net, this.person, e.key, e.v, e.start, e.end, this.population, e.spots));

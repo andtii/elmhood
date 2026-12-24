@@ -173,6 +173,9 @@ test('a path that stops short of the street, one that ends in nothing, one that 
     assert.ok(short!.kind === 'path-short' && Math.abs(short!.size - 4) < 1e-9);
     assert.deepEqual(kinds(ends(30)), ['path-nowhere']);
     assert.deepEqual([ends(30, undefined, true), ends(30, () => 1), ends(3.2)], [[], [], []]);
+    // a stub that comes from the very street it ends beside
+    const beside = (from: string) => endFaults([street, edge('p:0', from, 'n3', [[0, 0], [50, 7]], { kind: 'path', drivable: false, width: 2, name: undefined })], { goal: () => 100, wild: () => false, known: (p) => p[1] > 2, paved: () => false }, () => T);
+    assert.deepEqual([kinds(beside('n9')), kinds(beside('n0'))], [['path-short'], []]);
     // drawn on from there, or a road that ends in a yard
     const nowhere = (e: Edge, more: object) => endFaults([e], { goal: () => 100, wild: () => false, known: (p) => p[1] > 2 && p[1] < 60, paved: () => false, ...more }, () => T).length;
     const alone = path(30);

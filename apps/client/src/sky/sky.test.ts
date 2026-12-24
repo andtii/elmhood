@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DataUtils } from 'three';
+import { DataUtils, ShaderChunk } from 'three';
 import type { ForecastData, WeatherReply } from '@elmhood/protocol';
 import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
 import { EyesInDark, half, lampFalloff, lampsRound, platformLamps, splat, type Lamp } from './lamps.ts';
-import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
+import { BakedLook, Light, lightAt, litShare, inCellar, type LightIn } from './light.ts';
 import { seasonOf } from './season.ts';
-import { falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
+import { asIn, fairWeather, falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
 
 const at = (s: string) => Date.parse(s);
 
@@ -57,7 +57,8 @@ describe('the URL overrides', () => {
         expect(p('time=16:30').hour).toBe(16.5);
         expect(p('weather=snow').weather?.snowCover).toBe(1);
         for (const q of ['', 'time=&date=&weather=', 'time=24', 'time=x', 'date=2026-02-30', 'date=today', 'weather=frogs', 'time=-1'])
-            expect(p(q)).toEqual({ hour: null, date: null, weather: null });
+            expect(p(q)).toEqual({ hour: null, date: null, weather: null, noClouds: false });
+        expect(p('clouds=off').noClouds).toBe(true);
     });
     it('show that Swedish hour on that day, summer time or not', () => {
         const now = at('2026-12-10T08:15Z');
@@ -159,6 +160,12 @@ describe('the weather', () => {
 });
 
 describe('the environment', () => {
+    it('shown in another month is as warm as that month, else as it is', () => {
+        const now = { ...fairWeather(12), airTemperature: -4, cloudCover: 0.9 };
+        expect(asIn(now, 7, 12)).toEqual({ ...now, airTemperature: fairWeather(7).airTemperature });
+        expect(asIn(now, 7, 12).airTemperature).toBeGreaterThan(14);
+        expect(asIn(now, 12, 12)).toEqual(now);
+    });
     it('has the hour, the date and the daylight of the moment', () => {
         updateEnvironment(0.016, at('2026-12-10T15:30Z'));
         expect(environment).toMatchObject({ now: at('2026-12-10T15:30Z'), hour: 16.5, date: '2026-12-10', weekday: 4, daylight: 0 });
@@ -173,6 +180,17 @@ describe('the environment', () => {
 describe('the light', () => {
     const q = (o: Partial<LightIn>): LightIn => ({ sun: 45, moon: -20, moonLit: 0, cloud: 0.1, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0, before: 0, ...o });
     const light = (o: Partial<LightIn>) => lightAt(q(o), new Light());
+
+    it('is the same in a cellar at noon and at midnight, and the day\'s own half way down is between', () => {
+        const seen = (l: Light) => [l.keyIntensity, l.shadow, l.envIntensity, l.fillIntensity, l.night, l.fade, ...l.figures.toArray(), ...l.plants.toArray(), ...l.fillUp.toArray()];
+        const noon = seen(inCellar(light({}), 1)), night = seen(inCellar(light({ sun: -40, moon: 40, moonLit: 1 }), 1));
+        noon.forEach((v, i) => expect(v).toBeCloseTo(night[i]!, 5));
+        expect(inCellar(light({}), 1)).toMatchObject({ keyIntensity: 0, envIntensity: 0, night: 1 });
+        expect(inCellar(light({ sun: -20 }), 1).fade).toBe(0);
+        const day = light({}), was = day.keyIntensity;
+        expect(inCellar(day, 0.5).keyIntensity).toBeCloseTo(was / 2);
+        expect(seen(inCellar(light({}), 0))).toEqual(seen(light({})));
+    });
     it('is bright at noon, dark at night, and never jumps in between', () => {
         expect(light({})).toMatchObject({ night: 0, stars: 0, moonlight: false });
         expect(light({}).keyIntensity).toBeCloseTo(3.4, 1);
@@ -200,9 +218,36 @@ describe('the light', () => {
         expect(light({ sun: 1 }).shadow).toBeLessThan(0.1);
         expect(light({ sun: 45 }).keyIntensity).toBeCloseTo(3.4);
     });
+    it('neither the sun nor the moon comes through a closed sky, in rain, snow or fog', () => {
+        for (const closed of [{ cloud: 1 }, { cloud: 1, rain: 0.7 }, { cloud: 0.5, rain: 0.5 }, { cloud: 0.9, snowfall: 0.6 }, { cloud: 1, fog: 0.85 }])
+            for (let sun = -30; sun <= 57; sun += 1) expect(light({ ...closed, sun, moon: 40, moonLit: 1 }).keyIntensity, `${JSON.stringify(closed)} at ${sun}`).toBe(0);
+        // it goes evenly as the clouds close
+        let was = light({ sun: 10, cloud: 0.5 }).keyIntensity;
+        for (let cloud = 0.51; cloud <= 1; cloud += 0.01) { const k = light({ sun: 10, cloud }).keyIntensity; expect(k).toBeLessThanOrEqual(was); expect(was - k).toBeLessThan(0.25); was = k; }
+    });
+    it('the dark takes some of the colours, the day none', () => {
+        expect(light({ sun: 10 }).fade).toBe(0);
+        expect(light({ sun: -20 }).fade).toBeCloseTo(0.4);
+        for (let h = 10; h > -10; h -= 0.25) expect(light({ sun: h - 0.25 }).fade - light({ sun: h }).fade).toBeLessThan(0.05);
+        // (after the tone mapping, and only what is dark: what a lamp lights keeps its colour)
+        expect(ShaderChunk.tonemapping_fragment).toMatch(/toneMapping\( gl_FragColor\.rgb \)[\s\S]*uRain\.z \* \( 1\.0 - smoothstep\( 0\.02, 0\.2, grey \) \)/);
+    });
     it('a full moon lights the night, clouds take it away', () => {
         expect(light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity).toBeGreaterThan(0.4);
         expect(light({ sun: -30, moon: 40, moonLit: 1, cloud: 1 }).keyIntensity).toBeLessThan(0.05 * light({ sun: -30, moon: 40, moonLit: 1 }).keyIntensity);
+    });
+    it('a June midnight, the sun nine degrees down, is pale in the north and has few stars; a January one is black', () => {
+        const luma = (c: { r: number; g: number; b: number }) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+        const june = light({ sun: -9 }), january = light({ sun: -55 });
+        expect(june.stars).toBeLessThan(0.3); expect(january.stars).toBe(1);
+        expect(june.glowK).toBeGreaterThan(0.7); expect(january.glowK).toBe(0);
+        expect(luma(june.glow)).toBeGreaterThan(3 * luma(june.horizon));
+        expect(luma(june.horizon)).toBeGreaterThan(3 * luma(january.horizon));
+        // (the lamps are lit all the same, and it is lighter than at midnight in January, darker than at dusk)
+        expect(june.night).toBe(1);
+        expect(luma(june.zenith)).toBeLessThan(luma(light({ sun: -5 }).zenith));
+        // under a closed sky there is no pale north
+        expect(light({ sun: -9, cloud: 1 })).toMatchObject({ stars: 0, glowK: 0 });
     });
     it('a full moon throws shadows that show on snow, a thin one none, and it lights the snow by some half as much again', () => {
         const snow = { sun: -30, moon: 45, snowCover: 1 }, full = light({ ...snow, moonLit: 1 }), none = light({ ...snow, moonLit: 0 });

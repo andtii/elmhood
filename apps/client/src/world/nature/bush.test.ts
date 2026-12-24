@@ -1,21 +1,14 @@
 // @vitest-environment happy-dom
 // The gardens' bushes: as large near as far, broad on the ground, few triangles, flowers on their leaves; and every one in a garden is drawn, once.
-import { describe, expect, it, vi } from 'vitest';
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData' ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h }) : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
+import '../paintsNothing.ts';
+import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
-import { Triangle, Vector3, type BufferGeometry, type InstancedMesh } from 'three';
+import { PerspectiveCamera, Triangle, Vector3, type BufferGeometry, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
-import { fitSeen } from '../asSeen.ts';
+import { fitSeen, lookFrom } from '../asSeen.ts';
 import { workTile } from '../tileWork.ts';
-import { BUSH, bushLook, bushModels } from './bush.ts';
+import { BUSH, bushLook, bushModels, type BushAt } from './bush.ts';
 import { FAR_LEAVES } from './species.ts';
 import { buildBushes } from './trees.ts';
 
@@ -70,6 +63,22 @@ describe('the bushes of a tile', () => {
             });
             expect(seen.toSorted()).toEqual(shrubs.map((b) => `${Math.fround(b.x)},${Math.fround(b.z)}`).toSorted());
         }
+        w.dispose();
+    });
+    it('of those that lie all over town, only the ones in view, and none farther off than said', () => {
+        // a row to the north and one to the south, 60 to 200 m off
+        const row = [-1, 1].flatMap((s) => Array.from({ length: 15 }, (_, i): BushAt => ({ x: 0, y: 0, z: s * (60 + 10 * i), yaw: 0, s: 1, v: 0.3 }))), eye = new PerspectiveCamera(50, 1.5, 0.1, 1000);
+        eye.position.set(0, 2, 0); eye.updateMatrixWorld(true);
+        const w = buildBushes({ bounds: { minX: 0, maxX: 0, minZ: -200, maxZ: 200 } }, row, 160)!, zs = () => {
+            fitSeen({ x: 0, z: 0 }, true); lookFrom(eye);
+            const out: number[] = [];
+            w.object.traverse((o) => { const im = o as InstancedMesh; if (im.isInstancedMesh && im.geometry === bushModels().low) for (let i = 0; i < im.count; i++) out.push(im.instanceMatrix.array[i * 16 + 14]!); });
+            return out.toSorted((a, b) => a - b);
+        };
+        const ahead = Array.from({ length: 10 }, (_, i) => -150 + 10 * i);
+        expect(zs()).toEqual(ahead);
+        eye.rotation.y = Math.PI; eye.updateMatrixWorld(true);
+        expect(zs()).toEqual(ahead.map((z) => -z).toReversed());
         w.dispose();
     });
     it('none for a garden without', () => { expect(buildBushes(t, [])).toBeNull(); });

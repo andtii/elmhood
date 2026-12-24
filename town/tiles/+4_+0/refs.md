@@ -14,6 +14,7 @@ To the west: the setts before the school, the black fence, benches, lamps, bike 
 ## Guessed
 
 - Where exactly lamps, bikes and shrubs stand, and the edges of the paving.
+- The row of shrubs behind the stone wall ends before the sports hall's north door, which leads into its room: one stood right in front of it.
 - The willow is drawn with the linden's shape: there is no willow among the trees.
 
 ## Bangolfen (minigolf.ts, halls.ts)
@@ -27,3 +28,10 @@ To the west: the setts before the school, the black fence, benches, lamps, bike 
 - The room and its pool stand in the school's own building; what is seen and what is guessed is in the building's `refs.md`.
 - The ground is left out under the room (`cuts` in `halls.ts`), to the middle of its outer walls.
 - The asphalt along its walls (`tile.tsx`) is drawn without an offset that grows with the slope: with one it was seen through the walls from inside.
+- The room's light is worked out from its own lamps, with a little from the water; its frosted windows are as light as it is outside. The tiles on the
+  floor and the walls, the windows' bars: guesses like the rest.
+
+## Haganäs sporthall's room (sporthall.ts, sporthall-inside.ts)
+
+- Nobody has seen the inside: the boards, the padded walls, the steel beams, the lamps and the wall bars are guesses, for a sports hall of this size. Its
+  light is its own lamps', the same at every hour. It is drawn only to those inside and to whoever stands before its open door (`hall/room.ts`).

@@ -7,8 +7,8 @@ import type { XZ } from '@elmhood/town-kit';
 
 export const FAR = 8;          // field value meaning "well outside"
 const SPECK = 1.1, SPECK_SIZE = 4;   // how far from the surfaces about it, and how many samples, at most
-/** How far outside both a sample on the seam between two shapes may lie (m). */
-const SEAM = 0.3;
+/** How far outside both a sample on the seam between two shapes may lie (m): a street drawn narrower than its fronts are paved up to leaves 0.65 between. */
+const SEAM = 0.4;
 export const FIELD_RES = 1;    // metres per sample
 
 /** As an owner: the shape is taken out of what is stamped so far. */
@@ -40,6 +40,36 @@ export class Field {
         const fx = Math.min(Math.max((x - this.minX) / FIELD_RES, 0), n - 1.0001), fz = Math.min(Math.max((z - this.minZ) / FIELD_RES, 0), n - 1.0001);
         const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i, d = this.d;
         return (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + n] * (1 - u) + d[k + n + 1] * u) * v;
+    }
+
+    /**
+     * How deep inside each sample is, measured from the edge of all that is stamped together. A union of shapes says too little where two lie side by side
+     * (two car parks, a street through one): each has its own edge there, in the midst of the asphalt, and what goes by the edge, grime, ploughed snow,
+     * where a bay's lines end, showed it. Only `at` the places asked for: in the middle of a junction the streets' own edges are the ones to go by, or their
+     * lanes would lie in rings there. The outline stays as it is. The samples at the tile's border keep what they had, so that two tiles agree.
+     */
+    deepen(at: (x: number, z: number) => boolean) {
+        const { n, d } = this, t = new Float64Array(n * n), inner: number[] = [], rows: [from: number, to: number][] = [];
+        for (let j = 0; j < n; j++) { const from = inner.length; for (let i = 0; i < n; i++) {
+            const k = j * n + i;
+            if (d[k]! >= 0) continue;
+            const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1 || [-n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1].some((o) => d[k + o]! >= 0);
+            t[k] = edge ? -d[k]! : Infinity;
+            if (!edge) inner.push(k);
+        } rows.push([from, inner.length]); }
+        // (the way outwards: a step from the nearer of its neighbours along each axis; there and back in both directions)
+        const reach = (k: number) => {
+            const a = Math.min(t[k - 1]!, t[k + 1]!), b = Math.min(t[k - n]!, t[k + n]!), lo = Math.min(a, b), hi = Math.max(a, b);
+            const v = hi - lo >= FIELD_RES ? lo + FIELD_RES : (a + b + Math.sqrt(2 * FIELD_RES * FIELD_RES - (a - b) ** 2)) / 2;
+            if (v < t[k]!) t[k] = v;
+        };
+        // (each way along the rows, from the first and from the last: twice, for what lies round a corner)
+        for (let round = 0; round < 2; round++) for (const down of [true, false]) for (let q = 0; q < rows.length; q++) {
+            const [from, to] = rows[down ? q : rows.length - 1 - q]!;
+            for (let c = from; c < to; c++) reach(inner[c]!);
+            for (let c = to - 1; c >= from; c--) reach(inner[c]!);
+        }
+        for (const k of inner) if (t[k]! < Infinity && -t[k]! < d[k]! && at(this.minX + (k % n) * FIELD_RES, this.minZ + Math.floor(k / n) * FIELD_RES)) d[k] = -t[k]!;
     }
 
     /** Owner of the nearest sample. */

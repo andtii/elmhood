@@ -1,5 +1,6 @@
 // What the water is like now and what the player's swimming says on the screen (SwimHud.tsx). The swimming itself is
 // swimmer.ts'.
+import { btn, type By } from '../input/playing.ts';
 import { signal } from 'sigx';
 import { surfaceAt } from '../world/water/surface.ts';
 import { environment } from '../sky/environment.ts';
@@ -75,7 +76,7 @@ function lines(line: string, small: string) {
     if (swimUi.small !== small) swimUi.small = small;
 }
 
-export function swimLines(s: Swimmer, touch: boolean, first: boolean) {
+export function swimLines(s: Swimmer, by: By, first: boolean) {
     if (!s.on && !swimUi.swimming) return;
     if (swimUi.swimming !== s.on) swimUi.swimming = s.on;
     if (swimUi.down !== s.dive.down) swimUi.down = s.dive.down;
@@ -84,8 +85,8 @@ export function swimLines(s: Swimmer, touch: boolean, first: boolean) {
     if (!s.on) return lines('', '');
     if (s.home) return lines('Brr! In till land', 'Vattnet är för kallt att bada länge i');
     if (s.far) return lines('Nu är du långt ut', 'Simma in mot land igen');
-    if (s.dive.down) return lines(s.chill ? 'Brr!' : '', touch ? 'Titta dit du vill simma' : 'Titta dit du vill simma · Mellanslag upp');
+    if (s.dive.down) return lines(s.chill ? 'Brr!' : '', { touch: 'Titta dit du vill simma', keys: 'Titta dit du vill simma · Mellanslag upp', pad: `Titta dit du vill simma · ${btn('A')} upp` }[by]);
     if (s.chill > 0) return lines('Brr!', coldLine);
-    if (first) return lines('Du simmar', touch ? 'Håll Dyk för att gå djupare' : 'Mellanslag för att dyka');
+    if (first) return lines('Du simmar', { touch: 'Håll Dyk för att gå djupare', keys: 'Mellanslag för att dyka', pad: `${btn('A')} för att dyka` }[by]);
     lines('', '');
 }

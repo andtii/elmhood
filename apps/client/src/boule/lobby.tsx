@@ -2,6 +2,8 @@
 // the jack and a ball in the air, the rules for kids in short, and its waiting room: every one for
 // themself or two teams of two (the first who waits picks), and the teams. Our own drawing (SVG).
 import { BOULE_EACH, BOULE_PLAYERS, BOULE_TEAMS, BOULE_TO, type Board, type CharacterLook, type GameInfo } from '@elmhood/protocol';
+import { BOULE, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -47,7 +49,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>2+2</b><small>lag går också</small></span>
             </div>
             <p class="gl-muted">Först kastas lillen, den lilla gula kulan. Sedan turas ni om att kasta klot så nära lillen ni kan. Laget som inte har poängen kastar igen. När alla klot är kastade får den som ligger närmast en poäng för varje klot som ligger närmare än motståndarnas bästa. Först till {BOULE_TO} vinner. Ni får knuffa bort de andras klot, och lillen också!</p>
-            <p class="gl-muted">{TOUCH
+            <p class="gl-muted">{hands() === 'pad' ? `${padLine(BOULE)}.` : TOUCH
                 ? 'Dra på banan för att sikta. Tryck på Kasta. Bromslobben stannar fort. Mät visar kloten på nära håll.'
                 : 'Sikta med musen eller A och D. Välj rulla, halvlobb eller lobb med 1, 2 och 3, skruva med Q och E, kasta med Enter. M mäter och F siktar för skott. Handkontroll: sikta med spaken, X byter höjd, LB/RB skruvar, Y mäter, RT siktar för skott och A kastar.'} Ensam spelar du mot datorn.</p>
         </>

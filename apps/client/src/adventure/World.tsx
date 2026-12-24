@@ -4,9 +4,10 @@
 // pitch and the mower), and the ducks on the pond. Picking up and going to a spot is done by walking
 // there; a person is talked to with J (AdventureHud.tsx). Nothing is sent: it is this player's own.
 import { component } from 'sigx';
-import { Group, InstancedMesh, Object3D, type Mesh, type Sprite } from 'three';
+import { Group, InstancedMesh, Mesh, Object3D, type Sprite } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
+import { settled, standOn } from '../world/ground/standOn.ts';
 import { heightAt } from '../world/terrain.ts';
 import { serverNow } from '../net/clock.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
@@ -20,7 +21,8 @@ import { waterAt } from '../world/light/state.ts';
 import { activeQuests, mark, markOf, snagStarted, stepOf, tally, type Errand, type Item, type Quest } from './quests.ts';
 import { snagNote } from './Snags.tsx';
 import { CELLS, cellAt, cellsUnder, onField } from './mow.ts';
-import { makeBeacon, makeBed, makeDuck, makeErrand, makeItem, makeMower, makePlant, markMat, markSprite, sparkle, TUFT, tuftMat } from './models.ts';
+import { drakeGeometry, fowlMaterial, henGeometry } from '../wildlife/waterfowlModel.ts';
+import { makeBeacon, makeBed, makeErrand, makeItem, makeMower, makePlant, markMat, markSprite, sparkle, TUFT, tuftMat } from './models.ts';
 import { pickSound, snagSound } from './sound.ts';
 import { inLiatorp } from './zone.ts';
 
@@ -35,12 +37,14 @@ const ERRAND_DONE: Record<Errand, (label: string) => string> = {
 };
 
 type Ref = { q: Quest; i: number };
-type Pick = { key: string; x: number; z: number; item: Item; refs: Ref[]; g: Group };
-type Visit = { key: string; x: number; z: number; label: string; errand: Errand; refs: Ref[]; done: boolean; g: Group; beam: Mesh };
+type Pick = { key: string; x: number; z: number; y?: number; item: Item; refs: Ref[]; g: Group };
+type Visit = { key: string; x: number; z: number; y?: number; label: string; errand: Errand; refs: Ref[]; done: boolean; g: Group; beam: Mesh };
 type Person = { n: Npc; a: Avatar; sign: Sprite };
-type Duck = { g: Group; cx: number; cz: number; r: number; w: number; p: number };
+/** The lakes' own (wildlife/Waterfowl.tsx): a drake and a hen by turns. */
+const DUCKS = [drakeGeometry(), henGeometry()].map((g) => [g, fowlMaterial] as const);
+type Duck = { g: Mesh; cx: number; cz: number; r: number; w: number; p: number };
 
-const ground = (x: number, z: number) => heightAt(x, z) ?? me.position.y;
+const ground = (x: number, z: number) => standOn(x, z)?.y ?? me.position.y;
 const gotten = (q: Quest) => adv.save.quests[q.id]?.got ?? [];
 /** A quest held up by its snag: nothing of its goal is shown or counted till it is put right. */
 const held = (q: Quest) => !!stepOf(q, adv.save.quests[q.id]);
@@ -97,7 +101,7 @@ export const AdventureWorld = component((ctx) => {
         for (const [x, z] of TOMATOES) { const p = makePlant('tomat'); p.position.set(x, ground(x, z), z); garden.add(p); }
         // the ducks on the pond, swimming slow circles
         POND_DUCKS.forEach(([cx, cz, r], i) => {
-            const g = makeDuck(i % 2 === 1);
+            const g = new Mesh(...DUCKS[i % 2]!);
             garden.add(g);
             ducks.push({ g, cx, cz, r, w: (i % 2 ? -1 : 1) * (0.12 + 0.03 * i), p: i * 1.7 });
         });
@@ -173,7 +177,7 @@ export const AdventureWorld = component((ctx) => {
             for (let j = 0; j < per; j++) {
                 const a = ((i * 13 + j * 7) % 17) / 17, b = ((i * 5 + j * 11) % 19) / 19;
                 const { x, z } = cellAt(i, 0.05 + 0.9 * a, 0.05 + 0.9 * b);
-                o3.position.set(x, ground(x, z) - 0.05, z);
+                o3.position.set(x, (heightAt(x, z) ?? me.position.y) - 0.05, z);
                 o3.rotation.set(0, a * 6, 0);
                 o3.scale.set(1.4 + b, 0.8 + a * 0.6, 1.4 + b);
                 o3.updateMatrix();
@@ -230,7 +234,7 @@ export const AdventureWorld = component((ctx) => {
         // things to pick up: walk over them
         for (const p of picks) {
             if (!p.g.visible) continue;
-            p.g.position.y = ground(p.x, p.z);
+            p.g.position.y = settled(p) ?? me.position.y;
             const sp = p.g.children[p.g.children.length - 1]!;
             sp.position.y = (p.item === 'tomat' ? 1.5 : 0.8) + 0.1 * Math.sin(t * 3 + p.x);
             sp.scale.setScalar(0.4 + 0.08 * Math.sin(t * 5 + p.z));
@@ -244,6 +248,7 @@ export const AdventureWorld = component((ctx) => {
         // spots to go to
         for (const v of visits) {
             if (v.done) continue;
+            v.g.position.y = v.beam.position.y = settled(v) ?? me.position.y;
             v.beam.rotation.y = t * 0.5;
             if (Math.hypot(px - v.x, pz - v.z) < REACH) {
                 v.done = true;

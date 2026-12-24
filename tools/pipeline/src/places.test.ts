@@ -28,6 +28,7 @@ test('the building: round the point, else the nearest wall, else none', () => {
   assert.equal(buildingOf(node({}, 5, 5), [a, b])?.id, 'a');
   assert.equal(buildingOf(node({}, 23, 5), [a, b])?.id, 'b');
   assert.equal(buildingOf(node({}, 5, 40), [a, b]), undefined);
+  assert.equal(buildingOf(node({}, 23, 5), [a, box('shed', 22, 0, 0.5, 9)])?.id, 'a');   // never a shed that stands nearer
   // a school's grounds: the largest building on them
   const grounds: PlaceSource = { id: 'w9', tags: {}, p: [20, 5], ring: [[-5, -5], [60, -5], [60, 20], [-5, 20]] };
   assert.equal(buildingOf(grounds, [a, box('c', 24, 0, 30)])?.id, 'c');

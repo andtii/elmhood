@@ -1,7 +1,7 @@
 // The taxi on the HUD: "Kör taxi" by one in the rank, "Kliv ur" and "Till vägen" in it (zone E), and a
 // line under the banner with how fast it goes and why it waits.
+import { told, fingers } from '../input/playing.ts';
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
 import { myTurn, tapX } from '../hud/xTurn.ts';
@@ -13,13 +13,13 @@ import '../skateboard/board.css';
 import './taxi.css';
 
 const WAITS = { '': '', who: 'Väntar: någon är i vägen', train: 'Väntar på tåget', wall: '' };
-const HOW = TOUCH ? 'Spaken kör och styr · stanna för att kliva ur' : 'W, S gas och back · A, D styr · mellanslag bromsar · X ur när den står';
+const HOW = { touch: 'Spaken kör och styr · stanna för att kliva ur', keys: 'W, S gas och back · A, D styr · mellanslag bromsar · X ur när den står', pad: 'Vänster spak kör och styr · hopp-knappen bromsar · stanna för att kliva ur' };
 
 export const TaxiPrompt = component((ctx) => {
     const ui = promptFree(ctx);
     return () => {
         const p = myTurn('taxi') ? taxiUi.prompt : '';
-        if (!ui.free || taxiUi.offer || (TOUCH && hud.carry) || (!p && !taxiUi.road)) return null;
+        if (!ui.free || taxiUi.offer || (fingers() && hud.carry) || (!p && !taxiUi.road)) return null;
         if (p === 'none') return <div class="chat-prompt" role="status"><span>Alla taxibilar är ute. En kommer snart tillbaka.</span></div>;
         return (
             <div class="board-prompts" onPointerDown={(e: Event) => e.stopPropagation()}>
@@ -35,7 +35,7 @@ export const TaxiLine = component(() => () => {
     const speed = `${taxiUi.kmh} km/h`, waits = WAITS[taxiUi.held];
     return taxiUi.trip
         ? <div class="glide-line" role="status"><b>{waits || taxiUi.trip}</b><small>{`${taxiUi.tripSmall} · ${speed}`}</small></div>
-        : <div class="glide-line" role="status"><b>{waits || speed}</b><small>{taxiUi.fresh ? HOW : `Högst ${taxiUi.limit} här`}</small></div>;
+        : <div class="glide-line" role="status"><b>{waits || speed}</b><small>{taxiUi.fresh ? told(HOW) : `Högst ${taxiUi.limit} här`}</small></div>;
 });
 
 /** A trip one can take: J or a tap takes it, N or a tap lets it go. */
@@ -51,7 +51,7 @@ export const TaxiOffer = component((ctx) => {
         <div class="taxi-offer" onPointerDown={(e: Event) => e.stopPropagation()}>
             <small>Någon vill åka</small><b>{taxiUi.offer}</b>
             <div>
-                <PromptButton cls="board-btn" icon="car" text="Ta turen" k="J" press={() => { taxiPress.take = true; }} />
+                <PromptButton cls="board-btn" icon="car" text="Ta turen" k="J" pad="X" press={() => { taxiPress.take = true; }} />
                 <PromptButton cls="board-btn" text="Nej tack" k="N" press={() => { taxiPress.pass = true; }} />
             </div>
         </div>) : null;

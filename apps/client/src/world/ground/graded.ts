@@ -3,12 +3,12 @@
 // approaches, and underpasses: trench ramps between retaining walls with railings, a concrete
 // box passage under the track bed (roof = deck for the tracks), portal headwalls. The terrain is
 // cut away along trenches / passages (returned as `cuts` for the terrain shader + collider).
-import { ASPHALT, PAVEMENT } from './asphalt.ts';
+import { ASPHALT, PAVEMENT, isSalted } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { UNDERPASS, bridgeOf, segDist, tunnelEdge } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
-import { SURF, type Cut } from './surf.ts';
+import { SALTED, SURF, type Cut } from './surf.ts';
 import { DRIVE, ROAD_LIFT, normal, type Road } from './roads.ts';
 
 type Grid = GenTile['terrain'][0];
@@ -88,7 +88,7 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
         // as good as on the ground: not under it where it slopes across the road
         if (!under && !r.bridge) st.forEach((s, i) => { if (state[i] === 'flat') for (let o = -1; o <= 1; o += 0.5) s.h = Math.max(s.h, Math.min(s.h + 0.25, sampleAt(g, s, o * w) + 0.03)); });
         // road surface (always)
-        sweep(b, g, st, [{ o: () => -w, y: (s) => s.h }, { o: () => w, y: (s) => s.h }], surf, SURF.asphalt, true, 0.92);
+        sweep(b, g, st, [{ o: () => -w, y: (s) => s.h }, { o: () => w, y: (s) => s.h }], surf, SURF.asphalt + (isSalted(r.kind) ? SALTED : 0), true, 0.92);
         if (drive) lines(mb, st, r);
 
         if (r.bridge) {
@@ -371,8 +371,8 @@ export function prism(b: SurfaceBuilder, cs: XZ[], y0: (p: XZ) => number, y1: (p
         // square to the side, away from the middle
         let nx = -(B[1] - A[1]) / long, nz = (B[0] - A[0]) / long;
         if (nx * (A[0] - p[0]) + nz * (A[1] - p[1]) < 0) { nx = -nx; nz = -nz; }
-        const i0 = b.v(A[0], y0(A), A[1], nx, 0, nz, col, 0, y0(A), type, 0.6), i1 = b.v(B[0], y0(B), B[1], nx, 0, nz, col, 1, y0(B), type, 0.6);
-        const i2 = b.v(B[0], y1(B), B[1], nx, 0, nz, col, 1, y1(B), type, 0.6), i3 = b.v(A[0], y1(A), A[1], nx, 0, nz, col, 0, y1(A), type, 0.6);
+        const i0 = b.v(A[0], y0(A), A[1], nx, 0, nz, col, 0, y0(A), type, 0.6), i1 = b.v(B[0], y0(B), B[1], nx, 0, nz, col, long, y0(B), type, 0.6);
+        const i2 = b.v(B[0], y1(B), B[1], nx, 0, nz, col, long, y1(B), type, 0.6), i3 = b.v(A[0], y1(A), A[1], nx, 0, nz, col, 0, y1(A), type, 0.6);
         quadToward(b, i0, i1, i2, i3, nx, 0, nz, solid);
     }
     plate(b, cs, y1, 1, col, type, solid);

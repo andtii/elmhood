@@ -31,6 +31,7 @@
 - **…529**: in life the ground falls more to the garage than in the map: the walls are a metre lower over it here, the cellar's openings lower down than seen from the windows.
   The bush before the front door stands 1.4 m farther right than seen, or it would hide the door.
 - Not seen: the backs of …533, …534 and …503, the left ends of …534 and …502, …503's right wall, …533's left gable; what lies between …534's drive and its door.
+- **The walks** of slabs from …531's and …534's doors to their drives are guesses: nobody saw what lies there.
 - **…533**: the ramp to the garage lies some 1.5 m under the lawn in life, 0.7 in the map, so the lawn's openings are given by the lawn and the garage's by the drive. Its glazed room is the
   outline's right 3.7 m under a flat roof at the gutter's height; in life its roof is lower and slopes, over 1.1 m of grey boards.
 - **…534**'s awnings are striped black and white in life, one grey here.

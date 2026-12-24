@@ -27,6 +27,8 @@ export type GameSpot = {
     out?: { x: number; z: number; yaw: number };
     /** the sign's second line, when it isn't the kind's own */
     note?: string;
+    /** its sign stands to the left of the place as one faces it, not to the right: a tree hides it there */
+    left?: boolean;
     /** shown only while the hills have snow, or only while they haven't (sledding/state.ts) */
     season?: 'snow' | 'bare';
 };
@@ -65,9 +67,12 @@ const arcadeTiles = import.meta.glob<ArcadeModule['arcade']>('../../../../town/t
 export const arcadeTileIds = () => Object.keys(arcadeTiles).map((p) => p.match(/tiles\/([^/]+)\/arcade\.ts$/)?.[1] ?? '');
 export type { GenTile };
 
+/** The boards whose sign stands to the left (`left`). */
+const LEFT: ReadonlySet<string> = new Set(['kurragomma-torget']);
+
 function fromBoard(b: Board): GameSpot {
     const [bg, ink] = colours(b.kind);
-    return { id: b.id, kind: b.kind, name: b.name, icon: boardIcon(b), bg, ink, x: b.x, z: b.z, yaw: 0, board: b.id };
+    return { id: b.id, kind: b.kind, name: b.name, icon: boardIcon(b), bg, ink, x: b.x, z: b.z, yaw: 0, board: b.id, left: LEFT.has(b.id) || undefined };
 }
 
 /** Every game's place. Bangolf's board stands for nothing of its own: its course's door does. */

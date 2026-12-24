@@ -14,11 +14,14 @@ import { NO_INPUT, newRider, restart, speedOf, step, type Event, type Gear, type
 import { FjallScene, LOOKS } from './scene.ts';
 import { fjallProbe } from './state.ts';
 import './fjallet.css';
+import { FJALLET, holds, padLine, type Does } from '../input/games.ts';
+import { gamepad } from '../input/pad.ts';
+import { btn, hands, told } from '../input/playing.ts';
 
 /** The hill on the page now: the bar over it has the way out and the sound (games/GameBar.tsx). */
 const here = signal({ on: false });
 let out = () => {};
-gameScreen({ on: () => here.on, full: true, leave: () => out() });
+gameScreen({ on: () => here.on, full: true, ownStart: true, leave: () => out() });
 
 type Mode = 'menu' | 'count' | 'ride' | 'pause' | 'done';
 type Best = { time: number; score: number };
@@ -95,15 +98,15 @@ export function openFjallet(onClose: () => void): { close(): void } {
         const i: Input = { ...NO_INPUT };
         let sx = (held.right ? 1 : 0) - (held.left ? 1 : 0), py = (held.up ? 1 : 0) - (held.down ? 1 : 0);
         let jump = !!held.jump, boost = !!held.boost, grab = held.g1 ? 1 : held.g2 ? 2 : held.g3 ? 3 : held.g4 ? 4 : 0;
-        const gp = navigator.getGamepads?.()[0];
+        const gp = gamepad();
         if (gp) {
-            const b = (n: number) => !!gp.buttons[n]?.pressed;
+            const b = (n: number) => !!gp.buttons[n]?.pressed, on = (d: Does) => holds(gp, d);
             const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
             if (Math.abs(ax) > 0.15) sx = ax; if (Math.abs(ay) > 0.3) py = -ay;
             if (b(14)) sx = -1; if (b(15)) sx = 1; if (b(12)) py = 1; if (b(13)) py = -1;
-            jump ||= b(0); boost ||= b(7) || b(5);
-            grab ||= b(2) ? 1 : b(3) ? 2 : b(1) ? 3 : b(4) ? 4 : 0;
-            const st = b(9);
+            jump ||= on(FJALLET.jump); boost ||= on(FJALLET.boost);
+            grab ||= on(FJALLET.g1) ? 1 : on(FJALLET.g2) ? 2 : on(FJALLET.g3) ? 3 : on(FJALLET.g4) ? 4 : 0;
+            const st = on(FJALLET.pause);
             if (st && !padStart) escape();
             padStart = st;
         }
@@ -141,6 +144,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
 
     // ---------- the screens ----------
     const bests = (): Partial<Record<Gear, Best>> => (loadJson(BEST_KEY) ?? {}) as Partial<Record<Gear, Best>>;
+    const enter = () => told({ keys: 'Enter', touch: '', pad: btn('A') });
     const menu = () => {
         mode = 'menu'; hud.classList.remove('on'); sound.level = 0; sound.muffle(false); sound.hush();
         const b = bests();
@@ -152,8 +156,8 @@ export function openFjallet(onClose: () => void): { close(): void } {
             <div class="fj-logo"><span>PARADIS</span><b>FJÄLLET</b><i>Snowboard &amp; skidor</i></div>
             <div class="fj-cards">${card('board', '🏂', 'Snowboard', 'Spinn, flippa, grinda')}${card('ski', '⛷️', 'Skidor', 'Snabbare svängar')}</div>
             <div class="fj-looks">${LOOKS.map((l, i) => `<button class="fj-look${i === look ? ' on' : ''}" data-look="${i}" style="--a:${l.jacket};--b:${l.board}" aria-label="Färg ${i + 1}"></button>`).join('')}</div>
-            <button class="fj-go">ÅK! <kbd>${TOUCH ? '' : 'Enter'}</kbd></button>
-            <div class="fj-keys">${TOUCH
+            <button class="fj-go">ÅK! <kbd>${enter()}</kbd></button>
+            <div class="fj-keys">${hands() === 'pad' ? padLine(FJALLET) : TOUCH
                 ? 'Spaken: styr, i luften spinn och flippa · HOPPA: håll och släpp · BOOST: fart · GRAB: håll i luften'
                 : 'A/D styr och spinner · W tuckar, i luften frontflip · S bromsar, i luften backflip · Space håll och släpp: hopp · Shift boost · J K L I grabs · R börja om · Esc paus'}</div>
             <div class="fj-tips">Landa med brädan rakt fram eller baklänges. Trick fyller boostmätaren, och full mätare ger TURBO. Flyg genom ringarna för extra fart.</div>`;
@@ -199,7 +203,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
             <div class="fj-res"><div><span>Tid</span><b>${fmtTime(time)}</b>${recT ? '<em>Nytt rekord!</em>' : `<small>Rekord ${fmtTime(old!.time)}</small>`}</div>
             <div><span>Poäng</span><b>${fmtPts(score)}</b>${recS ? '<em>Nytt rekord!</em>' : `<small>Rekord ${fmtPts(old!.score)}</small>`}</div>
             <div><span>Bästa trick</span><b class="fj-best">${r.bestName || '–'}</b><small>${r.best ? fmtPts(r.best) + ' p' : ''}</small></div></div>
-            <button class="fj-go">Åk igen <kbd>${TOUCH ? '' : 'Enter'}</kbd></button><button class="fj-menu-btn">Byt utrustning</button>`;
+            <button class="fj-go">Åk igen <kbd>${enter()}</kbd></button><button class="fj-menu-btn">Byt utrustning</button>`;
         q('.fj-go').addEventListener('click', go);
         q('.fj-menu-btn').addEventListener('click', menu);
     };
@@ -236,7 +240,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
         raf = requestAnimationFrame(frame);
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
         const inp = mode === 'ride' ? input() : NO_INPUT;
-        if (mode === 'menu' || mode === 'done' || mode === 'pause') input();
+        if (mode === 'count') input();   // (Start pauses then too; the cards are input/focus.ts')
         if (mode === 'count') {
             count -= dt;
             const n = Math.ceil(count - 0.2);

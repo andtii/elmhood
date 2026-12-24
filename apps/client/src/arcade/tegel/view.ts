@@ -1,3 +1,4 @@
+import { orPad } from '../words.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BW, BH, PAD_Y, R, names, Tegelkross, tint } from '../games/tegelkross.ts';
@@ -168,14 +169,14 @@ export class KilnView {
             this.tag.textContent = names[g.stage]!;
             this.title.textContent = 'PAUS';
             this.sub.textContent = 'Tryck precis när du tar emot klotet för dubbel laddning.';
-            this.action.textContent = 'FORTSÄTT ▶';
+            this.action.textContent = orPad('FORTSÄTT ▶', (k) => `FORTSÄTT  ${k.a}`);
             this.best.textContent = '';
         } else if (playing) {
             this.score.textContent = String(g.score).padStart(6,'0') + '  ' + '●'.repeat(g.lives);
             this.stage.textContent = g.level + ' / ' + names[g.stage];
-            this.power.textContent = g.fire ? '🔥 ' + (g.fire/60).toFixed(1) : g.charge === 8 ? (TOUCH ? 'B • ELDKLOT' : 'SHIFT • ELD') : '◆'.repeat(g.charge)+'◇'.repeat(8-g.charge);
+            this.power.textContent = g.fire ? '🔥 ' + (g.fire/60).toFixed(1) : g.charge === 8 ? orPad(TOUCH ? 'B • ELDKLOT' : 'SHIFT • ELD', (k) => k.b + ' • ELD') : '◆'.repeat(g.charge)+'◇'.repeat(8-g.charge);
             this.power.classList.toggle('hot', !!g.fire || g.charge === 8);
-            this.hint.textContent = g.until > g.tick ? g.notice : g.stuck ? (TOUCH ? 'A  •  SKJUT' : 'MELLANSLAG  •  SKJUT') :
+            this.hint.textContent = g.until > g.tick ? g.notice : g.stuck ? orPad(TOUCH ? 'A  •  SKJUT' : 'MELLANSLAG  •  SKJUT', (k) => k.a + '  •  SKJUT') :
                 g.chain >= 3 ? g.chain+' I RAD' : g.wide ? 'BRED SLÄDE  '+ Math.ceil(g.wide/60) : '';
         } else {
             this.tag.textContent = ready ? '◆   LOKSTALLARNA   /   ÄLMHULT   ◆' : 'MUR '+g.level+'   /   '+names[g.stage];

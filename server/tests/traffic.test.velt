@@ -104,6 +104,11 @@ export async function test_towns_load_their_own_traffic() {
   assertEq(areas[6].key, "liatorp");
   assertEq(areas[7].key, "pjatteryd");
   assertEq(areas[8].key, "virestad");
+  // (town/traffic.json: riksväg 120 through Häradsbäck, and a residential street there)
+  const haradsback = areas[5].traffic;
+  const shares = haradsback.shares;
+  assert(shares[4] < 1);
+  assertEq(shares[1], 1);
   const none = await loadAreaTraffic("");
   assertEq(none.length, 0);
 }

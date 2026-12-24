@@ -140,9 +140,26 @@ CPU.
   (07:30 and 16:30, Swedish time), about 0.6 at midday, 0.1 at night, and a flatter day peaking
   at 0.6 at weekends (`packages/traffic/src/clock.ts`). Swedish time comes from the server clock
   with the EU summer-time rule worked out in code, since the Velt server has no time zone data.
-  A tile's fraction of a car rounds up or down by a fixed hash of the tile, so the town as a
-  whole gets the right count even at night, when every tile wants less than one car. The
-  whole active area never holds more than the sum of its tiles' targets.
+  In Älmhult a tile's fraction of a car rounds up or down by a fixed hash of the tile, so the town
+  as a whole gets the right count even at night, when every tile wants less than one car. Out in
+  the country (farther than 2.5 km from the station, the villages too) it goes on to the next tile,
+  and where all of them together want only a part of a car there is one that part of the time
+  (`PART_MS`). The whole active area never holds more than the sum of its tiles' targets.
+- **Which tile a lane counts in** (`fill.ts`): the one its middle lies in, and a lane longer than
+  500 m in every tile it runs through. Out there one is up to 10.5 km long, and before 2026-12-24 all
+  its cars were its middle tile's: 51 cars drove about somebody at the middle of Ljungbyvägen, and
+  none at most of its other places.
+- **Each way by itself, out in the country:** a road's two lanes go different ways (`wayOf` in
+  `fill.ts`), and each way has its own target. With one for both, the cars that came from another
+  town's graph filled it with those driving *from* there, and none was made to drive there: between
+  Älmhult and Pjätteryd one met 1,789 cars one way and none the other. In Älmhult both ways are
+  counted together, as before: with each by itself, and long lanes or not, the roundabout by
+  Hallandsvägen (200, 145) locked now and then in the soak. `links.town.test.ts` holds the roads between the towns, and all along
+  the two longest, to cars both ways.
+- **By road:** the classes are right in Älmhult and gave the villages as many cars as Hallandsvägen
+  or more (Häradsbäck 630 an hour at 16:30, now some 280). `town/traffic.json` has the share of them each bigger
+  road has out there, by hand, each with where it is from: a third so far, **a guess**. Only
+  the server reads it (`share.ts`): the lanes and the graph's hash don't change with it.
 - **Spawning** happens on tiles below target (at most 400 cars, at most 4 new cars per tick),
   more often on bigger roads: at least 120 m from every player, or at a dead end or a garage at
   least 50 m from every player, so a car can come out of a side street or a driveway near you.
@@ -214,21 +231,46 @@ CPU.
 ## Buses
 
 The buses are worked out on every page from the timetable, the live feed and the clock (`packages/buses`). The
-server does the same for Älmhult's (`server/src/busroad.velt`), and gives the cars two places on each bus, one at its
+server does the same for every bus in the kommun and Älmhult's refuse truck (`server/src/busroad.velt`), and gives the cars two places on each bus, one at its
 front and one at its back, as a player's car is one (`drives`). So a car keeps behind a bus, waits for it at a stop
 and doesn't drive into it at a junction. A bus is no player: it wakes no tile up, and a car leaves unseen beside one.
 Nothing of it is sent.
 
 - The other way round it does not hold: a bus is where its timetable has it and can't brake. One that catches up with a
   slower car still drives through it, and one that turns may cut a car's corner.
-- At a closed level crossing the bus still stands at the line, where cars may stand already: the pages put it there and
-  know nothing of the queue.
+- No car enters a junction that a bus drives through within 5 s (`People.busWay`, `busComes` in `sim.ts`): it can't brake for the car. One that
+  is in it, or has its way reserved, drives on out, and one in a hurry off a closed crossing doesn't wait. Measured 2026-12-24 as below: a car in
+  a bus in a junction 24 s an hour before and 11 after between 7 and 8, 13 and 4 between 15 and 16; 0.2 % of the traffic's instructions.
+- Tried and not built: a bus that keeps its distance to a slower car ahead (a third of what is left, for some 2 % and buses held up by
+  cars), and stop lines farther back where a bus turns (no difference). #867 has the numbers.
+- At a closed level crossing it stands behind the cars that are there already: the server settles how far back, once,
+  1.5 s before the bus begins to brake, and tells the pages (`packages/buses/src/room.ts`). Measured 2026-12-23, twelve
+  hours each of rush hour with a closing every four minutes: a car in a bus at a closed crossing for 61 s an hour before
+  and 1 after between 7 and 8, 47 and 1 between 15 and 16. One that is too near to stop behind them stops as far back as it can.
+  It costs the server some 0.03 % of the traffic's instructions while a bus is on its way there, nothing measurable else.
 - A bus's place is worked out twice a second and goes evenly between (`BusPlaces`): within 0.35 m of where it is drawn.
   A car looks at the buses only when one is within what it plans ahead. Both are for the server's sake: working out
   every bus 15 times a second cost 13 to 20 % of the traffic's instructions.
 - Without a timetable, or with `BUSES_IN_TRAFFIC=off` (`wrangler secret put BUSES_IN_TRAFFIC`; it restarts the server),
   the cars drive as before.
-- The region's towns' buses, and those between the towns, aren't in it yet.
+- A car behind a bus that stands (at the first stop of a trip up to two and a half minutes) waits until it leaves, and never creeps through it as
+  it does past somebody who won't move (`waitedOut` in `sim.ts`); only one that must off a closed crossing's track does. The bus always leaves,
+  by its timetable: 204 s is the longest one stands. Measured 2026-12-24 in Älmhult, eight whole Wednesdays with somebody in every bus: 12 cars a
+  day through a standing bus before, 3 after (cars it touches as it comes in or leaves). At station A at most three cars stand behind it, 25 m,
+  none of them in a junction. Overtaking isn't built: it would be for some 18 cars a day in the whole kommun.
+- **Every town's buses.** The server lays the lines between the towns (`town/bus-lines/`) and each town's own timetable together
+  (`wholeTimetable` in `packages/buses/src/lay.ts`), each trip once; a page lays the lines over its town's with the same code (`withLine`), so
+  a bus is at the same place in both: `apps/client/src/buses/whole.test.ts` holds them together in every town. Only the buses that drive
+  through a town with somebody in or by it are worked out (`BusRoad.only`, `World.townsNear`, asked twice a second). **Whatever the page lays
+  over a timetable the server must too**: from 2026-12-22 to 24 the server had the lines' buses by Älmhult's cut timetable, whose times are
+  others, and for a quarter of the buses' time in town the cars kept clear of a place over 20 m from the bus.
+  Measured 2026-12-24, Älmhult between 7 and 9, a closing every ten minutes, ten seeds, against the buses as they are drawn: a car in a bus
+  250 s an hour with cars that know of no bus, 342 with those of the cut timetable (they queue for a bus that isn't there, and the drawn one
+  drives through the queue), 31 now; between 14 and 16, four seeds: 184, 172 and 36. The other figures here, from before, held the server's
+  buses to the server's own: they compare the rules, not what one saw. In the eight
+  other towns, a whole Wednesday with somebody in every bus: 1,920 times and 4,236 s without, 577 and 733 with.
+  It costs the server, for 50 players, 0.1 to 0.3 % of the traffic's instructions with all of them in Älmhult, 1.1 to 2.1 % spread over the
+  other towns (most of it the cars looking at the buses), 8 MB, and some 10 ms when it starts.
 
 Measured 2026-12-22, a Wednesday's timetable from 07 to 08, a player in every bus, 12 seeds: a car at least 0.3 m into
 a bus 269 times an hour before and 70 after; 795 and 136 s of it in all.

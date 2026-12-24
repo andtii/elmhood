@@ -92,7 +92,7 @@ export function namedWalls(b: GenBuilding, walls: readonly Edge[]): Partial<Reco
   for (const [side, turn] of Object.entries(SIDES) as [keyof typeof SIDES, number][]) {
     const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t);
     const far = (e: Edge) => { const [px, , pz] = e.w.at(0, 0); return px * x + pz * z; };
-    const facing = walls.filter((e) => e.L > 1.5 && e.w.n[0] * x + e.w.n[2] * z > 0.8).sort((p, q) => far(q) - far(p) || q.L - p.L);
+    const facing = walls.filter((e) => e.L > 1.4 && e.w.n[0] * x + e.w.n[2] * z > 0.8).sort((p, q) => far(q) - far(p) || q.L - p.L);
     // (a jog of a hand's breadth is no other wall)
     const next = facing.find((e) => far(facing[0]!) - far(e) > 0.6);
     // (nor is a short piece of it that stands a little farther out: the wall is its longest piece)
@@ -113,7 +113,7 @@ export function sidesSaid(b: GenBuilding): Map<number, NonNullable<NonNullable<G
     const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), back = b.sides[`${side}2`], third = b.sides[`${side}3`], own = b.sides[side];
     if (!own && !back && !third) continue;
     const facing = walls.filter((e) => e.w.n[0] * x + e.w.n[2] * z > 0.8), far = (e: Edge) => { const [px, , pz] = e.w.at(0, 0); return px * x + pz * z; }, most = Math.max(...facing.map(far));
-    const next = Math.max(...facing.filter((e) => e.L > 1.5).map(far).filter((f) => most - f > 0.6));
+    const next = Math.max(...facing.filter((e) => e.L > 1.4).map(far).filter((f) => most - f > 0.6));
     for (const e of facing) { const said = next - far(e) > 0.6 && third || most - far(e) > 0.6 && back || own; if (said) out.set(e.i, said); }
   }
   return out;
@@ -230,6 +230,21 @@ export function openHoles(b: GenBuilding, placed: readonly Placed[], ground?: (x
 
 const STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2'), BLACK = new Color(0, 0, 0);
 
+/** A flat piece of a door: along the wall from its middle, up from its sill, out from the wall (m); `glass`: a pane, by its number. */
+export type DoorFace = { x0: number; x1: number; y0: number; y1: number; out: number; c: Color; glass?: number };
+/** What a front door that was seen is made of: its leaf first, then its panels, its panes and its handle. */
+export function doorFaces(o: Pick<Opening, 'w' | 'h' | 'panes'>, col: Color): DoorFace[] {
+  const hw = o.w / 2, line = col.clone().multiplyScalar(0.72), n = o.panes ?? 0, pw = (o.w - 0.28) / (n || 1);
+  return [
+    { x0: -hw, x1: hw, y0: 0, y1: o.h, out: 0.068, c: col },
+    ...([[0.15, 0.95], [1.05, n ? 1.5 : o.h - 0.15]] as const).map(([y0, y1]) => ({ x0: -hw + 0.14, x1: hw - 0.14, y0, y1, out: 0.09, c: line })),
+    ...Array.from({ length: n }, (_, i) => ({ x0: -hw + 0.16 + pw * i, x1: -hw + 0.12 + pw * (i + 1), y0: 1.6, y1: o.h - 0.15, out: 0.09, c: BLACK, glass: 0.3 + 0.1 * i })),
+    { x0: hw - 0.11, x1: hw - 0.06, y0: 1, y1: 1.12, out: 0.09, c: PANE },
+  ];
+}
+/** The colour of a door nobody has said one of. */
+export const DOOR_PLAIN = '#4a4038';
+
 /** A round window or the upper half of one: a disc of a casing with the glass on it. */
 function drawRound(w: Wall, a: number, y: number, o: Opening, trim: Color, seed: number) {
   const half = o.round === 'half', r = Math.min(o.w / 2, half ? o.h : o.h / 2), cy = half ? y : y + r, from = half ? 0 : -Math.PI, n = half ? 8 : 16, R = r + CASING;
@@ -301,7 +316,7 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
   // (a bay's window is in the wall it has out there)
   if (isBay(p.o)) drawBay(p, b, look.trim, chance(b.id, `op${k}`), style, parts);
   const inward = isBay(p.o) ? -p.o.out! : p.deep;
-  const { a, y, o, wall } = p, w = inward ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -inward), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
+  const { a, y, o, wall } = p, w = inward ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -inward), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : DOOR_PLAIN)), line = col.clone().multiplyScalar(0.72);
   if (kind === 'open') return;
   if (kind === 'hatch') {
     w.block(a - hw, a + hw, y, top, 0, 0.05, col);
@@ -320,14 +335,15 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
       else w.rect(a - hw, a + hw, y, top, 0.068, col, kind === 'gate' ? (q, v) => [q - a, v - y, o.w, -1, FacadeStyle.Boards, 3, o.h, 0.5] : undefined);
       if (kind === 'gate') for (const x of [-0.5, 0, 0.5]) w.rect(a + x * o.w - (x > 0 ? 0.05 : x < 0 ? 0 : 0.015), a + x * o.w + (x > 0 ? 0 : x < 0 ? 0.05 : 0.015), y, top, 0.09, line);
       else if (kind === 'door') {
-        for (const [y0, y1] of [[0.15, 0.95], [1.05, o.panes ? 1.5 : o.h - 0.15]] as const) w.rect(a - hw + 0.14, a + hw - 0.14, y + y0, y + y1, 0.09, line);
-        for (let i = 0, n = o.panes ?? 0; i < n; i++) { const pw = (o.w - 0.28) / n, x = a - hw + 0.14 + pw * i; w.pane(x + 0.02, x + pw - 0.02, y + 1.6, top - 0.15, 0.09, 0.3 + 0.1 * i); }
-        w.rect(a + hw - 0.11, a + hw - 0.06, y + 1, y + 1.12, 0.09, PANE);
+        for (const f of doorFaces(o, col).slice(1)) if (f.glass === undefined) w.rect(a + f.x0, a + f.x1, y + f.y0, y + f.y1, f.out, f.c); else w.pane(a + f.x0, a + f.x1, y + f.y0, y + f.y1, f.out, f.glass);
       }
     }
   }
   if (o.awning) awning(w.m, w, a, o.w + 2 * AWNING.side, top + AWNING.up, new Color(o.awning), 0.8, 0.55, 0.16);
 }
+
+/** The panes of opening `k` of block `id`, a stairwell's entrance. */
+export const glassFaces = (id: string, k: number, o: Pick<Opening, 'w' | 'h' | 'panes'>): DoorFace[] => Array.from({ length: o.panes ?? 1 }, (_, i, n = o.panes ?? 1) => ({ x0: -o.w / 2 + (o.w * i) / n + 0.09, x1: -o.w / 2 + (o.w * (i + 1)) / n - 0.09, y0: 0.12, y1: o.h - 0.08, out: 0.055, c: BLACK, glass: chance(id, `op${k}:${i}`) }));
 
 /** The openings of a block of flats: many, so each window is a few flat pieces. A door with `panes` is an entrance: so many leaves of glass beside each other. */
 export function addBlockOpenings(m: MeshBuilder, b: GenBuilding, trim: Color) {
@@ -337,7 +353,7 @@ export function addBlockOpenings(m: MeshBuilder, b: GenBuilding, trim: Color) {
     if (kind === 'hatch' && o.colour) return w.rect(a - hw, a + hw, y, top, 0.025, new Color(o.colour));
     if (kind === 'door' && o.panes) {
       w.rect(a - hw - CASING, a + hw + CASING, y - 0.1, top + CASING, 0.04, o.colour ? new Color(o.colour) : trim);
-      for (let i = 0; i < n; i++) w.pane(a - hw + (o.w * i) / n + 0.09, a - hw + (o.w * (i + 1)) / n - 0.09, y + 0.12, top - 0.08, 0.055, seed(i));
+      for (const f of glassFaces(b.id, k, o)) w.pane(a + f.x0, a + f.x1, y + f.y0, y + f.y1, f.out, f.glass!);
       return;
     }
     if (kind !== 'window' || o.round || isBay(o)) return draw(p, b, { trim }, k);

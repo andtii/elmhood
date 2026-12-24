@@ -22,7 +22,7 @@ Others see all of it from the player's place and `anim` (`swim`, `swim-float`, `
 
 ## What it costs
 
-Nothing while nobody swims: the player asks for the water's level where they stand, as it already did for the edge. Rings, drops and bubbles each take one draw call when visible. Light shafts take one more only below water, using the existing lights and scene fog.
+Nothing while nobody swims: the player asks for the water's level where they stand, as it already did for the edge. Rings, drops and bubbles each take one draw call when visible. Light shafts take one more only below water, using the existing lights and scene fog. Only a lake dive creates the local patch. Stones and plants use a 12 m radius, resampled after moving about two metres. Fish move within 12 m of the diver. Each kind shares one instanced mesh, with the tails moving in its vertex shader. Surfacing releases the patch.
 
 ## Pools
 
@@ -81,6 +81,6 @@ Tap to dive beneath the surface. Keep holding to go deeper. After release, steer
 
 Leave the existing shelf and 40 m profile alone. Extend the bed smoothly out to 6 m, still within reach of land. This is invented bathymetry. Keep wave shelter capped separately. Both light ground and town meshes use lakeDepth. Check the boat route, piles, ice and nearest standing point against the new bed. Narrow waters keep their shallows.
 
-Once below, use scene fog and light, a handful of shafts, rising bubbles, muffled sound and the underside of the shared surface. Short olive visibility in the lake and clear blue in the hall. Only build a small patch near a diver. Draw sand, stones, drowned branches, reeds, stems and shy perch and pike there. No fish in the pool. Release the patch on surfacing. The planned search at each jetty is to spot a striped stone, a lost paddle and a sunken toy boat, with no prize or time pressure.
+Once below, use scene fog and light, a handful of shafts, rising bubbles, muffled sound and the underside of the shared surface. Short olive visibility in the lake and clear blue in the hall. Only build a small patch near a diver. Draw sand, stones, drowned branches, reeds, stems and shy perch and pike there. No fish in the pool. Release the patch on surfacing. Swim a little beyond the last stretch of each bathing jetty. Look for a stone with a white streak, a lost paddle and a sunken toy boat. They stay there for the next diver. There is no prize or time pressure.
 
 The separate wave limit is agreed with the water session. The boat follows its sampled route at lake level. Ice safety and the 70 m limit look for shallow ground (WADE = 0.9 m), so changing only water already 2.5 m deep should leave both intact. Jetties measure posts down to the actual ground. Haganäs uses its own modelled pool bottom and keeps the same hall contract.

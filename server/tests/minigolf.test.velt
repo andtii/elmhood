@@ -56,6 +56,7 @@ export function test_one_player_plays_the_whole_hole_then_the_next() {
   assertEq(r.card().shot != null, true);
   assertEq(r.rest(2, stop(0, 2)), "ingen boll rullar");
   assertEq(r.rest(1, stop(0.5, 3)), null);
+  assertEq(r.rest(1, stop(0, 6)), "ingen boll rullar");               // told twice: the first one counts, and nothing moves
   assertEq(r.card().turn, 1);                                          // still p1's hole
   assertEq(r.card().players[0].x, 0.5);
   assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), "slå från där bollen ligger");

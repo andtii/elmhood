@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { barnGates } from '../../../../packages/town-kit/src/barn-details.ts';
 import { wallsOf } from '../../../../packages/town-kit/src/block-details.ts';
 import { FacadeStyle, facadeStyle } from '../../../../packages/town-kit/src/facade.ts';
-import { heightOf, largeBuildings, lowerOf, purposeOf, roofOf } from '../../../../packages/town-kit/src/large-buildings.ts';
+import { heightOf, kindByPlaces, largeBuildings, lowerOf, purposeOf, roofOf } from '../../../../packages/town-kit/src/large-buildings.ts';
 import { officesOf, worksGates } from '../../../../packages/town-kit/src/works-details.ts';
 import { raisedOf } from '../../../../packages/town-kit/src/hall-roof.ts';
 import { MeshBuilder } from '../../../../packages/town-kit/src/mesh-builder.ts';
+import { housesOf } from './asLoaded.ts';
 import type { GenBuilding, GenTile, XZ } from '../../../../packages/town-kit/src/types.ts';
 
 const box = (id: string, cx: number, cz: number, len: number, wid: number, more: Partial<GenBuilding> = {}): GenBuilding => ({
@@ -25,6 +26,15 @@ describe('large buildings', () => {
     expect(purposeOf(box('a', 0, 0, 40, 14, gabled), on('residential'), 9)).toBe('public');
     expect(purposeOf(box('a', 0, 0, 12, 10, gabled), on('industrial'), 0)).toBeUndefined();
     expect(purposeOf(box('a', 0, 0, 40, 14, { kind: 'school' }), on('industrial'), 0)).toBeUndefined();
+  });
+  it('are what they hold, where a place in them says it, before their land and size do', () => {
+    expect(kindByPlaces(['preschool', 'school'])).toBe('kindergarten');
+    expect([['office'], ['grocery', 'health'], ['school', 'sport'], []].map(kindByPlaces)).toEqual([undefined, undefined, undefined, undefined]);
+    const houses = housesOf([{ b: 'a', kind: 'preschool' }, { b: 'b', kind: 'office' }, { kind: 'school' }]);
+    expect([houses.has('a'), houses.has('b'), houses.has('c'), houses.get!('b')]).toEqual([true, true, false, '']);
+    // a preschool out by the fields under a flat roof (Hallaryd's), beside a works' hall that is one, and a barn the map calls a barn
+    const list = [box('a', 0, 0, 40, 16), box('b', 200, 0, 40, 16), box('c', 0, 200, 40, 16, { kind: 'barn' })], out = largeBuildings(list, [], none, (id) => (id === 'b' ? undefined : 'kindergarten'));
+    expect(out.map(facadeStyle)).toEqual([FacadeStyle.Office, FacadeStyle.Industrial, FacadeStyle.Shed]);
   });
   it('get walls as high as such a one has, only where nobody measured them', () => {
     const [guess, laser] = largeBuildings([box('a', 0, 0, 40, 20), box('b', 300, 0, 40, 20, { height: 9.1, heightSource: 'laser' })], land('industrial'), none);

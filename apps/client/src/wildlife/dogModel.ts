@@ -1,28 +1,45 @@
-// A dog, standing on y = 0 and facing -z: the townsfolk's on its lead (townsfolk/company.ts, one mesh)
-// and the one that follows a player (pets/, its parts moving).
-import { BoxGeometry, CapsuleGeometry, SphereGeometry, type BufferGeometry, type Color } from 'three';
+// A dog, standing on y = 0 and facing -z: the townsfolk's on its lead (wildlife/dogs.ts) and the one
+// that follows a player (pets/), its parts moving.
+import { Color, CylinderGeometry, type BufferGeometry } from 'three';
 import { painted } from '../world/painted.ts';
+import { ell, melted, thighs } from './shapes.ts';
 
-const INK = '#2E3A5C';
+const INK = new Color('#14141c'), COLLAR = new Color(2.6, 0.16, 0.12);   // (red on a dark dog too, whose own colour is laid over it)
 /** Where a leg hangs from: this far to either side, up, and before or behind the middle (m). */
 export const DOG_LEG = { x: 0.07, y: 0.23, z: 0.15 };
+const HIPS = [-1, 1].flatMap((z) => [-1, 1].map((x): [number, number, number] => [x * DOG_LEG.x, DOG_LEG.y, z * DOG_LEG.z]));
 
-/** `fur`, `dark` (the ears), `light` (the muzzle). */
-export function dogParts(fur: Color | string, dark: Color | string, light: Color | string): Record<'body' | 'head' | 'tail', BufferGeometry[]> {
+/** `fur`, `dark` (the ears), `light` (muzzle, breast, the tail's tip). Few triangles: the town is full of them, and all are drawn in full. */
+export function dogParts(fur: Color, dark: Color, light: Color): Record<'body' | 'head' | 'tail', BufferGeometry[]> {
     return {
-        body: [painted(new CapsuleGeometry(0.13, 0.32, 3, 8).rotateX(Math.PI / 2).translate(0, 0.33, 0), fur)],
+        body: [
+            ...melted([
+                [0.122, 0.135, 0.17, 0, 0.34, -0.1, fur, 8, 6],       // chest
+                [0.108, 0.115, 0.2, 0, 0.348, 0.1, fur, 8, 6],        // waist and rump
+                ...thighs(HIPS, [0.052, 0.1, 0.075], 0.04, fur, 1.2, 6, 4),
+            ], 0.03),
+        ],
         head: [
-            painted(new SphereGeometry(0.125, 10, 8).translate(0, 0.5, -0.27), fur),
-            painted(new SphereGeometry(0.06, 8, 6).scale(1, 0.8, 1.2).translate(0, 0.47, -0.39), light),
-            painted(new SphereGeometry(0.025, 6, 5).translate(0, 0.49, -0.46), INK),
+            ...melted([
+                [0.12, 0.115, 0.12, 0, 0.51, -0.27, fur, 8, 6],
+                [0.084, 0.1, 0.09, 0, 0.44, -0.19, fur, 6, 4],    // neck: it turns with the head, or it stays up when the nose goes down
+                [0.062, 0.05, 0.085, 0, 0.475, -0.385, light, 6, 4],  // muzzle
+            ], 0.02),
+            painted(new CylinderGeometry(0.093, 0.1, 0.032, 8, 1, true).rotateX(0.5).translate(0, 0.437, -0.205), COLLAR),
+            ell(0.028, 0.022, 0.018, 0, 0.497, -0.462, INK, 5, 3),
             ...[-1, 1].flatMap((s) => [
-                painted(new SphereGeometry(0.018, 6, 5).translate(s * 0.055, 0.54, -0.375), INK),
-                painted(new SphereGeometry(0.06, 8, 6).scale(0.6, 1.2, 0.4).rotateZ(s * 0.5).translate(s * 0.1, 0.59, -0.24), dark),
+                ell(0.016, 0.023, 0.012, s * 0.05, 0.54, -0.375, INK, 5, 3),
+                ell(0.028, 0.08, 0.05, 0, 0, 0, dark, 5, 4).translate(0, -0.055, 0).rotateZ(s * 0.35).rotateX(0.12).translate(s * 0.095, 0.592, -0.245),   // hanging
             ]),
         ],
-        tail: [painted(new CapsuleGeometry(0.03, 0.14, 2, 6).rotateX(-0.7).translate(0, 0.45, 0.28), fur)],
+        tail: [
+            painted(new CylinderGeometry(0.024, 0.034, 0.17, 5, 1, true).translate(0, 0.085, 0).rotateX(0.6).translate(0, 0.4, 0.25), fur),
+            ell(0.026, 0.04, 0.026, 0, 0, 0, light, 5, 3).rotateX(0.6).translate(0, 0.55, 0.352),
+        ],
     };
 }
 
-/** One leg, its top at the origin. */
-export const dogLeg = (dark: Color | string) => painted(new BoxGeometry(0.06, 0.24, 0.06).translate(0, -0.11, 0), dark);
+/** One leg, its top at the origin, the paw light. */
+export const dogLeg = (fur: Color, light: Color): BufferGeometry[] => [
+    painted(new CylinderGeometry(0.042, 0.029, 0.2, 5, 1, true).translate(0, -0.1, 0), fur), ell(0.037, 0.026, 0.05, 0, -0.205, -0.012, light, 5, 3),
+];

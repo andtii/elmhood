@@ -144,7 +144,7 @@ describe('a room deep under the ground (#1235)', () => {
     it('running up and down every metre of the bangolf cellar one is still in it', () => {
         const t = load('+4_+0'), list = hallsByTile.get('+4_+0')!(t), c = course(t), r = c.room!, f = new LocalFrame(r.cx, r.cz, r.angle, r.floorY);
         const solid = new MeshBuilder();
-        buildRoom(new MeshBuilder(), solid, c, new Labels());
+        buildRoom(solid, c, new Labels());
         const mesh = solid.trimesh();
         const col = world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.vertices, mesh.indices));
         world.timestep = 1 / 60;

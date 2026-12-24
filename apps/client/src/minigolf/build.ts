@@ -3,7 +3,7 @@
 // tee mat and sign. Everything into one MeshBuilder in world coordinates.
 import { Color, ShapeUtils, Vector2 } from 'three';
 import { bar, lathe, LocalFrame, type MeshBuilder, type V3 } from '@elmhood/town-kit';
-import type { Hole, HolePlace, P2, Zone } from './course.ts';
+import type { Circle, Hole, HolePlace, P2, Zone } from './course.ts';
 import { comesAndGoes, CUP_R, cupHeight, floorOf, heightOn, LEG_R, legsOf, lengthOf, lieHeight, postsOf, ready, SLAB, WALL_H, WALL_W, type Floor } from './sim.ts';
 import { board, type Labels } from './labels.ts';
 import { themeOf, type Theme } from './themes.ts';
@@ -46,15 +46,15 @@ const STRIPE = 0.16, SAND = c('#d9c38a'), SNOW = c('#f2f5f8'), ICE = c('#cfe6f3'
 const CUP = c('#15181c'), RIM = c('#f4f4f0'), POLE = c('#e9e9e4'), MAT = c('#1f4d2c'), DOT = c('#f6f6f2'), FELT_EDGE = c('#163a22');
 
 /** Cuts a triangle into smaller ones until no edge is longer than `most`. */
-function split(a: P2, b: P2, cc: P2, most: number, out: P2[][], cup?: P2) {
+function split(a: P2, b: P2, cc: P2, most: number, out: P2[][], holes: readonly Circle[]) {
     const ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - cc[0], b[1] - cc[1]), ca = Math.hypot(cc[0] - a[0], cc[1] - a[1]);
     const m = Math.max(ab, bc, ca);
-    // round the cup finer: in a hollow the flat pieces would lie over it
-    if (m <= most && (m <= 0.045 || !cup || Math.hypot((a[0] + b[0] + cc[0]) / 3 - cup[0], (a[1] + b[1] + cc[1]) / 3 - cup[1]) > CUP_R + 0.03 + m)) { out.push([a, b, cc]); return; }
+    // round the cup and a drain finer: in a hollow the flat pieces would lie over it
+    if (m <= most && (m <= 0.045 || holes.every(([x, y, r]) => Math.hypot((a[0] + b[0] + cc[0]) / 3 - x, (a[1] + b[1] + cc[1]) / 3 - y) > r + 0.03 + m))) { out.push([a, b, cc]); return; }
     const mid = (p: P2, q: P2): P2 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    if (m === ab) { const d = mid(a, b); split(a, d, cc, most, out, cup); split(d, b, cc, most, out, cup); }
-    else if (m === bc) { const d = mid(b, cc); split(a, b, d, most, out, cup); split(a, d, cc, most, out, cup); }
-    else { const d = mid(cc, a); split(a, b, d, most, out, cup); split(d, b, cc, most, out, cup); }
+    if (m === ab) { const d = mid(a, b); split(a, d, cc, most, out, holes); split(d, b, cc, most, out, holes); }
+    else if (m === bc) { const d = mid(b, cc); split(a, b, d, most, out, holes); split(a, d, cc, most, out, holes); }
+    else { const d = mid(cc, a); split(a, b, d, most, out, holes); split(d, b, cc, most, out, holes); }
 }
 
 type Colours = Pick<Theme, 'felt' | 'felt2' | 'sand'>;
@@ -64,9 +64,9 @@ function edgeOf(z: Zone): P2[] | undefined {
     if (z.k !== 'boost' && z.k !== 'sand' && z.k !== 'snow' && z.k !== 'ice' && z.k !== 'water') return undefined;
     if (z.box) { const [x0, y0, x1, y1] = z.box; return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
     if (z.k === 'boost' || !z.c) return undefined;
-    const [x, y, r] = z.c;
-    return Array.from({ length: 24 }, (_, i): P2 => [x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)]);
+    return ringed(z.c);
 }
+const ringed = ([x, y, r]: Circle): P2[] => Array.from({ length: 24 }, (_, i): P2 => [x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)]);
 const cut = (p: Poly, a: P2, b: P2): [Poly, Poly] => [part(p, a, b, 1), part(p, a, b, -1)];
 /** What of `p` lies inside a zone's edge, and the rest of it, in pieces; whole where the two don't meet. */
 function parted(p: Poly, edge: readonly P2[]): { inside: Poly; rest: Poly[] } {
@@ -124,22 +124,25 @@ function belts(zones: readonly Zone[], tri: P2[], put: (piece: P2[], col: Color 
     for (const p of rest) put(flat(p), null);
 }
 
-/** The felt of a floor, cut fine enough to follow its ramps, hills and banks. */
+/** A floor in triangles fine enough to follow its ramps, hills and banks, and none where its drain is. */
+function fine(fl: Floor, cup?: P2): P2[][] {
+    const shaped = fl.zones.some((z) => z.k === 'climb' || z.k === 'rise' || z.k === 'ridge' || z.k === 'trough' || z.k === 'funnel'), { drain } = fl.deck;
+    const holes: Circle[] = [...(cup ? [[cup[0], cup[1], CUP_R] as Circle] : []), ...(drain ? [drain] : [])], small: P2[][] = [];
+    for (const ring of fl.rings) for (const [i, j, k] of ShapeUtils.triangulateShape(ring.map(([x, y]) => new Vector2(x, y)), [])) split(ring[i]!, ring[j]!, ring[k]!, shaped ? 0.13 : 0.22, small, holes);
+    if (!drain) return small;
+    const edge = ringed(drain);
+    return small.flatMap((t) => parted(t.map(([x, y]) => [x, 0, y]), edge).rest.flatMap((p) => p.slice(2).map((_, i) => [p[0]!, p[i + 1]!, p[i + 2]!].map((q): P2 => [q[0]!, q[2]!]))));
+}
+
+/** The felt of a floor. */
 function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, colours: Colours, cup?: P2) {
-    const shaped = fl.zones.some((z) => z.k === 'climb' || z.k === 'rise' || z.k === 'ridge' || z.k === 'trough' || z.k === 'funnel');
-    for (const ring of fl.rings) {
-        const pts = ring.map(([x, y]) => new Vector2(x, y));
-        const tris = ShapeUtils.triangulateShape(pts, []);
-        const small: P2[][] = [];
-        for (const [i, j, k] of tris) split(ring[i]!, ring[j]!, ring[k]!, shaped ? 0.13 : 0.22, small, cup);
-        for (const [a, b, d] of small) {
-            belts(fl.zones, [a, b, d], (piece, belt) => {
-                const cx = piece.reduce((n, p) => n + p[0], 0) / piece.length, cy = piece.reduce((n, p) => n + p[1], 0) / piece.length;
-                const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0, own = belt ?? feltAt(fl.zones, cx, cy, colours);
-                const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) + water);
-                for (let i = 1; i + 1 < piece.length; i++) m.tri(P(piece[0]!), P(piece[i + 1]!), P(piece[i]!), own, [0, 1, 0]);
-            });
-        }
+    for (const [a, b, d] of fine(fl, cup) as [P2, P2, P2][]) {
+        belts(fl.zones, [a, b, d], (piece, belt) => {
+            const cx = piece.reduce((n, p) => n + p[0], 0) / piece.length, cy = piece.reduce((n, p) => n + p[1], 0) / piece.length;
+            const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0, own = belt ?? feltAt(fl.zones, cx, cy, colours);
+            const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) + water);
+            for (let i = 1; i + 1 < piece.length; i++) m.tri(P(piece[0]!), P(piece[i + 1]!), P(piece[i]!), own, [0, 1, 0]);
+        });
     }
 }
 
@@ -177,10 +180,16 @@ function skirt(m: MeshBuilder, fl: Floor, f: HoleFrame, side: Color) {
             if (open) m.quad(at(j + 1, null), at(j, null), at(j, 0), at(j + 1, 0), side, f.N(-nx, -ny, 0));
         }
     }
+    if (fl.deck.drain) {
+        // the edge of the hole, as thick as the slab
+        const edge = ringed(fl.deck.drain), at = ([x, y]: P2, h: number) => f.P(x, y, heightOn(fl, x, y) + h);
+        edge.forEach((a, i) => { const b = edge[(i + 1) % edge.length]!; m.quad(at(b, -SLAB), at(a, -SLAB), at(a, 0), at(b, 0), side, f.N(fl.deck.drain![0] - a[0], fl.deck.drain![1] - a[1], 0)); });
+    }
     if (!legs) return;
     // the slab's underside, and its legs
-    const pts = fl.rings[0]!, tris = ShapeUtils.triangulateShape(pts.map(([x, y]) => new Vector2(x, y)), []);
-    for (const [i, j, k] of tris) { const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) - SLAB); m.tri(P(pts[i]!), P(pts[j]!), P(pts[k]!), side, [0, -1, 0]); }
+    const pts = fl.rings[0]!, P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) - SLAB);
+    const under = fl.deck.drain ? fine(fl) : ShapeUtils.triangulateShape(pts.map(([x, y]) => new Vector2(x, y)), []).map((t) => t.map((i) => pts[i]!));
+    for (const [a, b, d] of under) m.tri(P(a!), P(b!), P(d!), side, [0, -1, 0]);
     for (const [x, y] of legsOf(fl)) bar(m, f.P(x, y, -LANE_UP), f.P(x, y, heightOn(fl, x, y) - SLAB), LEG_R, side, 6);
 }
 

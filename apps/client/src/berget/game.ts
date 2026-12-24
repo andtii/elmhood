@@ -4,6 +4,8 @@ import mountainUrl from 'virtual:mountain';
 import { signal } from 'sigx';
 import { LITE, LITEST, TOUCH } from '../device.ts';
 import { gameScreen } from '../games/gameScreen.ts';
+import { BERGET, named, padHelp } from '../input/games.ts';
+import { hands, told as asPlayed } from '../input/playing.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import type { Baked } from './bake.ts';
 import { among, BEAST_DT, hunter, makeBeasts, stepBeasts, type BeastEvent } from './beasts.ts';
@@ -27,7 +29,7 @@ import './berget.css';
 /** The mountain on the page now: the bar over it has the way out and the sound (games/GameBar.tsx). */
 const here = signal({ on: false });
 let out = () => {};
-gameScreen({ on: () => here.on, full: true, leave: () => out() });
+gameScreen({ on: () => here.on, full: true, ownStart: true, leave: () => out() });
 
 const PICK = 'elmhood:fjallet-val', BEST = 'elmhood:fjallet-basta', JUMPS = 'elmhood:fjallet-hopp', TIMES = 'elmhood:fjallet-lopp', FEATS = 'elmhood:fjallet-trick', SHADE = 'elmhood:fjallet-skuggning:', LOUD = 'elmhood:fjallet-ljud';
 const WISH: Record<Wish, string> = { flip: 'volt klarad', spin: 'helt varv klarat', grab: 'grepp klarat' }, MEDAL = ['I mål', 'Brons', 'Silver', 'Guld'];
@@ -64,9 +66,8 @@ export function openBerget(music: Music, onClose: () => void): Berget {
 
     const controls = makeControls((p: Press) => {
         wake();
-        if (p === 'pause' || (p === 'back' && mode !== 'ride')) { if (mode === 'ride') pause(); else if (mode === 'pause') ride(); else if (mode === 'map') unmap(); else if (mode === 'menu' && p === 'pause') close(); }
+        if (p === 'pause') { if (mode === 'ride') pause(); else if (mode === 'pause') ride(); else if (mode === 'map') unmap(); else if (mode === 'menu') close(); }
         else if (p === 'go') { const f = document.activeElement as HTMLElement | null; if (mode === 'ride') return; if (f?.matches('button') && over.contains(f)) f.click(); else if (mode === 'menu' || mode === 'pause') ride(); }
-        else if ((p === 'up' || p === 'down') && mode !== 'ride') { const l = [...over.querySelectorAll<HTMLElement>('button')], i = l.indexOf(document.activeElement as HTMLElement); l[i < 0 ? (p === 'down' ? 0 : l.length - 1) : (i + (p === 'down' ? 1 : l.length - 1)) % l.length]?.focus(); }
         else if (p === 'map') { if (mode === 'ride') pause(); if (mode === 'pause' || mode === 'menu') openMap(); else if (mode === 'map') unmap(); }
         else if (p === 'next') { music.next(); radio(); }
         else if (mode === 'ride' && r && view) {
@@ -96,7 +97,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
             <div class="bg-gears">${card('ski', 'Skidor', 'Snabba från kant till kant. Fortast rakt fram.')}${card('board', 'Snowboard', 'Djupa svängar. Flyter i lössnö, snurrar lätt.')}</div>
             <div class="bg-times" role="group" aria-label="Tid på dygnet">${([[false, 'Dag'], [true, 'Kväll']] as const).map(([e, n]) => `<button data-evening="${e ? 1 : 0}" class="${e === evening ? 'on' : ''}" aria-pressed="${e === evening}">${n}</button>`).join('')}</div>
             <div class="bg-row"><button class="bg-go">Åk från toppen</button><button class="bg-second bg-tomap">Fjällkarta</button></div>
-            <dl class="bg-keys">${TOUCH ? '<div><dt>Spaken</dt><dd>sväng, fart framåt, broms bakåt</dd></div><div><dt>Hopp</dt><dd>håll och släpp</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, sväng för att vrida dig</dd></div>' : `<div><dt>A D</dt><dd>sväng, i luften snurra</dd></div><div><dt>W</dt><dd>fart, i luften framåtvolt</dd></div><div><dt>S</dt><dd>broms, i luften bakåtvolt</dd></div><div><dt>Mellanslag</dt><dd>håll och släpp för hopp</dd></div><div><dt>J K L I</dt><dd>grepp i luften</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, A D vrider dig</dd></div><div><dt>R T</dt><dd>res dig, till toppen</dd></div><div><dt>G</dt><dd>byt skidor och bräda</dd></div><div><dt>F</dt><dd>fjällkarta</dd></div><div><dt>Q</dt><dd>titta bakåt</dd></div>`}</dl>
+            <dl class="bg-keys">${hands() === 'pad' ? padHelp(BERGET) : TOUCH ? '<div><dt>Spaken</dt><dd>sväng, fart framåt, broms bakåt</dd></div><div><dt>Hopp</dt><dd>håll och släpp</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, sväng för att vrida dig</dd></div>' : `<div><dt>A D</dt><dd>sväng, i luften snurra</dd></div><div><dt>W</dt><dd>fart, i luften framåtvolt</dd></div><div><dt>S</dt><dd>broms, i luften bakåtvolt</dd></div><div><dt>Mellanslag</dt><dd>håll och släpp för hopp</dd></div><div><dt>J K L I</dt><dd>grepp i luften</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, A D vrider dig</dd></div><div><dt>R T</dt><dd>res dig, till toppen</dd></div><div><dt>G</dt><dd>byt skidor och bräda</dd></div><div><dt>F</dt><dd>fjällkarta</dd></div><div><dt>Q</dt><dd>titta bakåt</dd></div>`}</dl>
             ${s ? `<div class="bg-foot">${CHANNEL}: ${s.title}, ${s.artist}</div>` : ''}`;
         over.querySelectorAll<HTMLElement>('[data-gear]').forEach((b) => b.addEventListener('click', () => { gear = b.dataset.gear as Gear; keep(); if (r) r.gear = gear; over.querySelectorAll<HTMLElement>('[data-gear]').forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
         const times = over.querySelectorAll<HTMLElement>('[data-evening]'); times.forEach((b) => b.addEventListener('click', () => { light(b.dataset.evening === '1'); times.forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
@@ -170,7 +171,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         }
         if (AVALANCHE && (!v.race || v.slide)) v.slide = runSlide(v.slide, x0, z0, me.x, me.z, DT, slideEvents);
         for (const e of slideEvents.splice(0)) {
-            if (e.type === 'start') { say('Lavin!', TOUCH ? 'Åk för livet till nästa båge' : 'Åk för livet till nästa båge. Q: titta bakåt', 'crash'); sound.thud(1); controls.shake(1); }
+            if (e.type === 'start') { say('Lavin!', `Åk för livet till nästa båge${asPlayed({ keys: '. Q: titta bakåt', touch: '', pad: `. ${named(BERGET.look)} bakåt: titta bakåt` })}`, 'crash'); sound.thud(1); controls.shake(1); }
             else if (e.type === 'caught') { if (me.down <= 0) crash(me, 'slide', events); else say('Lavinen tog dig', 'Åk genom startbågen och försök igen', 'crash'); }
             else if (e.type === 'aside') say('Du kom undan åt sidan', 'Åk hela vägen till bågen för medalj');
             else { feat('lavin', Math.max(1, Math.round(e.lead))); give(400); cheer(e); }
@@ -192,7 +193,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         // home: through the arch on the square, or stopped before it. The whole way down is counted here, the last jump with it
         if (!home && !r!.air && (r!.z > GOAL.z || (r!.z > 1990 && speedOf(r!) < 2.5))) { home = true; if (whole) { whole = false; feat('topp', r!.score); } else { say('I mål', 'Välkommen till OakValley', 'bonus'); sound.bells([523, 659, 784, 1047]); } }
         if (Math.abs(r!.x) > 1225 || r!.z > 2200 || r!.z < -290) { top(); told = false; say('Här slutar fjället', 'Du är på toppen igen'); }
-        else if (r!.z > 1930 && speedOf(r!) < 4 && !told) { told = true; say('Nere på torget', TOUCH ? 'Pausa och välj Till toppen' : 'T tar dig till toppen'); }
+        else if (r!.z > 1930 && speedOf(r!) < 4 && !told) { told = true; say('Nere på torget', asPlayed({ keys: 'T tar dig till toppen', touch: 'Pausa och välj Till toppen', pad: 'Pausa och välj Till toppen' })); }
         else if (r!.z < 1500) told = false;
     };
     let last = performance.now(), acc = 0; const took: number[] = [], cpu: number[] = []; let hudIn = 0;

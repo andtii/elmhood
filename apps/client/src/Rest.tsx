@@ -40,6 +40,9 @@ import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
 import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Moose } from './wildlife/Moose.tsx';
+import { Cows, Horses, Sheep } from './wildlife/Grazers.tsx';
+import { Squirrels } from './wildlife/Squirrels.tsx';
+import { Waterfowl } from './wildlife/Waterfowl.tsx';
 export { Pets } from './pets/Pets.tsx';
 import { Cats } from './wildlife/Cats.tsx';
 import { Children } from './playing/Children.tsx';
@@ -116,10 +119,13 @@ export { Linbana } from './paradis/Linbana.tsx';
 export { SelfieCamera, SelfieHud } from './selfie/Selfie.tsx';
 export { Boat } from './boat/Boat.tsx';
 export { Balloon } from './balloon/Balloon.tsx';
+export { Field } from './airplane/Field.tsx';
+export { Airplane } from './airplane/Airplane.tsx';
 export { SwimHud } from './swim/SwimHud.tsx';
 export { MoosePark } from './wildlife/MoosePark.tsx';
 export { TameHud } from './wildlife/TameHud.tsx';
 export { Trampolines } from './trampoline/Trampolines.tsx';
+export { KitBushes } from './world/nature/KitBushes.tsx';
 export { TrampolineHud } from './trampoline/TrampolineHud.tsx';
 export { WaterskiHud } from './waterski/WaterskiHud.tsx';
 export { Waterski } from './waterski/Waterski.tsx';
@@ -134,6 +140,7 @@ export { History } from './hall/History.tsx';
 export { HistoryView } from './hall/HistoryView.tsx';
 export { Billboard } from './events/Billboard.tsx';
 import { Halsning } from './halsning/Halsning.tsx';
+export { Follow } from './follow/Follow.tsx';
 export { EventsView } from './events/EventsView.tsx';
 export { Menu } from './hud/Menu.tsx';
 export { Help } from './hud/Help.tsx';
@@ -179,6 +186,11 @@ const LATER = [
     () => <Boars key="Boars" />,
     () => <Rabbits key="Rabbits" />,
     () => <Moose key="Moose" />,
+    () => <Cows key="Cows" />,
+    () => <Horses key="Horses" />,
+    () => <Sheep key="Sheep" />,
+    () => <Squirrels key="Squirrels" />,
+    () => <Waterfowl key="Waterfowl" />,
     () => <Cats key="Cats" />,
     () => <Gardeners key="Gardeners" />,
     () => <Children key="Children" />,

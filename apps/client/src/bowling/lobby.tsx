@@ -1,6 +1,8 @@
 // Bowling's own lobby (games/GameLobby.tsx draws the screen): a lane with its pins and the ball on
 // its way, the rules in a few lines, the words of its buttons. Our own drawing (SVG).
 import { boardMax, type Board, type CharacterLook } from '@elmhood/protocol';
+import { BOWLING, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -49,7 +51,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{boardMax('bowling')}</b><small>spelare, eller 2 mot 2</small></span>
             </div>
             <p class="gl-muted">Peka mellan kägla 1 och 3. Dra ner kraftmätaren och släpp. Prova vänsterskruv från höger sida när banan blir torr efter tolv meter. Två klot per ruta: alla tio käglor med första är en strike, med andra en spare. Bonus på dem!</p>
-            <p class="gl-muted">Kan du stänga alla tio rutorna? Spela själv eller mot datorn. På handkontroll siktar du med vänster spak, flyttar med höger, skruvar med LB/RB och släpper RT för att slå. Fyra kan spela var för sig eller två mot två. Barnräcken håller klotet ur rännan.</p>
+            <p class="gl-muted">Kan du stänga alla tio rutorna? Spela själv eller mot datorn. {hands() === 'pad' ? `${padLine(BOWLING)}.` : 'På handkontroll siktar du med vänster spak, flyttar med höger, skruvar med LB/RB och släpper RT för att slå.'} Fyra kan spela var för sig eller två mot två. Barnräcken håller klotet ur rännan.</p>
         </>
     );
 }

@@ -1,0 +1,11 @@
+{
+  "title": "Handkontroll i menyer och paneler",
+  "text": "Med en handkontroll kan du nu gå in i stan, välja figur och använda menyn och panelerna. Start öppnar menyn, styrkorset flyttar, A väljer och B stänger.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 69,
+    "z": -51.8,
+    "yaw": 0
+  },
+  "kind": "play"
+}

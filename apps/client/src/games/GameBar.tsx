@@ -2,10 +2,11 @@
 // and the way out, always in the top right corner and always there while a game is on. No game draws
 // a leave, mic or sound button of its own. What is on, and how one leaves it: gameScreen.ts.
 // While it is up the body has `in-game`, and gamebar.css puts the town's own corners away.
+import { Key } from '../hud/Key.tsx';
+import { hands } from '../input/playing.ts';
 import { component, effect } from 'sigx';
 import { isMatch } from '@elmhood/protocol';
 import { ambience, setAmbience } from '../ambience/store.ts';
-import { TOUCH } from '../device.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen, panels, togglePanel } from '../hud/panels.ts';
 import { toggleMic, voiceHud } from '../voice/mic.ts';
@@ -34,7 +35,7 @@ if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
     e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 
-const key = (k: string) => (TOUCH ? '' : ` (${k})`);
+const key = (k: string) => (hands() === 'keys' ? ` (${k})` : '');
 
 /** A press is the bar's alone: no aim, no look round, and no focus, or Space would press it again. */
 const mine = { onPointerDown: (e: Event) => e.stopPropagation(), onMouseDown: (e: Event) => e.preventDefault() };
@@ -71,7 +72,7 @@ export const GameBar = component((ctx) => {
         const v = voiceHud, who = talk.n > 0 ? `${WHOM[talk.to]} · ${talk.n}` : WHOM[talk.to], choice = talk.choice;
         const mic = v.mic === 'asking' ? 'Tillåt mikrofonen' : v.on ? 'Mikrofon på' : 'Mikrofon av';
         return (
-            <nav class="game-bar" aria-label="Spelets knappar" ref={seen} {...mine}>
+            <nav class="game-bar" data-own-start={g.ownStart ? '' : undefined} aria-label="Spelets knappar" ref={seen} {...mine}>
                 <button class={`gb-mic${v.on ? ' on' : ''}${v.speaking ? ' loud' : ''}`} aria-pressed={v.on} aria-label={`${mic} · ${who}`} title={`${mic}: ${who}${key('U')}`} onClick={() => void toggleMic()}>
                     <Icon name={v.on ? 'mic' : 'micOff'} />{(!choice || v.mic === 'asking') && <small>{v.mic === 'asking' ? 'Tillåt…' : who}</small>}
                 </button>
@@ -83,7 +84,7 @@ export const GameBar = component((ctx) => {
                 <button class={ambience.on ? 'gb-sound' : 'gb-sound off'} aria-pressed={ambience.on} aria-label={ambience.on ? 'Ljud på' : 'Ljud av'} title={`${ambience.on ? 'Stäng av' : 'Slå på'} allt ljud utom röster${key('0')}`} onClick={toggleSound}>
                     <Icon name={ambience.on ? 'sound' : 'soundOff'} />
                 </button>
-                <button class={isOpen('menu') ? 'gb-menu open' : 'gb-menu'} aria-label="Meny" title="Meny" onClick={() => togglePanel('menu')}><Icon name="menu" /></button>
+                <button class={isOpen('menu') ? 'gb-menu open' : 'gb-menu'} aria-label="Meny" title="Meny" onClick={() => togglePanel('menu')}><Icon name="menu" />{!g.ownStart && <Key k="" pad="Start" />}</button>
                 <button class="gb-leave" aria-label="Lämna spelet" title="Lämna spelet" onClick={() => pressLeave(g.leave)}><Icon name="leave" /><span>Lämna</span></button>
                 {ui.why && <div class="gb-why" role="status" onClick={() => { ui.why = ''; }}>{ui.why}</div>}
             </nav>

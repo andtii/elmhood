@@ -4,10 +4,10 @@
 // gamepad's B, or a tap. Inside: type to search (/ goes there), the arrows move between the cards,
 // Enter opens one, O takes you there, Esc goes back and closes; on a gamepad the d-pad moves, A
 // presses, B closes. The player stands still while it is open (player/Player.tsx).
+import { fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { NEWS_PATH, type News, type NewsKind } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
-import { padNav } from '../games/pad.ts';
 import { hud } from '../state.ts';
 import { browse, dayLabel, KINDS, KIND_ORDER, kindOf, shortDay } from './history.ts';
 import { closeHistory, goToNews, historyUi, openHistory } from './historyUi.ts';
@@ -20,9 +20,9 @@ const Clock = () => (
     </svg>
 );
 
-const prompt = () => historyUi.near && !historyUi.open && !(TOUCH && hud.carry) && (
-    <button class={TOUCH ? 'hi-prompt touch' : 'hi-prompt chip'} aria-label="Öppna Historiken" onClick={openHistory} onPointerDown={(e: Event) => e.stopPropagation()}>
-        <Clock /><span>Öppna Historiken</span>{!TOUCH && <kbd>O</kbd>}
+const prompt = () => historyUi.near && !historyUi.open && !(fingers() && hud.carry) && (
+    <button class={fingers() ? 'hi-prompt touch' : 'hi-prompt chip'} aria-label="Öppna Historiken" onClick={openHistory} onPointerDown={(e: Event) => e.stopPropagation()}>
+        <Clock /><span>Öppna Historiken</span><Key k="O" />
     </button>
 );
 
@@ -30,7 +30,6 @@ const small = (n: News) => (n.picture ? `${NEWS_PATH}/${n.id}${n.small ? '.small
 
 export const HistoryView = component((ctx) => {
     const ui = ctx.signal({ kind: '' as NewsKind | '', q: '', section: '', narrow: window.innerWidth < 760 });
-    const pad = padNav('.hi', '.hi-card');
     let search: HTMLInputElement | null = null;
 
     const cards = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.hi .hi-card'));
@@ -72,13 +71,7 @@ export const HistoryView = component((ctx) => {
     const onResize = () => { ui.narrow = window.innerWidth < 760; };
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
-    let was = false;
-    const timer = window.setInterval(() => {
-        if (historyUi.open !== was) { was = historyUi.open; pad.reset(); }
-        const p = navigator.getGamepads?.()[0];
-        if (p && historyUi.open) pad.step(p, () => { if (ui.narrow && historyUi.sel) historyUi.sel = ''; else closeHistory(); });
-    }, 100);
-    ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize); clearInterval(timer); });
+    ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize); });
 
     const pick = (n: News) => { historyUi.sel = n.id; };
 
@@ -94,7 +87,7 @@ export const HistoryView = component((ctx) => {
                 {n.wish !== undefined && <p class="hi-wish">Önskat på idéväggen <b>#{n.wish}</b></p>}
                 {n.at && (
                     <button class="hi-go" onClick={() => goToNews(n.id)}>
-                        Ta mig dit{!TOUCH && <kbd>O</kbd>}
+                        Ta mig dit<Key k="O" pad={null} />
                     </button>
                 )}
             </article>
@@ -119,7 +112,7 @@ export const HistoryView = component((ctx) => {
                     </div>
                     <button class="hi-x" aria-label="Stäng" title="Stäng (Esc)" onClick={closeHistory}>
                         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                        {!TOUCH && <kbd>Esc</kbd>}
+                        <Key k="Esc" />
                     </button>
                 </header>
                 <div class="hi-tools">
@@ -127,7 +120,7 @@ export const HistoryView = component((ctx) => {
                         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
                         <input ref={(el: HTMLInputElement) => { search = el; }} type="search" enterKeyHint="search" placeholder="Sök: buss, radio, discgolf…" aria-label="Sök i historiken"
                             value={ui.q} onInput={(e: Event) => { ui.q = (e.target as HTMLInputElement).value; ui.section = ''; historyUi.sel = ''; }} />
-                        {!TOUCH && !ui.q && <kbd>/</kbd>}
+                        {!ui.q && <Key k="/" />}
                     </label>
                     <nav class="hi-kinds" aria-label="Slag">
                         <button class={ui.kind === '' ? 'on' : ''} aria-pressed={ui.kind === ''} onClick={() => { ui.kind = ''; ui.section = ''; historyUi.sel = ''; }}>Allt<span>{counts[''] ?? 0}</span></button>

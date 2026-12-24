@@ -4,7 +4,7 @@ import { buildGraph } from '@elmhood/traffic';
 import { gridRoads } from '../../../../packages/traffic/src/testTown.ts';
 import region from '../../../../town/region.json';
 import type { TownBox } from '../world/stream/towns.ts';
-import { TrafficAreas, type RoadsLoader } from './areas.ts';
+import { HEARD_KEEP, TrafficAreas, type RoadsLoader } from './areas.ts';
 
 const towns = region.towns as TownBox[];
 const alm = gridRoads(4, 100, 0, 0), dio = gridRoads(3, 80, 4500, -9400), lia = gridRoads(3, 80, 7800, -12600);
@@ -35,7 +35,8 @@ describe('the towns\' cars on the client', () => {
     });
     it('a town left behind is kept while its cars are, and let go once they are gone', async () => {
         const { go, roadsOf } = slow();
-        const t = new TrafficAreas(towns, roadsOf, hash, () => 1000);
+        let now = 1000;
+        const t = new TrafficAreas(towns, roadsOf, hash, () => now);
         await t.load('', () => Promise.resolve({ default: alm }));
         t.follow(4760, -9160);
         go.dio!();
@@ -45,7 +46,32 @@ describe('the towns\' cars on the client', () => {
         expect(t.area).toBe('liatorp');
         expect(t.areas.get('dio')!.view!.cars.size).toBe(1);
         t.onCars(encodeCars(1000, [], [7], 'dio'));
+        // (a moment longer: more of its cars may come, and its graph isn't built anew for each)
+        expect(t.areas.has('dio')).toBe(true);
+        now += HEARD_KEEP;
+        t.follow(7920, -12490);
         expect(t.areas.has('dio')).toBe(false);
+    });
+    it('far out on a town\'s road, beyond its box and every hand-over, its cars are drawn as the server tells of them', async () => {
+        const { go, roadsOf } = slow();
+        let now = 1000;
+        const t = new TrafficAreas(towns, roadsOf, hash, () => now);
+        await t.load('', () => Promise.resolve({ default: alm }));
+        t.follow(4760, -2000);
+        expect([t.area, t.linked, t.areas.size]).toEqual(['', [], 1]); // nobody told us of a car: nothing is fetched
+        t.onCars(encodeCars(1000, [seg(7)], [], 'dio'));
+        t.follow(4760, -2000);
+        go.dio!();
+        await tick();
+        expect([t.area, t.linked]).toEqual(['', ['dio']]);
+        expect(t.drawn().flatMap((a) => [...a.view!.cars.keys()])).toEqual([7]);
+        // the road empty a while: kept for the next car, then let go
+        t.onCars(encodeCars(1000, [], [7], 'dio'));
+        t.follow(4760, -2000);
+        expect(t.linked).toEqual(['dio']);
+        now += HEARD_KEEP;
+        t.follow(4760, -2000);
+        expect([t.linked, t.areas.has('dio')]).toEqual([[], false]);
     });
     it('gone cars of a town we don\'t have fetch nothing, Älmhult\'s cars go to Älmhult\'s graph', async () => {
         const { roadsOf } = slow();

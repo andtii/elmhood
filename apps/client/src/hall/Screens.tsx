@@ -7,7 +7,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { NEWS_PATH } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
+import { keyName } from '../hud/Key.tsx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
@@ -139,8 +139,8 @@ export const Screens = component((ctx) => {
             } else {
                 const pic = up?.picture ? picture(up.id) : null;
                 if (hit && up?.at) news = up.id;
-                key += `|${up?.id}|${!!pic}`;
-                draw = (g) => drawNews(g, up, wishes.news.slice(0, NEWS_MOST), wishes.board.told, pic, TOUCH ? '' : 'O');
+                key += `|${up?.id}|${!!pic}|${keyName('O')}`;
+                draw = (g) => drawNews(g, up, wishes.news.slice(0, NEWS_MOST), wishes.board.told, pic, keyName('O'));
             }
             if (key !== v.drawn) paint(v, key, draw);
         }

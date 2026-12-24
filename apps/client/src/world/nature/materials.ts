@@ -8,6 +8,7 @@
 import { DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { AMBIENT_SKY, plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
+import { OAK_GLSL, TURNED, TURN_GLSL } from './turn.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
 import { BARS_GAP, BARS_U, BLOCK_U, BOARD, BRICK_U, COPING_U, STONE_U, BOARDS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U, WOOD_U } from './barrierGeo.ts';
 
@@ -67,7 +68,7 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg6:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}${o.clipped ? 'clipped' : ''}`;
+    m.customProgramCacheKey = () => `veg7:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}${o.bush ? 'bush' : ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}${o.clipped ? 'clipped' : ''}`;
     return m;
 }
 
@@ -102,12 +103,17 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far', 
             #ifdef USE_INSTANCING
                 at = instanceMatrix[3].xz;
             #endif
-            float h1 = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.37), h3 = fract(h1 * 337.1);
-            float bare = step(uSeason.x, h1 * 0.98 + 0.01), sheds = ${bush ? 'step(0.2, fract(h1 * 173.3))' : '1.0'};
+            ${TURN_GLSL}
+            float bare = step(uSeason.x, h1 * 0.98 + 0.01), turns = smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), sheds = ${bush ? 'step(0.2, fract(h1 * 173.3))' : '1.0'};
+            ${bush ? '' : `// (an oak says so in its v: species.ts)
+            if (uv.y > ${cards ? '1.5' : '0.5'}) {
+                ${OAK_GLSL}
+                ${cards ? 'vMapUv.y -= 2.0;' : ''}
+            }`}
             bare *= sheds;
-            vTree = broad * vec3(bare, sheds * smoothstep(h2 * 0.55, h2 * 0.55 + 0.45, uSeason.y), ${bush ? 'mix(-1.0, h3, sheds)' : 'h3'});
+            vTree = broad * vec3(bare, sheds * turns, ${bush ? 'mix(-1.0, h3, sheds)' : 'h3'});
             ${cards ? `// the solid core that fills a leafy crown would be a ball in a bare one
-            if (vTree.x > 0.5${bush ? '' : ' && uv.y > 0.1 && uv.y < 0.9'}) transformed = vec3(0.0, transformed.y, 0.0);`
+            if (vTree.x > 0.5${bush ? '' : ' && vMapUv.y > 0.1 && vMapUv.y < 0.9'}) transformed = vec3(0.0, transformed.y, 0.0);`
                 : 'if (uv.x > 0.5 && (uv.x > 1.5) != (bare > 0.5)) transformed = vec3(0.0, transformed.y, 0.0);'}
         }`);
     s.fragmentShader = s.fragmentShader
@@ -115,7 +121,7 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'far', 
         .replace('#include <color_fragment>', `#include <color_fragment>
         {
             float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-            vec3 turned = vTree.z < 0.45 ? vec3(1.9, 1.35, 0.22) : vTree.z < 0.75 ? vec3(2.0, 0.95, 0.2) : vTree.z < 0.9 ? vec3(1.7, 0.5, 0.18) : vec3(1.2, 1.05, 0.5);
+            vec3 turned = ${TURNED.map(([to, ...c], k) => (k < TURNED.length - 1 ? `vTree.z < ${to} ? ` : '') + `vec3(${c.map((v) => v.toFixed(2)).join(', ')})`).join(' : ')};
             diffuseColor.rgb = mix(diffuseColor.rgb, l * turned * 1.25, vTree.y * 0.9);
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.16, 0.75), uSeason.z * step(0.001, vTree.z) * (1.0 - vTree.y));
             ${bush ? `if (vTree.z < 0.0) {

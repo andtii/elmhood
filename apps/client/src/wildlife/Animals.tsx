@@ -12,8 +12,10 @@ import { Color, Group, Matrix4, Quaternion, Vector3, Euler, Frustum, Sphere, typ
 import type { GenTile } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
+import { footing, newFooting } from './footing.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { serverNow } from '../trains/timetable.ts';
+import { asideOf, shrubsNow, type Shrubs } from './shrubs.ts';
 import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.ts';
 import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
 import { breath, BREATH_SEEN, muzzleOf, newLungs, type Lungs } from '../world/breath.ts';
@@ -27,6 +29,8 @@ import { endOffer, offer, offerTick, pickFor, step as stepTo, type Giver } from 
 import { remotes } from '../net/net.ts';
 import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
+import { pastures } from '../world/light/state.ts';
+import type { Pasture } from '../world/light/pastures.ts';
 
 export type Rig = {
     neck: { y: number; z: number };
@@ -37,6 +41,8 @@ export type Rig = {
 export type Species = {
     name: string;
     herds(t: GenTile): Herd[];
+    /** those in a pasture between the towns (grazers.ts) */
+    pastured?(p: Pasture): Herd[];
     rig: Rig;
     parts(): { body: BufferGeometry; head: BufferGeometry; leg: BufferGeometry };
     material: Material;
@@ -59,6 +65,7 @@ export type Species = {
         down: number;      // head pitch with the head right down (grazing, rooting)
         sway: number;      // side-to-side swing while down (a boar's snout working the turf)
         dip: number;       // how much the body sinks with the head down
+        reach?: number;    // how far the neck comes down out of the shoulders then, metres (a short snout has to reach the ground)
     };
     youngTint?: Color;
     /** a part on the head that only the males carry (a bull moose's antlers), in the head's frame */
@@ -79,9 +86,12 @@ export type Species = {
 const DEER = new URLSearchParams(location.search).get('deer'), CALM = DEER === 'calm', OFF = DEER === 'off';
 /** Within this distance of the player an animal has all its detail, and a shadow (m). */
 const NEAR = LITE ? 32 : 48;
+/** And so near it goes round bushes (m). */
+const BUSHES = 60;
 
 /** Local (per-client) state of one animal. */
 type Local = {
+    sx: number; sz: number;         // how far it has stepped round a bush
     fx: number; fz: number;         // flight offset from the shared pose
     flee: number; dirX: number; dirZ: number; rest: number;
     x: number; z: number; y: number; yaw: number; speed: number;
@@ -95,6 +105,9 @@ const kept = (h: Herd): Kept => ({ h, keys: h.members.map((_, i) => `${h.id}/${i
 
 const tmp = new Matrix4();
 const leg: Step = { turn: 0, up: 0 };
+
+/** A leg goes out or in under the body by so much of its length at most. */
+const GIVES = 0.3;
 
 export function animalLayer(S: Species) {
     return component((ctx) => {
@@ -115,11 +128,11 @@ export function animalLayer(S: Species) {
 
         const herds = new Map<string, Kept[]>();
         const locals = new Map<string, Local>();
-        let sync = 1;
+        let sync = 1, shrubs: Shrubs = new Map();
         const pose: DeerPose = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
         const clear: XZ = [0, 0];
         const m = new Matrix4(), part = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
-        const p = new Vector3(), scale = new Vector3();
+        const p = new Vector3(), scale = new Vector3(), foot = newFooting(), hooves: [number, number, number, number] = [0, 0, 0, 0];
         const solid = feed(S.name);
         let hadTame = false;
         // the tame ones there are, and the other players who hold a twig out to one (tame.ts)
@@ -146,8 +159,10 @@ export function animalLayer(S: Species) {
             sync += dt;
             if (sync > 1) {
                 sync = 0;
+                shrubs = shrubsNow();
                 for (const id of tileData.keys()) if (!herds.has(id)) herds.set(id, S.herds(tileData.get(id)!).map(kept));
-                for (const id of herds.keys()) if (!tileData.has(id)) {
+                if (S.pastured) for (const [id, list] of pastures) if (!herds.has(id)) herds.set(id, list.flatMap((q) => S.pastured!(q)).map(kept));
+                for (const id of herds.keys()) if (!tileData.has(id) && !(S.pastured && pastures.has(id))) {
                     for (const { keys } of herds.get(id)!) for (const key of keys) locals.delete(key);
                     herds.delete(id);
                 }
@@ -173,9 +188,14 @@ export function animalLayer(S: Species) {
                     let L = locals.get(key);
                     const fresh = !L;
                     if (!L) {
-                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), lungs: newLungs(Math.random()), run: 0, head: 0, watching: false };
+                        L = { sx: 0, sz: 0, fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), lungs: newLungs(Math.random()), run: 0, head: 0, watching: false };
                         locals.set(key, L);
                     }
+                    // round the bushes set out by hand, at a walk (near by, where one sees it)
+                    if (Math.hypot(pose.x - px, pose.z - pz) < BUSHES) asideOf(shrubs, pose.x, pose.z, (S.body.r + 0.6 * S.body.along) * S.size * k, clear); else clear[0] = clear[1] = 0;
+                    const ax = clear[0] - L.sx, az = clear[1] - L.sz, far = Math.hypot(ax, az), go = fresh || far < 1e-4 ? 1 : Math.min(1, (1.4 + pose.speed) * dt / far);
+                    L.sx += ax * go; L.sz += az * go;
+                    pose.x += L.sx; pose.z += L.sz;
                     // reacting to the local player
                     const bx = pose.x + L.fx, bz = pose.z + L.fz;
                     const dx = bx - px, dz = bz - pz, dist = Math.hypot(dx, dz);
@@ -244,10 +264,6 @@ export function animalLayer(S: Species) {
                     const much = Math.min(1, L.speed / 0.2), walks = much * (1 - L.run);
                     const dip = ((S.bound ? 0 : 0.03 * Math.abs(Math.sin(ph))) * L.run + 0.01 * Math.sin(ph * 2) * walks) * k, bob = dip + (S.bound ? 0.14 * leap(L.gait) * L.run * k : 0);
                     const rocks = S.bound ? 0.13 * rock(L.gait) * L.run : 0, pitch = rocks - L.head * 0.08;
-                    // slope: pitch along the ground
-                    const fy = heightAt(x - Math.sin(L.yaw) * 0.5, z - Math.cos(L.yaw) * 0.5) ?? ground;
-                    const by = heightAt(x + Math.sin(L.yaw) * 0.5, z + Math.cos(L.yaw) * 0.5) ?? ground;
-                    const slope = Math.atan2(fy - by, 1);
 
                     standsAt(x, ground, z, L.yaw, S.body.r * 0.7 * S.size * k, (S.body.along + S.body.r * 0.7) * S.size * k, UNDER_FEET * contactAt(Math.hypot(x - px, z - pz), SMALL_FAR));
                     // far off, only what the camera sees; near by, also what may throw a shadow into its picture
@@ -255,19 +271,25 @@ export function animalLayer(S: Species) {
                     if (!close && !frustum.intersectsSphere((ball.center.set(x, ground + 0.5, z), ball))) continue;
                     const { bodies, heads, legs, gear: gearPool } = pools[close ? 0 : 1];
 
-                    const c = mem.young ? tint : WHITE;
-                    const s = S.size * k;
+                    const c = mem.coat ?? (mem.young ? tint : WHITE);
+                    const s = S.size * k, legsAt = S.rig.legs, sin = Math.sin(L.yaw), cos = Math.cos(L.yaw);
+                    // on a slope: by the ground under each hoof near by, along the body alone from far off
+                    const under = (lx: number, lz: number) => heightAt(x + (lx * cos + lz * sin) * s, z + (lz * cos - lx * sin) * s) ?? ground;
+                    const fore = legsAt[0]![2], hind = legsAt[2]![2], wide = legsAt[1]![0] - legsAt[0]![0];
+                    if (close) for (let li = 0; li < 4; li++) hooves[li] = under(legsAt[li]![0], legsAt[li]![2]);
+                    else { hooves[0] = hooves[1] = under(0, fore); hooves[2] = hooves[3] = under(0, hind); }
+                    footing(hooves, (hind - fore) * s, wide * s, GIVES * legsAt[0]![1] * s, foot);
                     // (walking, the weight goes over the legs of one side and then the other's)
-                    e.set(slope + pitch, L.yaw, 0.018 * Math.sin(ph) * walks);
+                    e.set(foot.pitch + pitch, L.yaw, foot.roll + 0.018 * Math.sin(ph) * walks);
                     q.setFromEuler(e);
-                    m.compose(p.set(x, ground + bob - L.head * S.head.dip * k, z), q, scale.set(s, s, s));
+                    m.compose(p.set(x, foot.y + bob - L.head * S.head.dip * k, z), q, scale.set(s, s, s));
                     bodies.push(m, c);
                     // head: up and alert, or down to the ground (a boar's snout works side to side)
                     const eats = fed || (called && offer.eating);
                     const headPitch = eats ? (mem.young ? 0.42 : -0.32) + 0.05 * Math.sin(t * 9) : watching ? S.head.watch : S.head.down * L.head + 0.25 * L.run + 0.045 * Math.sin(ph * 2 + 1) * walks;
                     const sway = S.head.sway * L.head * Math.sin(t * 2.3 + mem.phase);
                     e.set(headPitch, sway, 0);
-                    part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y, S.rig.neck.z);
+                    part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y - (S.head.reach ?? 0) * (eats || watching ? 0 : L.head), S.rig.neck.z);
                     heads.push(tmp.multiplyMatrices(m, part), c);
                     if (breath.now > 0 && dist < BREATH_SEEN) {
                         mouth.set(0, muzzle.y, muzzle.z).applyMatrix4(tmp);
@@ -282,7 +304,7 @@ export function animalLayer(S: Species) {
                         if (L.run > 0.01) { stepAt(S.bound ? 'bound' : 'trot', li, L.gait, len, S.stride.run * long, much, leg); swing += leg.turn * L.run; lift += leg.up * L.run; }
                         // (the hooves go by the ground, not by how the body rocks over them)
                         swing -= rocks;
-                        lift += at[2] * rocks - dip / s;
+                        lift += at[2] * rocks - dip / s + foot.up[li]! / s;
                         if (!running && L.head > 0.5 && li < 2) swing += (li === 0 ? 0.12 : -0.05) * L.head; // splayed to reach the ground
                         part.makeRotationX(swing).setPosition(at[0], at[1] + lift, at[2]);
                         legs.push(tmp.multiplyMatrices(m, part), c);

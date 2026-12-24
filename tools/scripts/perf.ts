@@ -47,6 +47,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     flats: [590, -95, 0.8],         // a lawn among flats nobody has made by hand, their yards round it (+2_+0)
     villas: [-1625, 1375, 0],      // the tile with the most houses (-7_-6)
     forest: [1125, -1625, 0],      // nothing but trees (+4_+6)
+    farm: [-795, -5335, 1.2],      // the lawn between a farm's houses on the light ground, 5 km north of the station
     discgolf: [530, 690, 0],       // the 9-hole disc golf course's first tee, in the wood (+2_-3)
     tower: [704, 114, 48.54],       // Vattentornet's door (+2_-1): the town all round, from the hill
     lokstallarna: [-140.3, 407.4, 1.36],  // inside Lokstallarna's middle door (-1_-2): the arcade, its screens and people, at the bar

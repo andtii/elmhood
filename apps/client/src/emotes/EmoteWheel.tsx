@@ -1,7 +1,7 @@
 // The emote wheel: E (or the button on touch screens) pops it up in the middle of the screen; a
 // click on an emote plays it, a click outside the wheel or E again closes it. 1–N pick too.
+import { hands } from '../input/playing.ts';
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
 import { emotes, pick, toggleWheel, wheelEmotes } from './state.ts';
 import { openSelfie } from '../selfie/state.ts';
 import './emotes.css';
@@ -40,11 +40,12 @@ export const EmoteWheel = component((ctx) => {
                                     style={{ transform: `translate(${(R * Math.cos(a)).toFixed(1)}px, ${(R * Math.sin(a)).toFixed(1)}px)` }}
                                     onPointerEnter={() => { ui.hover = i; }}
                                     onPointerLeave={() => { if (ui.hover === i) ui.hover = -1; }}
+                                    onFocus={() => { ui.hover = i; }}
                                     onClick={em.go}
                                 >
                                     <span class="em-icon">{em.icon}</span>
                                     <span class="em-label">{em.label}</span>
-                                    {!TOUCH && <span class="em-key">{i + 1}</span>}
+                                    {hands() === 'keys' && <span class="em-key">{i + 1}</span>}
                                 </button>
                             );
                         })}

@@ -2,7 +2,7 @@
 // couplers. What it is made from and what is guessed: refs.md.
 import { CarBuilder, MARK, NUMBER, PAGATAG, SIGN, surface, type Surface, type V3 } from './build.ts';
 import { aspect, uvOf, ROW, type Mark } from './atlas.ts';
-import { DARK, UNDER, bellows, bogie, doorway, endWall, hull, onSide, pantograph, widthAt, type Door, type Win } from './shapes.ts';
+import { DARK, LABEL, LID, RELEASE, UNDER, bellows, bogie, fittings, doorway, endWall, hull, onSide, pantograph, widthAt, type Door, type Win } from './shapes.ts';
 import type { CarModel } from './car.ts';
 
 const BLUE = '#7276de';
@@ -147,6 +147,7 @@ function end(): CarModel {
     mark(b, 'skanetrafiken', at(9.65), 1.33, 0.17);
     sign(b, at(17.15), 2.62, 1.0, 0.17);
     roofBoxes(b, [[at(6.6), at(4.5), 0.34], [at(11.4), at(7.2), 0.46], [at(18.6), at(13.2), 0.3]]);
+    fittings(b, SECTION, paint, [[LID, at(13.6), 0.86], [LID, at(18.9), 0.96], [LABEL, at(17.4), 0.9], [RELEASE, at(15.4) + 0.8, 1.72], [LABEL, at(15.4) + 0.8, 1.52]], { at: [at(7.83), at(12.8), at(18.1)], y0: 0.62, y1: 3.41 });
     bogie(b, at(4.75), false);
     b.into = 'both';
     b.box(rear + 1.75, at(6.75), 0.3, 0.4, -1.3, 1.3, UNDER, 't');
@@ -164,6 +165,7 @@ function middle(two: boolean): CarModel {
     b.into = 'near';
     sign(b, two ? 5.75 : 5.55, 2.62, 1.0, 0.17);
     roofBoxes(b, two ? [[-7.2, -3.2, 0.36], [0.5, 6.8, 0.42]] : [[-7.4, -4.6, 0.4], [4.4, 7.2, 0.36]]);
+    fittings(b, SECTION, paint, [...doors.flatMap((d): [number, number, number][] => [[RELEASE, d.x + 0.8, 1.72], [LABEL, d.x + 0.8, 1.52]]), ...(two ? [[LID, -1.4, 0.9], [LID, 1.9, 0.9]] : [[LID, 1.0, 0.9], [LID, -4.6, 0.96]]) as [number, number, number][]], { at: two ? [-0.95, 0.95] : [-3.92, -0.62, 6.28], y0: 0.62, y1: 3.41 });
     if (!two) pantograph(b, -0.4, 3.9, -1);
     // (a bogie stands under each joint: the first middle car has both its own)
     if (!two) { bogie(b, L, false); bogie(b, -L, true); } else bogie(b, -L, true);

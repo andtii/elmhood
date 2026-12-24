@@ -9,8 +9,6 @@ const T = (felt: string, wall: string, top: string, post: string, flag: string, 
 };
 
 const THEMES: Record<string, Theme> = {
-    square: T('#8a8580', '#5d5a57', '#b8b2aa', '#9aa0a6', '#d23b2f', '#5d5a57', '#e8e2d8', true),
-    bun: T('#d8a35c', '#7a4a22', '#f3e6cf', '#7a4a22', '#7a4a22', '#7a4a22', '#f3e6cf'),
     finale: T('#2f8a4c', '#1d4f9e', '#f2c230', '#f2c230', '#f2c230', '#1d4f9e', '#f2c230'),
 };
 

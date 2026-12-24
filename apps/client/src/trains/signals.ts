@@ -24,7 +24,7 @@ export function signalsOf(data: RailData, keep: readonly Post[] = []): Signal[] 
     const put = (x: number, y: number, z: number, dx: number, dz: number) => {
         for (const side of [1, -1]) for (const off of BESIDE) {
             const px = x + dz * side * off, pz = z - dx * side * off;
-            if (nearestTrack(px, pz, Math.min(CLEAR, off - 0.05), undefined, data) || keep.some((k) => Math.hypot(k.x - px, k.z - pz) < 1.2) || out.some((s) => Math.hypot(s.x - px, s.z - pz) < 1)) continue;
+            if (nearestTrack(px, pz, Math.min(CLEAR, off - 0.05), undefined, data) || keep.some((k) => Math.abs(k.x - px) < 1.2 && Math.hypot(k.x - px, k.z - pz) < 1.2) || out.some((s) => Math.hypot(s.x - px, s.z - pz) < 1)) continue;
             out.push({ x: px, z: pz, y, tx: x, tz: z, dx, dz });
             return;
         }
@@ -50,6 +50,26 @@ export function signalsOf(data: RailData, keep: readonly Post[] = []): Signal[] 
             at(l, ((i + 0.5) * l.len) / n, o);
             if (station.some((s) => Math.hypot(s.x - o.x, s.z - o.z) < APART)) continue;
             for (const sg of [1, -1]) put(o.x, o.y, o.z, o.tx * sg, o.tz * sg);
+        }
+    }
+    return out;
+}
+
+/** The grey cabinet by a signal out along the line: its middle, and which way its doors look (towards the track). */
+export type Cabinet = { x: number; z: number; nx: number; nz: number };
+/** So far from the track's middle it stands, past the cable trough (world/rail/trough.ts), and so far along from the signal (m); no other track nearer than this. */
+const OUT = 4.95, ON = [2.2, -2.2, 4, -4], OFF = 3.4;
+/** One for the signals at a place along the line, none by a station: what stands there is known to others. */
+export function cabinetsOf(all: readonly Signal[], data: RailData, keep: readonly Post[] = []): Cabinet[] {
+    const out: Cabinet[] = [];
+    for (const s of all) {
+        if (data.stops.some((p) => [p.a, p.b].some((q) => Math.hypot(q[0] - s.x, q[1] - s.z) < APART)) || out.some((c) => Math.hypot(c.x - s.x, c.z - s.z) < 60)) continue;
+        const L = Math.hypot(s.x - s.tx, s.z - s.tz) || 1, nx = (s.x - s.tx) / L, nz = (s.z - s.tz) / L;
+        for (const on of ON) {
+            const x = s.tx + nx * OUT + s.dx * on, z = s.tz + nz * OUT + s.dz * on;
+            if (nearestTrack(x, z, OFF, undefined, data) || keep.some((k) => Math.hypot(k.x - x, k.z - z) < 1.6)) continue;
+            out.push({ x, z, nx: -nx, nz: -nz });
+            break;
         }
     }
     return out;

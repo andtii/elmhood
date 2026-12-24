@@ -9,8 +9,9 @@
 // (physics/loop.ts), after the world has stepped, with the motor in physics/motor.ts: momentum,
 // gravity, jumps, landings and sliding on steep ground. It rides on carriers (train cars) and
 // is pushed out of their way. Frames draw it interpolated between the last two ticks.
+import { hands as playsBy } from '../input/playing.ts';
 import { component } from 'sigx';
-import { useThree, useActionMap, usePointerLock, GamepadAxis } from '@sigx/three';
+import { useThree, useActionMap, usePointerLock } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
@@ -47,7 +48,7 @@ import { busy, counting, isWaitingHost, play, playing } from '../games/state.ts'
 import { teeFacing } from '../discgolf/lie.ts';
 import { golf, golfAiming } from '../discgolf/store.ts';
 import { makeGlow } from '../games/glow.ts';
-import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
+import { emoteSeconds, takePicked, toggleWheel, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
 import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { PROBE } from '../physics/debug.ts';
@@ -55,7 +56,7 @@ import { RiddenBike } from '../bikes/model.ts';
 import { cycleTick } from '../bikes/cycle.ts';
 import { boundAim, type Ride } from '../bikes/ride.ts';
 import { bikes, freeSlot, leave, nearestBike, take } from '../bikes/store.ts';
-import { clear } from '../bikes/headway.ts';
+import { leftAt } from '../bikes/headway.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { CAR, Car, type Wheel } from '../taxi/car.ts';
 import { look as lookRound, round } from '../taxi/around.ts';
@@ -68,12 +69,13 @@ import { hands } from '../physics/props/hands.ts';
 import { BIKE_REACH, DRIVE_ANIM, FARE_ANIM, RUN_SPEED, WALK_SPEED, wrapAngle } from '@elmhood/protocol';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
-import { voiceHud } from '../voice/mic.ts';
+import { toggleMic, voiceHud } from '../voice/mic.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
 import { besideSpot, landingSpot } from '../map/landing.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
+import { gameNow } from '../games/gameScreen.ts';
 import { mayFly } from '../account/members.ts';
 import { eventsUi } from '../events/store.ts';
 import { hub } from '../games/hub.ts';
@@ -86,7 +88,8 @@ import { Pilot } from '../glide/pilot.ts';
 import { busCam, busStep, ride as busRide } from '../buses/riding.ts';
 import { boatNear, boatStep, onBoat, STILL_DECK } from '../boat/riding.ts';
 import { balloonNear, balloonStep, inBasket } from '../balloon/riding.ts';
-import { ridden as aboardOf, seated as seatedIn } from '../vehicles/rider.ts';
+import { inPlane, planeCam, planeNear, planeStep } from '../airplane/riding.ts';
+import { letGo, ridden as aboardOf, seated as seatedIn } from '../vehicles/rider.ts';
 import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
@@ -96,7 +99,7 @@ import { ARM, heldOut } from '../selfie/frame.ts';
 import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../selfie/state.ts';
 import { cameraWay, shoulderWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
-import { view as hudView } from '../hud/view.ts';
+import { togglePhoto, view as hudView } from '../hud/view.ts';
 import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
 import { onToy } from '../swings/figure.ts';
@@ -105,7 +108,7 @@ import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { GearRig } from '../glide/gear.ts';
-import { glideUi } from '../glide/ui.ts';
+import { glideUi, skyJump } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
 import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 import { pool, poolPress } from '../pool/store.ts';
@@ -133,9 +136,11 @@ import { boardKindOf, making as parkBuild, parkAt } from '../skateboard/parks.ts
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
+import { followTick } from '../follow/state.ts';
 import { townFov } from '../mobile/portrait.ts';
 import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
+import { othersOn } from '../trampoline/others.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
 import { stickTrick, type Trick } from '../trampoline/tricks.ts';
 import { Swimmer } from '../swim/swimmer.ts';
@@ -149,7 +154,7 @@ import { AIR, immersion } from '../swim/dive.ts';
 import { entry, atBath, lake, lakeTemp, poolAt, swimLines, swimUi } from '../swim/state.ts';
 import { COLD, SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
 import { ASK, endOffer, offer, startOffer, tamePress, tameUi, turned } from '../wildlife/tame.ts';
-import { DARK, shine, toggleFlashlight } from '../flashlight/state.ts';
+import { DARK, headlamps, shine, toggleFlashlight } from '../flashlight/state.ts';
 import { reflexFrom } from '../sky/reflex.ts';
 import { light } from '../sky/materials.ts';
 import { torch, torchWay } from '../sky/worldShading.ts';
@@ -164,6 +169,10 @@ import { flyg, flygPress } from '../flyg/state.ts';
 import { atPortal as atFlyg, inPortal as inFlyg } from '../flyg/portal.ts';
 import { atPortal, inPortal } from '../paradis/portal.ts';
 import { LIFTS, atBoarding, getOffAt, rideSeat, rideStep } from '../paradis/lift.ts';
+import { useActions } from '../input/actions.ts';
+import { TOWN } from '../input/buttons.ts';
+import { steerStick } from '../input/pad.ts';
+import { pressSecond } from '../input/second.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -182,19 +191,23 @@ const GLIDE_STEER = 0.6;   // rad: the same under a parachute or on wings
 // a prop we may move: ours on the network, or nobody's (offline)
 const ours = (p: Prop) => p.net.owner === 0 || p.net.owner === clientId();
 
+/** How fast the controller's right stick turns and lifts the look (rad a second), all the way out. */
+const PAD_TURN = 2.8, PAD_LIFT = 1.7;
+
 export const Player = component((ctx) => {
     const three = useThree();
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
-    const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV'], fly: ['KeyF'], flick: ['GamepadX'], hold: ['GamepadY'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'], selfie: ['GamepadDown'] },
+    const keys = useActionMap(
+        { jump: ['Space'], run: ['ShiftLeft', 'ShiftRight'], view: ['KeyV'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR'], events: ['KeyO'], bike: ['KeyX'], bus2: ['KeyZ'], torch: ['KeyQ'], flick: [], hold: [], map: [], menu: [], selfie: [], emotes: [], mic: [] },   // (the last ones have only a button)
         {
             axes: {
-                forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
-                strafe: { neg: ['KeyA', 'ArrowLeft'], pos: ['KeyD', 'ArrowRight'], stick: GamepadAxis.LeftX },
+                forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] },
+                strafe: { neg: ['KeyA', 'ArrowLeft'], pos: ['KeyD', 'ArrowRight'] },
             },
         },
     );
+    const input = useActions(keys, TOWN);
     const canvas = three.gl!.domElement as HTMLCanvasElement;
     const lock = usePointerLock({ target: canvas });
     // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
@@ -214,13 +227,13 @@ export const Player = component((ctx) => {
     let glow: ReturnType<typeof makeGlow> | null = null;
     let body: PlayerBody | null = null;
     // Vattentornet (glide/): the lift, the gear from its roof and flying with it
-    const pilot = new Pilot(R, world), rig = new GearRig();
+    const pilot = new Pilot(R, world, waterAt), rig = new GearRig();
     const stick = { ahead: 0, aim: 0, pull: false };
     // on a board (skateboard/): a skateboard, a longboard or a kick scooter from a park's rack
     const sk = new Skater();
     let parkVersion = 0;
     // on a trampoline (trampoline/)
-    const tramp = new Jumper(), bounceIn = { press: false, held: false, trick: null as Trick | null };
+    const tramp = new Jumper(othersOn), bounceIn = { press: false, held: false, trick: null as Trick | null };
     let calm = 0, matY = 0, boatLift = 0;
     const sway = { x: 0, y: 0, z: 0, k: 0 };
     // in the water (swim/)
@@ -254,6 +267,8 @@ export const Player = component((ctx) => {
     // in a taxi (taxi/): `ride` is its going then, `ridden` nothing
     let car: Car | null = null, drove = 0;
     const wheel: Wheel = { ahead: 0, aim: 0, brake: false };
+    /** As `frozen` was in the frame before. */
+    let still = false;
     let aim = 0, steering = false, prevYaw = 0, camDist = CAM_DIST, lookIn = 0;
     /** Turns the player, or on a bicycle where they look. */
     const turnBy = (a: number) => { if (ride) aim = boundAim(aim + a, ride.yaw, car ? CAR : undefined); else if (sk.on) aim = sk.bound(aim + a); else if (pilot.flight) aim = pilot.bound(aim + a); else if (sledding.sled) aim = sledAim(aim + a); else me.yaw += a; };
@@ -314,9 +329,8 @@ export const Player = component((ctx) => {
         const { x, y, z } = b.curr, s = put ? freeSlot(x, y, z, BIKE_REACH) : null;
         if (s) leave(s.id, s.x, s.y, s.z, s.a);
         else {
-            const rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
-            const side = clear(x, y, z, rx, rz, 0.9) ? 0.55 : clear(x, y, z, -rx, -rz, 0.9) ? -0.55 : 0;
-            leave(0, x + rx * side, y, z + rz * side, me.yaw);
+            const at = leftAt(x, y, z, me.yaw);
+            leave(0, at.x, y, at.z, me.yaw);
         }
         putOff();
     };
@@ -473,6 +487,7 @@ export const Player = component((ctx) => {
         }
         // no jumping to addresses while a game is played (the server would refuse it too)
         if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
+        if (travel.target || miniMove.to) letGo(); // a jump takes one out of a bus, a boat, a balloon, a plane: whatever rides (vehicles/rider.ts)
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
         if (sk.has && (travel.target || busy())) sk.putDown(b, me.yaw, true); // nor a board
         if (sledding.sled && (travel.target || busy() || miniMove.to || flying)) standUp(); // nor the pulka
@@ -481,6 +496,7 @@ export const Player = component((ctx) => {
         else if (skier.ski && (busy() || skiPress.pressed)) { skiPress.pressed = false; skier.end(b); }
         if (swimmer.on && (travel.target || miniMove.to || flying || pilot.busy)) swimmer.stop();
         if ((pilot.busy || pilot.gear) && (travel.target || busy())) pilot.stop(); // nor the lift or the gear, worn on the roof too
+        if (skyJump.go) { skyJump.go = false; if (!busy() && !travel.target) { flying = hud.flying = false; if (hands.held) hands.release(hands.held); if (skyJump.up) { b.place(b.curr.x, b.curr.y + skyJump.up, b.curr.z); skyJump.up = 0; } pilot.jump(b, skyJump.yaw, skyJump.vx, skyJump.vz); aim = me.yaw = skyJump.yaw; turnLeft = 0; steering = false; } }
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         if (linbana.ride && (travel.target || busy())) linbana.ride = null; // nor the chairlift (paradis/)
         // on a train between the towns (trains/riding.ts): the train carries us
@@ -523,7 +539,7 @@ export const Player = component((ctx) => {
         }
         // in a bus or at its door (buses/riding.ts): sitting, the seat carries us
         turnBus.set = NaN; turnBus.add = 0;
-        const seated = afoot() && (!busRide.key && boatNear(b) ? boatStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && balloonNear(b) ? balloonStep(b, !travel.target, dt, intent.ahead, turnBus) : busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus));
+        const seated = afoot() && (!busRide.key && boatNear(b) ? boatStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && balloonNear(b) ? balloonStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && planeNear(b) ? planeStep(b, !travel.target, dt, intent.ahead, turnBus) : busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus));
         // on a seat in a room (seats/): the seat holds us; a jump gets us up, and the other prompts
         // near (a machine, bangolf's door, the tower, a bicycle) come before a seat's
         // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's;
@@ -586,7 +602,7 @@ export const Player = component((ctx) => {
             skiIn.jump = intent.jump; skiIn.fast = intent.run;
             inWay.length = 0;
             for (const r of remotes.values()) { const e = r.samples[r.samples.length - 1]?.e; if (e && (isSwim(e.anim) || isWaterski(e.anim))) inWay.push(e); }
-            if (!skier.tick(b, skiIn, inWay, TOUCH, dt)) skier.end(b);
+            if (!skier.tick(b, skiIn, inWay, playsBy(), dt)) skier.end(b);
             if (skier.ski) { me.yaw = aim = skier.ski.yaw; turnLeft = 0; }
         } else if (tramp.on) {
             // on a trampoline: it throws us up again and again (trampoline/jumper.ts)
@@ -691,7 +707,7 @@ export const Player = component((ctx) => {
             // never off the ground there is (a cell on its way, the region's end), nor into deep water: along its edge, else
             // wait there (world/light/edge.ts)
             {
-                const p = b.collider.translation(), shut = busy() && !onBoat() && !inBasket() ? closed : closedDry;
+                const p = b.collider.translation(), shut = busy() && !onBoat() && !inBasket() && !inPlane() ? closed : closedDry;
                 if (atEdge(heightAt, p.x, p.z, want.x, want.z, shut, closedBy)) {
                     sayBorder(p.x, p.z, want.x, want.z);
                     [want.x, want.z] = slideAlong(heightAt, p.x, p.z, want.x, want.z, shut, closedBy);
@@ -757,8 +773,12 @@ export const Player = component((ctx) => {
             look(-touch.lookX * k, -touch.lookY * k);
             touch.lookX = 0; touch.lookY = 0;
         }
+        // the controller's right stick, but not behind a map or a game's own picture
+        if (!still || selfie.on) { const x = steerStick(input.axes[2]!), y = steerStick(input.axes[3]!); if (x || y) look(-x * PAD_TURN * dt, -y * PAD_LIFT * dt); }
+        // Y: a trick's grab on a board; the view from outside, seated in a bus or a train; the other prompt there is, else the view
+        const second = input.button('Y') && !sk.on && !still && !rideView.can && (car ? taxiUi.offer && !!(taxiPress.pass = true) : pressSecond());
         // (sitting in a bus or a train: the view from outside it, rideview/)
-        if (!mini.playing && (input.justPressed('view') || (!sk.on && input.justPressed('hold')) || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
+        if (!mini.playing && (input.justPressed('view') || (!sk.on && !still && !second && input.justPressed('hold')) || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
@@ -775,10 +795,12 @@ export const Player = component((ctx) => {
         // X (the gamepad's RB) is whoever's turn it is of all that offer something here, and so says the prompt (hud/xTurn.ts);
         // with no prompt up it still gets one off a bicycle or a board under way. A tapped prompt is its own
         setTurn(whose(ways));
-        const x = xTap.what || (input.justPressed('bike') ? xTurn.what : '');
+        // on a controller its X does it too, where there is nothing to pick up, put down, throw or do a trick with
+        const xPress = input.justPressed('bike') || (input.button('X') && !still && !sk.on && !sk.carrying && !hud.carry && !taxiUi.offer && !taxiUi.road);
+        const x = xTap.what || (xPress ? xTurn.what : '');
         if (x) ways[x].press(b);
-        else if (input.justPressed('bike') && !linbana.ride && !boardKey(b)) bikeKey(b);
-        if (x || input.justPressed('bike')) lookIn = 0;
+        else if (xPress && !linbana.ride && !boardKey(b)) bikeKey(b);
+        if (x || xPress) lookIn = 0;
         xTap.what = '';
         if (boardPress.replay) {
             boardPress.replay = false;
@@ -841,18 +863,28 @@ export const Player = component((ctx) => {
             }
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
-        if (!sk.on && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        // (not the same press as the prompt's: a board just taken would be put down again)
+        if (!sk.on && !(xPress && input.button('X')) && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
         touch.grabPressed = false;
         if (taxiPress.road) { taxiPress.road = false; if (car) toRoad(b); lookIn = 0; }
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
         if (hud.carry !== carry) hud.carry = carry;
 
         // gamepad Back opens and closes the town map (M and the button: map/Map.tsx)
-        if (input.justPressed('map')) mapToggle.fn?.();
+        // (in photo mode nothing is seen but the town: nothing opens by the gamepad there, and B leaves it)
+        const bare = hudView.photo;
+        if (input.justPressed('map') && !bare) mapToggle.fn?.();
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
-        if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
+        if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
+        else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
+        // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
+        if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
+        // the d-pad: the emotes, the mic
+        if (input.justPressed('emotes') && !gameNow() && !frozen && !bare) toggleWheel(true);
+        if (input.justPressed('mic') && !gameNow() && !frozen && !bare) void toggleMic();
+        still = frozen;
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
         if (selfie.on) {
             if (input.justPressed('jump')) shoot();
@@ -863,12 +895,12 @@ export const Player = component((ctx) => {
         if (input.justPressed('torch') && !frozen && !aimingDisc) toggleFlashlight();
         me.pitch = pitch;
         const keysF = input.axis('forward');
-        const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -input.axes[1]!;
         // Catch the approach even when running. Release and press again to step away.
         stopAtLie = aimingDisc && (!wasAiming || stopAtLie) && Math.abs(forward) > 0.05;
         wasAiming = aimingDisc;
         // on a trampoline the stick and WASD ask for tricks, they don't walk (trampoline/)
-        const side = frozen && !selfie.on ? 0 : input.axis('strafe') || touch.moveX, onTramp = !!tramp.on;
+        const side = frozen && !selfie.on ? 0 : input.axis('strafe') || input.axes[0]! || touch.moveX, onTramp = !!tramp.on;
         bounceIn.trick = onTramp ? stickTrick(forward, side) : null;
         // on water skis the sides swing one out; in the air they, and up and down, are tricks
         const onSki = !!skier.ski;
@@ -902,9 +934,12 @@ export const Player = component((ctx) => {
             me.yaw += step; turnLeft -= step;
             if (turnLeft > 1) ahead *= 0.2; // mostly turn on the spot first
         }
+        // following another player (follow/): one's own walking ends it, else one walks after them
+        const led = frozen ? null : followTick(b.curr, me.yaw, dt, f !== 0 || s !== 0, afoot() && !sitting.seat && !seatedIn() && !trainRide.spot);
+        if (led) { me.yaw = led.yaw; ahead = led.ahead; }
         intent.ahead = ahead;
         intent.frozen = frozen;
-        intent.run = input.isDown('run') || touch.run;
+        intent.run = input.isDown('run') || touch.run || !!led?.run;
         intent.up = input.isDown('jump') || touch.jump;
         intent.down = input.isDown('down') || touch.down;
         // a press is kept until a tick consumes it (the motor buffers it a little longer)
@@ -929,9 +964,9 @@ export const Player = component((ctx) => {
                 turnLeft = 0;
             }
         }
-        if (onTramp) { const [l, m] = tramp.lines(TOUCH); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
+        if (onTramp) { const [l, m] = tramp.lines(playsBy()); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
         saveIn -= dt;
-        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !mini.inside && !linbana.ride && !tramp.on && !sitting.ride && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
+        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !inPlane() && !mini.inside && !linbana.ride && !tramp.on && !sitting.ride && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.pose : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
@@ -945,7 +980,7 @@ export const Player = component((ctx) => {
         if (skiUi.line !== skier.line) skiUi.line = skier.line;
         if (skiUi.small !== skier.small) skiUi.small = skier.small;
         if (swimmer.anim && !flying && !pilot.busy && !sitting.seat && !linbana.ride) me.anim = swimmer.anim;
-        swimLines(swimmer, TOUCH, swum < 6);
+        swimLines(swimmer, playsBy(), swum < 6);
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') && !sk.on ? 'wave' : null);
@@ -1010,6 +1045,7 @@ export const Player = component((ctx) => {
         }
         // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)
         const lit = shine(!car && !onTrain() && !aboardOf() && !(frozen && inRound), nx, ny, nz, yaw, pitch);
+        if (car) headlamps(nx, ny, nz, yaw, car.pitch);
         avatar.torch(lit);
         // the road signs send its light back, and that of the car one drives
         if (lit) reflexFrom(torch.x, torch.y, torch.z, 1.3, torchWay.x, torchWay.y, torchWay.z);
@@ -1122,7 +1158,7 @@ export const Player = component((ctx) => {
             // in the water the camera stays over it
             if (isSwim(me.anim)) { const l = lake.level(cam.position.x, cam.position.z, cam.position.y); if (l != null && cam.position.y < l + 0.5) cam.position.y = l + 0.5; }
             cam.lookAt(camTarget);
-            if (busCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
+            if (busCam(cam, camTarget) || planeCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
             else if ((close = tooClose(camNow, close))) avatar.group.visible = false;   // right against a wall: through one's own eyes
             behind = avatar.group.visible;
             if (car) avatar.group.visible = false;

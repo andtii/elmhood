@@ -15,16 +15,18 @@ import { LITE } from '../device.ts';
 import { SHADOW_MAP, VIEW } from '../config.ts';
 import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
-import { environment, shownNow } from './environment.ts';
+import { environment, overrides, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
+import { curtainOf, makeCurtain, shownHere, ShownShower } from './curtain.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
-import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
+import { BakedLook, cloudBottom, fogReach, inCellar, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
 import { ground, rainfall, shelter, shelterY, thickFog } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
 import { dryRide, inBox } from './dryRide.ts';
-import { EyesInDark, doorHalos, updateLamps } from './lamps.ts';
+import { aloft, EyesInDark, doorHalos, updateLamps } from './lamps.ts';
+import { tellHandWindows } from '../world/handWindows.ts';
 import { farLight, farWater, figureLight, light, plantLight, seasonLook, WATER_SHOWS, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
 import { updateMist } from './mist.ts';
@@ -36,8 +38,6 @@ const SUN_DIST = 220;
 const RAD = Math.PI / 180;
 /** The light that casts shadows never comes in flatter than this (degrees). */
 const LOWEST = 4;
-/** `?clouds=off`: the sky without them, to price them (pnpm perf). */
-const NO_CLOUDS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('clouds') === 'off';
 /** The image-based light is baked at most this often (s). */
 const BAKE_EVERY = 3;
 /** Is the image-based light behind the sky, to be baked again? For checks (probe.ts). */
@@ -66,9 +66,10 @@ export const Sky = component((ctx) => {
     gl.toneMappingExposure = 0.5;
 
     const dome = makeDome(), u = dome.uniforms;
-    // (a rainbow is made the first time there is one)
+    // (a rainbow, and a shower far off, are made the first time there is one)
     const bowAt = new Group();
-    let bow: ReturnType<typeof makeRainbow> | null = null;
+    let bow: ReturnType<typeof makeRainbow> | null = null, curtain: ReturnType<typeof makeCurtain> | null = null;
+    const shown = new ShownShower();
     // the image-based light comes from a dome of its own, sharing the uniforms
     const bakeDome = makeDome();
     bakeDome.mat.uniforms = { ...u, uZenith: { value: light.above }, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
@@ -77,7 +78,7 @@ export const Sky = component((ctx) => {
     const pmrem = new PMREMGenerator(gl);
     let env: WebGLRenderTarget | null = null;
     const look = new BakedLook();
-    let sway = 0, seasonDay = '', outside = 1;
+    let sway = 0, seasonDay = '', outside = 1, down = 0;
     let bakeIn = 0, frames = 0;
 
     const fog = new Fog('#c7d5df', 180, 900);
@@ -110,13 +111,24 @@ export const Sky = component((ctx) => {
         // they drift in from the south-west on the shared clock, the same clouds for everyone
         const s = (e.now / 1000) % 200_000;
         u.uDrift.value.set((s * 0.00045) % 5, (-s * 0.0003) % 5);   // (whole turns of every picture the dome takes: 0.4 of it is two)
-        q.before = NO_CLOUDS ? 0 : passing.step(dt, u.uNoise.value.image as unknown as { data: Uint8Array; width: number }, sunDir, u.uDrift.value, e.cloudCover, light.grey);
-        const l = lightAt(q, light);
+        q.before = overrides.noClouds ? 0 : passing.step(dt, u.uNoise.value.image as unknown as { data: Uint8Array; width: number }, sunDir, u.uDrift.value, e.cloudCover, light.grey);
+        const indoors = shelterHere();
+        // (a floor well under the ground outside: no window reaches it)
+        const cellar = indoors && immersion.depth <= 0 && (heightAt(me.position.x, me.position.z) ?? -Infinity) > me.position.y + 1.2;
+        down = Math.max(0, Math.min(1, down + (cellar ? dt : -dt) * 2.5));
+        const l = inCellar(lightAt(q, light), down);
 
         u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
         u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
-        u.uCloud.value = NO_CLOUDS ? 0 : e.cloudCover;
+        u.uCloud.value = overrides.noClouds ? 0 : e.cloudCover;
+        const coming = shownHere(e.seen);
+        if (coming || shown.s) {
+            shown.step(dt, coming);
+            const c = curtainOf(shown.s, e.windDirection, { fog: e.fog, night: l.night }), k = c.k * shown.k;
+            if (k > 0.01 && !curtain) { curtain = makeCurtain(u); bowAt.add(curtain.mesh); }
+            curtain?.set(c, k, shown.s?.snow ?? 0, l);
+        }
         const seen = bowOf({ sun: q.sun, shower: e.shower, fog: e.fog, before: q.before }, l);
         if (seen > 0.01 && !bow) { bow = makeRainbow(u); bowAt.add(bow.mesh); }
         bow?.set(seen, sunDir);
@@ -151,14 +163,14 @@ export const Sky = component((ctx) => {
         sway = (sway + dt * (0.8 + e.wind * 0.07)) % 1000;
         windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
         ground.set(e.snowCover, Math.max(e.wetness, e.rain * 0.9), e.ice);
-        rainfall.set((e.now / 1000) % 1000, e.rain);
-        const indoors = shelterHere();
+        rainfall.set((e.now / 1000) % 1000, e.rain, l.fade);
         // (none of it in a room, a bus or a train: the haze there is what one sees through the windows)
         outside = Math.max(0, Math.min(1, outside + (indoors ? -dt : dt) * 2));
-        const veil = veilOf(e.fog, e.rain, fog.far);
+        const veil = veilOf(e.fog, e.rain, e.snowfall, fog.far);
         thickFog.set(outside * veil.share, fog.near, fog.far, veil.per);
         setBeams(l.night);
-        updateLamps(me.position.x, me.position.z, l.night);
+        tellHandWindows();
+        updateLamps(me.position.x, me.position.z, l.night, aloft(e), litShare(e.hour));
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
 
         // after the first frames, only when the sky has changed: it costs a few milliseconds
@@ -209,7 +221,7 @@ export const Sky = component((ctx) => {
     // the graphics card was taken and given back: what was baked is gone
     gl.domElement.addEventListener('webglcontextrestored', bake);
 
-    ctx.onUnmounted(() => { gl.domElement.removeEventListener('webglcontextrestored', bake); env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); bow?.dispose(); gl.shadowMap.autoUpdate = true; });
+    ctx.onUnmounted(() => { gl.domElement.removeEventListener('webglcontextrestored', bake); env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); bow?.dispose(); curtain?.dispose(); gl.shadowMap.autoUpdate = true; });
 
     return () => (
         <>

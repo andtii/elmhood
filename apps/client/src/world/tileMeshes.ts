@@ -1,4 +1,5 @@
 // Turns generated tile data into three.js objects + physics trimeshes.
+import { atOnce } from './shadersAhead.ts';
 import { tileLoose } from '../physics/props/outOfTheWay.ts';
 import { topProps } from './ground/tops.ts';
 import { BufferAttribute, Mesh, Group, type Material, type Object3D } from 'three';
@@ -6,7 +7,7 @@ import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
 import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
-import { buildTrees, drifts, lawn, litter, meadow, undergrowth } from './nature/trees.ts';
+import { buildTrees, drifts, gutters, lawn, litter, meadow, undergrowth, windrows } from './nature/trees.ts';
 import { logColliders, undergrowthOf, type Growth } from './nature/undergrowthPlan.ts';
 import { clearingsOf } from './tileIndex.ts';
 import { isWood, meadowOf } from './light/tileColour.ts';
@@ -20,18 +21,21 @@ import type { Gap } from './nature/gaps.ts';
 import { tileBins } from '../places/routine.ts';
 import { tileGrounds } from '../playing/tileGrounds.ts';
 import { tileYards } from '../townsfolk/tileYards.ts';
+import { tileDoors } from '../townsfolk/homeDoors.ts';
 import { tileCats } from '../wildlife/tileCats.ts';
 import { openings } from './gardens/ways.ts';
 import { garageCars } from '../parking/parked.ts';
 import type { Edges } from './gardens/overEdges.ts';
 import { withYards, withoutYards } from './flatYard.ts';
-import { drawGardens, withGardens } from './gardens/gardens.ts';
+import { drawGardens } from './gardens/gardens.ts';
+import { withGardens } from './gardens/plan.ts';
 import { places } from '../places/store.ts';
+import { drawnFronts } from '../places/fronts.ts';
 import { buildProps } from './props/furniture.ts';
 import { setAside } from './props/lampsAside.ts';
-import { addLamps, lampsAt, removeLamps } from '../sky/lamps.ts';
+import { addLamps, windowLamps, lampsAt, removeLamps } from '../sky/lamps.ts';
 import { environment } from '../sky/environment.ts';
-import { seasonOf } from '../sky/season.ts';
+import { dayOfYear, seasonOf } from '../sky/season.ts';
 import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
 import { buildTownWater, shoreAt } from './water/townMesh.ts';
@@ -66,7 +70,7 @@ export const buildingMaterial = createBuildingMaterial();
 /** What the worker is to make of a tile (tileWork.ts). */
 export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = [], edges?: Edges): TileJob {
     const ids = new Set(t.buildings.map((b) => b.id));
-    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && p.door && ids.has(p.b) ? [[p.door.x, p.door.z] as [number, number]] : [])), gardens: !GARDENS_OFF, edges, cuts };
+    return { tile: t, streets, hand: [...hand], shops: drawnFronts(places.list, t.buildings), doors: places.list.flatMap((p) => (p.b && p.door && ids.has(p.b) ? [[p.door.x, p.door.z] as [number, number]] : [])), gardens: !GARDENS_OFF, day: dayOfYear(environment.date), edges, cuts };
 }
 
 /** A tile's objects, filled in by `steps`: short ones, to run in order over some frames (slots.ts). */
@@ -91,10 +95,16 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     t.props = withoutYards(t.props);
     topProps(t, work.tops);
     t.props = withYards(t.props, work.yards);
+    const fronts = work.homeDoors;
+    tileDoors.set(t.id, fronts);
+    disposables.push({ dispose: () => { if (tileDoors.get(t.id) === fronts) tileDoors.delete(t.id); } });
     // the light of the lamps by its houses' doors
     const doors = lampsAt(work.doorLamps), lampKey = `doors ${t.id}`;
     addLamps(lampKey, doors);
-    disposables.push({ dispose: () => removeLamps(lampKey, doors) });
+    // and out of its homes' windows
+    const panes = windowLamps(work.windows), paneKey = `windows ${t.id}`;
+    addLamps(paneKey, panes);
+    disposables.push({ dispose: () => { removeLamps(lampKey, doors); removeLamps(paneKey, panes); } });
     const mesh = (p: Packed | null, material: Material | Material[], name: string, shadow: boolean) => {
         if (!p) return;
         const g = unpack(p), m = new Mesh(g, material);
@@ -135,7 +145,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
             tex.flipY = true;
             // trenches / underpasses cut holes in the terrain, in the triangles they reach
             const shore = shoreOfTile(t.id);
-            const tm = [terrainMaterial(tex, [], !!shore), ...(work.cuts.length ? [terrainMaterial(tex, work.cuts, !!shore)] : [])];
+            const tm = [atOnce(terrainMaterial(tex, [], !!shore)), ...(work.cuts.length ? [atOnce(terrainMaterial(tex, work.cuts, !!shore))] : [])];
             disposables.push(...tm, tex);
             const ground = mesh(work.terrain, tm, 'terrain', false)!.geometry, all = ground.index!.count;
             if (shore) ground.setAttribute('aShore', new BufferAttribute(shoreAt(ground.getAttribute('position').array as Float32Array, t.terrain[0]!, shore), 2));
@@ -148,7 +158,9 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         },
         // Trees, hedges / fences / walls, street furniture (see nature/ and props/)
         part(() => buildTrees(t, trees)),
-        part(() => litter(t, trees)),
+        part(() => litter(t, trees, work.litter)),
+        part(() => windrows(t, work.rows)),
+        part(() => gutters(t, work.gutters)),
         part(() => drifts(t, trees)),
         () => { under = undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds); },
         part(() => undergrowth(t, under, (x, z) => isWood(t, x, z))),

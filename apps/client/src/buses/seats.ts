@@ -12,8 +12,17 @@ export type BusSpec = {
 };
 /** Where across the windscreen the two wipers turn, and how long they are (m). */
 export const WIPERS: readonly [number, number] = [-0.85, 0.12], WIPER_LONG = 0.75;
+/** A door's two leaves: how far each slides, from where to where along the bus and up it is, and its pane (from, to, foot, top). */
+export const leavesOf = (s: Pick<BusSpec, 'floor' | 'winHi'>, z0: number, z1: number) => {
+    const zm = (z0 + z1) / 2, y0 = s.floor + 0.05, y1 = s.winHi;
+    return ([[z0, zm, -1], [zm, z1, 1]] as const).map(([from, to, way]) => ({ far: way * (to - from) * 0.96, a: from + 0.008, e: to - 0.008, y0, y1, pane: [from + 0.055, to - 0.055, y0 + 0.13, y1 - 0.08] as const }));
+};
+
 /** How far out from the middle a wheel's well begins (models.ts: the shell's own, seen from outside). */
 export const WELL = (s: BusSpec) => s.width / 2 - 0.68;
+
+/** The rear window: how much of the back's half width it reaches out to, and half its width there (m: the back is a little narrower than the bus). */
+export const BEHIND = 0.62, REAR_PANE = (s: BusSpec) => (BEHIND * 0.95 * s.width) / 2;
 
 /** A seat: its middle across (x), the front edge of its cushion (z), the floor it stands on (y), which way it faces (-1: forward). */
 export type Seat = { x: number; z: number; y: number; face: -1 | 1; podium: boolean; fold: boolean };

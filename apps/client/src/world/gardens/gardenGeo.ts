@@ -21,7 +21,8 @@ export type Bushes = { at: number[]; size: number[]; from: number[] };
  *  the cars in their drives (drawn with the parked cars), the trampolines' mats (trampoline/ draws them); about the tile's middle (`at`). */
 export type GardenGeo = { at: [number, number]; things: Packed | null; hedges: Packed | null; bushes: Bushes; /** the garden's bushes, drawn as the trees are (nature/trees.ts `buildBushes`) */ shrubs: BushAt[]; collider: Trimesh | null; cars: Stall[]; mats: TrampolineMat[] };
 
-export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
+/** `day`: of the year, for what grows in the beds. */
+export function gardenGeo(t: GenTile, gardens: Garden[], day?: number): GardenGeo | null {
     const shrubs: BushAt[] = [], g = new Geo(), hedge = new Geo(), bushes: Bushes = { at: [], size: [], from: [] }, v: number[] = [], idx: number[] = [], cars: Stall[] = [], mats: TrampolineMat[] = [];
     const grid = t.terrain[0];
     const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;
@@ -35,8 +36,11 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
         if (it.kind === 'car') cars.push(driveway(it));   // (drawn with the parked cars)
         else if (it.kind === 'bush') shrubs.push({ x: it.x, y, z: it.z, yaw: it.yaw, s: it.s, v: it.v });
         else {
-            const m = thingModel(it.kind, it.v, it.s), to: [number, number, number] = [it.x - cx, y, it.z - cz];
+            const m = thingModel(it.kind, it.v, it.s, day), to: [number, number, number] = [it.x - cx, y, it.z - cz];
+            const first = g.count;
             g.append(m.rest, to, it.yaw);
+            // (a flower bed follows the ground, over a slope too)
+            if (it.kind === 'flowers') for (let i = first; i < g.count; i++) g.pos[i * 3 + 1]! += sampleGrid(grid, g.pos[i * 3]! + cx, g.pos[i * 3 + 2]! + cz) - y;
             if (m.leaves.count) {
                 bushes.at.push(it.x, it.z);
                 bushes.size.push(it.s);

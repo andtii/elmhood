@@ -1,3 +1,4 @@
+import { orPad } from '../words.ts';
 import * as T from 'three';
 import { synth } from '../../ambience/synth.ts';
 import { TOUCH } from '../../device.ts';
@@ -160,8 +161,8 @@ export class RinkView implements GameView {
         if (phase !== this.phase) this.element.dataset.phase = this.phase = phase;
         const local = seats === 'local', two = local || seats === 'online';
         const controls = local ? 'P1   WASD  ·  Mellanslag  ·  Vänster Shift\nP2   Pilar  ·  Höger Shift  ·  Enter' :
-            TOUCH ? 'Dra klubban med fingret. Tryck RUSA för ett snabbt skott.' :
-            'Pilar / WASD eller dra med musen\nMellanslag rusar  ·  Shift bromsar';
+            orPad(TOUCH ? 'Dra klubban med fingret. Tryck RUSA för ett snabbt skott.' :
+            'Pilar / WASD eller dra med musen\nMellanslag rusar  ·  Shift bromsar', (k) => `${k.go} flyttar\n${k.a} rusar  ·  ${k.b} bromsar`);
         const set = (key: string, value: string) => {
             const node = this.$(key);
             if (node.textContent !== value) node.textContent = value;
@@ -172,7 +173,7 @@ export class RinkView implements GameView {
             set('mode', phase === 'over' ? result + '   ' + g.goals.join(' – ') :
                 seats === 'waiting' ? 'Väntar på spelare 1…' : (local ? 'Två på samma tangentbord' : two ? 'Du är spelare ' + (g.view + 1) : seats === 'full' ? 'Fullt bord · solo' : 'Mot maskinen') + '  ·  Först till ' + WIN);
             set('guide', phase === 'over' ? 'Längsta duellen  ·  ' + g.bestRally + ' slag' + (g.bestBanks ? '  ·  ' + g.bestBanks + ' vallar' : '') + '\n' + g.scoreOf(g.view) + ' poäng' : controls);
-            set('go', (phase === 'ready' ? 'SPELA' : 'RETURMATCH') + (TOUCH ? '  →' : local ? '   ␣' : '   ↵'));
+            set('go', (phase === 'ready' ? 'SPELA' : 'RETURMATCH') + orPad(TOUCH ? '  →' : local ? '   ␣' : '   ↵', (k) => '   ' + k.a));
             set('record', record);
         }
         if (phase !== 'play') return;
@@ -184,7 +185,7 @@ export class RinkView implements GameView {
         }
         const match = g.goals.includes(WIN - 1);
         set('call', t - this.goalAt < .78 ? (g.goalBanks > 1 ? 'DUBBELVALL!' : g.goalBanks ? 'VALLSKOTT!' : 'MÅL!') : g.wait ? 'TEKNING' : g.rally > 3 ? g.rally + ' SLAG' : match ? 'MATCHBOLL' : '');
-        set('hint', local ? 'WASD  +  Mellanslag     /     Pilar  +  Höger Shift' : TOUCH ? '' : 'Mellanslag / A   Rusa     ·     Shift / X   Bromsa');
+        set('hint', local ? 'WASD  +  Mellanslag     /     Pilar  +  Höger Shift' : orPad(TOUCH ? '' : 'Mellanslag / A   Rusa     ·     Shift / X   Bromsa', (k) => `${k.a}   Rusa     ·     ${k.b}   Bromsa`));
     }
 
     dispose() {

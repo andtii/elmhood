@@ -1,9 +1,11 @@
 import { clear, text } from './kit.ts';
+import type { PadKeys } from './types.ts';
 
 export const PUCK = {
     id: 'luftpuck', title: 'Luftpuck', tag: '2P', colour: '#38edda', seats: 2,
     blurb: 'Airhockey mot maskinen eller en vän, först till sju',
     howto: 'Pilar / WASD flyttar · Mellanslag rusar · Shift bromsar',
+    padHow: (k: PadKeys) => `${k.go} flyttar · ${k.a} rusar · ${k.b} bromsar`,
     preview(g: CanvasRenderingContext2D, t: number) {
         clear(g, '#102842');
         g.fillStyle = '#d1f6fc'; g.fillRect(10, 10, 220, 300);

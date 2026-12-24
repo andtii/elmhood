@@ -75,6 +75,8 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables and on the whole of its left end by the garage, not round the garage door: a wall has one material along its length.
 - Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
 - **467**: a flat garage in black boards with a white door at its north end isn't in the map: `garden.buildings` has it. Its drive of blocks begins level with the house's right end and is 4 to 5 m wide (within a metre); the bush by its wall stands left of the window here, so as not to hide it. Its front is about 5.5 m behind the house's (May 2026); how deep it is wasn't seen (at least 4.5 m).
+- **468**: the walk of slabs from its door to the drive is a guess.
+- **497**: the stones and the hedge behind them end some 8 m sooner than in life: farther on lies …498's drive here.
 - **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. The window pair high in its main gable sits 0.5 m
   lower and nearer the door than in life, to fit under the slope. Its south and back sides weren't seen.
 - **469**: the part towards the street has a gable here, since it stands out from the outline; in life it seemed to have its eaves there.

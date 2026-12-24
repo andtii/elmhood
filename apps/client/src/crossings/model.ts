@@ -1,16 +1,18 @@
 // A level crossing's things as geometry: posts with the cross and the signal (post.ts), the machines that lift
 // the barriers and the gantries in one mesh, the barriers in another (one model, an instance each), the
 // lamps apart (they light up). Shapes after the photos and the standard named in docs/design/crossings.md.
-import { BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import { Geo, hex, type V3 } from '../world/nature/geo.ts';
 import type { Crossing } from '@elmhood/protocol';
+import { lens } from '../world/lens.ts';
 import { at, project, type Line } from '../world/rail/railData.ts';
 import { RAIL_C } from '../world/rail/rails.ts';
-import { JOINT, PANEL_HALF, SLAB_GREY } from '../world/light/crossings.ts';
+import { SURF } from '../world/ground/surf.ts';
+import { DRIVEN, JOINT, PANEL_HALF, SLAB_GREY } from '../world/light/crossings.ts';
 import { ARM_UP, ARM_Y, type Arm, type Gantry, type Layout } from './layout.ts';
-import { board, DARK, GREY, LAMPS, LAMP_R, LAMP_Z, post, RED, WHITE, YELLOW } from './post.ts';
+import { cabinet, CONCRETE, PANEL } from './cabinet.ts';
+import { board, DARK, GREY, LAMPS, LAMP_R, LAMP_Z, post, RED, YELLOW } from './post.ts';
 
-const CONCRETE = hex('#8d8b85'), PANEL = hex('#a9afb1');
 function machine(): Geo {
     const g = new Geo();
     g.box([-0.34, -0.3, -0.42], [0.34, 0.1, 0.24], CONCRETE);
@@ -21,19 +23,6 @@ function machine(): Geo {
     g.tube([0, ARM_Y, 0.1], [0, ARM_Y, 0.24], 0.08, 0.08, 8, DARK);
     return g;
 }
-/** The grey cabinet with the crossing's works, doors with a yellow mark on +z. */
-function cabinet(): Geo {
-    const g = new Geo();
-    g.box([-0.85, -0.4, -0.42], [0.85, 0.12, 0.42], CONCRETE);
-    g.box([-0.8, 0.12, -0.36], [0.8, 1.6, 0.36], PANEL);
-    g.box([-0.86, 1.6, -0.42], [0.86, 1.67, 0.42], DARK);
-    for (const x of [-0.78, 0.02]) g.box([x, 0.2, 0.36], [x + 0.76, 1.54, 0.375], GREY);
-    g.box([-0.07, 0.8, 0.375], [-0.04, 1.0, 0.4], DARK);
-    g.fan([[-0.55, 1.12, 0.38], [-0.27, 1.12, 0.38], [-0.41, 1.36, 0.38]], [0, 0, 1], YELLOW);
-    for (let i = 0; i < 4; i++) g.box([0.2, 1.28 + i * 0.05, 0.375], [0.6, 1.3 + i * 0.05, 0.382], DARK);
-    return g;
-}
-
 /** Yellow with a red edge and a red flash: the wire above is live. */
 function gantry(o: Gantry, ya: number, yb: number): Geo {
     const g = new Geo(), top = Math.max(ya, yb) + 4.6, r = 0.07;
@@ -61,14 +50,13 @@ export function standing(l: Layout, tracks: number, y: Heights): BufferGeometry 
     return g.geometry();
 }
 
-/** Both posts' lamps of one kind, as discs in world coordinates. */
+/** Both posts' lamps of one kind, as lenses in world coordinates. */
 export function lampGeo(l: Layout, kind: keyof typeof LAMPS, y: Heights): { geo: BufferGeometry; at: V3[] } {
     const g = new Geo(), at: V3[] = [], [lx, ly] = LAMPS[kind];
     for (const p of l.posts) {
         if (!p.lights) continue;
-        const disc = new Geo(), pts: V3[] = [];
-        for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * Math.PI; pts.push([lx + Math.cos(a) * LAMP_R, ly + Math.sin(a) * LAMP_R, LAMP_Z]); }
-        disc.fan(pts, [0, 0, 1], WHITE);
+        const disc = new Geo();
+        lens(disc, lx, ly, LAMP_Z, LAMP_R);
         const yaw = Math.atan2(p.nx, p.nz), o: V3 = [p.x, y(p.x, p.z), p.z];
         g.append(disc, o, yaw);
         at.push([o[0] + lx * Math.cos(yaw) + 0.3 * Math.sin(yaw), o[1] + ly, o[2] - lx * Math.sin(yaw) + 0.3 * Math.cos(yaw)]);
@@ -95,20 +83,29 @@ const SLAB_LIFT = 0.012, SEAM = 0.035, PIECE = JOINT / 6;
 /** The rails where they lie in the street, along `tracks`: each with its groove on the inner side, between slabs of concrete as out in the country (world/light/crossings.ts), and the
  *  stop lines before them. `paved` is the height
  *  of the street's surface, null beside it (there the rails are the track's own); the path has none of its own, so `ground` + its asphalt. */
-export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: number) => number | null, ground: Heights, stops: Layout['stops'] = []): BufferGeometry {
+export function* railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: number) => number | null, ground: Heights, stops: Layout['stops'] = []): Generator<void, BufferGeometry> {
     const g = new Geo(), [dx, dz] = c.dir as [number, number], here = { x: 0, y: 0, z: 0, tx: 0, tz: 1, i: 0 };
+    // (each point asked for once: neighbouring pieces share theirs, and `paved` is a ray into the ground)
+    const had = new Map<string, V3 | null>();
     const inStreet = (x: number, z: number): V3 | null => {
+        const key = `${x.toFixed(3)},${z.toFixed(3)}`, was = had.get(key);
+        if (was !== undefined) return was;
         const side = -dz * (x - c.x) + dx * (z - c.z);
         const y = c.path && Math.abs(side - c.path.side) <= c.path.half ? ground(x, z) + PATH : paved(x, z);
-        return y === null ? null : [x, y + LIFT, z];
+        const p: V3 | null = y === null ? null : [x, y + LIFT, z];
+        had.set(key, p);
+        return p;
     };
     for (const l of tracks) {
         const near = project(l, c.x, c.z);
         if (near.d > c.reach) continue;
         const from = Math.max(0, near.s - OVER), n = Math.ceil((Math.min(l.len, near.s + OVER) - from) / 0.25);
         // the slabs: between the rails and on either side, a new one every JOINT m
-        for (const [a, b] of [[-PANEL_HALF, -RAIL_C - HEAD / 2], [-RAIL_C + HEAD / 2 + GROOVE, RAIL_C - HEAD / 2 - GROOVE], [RAIL_C + HEAD / 2, PANEL_HALF]] as const) for (let i = 0; i * PIECE < n * 0.25; i++) {
+        // (in strips, or the street's folds came up through their middles)
+        const inner = RAIL_C - HEAD / 2 - GROOVE, outer = RAIL_C + HEAD / 2, mid = (outer + PANEL_HALF) / 2;
+        for (const [a, b] of [[-PANEL_HALF, -mid], [-mid, -outer], [-inner, -inner / 2], [-inner / 2, 0], [0, inner / 2], [inner / 2, inner], [outer, mid], [mid, PANEL_HALF]] as const) for (let i = 0; i * PIECE < n * 0.25; i++) {
             const s = i * PIECE, row = [s + (i % 6 ? 0 : SEAM), s + PIECE].map((u) => { at(l, from + u, here); return [a, b].map((w) => inStreet(here.x - here.tz * w, here.z + here.tx * w)); });
+            if (i % 12 === 11) yield;
             const quad = [row[0]![0], row[0]![1], row[1]![1], row[1]![0]].filter((p): p is V3 => !!p).map(([x, y, z]): V3 => [x, y - LIFT + SLAB_LIFT, z]);
             if (quad.length === 4) g.fan(quad, [0, 1, 0], SLAB);
         }
@@ -120,6 +117,7 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
                 const quad = [last[0], last[1], now[1], now[0]].filter((p): p is V3 => !!p);
                 if (quad.length === 4) g.fan(k > 0 ? quad : quad.reverse(), [0, 1, 0], col);
                 last = now;
+                if (i % 24 === 23) yield;
             }
         }
     }
@@ -131,7 +129,11 @@ export function railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numbe
         const up = (r[2] - p[2]) * (o[0] - p[0]) - (r[0] - p[0]) * (o[2] - p[2]);
         g.fan(up > 0 ? [p, r, o, e] : [e, o, r, p], [0, 1, 0], LINE);
     }
-    return g.geometry();
+    // drawn with the street's own material (ground/materials.ts): what it is of, and how little snow lies there
+    const geo = g.geometry(), all = Array.from({ length: g.count }, (_, i) => i);
+    geo.setAttribute('tuv', new Float32BufferAttribute(all.flatMap((i) => [g.pos[i * 3]!, g.pos[i * 3 + 2]!]), 2));
+    geo.setAttribute('surf', new Float32BufferAttribute(all.flatMap(() => [SURF.plain, 0.8, DRIVEN]), 3));
+    return geo;
 }
 /** How wide a stop line is (m). */
 const STOP_W = 0.4;

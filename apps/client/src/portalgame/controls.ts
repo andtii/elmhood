@@ -2,12 +2,7 @@
 // stick and buttons on a touch screen. Each game says which keys and buttons it has, and makes them into its own steering.
 // A key let go is heard by the town too: one walks in with W down, and else the town would think it still is on coming back.
 import { typingIn } from '../hud/typing.ts';
-
-const connected = () => navigator.getGamepads?.().find((g) => g?.connected) ?? null;
-/** A gamepad's stick: nothing near the middle. */
-export const stick = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.12) / 0.88;
-/** The same for steering: finer near the middle than at the edge. */
-export const steerStick = (v: number) => { const k = stick(v); return Math.sign(k) * Math.abs(k) ** 1.35; };
+import { gamepad, presses } from '../input/pad.ts';
 
 export type Controls<A extends string, P extends string> = {
     /** by the key's place (KeyboardEvent.code): what it does while held, and what a press of it does */
@@ -21,7 +16,7 @@ export type Controls<A extends string, P extends string> = {
 export type TouchButton<A extends string, P extends string> = { label: string; big?: boolean } & ({ hold: A } | { press: P });
 
 export function listen<A extends string, P extends string>({ hold, press, pad, on, cleared }: Controls<A, P>) {
-    const held = new Set<A>(), touch = { x: 0, y: 0 }; let was: boolean[] = [];
+    const held = new Set<A>(), touch = { x: 0, y: 0 }; const pressed = presses();
     // (Space and Enter on a button press that button)
     const onButton = (e: KeyboardEvent) => e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space');
     const down = (e: KeyboardEvent) => {
@@ -38,11 +33,11 @@ export function listen<A extends string, P extends string>({ hold, press, pad, o
         axis: (less: A, more: A) => (held.has(more) ? 1 : 0) - (held.has(less) ? 1 : 0),
         /** The gamepad there is, once a picture: its new presses are told first. */
         gamepad(): Gamepad | null {
-            const p = connected(); if (!p) return null;
-            const now = pad.map(([n]) => !!p.buttons[n]?.pressed), old = was; was = now; now.forEach((v, i) => { if (v && !old[i]) on(pad[i]![1]); }); return p;
+            const p = gamepad(); if (!p) return null;
+            const now = pad.filter(([n]) => pressed(p, n)); for (const [, what] of now) on(what); return p;
         },
         /** A shake in the hands, on a gamepad that can: k 0..1. */
-        shake(k: number) { void connected()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 90 + 220 * k, strongMagnitude: k, weakMagnitude: k * 0.6 }).catch(() => {}); },
+        shake(k: number) { void gamepad()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 90 + 220 * k, strongMagnitude: k, weakMagnitude: k * 0.6 }).catch(() => {}); },
         /** The stick and the buttons, put into `into`; the game's css draws them (`<cls>-touch`, `-stick`, `-btns`, `.big`). */
         touchPad(into: HTMLElement, cls: string, buttons: TouchButton<A, P>[]): HTMLElement {
             const root = document.createElement('div'); root.className = `${cls}-touch`; root.innerHTML = `<div class="${cls}-stick"><i></i></div><div class="${cls}-btns"></div>`; into.append(root);

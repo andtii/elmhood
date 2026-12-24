@@ -4,17 +4,26 @@
 import { Color, MeshToonMaterial } from 'three';
 import { SHADE, figureMaterial } from '../../kuller/material.ts';
 import { figureLight } from '../../sky/materials.ts';
+import { ground } from '../../sky/worldShading.ts';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../../vehicles/coat.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
-import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
+import { BARK, BOGIE, BOX, FITTING, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
+import { NEARBY, UNDER_IT } from './under.ts';
+import { DROPS } from '../../vehicles/wear.ts';
+import { ENDWAYS, PANE_DROPS, SNOWED, WORN } from './wear.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
 export const WHITE = 1, RED = 2, LIT = 4, HOLLOW = 8;
 
+/** Inside a rounded box where it is below 0; and a pane's glass, within its rubber. */
+export const BOXED = 'float boxed( vec2 q, vec2 h, float r ) { vec2 e = abs( q ) - h + r; return length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ) - r; }';
+export const IN_PANE = 'boxed( vData.xy, vData.zw, min( 0.1, vData.z * 0.45 ) ) < -0.035';
+
 const glsl = (c: string) => { const { r, g, b } = new Color(c); return `vec3( ${[r, g, b].map((v) => v.toFixed(5)).join(', ')} )`; };
 
 const VERT = /* glsl */ `
+uniform vec3 uGround;
 attribute vec4 aKind;    // what it is, how it moves, whose paint (a leaf: which way it slides + 1, and 4 x whose paint), how far a leaf slides (cm)
 attribute vec4 aData;    // a pane: place in it and half its size (a cab's: less than 0 wide); a mark: its place in the atlas; a wheel: middle, its bogie's pivot, how fast it turns
 attribute vec4 iMove;    // wheels' turn, doors open on the right and on the left, lamps
@@ -22,6 +31,7 @@ attribute vec4 iTrain;   // bogies' turn (front, rear), its row in the atlas, a 
 flat varying vec4 vWhat; // kind, paint, lamps, row
 varying vec4 vData;
 varying vec3 vSpot, vRay;
+flat varying float vTurn, vOn;   // how far the wheel has turned; 1 on a wheel, 0.5 on what else is on a bogie
 vec3 bogieTurn( vec3 p, bool point ) {
     float at = point ? aData.z : 0.0;
     if ( aKind.y > ${WHEELS}.0 - 0.5 ) {
@@ -38,13 +48,14 @@ vec3 bogieTurn( vec3 p, bool point ) {
 
 const FRAG = /* glsl */ `
 flat varying vec4 vWhat;
+flat varying float vTurn, vOn;
 varying vec4 vData;
 varying vec3 vSpot, vRay;
 uniform sampler2D tAtlas;
 ${SKY_UNIFORMS}
 ${SKY_TO}
 float lit( float d ) { return clamp( 0.5 - d / max( fwidth( d ), 1e-4 ), 0.0, 1.0 ); }   // inside a shape whose edge is at 0, smooth at any distance
-float boxed( vec2 q, vec2 h, float r ) { vec2 e = abs( q ) - h + r; return length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ) - r; }
+${BOXED}
 vec3 shine = vec3( 0.0 );
 float glassy = 0.0;
 
@@ -352,13 +363,13 @@ const COLOUR = /* glsl */ `
 {
     float kind = vWhat.x;
     bool lamps = mod( vWhat.z, 8.0 ) > 3.5;
-    if ( vWhat.z > 7.5 && ( kind == ${INSIDE}.0 || ( kind == ${PANE}.0 && vData.z > 0.0 && boxed( vData.xy, vData.zw, min( 0.1, vData.z * 0.45 ) ) < -0.035 ) ) ) discard;
-    if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${SJBLACK}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = sjBlack( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${SNALL}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = snall( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${X55}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x55( vSpot, diffuseColor.rgb );
+    if ( vWhat.z > 7.5 && ( kind == ${INSIDE}.0 || ( kind == ${PANE}.0 && vData.z > 0.0 && ${IN_PANE} ) ) ) discard;
+    if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${SJBLACK}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = sjBlack( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${SNALL}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = snall( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${X55}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = x55( vSpot, diffuseColor.rgb );
     if ( kind == ${WORD}.0 ) {
         vec3 under = snall( vSpot, abs( vData.z ) > 0.5 ? ${glsl(SNALL_RED)} : ${glsl(SNALL_WHITE)} );
         diffuseColor.rgb = mix( under, diffuseColor.rgb, texture2D( tAtlas, vData.xy ).a );
@@ -379,16 +390,33 @@ const COLOUR = /* glsl */ `
         if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${KROSATAG}.0 || vWhat.y == ${X55}.0 ? vec3( 0.02 ) : vec3( 0.85 ), ink );
         else if ( vWhat.y == ${SJBLACK}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85 ), ink );   // (printed)
         else { diffuseColor.rgb = vec3( 0.01 ); shine += ( vWhat.y == ${KROSATAG}.0 ? vec3( 0.55, 0.95, 0.12 ) : vec3( 1.0, 0.5, 0.06 ) ) * ink; }
-    } else if ( kind == ${HEAD}.0 ) { if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ); }
-    else if ( kind == ${TAIL}.0 ) { if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ); }
+    } else if ( kind == ${FITTING}.0 ) diffuseColor.rgb = fitted( diffuseColor.rgb, vData.xy, vData.w );
+    else if ( kind == ${HEAD}.0 ) {
+        float on = 1.0;
+        if ( vData.w > 0.5 ) diffuseColor.rgb = headlamp( vData.xy, min( uGlassLight, 1.0 ), on );
+        if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ) * on;
+    }
+    else if ( kind == ${TAIL}.0 ) {
+        float on = 1.0;
+        if ( vData.w > 0.5 ) diffuseColor.rgb *= tailLamp( vData.xy, on );
+        if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ) * on;
+    }
     else if ( kind == ${INSIDE}.0 ) { if ( lamps ) shine += diffuseColor.rgb * vec3( 0.75, 0.66, 0.5 ); else diffuseColor.rgb *= 0.55; }
     else if ( kind == ${ROOM}.0 ) { vec3 n = inverseTransformDirection( normalize( vNormal ), viewMatrix ), c = room( diffuseColor.rgb, n ); shine += c * ( vWhat.y == ${LAMP}.0 ? vec3( 1.0 ) : roomLight( n ) ); diffuseColor.rgb = vec3( 0.0 ); }
     else if ( kind == ${RIBS}.0 && vWhat.y == ${BOX}.0 ) {
         float g = ( vSpot.x + vSpot.z ) * 3.6;
         diffuseColor.rgb *= mix( 0.62 + 0.46 * smoothstep( 0.14, 0.3, abs( fract( g ) - 0.5 ) ), 0.88, smoothstep( 0.25, 0.7, fwidth( g ) ) );
     } else if ( kind == ${RIBS}.0 ) diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.15, 0.5, abs( fract( vSpot.x * 11.0 ) - 0.5 ) );
+    else if ( kind == ${STRIPES}.0 && vOn > 0.25 ) diffuseColor.rgb *= coils( vSpot );
     else if ( kind == ${STRIPES}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), clamp( 0.5 - ( abs( fract( ( vSpot.y + abs( vSpot.z ) ) * 9.0 ) - 0.5 ) - 0.25 ) / max( fwidth( vSpot.y ) * 9.0 + fwidth( vSpot.z ) * 9.0, 1e-4 ), 0.0, 1.0 ) );
 }
+#ifdef COAT
+${NEARBY}
+if ( vWhat.y == ${MATT}.0 && vWhat.x == ${PAINT}.0 ) diffuseColor.rgb = canvas( diffuseColor.rgb, vSpot );
+if ( vWhat.y == ${BARK}.0 && vWhat.x == ${PAINT}.0 ) diffuseColor.rgb = bark( diffuseColor.rgb, vSpot );
+if ( vWhat.x == ${PAINT}.0 && worn > 0.0 && vSpot.y < 1.3 ) diffuseColor.rgb = mix( diffuseColor.rgb, vOn > 0.75 ? wheel( diffuseColor.rgb ) : vOn < 0.25 ? underFloor( diffuseColor.rgb, vSpot ) : diffuseColor.rgb, worn );
+#endif
+${WORN}
 `;
 
 const GLOW = /* glsl */ `
@@ -396,19 +424,20 @@ const GLOW = /* glsl */ `
 float coat = 0.0;
 #ifdef COAT
 // what is painted (not logs or canvas, nor what is under the floor or between the cars, which is black and matt) has the cars' clear coat
-if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x == ${NUMBER}.0 || vWhat.x == ${WORD}.0 ) && vWhat.y != ${MATT}.0 && ( vWhat.y > 0.5 || max( vColor.r, max( vColor.g, vColor.b ) ) > 0.09 ) ) {
+if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x == ${NUMBER}.0 || vWhat.x == ${WORD}.0 || vWhat.x == ${FITTING}.0 ) && vWhat.y != ${MATT}.0 && vWhat.y != ${BARK}.0 && ( vWhat.y > 0.5 || max( vColor.r, max( vColor.g, vColor.b ) ) > 0.09 ) ) {
     ${HOW_COATED}
     // less of the sky's light reaches it the nearer the ground
     diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.35, 1.5, vSpot.y ) );
     if ( coated > 0.0 ) {
         vec3 gv = normalize( vViewPosition );
         float gf = 1.0 - saturate( dot( normal, gv ) );
-        coated *= 1.0 - glassy;
+        coated *= ( 1.0 - glassy ) * ( 1.0 - min( 1.0, abs( vColor.a - 1.0 ) ) );
         ${COAT_ON}
     }
 }
 #endif
 if ( glassy > 0.0 ) {
+    ${DROPS('vSpot', '0.0', { to: PANE_DROPS, dn: `vec3( vColor.a < ${(ENDWAYS + 0.005).toFixed(3)} ? 1.0 : 0.0, 0.0, 0.5 )` })}
     vec3 sky = uSkyHorizon * uGlassLight, seen = vWhat.x == ${PANE}.0 && vData.z > 0.0 ? saloon( vSpot, normalize( vRay ), mod( vWhat.z, 8.0 ) > 3.5 ? 1.0 - 0.6 * min( uGlassLight, 1.0 ) : 0.0, sky ) : vec3( 0.02 ) + sky * 0.05;
     vec3 gv = normalize( vViewPosition );
     vec3 gr = inverseTransformDirection( reflect( -gv, normal ), viewMatrix );
@@ -416,7 +445,7 @@ if ( glassy > 0.0 ) {
     vec3 gs = skyTo( gr.y );
     if ( vWhat.x == ${PANE}.0 && vWhat.y == ${X55}.0 ) { float day = min( uGlassLight, 1.0 ); seen *= 1.0 - 0.88 * day; gs *= 1.0 - 0.72 * day; }   // (dark glass, one long band with what is between)
     diffuseColor.rgb *= 1.0 - glassy;
-    totalEmissiveRadiance += glassy * ( seen + gs * ( 0.06 + 0.5 * gf ) * uGlassLight );
+    totalEmissiveRadiance += glassy * ( seen + gs * ( 0.06 + 0.5 * gf + 0.3 * bead ) * uGlassLight );
 }
 totalEmissiveRadiance += shine;
 `;
@@ -426,10 +455,11 @@ function make() {
     m.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, {
             kullerShade: { value: SHADE }, uFigureLight: figureLight, tAtlas: { value: atlas() },
-            ...skyUniforms(),
+            uGround: { value: ground }, ...skyUniforms(),
         });
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\n${VERT}`)
+            .replace('#include <color_vertex>', `#include <color_vertex>\n${SNOWED(BOGIE, WHEELS)}`)
             .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nif ( aKind.y > ${BOGIE}.0 - 0.5 ) objectNormal = bogieTurn( objectNormal, false );`)
             .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
 if ( aKind.y > ${BOGIE}.0 - 0.5 ) transformed = bogieTurn( transformed, true );
@@ -438,6 +468,8 @@ else if ( aKind.y > ${LEAF}.0 - 0.5 ) {
     transformed += vec3( ( mod( aKind.z, 4.0 ) - 1.0 ) * aKind.w * 0.01 * smoothstep( 0.2, 1.0, open ), 0.0, side * 0.07 * smoothstep( 0.0, 0.25, open ) );
 }
 vWhat = vec4( aKind.x, aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 ? floor( aKind.z / 4.0 ) : aKind.z, iMove.w, iTrain.z );
+vTurn = iMove.x * aData.w;
+vOn = aKind.y > ${WHEELS}.0 - 0.5 ? 1.0 : aKind.y > ${BOGIE}.0 - 0.5 ? 0.5 : 0.0;
 vData = aData;
 // (an open door's leaf hangs before the car's side: nothing to look into, so its pane is dark glass)
 if ( aKind.x == ${PANE}.0 && aKind.y > ${LEAF}.0 - 0.5 && aKind.y < ${LEAF}.0 + 0.5 && ( position.z > 0.0 ? iMove.y : iMove.z ) > 0.05 ) vData.z = -abs( vData.z );
@@ -447,6 +479,7 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
 #endif`);
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', `#include <common>\nuniform float kullerShade;\nuniform vec3 uFigureLight;\n${SKY_IN_IT}\n${COAT}${FRAG}`)
+            .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${UNDER_IT}`)
             .replace('#include <color_fragment>', COLOUR)
             .replace('#include <emissivemap_fragment>', GLOW)
             .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -456,7 +489,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * ( 0.25 + 0.8 * coat );
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-15';
+    m.customProgramCacheKey = () => 'train-19';
     return m;
 }
 let material: MeshToonMaterial | null = null;

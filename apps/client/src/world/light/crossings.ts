@@ -5,6 +5,7 @@
 // right of the road. Those with lights are in town/crossings.json: what stands there is ../../crossings/'s.
 // Pure, no three: it runs in the light worker.
 
+import { TRACK, lying } from '../ground/plough.ts';
 import type { FarRoad } from './roads.ts';
 
 type XZ = [number, number];
@@ -13,7 +14,7 @@ type V3 = [number, number, number];
 /** One track of a crossing: where the road's middle line meets it, the rail's top there and its direction. */
 export type CrossingTrack = { x: number; z: number; y: number; rx: number; rz: number };
 /** A road over the line at the rails' height: its middle point, direction (ux, uz), width, and the tracks it crosses. */
-export type Crossing = { x: number; z: number; ux: number; uz: number; w: number; kind: string; oneway: boolean; tracks: CrossingTrack[] };
+export type Crossing = { x: number; z: number; ux: number; uz: number; w: number; kind: string; oneway: boolean; tracks: CrossingTrack[]; /** a road of gravel */ loose?: boolean };
 
 /** The ground under a road over the track lies this far under the rails' top (m): the road on it lies some 6 cm under
  *  the rails, and the panels (PANEL_DOWN) stand clear of it however the ground's coarse grid lays it. */
@@ -33,7 +34,7 @@ export const SIGN_FROM_RAIL = 4.5, SIGN_OUT = 0.9;
 const smooth = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
 /** A road's line as the crossings look at it: its points (m), width, kind, whether it is one way (along its points). */
-export type CrossLine = { pts: XZ[]; w: number; kind: string; oneway?: boolean };
+export type CrossLine = { pts: XZ[]; w: number; kind: string; oneway?: boolean; loose?: boolean };
 
 /** The level crossings of `roads` (a far block's: bridges, `b`, are none) with the rails (segments x, y, z, x, y, z…)
  *  within `margin` m of the box from (x0, z0), `size` m square. `natural(x, z)`: the ground as the terrain model has it. */
@@ -44,7 +45,7 @@ export function levelCrossings(roads: FarRoad[], rails: ArrayLike<number>, natur
         if (r.b) continue;
         const pts: XZ[] = [];
         for (let k = 0; k + 1 < r.p.length; k += 2) pts.push([r.p[k]! / 10, r.p[k + 1]! / 10]);
-        lines.push({ pts, w: r.w, kind: r.k, oneway: !!r.o });
+        lines.push({ pts, w: r.w, kind: r.k, oneway: !!r.o, loose: !!r.g });
     }
     return crossingsOf(lines, rails, (x, z, top) => Math.abs(top - natural(x, z)) <= bank, x0, z0, size, margin);
 }
@@ -82,7 +83,7 @@ export function crossingsOf(lines: CrossLine[], rails: ArrayLike<number>, level:
         }
         for (const g of groups) {
             const x = g.reduce((s, m) => s + m.t.x, 0) / g.length, z = g.reduce((s, m) => s + m.t.z, 0) / g.length;
-            out.push({ x, z, ux: g[0]!.ux, uz: g[0]!.uz, w: r.w, kind: r.kind, oneway: !!r.oneway, tracks: g.map((m) => m.t) });
+            out.push({ x, z, ux: g[0]!.ux, uz: g[0]!.uz, w: r.w, kind: r.kind, oneway: !!r.oneway, tracks: g.map((m) => m.t), ...(r.loose ? { loose: true } : {}) });
         }
     }
     return out;
@@ -189,14 +190,16 @@ export type Solid = { v: number[]; i: number[] };
 
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as V3;
 const S_PLAIN = 3;
+/** What a crossing's surf says of the snow on it: every car goes over it, so no more lies there than in the wheels' tracks. */
+export const DRIVEN = lying(TRACK);
 /** How far under the rails' top the panels' top lies, and how deep their edges go into the ground (m). */
 export const PANEL_DOWN = 0.015, PANEL_DEPTH = 0.3;
 const SLAB = lin(SLAB_GREY), GROOVE_C = lin('#1e1e1f'), JOINT_C = lin('#5f5e5a'), EDGE = lin('#6e6c67');
 
 /** A flat quad, wound to face its normal `n`; solid too, where `solid` is given. */
-function quad(o: PanelOut, q: V3[], n: V3, c: V3, solid?: Solid) {
+function quad(o: PanelOut, q: V3[], n: V3, c: V3, solid?: Solid, type = S_PLAIN) {
     const base = o.pos.length / 3;
-    for (const v of q) { o.pos.push(v[0], v[1], v[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(v[0] + v[1], v[2] + v[1]); o.srf.push(S_PLAIN, 0.9, 99); }
+    for (const v of q) { o.pos.push(v[0], v[1], v[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(v[0] + v[1], v[2] + v[1]); o.srf.push(type, 0.92, DRIVEN); }
     const ux = q[1]![0] - q[0]![0], uy = q[1]![1] - q[0]![1], uz = q[1]![2] - q[0]![2], vx = q[2]![0] - q[0]![0], vy = q[2]![1] - q[0]![1], vz = q[2]![2] - q[0]![2];
     const same = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] > 0;
     if (same) o.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); else o.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
@@ -206,10 +209,37 @@ function quad(o: PanelOut, q: V3[], n: V3, c: V3, solid?: Solid) {
     for (const k of o.idx.slice(-6)) solid.i.push(at + k - base);
 }
 
+/** The road beside the panels: its height (m over the sea) at a place, its colour and its kind of surface. */
+export type Beside = { at(x: number, z: number): number; c: V3; type: number };
+/** The road comes up to a panel's edge over this far (m), in pieces so long. */
+const FILLET = 1.1, FILLET_PIECE = 1.2;
+
+/** The road laid up to the panels of track `t` on both sides of them, so there is no edge to go over: from their top down to the road, FILLET m out. */
+function fillets(o: PanelOut, c: Crossing, t: CrossingTrack, road: Beside, solid?: Solid) {
+    const s = sinOf(c, t), a = (c.w / 2 - 0.1) / s, y = t.y - PANEL_DOWN, n = Math.ceil((2 * a) / FILLET_PIECE);
+    for (const side of [-1, 1]) {
+        // a point `l` m along the track, `f` 0 (the panel's edge) .. 1 (the road) of the way out; never under the road
+        const P = (l: number, f: number): V3 => {
+            const d = (side * (PANEL_HALF + FILLET * f)) / s, x = t.x + t.rx * l + c.ux * d, z = t.z + t.rz * l + c.uz * d, on = road.at(x, z) + 0.004;
+            return [x, f ? Math.max(on, y + (on - y) * f) : y, z];
+        };
+        const low = (p: V3): V3 => [p[0], p[1] - 0.25, p[2]];
+        for (let k = 0; k < n; k++) for (const [f, g] of [[0, 0.5], [0.5, 1]] as const) {
+            const l0 = -a + (2 * a * k) / n, l1 = -a + (2 * a * (k + 1)) / n, q = [P(l0, f), P(l1, f), P(l1, g), P(l0, g)];
+            quad(o, q, [0, 1, 0], road.c, solid, road.type);
+            // its ends, at the road's edges
+            if (k === 0) quad(o, [q[0]!, q[3]!, low(q[3]!), low(q[0]!)], [-t.rx, 0, -t.rz], road.c);
+            if (k === n - 1) quad(o, [q[1]!, q[2]!, low(q[2]!), low(q[1]!)], [t.rx, 0, t.rz], road.c);
+        }
+    }
+}
+
 /** The panels of the tracks of `c` that `keep` keeps (by index), level with the rails as real ones are, whatever
  *  the ground under them does: a slab PANEL_DOWN under the rails' top with its edges down into the ground, and
- *  its grooves and joints on it. What is solid of them goes into `solid`: one walks on the panels, over the road beside them. */
-export function panelMesh(o: PanelOut, c: Crossing, keep: (k: number) => boolean = () => true, solid?: Solid) {
+ *  its grooves and joints on it. What is solid of them goes into `solid`: one walks on the panels, over the road beside them.
+ *  `road`: how high the road beside them is, and what it is made of; it is filled up to the panels' long edges (`fillets`). */
+export function panelMesh(o: PanelOut, c: Crossing, keep: (k: number) => boolean = () => true, solid?: Solid, road?: Beside) {
+    if (road) c.tracks.forEach((t, k) => { if (keep(k)) fillets(o, c, t, road, solid); });
     for (const p of panelPieces(c)) {
         const t = c.tracks[p.track]!;
         if (!keep(p.track)) continue;

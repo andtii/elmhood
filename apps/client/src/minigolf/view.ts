@@ -3,7 +3,6 @@ import { MeshBuilder } from '@elmhood/town-kit';
 import { halo, reflections, print } from '../games/table/print.ts';
 import { showRoom } from '../games/table/room.ts';
 import { disposeScene } from '../world/disposeScene.ts';
-import { padNav } from '../games/pad.ts';
 import { typingIn } from '../hud/typing.ts';
 import { LITE } from '../device.ts';
 import { strength, setup } from './putting.ts';
@@ -15,9 +14,12 @@ import { mini, controls } from './store.ts';
 import { buildHole } from './build.ts';
 import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
+import { nightfall } from './nightfall.ts';
 import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole } from './course.ts';
 import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, postsOf, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
+import { hits, MINIGOLF } from '../input/games.ts';
+import { gamepad } from '../input/pad.ts';
 
 const { damp, smoothstep } = T.MathUtils;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,7 +37,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     scene.environmentIntensity = 0.38;
     const outdoors = !!look && EVENING;
     const wood = bench(h, !outdoors);
-    if (outdoors) scene.add(surroundings(sky));
+    const around = outdoors ? surroundings(sky) : null;
+    if (around) scene.add(around);
     const sun = new T.DirectionalLight('#ffdfaa', 2.3);
     sun.position.set(-4, 7, 0.5);
     sun.target.position.set(0, 0, -3.8);
@@ -52,7 +55,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     }
     const pool = new T.PointLight('#ffd29a', 5, 5);
     pool.position.set(0.5, 1.8, -3.6);
-    scene.add(sun, sun.target, pool, new T.HemisphereLight('#fff8e8', '#5a8897', 1.65), wood);
+    const dome = new T.HemisphereLight('#fff8e8', '#5a8897', 1.65);
+    scene.add(sun, sun.target, pool, dome, wood);
+    const evening = nightfall({ scene, sun, pool, dome, wall: around?.getObjectByName('wall') as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial> | undefined });
     const m = new MeshBuilder(),
         labels = new Labels(2);
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 });
@@ -177,7 +182,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     const restore = showRoom(gl, town, scene, camera, 0.86);
 
     const keys = new Map<string, number>(),
-        pad = padNav('.lv-ask', '.lk-btn');
+        pressed = hits();
     const clear = () => {
         keys.clear();
         controls.strike = false;
@@ -212,6 +217,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         followY = 0,
         followZ = 0,
         along = 0, // how long a cut has gone along with the ball (s)
+        snapped = false, // the last picture was from a cut that is there at once
         fresh = true;
     const target = new T.Quaternion(), lean = new T.Quaternion(), AHEAD = new T.Vector3(0, 0, 1);
     const pivot = new T.Vector3(),
@@ -245,7 +251,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             if (!dressed) return;
             dressed.event(e, clock);
         },
-        update({ ball: { x, y, z }, visible, colour, t, dt, turn, s, shot, since: elapsed }: Moment) {
+        update({ ball: { x, y, z, air }, visible, colour, t, dt, turn, s, shot, since: elapsed }: Moment) {
             const rolling = !!shot;
             clock = t;
             // (the town turns its own shadows off on a grey day)
@@ -254,7 +260,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             // (one who comes to the table in the midst of a putt sees it as that putt met it)
             if (dressed && (state === -1 || (!rolling && (mini.ready || state < 0))) && state !== s) { state = s; dressed.lie(s); }
             if (rolling) state = -2;
-            dressed?.update({ t: elapsed, x, y, z, hidden: !visible }, rolling ? elapsed : -1, t, dt);
+            dressed?.update({ t: elapsed, x, y, z, air, hidden: !visible }, rolling ? elapsed : -1, t, dt);
+            if (dressed) evening(dressed.night());
             for (const view of pieces.views) view.update(t);
             if (lights) lights.material.emissiveIntensity = reduced.matches ? 0.8 : 1 + 0.68 * Math.sin(t * 4);
             const ready = mini.ready;
@@ -267,17 +274,15 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 controls.aim = start.aim;
             }
             if (rolling) lie = '';
-            const gamepad = navigator.getGamepads?.()[0];
+            const gp = gamepad();
             const dialog = !!document.querySelector('.lv-ask');
-            if (dialog) {
-                clear();
-                if (gamepad) pad.step(gamepad, () => document.querySelector<HTMLButtonElement>('.lv-ask button')?.click());
-            } else {
-                if (gamepad && pad.pressed(gamepad, 3) && !fresh) mini.survey = !mini.survey;
-                if (gamepad && pad.pressed(gamepad, 0) && !fresh) { if (ready) controls.strike = true; else skip(); }
+            if (dialog) clear();
+            else {
+                if (gp && pressed(gp, MINIGOLF.look) && !fresh) mini.survey = !mini.survey;
+                if (gp && pressed(gp, MINIGOLF.hit) && !fresh) { if (ready) controls.strike = true; else skip(); }
                 if (ready) {
                     const axis = (i: number, lo: string, hi: string) => {
-                        const v = gamepad?.axes[i] ?? 0;
+                        const v = gp?.axes[i] ?? 0;
                         const held = (code: string) => keys.has(code) && performance.now() - keys.get(code)! > 150;
                         return Number(held(hi)) - Number(held(lo)) + (Math.abs(v) > 0.15 ? v ** 3 : 0);
                     };
@@ -293,10 +298,10 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             ball.material.color.set(colour);
             through.visible = visible && !!h.decks && Math.hypot(x - h.cup[0], y - h.cup[1]) > 0.1; through.position.copy(ball.position); through.material.color.set(colour);
             if (was.distanceToSquared(ball.position) < 0.25) {
-                // it rolls: turned by as far as it went
+                // it rolls: turned by as far as it went; in the air it tumbles slowly, so that one sees its stripe
                 axle.set(ball.position.z - was.z, 0, was.x - ball.position.x);
                 const far = axle.length();
-                if (far > 1e-6) ball.quaternion.premultiply(spin.setFromAxisAngle(axle.divideScalar(far), far / BALL_R));
+                if (far > 1e-6) ball.quaternion.premultiply(spin.setFromAxisAngle(axle.divideScalar(far), (far / BALL_R) * (air ? 0.1 : 1)));
             }
             was.copy(ball.position);
             const under = h.decks ? below(h, x, y, z, null, t) ?? -9 : z, up = Math.max(0, z - under);
@@ -345,7 +350,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 camera.aspect = aspect;
                 camera.updateProjectionMatrix();
             }
-            const survey = mini.survey;
+            const cut = dressed?.cut(aspect < 0.6) ?? null, survey = mini.survey && !cut?.snap;
             fog.density = survey ? 0.009 : 0.039;
             const rate = fresh || reduced.matches ? 1 : 1 - Math.exp(-dt * 12);
             const near = 1 - smoothstep(Math.hypot(x - h.cup[0], y - h.cup[1], h.decks ? 2 * (z - lieHeight(h, h.cup[0], h.cup[1], made(h).cup.i)) : 0), 0.22, 2.4);
@@ -360,7 +365,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             // (a cup that lies between the ball and the camera: down towards it, or the picture's foot cuts it off)
             lower = h.decks ? 0.5 * near * Math.min(1, Math.max(0, followY - h.cup[1])) : 0;
             let ease = rate;
-            const moment = survey ? null : dressed?.cut() ?? null;
+            const moment = survey ? null : cut;
             if (survey) {
                 eye.set(0, Math.max(16, 6.6 / aspect), -3.68);
                 pivot.set(0, 0, -3.7);
@@ -368,8 +373,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 eye.set(...moment.eye);
                 if (moment.at) pivot.set(...moment.at); else if (moment.along) pivot.set(x, z, -y); else pivot.set(followX, followZ, -followY);
                 // a narrow screen stands farther off
-                eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
-                ease = 1 - Math.exp(-dt * (moment.along ? 16 : 7));
+                if (!moment.tall) eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
+                ease = moment.snap ? 1 : 1 - Math.exp(-dt * (moment.along ? 16 : 7));
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
                 const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + off - 2.1 * near - push) * zoom;
@@ -406,6 +411,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                     }
                 }
             }
+            // (back from such a place at once too)
+            if (snapped) ease = 1;
+            snapped = !!moment?.snap;
             camera.position.sub(shaken).lerp(eye, ease);
             // going along with the ball it looks from where it is, not from where it is on its way to, and soon without lag: a quick ball stays in the picture
             along = moment?.along ? along + dt : 0;

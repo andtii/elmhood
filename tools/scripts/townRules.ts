@@ -95,7 +95,7 @@ export class Raster {
     /** Lays a drawn mesh on it: the highest surface shows. `surf`: what each vertex is made of (the first of its `stride` numbers). */
     lay({ position: p, index }: Mesh, surf: ArrayLike<number>, stride: number) {
         for (let t = 0; t < index.length; t += 3) {
-            const a = index[t]! * 3, b = index[t + 1]! * 3, c = index[t + 2]! * 3, s = SURFACE + surf[index[t]! * stride]!;
+            const a = index[t]! * 3, b = index[t + 1]! * 3, c = index[t + 2]! * 3, s = SURFACE + Math.floor(surf[index[t]! * stride]!);   // (a kerb is granite)
             triangle(p, a, b, c, (x0, z0, x1, z1, y) => this.each(x0, z0, x1, z1, (k, x, z) => { const h = y(x, z); if (h !== null && h > this.top[k]!) { this.top[k] = h; this.shows[k] = s; } }));
         }
     }
@@ -568,6 +568,8 @@ export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wil
         });
         if (gap < 0.6) continue;
         if (gap < SHORT && e.name && e.name === to!.name && lengthOf(e.pts) < STUB) continue;
+        // (it comes from that one: a stub by a bend, or a road beside its path, not a way on its way there)
+        if (gap < SHORT && [to!.from, to!.to].includes(node === e.from ? e.to : e.from)) continue;
         if (gap < SHORT) out.push({ kind: 'path-short', tile: tileOf(p), x: p[0], z: p[1], size: gap, what: `a ${e.kind} stops ${gap.toFixed(1)} m short of ${nameOf(to!)}` });
         else if (!at.wild(p) && !(e.drivable && (at.yard?.(p) || (!e.name && /^(service|track)$/.test(e.kind))))) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
     }

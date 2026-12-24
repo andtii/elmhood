@@ -2,7 +2,9 @@
 // crossings, and give way at junctions (docs/design/traffic.md, "Behaviour").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGraph, type RoadsJson, type Graph } from './graph.ts';
+import { buildGraph, len2, type RoadsJson, type Graph } from './graph.ts';
+import { People } from './people.ts';
+import { gridRoads } from './testTown.ts';
 import { pick } from './motion.ts';
 import { Traffic, STOP_GAP, CREEP, PROP_WAIT, type Spot, type Thing } from './sim.ts';
 import { DRIVE_HALF_LEN } from '../../protocol/src/drive.ts';
@@ -344,4 +346,59 @@ test('somebody who drives past a zebra crossing isn\'t about to walk over it', (
   };
   assert.ok(slowest(false) < 0.1, 'it stops for one on foot');
   assert.ok(slowest(true) > 10, 'not for one in a car');
+});
+
+test('a car waits behind a bus that stands, however long, and drives on when it has gone', () => {
+  const g = buildGraph(road(600));
+  /** Where the car's front is after 50 and 170 s behind what stands at 200 m, and 10 s after that has gone. */
+  const behind = (id: number): number[] => {
+    const tr = new Traffic(g, 1), crowd = new People(), out: number[] = [];
+    tr.spawning = false;
+    tr.place(CAR, 16, T0, northbound(g), 20, 13.9);
+    const it: Spot = { id, x: 1.6, z: -200, vx: 0, vz: 0, drives: true }, me: Spot = { id: 5, x: 60, z: -200, vx: 0, vz: 0, rides: true };
+    for (let now = T0 + TICK; now <= T0 + 180000; now += TICK) {
+      const there = now <= T0 + 170000, people = there && id >= 0 ? [me, it] : [me];
+      crowd.update(now, people, there && id < 0 ? [it] : []);
+      tr.step(now, people, [], crowd);
+      if (now === T0 + 50000 || now === T0 + 170000 || now === T0 + 180000) out.push(tr.cars.has(CAR) ? front(tr, CAR) : 600);     // (at the road's end it is gone)
+    }
+    return out;
+  };
+  const [first, last, gone] = behind(-1);
+  assert.ok(first > 180 && last < 198 && Math.abs(last - first) < 0.1, `it stands behind the bus: ${first} and ${last}`);
+  assert.ok(gone > 210, `and drives on: ${gone}`);
+  // (somebody in a car of their own who stands in the road is waited out, as before)
+  assert.ok(behind(1)[1] > 210);
+});
+
+test('no car enters a junction a bus is about to drive through, and one in it already drives on out', () => {
+  const g = buildGraph(gridRoads(6, 110, -300, 300)), tr = new Traffic(g, 11), crowd = new People();
+  tr.fixedBusy = 1;
+  const me: Spot[] = [{ id: 1, x: 20, z: 20, vx: 0, vz: 0, rides: true }];
+  // the junction nearest the middle, and a bus 40 m from it that means to go straight through
+  let node = 0;
+  for (let i = 0; i < g.nodeX.length; i++) if (g.nodeDeg[i] > 2 && len2(g.nodeX[i], g.nodeZ[i]) < len2(g.nodeX[node], g.nodeZ[node])) node = i;
+  const bus: Spot = { id: -1, x: g.nodeX[node] + 40, z: g.nodeZ[node] + 40, vx: 0, vz: 0, rides: false, drives: true };
+  const way: number[] = [], LANE = 1.6;
+  for (let d = -16; d <= 16; d += 4) { way.push(g.nodeX[node] + LANE); way.push(g.nodeZ[node] + d); }
+  // (a turn round another corner keeps clear of the bus)
+  const over = new Set(g.paths.flatMap((p, i) => (p.conn && p.node === node && p.xs.some((x, k) => Math.abs(x - g.nodeX[node] - LANE) < 2 && Math.abs(p.zs[k] - g.nodeZ[node]) < 16) ? [i] : [])));
+  const inIt = () => [...tr.cars.values()].filter((c) => over.has(c.cur.lane));
+  let now = 1.8e12, came = 0, crossed = 0, waited = 0;
+  const seen = new Set<number>();
+  for (let i = 0; i < 15 * 900; i++) {
+    now += 1000 / 15;
+    // half a minute with it on its way, half a minute without
+    const on = i % 900 >= 450;
+    // (whoever is in it, or so near that it has its way reserved, drives on)
+    if (i % 900 === 450) for (const c of tr.cars.values()) if (inIt().includes(c) || c.holds.some((h) => g.paths[h].node === node)) seen.add(c.id);
+    crowd.update(Math.floor(now), me, [bus], on ? way : []);
+    tr.step(now, me, [], crowd);
+    if (i % 900 === 0) seen.clear();
+    if (on) came += inIt().filter((c) => !seen.has(c.id)).length;
+    if (on && i % 900 === 899) { assert.equal(inIt().length, 0, 'one still stands in it'); waited += [...tr.cars.values()].filter((c) => c.stillAt >= 0 && g.paths[c.cur.lane].node === node).length; }
+    if (!on) crossed += inIt().length;
+  }
+  assert.equal(came, 0);
+  assert.ok(crossed > 100 && waited > 3, `${crossed} and ${waited}`);
 });

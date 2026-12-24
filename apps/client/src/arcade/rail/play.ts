@@ -1,3 +1,4 @@
+import { orPad } from '../words.ts';
 import { synth } from '../../ambience/synth.ts';
 import { TOUCH } from '../../device.ts';
 import { CHARGE, RALSRUSCH, Ralsrusch, STAGE, type Cue } from '../games/ralsrusch.ts';
@@ -75,7 +76,7 @@ export function view(_game: Game, canvas: HTMLCanvasElement, start: () => void):
                 if (playing) game.cue = cue => {
                     scene.effect(cue);
                     playSound?.(cue);
-                    if (cue === 'lamp') message(game.charge === CHARGE && !game.turbo ? 'TURBO KLAR  •  ' + (TOUCH ? 'B' : 'SHIFT') : '+' + 10*Math.min(4,game.chain));
+                    if (cue === 'lamp') message(game.charge === CHARGE && !game.turbo ? 'TURBO KLAR  •  ' + orPad(TOUCH ? 'B' : 'SHIFT', (k) => k.b) : '+' + 10*Math.min(4,game.chain));
                     if (cue === 'heart') message('♥  +50');
                     if (cue === 'hit') message('−1  ♥');
                     if (cue === 'clear') message('SNYGGT HOPP  +25');
@@ -104,14 +105,14 @@ export function view(_game: Game, canvas: HTMLCanvasElement, start: () => void):
                 const heart = game.things.some(th => th.k === 'heart' && th.z > 0 && th.z < game.speed*1.35);
                 if (heart && t > messageUntil) message('HOPPA FÖR ♥',.18);
                 popup.hidden = t > messageUntil;
-                hint.textContent = '← →  Byt spår      MELLANSLAG  Hoppa      SHIFT  Turbo';
+                hint.textContent = orPad('← →  Byt spår      MELLANSLAG  Hoppa      SHIFT  Turbo', (k) => `${k.go}  Byt spår      ${k.a}  Hoppa      ${k.b}  Turbo`);
             } else if (shown !== phase + record) {
                 popup.hidden = true;
                 shown = phase + record;
                 panel.querySelector('small')!.textContent = ready ? 'ÄLMHULT   /   MÖCKELN     •     01' : 'SLUTSTATION    /    ' + Math.floor(game.dist) + ' M    •    ' + game.lamps + ' LYKTOR';
                 panel.querySelector('h1')!.innerHTML = ready ? 'RÄLS<span>RUSCH</span>' : game.score + '<span> POÄNG</span>';
-                panel.querySelector('p')!.textContent = ready ? (TOUCH ? RALSRUSCH.howto : '← →  Byt spår   •   Mellanslag  Hoppa\nSamla fem lyktor för turbo med Shift') : record;
-                button.textContent = (ready ? 'Kör' : 'Kör igen') + (TOUCH ? '   ▶' : '   /   Mellanslag   ▶');
+                panel.querySelector('p')!.textContent = ready ? orPad(TOUCH ? RALSRUSCH.howto : '← →  Byt spår   •   Mellanslag  Hoppa\nSamla fem lyktor för turbo med Shift', RALSRUSCH.padHow) : record;
+                button.textContent = (ready ? 'Kör' : 'Kör igen') + orPad(TOUCH ? '   ▶' : '   /   Mellanslag   ▶', (k) => `   /   ${k.a}   ▶`);
                 panel.querySelector('aside')!.textContent = ready ? record : '';
             }
             scene.draw(game,dt,ready);

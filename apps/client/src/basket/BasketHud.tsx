@@ -5,6 +5,8 @@
 // with its "perfekt" band (or Space held), the places on a little court to pick from, and the big
 // word after a shot. Pool's styles (pool/pool.css) for what is alike.
 import { component } from 'sigx';
+import { BASKET, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import {
     BK_AIM_MOST, BK_BOT, BK_HAST, BK_LAG, BK_POANG, BK_ROUND_N, BK_RUNT, BK_SHOTS, BK_SPOT_COUNT, BK_TO, BK_WATCH, BK_STEP_MS, BK_MSG_MS, bkIdealPower, bkRound, bkSpot, bkZone,
@@ -231,7 +233,7 @@ const Aim = component(() => {
             <div class="pl-aim bk-aim" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
                 <div class="pl-tools" onPointerDown={stop}><Aside /></div>
                 <div class="pl-hint">
-                    {bk.pulling ? hint : TOUCH ? 'Dra nedåt · släpp på grönt' : 'Dra nedåt eller håll Space / A. Släpp på grönt. A/D eller spak siktar. W/S eller LB/RB byter plats.'}
+                    {bk.pulling ? hint : hands() === 'pad' ? padLine(BASKET) : TOUCH ? 'Dra nedåt · släpp på grönt' : 'Dra nedåt eller håll Space / A. Släpp på grönt. A/D eller spak siktar. W/S eller LB/RB byter plats.'}
                     {bk.note ? <b> · {bk.note}</b> : ''}
                 </div>
                 {c && <Places c={c} />}

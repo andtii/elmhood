@@ -130,6 +130,20 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
 - **What they carry** (`carry.ts`, tested) follows from where they have been: three in four leave a shop with a bag and have it until they are home,
   about half leave a café with a cup before half past four and drink from it now and then, nine children in ten have a school bag to school and back.
   Nobody with a dog, a pram, a child or on a bicycle carries anything but that. Drawn within 40 m, one draw call for each of the three kinds.
+- **Washing and the garden table** (`terrace.ts`, `laundry.ts`; with those who work in their gardens, `yardwork.ts`, `Gardeners.tsx`). April to October, on a
+  dry day over 7 °C that isn't windy, about one in five of those with a clothes line wash in a stretch of four turns (2 h 40 min): hung up piece by piece in
+  the first, taken in in the last, swaying in the wind between. In a shower it isn't there. From 15 °C somebody sits at the garden's table with a cup, at
+  every other one with somebody opposite. Only where there is a clear way to it round the house (worked out in the tile worker). `?gardeners=wash` and
+  `?gardeners=sit` show them; the washing goes by the turn, so look at more than one hour. Nobody works in their garden when it is soon dark (`UNTIL`).
+- **Their front doors open** (`homeDoors.ts`, tested; where each is, how large and what it is made of: town-kit's `home-doors.ts`, sent with the tile by its
+  worker). Within 32 m of the player the leaf swings out as somebody comes or goes, a stairwell's two leaves of glass, and they walk out of the hall
+  behind it: dim by day, lit in the evening. A leaf is the shut door's own pieces in the buildings' own material, so its glass, panels and handle don't
+  change as it opens. Farther off, and by a door made by hand or in a recess, they grow out of the door as before. A shut door is the building's own;
+  an open one is a draw a leaf, and one for all the halls. `refresh` has a walk's way ready 2 s ahead for it.
+  One at a time goes through a door (`Turns`, each page's own): the others wait inside, or a step outside. Nobody stops for a word there.
+  Those who work in their gardens come and go through it too (`doorways`), over the landing and down the steps (`Yard.out`, worked out in the tile
+  worker); a mower stands by the steps.
+  Down a door's steps one stands on each tread (`treads` in `packages/walk`).
 - **Shop windows and phones** (`pauses.ts`, tested). About one in eight of those who pass a shop's door on foot stops beside it for 5–13 s and looks in; one
   in six stops once on a walk for 7–17 s with the phone in hand. Never in a street, nor with a dog, a pram, a child, a cup (the phone) or a bus to catch.
 - **The post.** On weekday mornings a few carriers walk rounds of some twenty mailboxes, nine in ten of the town's in all: out of a door near the

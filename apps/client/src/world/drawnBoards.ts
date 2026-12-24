@@ -41,7 +41,7 @@ export function drawnBoards(boards: DrawnBoard[], lit: boolean): { mesh: Mesh; r
         c.beginPath(); c.rect(0, 0, bw, bh); c.clip();
         b.draw(c, bw, bh);
         c.restore();
-    }));
+    }), 4, 'seen');
     if (!tex) return null;
     const pos: number[] = [], uv: number[] = [], index: number[] = [];
     boards.forEach((b, i) => {

@@ -3,18 +3,19 @@
 // its sessions are and the ways in. Each game's place in town (its board, its sign) opens its lobby
 // directly; this is the way to them from anywhere: L, the menu's Spel, the gamepad's Start. Esc, B
 // or ✕ close it. After a game zone E offers "Till lobbyn" (that game's) or "Stanna här".
+import { hands, told } from '../input/playing.ts';
+import { keyName } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { gameKey, closePanel } from '../hud/panels.ts';
 import { wantRoster } from '../map/store.ts';
-import { TOUCH } from '../device.ts';
 import { isHide, myGame, play } from './state.ts';
+import { joinGroup as join } from './flow.ts';
 import { hub, playersIn, setAfter } from './hub.ts';
 import { golfRoundActive, myCard } from '../discgolf/store.ts';
 import { myMiniCard } from '../minigolf/store.ts';
 import { closeLobby, openLobby } from './GameLobby.tsx';
 import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
 import { holesAt } from './boards.ts';
-import { padNav } from './pad.ts';
 import { playPlaces, type PlayPlace } from './places.ts';
 import { sledding } from '../sledding/state.ts';
 import { teleport } from '../state.ts';
@@ -23,10 +24,15 @@ import { pressLeave, quitGame } from './Leave.tsx';
 import { overText } from './leaveRules.ts';
 import { TopLists } from './TopLists.tsx';
 import type { ListDef } from './topLists.ts';
-import type { GameKind } from '@elmhood/protocol';
+import type { GameInfo, GameKind } from '@elmhood/protocol';
 import './hub.css';
 
-export { joinGroup } from './flow.ts';
+/** "Gå med" from outside the games' views (a friend's invitation, the friends' list): by way of the game's own lobby, which
+ *  carries the press out (the jump, then the server) and says what became of it. */
+export function joinGroup(g: GameInfo) {
+    openLobby(g.kind, g.board);
+    join(g);
+}
 
 /** Open the list of all games. */
 export function openHub() {
@@ -66,7 +72,6 @@ export function leaveGame() {
 
 export const Hub = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
-    const pad = padNav('.hub', '.hub-tile, .hub-place, .tl-on');
     let roster0 = false;
     const onKey = (e: KeyboardEvent) => {
         if (!gameKey(e)) return;
@@ -81,12 +86,7 @@ export const Hub = component((ctx) => {
         if (hub.open !== roster0) {
             roster0 = hub.open;
             wantRoster('hub', hub.open);
-            pad.reset();
         }
-        const p = navigator.getGamepads?.()[0];
-        if (!p) return;
-        if (pad.pressed(p, 9)) toggleHub();
-        if (hub.open) pad.step(p, back);
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });
 
@@ -109,7 +109,7 @@ export const Hub = component((ctx) => {
                     <div class="hub-body">
                         <h1 class="hub-h1">Alla spel</h1>
                         <p class="hub-sub">Varje spel har sin plats i stan och sin egen lobby. Välj ett spel för att se vilka som spelar och vara med.</p>
-                        <p class="tl-open"><button class="hub-btn" onClick={() => { hub.lists = true; pad.reset(); }}>🏆 Topplistor</button></p>
+                        <p class="tl-open"><button class="hub-btn" onClick={() => { hub.lists = true; }}>🏆 Topplistor</button></p>
                         {mine && mine.phase !== 'over' && (
                             <div class="hub-mine-bar">
                                 <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, holesAt(mine.board))}</span>
@@ -128,7 +128,7 @@ export const Hub = component((ctx) => {
                                             <small>{d.tagline}</small>
                                             <span class={n ? 'hub-live' : 'hub-quiet'}>{n ? `● ${n} är med just nu` : 'Ingen spelar just nu'}</span>
                                         </span>
-                                        <span class="hub-tile-go">Till lobbyn{TOUCH ? '' : ` (${i + 1})`} ›</span>
+                                        <span class="hub-tile-go">Till lobbyn{hands() === 'keys' ? ` (${i + 1})` : ''} ›</span>
                                     </button>
                                 );
                             })}
@@ -145,7 +145,7 @@ export const Hub = component((ctx) => {
                         </div>
                         {hub.note && <p class="hub-foot hub-note">{hub.note}</p>}
                         <p class="hub-foot">
-                            {TOUCH ? '' : 'L öppnar och stänger · Esc stänger · '}Efter ett spel:{' '}
+                            {told({ keys: 'L öppnar och stänger · Esc stänger · ', touch: '', pad: `${keyName('Esc')} stänger · ` })}Efter ett spel:{' '}
                             <button class={`hub-link${hub.after === 'hub' ? ' on' : ''}`} onClick={() => setAfter('hub')}>tillbaka till lobbyn</button>{' / '}
                             <button class={`hub-link${hub.after === 'town' ? ' on' : ''}`} onClick={() => setAfter('town')}>stanna i stan</button>
                         </p>

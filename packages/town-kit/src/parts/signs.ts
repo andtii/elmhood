@@ -111,7 +111,7 @@ export class Signs {
         const { at, sheets } = packSheets(list.map((s) => s.size));
         sheets.forEach(([W, H], k) => {
             const on = list.map((s, i) => ({ s, at: at[i]! })).filter((e) => e.at.sheet === k);
-            const tex = canvasPicture(W, H, (c) => { for (const { s, at: { x, y } } of on) drawSign(c, s.style, x, y, ...s.size); });
+            const tex = canvasPicture(W, H, (c) => { for (const { s, at: { x, y } } of on) drawSign(c, s.style, x, y, ...s.size); }, 4, 'seen');
             if (!tex) return;
             const pos: number[] = [], uv: number[] = [], idx: number[] = [];
             for (const { s, at: { x, y } } of on) {

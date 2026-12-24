@@ -23,6 +23,11 @@ const HAIR = 0.03;
 /** Least horizontal distance taken when stepping up (m): enough to get the capsule's round
  *  bottom over the tread, where the ground probe finds it. */
 const STEP_REACH = 0.15;
+/** A thinner body to look past a wall it touches for the floor, its feet as low (m): as thin again as it can have got into the wall. */
+const SLIM = RADIUS / 2;
+/** A fall that gets no farther than this in a tick (m) has ended on something. */
+const HELD = 1e-3;
+const LEVEL: Ground = { nx: 0, ny: 1, nz: 0 };
 /** Ticks the ground probe may miss while riding before it counts as getting off. */
 const OFF_TICKS = 3;
 
@@ -58,6 +63,10 @@ export class PlayerBody {
     /** the highest step it takes (m): lower on a bicycle */
     private climb = STEP_HEIGHT;
     private offFor = 0;
+    /** ticks in a row in which the fall got nowhere: from the second on something is under the feet, whether the probe finds it or not
+     *  (one alone is the controller stopping dead, as it does now and then: no ground to jump from) */
+    private held = 0;
+    private readonly slim: RAPIER.Capsule;
     private readonly hits: Carrier[] = [];
     private readonly wanted = { x: 0, y: 0, z: 0 };
     private readonly stepMove = { x: 0, y: 0, z: 0 };
@@ -79,6 +88,7 @@ export class PlayerBody {
         c.setApplyImpulsesToDynamicBodies(true);
         c.setCharacterMass(80);
         this.controller = c;
+        this.slim = new R.Capsule(FOOT - SLIM, SLIM);
     }
 
     /** Put the feet at (x, y, z), at rest. */
@@ -105,6 +115,7 @@ export class PlayerBody {
         this.riding = null;
         this.ground = null;
         this.offFor = 0;
+        this.held = 0;
         this.vel.set(0, 0, 0);
     }
 
@@ -129,8 +140,13 @@ export class PlayerBody {
 
     /** What is under the capsule (normal and the collider), from a short downward shape cast. */
     probe(): { n: Ground; handle: number; gap: number } | null {
+        // (a wall one touches is met first, at no distance, and says nothing of the floor)
+        return this.below(this.collider.shape) ?? this.below(this.slim);
+    }
+
+    private below(shape: RAPIER.Shape): { n: Ground; handle: number; gap: number } | null {
         const col = this.collider;
-        const hit = this.world.castShape(col.translation(), PlayerBody.ident, PlayerBody.down, col.shape, 0, PROBE, true,
+        const hit = this.world.castShape(col.translation(), PlayerBody.ident, PlayerBody.down, shape, 0, PROBE, true,
             this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS, col);
         if (!hit) return null;
         let { x, y, z } = hit.normal1;
@@ -179,7 +195,8 @@ export class PlayerBody {
         const g = this.probe();
         // only standing on a carrier rides it: brushing its side does not
         let on = g && walkable(g.n, this.cfg) ? carrierOf(g.handle) ?? null : null;
-        this.ground = g ? g.n : null;
+        // held up by something it doesn't find: that is ground too
+        this.ground = g ? g.n : this.held > 1 ? LEVEL : null;
         // a probe that misses for a tick or two (bumps, the controller's offset) is not getting
         // off: only a jump or a few ticks without ground are
         if (!on && this.riding && !g && !motor.jumped && this.offFor < OFF_TICKS) { on = this.riding; this.offFor++; }
@@ -206,6 +223,8 @@ export class PlayerBody {
         }
         // standing: close the gap to the ground the probe measured (the controller keeps its offset)
         if (motor.grounded && g) this.wanted.y = Math.min(this.wanted.y, -g.gap);
+        // (and on what the probe doesn't find: is it still there?)
+        else if (motor.grounded) this.wanted.y = Math.min(this.wanted.y, -2 * HELD);
         this.controller.computeColliderMovement(col, this.wanted, this.R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY_GROUPS);
         const m = this.controller.computedMovement();
         let mx = m.x, my = m.y, mz = m.z;
@@ -231,7 +250,9 @@ export class PlayerBody {
         this.wanted.x -= pushX; this.wanted.z -= pushZ; this.got.x -= pushX; this.got.z -= pushZ;
         afterMove(motor, this.wanted, this.got, dt);
         if (motor.impact > 0) { this.impact = Math.max(this.impact, motor.impact); motor.impact = 0; }
-        this.vel.set(motor.vx, motor.vy, motor.vz);
+        this.held = !g && this.wanted.y < -HELD && my > -HELD ? this.held + 1 : 0;
+        // (a fall that was cut short is no faster than the body went; the motor keeps its speed for the landing, at the next tick)
+        this.vel.set(motor.vx, motor.vy < 0 ? Math.max(motor.vy, Math.min(0, my / dt)) : motor.vy, motor.vz);
         if (this.riding) this.vel.add(velocityAt(this.riding, centre, cv));
         if (this.onTouch) {
             const kcc = this.controller;

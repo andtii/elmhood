@@ -27,6 +27,8 @@ here. The tunnel reaches into +0_+0 and -1_+0, and so do these things.
 - The blue lamp posts with orange bells, some with the banner "Älmhult Home of the Home".
 - The banks: low shrubs in bark in the north-west, thick shrubs in the south, flower beds and a
   steel cabinet in the north-east, gravel and bark by the tunnel, whitebeams.
+- The shrubs themselves are the kit's (`shrub`), the same bush as in the gardens, each as high as it was; fewer and wider than the lumps
+  that stood there before. Which of them are evergreen is a guess.
 - By Eriksgatan: the 3,0 m sign on black posts, the mound of shrubs round it, the blue cycle sign,
   the black column, red posts, red pipes by the bicycles, flower tubs, the red board fences of
   the car park and by the railway (they cover the generated ones).

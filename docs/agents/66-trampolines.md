@@ -4,6 +4,7 @@ The trampolines in the gardens can be jumped on: a mat that throws one up by its
 
 | What | Where |
 |---|---|
+| Where on the mat one bounces, beside whoever is on it already (pure, tested); who that is, from their states | `apps/client/src/trampoline/room.ts`; `others.ts`, on `player/beside.ts` and `net/others.ts` (section 16, "Two at one door") |
 | The bouncing: the mat, the press in time, how high, when there is time for a trick, the hop on and off (pure, tested) | `apps/client/src/trampoline/bounce.ts` |
 | The tricks: their `anim`, how long each takes, what the figure turns (pure, tested; `kuller/animate.ts` turns the figure by it, ours and the others') | `apps/client/src/trampoline/tricks.ts` |
 | The local player on one: getting on (X, or a jump onto it) and down where they came from, tested in a Rapier world; run by `player/Player.tsx`, whose camera takes the bouncing calmly | `apps/client/src/trampoline/jumper.ts` |

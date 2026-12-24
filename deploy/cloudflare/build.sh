@@ -21,6 +21,8 @@ cp "$root/town/roads.gen.json" "$here/bin/town/roads.gen.json"
 cp "$root/town/links.gen.json" "$here/bin/town/links.gen.json"
 # The level crossings (packages/protocol/src/crossings.ts): where cars stop for trains, and how the trains get there.
 cp "$root/town/crossings.json" "$here/bin/town/crossings.json"
+# How many cars the towns' bigger roads have.
+cp "$root/town/traffic.json" "$here/bin/town/traffic.json"
 # The region's towns' road graphs (town/areas/<key>/roads.gen.json): each town's cars of its own.
 rm -rf "$here/bin/town/areas"
 areas=$(cd "$root" && ls town/areas/*/roads.gen.json 2>/dev/null || true)
@@ -30,6 +32,10 @@ for f in $areas; do
 done
 # The bus timetable's trip and stop ids: the server keeps the live bus data for those trips.
 cp "$root/town/buses.json" "$here/bin/town/buses.json"
+# The lines between the towns, each trip its whole way: the cars keep clear of those buses where the pages draw them.
+rm -rf "$here/bin/town/bus-lines"
+mkdir -p "$here/bin/town/bus-lines"
+cp "$root"/town/bus-lines/*.json "$here/bin/town/bus-lines/"
 # The refuse truck's ways through Älmhult, one a weekday: the cars keep clear of it as of the buses.
 mkdir -p "$here/bin/town/refuse"
 cp "$root"/town/refuse/almhult-*.json "$here/bin/town/refuse/"
@@ -52,11 +58,11 @@ done
 # packages it imports), the road graph and the Dockerfile, so client-only deploys don't
 # disconnect anyone. Outside git: the hashes of the binary and the road graph (may restart on
 # every deploy).
-inputs="server packages/protocol packages/traffic packages/buses packages/gamekit packages/sports town/roads.gen.json town/links.gen.json town/crossings.json town/buses.json town/refuse deploy/cloudflare/Dockerfile $games $areas $busareas"
+inputs="server packages/protocol packages/traffic packages/buses packages/gamekit packages/sports town/roads.gen.json town/links.gen.json town/crossings.json town/traffic.json town/buses.json town/bus-lines town/refuse deploy/cloudflare/Dockerfile $games $areas $busareas"
 if build=$(cd "$root" && git rev-parse $(printf 'HEAD:%s ' $inputs) 2>/dev/null) && [ -z "$(cd "$root" && git status --porcelain -- $inputs)" ]; then
   build="$(echo "$build" | shasum | cut -c1-40)"
 else
-  build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" "$here/bin/town/links.gen.json" "$here/bin/town/crossings.json" "$here/bin/town/buses.json" "$here"/bin/town/refuse/*.json $(for f in $games $areas $busareas; do echo "$here/bin/$f"; done) | shasum -a 256 | cut -c1-40)"
+  build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" "$here/bin/town/links.gen.json" "$here/bin/town/crossings.json" "$here/bin/town/traffic.json" "$here/bin/town/buses.json" "$here"/bin/town/bus-lines/*.json "$here"/bin/town/refuse/*.json $(for f in $games $areas $busareas; do echo "$here/bin/$f"; done) | shasum -a 256 | cut -c1-40)"
 fi
 echo "$build" > "$here/bin/server-build"
 # the server tells it in /health (server/src/build.velt), so the release sees which image runs

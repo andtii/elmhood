@@ -18,10 +18,11 @@ import { jumpToLie } from './lie.ts';
 import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { myGame, play } from '../games/state.ts';
+import { heard } from '../games/heard.ts';
 import { flightEnded, launch, step, type Cast, type Disc } from './flight.ts';
 import { around } from './around.ts';
 import { colourFor, discFor, golf, golfAiming, golfMode, GREEN_FROM, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, round, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
-import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
+import { basketNow, charge, flyMine, handNow, local, reportWind, throwNow } from './throw.ts';
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
 import { GuideMarks, TEE_COLOUR, type Guide } from './guide.ts';
@@ -31,6 +32,8 @@ import { golfSounds } from './sounds.ts';
 import { Baskets } from './Baskets.tsx';
 import type { Plate } from './chains.ts';
 import { typingIn } from '../hud/typing.ts';
+import { GOLF, hits, pullOf } from '../input/games.ts';
+import { gamepad } from '../input/pad.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
 const FIXED = 2 | 4 | 8;
@@ -41,9 +44,6 @@ const SWING = 1.0, SWING_PUTT = 1.5;
 const TILT_RATE = 0.9;
 /** The preview line is worked out this often (ms), at this power before the meter runs. */
 const PREVIEW_EVERY = 100, PREVIEW_POWER = 0.92;
-/** The gamepad's buttons: the d-pad (angle, disc) and RB (backhand / forehand). */
-const PAD_UP = 12, PAD_DOWN = 13, PAD_LEFT = 14, PAD_RIGHT = 15, PAD_RB = 5;
-
 /** This near (m) the tee I am there while somebody else throws. */
 const TEE_NEAR = 8;
 
@@ -156,7 +156,7 @@ export const DiscGolf = component((ctx) => {
             step(d, STEP, cast, local.basket, around);
             golfSounds.disc(d, d.plate && d.phase === 'chains' ? local.basket?.chains?.struck ?? 0 : 0, true);
             if (flightEnded(d.phase)) {
-                local.landedV = myCard()?.v ?? 0;
+                local.landedV = myCard()?.v ?? 0; local.as = play.myId;
                 golf.flying = false;
                 const h = holeOf(myCard()!);
                 if (h && d.phase !== 'basket') discLies(d, h, flownBy(d), golf.style === 'putt');
@@ -173,8 +173,8 @@ export const DiscGolf = component((ctx) => {
     const UP = new Vector3(0, 1, 0), top = new Vector3();
     /** How each player's disc lies in the basket, until the next throw moves it. */
     const lies = new Map<number, { x: number; z: number; plate: Plate }>();
-    let swing = 0, padHeld = false, lastOver = false, lieKey = '', windKey = '', windDeg = NaN, wayDeg = NaN, pulled = 0;
-    const padWas: boolean[] = [];
+    let swing = 0, lastOver = false, lieKey = '', windKey = '', windDeg = NaN, wayDeg = NaN, pulled = 0;
+    const hit = hits(), padPull = pullOf();
     useTimedFrame('discgolf', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);
         const c = myCard();
@@ -237,22 +237,21 @@ export const DiscGolf = component((ctx) => {
             if (golf.charging) cancelPull();
             if (golf.toLie) golf.toLie = 0;
         }
-        // the gamepad: the right trigger is the meter, the left stick's sideways part the angle while it
-        // runs; the d-pad steps the angle (left, right) and the disc (up, down), RB backhand / forehand
-        const pad = navigator.getGamepads?.()[0];
-        const rt = pad?.buttons[7]?.value ?? 0;
-        if (rt > 0.25 && !padHeld && golf.ready && !golf.charging) { padHeld = true; charge(); }
-        else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging && !golf.dragging) throwNow(); }
+        // the gamepad (input/games.ts): the right trigger or A is the meter, the left stick's sideways part the angle while it
+        // runs; the d-pad steps the angle (left, right) and the disc (up, down), RB or X backhand / forehand
+        const pad = gamepad();
+        const pull = padPull(pad, golf.ready, golf.charging);
+        if (pull === 'down') charge();
+        else if (pull && golf.charging && !golf.dragging) { if (pull === 'up') throwNow(); else cancelPull(); }
         if (pad) {
-            const pressed = (b: number) => { const now = !!pad.buttons[b]?.pressed, was = !!padWas[b]; padWas[b] = now; return now && !was; };
-            if (pressed(PAD_LEFT)) stepTilt(1);
-            if (pressed(PAD_RIGHT)) stepTilt(-1);
-            const up = pressed(PAD_UP), downB = pressed(PAD_DOWN);
+            if (hit(pad, GOLF.left)) stepTilt(1);
+            if (hit(pad, GOLF.right)) stepTilt(-1);
+            const up = hit(pad, GOLF.up), downB = hit(pad, GOLF.down);
             if ((up || downB) && !golf.charging) {
                 const i = DISC_KINDS.indexOf(golf.disc), j = Math.max(0, Math.min(DISC_KINDS.length - 1, i + (up ? 1 : -1)));
                 golf.disc = DISC_KINDS[j]!;
             }
-            if (pressed(PAD_RB) && !golf.charging) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh';
+            if (hit(pad, GOLF.hand) && !golf.charging) golf.hand = golf.hand === 'bh' ? 'fh' : 'bh';
         }
         // the meter and the tilt
         if (golf.charging && !golf.dragging) {
@@ -266,12 +265,16 @@ export const DiscGolf = component((ctx) => {
         } else swing = 0;
         if (golf.charging) { if (golf.power !== pulled) golfSounds.pull(pulled = golf.power, GREEN_FROM); } else pulled = 0;
 
-        // the others' throw in the air
+        // the others' throw in the air; and mine, when its landing never got to the server
         const f = c.flight;
-        if (f && f.id !== play.myId) {
-            const key = `${f.id}:${f.at}`;
-            if (key !== theirsKey) { theirsKey = key; theirs = flyTheirs(f, c.wind); golfSounds.throw(f.x, f.z, Math.hypot(f.vx, f.vy, f.vz) / 22, false); }
-        } else if (!f) { theirs = null; theirsKey = ''; }
+        if (f) {
+            const news = heard(c.game, f, play.myId, { rolling: !!local.disc && local.landedV < 0, as: local.as }, theirsKey);
+            // (mine is told as it lands here: not before the course is solid again, on a page loaded anew)
+            const flies = !news.mine || !news.roll || (!!basketNow() && !!cast(f.x, f.y, f.z, 0, -1, 0, 6));
+            if (flies) theirsKey = news.key;
+            if (news.roll && news.mine) { if (flies) flyMine(f, flyTheirs(f, c.wind)); }
+            else if (news.roll) { theirs = flyTheirs(f, c.wind); golfSounds.throw(f.x, f.z, Math.hypot(f.vx, f.vy, f.vz) / 22, false); }
+        } else { theirs = null; theirsKey = ''; }
 
         // how far it has come, and how it sounds in the air
         if (local.disc && golf.flying) { const m = Math.round(flownBy(local.disc)); if (m !== golf.flown) golf.flown = m; }

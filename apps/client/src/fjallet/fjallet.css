@@ -122,3 +122,5 @@
 .fj-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(255,255,255,0.9), rgba(255,200,240,0.4) 60%, transparent); opacity: 0; z-index: 3; }
 .fj-flash.on { animation: fj-flash 0.35s ease-out; }
 @keyframes fj-flash { from { opacity: 0.85; } to { opacity: 0; } }
+/* a hand controller is used: the controls on the screen make way */
+[data-by="pad"] .fj-touch { display: none; }

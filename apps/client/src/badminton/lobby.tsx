@@ -1,6 +1,8 @@
 // Badminton's own lobby (games/GameLobby.tsx draws the screen): a court in a hall with the net and a
 // shuttle on its way over; the rules in short; the words of its buttons. Our own drawing (SVG).
 import { boardMax, type Board, type CharacterLook } from '@elmhood/protocol';
+import { BADMINTON, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -38,7 +40,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>3</b><small>slag</small></span>
             </div>
             <p class="gl-muted">Spring till guldringen. Racketen slår själv en hög boll. Styr åt sidan vid träffen för att välja hörn. Tillbaka till mitten!</p>
-            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll Smash för en hög träff eller Kort för en stoppboll.' : 'Spring med pilar, WASD eller spak. Smash på hög boll med mellanslag eller A. Stoppboll med E eller X. Dra med vänster eller höger musknapp för samma slag.'}</p>
+            <p class="gl-muted">{hands() === 'pad' ? `${padLine(BADMINTON)}.` : TOUCH ? 'Styr med spaken. Håll Smash för en hög träff eller Kort för en stoppboll.' : 'Spring med pilar, WASD eller spak. Smash på hög boll med mellanslag eller A. Stoppboll med E eller X. Dra med vänster eller höger musknapp för samma slag.'}</p>
         </>
     );
 }

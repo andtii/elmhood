@@ -19,16 +19,18 @@ import { cleanChat } from "../../packages/protocol/src/chat";
 import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
-import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
-import { GAME_ACT_MS, RESULT_TOLD_MS, RESULTS_MOST, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
+import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY, LINE_DEAD_MS, BRIEF_HOLD_MS } from "../../packages/protocol/src/limits";
+import { GAME_ACT_MS, RESULT_TOLD_MS, RESULTS_MOST, SAVE_FRESH_MS, SEAT_HOLD_MS, SEEKER_HOLD_MS } from "../../packages/protocol/src/games";
 import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
 import { BK_WATCH } from "../../packages/protocol/src/basket";
 import { BOWL_WATCH } from "../../packages/protocol/src/bowling";
 import { BOULE_WATCH } from "../../packages/protocol/src/boule";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
-import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
-import { People } from "../../packages/traffic/src/people";
+import { Traffic, Spot, Thing, CarBatch, CarThere } from "../../packages/traffic/src/sim";
+import { QueueRoom } from "../../packages/protocol/src/buses";
+import { LONGEST } from "../../packages/buses/src/room";
+import { People, TileBox } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
@@ -96,6 +98,7 @@ type Member = {
   signalAt: number;
   mapOpen: bool; // the town map is open: send the roster
   rosterAt: number; // ms (performance.now) of the last roster sent
+  queueHeard: i64; // which of `queueVer` it has been told (0: none)
   onlineHeard: i64; // how many are online, as this client was last told (-1: never)
   bikesHeard: bool; // this client has been told of every bicycle away from home
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
@@ -117,10 +120,10 @@ export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 export type SignalRoute = { type: "ok"; socket: WebSocket } | { type: "nobody" } | { type: "refused"; error: string };
 /** Where a notice goes (to the player online with that public id), with who sends it, or why not. */
 /** A call's state for one client, and a ring to tell (calls.velt). */
-export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[] };
+export type CallOutgoing = { socket: WebSocket; call: number; members: number[]; names: string[]; ringing: string[]; away: number[] };
 /** An arcade message for one client (arcade.velt): seats (`from` 0, `data` "", or why a seat was
  *  refused), a pad or a frame. */
-export type ArcadeOutgoing = { socket: WebSocket; machine: string; seats: number[]; from: number; data: string };
+export type ArcadeOutgoing = { socket: WebSocket; machine: string; seats: number[]; from: number; data: string; away: number[] };
 export type RingOutgoing = { socket: WebSocket; call: number; sender: string; senderName: string; size: number };
 /** Where a group's notice goes (groupNotice). */
 export type GroupNotice = { error: string; sockets: WebSocket[]; from: string; name: string };
@@ -129,7 +132,11 @@ export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: s
 /** How often a client with the town map open hears the roster (ms). */
 export const ROSTER_EVERY: number = 1000;
 
+/** Somebody whose line is dead: to be closed. */
+export type SilentLine = { id: i64; name: string; socket: WebSocket };
+
 /** How many are online, for one client that has heard another number. */
+export type QueueOutgoing = { socket: WebSocket; rooms: QueueRoom[] };
 export type OnlineOutgoing = { socket: WebSocket; players: number };
 
 /** One roster for one client with the map open (`hidden`: it plays a running kurragömma round). */
@@ -181,8 +188,9 @@ export type Who = { pid: string; name: string; guest: bool; look: string; test?:
  *  connection of the same player that this one replaces (null if none). */
 export type Joined = { error: string; name: string; replaced: WebSocket | null; replacedId: i64 };
 
-/** A player who dropped out of a game: the connection id their seat still has, and until when (Date.now ms). */
-type Away = { id: i64; until: number };
+/** A player who dropped out of a game, a call or an arcade machine: the connection id their place still has, their name, and until when (Date.now ms;
+ *  0: they were in none) the seat in the game, and (`brief`) the place in a call and at an arcade machine, are held. */
+type Away = { id: i64; name: string; until: number; brief: number };
 
 /** What `save` writes; a save of another version is not restored. */
 const SAVE_VERSION: number = 1;
@@ -282,6 +290,9 @@ export class World {
   private crowd: People = new People();
   /** when the level crossings are closed for a train (trains.velt closingsNow): cars stop there then */
   closings: Closing[] = [];
+  /** what is settled of the buses behind cars at closed level crossings (busroad.velt), and how often it has changed */
+  private rooms: QueueRoom[] = [];
+  private queueVer: i64 = 0;
   /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
   private away: Map<string, Away> = new Map<string, Away>();
   /** whether rounds a server before this one saved have been taken (once only) */
@@ -352,6 +363,8 @@ export class World {
       const ms = Date.now();
       this.hideseek.leave(a.id, ms);
       this.boardGames.leave(a.id, ms, this.names());
+      this.calls.leave(a.id);
+      this.arcades.stand(a.id);
     }
     return socket;
   }
@@ -421,10 +434,59 @@ export class World {
     return out;
   }
 
+  /** The cars round the places `at` (x, z, x, z ...), for the buses that come up behind them (busroad.velt). */
+  carsRound(at: number[]): CarThere[] {
+    const out: CarThere[] = [];
+    const tr = this.traffic;
+    if (tr != null) {
+      for (const c of tr.carsRound(at, LONGEST)) {
+        out.push(c);
+      }
+    }
+    for (const a of this.areaTraffic) {
+      for (const c of a.traffic.carsRound(at, LONGEST)) {
+        out.push(c);
+      }
+    }
+    return out;
+  }
+
+  /** The tiles each town's roads are in, Älmhult's first (if it has any); as townsNear. */
+  townBoxes(): TileBox[] {
+    const out: TileBox[] = [];
+    const tr = this.traffic;
+    if (tr != null) {
+      out.push(tr.box);
+    }
+    for (const a of this.areaTraffic) {
+      out.push(a.traffic.box);
+    }
+    return out;
+  }
+
+  /** Which of those towns has somebody in or by it, as of the last update. */
+  townsNear(): bool[] {
+    const out: bool[] = [];
+    const tr = this.traffic;
+    if (tr != null) {
+      out.push(tr.somebody());
+    }
+    for (const a of this.areaTraffic) {
+      out.push(a.traffic.somebody());
+    }
+    return out;
+  }
+
+  /** What is settled of the buses behind cars at closed level crossings: everybody is to hear it. */
+  queue(rooms: QueueRoom[]) {
+    this.rooms = rooms;
+    this.queueVer++;
+  }
+
   /** Moves the traffic on to `now` (epoch ms), cars driving at `pace` of their usual speed, and
    *  lists what each client must hear about it: Älmhult's cars, then each town's (a town's cars
-   *  start only near a player there: sim.ts, within 2 tiles). `buses`: where the buses are (busroad.velt). */
-  trafficTick(now: number, pace: number = 1, buses: Spot[] = []): CarsOutgoing[] {
+   *  start only near a player there: sim.ts, within 2 tiles). `buses`: where the buses are, `busWay` the way they drive next (busroad.velt). */
+  trafficTick(now: number, pace: number = 1, buses: Spot[] = [], busWay: number[] = []): CarsOutgoing[] {
     const out: CarsOutgoing[] = [];
     if (this.traffic == null && this.areaTraffic.length == 0) {
       return out;
@@ -454,7 +516,7 @@ export class World {
     // every graph steps, then the cars that reached a link go on in the other graph, in this same tick, and only
     // then is anything sent: a car handed over ends in one graph and begins in the other at one server time
     beforeStep(this.trafficJoins);
-    this.crowd.update(Math.floor(now), spots, buses);
+    this.crowd.update(Math.floor(now), spots, buses, busWay);
     const tr = this.traffic;
     if (tr != null) {
       stepTraffic(tr, now, pace, spots, props, this.closings, this.crowd);
@@ -541,6 +603,7 @@ export class World {
       signalAt: 0,
       mapOpen: false,
       rosterAt: 0,
+      queueHeard: 0,
       onlineHeard: -1,
       bikesHeard: false,
       chatsHeard: "",
@@ -595,6 +658,13 @@ export class World {
       return;
     }
     this.away.delete(key);
+    if (a.brief > now) {
+      this.calls.rekey(a.id, id);
+      this.arcades.rekey(a.id, id);
+    } else {
+      this.calls.leave(a.id);
+      this.arcades.stand(a.id);
+    }
     if (a.until <= now) {
       this.hideseek.leave(a.id, now);
       this.boardGames.leave(a.id, now, this.names());
@@ -682,26 +752,38 @@ export class World {
       if (online.has(seat)) {
         this.boardGames.setAway(id, false, this.names());
       } else if (this.boardGames.gameOf(id) >= 0) {
-        this.away.set(seat.clone(), { id, until: now + SEAT_HOLD_MS });
+        this.away.set(seat.clone(), { id, name: "", until: now + SEAT_HOLD_MS, brief: 0 });
         this.boardGames.setAway(id, true, this.names());
       }
     }
   }
 
-  /** Seats held longer than SEAT_HOLD_MS are given up: their players leave their games. */
+  /** Places held as long as they are held (a seat in a game SEAT_HOLD_MS, a seeker's SEEKER_HOLD_MS, a call and an arcade machine BRIEF_HOLD_MS) are given up: their
+   *  players leave the game, the call. */
   private expireAway(now: number) {
     const over: string[] = [];
     for (const [k, a] of this.away) {
-      if (a.until <= now) {
+      if ((a.until > 0 && a.until <= now) || (a.brief > 0 && a.brief <= now)) {
         over.push(k.clone());
       }
     }
     for (const k of over) {
       const a = this.away.get(k);
-      this.away.delete(k);
-      if (a != null) {
+      if (a == null) {
+        continue;
+      }
+      if (a.until > 0 && a.until <= now) {
+        a.until = 0;
         this.hideseek.leave(a.id, now);
         this.boardGames.leave(a.id, now, this.names());
+      }
+      if (a.brief > 0 && a.brief <= now) {
+        a.brief = 0;
+        this.calls.leave(a.id);
+        this.arcades.stand(a.id);
+      }
+      if (a.until == 0 && a.brief == 0) {
+        this.away.delete(k);
       }
     }
   }
@@ -728,22 +810,26 @@ export class World {
     }
     const name = m.name.clone();
     const now = Date.now();
-    // the seeker of a running round is never held: their round ends at once (the hiders win)
-    const inGame = (this.hideseek.gameOf(id) >= 0 && !this.hideseek.seeks(id)) || this.boardGames.gameOf(id) >= 0;
-    if (hold && inGame) {
+    const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
+    const inCall = hold && this.calls.hold(id);
+    const atMachine = hold && this.arcades.hold(id);
+    if (inGame && hold || inCall || atMachine) {
       const key = seatKey(m.pid, m.asked);
       const before = this.away.get(key);
       if (before != null && before.id != id) {
         // an older seat of theirs that never came back: given up
         this.hideseek.leave(before.id, now);
         this.boardGames.leave(before.id, now, this.names());
+        this.calls.leave(before.id);
+        this.arcades.stand(before.id);
       }
-      if (this.hideseek.seeks(id)) {
-        this.hideseek.leave(id, now);
+      // the seeker of a running round: the hiders can't wait long for them
+      const until = inGame ? now + (this.hideseek.seeks(id) ? SEEKER_HOLD_MS : SEAT_HOLD_MS) : 0;
+      this.away.set(key, { id, name: name.clone(), until, brief: inCall || atMachine ? now + BRIEF_HOLD_MS : 0 });
+      if (inGame) {
+        this.boardGames.setAway(id, true, this.names());
+        this.hideseek.setAway(id, true, now, this.names());
       }
-      this.away.set(key, { id, until: now + SEAT_HOLD_MS });
-      this.boardGames.setAway(id, true, this.names());
-      this.hideseek.setAway(id, true, now, this.names());
     } else {
       this.hideseek.leave(id, now);
       this.boardGames.leave(id, now, this.names());
@@ -752,8 +838,12 @@ export class World {
     this.chats.forget(id);
     this.friendBook.forget(id);
     this.blockBook.forget(id);
-    this.calls.forget(id);
-    this.arcades.forget(id);
+    if (!inCall) {
+      this.calls.forget(id);
+    }
+    if (!atMachine) {
+      this.arcades.forget(id);
+    }
     if (m.hasState) {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
     }
@@ -1065,7 +1155,7 @@ export class World {
     for (const a of list) {
       const m = this.members.get(a.to);
       if (m != null) {
-        out.push({ socket: m.socket, machine: a.machine.clone(), seats: a.seats.map((x) => x as number), from: a.from as number, data: a.data.clone() });
+        out.push({ socket: m.socket, machine: a.machine.clone(), seats: a.seats.map((x) => x as number), from: a.from as number, data: a.data.clone(), away: a.away.map((x) => x as number) });
       }
     }
     return out;
@@ -1074,16 +1164,16 @@ export class World {
   /** An arcade action from `id` (sit | stand | pad | frame, arcade.velt); `now`: performance.now (ms).
    *  A refused seat comes back at once as the machine with no seats and why; seats that changed go
    *  out at the next tick. */
-  arcade(id: i64, action: string, machine: string, seats: i64, x: number, z: number, data: string, now: number): ArcadeOutgoing[] {
+  arcade(id: i64, action: string, machine: string, seats: i64, x: number, z: number, data: string, now: number, first: bool = false): ArcadeOutgoing[] {
     const m = this.members.get(id);
     if (m == null || !this.arcades.allow(id, now)) {
       return [];
     }
     if (action == "sit") {
       const pos: Pos | null = m.hasState ? { x: m.state.x, z: m.state.z } : null;
-      const err = this.arcades.sit(id, machine, seats, x, z, pos);
+      const err = this.arcades.sit(id, machine, seats, x, z, pos, first, Date.now());
       if (err != null) {
-        return [{ socket: m.socket, machine: machine.clone(), seats: [], from: 0, data: err }];
+        return [{ socket: m.socket, machine: machine.clone(), seats: [], from: 0, data: err, away: [] }];
       }
       return [];
     }
@@ -1766,11 +1856,20 @@ export class World {
       for (const x of h.members) {
         members.push(x as number);
         const o = this.members.get(x);
-        names.push(o == null ? "" : o.name.clone());
+        names.push(o == null ? this.awayName(x) : o.name.clone());
       }
-      out.push({ socket: m.socket, call: h.call as number, members, names, ringing: h.ringing.clone() });
+      out.push({ socket: m.socket, call: h.call as number, members, names, ringing: h.ringing.clone(), away: h.away.map((x) => x as number) });
     }
     return out;
+  }
+
+  private awayName(id: i64): string {
+    for (const a of this.away.values()) {
+      if (a.id == id) {
+        return a.name.clone();
+      }
+    }
+    return "";
   }
 
   ringTick(): RingOutgoing[] {
@@ -1782,6 +1881,46 @@ export class World {
         continue;
       }
       out.push({ socket: m.socket, call: r.call as number, sender: f.pid.clone(), senderName: f.name.clone(), size: r.size as number });
+    }
+    return out;
+  }
+
+  /** Who is to hear what is settled of the buses at closed level crossings: everybody at each change, and whoever has come since. */
+  queueTick(): QueueOutgoing[] {
+    const out: QueueOutgoing[] = [];
+    if (this.queueVer == 0) {
+      return out;
+    }
+    for (const [_id, m] of this.members) {
+      if (m.queueHeard != this.queueVer) {
+        m.queueHeard = this.queueVer;
+        out.push({ socket: m.socket, rooms: this.rooms });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Those in town nothing has come from for LINE_DEAD_MS: a phone that changed network, a tablet that sleeps. Their line may
+   * say for many minutes yet that it is open. They are out of town as when it closes: a seat in a game is held. `now` as `update`'s.
+   */
+  dropSilent(now: number): SilentLine[] {
+    const gone: i64[] = [];
+    for (const [id, m] of this.members) {
+      if (m.hasState && now - m.at > LINE_DEAD_MS) {
+        gone.push(id);
+      }
+    }
+    const out: SilentLine[] = [];
+    for (const id of gone) {
+      const m = this.members.get(id);
+      if (m == null) {
+        continue;
+      }
+      const socket = m.socket;
+      const name = m.name.clone();
+      this.leave(id, true);
+      out.push({ id, name, socket });
     }
     return out;
   }

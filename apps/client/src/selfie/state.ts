@@ -1,7 +1,6 @@
 // A selfie: open or not, the countdown and the picture taken. The picture is the page's own until the
 // player saves it on their device: nothing of it is sent or kept anywhere.
 import { signal } from 'sigx';
-import { friends } from '../friends/store.ts';
 import { say } from '../hud/say.ts';
 import { view } from '../hud/view.ts';
 import type { Pin } from '../player/pin.ts';
@@ -53,5 +52,5 @@ export function savePicture() {
     document.body.append(a); a.click(); a.remove();
 }
 
-/** Whether `pid` is a friend: they turn to our phone, on our own screen only. */
-export const isFriend = (pid: string) => pid !== '' && !!friends.list?.friends.some((f) => f.pid === pid);
+/** Whether `pid` is a friend: they turn to our phone, on our own screen only (friends/isFriend.ts). */
+export { isFriend } from '../friends/isFriend.ts';

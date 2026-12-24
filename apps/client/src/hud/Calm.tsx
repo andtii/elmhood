@@ -1,8 +1,9 @@
 // Calm mode, photo mode, the first-visit hints and the HUD's own keys (P photo, H help, F3 debug,
 // Esc closes the open panel). Calm mode's rule is in calm.ts.
+import { hands, fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { boardUi } from '../skateboard/ui.ts';
-import { TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { mapState } from '../map/store.ts';
 import { searchUi } from '../search/Search.tsx';
@@ -46,11 +47,18 @@ export const CalmWatch = component((ctx) => {
 
 /** In photo mode the only thing on screen: a way back, which fades after a moment. */
 export const PhotoExit = component(() => () => view.photo && !selfie.on && (
-    <button class="chip photo-exit" onClick={() => togglePhoto(false)}>Avsluta fotoläge{TOUCH ? '' : <kbd>P</kbd>}</button>
+    <button class="chip photo-exit" onClick={() => togglePhoto(false)}>Avsluta fotoläge<Key k="P" pad="B" /></button>
 ));
 
 /** The first visit on a desktop: four keys, until the player has walked a little or opened help. */
-export const Hints = component(() => () => (view.hints && !TOUCH && !hud.locked && !boardUi.riding) && (
+export const Hints = component(() => () => (view.hints && !fingers() && !hud.locked && !boardUi.riding) && (hands() === 'pad' ? (
+    <div class="hud-hints" aria-label="Tips">
+        <span><Key k="W" pad="LStick" /> gå</span>
+        <span><Key k="Klick" pad="RStick" /> titta runt</span>
+        <span><Key k="Mellanslag" /> hoppa</span>
+        <span class="more">allt annat i menyn <Key k="" pad="Start" /></span>
+    </div>
+) : (
     <div class="hud-hints" aria-label="Tips">
         <span><kbd>Klick</kbd> styr med musen</span>
         <span><kbd>W</kbd> gå</span>
@@ -58,4 +66,4 @@ export const Hints = component(() => () => (view.hints && !TOUCH && !hud.locked 
         <span><kbd>E</kbd> hälsa</span>
         <span class="more">alla tangenter <kbd>H</kbd></span>
     </div>
-));
+)));

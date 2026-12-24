@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Vector3 } from 'three';
 import { barrierAt, BARRIER_DOWN, BARRIER_UP, NEVER, type Closing } from '@elmhood/protocol';
-import { ARM_Y, lampsAt, layoutOf, ringsAt } from './layout.ts';
+import { ARM_Y, lampsAt, layoutOf, ringsAt, seenFrom } from './layout.ts';
 import { armMatrix } from './model.ts';
 import { CROSSINGS } from './store.ts';
 import { line, project, type RailData } from '../world/rail/railData.ts';
@@ -51,6 +51,14 @@ describe('what stands at a level crossing', () => {
         expect(lampsAt(all, 'a', 67_000 + BARRIER_UP).red).toBe(0);
         expect([9_999, 10_000, 20_000 + BARRIER_DOWN - 1, 20_000 + BARRIER_DOWN, 70_000].map((t) => ringsAt(all, 'a', t))).toEqual([false, true, true, false, false]);
         expect(lampsAt(all, 'b', 30_000).red).toBe(0);
+    });
+    it('shows a lamp\'s glow only to who comes towards it', () => {
+        const l = layoutOf(CROSSINGS.find((c) => c.id === 'vag23')!), lit = l.posts.filter((p) => p.lights);
+        expect(lit.length).toBe(2);
+        lit.forEach((p, i) => {
+            expect(seenFrom(l, p.x + p.nx * 40, p.z + p.nz * 40)).toBe(1 << i);
+            expect(seenFrom(l, p.x - p.nx * 40, p.z - p.nz * 40) & (1 << i)).toBe(0);
+        });
     });
     it('without barriers: a post on the right of each way in, red and ringing until the train has gone', () => {
         const l = layoutOf({ ...CROSSINGS[0]!, path: undefined, barriers: 'none' });

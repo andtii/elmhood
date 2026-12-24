@@ -6,9 +6,10 @@
 // Geometry is generated along each edge with chainage from the edge start, and a tile only
 // emits the pieces whose midpoint lies inside it, so tracks continue seamlessly across tiles.
 // Draw calls per tile: ballast, masts, cantilevers, wires, and rails (rails.ts) and sleepers by the piece.
+import { whole } from '../slots.ts';
 import { CONTACT_H, getCatenary, MESSENGER_H, messengerY } from './catenary.ts';
 import { deckOver } from './decks.ts';
-import { buildRailBridges, trackFloor } from './bridges.ts';
+import { buildRailBridges, overBridge, trackFloor } from './bridges.ts';
 import {
     BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, LineBasicMaterial, LineSegments, Matrix4,
     MeshStandardMaterial, Mesh, Quaternion, Vector3, type Object3D,
@@ -18,9 +19,12 @@ import type { Trimesh } from '../tileMeshes.ts';
 import { inRing, segDist, tileId, type XZ } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { drawInView, inParts } from '../inView.ts';
-import { SurfaceBuilder, tint } from '../ground/builder.ts';
+import { atCrossing, streetsOver } from '../ground/atTracks.ts';
+import { SurfaceBuilder, tint, type Tint } from '../ground/builder.ts';
+import { platformTopIn } from '../ground/platformTop.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
+import { hasTrough, layTrough, sinks, TROUGH, troughIn, troughShown, troughSide } from './trough.ts';
 import { sleeperMaterial } from './sleeperMaterial.ts';
 import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge } from './railData.ts';
 
@@ -175,6 +179,14 @@ export function lighterSleepers(root: Object3D): () => void {
     };
 }
 
+/** Where a mast's foundation begins (world y), so that it shows over the ground, `land`, or over the platform it stands on, `top`. The foundation is 0.065 of the whole mast. */
+export function mastFoot(m: { R: number }, land: number, top: number | null): number {
+    // (on a platform it comes a few centimetres up out of the asphalt)
+    return top === null || top < land ? land - 0.3 : (top + 0.03 - 0.065 * (m.R + MAST_H)) / (1 - 0.065);
+}
+/** A mast's top over the rail (m). */
+const MAST_H = MESSENGER_H + 0.55;
+
 /** H-beam mast, unit height (scaled per instance: some 8 m), on its foundation, with the plate that has its number. */
 const mastGeo = (() => {
     const P: number[] = [], N: number[] = [], C: number[] = [];
@@ -184,7 +196,9 @@ const mastGeo = (() => {
     box(P, N, C, 0.1, 0, -0.13, 0.12, 1, 0.13, g);
     box(P, N, C, -0.3, 0, -0.3, 0.3, 0.065, 0.3, [0.3, 0.29, 0.27]);  // concrete, some 0.2 m over the ground
     box(P, N, C, -0.19, 0.065, -0.19, 0.19, 0.07, 0.19, [0.2, 0.2, 0.2]);   // the steel plate it is bolted down with
+    for (const x of [-0.155, 0.155]) for (const z of [-0.155, 0.155]) box(P, N, C, x - 0.018, 0.07, z - 0.018, x + 0.018, 0.0735, z + 0.018, [0.3, 0.3, 0.3]);   // the bolts' nuts
     box(P, N, C, 0.121, 0.26, -0.1, 0.13, 0.285, 0.1, [0.75, 0.75, 0.7]);   // its number's
+    for (const [y, half] of [[0.2755, 0.06], [0.267, 0.035]] as const) box(P, N, C, 0.129, y - 0.0026, -half, 0.134, y + 0.0026, half, [0.12, 0.12, 0.12]);   // ... which stands on it in two rows
     return geo(P, N, C);
 })();
 
@@ -245,10 +259,15 @@ export function edgeSections(e: RailEdge): Section[] {
 // ---- the tile ----
 type RailTile = { object: Group; collider: Trimesh | null; dispose(): void } | null;
 
+/** How far it is along the track to the border of the ground `g`, the shorter way, from o m beside it at S (m). */
+export const toBorder = (g: Grid, S: Section, o: number): number => {
+    const x = S.x - S.tz * o, z = S.z + S.tx * o, [x0, z0] = g.origin, size = (g.n - 1) * g.step;
+    return Math.max(0, Math.min(Math.min(x - x0, x0 + size - x) / Math.max(1e-6, Math.abs(S.tx)), Math.min(z - z0, z0 + size - z) / Math.max(1e-6, Math.abs(S.tz))));
+};
+
 /** The tracks in tile `t` from Älmhult's graph, or from `data` (a town of the region's), all at once. */
 export function buildRailTile(t: GenTile, data: RailData = rail): RailTile {
-    const it = railTile(t, data);
-    for (;;) { const r = it.next(); if (r.done) return r.value; }
+    return whole(railTile(t, data));
 }
 
 /** The same a part at a time: it yields between them (tileMeshes.ts runs one a step). */
@@ -257,27 +276,37 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
     const g = t.terrain[0];
     const ballast = new SurfaceBuilder(), mapped = mappedAt(t), walls = t.areas.filter((a) => a.kind === 'platform'), walled = (x: number, z: number) => walls.some((a) => inRing(a.ring, x, z));
-    const rails = new Rails();
+    const rails = new Rails(), street = streetsOver(t);
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
     let made = 0;
+    // (a light cell between the towns has no streets of its own)
+    const open = !t.roads, sunk = (x: number, z: number, y: number) => sampleGrid(g, x, z) + LAID > y;
+    const taken = (x: number, z: number) => mapped(x, z) || !!street?.(x, z), beside = (S: Section, o: number, along: number) => landBy(g, S, o, along);
 
     for (const e of data.edges) {
         let hit = false;
         for (const p of e.pts) if (p[0] >= minX - 30 && p[0] < maxX + 30 && p[2] > minZ - 30 && p[2] <= maxZ + 30) { hit = true; break; }
         if (!hit) continue;
-        const S = edgeSections(e);
+        const near = (a: Section) => a.x > minX - 5 && a.x < maxX + 5 && a.z > minZ - 5 && a.z < maxZ + 5;
+        const S = finer(edgeSections(e), (a, b) => near(a) && (open ? heapedAt(g, a) || heapedAt(g, b) : walls.length > 0 && (endsBy(a, walled) || endsBy(b, walled))));
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
-        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides) }; } return rows[i]!; };
+        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined, open) }; } return rows[i]!; };
+        // the cable trough beside it, where it has one at both ends of a piece, to the tile's own border
+        const has: boolean[] = [], shown = troughShown(S, (i) => (has[i] ??= hasTrough(e, S[i]!, data, taken)), (q) => beside(q, troughSide(q) * TROUGH, 0));
+        for (const [a, b, ends, last] of troughIn(S, t.bounds, shown)) layTrough(ballast, a, b, beside, (q) => toBorder(g, q, troughSide(q) * TROUGH), SURF.kerb, [ends, last], (q) => sinks(q, walled));
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
-            if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
-            ballastSegment(ballast, row(i), row(i + 1));
-            for (const k of [0, 1] as const) between(ballast, g, row(i), row(i + 1), k);
+            const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+            if (mx < minX - BETWEEN / 2 || mx > maxX + BETWEEN / 2 || mz < minZ - BETWEEN / 2 || mz > maxZ + BETWEEN / 2) continue;
+            // (its shoulders, and what lies between two tracks, reach into the next tile: each lays what is in it, by its own ground, and both what lies across the edge, right on its own side)
+            for (const k of [0, 1] as const) { shoulder(ballast, row(i), row(i + 1), k, inTile); between(ballast, g, row(i), row(i + 1), k, inTile); }
+            if (!inTile(mx, mz)) continue;
+            crown(ballast, row(i), row(i + 1));
             rails.track(a, b);
             if (++made % PART === 0) yield;
         }
-        placeSleepers(e, S, inTile, sleepers, data);
+        placeSleepers(e, S, inTile, sleepers, data, false, open ? sunk : street);
     }
     yield;
 
@@ -299,7 +328,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     yield;
     // the railway's own bridges (bridges.ts): the decks, their abutments and railings, solid
     const bridges = new SurfaceBuilder();
-    buildRailBridges(bridges, data, inTile);
+    buildRailBridges(bridges, data, inTile, g);
     const dg = bridges.geometry();
     if (dg) {
         const m = new Mesh(dg, surfaceMaterial);
@@ -315,10 +344,10 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         const ci = new InstancedMesh(cantileverGeo, steelMat, masts.length);
         const m4 = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), s = new Vector3();
         masts.forEach((m, i) => {
-            const ground = sampleGrid(g, m.x, m.z) - 0.3;
+            const ground = mastFoot(m, sampleGrid(g, m.x, m.z), platformTopIn(t, m.x, m.z));
             const yaw = Math.atan2(-m.dz, m.dx);              // local +x -> towards the wire
             q.setFromAxisAngle(up, yaw);
-            mi.setMatrixAt(i, m4.compose(p.set(m.x, ground, m.z), q, s.set(1, m.R + MESSENGER_H + 0.55 - ground, 1)));
+            mi.setMatrixAt(i, m4.compose(p.set(m.x, ground, m.z), q, s.set(1, m.R + MAST_H - ground, 1)));
             ci.setMatrixAt(i, m4.compose(p.set(m.x, m.R, m.z), q, s.set(m.off, 1, 1)));
         });
         for (const im of [mi, ci]) { im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; root.add(im); disposables.push(im); }
@@ -327,7 +356,6 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     if (spans.length) {
         const W: number[] = [];
         for (const { a, b } of spans) {
-            W.push(a[0], a[1], a[2], b[0], b[1], b[2]);                          // contact wire
             // (finer where a deck is over it, so the wire bends under it, not through it)
             const N = [0, 0.25, 0.5, 0.75, 1].some((f) => deckOver(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f, 30) !== null) ? 30 : 6;
             let prev: number[] | null = null;
@@ -335,9 +363,9 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
                 const f = k / N;
                 const x = a[0] + (b[0] - a[0]) * f, z = a[2] + (b[2] - a[2]) * f, yc = a[1] + (b[1] - a[1]) * f;
                 const ym = messengerY(a, b, f);
-                if (prev) W.push(prev[0], prev[1], prev[2], x, ym, z);
+                if (prev) W.push(prev[0], prev[1], prev[2], x, ym, z, prev[0], prev[3], prev[2], x, yc, z);   // carrying wire, contact wire
                 if (k > 0 && k < N) W.push(x, yc, z, x, ym, z);                      // dropper
-                prev = [x, ym, z];
+                prev = [x, ym, z, yc];
             }
         }
         const wg = new BufferGeometry();
@@ -361,6 +389,8 @@ const BETWEEN = 14, PIECE = 1.7, HEAPED = 0.04;
 const LAID = 0.03;
 /** ... and at a fold up to this much more. */
 const FOLD = 0.12;
+/** In a street that goes over the track its bed is no higher over the ground than this (m): under the street's own surface (roads.ts ROAD_LIFT). */
+const UNDER = 0.03;
 /** Land somebody has mapped as something of its own: no ballast is laid over it. */
 const OWN = new Set(['platform', 'grass', 'verge', 'pitch', 'parking', 'bus_station', 'paved', 'water', 'cemetery']);
 
@@ -389,7 +419,7 @@ export function mappedAt(t: GenTile): (x: number, z: number) => boolean {
 
 /** A side of a track's bed: how far out the ballast goes, and whether it is laid on the ground there or falls away
  *  under what is there; `out`: how far it then goes on over the ground, towards a track farther off. */
-type Side = { w: number; laid: boolean; out?: number; /** it goes level in under a platform there */ wall?: boolean };
+type Side = { w: number; laid: boolean; out?: number; /** it goes level in under a platform there */ wall?: boolean; /** a platform ends right beside this place: the ground comes up to its foot */ end?: boolean };
 
 /** Whether no other track is within BETWEEN of a track, asked for one cross-section after the other. A look farther out
  *  holds for as far along as it found nothing (as `placeSleepers` does), so a lone track hardly asks. */
@@ -415,14 +445,20 @@ export function bedSides(S: Section, skip: (e: RailEdge) => boolean, data: RailD
         if (o <= YARD && o > 0.3 && Math.abs(topOf(n!) - S.y) < LEVEL && free(o / 2)) return { w: o / 2 + 0.05, laid: true };
         // one farther off: the nearest from the middle of where it may be
         const far = alone ? null : nearestTrack(S.x + nx * FAR, S.z + nz * FAR, BETWEEN - FAR, skip, data), out = far ? ((far.x - S.x) * nx + (far.z - S.z) * nz) / 2 + 0.05 : 0;
-        if (out > YARD / 2 && Math.abs(topOf(far!) - S.y) < LEVEL && [0, 0.25, 0.5, 0.75, 1].every((k) => free(BED_W + (out - BED_W) * k))) return { w: YARD / 2, laid: true, out: Math.max(out, YARD / 2 + 0.01) };
+        if (out > YARD / 2 && Math.abs(topOf(far!) - S.y) < LEVEL && [0, 0.25, 0.5, 0.75, 1].every((k) => free(BED_W + (out - BED_W) * k) && !overBridge(S.x + nx * out * k, S.z + nz * out * k, S.y))) return { w: YARD / 2, laid: true, out: Math.max(out, YARD / 2 + 0.01) };
         // beside a platform it goes on, level, to the wall and in under it
         const to = walled && WALL.find((w) => walled(S.x + nx * w, S.z + nz * w));
         if (to) return { w: to, laid: false, wall: true };
+        const end = !!walled && endsBy(S, walled, [side]);
         // (its edge isn't drawn with a ruler)
-        return { w: BED_W + ragged(S.x + nx * BED_W, S.z + nz * BED_W), laid: free(BED_W) };
+        return { w: BED_W + ragged(S.x + nx * BED_W, S.z + nz * BED_W), laid: free(BED_W), end };
     });
 }
+/** Whether a platform ends within a few metres along the track from S, where there is none beside it. */
+const endsBy = (S: Section, walled: (x: number, z: number) => boolean, sides: readonly number[] = [-1, 1]) => sides.some((side) => {
+    const by = (d: number) => WALL.some((w) => walled(S.x - S.tz * side * w + S.tx * d, S.z + S.tx * side * w + S.tz * d));
+    return !by(0) && [-2 * STEP, -STEP, STEP, 2 * STEP].some(by);
+});
 /** How far out one looks for a platform's wall (m). */
 const WALL = [1.9, 2.2, BED_W, 2.8, 3.1, 3.4, 3.7];
 /** From where one looks for a track farther off than YARD (m). */
@@ -436,58 +472,108 @@ function topOf({ e, x, z }: { e: RailEdge; x: number; z: number }): number {
     return y;
 }
 
-/** Across the track at S, from left to right: how far from its middle and how high the ballast is. */
-export function bedRow(g: Grid, S: Section, drop: number, sides: Side[]): { o: number; y: number }[] {
-    const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid, wall }: Side) => {
-        const land = (o: number, along = 0) => sampleGrid(g, S.x - S.tz * sg * o + S.tx * along, S.z + S.tx * sg * o + S.tz * along);
+/** Cross-sections FINE metres apart where a street may go over the track, so its bed goes down under it just there. */
+const FINE = STEP / 4;
+const finer = (S: Section[], here: (a: Section, b: Section) => boolean) => S.flatMap((a, i) => {
+    const b = S[i + 1];
+    if (!b || !(atCrossing((a.x + b.x) / 2, (a.z + b.z) / 2) || here(a, b))) return [a];
+    const mix = (f: number, p: number, q: number) => p + (q - p) * f;
+    return [0, 0.25, 0.5, 0.75].map((f): Section => ({ x: mix(f, a.x, b.x), y: mix(f, a.y, b.y), z: mix(f, a.z, b.z), tx: mix(f, a.tx, b.tx), tz: mix(f, a.tz, b.tz), s: mix(f, a.s, b.s) }));
+});
+
+/** So far along the track (m) the ground is looked for at most, where its place is past the tile's edge. */
+const ALONG = 8;
+/** The ground beside the track, o m to the side of S and `along` m on. Just past the tile's edge it is what lies beside the track where that comes in:
+ *  the next tile lays the same ballast by its own samples, and the two must meet. */
+export function landBy(g: Grid, S: Section, o: number, along = 0): number {
+    const size = (g.n - 1) * g.step, x = S.x - S.tz * o + S.tx * along, z = S.z + S.tx * o + S.tz * along;
+    // how far to move along (tx, tz) to come in over one edge or the other, the longer of the two ways
+    const back = (p: number, o0: number, t: number) => { const out = p < o0 ? o0 - p : p > o0 + size ? o0 + size - p : 0; return out ? out / (t || 1e-9) : 0; };
+    const bx = back(x, g.origin[0], S.tx), bz = back(z, g.origin[1], S.tz), by = Math.abs(bx) > Math.abs(bz) ? bx : bz;
+    return Math.abs(by) > ALONG ? sampleGrid(g, x, z) : sampleGrid(g, x + S.tx * by, z + S.tz * by);
+}
+
+/** Between the towns the ground rises to the rails where a road goes over them (light/crossings.ts), and on both sides of the road with it, higher than the
+ *  ballast lies: there the ballast goes on over the ground, this far under the top of the rail (m) at the least. */
+const HEAD = 0.05;
+/** The ballast's height on the ground at S, o m to the side: under a road's surface there (roads.ts ROAD_LIFT). */
+const heapOf = (g: Grid, S: Section, o: number) => landBy(g, S, o) + LAID;
+const heapedAt = (g: Grid, S: Section) => [-CROWN_W, 0, CROWN_W].some((o) => heapOf(g, S, o) > S.y + CROWN);
+
+/** Across the track at S, from left to right: how far from its middle and how high the ballast is; `street`: where one goes over the track, the bed lies under it. */
+export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?: (x: number, z: number) => boolean, heaped = false): { o: number; y: number }[] {
+    const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid, wall, end }: Side) => {
+        const land = (o: number, along = 0) => landBy(g, S, sg * o, along);
         // (over the ground where that is higher: it rises towards the platform here and there)
         if (wall) return { o: sg * w, y: Math.min(crown + 0.4, Math.max(crown - 0.03, ...[-STEP / 2, 0, STEP / 2].flatMap((s) => [0.3, 0.6, 1].map((f) => crown + (land(CROWN_W + (w - CROWN_W) * f, s) + LAID - crown) / f)))) };
         const here = land(w), floor = trackFloor(S.x - S.tz * sg * w, S.z + S.tx * sg * w, S.y, here);
+        // at a platform's end it is over the earth heaped up to the platform's foot, as its folds are a metre to either side
+        if (end && laid && floor === here && here > crown - 1.1) return { o: sg * w, y: Math.min(crown + 0.6, Math.max(...[-1, -0.5, 0, 0.5, 1].flatMap((f) => [land(w, f), 2 * land((w + CROWN_W) / 2, f) - crown])) + LAID) };
         // on a bridge, at a level crossing and on a steep bank it falls away too
         if (!laid || floor !== here || here > crown + 0.06 || here < crown - 1.1) return { o: sg * w, y: Math.min(crown - 0.25, Math.max(crown - 1.1, floor - 0.08)) };
         // over the ground's folds up to the next cross-section, and between here and the crown
         const fold = Math.max(here, land(w, STEP / 2), land(w, -STEP / 2), ...[-1, 0, 1].map((k) => 2 * land((w + CROWN_W) / 2, (k * STEP) / 2) - crown));
         return { o: sg * w, y: Math.min(fold, here + FOLD) + LAID };
     };
-    return [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
+    const row = [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
+    // (there the earth may be higher than the crown too: the ballast goes over it, up to the rails' heads between them)
+    for (const k of [0, 1] as const) if (sides[k]!.end || sides[k]!.wall) for (const [i, most] of [[k ? 4 : 1, S.y + 0.2], [k ? 3 : 2, S.y - HEAD]] as const) {
+        const q = row[i]!, land = Math.max(...[-0.6, -0.3, 0, 0.3, 0.6].map((d) => landBy(g, S, q.o, d))) + LAID;
+        // (only where it is: the sleepers' tops are but a few centimetres over the crown)
+        if (land > q.y + LAID) q.y = Math.min(most, land);
+    }
+    if (heaped && heapedAt(g, S)) return row.map(({ o, y }, i) => ({ o, y: Math.max(i % 5 ? y : -Infinity, Math.min(S.y - HEAD, heapOf(g, S, o))) }));
+    if (!street) return row;
+    return row.map(({ o, y }) => {
+        const under = [-FINE, 0, FINE].some((s) => [-FINE, 0, FINE].some((c) => street(S.x - S.tz * (o + c) + S.tx * s, S.z + S.tx * (o + c) + S.tz * s)));
+        return { o, y: under ? Math.min(y, landBy(g, S, o) + UNDER) : y };
+    });
 }
 
 type Row = { S: Section; at: { o: number; y: number }[]; sides: Side[] };
 
-/** The ballast that goes on over the ground from the bed's edge at A and B half way to a track farther off, on side `k` (0: left). */
-function between(b: SurfaceBuilder, g: Grid, A: Row, B: Row, k: 0 | 1) {
+/** The ballast that goes on over the ground from the bed's edge at A and B half way to a track farther off, on side `k` (0: left): the pieces that have a corner `here`. */
+function between(b: SurfaceBuilder, g: Grid, A: Row, B: Row, k: 0 | 1, here: (x: number, z: number) => boolean) {
     const oa = A.sides[k]!.out, ob = B.sides[k]!.out;
     if (!oa && !ob) return;
     const sg = k ? 1 : -1, n = Math.max(1, Math.ceil((Math.max(oa ?? 0, ob ?? 0) - YARD / 2) / PIECE));
+    /** the corners across at a row, but only where a piece of it is laid */
+    const spots = ({ S, sides }: Row, out: number | undefined) => { const w = sides[k]!.w, end = out ?? w; return Array.from({ length: n + 1 }, (_, i): XZ => { const o = w + ((end - w) * i) / n; return [S.x - S.tz * sg * o, S.z + S.tx * sg * o]; }); };
+    const pa = spots(A, oa), pb = spots(B, ob), laid = Array.from({ length: n }, (_, i) => [pa[i]!, pa[i + 1]!, pb[i]!, pb[i + 1]!].some((p) => here(...p)));
+    if (!laid.includes(true)) return;
     const row = ({ S, at, sides }: Row, out: number | undefined) => {
         const first = at[k ? at.length - 1 : 0]!, w = sides[k]!.w, end = out ?? w;
         return Array.from({ length: n + 1 }, (_, i) => {
-            const o = w + ((end - w) * i) / n, land = (q: number, along: number) => sampleGrid(g, S.x - S.tz * sg * q + S.tx * along, S.z + S.tx * sg * q + S.tz * along);
-            const y = i && end > w ? Math.max(...[-STEP / 2, 0, STEP / 2].flatMap((s) => [land(o - PIECE / 2, s), land(o, s)])) + HEAPED : first.y - LAID;
+            const o = w + ((end - w) * i) / n, land = (q: number, along: number) => landBy(g, S, sg * q, along);
+            const y = i && end > w ? Math.max(...[-STEP / 2, 0, STEP / 2].flatMap((s) => [land(o - PIECE / 2, s), land(o, s), land(Math.min(end, o + PIECE / 2), s)])) + HEAPED : first.y - LAID;
             return b.v(S.x - S.tz * sg * o, y + LAID, S.z + S.tx * sg * o, 0, 1, 0, COL.ballast, S.x - S.tz * sg * o, S.z + S.tx * sg * o, SURF.ballast, 1);
         });
     };
     const a = row(A, oa), c = row(B, ob);
-    for (let i = 0; i < n; i++) { b.triUp(a[i]!, a[i + 1]!, c[i + 1]!); b.triUp(a[i]!, c[i + 1]!, c[i]!); }
+    for (let i = 0; i < n; i++) if (laid[i]) { b.triUp(a[i]!, a[i + 1]!, c[i + 1]!); b.triUp(a[i]!, c[i + 1]!, c[i]!); }
 }
 
-function ballastSegment(b: SurfaceBuilder, A: Row, B: Row) {
+function crown(b: SurfaceBuilder, A: Row, B: Row) {
     // darker and rusty towards the rails, where the sleepers' ends show against it
-    const row = ({ S, at }: Row) => at.map(({ o, y }) => {
-        const x = S.x - S.tz * o, z = S.z + S.tx * o;
-        return b.v(x, y, z, 0, 1, 0, Math.abs(o) < 1 ? COL.ballastDirty : COL.ballast, x, z, SURF.ballast, 1);
-    });
-    const ra = row(A), rb = row(B), mid = A.at.length / 2 - 1;
-    for (let k = 0; k + 1 < ra.length; k++) {
-        if (k === mid) {
-            // dirty strip between the rails: separate vertices so the colour does not bleed
-            const mk = ({ S, at }: Row, i: number) => { const { o, y } = at[i]!, x = S.x - S.tz * o, z = S.z + S.tx * o; return b.v(x, y, z, 0, 1, 0, COL.ballastDirty, x, z, SURF.ballast, 1); };
-            const a0 = mk(A, k), a1 = mk(A, k + 1), b0 = mk(B, k), b1 = mk(B, k + 1);
-            b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
-            continue;
-        }
-        b.triUp(ra[k]!, ra[k + 1]!, rb[k + 1]!); b.triUp(ra[k]!, rb[k + 1]!, rb[k]!);
+    const n = A.at.length, row = (R: Row) => R.at.map((_, i) => (i && i < n - 1 ? onRow(b, R, i, Math.abs(R.at[i]!.o) < 1 ? COL.ballastDirty : COL.ballast) : -1));
+    const ra = row(A), rb = row(B), mid = n / 2 - 1;
+    for (let k = 1; k + 2 < n; k++) {
+        // dirty strip between the rails: separate vertices so the colour does not bleed
+        const [a0, a1, b0, b1] = k === mid ? [onRow(b, A, k, COL.ballastDirty), onRow(b, A, k + 1, COL.ballastDirty), onRow(b, B, k, COL.ballastDirty), onRow(b, B, k + 1, COL.ballastDirty)] : [ra[k]!, ra[k + 1]!, rb[k]!, rb[k + 1]!];
+        b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
     }
+}
+/** The bed from its crown out to its edge, on side `k` (0: left), if any of it is `here`. */
+function shoulder(b: SurfaceBuilder, A: Row, B: Row, k: 0 | 1, here: (x: number, z: number) => boolean) {
+    const i = k ? A.at.length - 2 : 0;
+    if (![A, B].some(({ S, at }) => [i, i + 1].some((q) => here(S.x - S.tz * at[q]!.o, S.z + S.tx * at[q]!.o)))) return;
+    const [a0, a1, b0, b1] = [onRow(b, A, i, COL.ballast), onRow(b, A, i + 1, COL.ballast), onRow(b, B, i, COL.ballast), onRow(b, B, i + 1, COL.ballast)];
+    b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
+}
+/** The `i`-th place across a row, as a corner. */
+function onRow(b: SurfaceBuilder, { S, at }: Row, i: number, c: Tint): number {
+    const { o, y } = at[i]!, x = S.x - S.tz * o, z = S.z + S.tx * o;
+    return b.v(x, y, z, 0, 1, 0, c, x, z, SURF.ballast, 1);
 }
 
 /** Cross-sections of track made in one part (`railTile`). */
@@ -506,8 +592,8 @@ function goesOn(e: RailEdge, data: RailData): Set<RailEdge> {
     return out;
 }
 
-/** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests). */
-export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false) {
+/** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests); `street`: where one goes over the track, or the ballast over a sleeper whose top is at y: none there. */
+export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false, street?: (x: number, z: number, y: number) => boolean) {
     const total = S[S.length - 1].s;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
     const r = rank(e), on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
@@ -547,6 +633,7 @@ export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: 
         q.setFromAxisAngle(up, yaw);
         const nx = tz, nz = -tx;
         const ox = shift ? nx * shift : 0, oz = shift ? nz * shift : 0;
+        if (street && [-1.3, 0, 1.3].some((o) => street(x + nx * o, z + nz * o, y))) continue;
         out.push(m.compose(p.set(x + ox, y, z + oz), q, sc.set(len, 1, 1)).clone());
     }
 }

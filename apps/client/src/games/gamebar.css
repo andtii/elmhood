@@ -5,6 +5,8 @@ body { --bar-h: 44px; --under-bar: calc(10px + env(safe-area-inset-top) + var(--
 /* a game's score, in the banner's place: under the bar, or beside it where there is room */
 .in-game .hud { --banner-top: var(--under-bar); }
 @media (min-width: 800px) { .in-game .hud { --banner-top: var(--edge-t); } }
+/* (the bar is wider with a hand controller: it names its button) */
+@media (max-width: 1000px) { .in-game .hud.pad-ui { --banner-top: var(--under-bar); } }
 .game-bar { position: absolute; z-index: 30; right: var(--edge-r); top: var(--edge-t); display: flex; height: var(--bar-h); border-radius: 14px; background: #1d2742c9; color: #F6EFE4; text-shadow: none; pointer-events: auto; box-shadow: 0 2px 10px #0004; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .game-bar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; height: 100%; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: 600 14px Nunito, system-ui, sans-serif; white-space: nowrap; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .game-bar button:hover { background: #F6EFE41f; } }

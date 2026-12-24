@@ -2,10 +2,11 @@
 // coarse one a little way off (the same shape of fewer, larger leaf cards) and a cheap one-mesh
 // model for far away. Models are built once at a reference size
 // (metres) and instanced with per-tree scale / yaw / tint.
-import { Color, Vector3, type BufferGeometry } from 'three';
+import { BufferGeometry, Color, Vector3 } from 'three';
 import { Geo, hsl, type V3 } from './geo.ts';
 import { rng } from './rand.ts';
-import { BARK_M, type Species } from './placement.ts';
+import { BASE, bends, roots } from './roots.ts';
+import { BARK_M, barkU, type Bark, type Species } from './placement.ts';
 
 export { SPECIES, type Species } from './placement.ts';
 
@@ -16,6 +17,7 @@ export type Model = {
     midCrown: BufferGeometry;
     low: BufferGeometry;         // trunk + crown in one, solid: no leaf cards
     height: number;              // reference height in metres
+    thin?: BufferGeometry;       // an oak's crown that has shed every second of its cards (trees.ts)
     young?: BufferGeometry;      // one a metre or two high, as large as the grown one (undergrowth.ts makes it small)
 };
 
@@ -25,6 +27,8 @@ export const UV_BIRCH: [number, number, number, number] = [1 / 4, 0, 1 / 2, 1];
 /** (a hair inside its cell: a corner on the line between birch and pine counts as leaves, which turn and fall, materials.ts `seasonal`) */
 const UV_PINE: [number, number, number, number] = [1 / 2 + 0.002, 0, 3 / 4, 1];
 export const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.05, 0.2];
+/** An oak's are the broad ones, two pictures up: so the shader knows it, for it turns by its own clock (turn.ts). */
+const UV_OAK: [number, number, number, number] = [0, 2, 1 / 4, 3], CORE_OAK: [number, number, number, number] = [1 / 8, 2.5, 0.05, 0.2];
 const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.05, 0.2];
 const CORE_PINE: [number, number, number, number] = [5 / 8, 0.5, 0.04, 0.16];
 /** A light spot inside the bough's root, where it is never seen on a tree: for what has colours of its own (undergrowth.ts). */
@@ -43,7 +47,7 @@ type CrownSpec = {
     centre: number; rx: number; ry: number;
     clusters: number; cardsPer: number; cardSize: number;
     coreScale: number; uv: typeof UV_BROAD; core: typeof CORE_BROAD;
-    branches: number; birch?: boolean; seed: number;
+    branches: number; /** its boughs go out nearly level and bend up */ crooked?: boolean; birch?: boolean; bark: Bark; seed: number;
     /** the far crown's colour: what the leaf cards come to, seen from there */ far: Color;
 };
 
@@ -58,14 +62,14 @@ const FAR_TRUNK = 0;
 export const FAR_LEAVES = 1, FAR_BOUGHS = 2;
 
 /** A stretch of trunk or bough in bark, whose picture goes on up along it: `from` is how far up (m) it begins. */
-function limb(g: Geo, a: V3, b: V3, r0: number, r1: number, seg: number, c: Color, birch: boolean, from: number, cTop?: Color) {
-    g.tube(a, b, r0, r1, seg, c, birch ? 0.5 : 0, birch ? 1 : 0.5, from / BARK_M, (from + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) / BARK_M, cTop);
+function limb(g: Geo, a: V3, b: V3, r0: number, r1: number, seg: number, c: Color, bark: Bark, from: number, cTop?: Color) {
+    g.tube(a, b, r0, r1, seg, c, ...barkU(bark), from / BARK_M, (from + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) / BARK_M, cTop);
 }
-/** A trunk from under the ground up to `b`, damp and dark at its foot. */
-function footed(g: Geo, b: V3, r0: number, r1: number, seg: number, c: Color, cTop?: Color) {
-    const a: V3 = [0, -0.3, 0], k = (DAMP_M + 0.3) / (b[1] + 0.3), at: V3 = [b[0] * k, DAMP_M, b[2] * k], r = r0 + (r1 - r0) * k, there = c.clone().lerp(cTop ?? c, k);
-    limb(g, a, at, r0, r, seg, c.clone().multiplyScalar(0.42), false, 0, there);
-    limb(g, at, b, r, r1, seg, there, false, DAMP_M + 0.3, cTop);
+/** A trunk from under the ground up to `b`, damp and dark at its foot, and on to `to`, where it bends at `b`. */
+function footed(g: Geo, b: V3, r0: number, r1: number, seg: number, c: Color, bark: Bark, cTop?: Color, on?: { to: V3; r: number; c: Color }) {
+    const k = (DAMP_M + 0.3) / (b[1] + 0.3), at: V3 = [b[0] * k, DAMP_M, b[2] * k], r = r0 + (r1 - r0) * k, high = cTop ?? c, there = c.clone().lerp(high, k);
+    roots(g, at, r0, r, seg, bark, c.clone().multiplyScalar(0.42), there, Math.round(r0 * 1000));
+    bends(g, BASE, [{ p: at, r, c: there, seg }, { p: b, r: r1, c: high, seg }, ...(on ? [{ p: on.to, r: on.r, c: on.c, seg }] : [])], bark, DAMP_M + 0.3);
 }
 /** So high (m) it is darker. */
 const DAMP_M = 0.9;
@@ -76,31 +80,34 @@ function broadleaf(s: CrownSpec): Model {
     const r = rng(s.seed);
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const C = new Vector3(0, s.centre, 0);
-    const birch = !!s.birch;
+    const birch = !!s.birch, skin = s.bark;
 
     // trunk with a little sway, then branches up into the crown
     const lean: V3 = [(r() - 0.5) * 0.25, s.trunkTop, (r() - 0.5) * 0.25];
     const mid: V3 = [lean[0] * 0.4, s.trunkTop * 0.5, lean[2] * 0.4];
     if (birch) {
         const k = FOOT_M / mid[1], up: V3 = [mid[0] * k, FOOT_M, mid[2] * k], at = s.trunkR * (1.15 - 0.3 * k);
-        limb(trunk, [0, -0.3, 0], up, s.trunkR * 1.25, at, 7, FOOT, birch, 0, BARK);
-        limb(trunk, up, mid, at, s.trunkR * 0.85, 7, BARK, birch, FOOT_M + 0.3);
-    } else footed(trunk, mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK);
-    limb(trunk, mid, lean, s.trunkR * 0.85, s.trunkR * 0.6, 7, BARK, birch, mid[1] + 0.3);
+        roots(trunk, up, s.trunkR * 1.25, at, 7, skin, FOOT, BARK, s.seed, mid);
+        bends(trunk, BASE, [{ p: up, r: at, c: BARK, seg: 7 }, { p: mid, r: s.trunkR * 0.85, c: BARK, seg: 7 }, { p: lean, r: s.trunkR * 0.6, c: BARK, seg: 7 }], skin, FOOT_M + 0.3);
+    } else footed(trunk, mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK, skin, undefined, { to: lean, r: s.trunkR * 0.6, c: BARK });
     for (let i = 0; i < s.branches; i++) {
         const a = (i / s.branches) * Math.PI * 2 + r() * 0.8;
         const from: V3 = [lean[0] * 0.8, s.trunkTop * (0.75 + r() * 0.25), lean[2] * 0.8];
-        const reach = 0.55 + r() * 0.3;
-        const to: V3 = [Math.cos(a) * s.rx * reach, s.centre + (r() * 0.5 + 0.05) * s.ry * (s.birch ? 0.6 : 1), Math.sin(a) * s.rx * reach];
-        limb(trunk, from, to, s.trunkR * 0.45, s.trunkR * 0.12, 5, BARK, birch, 0);
+        const reach = (0.55 + r() * 0.3) * (s.crooked ? 0.82 : 1);
+        const to: V3 = [Math.cos(a) * s.rx * reach, s.centre + (r() * 0.5 + 0.05) * s.ry * (s.birch || s.crooked ? 0.6 : 1), Math.sin(a) * s.rx * reach];
+        if (s.crooked) {
+            const knee: V3 = [Math.cos(a - 0.35) * s.rx * reach * 0.55, from[1] + (to[1] - from[1]) * 0.36, Math.sin(a - 0.35) * s.rx * reach * 0.55];
+            limb(trunk, from, knee, s.trunkR * 0.55, s.trunkR * 0.36, 5, BARK, skin, 0);
+            limb(trunk, knee, to, s.trunkR * 0.36, s.trunkR * 0.12, 5, BARK, skin, 2);
+        } else limb(trunk, from, to, s.trunkR * 0.45, s.trunkR * 0.12, 5, BARK, skin, 0);
     }
-    if (!s.birch) limb(trunk, lean, [lean[0], s.centre + s.ry * 0.6, lean[2]], s.trunkR * 0.6, s.trunkR * 0.15, 5, BARK, birch, lean[1] + 0.3);
-    else limb(trunk, lean, [lean[0] * 1.5, s.centre + s.ry * 0.85, lean[2] * 1.5], s.trunkR * 0.6, s.trunkR * 0.12, 5, BARK, birch, lean[1] + 0.3);
+    if (!s.birch) limb(trunk, lean, [lean[0], s.centre + s.ry * 0.6, lean[2]], s.trunkR * 0.6, s.trunkR * 0.15, 5, BARK, skin, lean[1] + 0.3);
+    else limb(trunk, lean, [lean[0] * 1.5, s.centre + s.ry * 0.85, lean[2] * 1.5], s.trunkR * 0.6, s.trunkR * 0.12, 5, BARK, skin, lean[1] + 0.3);
 
     if (birch) {
-        limb(midTrunk, [0, -0.3, 0], [0, FOOT_M, 0], s.trunkR * 1.2, s.trunkR, 4, FOOT, birch, 0, BARK);
-        limb(midTrunk, [0, FOOT_M, 0], [lean[0], s.centre, lean[2]], s.trunkR, s.trunkR * 0.4, 4, BARK, birch, FOOT_M + 0.3);
-    } else limb(midTrunk, [0, -0.3, 0], [lean[0], s.centre, lean[2]], s.trunkR * 1.1, s.trunkR * 0.4, 4, BARK, birch, 0);
+        limb(midTrunk, [0, -0.3, 0], [0, FOOT_M, 0], s.trunkR * 1.2, s.trunkR, 4, FOOT, skin, 0, BARK);
+        limb(midTrunk, [0, FOOT_M, 0], [lean[0], s.centre, lean[2]], s.trunkR, s.trunkR * 0.4, 4, BARK, skin, FOOT_M + 0.3);
+    } else limb(midTrunk, [0, -0.3, 0], [lean[0], s.centre, lean[2]], s.trunkR * 1.1, s.trunkR * 0.4, 4, BARK, skin, 0);
 
     // crown: an inner solid core (fills gaps) + leaf-card clusters near the surface
     const nrm = (p: Vector3) => new Vector3((p.x - C.x) / (s.rx * s.rx), (p.y - C.y) / (s.ry * s.ry) + 0.15 / s.ry, (p.z - C.z) / (s.rx * s.rx)).normalize();
@@ -118,7 +125,7 @@ function broadleaf(s: CrownSpec): Model {
     // a few lobes make the silhouette lumpy instead of a perfect ellipsoid
     const lobes: { dir: Vector3; k: number }[] = [];
     for (let i = 0; i < 6; i++) lobes.push({ dir: new Vector3(r() - 0.5, r() - 0.35, r() - 0.5).normalize(), k: 0.85 + r() * 0.3 });
-    const total = Math.round(s.clusters * 1.35);
+    const total = Math.round(s.clusters * 1.35), cards = crown.idx.length;
     for (let i = 0; i < total; i++) {
         const inner = i >= s.clusters; // an inner layer of darker clusters fills the crown
         // points on the ellipsoid, fewer underneath
@@ -151,31 +158,39 @@ function broadleaf(s: CrownSpec): Model {
         }
     }
 
+    const full = crown.geometry();
+    let thin: BufferGeometry | undefined;
+    if (s.uv === UV_OAK) {
+        thin = new BufferGeometry();
+        for (const [name, a] of Object.entries(full.attributes)) thin.setAttribute(name, a);
+        thin.setIndex(crown.idx.filter((_, i) => i < cards || Math.floor((i - cards) / 6) % 2 === 0));
+    }
+
     // distant model: a few solid clumps, so that a wood far off is no row of balls. No leaf cards: what is cut out of a picture costs a tablet
     // far more than its triangles
-    const lr = rng(s.seed + 99), bark = s.birch ? new Color(0.55, 0.55, 0.52) : new Color(0.12, 0.09, 0.07), bough = new Color(0.16, 0.125, 0.105);
+    const lr = rng(s.seed + 99), bark = s.birch ? new Color(0.55, 0.55, 0.52) : new Color(0.12, 0.09, 0.07), bough = new Color(0.16, 0.125, 0.105), v = s.uv === UV_OAK ? 1 : 0;   // (v: an oak's, as in its cards)
     low.tube([0, -0.3, 0], [0, s.centre, 0], s.trunkR, s.trunkR * 0.6, 3, bark, FAR_TRUNK, FAR_TRUNK);
     for (const [i, [x, y, z, w, h]] of (s.birch ? BIRCH_CLUMPS : CLUMPS).entries()) {
         const tone = 0.92 + lr() * 0.16;
         low.blob([x * s.rx, s.centre + y * s.ry, z * s.rx], [w * s.rx, h * s.ry, w * s.rx], i ? -1 : 0, 0.2, lr,
-            (ny) => s.far.clone().multiplyScalar(tone * (0.8 + 0.3 * (y + ny * h)) * (0.85 + lr() * 0.3)), [FAR_LEAVES, 0]);
+            (ny) => s.far.clone().multiplyScalar(tone * (0.8 + 0.3 * (y + ny * h)) * (0.85 + lr() * 0.3)), [FAR_LEAVES, v]);
     }
     // the same tree bare: thin boughs, a leaf of two triangles each
     for (let i = 0; i < 9; i++) {
         const a = i * 2.4 + lr(), up = i / 8, out = s.rx * (0.95 - 0.6 * up) * (0.8 + lr() * 0.25), x = Math.cos(a), z = Math.sin(a), k = low.count;
         const y0 = s.trunkTop + (s.centre - s.trunkTop) * up * 0.9, y1 = s.centre + s.ry * (-0.25 + 1.15 * up), w = 0.2;
         const n: V3 = [x, 0.4, z];
-        for (const p of [[-z * w, y0, x * w], [z * w, y0 + w, -x * w], [x * out, y1, z * out]] as V3[]) low.vert(p, n, FAR_BOUGHS, 0, bough);
+        for (const p of [[-z * w, y0, x * w], [z * w, y0 + w, -x * w], [x * out, y1, z * out]] as V3[]) low.vert(p, n, FAR_BOUGHS, v, bough);
         low.idx.push(k, k + 1, k + 2, k, k + 2, k + 1);
     }
-    return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
+    return { trunk: trunk.geometry(), crown: full, thin, midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
 }
 
 function spruce(seed: number): Model {
     const H = 17, r = rng(seed);
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
-    footed(trunk, [0, H * 0.9, 0], 0.32, 0.06, 6, BARK);
-    limb(midTrunk, [0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 3, BARK, false, 0);
+    footed(trunk, [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, 'scales');
+    limb(midTrunk, [0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 3, BARK, 'scales', 0);
     const base = H * 0.1, R0 = H * 0.21;
     const dark = hsl(0.35, 0.4, 0.09), light = hsl(0.3, 0.35, 0.2);
     /** how far out the crown goes, f of the way from its foot (0) to the top (1): a little less lowest down */
@@ -260,23 +275,22 @@ function pine(seed: number): Model {
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     const top: V3 = [(r() - 0.5) * 0.8, H * 0.82, (r() - 0.5) * 0.8];
     // grey bark low, orange-brown "fox" bark higher up
-    footed(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), new Color(1.5, 0.8, 0.45));
-    limb(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], top, 0.2, 0.09, 6, new Color(1.5, 0.8, 0.45), false, H * 0.4 + 0.3, new Color(1.6, 0.85, 0.45));
-    limb(midTrunk, [0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), false, 0, new Color(1.6, 0.85, 0.45));
-    const clumps = 12, inner = (ny: number) => { const k = 0.24 + 0.36 * Math.max(0, ny); return new Color(k, k, k); };   // (shade, but where the sky is on it)
+    footed(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), 'plates', new Color(1.5, 0.8, 0.45), { to: top, r: 0.09, c: new Color(1.6, 0.85, 0.45) });
+    limb(midTrunk, [0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), 'plates', 0, new Color(1.6, 0.85, 0.45));
+    const clumps = 12, inner = (ny: number) => { const k = 0.62 + 0.3 * Math.max(0, ny) - 0.12 * Math.min(0, ny); return new Color(k, k, k); };   // (in shade, but not black against the sky: its underside has the least light from all round, so its own colour gives some back)
     for (let i = 0; i < clumps; i++) {
         const f = i / (clumps - 1);                       // 0 = lowest clump, 1 = leader
         const a = r() * Math.PI * 2, d = (1 - f) * (1.4 + r() * 1.6) + 0.2;
         const y = H * (0.66 + f * 0.3) + (r() - 0.5) * 0.8;
         const c: V3 = [top[0] + Math.cos(a) * d, y, top[2] + Math.sin(a) * d];
         const rad = 0.8 + r() * 0.7 + (1 - f) * 0.4;
-        if (d > 0.6) limb(trunk, [top[0] * 0.9, y - 0.8, top[2] * 0.9], c, 0.08, 0.04, 4, new Color(1.4, 0.8, 0.5), false, 0);
+        if (d > 0.6) limb(trunk, [top[0] * 0.9, y - 0.8, top[2] * 0.9], c, 0.08, 0.04, 4, new Color(1.4, 0.8, 0.5), 'plates', 0);
         // a needle-tuft clump: dark core + a few mostly flat cards
         const C = new Vector3(...c);
         crown.leafyBlob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, inner, CORE_PINE, rng(seed + 40 + i));
         if (i % 2) midCrown.leafyBlob(c, [rad * 0.85, rad * 0.45, rad * 0.85], 0, 0.1, rng(seed + 20 + i), inner, CORE_PINE, rng(seed + 60 + i));
         const nrm = (p: Vector3) => p.clone().sub(C).divideScalar(rad).add(new Vector3(0, 0.9, 0)).normalize();
-        const shade = (p: Vector3) => { const k = 0.8 + 0.4 * Math.max(-0.5, Math.min(1, (p.y - C.y) / rad)); return new Color(k, k, k); };
+        const shade = (p: Vector3) => { const k = 1.15 + 0.4 * Math.max(-0.5, Math.min(1, (p.y - C.y) / rad)); return new Color(k, k, k); };
         for (let k = 0; k < 5; k++) {
             const flat = k < 3;
             const tilt = flat ? r() * 0.7 : 1.35 + r() * 0.2, az = r() * Math.PI * 2;
@@ -301,13 +315,16 @@ export function speciesModels(): Record<Species, Model> {
     return models ??= {
         // small-leaved linden: tall, dense, ovate crown (the classic Swedish street tree)
         linden: broadleaf({ H: 12, trunkTop: 3.6, trunkR: 0.26, centre: 7.4, rx: 3.9, ry: 4.4, clusters: 26, cardsPer: 3, cardSize: 3.0,
-            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 5, seed: 101, far: hsl(0.275, 0.62, 0.13) }),
-        // maple / oak: broader, rounder crown
+            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 5, bark: 'ridges', seed: 101, far: hsl(0.275, 0.62, 0.13) }),
+        // oak: a stout trunk that soon parts in crooked boughs, a low crown wider than it is high, in clumps with gaps between
+        oak: broadleaf({ H: 11, trunkTop: 2.5, trunkR: 0.42, centre: 6.5, rx: 5.6, ry: 3.9, clusters: 32, cardsPer: 3, cardSize: 2.9,
+            coreScale: 0.55, uv: UV_OAK, core: CORE_OAK, branches: 6, crooked: true, bark: 'plates', seed: 606, far: hsl(0.262, 0.6, 0.105) }),
+        // maple: broader, rounder crown
         maple: broadleaf({ H: 11, trunkTop: 3.0, trunkR: 0.28, centre: 6.6, rx: 4.6, ry: 3.8, clusters: 28, cardsPer: 3, cardSize: 3.1,
-            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 6, seed: 202, far: hsl(0.28, 0.62, 0.12) }),
+            coreScale: 0.62, uv: UV_BROAD, core: CORE_BROAD, branches: 6, bark: 'ridges', seed: 202, far: hsl(0.28, 0.62, 0.12) }),
         // birch: white trunk visible high up, narrow airy crown of hanging twigs
         birch: broadleaf({ H: 14, trunkTop: 7.5, trunkR: 0.17, centre: 9.2, rx: 2.6, ry: 4.2, clusters: 18, cardsPer: 2, cardSize: 2.5,
-            coreScale: 0.42, uv: UV_BIRCH, core: CORE_BIRCH, branches: 4, birch: true, seed: 303, far: hsl(0.235, 0.55, 0.17) }),
+            coreScale: 0.42, uv: UV_BIRCH, core: CORE_BIRCH, branches: 4, birch: true, bark: 'birch', seed: 303, far: hsl(0.235, 0.55, 0.17) }),
         spruce: spruce(404),
         pine: pine(505),
     };

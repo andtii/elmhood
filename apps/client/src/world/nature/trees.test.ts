@@ -1,22 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
-vi.hoisted(() => {
-    const noop = (): unknown => ctx;
-    const ctx: unknown = new Proxy({}, {
-        get: (_, k) => k === 'getImageData' || k === 'createImageData'
-            ? (_x: number, _y: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h })
-            : k === 'measureText' ? () => ({ width: 1 }) : noop,
-        set: () => true,
-    });
-    HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
-});
+import '../paintsNothing.ts';
+import { describe, expect, it } from 'vitest';
 import { Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { fitSeen, inView, lookFrom, sortSeen } from '../asSeen.ts';
 import { buildTrees } from './trees.ts';
 import seasonalSource from './materials.ts?raw';
 import { SPECIES, speciesModels } from './species.ts';
-import { SIZE, measuredTree, type TreeInst } from './placement.ts';
+import { SIZE, measuredTree, placeTrees, withMeasuredTrees, type TreeInst } from './placement.ts';
 
 describe('sortSeen', () => {
     it('has every tree once: the near ones first, then those that throw a shadow, the other coarse ones, the rest', () => {
@@ -126,6 +117,10 @@ describe('measuredTree', () => {
             const t = measuredTree(tile, 5, 5, 18, 6, sp), at = models[sp].low.getAttribute('position').array;
             let high = 0, out = 0;
             for (let i = 0; i < at.length; i += 3) { high = Math.max(high, at[i + 1]! * t.sy); out = Math.max(out, Math.hypot(at[i]!, at[i + 2]!) * t.s); }
+            const planted = withMeasuredTrees({ ...tile, trees: [[1, 2, 1, 'f']] }, [[5, 5, 18, 6, sp]]);
+            const placed = placeTrees(planted);
+            expect(placed[1]).toEqual(t);
+            expect(placed.map(({ x, z }) => [x, z])).toEqual(planted.trees.map(([x, z]) => [x, z]));
             expect(t.y).toBeCloseTo(99.9);
             expect(Math.abs(high - 18), `${sp} ${SIZE[sp].high}: ${high}`).toBeLessThan(2);
             expect(Math.abs(out - 6), `${sp} ${SIZE[sp].crown}: ${out}`).toBeLessThan(1.2);

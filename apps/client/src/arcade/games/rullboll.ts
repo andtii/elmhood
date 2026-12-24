@@ -150,6 +150,6 @@ export class Rullboll implements Game {
     }
 }
 export const RULLBOLL: GameDef = {
-    ...rollCard, howto: '← → sikta · håll mellanslag / A · släpp vid ★ · Z / B centrera · C kamera',
+    ...rollCard, howto: '← → sikta · håll mellanslag / A · släpp vid ★ · Z / B centrera · C kamera', padHow: (k) => `${k.go} siktar · håll ${k.a} · släpp vid ★ · ${k.b} centrerar · ${k.view} kamera`,
     make: () => new Rullboll(),
 };

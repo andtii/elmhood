@@ -6,9 +6,10 @@
 // flies and rolls, over the jack when it has stopped. My throw is aimed with the arc that shows where
 // it lands and rolls (the same simulation, on the balls lying there: the hand's wobble on the server
 // makes the real one a little off). Keys here, pointers and touch in BouleHud.tsx.
+import { BOULE, hits } from '../input/games.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
 import { padNav } from '../games/pad.ts';
-import { gamepad } from '../court/moving.ts';
+import { gamepad } from '../input/pad.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
@@ -180,7 +181,7 @@ function previewOf(c: BouleCard, x: Built, side: number): { flight: number[][]; 
 
 export const Boule = component((ctx) => {
     const room = useTableRoom<Built, View>(() => import('./evening.ts'), bouleNote);
-    const pad = padNav('.bl-end', '.on');
+    const pad = padNav('.bl-end', '.on'), hit = hits();
     let court: Built | undefined;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
@@ -367,16 +368,16 @@ export const Boule = component((ctx) => {
             const gp = gamepad();
             if (gp && finished) pad.step(gp, () => document.querySelectorAll<HTMLButtonElement>('.bl-end button')[1]?.click());
             else if (gp) {
-                const fire = pad.pressed(gp, 0);
-                if (pad.pressed(gp, 3) && !boule.rolling) boule.measure = !boule.measure;
-                if (pad.pressed(gp, 1)) bouleAct.away(true);
+                const fire = hit(gp, BOULE.throw);
+                if (hit(gp, BOULE.measure) && !boule.rolling) boule.measure = !boule.measure;
+                if (hit(gp, BOULE.away)) bouleAct.away(true);
                 if (boule.aiming) {
                     const axis = (v = 0) => Math.abs(v) > .14 ? v * Math.abs(v) : 0;
                     bouleAct.nudge(-axis(gp.axes[0]) * dt * .34, -axis(gp.axes[1]) * dt * .38);
-                    if (pad.pressed(gp, 2)) boule.loft = LOFTS[(LOFTS.indexOf(boule.loft) + 1) % LOFTS.length]!;
-                    if (pad.pressed(gp, 4)) boule.spin = Math.min(1, boule.spin + .25);
-                    if (pad.pressed(gp, 5)) boule.spin = Math.max(-1, boule.spin - .25);
-                    if (pad.pressed(gp, 7)) bouleAct.shoot();
+                    if (hit(gp, BOULE.loft)) boule.loft = LOFTS[(LOFTS.indexOf(boule.loft) + 1) % LOFTS.length]!;
+                    if (hit(gp, BOULE.left)) boule.spin = Math.min(1, boule.spin + .25);
+                    if (hit(gp, BOULE.right)) boule.spin = Math.max(-1, boule.spin - .25);
+                    if (hit(gp, BOULE.shoot)) bouleAct.shoot();
                     if (fire) bouleAct.throw();
                 }
             }
