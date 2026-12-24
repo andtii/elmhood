@@ -20,7 +20,7 @@ import { inRing, segDist, tileId, type XZ } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { drawInView, inParts } from '../inView.ts';
 import { atCrossing, streetsOver } from '../ground/atTracks.ts';
-import { SurfaceBuilder, tint } from '../ground/builder.ts';
+import { SurfaceBuilder, tint, type Tint } from '../ground/builder.ts';
 import { platformTopIn } from '../ground/platformTop.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
@@ -297,9 +297,12 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         for (const [a, b, ends, last] of troughIn(S, t.bounds, (i) => (has[i] ??= hasTrough(e, S[i]!, data, taken)))) layTrough(ballast, a, b, beside, (q) => toBorder(g, q, troughSide(q) * TROUGH), SURF.kerb, [ends, last]);
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
-            if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
-            ballastSegment(ballast, row(i), row(i + 1));
-            for (const k of [0, 1] as const) between(ballast, g, row(i), row(i + 1), k);
+            const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+            if (mx < minX - BETWEEN / 2 || mx > maxX + BETWEEN / 2 || mz < minZ - BETWEEN / 2 || mz > maxZ + BETWEEN / 2) continue;
+            // (its shoulders, and what lies between two tracks, reach into the next tile: each lays what is in it, by its own ground, and both what lies across the edge, right on its own side)
+            for (const k of [0, 1] as const) { shoulder(ballast, row(i), row(i + 1), k, inTile); between(ballast, g, row(i), row(i + 1), k, inTile); }
+            if (!inTile(mx, mz)) continue;
+            crown(ballast, row(i), row(i + 1));
             rails.track(a, b);
             if (++made % PART === 0) yield;
         }
@@ -515,40 +518,48 @@ export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?
 
 type Row = { S: Section; at: { o: number; y: number }[]; sides: Side[] };
 
-/** The ballast that goes on over the ground from the bed's edge at A and B half way to a track farther off, on side `k` (0: left). */
-function between(b: SurfaceBuilder, g: Grid, A: Row, B: Row, k: 0 | 1) {
+/** The ballast that goes on over the ground from the bed's edge at A and B half way to a track farther off, on side `k` (0: left): the pieces that have a corner `here`. */
+function between(b: SurfaceBuilder, g: Grid, A: Row, B: Row, k: 0 | 1, here: (x: number, z: number) => boolean) {
     const oa = A.sides[k]!.out, ob = B.sides[k]!.out;
     if (!oa && !ob) return;
     const sg = k ? 1 : -1, n = Math.max(1, Math.ceil((Math.max(oa ?? 0, ob ?? 0) - YARD / 2) / PIECE));
+    /** the corners across at a row, but only where a piece of it is laid */
+    const spots = ({ S, sides }: Row, out: number | undefined) => { const w = sides[k]!.w, end = out ?? w; return Array.from({ length: n + 1 }, (_, i): XZ => { const o = w + ((end - w) * i) / n; return [S.x - S.tz * sg * o, S.z + S.tx * sg * o]; }); };
+    const pa = spots(A, oa), pb = spots(B, ob), laid = Array.from({ length: n }, (_, i) => [pa[i]!, pa[i + 1]!, pb[i]!, pb[i + 1]!].some((p) => here(...p)));
+    if (!laid.includes(true)) return;
     const row = ({ S, at, sides }: Row, out: number | undefined) => {
         const first = at[k ? at.length - 1 : 0]!, w = sides[k]!.w, end = out ?? w;
         return Array.from({ length: n + 1 }, (_, i) => {
             const o = w + ((end - w) * i) / n, land = (q: number, along: number) => landBy(g, S, sg * q, along);
-            const y = i && end > w ? Math.max(...[-STEP / 2, 0, STEP / 2].flatMap((s) => [land(o - PIECE / 2, s), land(o, s)])) + HEAPED : first.y - LAID;
+            const y = i && end > w ? Math.max(...[-STEP / 2, 0, STEP / 2].flatMap((s) => [land(o - PIECE / 2, s), land(o, s), land(Math.min(end, o + PIECE / 2), s)])) + HEAPED : first.y - LAID;
             return b.v(S.x - S.tz * sg * o, y + LAID, S.z + S.tx * sg * o, 0, 1, 0, COL.ballast, S.x - S.tz * sg * o, S.z + S.tx * sg * o, SURF.ballast, 1);
         });
     };
     const a = row(A, oa), c = row(B, ob);
-    for (let i = 0; i < n; i++) { b.triUp(a[i]!, a[i + 1]!, c[i + 1]!); b.triUp(a[i]!, c[i + 1]!, c[i]!); }
+    for (let i = 0; i < n; i++) if (laid[i]) { b.triUp(a[i]!, a[i + 1]!, c[i + 1]!); b.triUp(a[i]!, c[i + 1]!, c[i]!); }
 }
 
-function ballastSegment(b: SurfaceBuilder, A: Row, B: Row) {
+function crown(b: SurfaceBuilder, A: Row, B: Row) {
     // darker and rusty towards the rails, where the sleepers' ends show against it
-    const row = ({ S, at }: Row) => at.map(({ o, y }) => {
-        const x = S.x - S.tz * o, z = S.z + S.tx * o;
-        return b.v(x, y, z, 0, 1, 0, Math.abs(o) < 1 ? COL.ballastDirty : COL.ballast, x, z, SURF.ballast, 1);
-    });
-    const ra = row(A), rb = row(B), mid = A.at.length / 2 - 1;
-    for (let k = 0; k + 1 < ra.length; k++) {
-        if (k === mid) {
-            // dirty strip between the rails: separate vertices so the colour does not bleed
-            const mk = ({ S, at }: Row, i: number) => { const { o, y } = at[i]!, x = S.x - S.tz * o, z = S.z + S.tx * o; return b.v(x, y, z, 0, 1, 0, COL.ballastDirty, x, z, SURF.ballast, 1); };
-            const a0 = mk(A, k), a1 = mk(A, k + 1), b0 = mk(B, k), b1 = mk(B, k + 1);
-            b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
-            continue;
-        }
-        b.triUp(ra[k]!, ra[k + 1]!, rb[k + 1]!); b.triUp(ra[k]!, rb[k + 1]!, rb[k]!);
+    const n = A.at.length, row = (R: Row) => R.at.map((_, i) => (i && i < n - 1 ? onRow(b, R, i, Math.abs(R.at[i]!.o) < 1 ? COL.ballastDirty : COL.ballast) : -1));
+    const ra = row(A), rb = row(B), mid = n / 2 - 1;
+    for (let k = 1; k + 2 < n; k++) {
+        // dirty strip between the rails: separate vertices so the colour does not bleed
+        const [a0, a1, b0, b1] = k === mid ? [onRow(b, A, k, COL.ballastDirty), onRow(b, A, k + 1, COL.ballastDirty), onRow(b, B, k, COL.ballastDirty), onRow(b, B, k + 1, COL.ballastDirty)] : [ra[k]!, ra[k + 1]!, rb[k]!, rb[k + 1]!];
+        b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
     }
+}
+/** The bed from its crown out to its edge, on side `k` (0: left), if any of it is `here`. */
+function shoulder(b: SurfaceBuilder, A: Row, B: Row, k: 0 | 1, here: (x: number, z: number) => boolean) {
+    const i = k ? A.at.length - 2 : 0;
+    if (![A, B].some(({ S, at }) => [i, i + 1].some((q) => here(S.x - S.tz * at[q]!.o, S.z + S.tx * at[q]!.o)))) return;
+    const [a0, a1, b0, b1] = [onRow(b, A, i, COL.ballast), onRow(b, A, i + 1, COL.ballast), onRow(b, B, i, COL.ballast), onRow(b, B, i + 1, COL.ballast)];
+    b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
+}
+/** The `i`-th place across a row, as a corner. */
+function onRow(b: SurfaceBuilder, { S, at }: Row, i: number, c: Tint): number {
+    const { o, y } = at[i]!, x = S.x - S.tz * o, z = S.z + S.tx * o;
+    return b.v(x, y, z, 0, 1, 0, c, x, z, SURF.ballast, 1);
 }
 
 /** Cross-sections of track made in one part (`railTile`). */
