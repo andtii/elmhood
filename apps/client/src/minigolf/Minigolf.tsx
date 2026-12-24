@@ -29,7 +29,7 @@ import { type MoverView } from './deco.ts';
 
 import { buildEntrance, buildRoom, ROWS } from './room.ts';
 import { Labels } from './labels.ts';
-import { ballColour, courseOf, meOnCard, mini, miniCard, miniCards, miniPick, NEW, controls, personalBest, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
+import { ballColour, courseOf, meOnCard, mini, miniCard, miniCards, miniPick, controls, personalBest, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
 import { MINI_SUMMER, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
 import type { Summer } from './sommar/game.ts';
 import { myGame, play } from '../games/state.ts';
@@ -305,12 +305,12 @@ export const Minigolf = component((ctx) => {
             passage = course.passages.findIndex((p) => Math.hypot(px - p.x, pz - p.z) < DOOR_REACH && Math.abs(py - p.y) < 1.6);
             const atCounter = Math.hypot(px - course.start.x, pz - course.start.z) < COUNTER_REACH && Math.abs(py - course.start.y) < 1.6;
             const p = fade ? '' : passage >= 0 ? (course.passages[passage]!.y > course.start.y + 1 ? 'down' : 'up') : atCounter && !myGame() && board() ? 'start' : '';
-            if (mini.prompt !== p) { mini.prompt = p; if (NEW && p === 'down') void import('./sommar/game.ts').then((m) => { m.prepare(); }, () => {}); }
+            if (mini.prompt !== p) { mini.prompt = p; if (p === 'down') void import('./sommar/game.ts').then((m) => { m.prepare(); }, () => {}); }
         }
         if (miniPress.pressed) {
             miniPress.pressed = false;
-            if (NEW && mini.prompt === 'down') toSummer();
-            else if (mini.prompt === 'down' || mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
+            if (mini.prompt === 'down') toSummer();   // the cellar's rounds begin in the lobby, which takes one down
+            else if (mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
             else if (mini.prompt === 'start') { const b = board(); if (b) openLobby('minigolf', b.id); }
         }
 
