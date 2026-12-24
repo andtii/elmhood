@@ -46,7 +46,7 @@ export function muzzleOf(head: BufferGeometry): { y: number; z: number; big: num
     const p = head.getAttribute('position');
     let y = 0, z = Infinity, wide = 0;
     for (let i = 0; i < p.count; i++) { wide = Math.max(wide, p.getX(i)); if (p.getZ(i) < z) { z = p.getZ(i); y = p.getY(i); } }
-    return { y, z, big: wide * 5 };
+    return { y, z, big: Math.min(1, wide * 5) };   // (no larger: a cow's ears stand far out)
 }
 
 type Puff = { born: number; lasts: number; x: number; y: number; z: number; dx: number; dy: number; dz: number; /** how far it goes in all (m) */ far: number; big: number; dense: number };

@@ -7,6 +7,7 @@ import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { ringOf, type FarHouse } from './houses.ts';
 import { FLARE } from './roadEnds.ts';
 import { pointsOf, type FarRoad } from './roads.ts';
+import type { Pasture } from './pastures.ts';
 
 export type XZ = [number, number];
 export type Place = {
@@ -21,9 +22,11 @@ export type Place = {
     /** round bales in white plastic, in rows two deep: the middle of each, and the way they lie */
     bales: { x: number; z: number; angle: number }[];
     wood?: { x: number; z: number; angle: number };
+    /** a farm (it has a barn): who it is, and its yard's middle */
+    farm?: { id: string; c: XZ };
 };
 /** What a block's places are, by house where it matters: which are barns, and where each house's door looks. */
-export type Places = { places: Place[]; barns: ReadonlySet<string>; faces: ReadonlyMap<string, XZ> };
+export type Places = { places: Place[]; barns: ReadonlySet<string>; faces: ReadonlyMap<string, XZ>; /** the farms' (pastures.ts) */ pastures?: readonly Pasture[] };
 
 /** Houses so near each other (m, middle to middle) are one place; no more than so many, or it is a village. */
 const TOGETHER = 45, VILLAGE = 9;
@@ -98,7 +101,7 @@ export function placesOf(houses: readonly FarHouse[], roads: readonly FarRoad[],
         const inHouse = (p: XZ) => by.some((b) => inRing(b.ring, p[0], p[1]));
         if (inHouse(c) || !dry(...c)) continue;
         for (const b of members) faces.set(b.h.i, c);
-        const place: Place = { bales: [] }, r0 = farm ? 6 : 3.2;
+        const place: Place = { bales: [], ...(farm && { farm: { id, c } }) }, r0 = farm ? 6 : 3.2;
         const at = [0, 1, 2, 3, 4, 5, 6, 7].map((k): XZ => [c[0] + r0 * Math.cos((k * Math.PI) / 4), c[1] + r0 * Math.sin((k * Math.PI) / 4)]);
         if (farm) for (const b of members) {
             // (along the wall that looks at it, no farther than one would drive; before the dwelling's a strip of lawn is left)

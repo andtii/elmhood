@@ -19,10 +19,13 @@ import { asDrawn } from './roadLook.ts';
 import { TREE_ROOM, onRoad, pointsOf } from './roads.ts';
 import { cleared } from './sites.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
-import { homeOf, openShare } from '../../../../../packages/town-kit/src/open-ground.ts';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { cropAt, homeOf, openShare } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { houseMesh, standing, STEEPEST } from './houseBuild.ts';
 import { onPlace, placesIn, placesOf, type Place, type Places, type XZ } from './farms.ts';
 import { buffersOf } from '../packed.ts';
+import { inPasture, pastureFence, pasturesOf, type Pasture } from './pastures.ts';
+import region from '../../../../../town/region.json';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours; litest?: boolean };
 
@@ -144,7 +147,7 @@ function housesOf(url: string): Promise<FarHouse[]> {
 }
 
 /** What stands on a cell's fields, by what the cell knows: the stone walls and fences between them and its roads (fieldWalls.ts), the heaps of stones (woodEdge.ts). */
-export function onFields(b: MidBlock, classes: Uint8Array, tx: number, ty: number, keep: Keep, roads: FarRoad[], all: readonly FarHouse[], places: readonly Place[] = []): { walls: FieldWall[]; stones: Cairn[] } {
+export function onFields(b: MidBlock, classes: Uint8Array, tx: number, ty: number, keep: Keep, roads: FarRoad[], all: readonly FarHouse[], places: readonly Place[] = [], pastures: readonly Pasture[] = []): { walls: FieldWall[]; stones: Cairn[] } {
     const c = cellCorner(tx, ty), box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT };
     // (not on a bridge; a road's own asphalt and 0.8 m beside it stay free)
     const by = roads.filter((r) => (!r.b || r.b === 'ground') && hasWalls(r.k)).map((r) => ({ pts: pointsOf(r), width: r.w })).filter((r) => r.pts.some((p, i) => { const q = r.pts[i + 1] ?? p; return Math.min(p[0], q[0]) < box.maxX + 9 && Math.max(p[0], q[0]) > box.minX - 9 && Math.min(p[1], q[1]) < box.maxZ + 9 && Math.max(p[1], q[1]) > box.minZ - 9; }));
@@ -153,7 +156,7 @@ export function onFields(b: MidBlock, classes: Uint8Array, tx: number, ty: numbe
     const homes = [...housesNear(all, tx, ty, 60).flatMap(({ o: [x, z, , len, wid] }) => homeOf({ obb: { cx: x / 10, cz: z / 10, len: len / 10, wid: wid / 10 } })), ...fairwaysNear(box)], mown = mownBeyond(box);
     const open = (x: number, z: number) => { const k = classAt(b, classes, x, z); return k === CLASS.open || k === CLASS.grass || k === CLASS.farmland || k === CLASS.street || k === CLASS.main || k === CLASS.casing || k === CLASS.edge; };
     // (the picture is 10 m a pixel, the road beside it a class of its own: the ground a few metres off is asked too)
-    const free = (x: number, z: number) => [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !onRoad(asphalt, x, z) && !mouths.some((m) => Math.hypot(x - m.x, z - m.z) < m.r) && !onPlace(places, x, z, 1) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
+    const free = (x: number, z: number) => [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].every(([u, v]) => open(x + u!, z + v!)) && openShare(x, z, homes) >= 1 && !mown.some((r) => inRing(r, x, z)) && !onRoad(asphalt, x, z) && !mouths.some((m) => Math.hypot(x - m.x, z - m.z) < m.r) && !onPlace(places, x, z, 1) && !pastures.some((p) => inPasture(p, x, z, 2)) && !keep.rail(x, z) && !keep.bank(x, z) && !keep.lake(x, z) && !cleared(keep.sites, x, z);
     // (a heap lies where somebody has ploughed: not on a shore)
     const dryRound = (x: number, z: number) => [12, 25, 40].every((r) => Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6).every((a) => { const p = x + r * Math.cos(a), q = z + r * Math.sin(a); return !keep.lake(p, q) && classAt(b, classes, p, q) !== CLASS.water; }));
     return { walls: by.length ? fieldWalls(box, by, free) : [], stones: cairns(c.x, c.z, LIGHT, free).filter((s) => dryRound(s.x, s.z)) };
@@ -166,15 +169,59 @@ export function placesAt(all: readonly FarHouse[], roads: FarRoad[], b: MidBlock
     let p = placed.get(all);
     if (!p) {
         // (as houseBuild.ts `standing` has it, but for the few by a bridge's bank or a made shore)
-        const lines = roads.map((r) => ({ pts: pointsOf(r), w: r.w })), dry = (x: number, z: number) => !wet.has(classAt(b, classes, x, z));
+        const lines = roads.map((r) => ({ pts: pointsOf(r), w: r.w, k: r.k })), dry = (x: number, z: number) => !wet.has(classAt(b, classes, x, z));
         const boxes = lines.map((l) => { const xs = l.pts.map((q) => q[0]), zs = l.pts.map((q) => q[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] as const; });
         const stands = (ring: XZ[]) => {
             const at = samples(ring), [x, z] = at[0]!, near = lines.filter((_, i) => { const q = boxes[i]!; return x > q[0] - 90 && x < q[1] + 90 && z > q[2] - 90 && z < q[3] + 90; }), ys = at.map((q) => blockHeight(b, ...q));
             return Math.max(...ys) - Math.min(...ys) <= STEEPEST && at.every((q) => !onRoad(near, ...q));
         };
-        placed.set(all, (p = placesOf(all, roads, dry, stands)));
+        p = placesOf(all, roads, dry, stands);
+        placed.set(all, (p = { ...p, pastures: pasturesIn(b, classes, all, lines, p.places) }));
     }
     return p;
+}
+
+/** A block's pastures: on open ground that is no crop, clear of its houses, roads, rails, lakes and woods, of the farms' yards, of what is mown, of the sites and the towns. */
+function pasturesIn(b: MidBlock, classes: Uint8Array, all: readonly FarHouse[], lines: readonly { pts: XZ[]; w: number; k: string }[], places: readonly Place[]): Pasture[] {
+    const GRID = 4, farms = places.flatMap((q) => (q.farm ? [q.farm] : [])), x0 = b.bx * b.size, z0 = -(b.by + 1) * b.size, FAR = 230;
+    const sites = [...SITES.values()].map((s) => s.where), block = { minX: x0, maxX: x0 + b.size, minZ: z0, maxZ: z0 + b.size }, mown = mownBeyond(block), fair = fairwaysNear(block);
+    const boxed = lines.map((l) => { const xs = l.pts.map((q) => q[0]), zs = l.pts.map((q) => q[1]); return { l, main: hasWalls(l.k) || l.k.startsWith('primary'), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; });
+    return farms.flatMap((f) => {
+        const [cx, cz] = f.c, box = { minX: cx - FAR, maxX: cx + FAR, minZ: cz - FAR, maxZ: cz + FAR };
+        const ways = boxed.filter((l) => l.x0 < box.maxX && l.x1 > box.minX && l.z0 < box.maxZ && l.z1 > box.minZ).flatMap(({ l, main }) => l.pts.slice(1).flatMap((q, i) => { const a = l.pts[i]!; return Math.min(a[0], q[0]) < box.maxX && Math.max(a[0], q[0]) > box.minX && Math.min(a[1], q[1]) < box.maxZ && Math.max(a[1], q[1]) > box.minZ ? [{ a, b: q, half: l.w / 2, main }] : []; }));
+        const houses = all.filter((h) => Math.hypot(h.o[0] / 10 - cx, h.o[1] / 10 - cz) < FAR + 40).map((h) => ({ x: h.o[0] / 10, z: h.o[1] / 10, r: Math.hypot(h.o[3], h.o[4]) / 20 })), near = placesIn(places, box).map((q) => {
+            const at = [...(q.yard ?? []), ...(q.way?.pts ?? []), ...(q.tree ? [[q.tree[0], q.tree[1]] as XZ] : []), ...q.bales.map((l): XZ => [l.x, l.z])], xs = at.map((c) => c[0]), zs = at.map((c) => c[1]);
+            return { q: [q], x0: Math.min(...xs) - 6, x1: Math.max(...xs) + 6, z0: Math.min(...zs) - 6, z1: Math.max(...zs) + 6 };
+        });
+        // (asked for every spot tried, so by squares of GRID, each once)
+        const asked = new Map<number, boolean>(), key = (i: number, j: number) => i * 100003 + j;
+        for (const { a, b: q, half } of ways) for (let l = Math.hypot(q[0] - a[0], q[1] - a[1]), n = Math.max(1, Math.ceil(l / GRID)), m = 0, w = Math.ceil((half + 2) / GRID); m <= n; m++) {
+            const i = Math.round((a[0] + ((q[0] - a[0]) * m) / n) / GRID), j = Math.round((a[1] + ((q[1] - a[1]) * m) / n) / GRID);
+            for (let u = -w; u <= w; u++) for (let v = -w; v <= w; v++) asked.set(key(i + u, j + v), false);
+        }
+        const free = (x: number, z: number) => { const i = Math.round(x / GRID), j = Math.round(z / GRID), at = key(i, j); let v = asked.get(at); if (v === undefined) asked.set(at, (v = clear(i * GRID, j * GRID))); return v; };
+        const clear = (x: number, z: number) => {
+            // (a little inside the block: its neighbour knows nothing of it)
+            if (x < x0 + 2 || x > x0 + b.size - 2 || z < z0 + 2 || z > z0 + b.size - 2) return false;
+            // (a brook is cut within some 10 m of its pixels' middles (water/streams.ts), and a lake has its bank)
+            for (const u of [-10, 0, 10]) for (const v of [-10, 0, 10]) if (classAt(b, classes, x + u, z + v) === CLASS.water) return false;
+            const k = classAt(b, classes, x, z);
+            return (k === CLASS.open || k === CLASS.grass || k === CLASS.farmland && !cropAt(x, z)) && !houses.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + 3) && !near.some((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1 && onPlace(l.q, x, z, 1))
+                && !mown.some((r) => inRing(r, x, z)) && !fair.some((_, i) => i % 3 === 0 && Math.hypot(x - fair[i]!, z - fair[i + 1]!) < fair[i + 2]! + 20)
+                && !sites.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 90) && !region.towns.some((t) => 'minX' in t && x > t.minX - 5 && x < t.maxX + 5 && z > t.minZ - 5 && z < t.maxZ + 5);
+        };
+        const even = (ring: XZ[]) => { const h = ring.map((q) => blockHeight(b, ...q)); return Math.max(...h) - Math.min(...h) <= 8; };
+        // (the roads people drive, and the railway in the block's picture)
+        const main = ways.filter((s) => s.main), track: XZ[] = [];
+        for (let x = box.minX; x <= box.maxX; x += 20) for (let z = box.minZ; z <= box.maxZ; z += 10) { const k = classAt(b, classes, x, z); if (k === CLASS.rail || k === CLASS.railway) track.push([x, z]); }
+        const seen = (x: number, z: number) => {
+            let d = FAR;
+            for (const s of main) d = Math.min(d, segDist(x, z, s.a, s.b));
+            for (const q of track) d = Math.min(d, Math.hypot(x - q[0], z - q[1]));
+            return d;
+        };
+        return pasturesOf([f], free, even, seen);
+    }).filter((p, i, l) => !l.slice(0, i).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 110));
 }
 
 export async function workLight({ url, tx, ty, rails, edges, colours, litest }: LightJob): Promise<LightCell> {
@@ -186,11 +233,15 @@ export async function workLight({ url, tx, ty, rails, edges, colours, litest }: 
     // the houses reaching into it (no tree on them), and those it draws: the ones whose middle lies in it
     const near = housesNear(all, tx, ty);
     // (without its roads a block's places aren't known: they would come out another way)
-    const { places: every, barns, faces } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
-    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places);
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks);
+    const { places: every, barns, faces, pastures = [] } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
+    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places, pastures);
+    const box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, close = pastures.filter((p) => Math.abs(p.x - c.x - LIGHT / 2) < LIGHT && Math.abs(p.z - c.z - LIGHT / 2) < LIGHT);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks, close);
+    // the pastures: their fences by the stretch, what grazes in one with the cell its middle lies in
+    const fences = close.flatMap((p) => pastureFence(p, box));
+    cell.pastures = close.filter((p) => p.x >= box.minX && p.x < box.maxX && p.z >= box.minZ && p.z < box.maxZ);
     const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
-    cell.houses = houseMesh(own.map((h) => standing(h, keep, barns.has(h.i))).filter((h) => h !== null), walls, { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] }, { faces, near, places, stones });
+    cell.houses = houseMesh(own.map((h) => standing(h, keep, barns.has(h.i))).filter((h) => h !== null), [...walls, ...fences], { step: LIGHT_STEP, n: LIGHT_N, origin: [c.x, c.z], heights: cell.heights as unknown as number[] }, { faces, near, places, stones });
     return cell;
 }
 

@@ -44,7 +44,7 @@ import { buildRailTile } from '../rail/trackMesh.ts';
 import type { RailData } from '../rail/railData.ts';
 import type { GenTile } from '@elmhood/town-kit';
 
-import { light, lightLanding, setLake } from './state.ts';
+import { light, lightLanding, pastures, setLake } from './state.ts';
 import { dropCollider } from '../../physics/dropCollider.ts';
 import { solidLater } from '../../physics/later.ts';
 
@@ -53,7 +53,7 @@ const TILE_WAIT = 6;
 
 const LEVEL: Level = { size: LIGHT, load: LOAD_RADIUS, unload: UNLOAD_RADIUS, cap: TILE_CAP, perPlan: 2, ahead: 4 };
 /** A cell drawn: its ground for heightAt (registered while it is shown), and which sides meet tiles (edgeKey). */
-type Made = { bed?: ReturnType<typeof bedOf>; group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; roads: LightCell['roads']; houses: LightCell['houses']; dispose(): void };
+type Made = { bed?: ReturnType<typeof bedOf>; group: Group; ground: GenTile | null; key: string; sig: string[]; lake: Uint8Array; water: Float32Array; roads: LightCell['roads']; houses: LightCell['houses']; pastures: LightCell['pastures']; dispose(): void };
 
 /** A cell's ground mesh, in world coordinates, its railway and its trees: three steps, each in a frame's
  *  slot (slots.ts), so a cell coming in never stalls a frame; `live()` says whether it is still wanted
@@ -75,7 +75,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
     // (nothing of nothing: a cell with bushes and no trunks has an empty mesh of them, which the physics refuses)
     const solidOf = (v: Float32Array, i: Uint32Array, ground = false) => { if (solid && i.length) solidLater.make(later, box, () => { handles.push(solid.create(v, i)); }, ground); };
     let gone = false;
-    const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, houses: cell.houses, dispose() {
+    const made: Made = { group, ground: null, key: cell.key, sig: cell.sig, lake: cell.lake, water: cell.water, roads: cell.roads, houses: cell.houses, pastures: cell.pastures, dispose() {
         gone = true;
         solidLater.cancel(later);
         for (const p of parts) p.dispose();
@@ -236,7 +236,7 @@ export const LightGround = component((ctx) => {
         const m = made.get(id);
         if (!m) return;
         root.remove(m.group); m.dispose(); made.delete(id); roads.delete(id); houses.delete(id);
-        unregisterTerrain(id); setLake(id, null); lightLanding.delete(id);
+        unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); pastures.delete(id);
         light.shown.delete(id); light.version++;
     };
     // a cell waiting for the data of a tile beside it (to meet its edge): since when (performance.now())
@@ -264,6 +264,7 @@ export const LightGround = component((ctx) => {
                 if (m.ground) registerTerrain(m.ground, LITEST ? null : m.bed);
                 setLake(id, m.water);
                 lightLanding.set(id, landingOf(tx, ty, m.lake, railsNear(line.edges, tx, ty, 0)));
+                if (m.pastures?.length) pastures.set(id, m.pastures); else pastures.delete(id);
                 light.shown.add(id); light.version++;
             })
             .catch((e) => {
@@ -325,7 +326,7 @@ export const LightGround = component((ctx) => {
 
     ctx.onUnmounted(() => {
         gone = true;
-        for (const [id, m] of made) { root.remove(m.group); m.dispose(); unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); }
+        for (const [id, m] of made) { root.remove(m.group); m.dispose(); unregisterTerrain(id); setLake(id, null); lightLanding.delete(id); pastures.delete(id); }
         made.clear(); roads.dispose(); houses.dispose(); light.shown.clear(); light.version++;
     });
     return () => <primitive object={root} />;

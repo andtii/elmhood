@@ -7,6 +7,7 @@
 // a deer or two that wander the streets and squares (always in the town centre). Each herd picks
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
+import type { Color } from 'three';
 import { rng } from '../world/nature/rand.ts';
 import { hashString, inRing, segSegDist, tileOfWorld } from '@elmhood/protocol';
 import region from '../../../../town/region.json' with { type: 'json' };
@@ -14,7 +15,7 @@ import { placedRings } from './placed.ts';
 
 export type XZ = [number, number];
 
-export type Member = { ox: number; oz: number; phase: number; scale?: number; young?: boolean; male?: boolean };
+export type Member = { ox: number; oz: number; phase: number; scale?: number; young?: boolean; male?: boolean; /** laid over the kind's own colours (grazers.ts) */ coat?: Color };
 
 export type Herd = {
     id: string;
