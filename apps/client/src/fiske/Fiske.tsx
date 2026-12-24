@@ -12,7 +12,7 @@ import { at, fiske } from './state.ts';
 import { floatAt } from './spots.ts';
 
 /** The rod's length (m) and how steeply it points up. */
-const ROD = 2.4, UP = 0.6, SIDE = 1.2;
+const ROD = 2.4, UP = 0.6, SIDE = 1.6;
 
 export const Fiske = component((ctx) => {
     const root = new Group();

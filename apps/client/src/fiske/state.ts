@@ -22,7 +22,14 @@ export const fiske = signal({
     place: 0,
     /** bumped when the best shown may have changed */
     best: 0,
+    /** which round this is: a signal hands back a proxy, so a round is told by its number, not by === */
+    n: 0,
+    /** the round is over and a press would cast anew only after a moment (AGAIN_MS), so a late Dra! shows the result */
+    again: false,
 });
+/** After a round a press casts anew only this long after its end (ms). */
+export const AGAIN_MS = 1000;
+let overAt = 0;
 /** Pressed: X before the jetty, Dra! while fishing (the HUD's button, Space or A). */
 export const fiskePress = { start: false, pull: false };
 /** Where one fishes from, for the drawing (Fiske.tsx). */
@@ -37,7 +44,8 @@ export function fiskeBest(): { score: number; name: string } | null {
 /** Casts: a new round from the jetty's end. */
 export function startFishing(s: Spot) {
     at.spot = s;
-    fiske.record = false; fiske.place = 0;
+    fiske.record = false; fiske.place = 0; fiske.again = false;
+    fiske.n++;
     fiske.round = newRound((Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0);
     followTop(true); refreshTop();
 }
@@ -59,16 +67,24 @@ export function fishTick() {
     if (!g) return;
     const pull = fiskePress.pull;
     fiskePress.pull = false;
-    if (g.phase === 'over') { if (pull) startFishing(at.spot!); return; }
+    if (g.phase === 'over') {
+        const ready = now - overAt >= AGAIN_MS;
+        if (fiske.again !== ready) fiske.again = ready;
+        if (pull && ready) startFishing(at.spot!);
+        return;
+    }
     const n = step(g, dt, pull);
     fiske.round = n;
-    if (n.phase === 'over') gameOver(n);
+    if (n.phase === 'over') { overAt = now; gameOver(n); }
 }
 
-function gameOver(g: Round) {
+/** The round is over: this device's best, and the score sent; its place on the list is shown only
+ *  while that same round (by its number) is still on the screen. */
+export function gameOver(g: Round) {
     if (g.score <= 0) return;
+    const round = fiske.n;
     fiske.record = keepBest(GAME, g.score, hud.name || 'DU');
     fiske.best++;
     if (isHeldBack()) { say('Skaffa ett konto för att komma med på topplistan.', 4000); return; }
-    void sendScore(GAME, g.score, g.t * 1000).then((p) => { if (p && fiske.round === g) { fiske.place = p; fiske.best++; } });
+    return sendScore(GAME, g.score, g.t * 1000).then((p) => { if (p && fiske.n === round && fiske.round) { fiske.place = p; fiske.best++; } });
 }

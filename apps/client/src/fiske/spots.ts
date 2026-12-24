@@ -8,7 +8,7 @@ export type Spot = { id: string; name: string; x: number; z: number; yaw: number
 /** One stands this far in from the end (m), and is offered to fish this near to the spot. */
 export const IN = 0.7, REACH = 2.6;
 /** The float lands this far out in front (m). */
-export const CAST = 6;
+export const CAST = 10;
 
 /** The deck of each jetty that reaches farthest from where it begins on land, and its end. */
 export const SPOTS: readonly Spot[] = BATHS.map((b) => {

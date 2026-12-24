@@ -15,5 +15,13 @@
 .fiske-stop { background: rgba(255, 255, 255, 0.16); color: #f2f6f8; }
 @keyframes fiske-pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
 @media (pointer: coarse) {
-    .fiske-pull { min-width: 160px; padding: 14px 20px; font-size: 18px; }
+    .fiske-pull { min-width: 150px; padding: 12px 18px; font-size: 18px; }
+}
+.fiske-pull:disabled { opacity: 0.55; cursor: default; }
+/* a phone: a low card, so the float out on the water shows above it */
+@media (max-width: 600px) {
+    .fiske-card { min-width: 0; width: min(340px, 88vw); padding: 6px 12px 8px; font-size: 14px; }
+    .fiske-line { margin: 2px 0; font-size: 17px; }
+    .fiske-best { display: none; }
+    .fiske-buttons { margin-top: 6px; }
 }
