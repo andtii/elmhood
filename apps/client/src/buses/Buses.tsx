@@ -10,7 +10,7 @@ import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { environment } from '../sky/environment.ts';
-import { beamMaterial, lightsOn } from '../sky/headlights.ts';
+import { RoadBeams, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
 import { toSwedish } from '@elmhood/protocol';
@@ -19,6 +19,7 @@ import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../
 import { LITE } from '../device.ts';
 import { BRAKE_LAMP, RED_LAMP, WHITE_LAMP, mirrored, streaks } from '../sky/streaks.ts';
 import { cabinLight } from '../vehicles/insideMaterial.ts';
+import { busGroundAhead } from './ground.ts';
 import { BusGlow, GLOW, nowhere } from './glow.ts';
 import { Interior } from './interior.ts';
 import { seedOf, sitting } from './passengers.ts';
@@ -83,6 +84,8 @@ let fleetOf: Fleet | null = null;
 const KINDS = ['town', 'regional', 'skane'] as const;
 const busFleet = () => fleetOf ??= new Fleet('bus', KINDS.map((k) => busModels()[k].body), vehicleMaterial, { near: 8, far: 16 });
 const WHITE = new Color(1, 1, 1);
+/** Headlights light the road within this distance of the player (m). */
+const BEAM = 250;
 
 export class BusView {
     group = new Group();
@@ -94,7 +97,6 @@ export class BusView {
     /** are its doors open (the sounds they make), and how far, 0..1 */
     doors = { visible: false };
     open = 0;
-    private beam: Mesh;
     private tex: CanvasTexture;
     private mat: MeshBasicMaterial;
     was = 0;                 // speed the frame before (brake lights)
@@ -123,13 +125,9 @@ export class BusView {
         this.tex = signTexture(line, head, model.sign.w, model.sign.h);
         this.mat = new MeshBasicMaterial({ map: this.tex, toneMapped: false });
         const signs = new Mesh(model.signs, this.mat);
-        this.beam = new Mesh(model.beam, beamMaterial());
-        this.beam.visible = false;
         this.sprung.add(signs);
-        this.group.add(this.sprung, this.beam);
+        this.group.add(this.sprung);
     }
-
-    night(beam: boolean) { this.beam.visible = beam; }
 
     /** Where it is now (time `t`, ms): its wheels turn and its body follows; `stands`: at a stop, let down towards the kerb. */
     move(t: number, yaw: number, slope: number, v: number, stands: boolean) {
@@ -195,8 +193,8 @@ export const Buses = component((ctx) => {
     const root = new Group();
     root.name = 'buses';
     const fleet = busFleet();
-    const glow = new BusGlow();
-    root.add(fleet.root, glow.mesh);
+    const glow = new BusGlow(), beams = new RoadBeams(16);
+    root.add(fleet.root, glow.mesh, beams.mesh);
     const views = liveBuses;
     const fr = newFrame();
     let frame = 0, lastT = 0, drawnPlan: unknown = null;
@@ -267,7 +265,7 @@ export const Buses = component((ctx) => {
             v.group.position.set(fr.x, fr.y, fr.z);
             v.move(t, fr.yaw, fr.slope, fr.v, fr.standing);
             if (v.inside) v.inside.open = v.open;
-            v.night(light.night > 0.05);
+            if (light.night > 0.05 && v.dist < BEAM) beams.push(v.group.matrix, m.len / 2, fr.y, fr.slope, (d) => busGroundAhead(fr.x, fr.z, fr.yaw, d));
             if (light.night > 0.05 && v.dist < GLOW) glow.bus(v.group.matrix, m.len, m.width, fr.standing, v.beside, v.dist, dt);
             fleet.under(v.group.matrix, busModels()[kind], v.dist);
             const r = v.ride, brakes = fr.standing || fr.v < 0.05 || fr.v < v.was - 0.004;
@@ -281,6 +279,7 @@ export const Buses = component((ctx) => {
         }
         fleet.flush();
         glow.flush();
+        beams.flush();
         pickInsides(views, frame);
         for (const [k, v] of views) {
             if (v.seen === frame) continue;
@@ -300,6 +299,7 @@ export const Buses = component((ctx) => {
         views.clear();
         root.remove(fleet.root);
         glow.dispose();
+        beams.dispose();
     });
     return () => <primitive object={root} />;
 });

@@ -1,7 +1,7 @@
 // Headlights: the light a vehicle throws on the road ahead (a soft additive patch lying on it, in
 // the vehicle's own frame: -z forward, y up from the road) and the glare of lamps that face you.
 // No light sources: a patch costs the pixels it covers.
-import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Color, type Matrix4 } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Color } from 'three';
 import { glowIn, hazy, inFog } from './lamps.ts';
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
@@ -143,6 +143,22 @@ export class Beams {
     }
     dispose() { this.mesh.dispose(); this.geo.dispose(); }
 }
+
+/** The headlights' light on the road before vehicles of any length, each lying as its road does ahead: one draw call for all of a kind (cars, buses). */
+export class RoadBeams {
+    private readonly beams: Beams;
+    get mesh() { return this.beams.mesh; }
+    constructor(cap: number) { this.beams = new Beams(longBeamGeometry(0), cap, beamMaterial(), true); }
+    /** One whose nose is `nose` m ahead of its middle, which is at `m` (−z ahead, y up from the road) `y` high with `pitch`; `at`: how high its road is so far ahead of it (roadAhead). */
+    push(m: Matrix4, nose: number, y: number, pitch: number, at: (ahead: number) => number | null) {
+        const e = front.copy(m).elements;
+        for (let i = 0; i < 3; i++) e[12 + i] = e[12 + i]! - e[8 + i]! * nose;
+        this.beams.push(front, undefined, roadAhead(at, nose, y, pitch, rise));
+    }
+    flush() { this.beams.flush(); }
+    dispose() { this.beams.dispose(); }
+}
+const front = new Matrix4(), rise: [number, number] = [0, 0];
 
 /** Whether a lamp at (x, z) facing `yaw` (-z is forward) points our way, seen from (cx, cz): then it glares. */
 export function pointsAt(x: number, z: number, yaw: number, cx: number, cz: number): boolean {

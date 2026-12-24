@@ -5,7 +5,6 @@
 // Bus frame: -z forward (front at z = -len/2), x to the right, y up from the road.
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
-import { beamGeometry } from '../sky/headlights.ts';
 import { BEHIND, WELL, WIPERS, WIPER_LONG, leavesOf } from './seats.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
@@ -15,7 +14,6 @@ export type BusModel = {
     body: BufferGeometry;           // near and far (vehicles/builder.ts)
     /** its signs: in front, on the door side, at the back (the line's number) */
     signs: BufferGeometry;
-    beam: BufferGeometry;           // the headlights' light on the road
     len: number; width: number; height: number;
     axles: [number, number];        // front, rear axle z
     wheelR: number;
@@ -303,7 +301,7 @@ function build(s: Spec): BusModel {
     const sign = { w: 1.75, h: 0.27 };
     return {
         spec: s, body: b.geometry(), signs: signGeometry(s, sign), sign,
-        axles: s.axles, wheelR: s.wheelR, beam: beamGeometry(L / 2), len: L, width: s.width, height: H,
+        axles: s.axles, wheelR: s.wheelR, len: L, width: s.width, height: H,
     };
 }
 

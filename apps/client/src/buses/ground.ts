@@ -23,6 +23,12 @@ function gradedIn(id: string): Graded[] {
     return g.list;
 }
 
+/** The same `ahead` m straight on from (x, z), where it heads by `yaw`. */
+export function busGroundAhead(x: number, z: number, yaw: number, ahead: number): number | null {
+    const dx = -Math.sin(yaw), dz = -Math.cos(yaw);
+    return busGround(x + dx * ahead, z + dz * ahead, dx, dz);
+}
+
 /** The road's height at (x, z) for a bus heading (dx, dz), or null where the tile isn't loaded. */
 export function busGround(x: number, z: number, dx: number, dz: number): number | null {
     const id = tileAt(x, z), l = Math.sqrt(dx * dx + dz * dz) || 1, list = gradedIn(id);

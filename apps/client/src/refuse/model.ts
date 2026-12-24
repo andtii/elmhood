@@ -4,11 +4,10 @@
 import type { BufferGeometry } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { AXLE } from '@elmhood/buses';
-import { beamGeometry } from '../sky/headlights.ts';
 import { TRUCK, TRUCK_WIDTH } from '@elmhood/protocol';
 import { GLASS, HEAD, LEFT_LAMP, PLATE, RIGHT_LAMP, TAIL, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
-export type RefuseModel = { body: BufferGeometry; beam: BufferGeometry; len: number; width: number; height: number; axles: [number, number]; wheelR: number };
+export type RefuseModel = { body: BufferGeometry; len: number; width: number; height: number; axles: [number, number]; wheelR: number };
 
 const WHITE = surface('#eceeea', 0.35), GREEN = surface('#4d8450', 0.45), DEEP = surface('#3c6a41', 0.5);
 const FRAME = surface('#26292b', 0.75), UNDER = surface('#141516', 0.95), RUBBER = surface('#101112', 0.65), STEEL = surface('#8f959a', 0.45, 0.5);
@@ -189,5 +188,5 @@ export function refuseModel(): RefuseModel {
         b.wheel(sx * (HX - 0.05 - 0.15), AXLES[0], { r: WHEEL, w: 0.3, rim: WHEEL * 0.6, spokes: 0, lorry: 'out' }, true);
         b.wheel(sx * (HX - 0.05 - 0.28), AXLES[1], { r: WHEEL, w: 0.56, rim: WHEEL * 0.6, spokes: 0, lorry: 'in' }, false);
     }
-    return { body: b.geometry(), beam: beamGeometry(TRUCK / 2), len: TRUCK, width: TRUCK_WIDTH, height: H, axles: AXLES, wheelR: WHEEL };
+    return { body: b.geometry(), len: TRUCK, width: TRUCK_WIDTH, height: H, axles: AXLES, wheelR: WHEEL };
 }

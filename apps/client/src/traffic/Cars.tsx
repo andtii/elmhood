@@ -11,7 +11,7 @@ import { me, teleport } from '../state.ts';
 import { serverNow, startTimetable } from '../trains/timetable.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
-import { Beams, Glare, beamMaterial, lightsOn, longBeamGeometry, pointsAt, roadAhead } from '../sky/headlights.ts';
+import { Glare, RoadBeams, lightsOn, pointsAt } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, TAXI, besideOf, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
@@ -63,7 +63,7 @@ export const Cars = component((ctx) => {
     root.name = 'traffic';
     const models = carModels(), fleet = carFleet();
     root.add(fleet.root);
-    const beams = new Beams(longBeamGeometry(NOSE), 64, beamMaterial(), true), rise: [number, number] = [0, 0];
+    const beams = new RoadBeams(64);
     const glare = new Glare();
     const exhaust = new Exhaust();
     root.add(beams.mesh, glare.points, exhaust.points);
@@ -128,7 +128,7 @@ export const Cars = component((ctx) => {
                 mirrored(inRoad, m, model.width * 0.36, model.headlamp[1] + 0.08, model.len / 2, cam, lit & BRAKE ? BRAKE_LAMP : RED_LAMP);
             }
             if (dark) {
-                if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m, undefined, roadAhead((d) => heightAhead(id, pose, d), NOSE, ground.y, ground.pitch, rise));
+                if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m, NOSE, ground.y, ground.pitch, (d) => heightAhead(id, pose, d));
                 // the glare of lamps that point our way (-z is forward)
                 if (pointsAt(pose.x, pose.z, pose.yaw, cam.x, cam.z)) {
                     const [hx, hy, hz] = model.headlamp;
