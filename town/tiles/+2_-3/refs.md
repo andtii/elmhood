@@ -60,7 +60,7 @@ each sign-length route was moved up to 8 m and turned up to 5° to find open woo
 | 4 | 3 | 121 m | 658.5, 757.0 | 772.4, 796.9 | 5 m. Sign read. Two beeches close on the left. Beech first, pine and birch at the end. A NEXT TEE plate past the basket |
 | 5 | 4 | 160 m | 767.5, 822.0 | 621.4, 783.9 | tee and basket 5 to 10 m. **The sign could not be read**: 160 m and par 4 are the club's. A wide, plain mat beside the gravel path, a burnt stump by it. A fallen trunk lies across the lane before the basket, two big spruces stand by it |
 | 6 | 3 | 90 m | 655.0, 786.0 | 580.4, 735.9 | tee 5, basket 5 to 10 m. Sign read |
-| 7 | 3 | 75 m | 562.0, 728.3 | 636.9, 724.0 | 5 m. 75 and 64 m read. A plank deck; the short mat 11 m on. One throws between two trees with an arrow plate each (mandatory), up the bank. Drop zone sign 10 m |
+| 7 | 3 | 75 m | 562.0, 728.3 | 636.9, 724.0 | 5 m. 75 and 64 m read. A plank deck; the short mat 11 m on. An old dead trunk without its bark right of the deck (its height, 7 m, is a guess). One throws between two trees with an arrow plate each (mandatory), up the bank. Drop zone sign 10 m |
 | 8 | 3 | 100 m | 638.0, 735.0 | 706.2, 661.8 | tee 5, basket 5 to 10 m. Sign read. Downhill, crossing lane 2 |
 | 9 | 3 | 96 m | 733.8, 596.2 | 759.3, 504.7 | tee 5, basket 5 to 10 m. 96 and 84 m read. A plank deck by the end of a stone wall, the short mat past the wall. Over a hollow. Drop zone sign 59 m |
 | 10 | 3 | 81 m | 718.9, 495.0 | 798.4, 489.4 | fitted, 5 to 10 m |
@@ -110,8 +110,9 @@ agrees with the pictures: 7 goes up a bank, 5 over a crest, 8 and 4 down.
 | 9 | 151.1 · 150.7 · 150.0 · 150.3 · 149.9 · 149.1 · 148.7 · 148.8 · 148.9 · 149.1 · 149.7 | -1.4 | 151.1 / 149.6 |
 
 **The wood** is old beech with some oak, mossy rocks and a floor of leaves; pine, birch and spruce at the end
-of 4 and along 5, hardly any spruce at 6 and none at 9. The floor in the game is painted as fallen leaves inside the `beech` ring, whose edge is an estimate. The game has no beech of its own: its two broad trees stand for it, and the
-trees the pipeline scatters there are of the same mix (`beech` in `discgolf.ts`). Trees by the mats and baskets are from the pictures.
+of 4 and along 5, hardly any spruce at 6 and none at 9. The floor in the game is painted as fallen leaves inside the `beech` ring, whose edge is an estimate. The game has no beech of its own: its linden stands for it, narrow as a tree
+grows in a wood; the trees the pipeline scatters there (`beech` in `discgolf.ts`) are its two broad ones, and fewer, so that there are
+about as many as the tops in the laser, 0.8 on 100 m². In the pictures the trunks are bare higher up than the game's. Trees by the mats and baskets are from the pictures.
 The others along the lanes are tops of crowns in the laser: a trunk may stand a metre or two from its top. Their
 kinds and the crowns' sizes are estimates, as are the rocks' and logs' sizes.
 
