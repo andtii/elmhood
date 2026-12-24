@@ -175,10 +175,13 @@ if (vShore.y > 0.02) {
     float r2 = fract(sin(dot(cell, vec2(39.3468, 11.135))) * 24634.6345);
     vec2 mid = vec2(0.3 + 0.4 * r1, 0.3 + 0.4 * r2);
     float size = 0.12 + 0.22 * r2;
-    float stone = step(0.45, r1) * (1.0 - smoothstep(size * 0.8, size, length(f - mid)));
     vec4 d = texture2D(uDetail, vWxz * 0.37);
+    // (none quite round, light on the side the sky lights and dark in under the other)
+    vec2 off = (f - mid) * vec2(0.8 + 0.7 * r2, 1.5 - 0.7 * r2) / size;
+    off.x += (3.0 * r1 - 2.1) * off.y;
+    float stone = step(0.55, r1) * (1.0 - smoothstep(0.75, 1.0, length(off) + 0.7 * (d.g - 0.5)));
     vec3 sand = vec3(0.25, 0.20, 0.12) * (0.85 + 0.3 * d.r);
-    vec3 grey = vec3(0.11, 0.105, 0.10) * (0.7 + 0.8 * r2);
+    vec3 grey = vec3(0.15, 0.145, 0.135) * (0.7 + 0.8 * r2) * (1.0 + 0.4 * clamp(-off.x - off.y, -1.0, 1.0));
     // A dark wet margin on the sand, advancing between the stones. The
     // bank is about 15 cm above the lake where the bed gives way to it.
     float lap = lapAt(vWxz);
@@ -253,6 +256,6 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
         if (shore) s.uniforms.uLakeWeather = lakeWeather;
         if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + LAP);
     };
-    m.customProgramCacheKey = () => `elmhood-ground-terrain-6${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-7${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
 }
