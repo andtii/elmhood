@@ -1,5 +1,7 @@
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
+import { Key } from '../hud/Key.tsx';
+import { BADMINTON } from '../input/games.ts';
+import { fingers } from '../input/playing.ts';
 import { KITS } from '../court/Court.tsx';
 import { bad, badTouch, closeBadResult } from './session.ts';
 import { badminton as B } from '@elmhood/sports';
@@ -47,13 +49,13 @@ export const BadHud = component(() => {
                     <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{who(1, c.seat, c.two)}</span>
                 </div>
                 {(c.banner || mine || c.error) && <div class="ct-banner bd-call" style={{ color: '#F6EFE4' }}>{c.error || c.banner || 'Din serve'}</div>}
-                {!TOUCH && (
+                {!fingers() && (
                     <div class="ct-help bd-panel" onPointerDown={stop}>
-                        <span><kbd>WASD</kbd>till guldringen · automatiskt slag</span>
-                        <span><kbd>Mellanslag</kbd> smash</span><span><kbd>E</kbd>kort</span>
+                        <span><Key k="WASD" pad={BADMINTON.run[1]} />till guldringen · automatiskt slag</span>
+                        <span><Key k="Mellanslag" pad={BADMINTON.a[1]} /> smash</span><span><Key k="E" pad={BADMINTON.b[1]} />kort</span>
                     </div>
                 )}
-                {TOUCH && (
+                {fingers() && (
                     <div class="ct-pad bd-pad">
                         <button class="ct-tb ct-a" {...hold('a')}>Smash</button>
                         <button class="ct-tb ct-b" {...hold('b')}>Kort</button>

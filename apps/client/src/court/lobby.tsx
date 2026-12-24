@@ -1,6 +1,8 @@
 // Innebandy's and football's own lobbies (games/GameLobby.tsx draws the screen): a court with its white boards and
 // red goals, a ball on its way in; the rules in short; the words of its buttons. Our own drawing (SVG).
 import { boardMax, type Board, type CharacterLook } from '@elmhood/protocol';
+import { COURT, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -45,7 +47,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
             <p class="gl-muted">Tre utespelare och en målvakt i varje lag. Upp till sex kan spela: välj lag i lobbyn, och datorn spelar resten. Det går att hoppa in i en match som pågår. Lika efter fem minuter: sudden death i två.</p>
-            <p class="gl-muted">{TOUCH ? 'Håll Jaga och släpp för att skjuta. Styr med spaken. Håll Passa för direktpass.' : 'Håll mellanslag, vänster musknapp eller A för att jaga. Släpp för att skjuta. Styr med WASD eller spaken. Håll E, höger musknapp eller X för direktpass.'}</p>
+            <p class="gl-muted">{hands() === 'pad' ? `${padLine(COURT)}.` : TOUCH ? 'Håll Jaga och släpp för att skjuta. Styr med spaken. Håll Passa för direktpass.' : 'Håll mellanslag, vänster musknapp eller A för att jaga. Släpp för att skjuta. Styr med WASD eller spaken. Håll E, höger musknapp eller X för direktpass.'}</p>
             <p class="gl-muted">Den gröna ringen visar vem som får passningen. Ladda dragskottet för att lyfta bollen över klubban.</p>
         </>
     );
@@ -103,7 +105,7 @@ function FootInfo(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
             <p class="gl-muted">Spela själv eller välj lag med upp till sju kompisar. Datorn fyller tomma platser. Vid lika avgör nästa mål inom två minuter.</p>
-            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll Skjut och släpp.' : 'WASD styr. Skjut med mellanslag eller vänsterklick, passa med E eller högerklick. Shift ger fart. Handkontroll: A, X och axelknappen.'} Håll inne utan att styra för att jaga bollen. Gul ring visar vem som får passningen. Spurta och passa i djupled. Håll skottet före mottagningen för ett snabbt avslut.</p>
+            <p class="gl-muted">{hands() === 'pad' ? `${padLine(COURT)}.` : TOUCH ? 'Styr med spaken. Håll Skjut och släpp.' : 'WASD styr. Skjut med mellanslag eller vänsterklick, passa med E eller högerklick. Shift ger fart. Handkontroll: A, X och axelknappen.'} Håll inne utan att styra för att jaga bollen. Gul ring visar vem som får passningen. Spurta och passa i djupled. Håll skottet före mottagningen för ett snabbt avslut.</p>
         </>
     );
 }

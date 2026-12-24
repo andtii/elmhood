@@ -3,6 +3,8 @@
 // the aim's screen: drag the puck across the end, drag or tap down the table to aim, pull the power
 // bar down and let go. Pool's styles (pool/pool.css) and pull rules.
 import { component } from 'sigx';
+import { named, padLine, SHUFFLE } from '../input/games.ts';
+import { hands, told } from '../input/playing.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { SHUF_BOT, SHUF_HW, SHUF_R, SHUF_START, shufLines, SHUF_PUCKS, shufScore, SHUF_TO, SHUF_WATCH, type ShufCard } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
@@ -155,13 +157,13 @@ const Aim = component<{ card: ShufCard; level: boolean }>((ctx) => {
                 <Aside />
             </div>
             <div class="pl-hint">
-                {shuf.pulling ? 'Släpp för att skjuta · dra tillbaka upp eller ut åt sidan för att ångra'
+                {hands() === 'pad' ? padLine(SHUFFLE) : shuf.pulling ? 'Släpp för att skjuta · dra tillbaka upp eller ut åt sidan för att ångra'
                     : TOUCH ? 'Flytta pucken · tryck för att sikta · dra ner till guldet' : 'A/D flyttar · Q/E siktar · Skift finjusterar · håll Space till guldet'}
             </div>
             <div class="pl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={() => { bar = null; shuf.pulling = false; shuf.power = 0; }}>
                 <div class="pl-fill" style={{ height: `${Math.round(shuf.power * 100)}%` }} />
                 <i class="sh-band" style={{ bottom: `${low * 100}%`, height: `${(high-low)*100}%` }} />
-                <span>{shuf.pulling ? `${Math.round(shuf.power * 100)} %` : TOUCH ? 'Dra ner\nsläpp' : 'Dra ↓\nSpace'}</span>
+                <span>{shuf.pulling ? `${Math.round(shuf.power * 100)} %` : told({ touch: 'Dra ner\nsläpp', keys: 'Dra ↓\nSpace', pad: `Håll\n${named(SHUFFLE.shoot)}` })}</span>
             </div>
         </div>
     );

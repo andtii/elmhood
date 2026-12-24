@@ -772,8 +772,12 @@ async function checkPad(p: P, run: Run) {
     const out = p.page.locator('.photo-exit');
     await out.waitFor({ timeout: 20000 });
     const says = await out.locator('kbd').textContent();
-    await press(9); await press(14); await press(8);
+    // (the d-pad's right is the mic: what it says of itself, or why it can't, changes at once)
+    const mic = () => p.page.evaluate(() => document.querySelector('.voice.chip')?.textContent ?? '');
+    const quiet = await mic();
+    await press(9); await press(14); await press(15); await press(8);
     const unseen = await p.page.evaluate(() => ['.hud-menu', '.em-wheel', '.map'].filter((s) => document.querySelector(s)));
+    if (await mic() !== quiet || (await probe(p, (e) => e.voice())).on) unseen.push('the mic');
     report('pad', says === 'B' && !unseen.length && await out.count() === 1, `photo mode says ${says} leaves it; opened unseen there by Start, the d-pad and Back: ${unseen.join(', ') || 'nothing'}`);
     await press(1);
     await out.waitFor({ state: 'detached', timeout: 20000 });

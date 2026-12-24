@@ -8,6 +8,7 @@ import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import { shufValue, SHUF_HW, SHUF_R, SHUF_START, SHUF_STEP_MS, SHUF_SETTLE_MS, SHUF_ROUND_MS, shufLen, shufPucks, shufStart, shufStep, type Board, type BoardTable, type ShufCard, type ShufRun } from '@elmhood/protocol';
+import { hits, holdOf, SHUFFLE } from '../input/games.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -143,7 +144,6 @@ export function shuffleCamera(cam: PerspectiveCamera, dt: number): boolean {
 export const Shuffle = component((ctx) => {
     const endNav = padNav('.sh-ticket.pl-result', '.pl-again');
     const room = useTableRoom<Built, View>(() => import('./room.ts'), shufNote);
-    let levelHeld = false;
     let entered = -1, trigger = 0, lastSound = 0;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
@@ -153,7 +153,8 @@ export const Shuffle = component((ctx) => {
     const built = new Map<string, Built>();
     // (a Collider reads its args once: the key changes with the floor the table stands on)
     const solids: { id: string; y: number; vertices: Float32Array; indices: Uint32Array }[] = [];
-    let meterAt = 0, spaceHeld = false;
+    let meterAt = 0, spaceHeld = false, byPad = false;
+    const hit = hits(), aHold = holdOf('A');
 
     function build(b: Board): Built {
         const t = tableHere(b), len = shufLen(t.length);
@@ -239,12 +240,17 @@ export const Shuffle = component((ctx) => {
         if (shuf.session && mine?.over && !shuf.rolling) {
             const pad = gamepad();
             if (pad) endNav.step(pad, shufAct.leave);
-        } else endNav.reset();
+        } else {
+            endNav.reset();
+            const pad = shuf.session ? gamepad() : null;
+            if (pad && hit(pad, SHUFFLE.away)) shufAct.leave();
+        }
         if (shuf.aiming && mine?.turn === play.myId) {
             const pad = gamepad(), stick = pad?.axes[0] ?? 0;
-            const level = !!pad?.buttons[3]?.pressed;
-            if (level && !levelHeld && canChooseLevel(mine)) setLevel((mine.level + 1) % 5);
-            levelHeld = level;
+            if (pad && hit(pad, SHUFFLE.level) && canChooseLevel(mine)) setLevel((mine.level + 1) % 5);
+            const a = aHold.look(pad);
+            if (a === 'down' && !spaceHeld) { spaceHeld = byPad = true; meterAt = performance.now(); shuf.pulling = true; }
+            else if (a && byPad) { byPad = false; if (a === 'lost') blur(); else { spaceHeld = false; shufAct.shoot(); } }
             if (Math.abs(stick) > .16) aimBy(stick * Math.abs(stick) * dt * .12);
             const shift = Number(!!pad?.buttons[15]?.pressed) - Number(!!pad?.buttons[14]?.pressed);
             if (shift) shuf.x = Math.max(-SHUF_HW + SHUF_R, Math.min(SHUF_HW - SHUF_R, shuf.x + shift * dt * .21));
@@ -257,7 +263,7 @@ export const Shuffle = component((ctx) => {
                 if (pad) shufAct.shoot();
                 else blur();
             }
-        } else { trigger = 0; spaceHeld = false; }
+        } else { trigger = 0; spaceHeld = byPad = false; aHold.rest(); }
         let prompt: '' | 'aim' = '';
         for (const x of built.values()) {
             x.group.visible = !roomHides(loadedHalls(), x.t.x, x.t.y, x.t.z);

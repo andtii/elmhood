@@ -4,6 +4,8 @@
 // shared clock, so everybody round the table sees the same shot and the balls come to rest where
 // the card says. On my turn by the table: X takes the cue; then the camera is over it, a drag
 // turns the aim, the power bar (or Space) pulls the cue back and letting go shoots.
+import { padNav } from '../games/pad.ts';
+import { hits, holdOf, POOL } from '../input/games.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
 import { gamepad } from '../input/pad.ts';
 import { component } from 'sigx';
@@ -248,7 +250,8 @@ export function lampLit(m: MeshStandardMaterial, k: number) {
 
 export const Pool = component((ctx) => {
     const room = useTableRoom<Built, ReturnType<Room['room']>>(() => import('./room.ts'), poolNote);
-    let entered = -1, players = 0, trigger = false, toggle = false;
+    let entered = -1, players = 0, trigger = false;
+    const hit = hits(), aHold = holdOf('A'), endNav = padNav('.pl-result', '.pl-again');
     const st = ctx.signal({ v: 0 });
     const root = new Group();
     root.name = 'pool';
@@ -258,7 +261,7 @@ export const Pool = component((ctx) => {
     // (a Collider reads its args once: the key changes with the floor the table stands on)
     const solids: { id: string; y: number; vertices: Float32Array; indices: Uint32Array }[] = [];
     let guideCard: PoolCard | null = null, guideX = 0, guideY = 0;
-    let meterAt = 0, spaceHeld = false, lastTurn = '';
+    let meterAt = 0, spaceHeld = false, byPad = false, lastTurn = '';
 
     function build(b: Board): Built {
         const t = tableHere(b);
@@ -365,14 +368,18 @@ export const Pool = component((ctx) => {
         if (!mine && entered !== -1) { entered = -1; pool.rolling = false; }
         const shown = pool.session ? live.built : null;
         view = room(shown);
+        const held = pool.session ? gamepad() : null;
+        if (held && mine?.over && !pool.rolling) endNav.step(held, () => document.querySelector<HTMLButtonElement>('.pl-result .pl-end button:last-child')?.click());
+        else if (held && hit(held, POOL.away)) poolAct.leave();
         if (pool.aiming && mine && mine.turn === play.myId) {
-            const pad = gamepad();
+            const pad = held, a = aHold.look(pad);
+            if (a === 'down' && !spaceHeld) { spaceHeld = byPad = true; meterAt = performance.now(); pool.pulling = true; }
+            else if (a && byPad) { byPad = false; if (a === 'lost') blur(); else { spaceHeld = false; poolAct.shoot(); } }
             const x = pad?.axes[0] ?? 0;
             if (Math.abs(x) > .12) poolAct.rotate(-x * Math.abs(x) * dt * 2);
             const sx = pad?.axes[2] ?? 0, sy = pad?.axes[3] ?? 0;
             if (Math.hypot(sx, sy) > .15) [pool.side, pool.spin] = padSpin(sx, sy, 1);
-            if (pad?.buttons[3]?.pressed && !toggle) pool.top = !pool.top;
-            toggle = !!pad?.buttons[3]?.pressed;
+            if (pad && hit(pad, POOL.top)) pool.top = !pool.top;
             if (mine.inHand && pool.top && pad) {
                 const right = Number(!!pad.buttons[15]?.pressed) - Number(!!pad.buttons[14]?.pressed);
                 const up = Number(!!pad.buttons[12]?.pressed) - Number(!!pad.buttons[13]?.pressed);
@@ -387,7 +394,7 @@ export const Pool = component((ctx) => {
                 if (pad) poolAct.shoot();
                 else blur();
             }
-        } else trigger = false;
+        } else { trigger = false; aHold.rest(); if (byPad) { byPad = false; blur(); } }
         let prompt: '' | 'aim' = '';
         const sNow = serverNow();
         for (const x of built.values()) {

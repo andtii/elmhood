@@ -111,3 +111,51 @@ it('the map: the stick moves it, A chooses under the cross, and then goes to the
     expect(said.slice(4)).toEqual(['pan 0 1', 'tap']);
     picture.by = null;
 });
+
+describe('a game\'s bar', () => {
+    const open = (own = '') => { document.body.innerHTML = `<nav class="game-bar" ${own}><button class="gb-mic"></button><button class="gb-menu"></button><button class="gb-leave"></button></nav>`; const bar = document.querySelector('.game-bar')!; lay(bar, 0, 0, 200, 40); bar.querySelectorAll('button').forEach((b, i) => lay(b, i * 50, 0)); };
+    it('is gone to with Start, and B or Start is back in the game, with no key pressed', () => {
+        open();
+        const step = walker(), key = vi.fn(); let t = 0;
+        const press = (...b: number[]) => { down = b; step(pad(), t += 20, 0.016); step(pad(), t += 20, 0.016); down = []; step(pad(), t += 20, 0.016); gamepad(); };
+        addEventListener('keydown', key);
+        press(); expect(taken.by).toBe('');
+        press(9); expect([taken.by, document.activeElement?.className]).toEqual(['all', 'gb-menu']);
+        press(15); expect(document.activeElement?.className).toBe('gb-leave');
+        press(1); expect(taken.by).toBe('');
+        press(9); expect(taken.by).toBe('all');
+        press(9); expect([taken.by, key.mock.calls.length]).toEqual(['', 0]);
+        removeEventListener('keydown', key);
+    });
+    it('has the controller in the very frame Start goes down, so nothing held in the game is let go there', () => {
+        open();
+        const step = walker();
+        step(pad(), 0, 0.016); gamepad();
+        down = [7]; step(pad(), 20, 0.016); expect(gamepad()).not.toBe(null);
+        down = [7, 9]; step(pad(), 40, 0.016);
+        down = []; expect(gamepad()).toBe(null);
+    });
+    it('isn\'t, where Start is the game\'s own', () => {
+        open('data-own-start=""');
+        const step = walker();
+        step(pad(), 0, 0.016); down = [9]; step(pad(), 20, 0.016); step(pad(), 40, 0.016);
+        expect(taken.by).toBe('');
+    });
+});
+
+it('what came up by itself hears nothing at once: one was playing', () => {
+    document.body.innerHTML = '<div class="ct-end"><button class="ct-btn">Stäng</button></div>';
+    const end = document.querySelector('.ct-end')!, b = document.querySelector('button')!, said = vi.fn(); lay(end, 0, 0); lay(b, 0, 0); b.addEventListener('click', said);
+    const step = walker(), hit = (t: number) => { down = [0]; step(pad(), t, 0.016); down = []; step(pad(), t + 20, 0.016); };
+    step(pad(), 0, 0.016); hit(200); expect(said).not.toHaveBeenCalled();
+    hit(900); expect(said).toHaveBeenCalledTimes(1);
+});
+
+it('in the waiting room one begins on Starta, though the lobby is the same screen', () => {
+    document.body.innerHTML = '<div class="gl"><button class="gl-main">Spela</button><button class="host">Ny match</button></div>';
+    const gl = document.querySelector('.gl')!, put = () => gl.querySelectorAll('button').forEach((b, i) => lay(b, i * 100, 0)); lay(gl, 0, 0); put();
+    const step = walker(); step(pad(), 0, 0.016);
+    gl.innerHTML = '<i class="lb-me"></i><button class="lb-go">Starta</button><button class="wait">Vänta i stan</button>'; put();
+    step(pad(), 20, 0.016); step(pad(), 40, 0.016);
+    expect(document.activeElement!.className).toBe('lb-go');
+});

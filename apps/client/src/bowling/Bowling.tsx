@@ -5,6 +5,8 @@
 // X takes the ball: the camera stands on the approach; a drag on the ball moves it across, a drag
 // on the lane says where it should meet the pins (the curve shows its way, the spin bends it), and
 // the power bar (or Space) held and let go rolls it, the camera after it. As shuffleboard's.
+import { BUTTON } from '../input/buttons.ts';
+import { BOWLING, hits, holdOf } from '../input/games.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
 import { gamepad } from '../input/pad.ts';
 import { padNav } from '../games/pad.ts';
@@ -158,7 +160,8 @@ export const Bowling = component((ctx) => {
     const nav = padNav('.bw-score', '.pl-again');
     const picker = padNav('.bw-pick', '.on');
     let entered = -1, trigger = false;
-    let meterAt = 0, spaceHeld = false;
+    let meterAt = 0, spaceHeld = false, byPad = false;
+    const hit = hits(), aHold = holdOf('A');
 
     function build(b: Board): Built {
         const t = tableHere(b), n = laneNo(b);
@@ -253,16 +256,23 @@ export const Bowling = component((ctx) => {
             const axis = (i: number) => Math.abs(pad.axes[i] ?? 0) > .14 ? pad.axes[i]! : 0;
             bowl.x = Math.min(BOWL_X_MOST, Math.max(-BOWL_X_MOST,bowl.x+axis(2)*dt*.6));
             bowl.aimX = Math.min(BOWL_HW, Math.max(-BOWL_HW,bowl.aimX+axis(0)*dt*.45));
-            if (nav.pressed(pad,4)) bowlAct.spin(bowl.spin-.25);
-            if (nav.pressed(pad,5)) bowlAct.spin(bowl.spin+.25);
-            if (nav.pressed(pad,2)) { picker.reset(); bowl.picking = true; }
-            if (nav.pressed(pad,3)) setBumpers(!bowl.bumpers);
-            if (mine && !mine.shot) mode.step(pad, bowlAct.leave);
-            else if (nav.pressed(pad,1)) bowlAct.leave();
+            // before the first ball the d-pad and A choose how to play
+            const choosing = !!mine && !mine.shot, left = hit(pad, BOWLING.left), right = hit(pad, BOWLING.right);
+            if (left && !(choosing && pad.buttons[BUTTON.Left]?.pressed)) bowlAct.spin(bowl.spin-.25);
+            if (right && !(choosing && pad.buttons[BUTTON.Right]?.pressed)) bowlAct.spin(bowl.spin+.25);
+            if (hit(pad, BOWLING.ball)) { picker.reset(); bowl.picking = true; }
+            if (hit(pad, BOWLING.bumpers)) setBumpers(!bowl.bumpers);
+            if (choosing) { mode.step(pad, bowlAct.leave); aHold.rest(); }
+            else {
+                if (hit(pad, BOWLING.away)) bowlAct.leave();
+                const a = aHold.look(pad);
+                if (a === 'down' && !spaceHeld) { spaceHeld = byPad = true; meterAt = performance.now(); bowl.pulling = true; }
+                else if (a && byPad) { spaceHeld = byPad = false; bowlAct.roll(); }
+            }
             const power = pad.buttons[7]?.value ?? 0;
-            if (power > .05) { trigger = bowl.pulling = true; bowl.power = Math.max(bowl.power,power); }
+            if (power > .05 && !spaceHeld) { trigger = bowl.pulling = true; bowl.power = Math.max(bowl.power,power); }
             else if (trigger) { trigger = false; bowlAct.roll(); }
-        } else trigger = false;
+        } else { aHold.rest(); if (byPad || trigger) { byPad = false; blur(); } }
         let prompt: '' | 'roll' | 'rack' = '', roll = 0, rollG = 0;
         for (const x of built.values()) {
             x.group.visible = !roomHides(loadedHalls(), x.t.x, x.t.y, x.t.z);

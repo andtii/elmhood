@@ -4,7 +4,9 @@
 // While a match is on the body has `court-play`, as on a court: the town's touch buttons step aside.
 import { component } from 'sigx';
 import { RUND, LIVES } from '@elmhood/sports';
-import { TOUCH } from '../device.ts';
+import { Key } from '../hud/Key.tsx';
+import { named, PINGIS } from '../input/games.ts';
+import { fingers, hands, told } from '../input/playing.ts';
 import { closeResult, pingis, pingisTouch } from './session.ts';
 import '../court/court.css';
 import './pingis.css';
@@ -22,8 +24,8 @@ const nth = (n: number) => (n === 1 ? '1:a' : n === 2 ? '2:a' : `${n}:e`);
 function doingText(): string {
     const p = pingis;
     switch (p.doing) {
-        case 'serve': return TOUCH ? 'Din serve · tryck Serva' : 'Din serve · Enter eller klick';
-        case 'run': return TOUCH ? 'Runt bordet · håll Spring' : 'Runt bordet · håll Shift';
+        case 'serve': return told({ touch: 'Din serve · tryck Serva', keys: 'Din serve · Enter eller klick', pad: `Din serve · ${named(PINGIS.serve)}` });
+        case 'run': return told({ touch: 'Runt bordet · håll Spring', keys: 'Runt bordet · håll Shift', pad: `Runt bordet · håll ${named(PINGIS.sprint)}` });
         case 'queue': return p.place <= 1 ? 'Du är först i kön: nästa boll är din!' : `Du är ${nth(p.place)} i kön · snart din tur`;
         case 'out': return p.final ? 'Du är ute · titta på finalen' : 'Du är ute · titta på resten';
         default: return '';
@@ -81,7 +83,12 @@ export const PingisHud = component(() => {
                 {(p.viewError || p.why) && <div class="pg-why">{p.viewError || p.why}</div>}
                 {p.banner && <div class={p.good ? 'pg-banner' : 'pg-banner bad'}>{p.banner}</div>}
                 {doing && <div class={`pg-doing pg-${p.doing}`}>{doing}</div>}
-                {!TOUCH && !doing && (
+                {hands() === 'pad' && !doing && (
+                    <div class="pg-help" onPointerDown={stop}>
+                        {[PINGIS.move, PINGIS.skruv, PINGIS.skar].map((d) => <span><Key k="" pad={d[1]} /> {d[0]}</span>)}
+                    </div>
+                )}
+                {hands() === 'keys' && !doing && (
                     <div class="pg-help" onPointerDown={stop}>
                         <span><kbd>Mus</kbd>/<kbd>A D</kbd> följ ringen</span>
                         <span><kbd>Mellanslag</kbd>/<kbd>klick</kbd> skruv</span>
@@ -89,7 +96,7 @@ export const PingisHud = component(() => {
                         <span><kbd>W S</kbd> långt, kort</span>
                     </div>
                 )}
-                {TOUCH && (
+                {fingers() && (
                     <div class="pg-pad">
                         {p.doing === 'run' || p.doing === 'queue'
                             ? <button class="pg-tb pg-run" {...hold('sprint')}>Spring</button>
@@ -102,7 +109,7 @@ export const PingisHud = component(() => {
                             )}
                     </div>
                 )}
-                {TOUCH && p.doing === 'play' && <div class="pg-hint">Följ ringen · slaget går av sig självt</div>}
+                {fingers() && p.doing === 'play' && <div class="pg-hint">Följ ringen · slaget går av sig självt</div>}
             </>
         );
     };

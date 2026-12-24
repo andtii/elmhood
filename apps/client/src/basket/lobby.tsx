@@ -1,6 +1,8 @@
 // Basket's own lobby (games/GameLobby.tsx draws the screen): a hoop over a painted court, the games
 // in a few lines, the words of its buttons. Our own drawing (SVG).
 import { boardMax, BK_ROUND_N, BK_SHOTS, BK_TO, type Board, type CharacterLook } from '@elmhood/protocol';
+import { BASKET, padLine } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -39,7 +41,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>4</b><small>spel</small></span>
                 <span class="dgl-fact"><b>2 mot 2</b><small>i lag</small></span>
             </div>
-            <p class="gl-muted">Dra nedåt eller håll Space eller A på handkontrollen. Sikta rakt och släpp i det gröna. Det vita strecket visar ditt förra skott. Välj var du kastar från: inne vid korgen ger 2 poäng, bakom linjen 3.</p>
+            <p class="gl-muted">{hands() === 'pad' ? `${padLine(BASKET)}.` : 'Dra nedåt eller håll Space eller A på handkontrollen. Sikta rakt och släpp i det gröna.'} Det vita strecket visar ditt förra skott. Välj var du kastar från: inne vid korgen ger 2 poäng, bakom linjen 3.</p>
             <p class="gl-muted"><b>Poängjakt</b>: {BK_SHOTS} skott var. <b>Runt världen</b>: sätt korgen från {BK_ROUND_N} platser i tur och ordning. <b>HÄST</b>: sätter någon en korg måste nästa sätta samma, annars en bokstav. <b>Lag 2 mot 2</b>: först till {BK_TO}. Ensam kan du träna eller spela mot datorn.</p>
         </>
     );

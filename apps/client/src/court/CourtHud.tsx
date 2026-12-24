@@ -3,8 +3,10 @@
 // and Passa with the ball, Byt and Tackla without), and the end screen. The way out, the
 // mic and the sound are the bar's (games/GameBar.tsx), which puts `court-play` on the body meanwhile.
 import { component } from 'sigx';
+import { Key } from '../hud/Key.tsx';
+import { COURT, named } from '../input/games.ts';
+import { fingers, told } from '../input/playing.ts';
 import { sportOf } from './sports.ts';
-import { TOUCH } from '../device.ts';
 import { chances, closeResult, court, courtTouch } from './session.ts';
 import { sideWord as side } from './sides.ts';
 import { KITS } from './Court.tsx';
@@ -59,18 +61,18 @@ export const CourtHud = component(() => {
                     <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, c.seat, c.two, c.mates)}</span>
                 </div>
                 {!c.ot && c.clock > sportOf(c.kind).rules.seconds - 12 && <div class={'ct-tip' + theme}>
-                    {c.seat === 0 ? 'Anfall →' : '← Anfall'} · {c.hasBall ? ice ? 'Spurt + passa via sargen' : hall ? 'Håll för dragskott · släpp!' : 'Spurt + passa i djupled' : TOUCH ? hall || ice ? 'Håll Jaga' : 'Håll Byt för att jaga' : 'Håll mellanslag för att jaga'}
+                    {c.seat === 0 ? 'Anfall →' : '← Anfall'} · {c.hasBall ? ice ? 'Spurt + passa via sargen' : hall ? 'Håll för dragskott · släpp!' : 'Spurt + passa i djupled' : told({ touch: hall || ice ? 'Håll Jaga' : 'Håll Byt för att jaga', keys: 'Håll mellanslag för att jaga', pad: `Håll ${named(COURT.a)} för att jaga` })}
                 </div>}
                 {c.banner && <div class={'ct-banner' + theme} style={{ color: c.bannerTeam >= 0 ? KITS[c.bannerTeam]!.shirt : '#F6EFE4' }}>{c.banner}</div>}
-                {!TOUCH && (
+                {!fingers() && (
                     <div class="ct-help" onPointerDown={stop}>
-                        <span><kbd>WASD</kbd> {c.kind === 'hockey' ? 'åk (släpp: glid)' : 'spring'}</span>
-                        <span><kbd>Shift</kbd> spurta</span>
-                        <span><kbd>Mellanslag</kbd> {c.hasBall ? 'skjut (håll för hårdare)' : 'byt spelare'}</span>
-                        <span><kbd>E</kbd> {c.hasBall ? 'passa' : hall ? 'bryt' : 'tackla'}</span>
+                        <span><Key k="WASD" pad={COURT.run[1]} /> {c.kind === 'hockey' ? 'åk (släpp: glid)' : 'spring'}</span>
+                        <span><Key k="Shift" pad={COURT.sprint[1]} /> spurta</span>
+                        <span><Key k="Mellanslag" pad={COURT.a[1]} /> {c.hasBall ? 'skjut (håll för hårdare)' : 'byt spelare'}</span>
+                        <span><Key k="E" pad={COURT.b[1]} /> {c.hasBall ? 'passa' : hall ? 'bryt' : 'tackla'}</span>
                     </div>
                 )}
-                {TOUCH && (
+                {fingers() && (
                     <div class={'ct-pad' + theme}>
                         <button class="ct-tb ct-b" {...hold('b')}>{c.hasBall ? 'Passa' : hall ? 'Bryt' : 'Tackla'}</button>
                         <button class={c.charge >= 0 ? 'ct-tb ct-a on' : 'ct-tb ct-a'} {...hold('a')}>{c.hasBall ? c.charge >= 0 ? 'Släpp!' : 'Skjut' : hall || ice ? 'Jaga' : 'Byt'}</button>

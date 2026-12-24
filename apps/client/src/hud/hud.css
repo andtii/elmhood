@@ -103,6 +103,7 @@
 .hud-hints { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 14px; background: #2E3A5Cc4; font: 14px Nunito, system-ui, sans-serif; white-space: nowrap; max-width: calc(100vw - 2 * 270px); overflow: hidden; }
 .hud-hints .more { opacity: 0.75; }
 @media (max-width: 1100px) { .hud:not(.pad-ui) .hud-hints span:nth-child(4) { display: none; } }
+@media (max-width: 1000px) { .pad-ui .hud-hints .more { display: none; } }
 /* a controller on a phone held upright: the tips have no room, and the voice chip stands above the credit */
 @media (max-width: 700px) { .pad-ui .hud-hints { display: none; } .pad-ui .voice.chip { bottom: calc(var(--edge-b, 0px) + 40px); } }
 

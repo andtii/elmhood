@@ -1,6 +1,8 @@
 // Pool's own lobby (games/GameLobby.tsx draws the screen): a table under its three lamps with a
 // rack and a cue, the rules of eight-ball in a few lines, the words of its buttons. Our own drawing (SVG).
 import { boardMax, type Board, type CharacterLook } from '@elmhood/protocol';
+import { padLine, POOL } from '../input/games.ts';
+import { hands } from '../input/playing.ts';
 import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
@@ -55,7 +57,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{boardMax('pool')}</b><small>spelare som mest</small></span>
             </div>
             <p>Tryck för att sikta. Dra ner kraften och släpp. Byt till bakom kön för att se vinkeln.</p>
-            {!TOUCH && <p class="gl-muted">A/D siktar · Skift finjusterar · V byter vy · Alt + pilar flyttar fri vit · håll mellanslag och släpp. Handkontroll: vänster spak siktar, höger ger effekt, styrkorset flyttar fri vit, Y byter vy, RT stöter.</p>}
+            {hands() === 'pad' ? <p class="gl-muted">{padLine(POOL)}.</p> : !TOUCH && <p class="gl-muted">A/D siktar · Skift finjusterar · V byter vy · Alt + pilar flyttar fri vit · håll mellanslag och släpp. Handkontroll: vänster spak siktar, höger ger effekt, styrkorset flyttar fri vit, Y byter vy, RT stöter.</p>}
             <p class="gl-muted">Åttaboll. Efter avslaget får den som först sätter en boll de hela (1–7) eller de halva (9–15). Träffa en egen boll först och sätt den, eller få en boll till vallen. Sätter du en egen fortsätter du. Foul – vit i hål, fel boll först, ingen boll till vallen – ger den andra fri vit. Svarta sist vinner; svarta för tidigt förlorar.</p>
             <p class="gl-muted">Ensam: träna, eller spela mot datorn (fyra nivåer). Står någon ensam vid bordet kan en till sätta sig, så blir det en ny frame mellan er två.</p>
         </>

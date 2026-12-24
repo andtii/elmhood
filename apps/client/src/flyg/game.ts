@@ -33,7 +33,7 @@ const km = (m: number) => (m < 950 ? `${Math.round(m / 50) * 50} m` : `${(m / 10
 /** The game on the page now: the bar over it has the way back to town and the sound (games/GameBar.tsx). */
 const here = signal({ on: false });
 let out = () => {};
-gameScreen({ on: () => here.on, full: true, leave: () => out() });
+gameScreen({ on: () => here.on, full: true, ownStart: true, leave: () => out() });
 
 /** Opens the game over the page. `sound` was started in the press that opened it; `leave` is told where one landed. */
 export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade = LITE ? 'low' : 'high') {

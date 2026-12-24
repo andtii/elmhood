@@ -3,9 +3,10 @@
 // while I hold the cue the aim's own screen: drag to aim, pull the power bar down and let go to
 // shoot, the spin pad for side and draw, the top view (where the cue ball is put when it is in hand).
 import { component } from 'sigx';
+import { named, padLine, POOL } from '../input/games.ts';
+import { hands, told } from '../input/playing.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { POOL_BOT, POOL_WATCH, type PoolCard, type PoolSeat } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
 import { gameScreen } from '../games/gameScreen.ts';
@@ -180,13 +181,13 @@ const Aim = component<{ strength: boolean }>((ctx) => {
                     <button aria-label="Sikta lite åt höger" onClick={() => poolAct.rotate(-.003)}>›</button>
                 </div>
                 <div class={pulls > 0 && !pool.note && !pool.pulling ? 'pl-hint pl-known' : 'pl-hint'}>
-                    {pool.pulling ? (pulls < 3 ? 'Släpp för att stöta · dra tillbaka upp eller ut åt sidan för att ångra' : 'Släpp för att stöta')
-                        : c?.inHand && pool.top ? 'Dra vit · tryck för att sikta · dra ner kraften' : pool.top ? 'Tryck för att sikta · finjustera med pilarna' : TOUCH ? 'Dra åt sidan för att sikta' : 'Dra eller A/D för att sikta · Skift fint · V ovanifrån'}
+                    {hands() === 'pad' ? padLine({ ...POOL, white: c?.inHand && pool.top ? POOL.white : ['', 'DPad'] }) : pool.pulling ? (pulls < 3 ? 'Släpp för att stöta · dra tillbaka upp eller ut åt sidan för att ångra' : 'Släpp för att stöta')
+                        : c?.inHand && pool.top ? 'Dra vit · tryck för att sikta · dra ner kraften' : pool.top ? 'Tryck för att sikta · finjustera med pilarna' : told({ touch: 'Dra åt sidan för att sikta', keys: 'Dra eller A/D för att sikta · Skift fint · V ovanifrån', pad: '' })}
                     {pool.note ? <b> · {pool.note}</b> : ''}
                 </div>
                 <div class="pl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={() => { bar = null; pool.power = 0; pool.pulling = false; }}>
                     <div class="pl-fill" style={{ height: `${Math.round(pool.power * 100)}%` }} />
-                    <span>{pool.pulling ? `${Math.round(pool.power * 100)} %` : TOUCH ? 'Dra ner\nsläpp' : 'Dra ner\neller håll\nSpace'}</span>
+                    <span>{pool.pulling ? `${Math.round(pool.power * 100)} %` : told({ touch: 'Dra ner\nsläpp', keys: 'Dra ner\neller håll\nSpace', pad: `Håll\n${named(POOL.shoot)}` })}</span>
                 </div>
                 <div class="pl-spin" onPointerDown={spin} onPointerMove={spin}>
                     <small>{pool.spin > 0.2 ? 'Följ' : pool.spin < -0.2 ? 'Dra' : 'Effekt'}</small>
