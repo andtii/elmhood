@@ -3,6 +3,7 @@
 import type { CarPose } from '@elmhood/traffic';
 import { traffic } from './store.ts';
 import { heightOn } from './heights.ts';
+import { heightAt } from '../world/terrain.ts';
 
 export type Ground = { y: number; pitch: number };
 export const newGround = (): Ground => ({ y: 0, pitch: 0 });
@@ -19,4 +20,10 @@ export function carGround(id: number, pose: CarPose, out: Ground): boolean {
     out.y = (hf + hr) / 2;
     out.pitch = Math.atan2(hf - hr, 2 * half);
     return true;
+}
+
+/** How high the road lies `ahead` m straight on from car `id`'s middle; null where that isn't known. */
+export function heightAhead(id: number, pose: CarPose, ahead: number): number | null {
+    const road = traffic.view?.roadOf(id) ?? null, x = pose.x - Math.sin(pose.yaw) * ahead, z = pose.z - Math.cos(pose.yaw) * ahead;
+    return road === null ? heightAt(x, z) : heightOn(road, x, z);
 }

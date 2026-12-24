@@ -11,7 +11,7 @@ import { me, teleport } from '../state.ts';
 import { serverNow, startTimetable } from '../trains/timetable.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
-import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlights.ts';
+import { Beams, Glare, beamMaterial, lightsOn, longBeamGeometry, pointsAt, roadAhead } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, TAXI, besideOf, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
@@ -23,7 +23,7 @@ import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
 import { BRAKE_LAMP, RED_LAMP, WHITE_LAMP, mirrored, streaks } from '../sky/streaks.ts';
 import { BESIDE, BRAKING, DRIVING, FARE, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
-import { carGround, newGround, type Ground } from './ground.ts';
+import { carGround, heightAhead, newGround, type Ground } from './ground.ts';
 import { pruneHeights } from './heights.ts';
 import { bikes } from '../bikes/store.ts';
 import { isTaxiId } from '../taxi/rank.ts';
@@ -37,6 +37,8 @@ const RARE_NEAR = LITE ? 45 : 80;
 const BLINK_MS = 400;
 /** Headlights light the road within this distance of the player (m). */
 const BEAM = 130;
+/** Where a beam begins, from the car's middle (m). */
+const NOSE = 2.2;
 /** The wheels turn and the body sways within this distance (m). */
 const LIVELY = 110;
 const SIDES = [-1, 1] as const;
@@ -61,7 +63,7 @@ export const Cars = component((ctx) => {
     root.name = 'traffic';
     const models = carModels(), fleet = carFleet();
     root.add(fleet.root);
-    const beams = new Beams(beamGeometry(2.2), 64);
+    const beams = new Beams(longBeamGeometry(NOSE), 64, beamMaterial(), true), rise: [number, number] = [0, 0];
     const glare = new Glare();
     const exhaust = new Exhaust();
     root.add(beams.mesh, glare.points, exhaust.points);
@@ -126,7 +128,7 @@ export const Cars = component((ctx) => {
                 mirrored(inRoad, m, model.width * 0.36, model.headlamp[1] + 0.08, model.len / 2, cam, lit & BRAKE ? BRAKE_LAMP : RED_LAMP);
             }
             if (dark) {
-                if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
+                if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m, undefined, roadAhead((d) => heightAhead(id, pose, d), NOSE, ground.y, ground.pitch, rise));
                 // the glare of lamps that point our way (-z is forward)
                 if (pointsAt(pose.x, pose.z, pose.yaw, cam.x, cam.z)) {
                     const [hx, hy, hz] = model.headlamp;

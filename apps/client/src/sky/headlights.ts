@@ -1,7 +1,7 @@
 // Headlights: the light a vehicle throws on the road ahead (a soft additive patch lying on it, in
 // the vehicle's own frame: -z forward, y up from the road) and the glare of lamps that face you.
 // No light sources: a patch costs the pixels it covers.
-import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Color, type Matrix4 } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Color, type Matrix4 } from 'three';
 import { glowIn, hazy, inFog } from './lamps.ts';
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
@@ -51,9 +51,16 @@ export const lightOnGround = (map: CanvasTexture, [factor, units]: readonly [num
     map, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending,
     polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: units,
 });
-/** Shared by every beam; its opacity follows the night (`setBeams`). */
+/** Shared by every beam; its opacity follows the night (`setBeams`). A long one (`longBeamGeometry`) lies as the road ahead does: `aRise`. */
 export function beamMaterial(): MeshBasicMaterial {
-    return mat ??= lightOnGround(beamTexture(), [-3, -12]);
+    if (mat) return mat;
+    mat = lightOnGround(beamTexture(), [-3, -12]);
+    mat.onBeforeCompile = (s) => {
+        // (a short one has no such attribute: then it is nought)
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRise;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += uv.y * ( 4.0 * aRise.x - aRise.y ) + uv.y * uv.y * ( 2.0 * aRise.y - 4.0 * aRise.x );');
+    };
+    return mat;
 }
 /** The same for the light from windows (trains/glow.ts, buses/glow.ts); drawn less far forward, or what lies beyond a train shows on its lower edge. */
 export const windowLight = (): MeshBasicMaterial => (windows ??= lightOnGround(windowTexture(), [-1, -3]));
@@ -81,21 +88,49 @@ export function beamGeometry(nose: number): BufferGeometry {
     return g;
 }
 
+/** How far a car's dipped headlamps light the road (m). */
+export const LONG = 34;
+/** The same for a car, as far as its lamps reach: in rows, so that it can lie on a road that rises or falls ahead (`roadAhead`). */
+export function longBeamGeometry(nose: number): BufferGeometry {
+    const g = new BufferGeometry(), pos: number[] = [], uv: number[] = [], nor: number[] = [], index: number[] = [];
+    [0, 0.12, 0.28, 0.5, 0.75, 1].forEach((t, i) => {
+        // (a little higher over the road the farther off: it is seen at a flatter angle there)
+        const half = 1.6 + 3.4 * Math.sqrt(t), y = 0.07 + 0.08 * t, z = -nose - 0.3 - LONG * t;
+        pos.push(-half, y, z, half, y, z); uv.push(0, t, 1, t); nor.push(0, 1, 0, 0, 1, 0);
+        if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2 + 1, i * 2 - 2, i * 2 + 1, i * 2);
+    });
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+    g.setIndex(index);
+    return g;
+}
+/** How much higher than straight on from the car the road lies half-way along its beam and at the end: `at` its height so far (m) ahead of the car's middle,
+ *  null where it isn't known; `y` and `pitch` the car's own. No road bends faster than this lets it: beyond a curve it is a bank or a ditch that is found there. */
+export function roadAhead(at: (ahead: number) => number | null, nose: number, y: number, pitch: number, out: [number, number]): [number, number] {
+    for (const k of [0, 1] as const) {
+        const d = nose + 0.3 + LONG * (k + 1) / 2, h = at(d), most = 0.035 * d;
+        out[k] = h === null ? 0 : Math.max(-most, Math.min(most, h - y - Math.tan(pitch) * d));
+    }
+    return out;
+}
+
 /** The light on the ground before cars with their lamps on, and people with a flashlight (flashlight/): one quad each. */
 export class Beams {
     readonly mesh: InstancedMesh;
     private n = 0;
-    constructor(private geo: BufferGeometry, private cap: number, material = beamMaterial()) {
+    private rises: InstancedBufferAttribute | null = null;
+    /** `long`: each lies as its road does (`longBeamGeometry`) */
+    constructor(private geo: BufferGeometry, private cap: number, material = beamMaterial(), long = false) {
+        if (long) geo.setAttribute('aRise', (this.rises = new InstancedBufferAttribute(new Float32Array(cap * 2), 2)));
         this.mesh = new InstancedMesh(geo, material, cap);
         this.mesh.frustumCulled = false;
         this.mesh.count = 0;
     }
     /** `light`: its colour, when they aren't all alike. */
-    push(m: Matrix4, light?: Color) { if (this.n < this.cap) { if (light) this.mesh.setColorAt(this.n, light); this.mesh.setMatrixAt(this.n++, m); } }
+    push(m: Matrix4, light?: Color, rise?: readonly [number, number]) { if (this.n < this.cap) { if (rise) this.rises?.setXY(this.n, rise[0], rise[1]); if (light) this.mesh.setColorAt(this.n, light); this.mesh.setMatrixAt(this.n++, m); } }
     flush() {
         this.mesh.count = this.n;
         this.mesh.visible = this.n > 0;
-        if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+        if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; if (this.rises) this.rises.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
         this.n = 0;
     }
     dispose() { this.mesh.dispose(); this.geo.dispose(); }
