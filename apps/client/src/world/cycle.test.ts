@@ -1,6 +1,8 @@
 // The bicycles: on the ground, as wide and long as a bicycle, and light where many stand in a row.
 import { describe, expect, it } from 'vitest';
 import { Color, Vector3 } from 'three';
+import { PAINTS } from '../bikes/store.ts';
+import { LAMPS } from './cycle.ts';
 import { Geo } from './nature/geo.ts';
 import { bicycle } from '../townsfolk/company.ts';
 
@@ -24,6 +26,13 @@ describe('a bicycle', () => {
         for (let i = 0; i < n; i++) { if (c.getY(i) > 0.99) white++; else expect(c.getY(i)).toBeLessThan(0.9); }
         expect(white / n).toBeGreaterThan(0.1); expect(white / n).toBeLessThan(0.4);
     });
+});
+it('no paint of a bicycle is taken for a reflector, and both its lamps are', () => {
+    // (REFLECTOR, in the shader)
+    const shines = (c: string) => { const { r, g } = new Color(c); return g >= 0.7 || (r >= 0.3 && g <= 0.05); };
+    for (const c of PAINTS) expect(shines(c)).toBe(false);
+    expect([LAMPS.front, LAMPS.rear].every(shines)).toBe(true);
+    expect(shines('#23262b') || shines('#9aa0a6')).toBe(false);
 });
 describe('a bent tube', () => {
     it('is whole at its bends, as thick there as elsewhere, and turned outwards', () => {
