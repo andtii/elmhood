@@ -7,7 +7,7 @@ import { CladWall, MeshBuilder, downpipe, frameBox, glassEntrance, glaze, ground
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { badet, bigFace, schoolSign } from '../../marks.ts';
 import { BASE, BLACK, BRICK, CONCRETE, EAST, EDGE, GALV, LEDGE, ROOF, SHINGLE, WHITE, WOOD, edgeWall, flatTop, outline, schoolFrame, schoolWall } from '../../school.ts';
-import { DOOR_H, DOOR_W, FLOOR as FLOOR_IN, hallInside, hallShell } from '../../sporthall.ts';
+import { DOOR_H, DOOR_W, FLOOR as FLOOR_IN, hallShell } from '../../sporthall.ts';
 import * as bad from '../../badhus.ts';
 
 const DARK = new Color('#2b2e31'), FRAME = new Color('#3a3f44');
@@ -136,7 +136,6 @@ export default detail('haganasskolan', (s) => {
             for (const d of [0, 0.5, 1]) for (const k of [-1, 1]) m.quad(P(1.2, t0, y + d - 0.1), P(1.2, t1, y + d + 0.1), P(1.2, t1, y + d + 0.15), P(1.2, t0, y + d - 0.05), GALV, f.N(Math.cos(t0) * k, Math.sin(t0) * k, 0));
         }
         frameBox(m, f, -117.4, -116.3, 51.2, 53, H - 0.1, H, GALV);
-        hallInside(m, f, TH);
     }
 
     // ---- the glass front in the south-east, its white brick corner with the sign

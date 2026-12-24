@@ -30,3 +30,8 @@ To the west: the setts before the school, the black fence, benches, lamps, bike 
 - The asphalt along its walls (`tile.tsx`) is drawn without an offset that grows with the slope: with one it was seen through the walls from inside.
 - The room's light is worked out from its own lamps, with a little from the water; its frosted windows are as light as it is outside. The tiles on the
   floor and the walls, the windows' bars: guesses like the rest.
+
+## Haganäs sporthall's room (sporthall.ts, sporthall-inside.ts)
+
+- Nobody has seen the inside: the boards, the padded walls, the steel beams, the lamps and the wall bars are guesses, for a sports hall of this size. Its
+  light is its own lamps', the same at every hour. It is drawn only to those inside and to whoever stands before its open door (`hall/room.ts`).
