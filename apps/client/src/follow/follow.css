@@ -1,4 +1,4 @@
-/* the follow button: in the buttons round the jump button (zone K), left of the torch's place and below
+/* the follow button: in the buttons round the jump button (zone K), left of Hälsa and below
    the prompts in the middle (--prompt-bottom), so it covers neither; the same place on a computer.
    The layer is a .hud, so the overlap check (hud/boxes.ts) sees the button */
 .hud.follow { position: absolute; inset: 0; pointer-events: none; }
