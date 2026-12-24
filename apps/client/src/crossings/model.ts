@@ -1,13 +1,14 @@
 // A level crossing's things as geometry: posts with the cross and the signal (post.ts), the machines that lift
 // the barriers and the gantries in one mesh, the barriers in another (one model, an instance each), the
 // lamps apart (they light up). Shapes after the photos and the standard named in docs/design/crossings.md.
-import { BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import { Geo, hex, type V3 } from '../world/nature/geo.ts';
 import type { Crossing } from '@elmhood/protocol';
 import { lens } from '../world/lens.ts';
 import { at, project, type Line } from '../world/rail/railData.ts';
 import { RAIL_C } from '../world/rail/rails.ts';
-import { JOINT, PANEL_HALF, SLAB_GREY } from '../world/light/crossings.ts';
+import { SURF } from '../world/ground/surf.ts';
+import { DRIVEN, JOINT, PANEL_HALF, SLAB_GREY } from '../world/light/crossings.ts';
 import { ARM_UP, ARM_Y, type Arm, type Gantry, type Layout } from './layout.ts';
 import { cabinet, CONCRETE, PANEL } from './cabinet.ts';
 import { board, DARK, GREY, LAMPS, LAMP_R, LAMP_Z, post, RED, YELLOW } from './post.ts';
@@ -128,7 +129,11 @@ export function* railsIn(c: Crossing, tracks: Line[], paved: (x: number, z: numb
         const up = (r[2] - p[2]) * (o[0] - p[0]) - (r[0] - p[0]) * (o[2] - p[2]);
         g.fan(up > 0 ? [p, r, o, e] : [e, o, r, p], [0, 1, 0], LINE);
     }
-    return g.geometry();
+    // drawn with the street's own material (ground/materials.ts): what it is of, and how little snow lies there
+    const geo = g.geometry(), all = Array.from({ length: g.count }, (_, i) => i);
+    geo.setAttribute('tuv', new Float32BufferAttribute(all.flatMap((i) => [g.pos[i * 3]!, g.pos[i * 3 + 2]!]), 2));
+    geo.setAttribute('surf', new Float32BufferAttribute(all.flatMap(() => [SURF.plain, 0.8, DRIVEN]), 3));
+    return geo;
 }
 /** How wide a stop line is (m). */
 const STOP_W = 0.4;

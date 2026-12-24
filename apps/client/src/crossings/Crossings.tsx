@@ -12,9 +12,8 @@ import { lensMaterial } from '../world/lensMaterial.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
-import { surfaceMaterial } from '../world/ground/materials.ts';
+import { markingMaterial } from '../world/ground/materials.ts';
 import { standOn } from '../world/ground/standOn.ts';
-import { propMaterial } from '../world/nature/materials.ts';
 import { line, rail, type RailData } from '../world/rail/railData.ts';
 import { townRails } from '../world/rail/towns.ts';
 import { onRedraw } from '../world/redraw.ts';
@@ -47,10 +46,7 @@ export const Crossings = component((ctx) => {
     const three = useThree(), root = new Group(), m = new Matrix4();
     root.name = 'crossings';
     // (the red and the yellow, of the booms and the crosses, are the signs' sheet: they shine back at one's lamps)
-    const prop = crossingPaint(), inStreet = propMaterial(0.8);
-    // (what lies in the street is drawn as much nearer as the street is, or that covers it from some metres off)
-    ({ polygonOffset: inStreet.polygonOffset, polygonOffsetFactor: inStreet.polygonOffsetFactor, polygonOffsetUnits: inStreet.polygonOffsetUnits } = surfaceMaterial);
-    inStreet.polygonOffsetFactor -= 1; inStreet.polygonOffsetUnits -= 1;
+    const prop = crossingPaint();
     const halo = (color: string, size: number) => new PointsMaterial({ map: haloTexture(), color, size, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
     // (the white one is weaker: it says that nothing comes)
     const glowMat = halo('#ff3020', 1), openMat = halo('#fff3d8', 1);
@@ -119,7 +115,7 @@ export const Crossings = component((ctx) => {
             const s = made.laying.next();
             if (!s.done) continue;
             made.laying = undefined;
-            const rails = made.rails = new Mesh(s.value, inStreet);
+            const rails = made.rails = new Mesh(s.value, markingMaterial);   // (drawn nearer than the street, or that covers it from some metres off)
             rails.receiveShadow = true;
             made.root.add(rails);
         }
@@ -150,6 +146,6 @@ export const Crossings = component((ctx) => {
     });
 
     const stopRedraw = onRedraw(() => { drop(); acc = 1; return Promise.resolve(); });
-    ctx.onUnmounted(() => { stopRedraw(); drop(); prop.dispose(); inStreet.dispose(); glowMat.dispose(); openMat.dispose(); });
+    ctx.onUnmounted(() => { stopRedraw(); drop(); prop.dispose(); glowMat.dispose(); openMat.dispose(); });
     return () => (CROSSINGS_OFF ? null : <primitive object={root} />);
 });
