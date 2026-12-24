@@ -20,7 +20,7 @@ import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY, LINE_DEAD_MS } from "../../packages/protocol/src/limits";
-import { GAME_ACT_MS, RESULT_TOLD_MS, RESULTS_MOST, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
+import { GAME_ACT_MS, RESULT_TOLD_MS, RESULTS_MOST, SAVE_FRESH_MS, SEAT_HOLD_MS, SEEKER_HOLD_MS } from "../../packages/protocol/src/games";
 import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
 import { BK_WATCH } from "../../packages/protocol/src/basket";
@@ -711,7 +711,7 @@ export class World {
     }
   }
 
-  /** Seats held longer than SEAT_HOLD_MS are given up: their players leave their games. */
+  /** Seats held as long as they are held (SEAT_HOLD_MS, a seeker's SEEKER_HOLD_MS) are given up: their players leave their games. */
   private expireAway(now: number) {
     const over: string[] = [];
     for (const [k, a] of this.away) {
@@ -751,8 +751,7 @@ export class World {
     }
     const name = m.name.clone();
     const now = Date.now();
-    // the seeker of a running round is never held: their round ends at once (the hiders win)
-    const inGame = (this.hideseek.gameOf(id) >= 0 && !this.hideseek.seeks(id)) || this.boardGames.gameOf(id) >= 0;
+    const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
     if (hold && inGame) {
       const key = seatKey(m.pid, m.asked);
       const before = this.away.get(key);
@@ -761,10 +760,8 @@ export class World {
         this.hideseek.leave(before.id, now);
         this.boardGames.leave(before.id, now, this.names());
       }
-      if (this.hideseek.seeks(id)) {
-        this.hideseek.leave(id, now);
-      }
-      this.away.set(key, { id, until: now + SEAT_HOLD_MS });
+      // the seeker of a running round: the hiders can't wait long for them
+      this.away.set(key, { id, until: now + (this.hideseek.seeks(id) ? SEEKER_HOLD_MS : SEAT_HOLD_MS) });
       this.boardGames.setAway(id, true, this.names());
       this.hideseek.setAway(id, true, now, this.names());
     } else {

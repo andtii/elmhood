@@ -216,7 +216,7 @@ export class HideSeek {
 
   /** `id` dropped out (`on`; World holds their seat) or came back. A host who is away in the lobby
    *  passes the host's place to somebody here, so the lobby doesn't wait for them. (The seeker of a
-   *  running round is never held: their round ends at once, see World.leave.) */
+   *  running round is held a short while, see World.leave; given up, the hiders have won.) */
   setAway(id: i64, on: bool, now: number, names: Map<i64, string>) {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
