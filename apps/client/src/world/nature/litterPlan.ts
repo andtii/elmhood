@@ -1,6 +1,9 @@
 // Where leaves lie on the ground in autumn: in small patches under the trees that shed them, each as many as its tree has dropped, by the trees' places
 // alone. On a pavement or a street they lie on top of it, as the tile's worker finds. Pure, no three.js.
 import type { GenTile } from '@elmhood/town-kit';
+import { halfThick } from '../../../../../packages/protocol/src/barriersOff.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { surfaceTops, type Surface } from '../ground/tops.ts';
 import { sampleGrid } from '../terrain.ts';
 import { SIZE, type TreeInst } from './placement.ts';
@@ -58,3 +61,40 @@ export function litterOf(trees: readonly TreeInst[], { leaves, autumn, dull }: {
     }
     return out;
 }
+
+/** Leaves blown together: long heaps in the lee of what stops the wind, where a leafy tree stands near. How far apart (m), how far from its foot, and how far a tree's leaves go. */
+const APART = 1.15, OFF = 0.3, BLOWN = 13;
+/** The wind that blew them: from the south-west. */
+const LEE = [Math.SQRT1_2, -Math.SQRT1_2] as const;
+export const ROW_EACH = 5;
+/** The heaps along `walls` (lines, and half how thick each is; a house's go all round it), as x, z, yaw, size and the share that must have fallen; `clear` says where one may lie. */
+export function windrows(walls: readonly { pts: readonly (readonly [number, number])[]; closed?: boolean; thick: number }[], trees: readonly Pick<TreeInst, 'sp' | 'x' | 'z'>[], clear: (x: number, z: number) => boolean): Float32Array {
+    const out: number[] = [], shed = trees.filter((t) => t.sp !== 'spruce' && t.sp !== 'pine');
+    if (!shed.length) return new Float32Array(0);
+    for (const { pts, closed, thick } of walls) for (let k = closed ? 0 : 1; k < pts.length; k++) {
+        const a = pts[(k + pts.length - 1) % pts.length]!, b = pts[k]!, dx = b[0] - a[0], dz = b[1] - a[1], long = Math.hypot(dx, dz);
+        if (long < 1.2) continue;
+        // the lee side; a wall along the wind has none
+        let nx = -dz / long, nz = dx / long;
+        const lee = nx * LEE[0] + nz * LEE[1];
+        if (Math.abs(lee) < 0.3) continue;
+        if (lee < 0) { nx = -nx; nz = -nz; }
+        for (let i = 0; i < Math.floor(long / APART); i++) {
+            const f = (i + 0.5) * APART / long, x = a[0] + dx * f + nx * (thick + OFF), z = a[1] + dz * f + nz * (thick + OFF), r = rng(hashXZ(x, z, 121)), near = Math.min(...shed.map((t) => Math.hypot(t.x - x, t.z - z)));
+            if (near > BLOWN || r() > 1.15 - near / BLOWN || !clear(x, z)) continue;
+            out.push(x, z, -Math.atan2(dz, dx) + (nx * dz - nz * dx < 0 ? 0 : Math.PI), 0.75 + r() * 0.5, r());
+        }
+    }
+    return Float32Array.from(out);
+}
+type Line = { kind: string; h: number; pts: readonly (readonly [number, number])[] };
+/** The heaps in a tile: by its houses and along its hedges and walls, on the bare ground, off paths and drives. */
+export function windrowsOf(t: { buildings: readonly { footprint: [number, number][] }[]; barriers?: readonly Line[] }, gardens: readonly { fences: readonly Line[]; strips: readonly { a: readonly [number, number]; b: readonly [number, number]; w: number }[] }[], trees: readonly TreeInst[], grid: GenTile['terrain'][0], surfaces: readonly (Surface | null)[]): Float32Array {
+    const shuts = (b: Line) => b.kind === 'hedge' || b.kind === 'wall', strips = gardens.flatMap((g) => g.strips);
+    const walls = [...t.buildings.map((b) => ({ pts: b.footprint, closed: true, thick: 0 })), ...[...(t.barriers ?? []), ...gardens.flatMap((g) => g.fences)].filter(shuts).map((b) => ({ pts: b.pts, thick: halfThick(b) }))];
+    const all = windrows(walls, trees, (x, z) => !strips.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 0.7) && !t.buildings.some((b) => inRing(b.footprint, x, z)));
+    const n = all.length / ROW_EACH, at = (k: number) => Array.from({ length: n }, (_, i) => all[i * ROW_EACH + k]!), xs = at(0), zs = at(1), tops = surfaceTops(xs, zs, grid, surfaces);
+    return Float32Array.from(xs.flatMap((x, i) => (tops[i]! - sampleGrid(grid, x, zs[i]!) > 0.01 ? [] : [...all.subarray(i * ROW_EACH, (i + 1) * ROW_EACH)])));
+}
+/** How much of them is there: more as the trees have shed, and most of it all winter; gone when the grass is green again. */
+export const blown = ({ leaves, autumn, dull }: { leaves: number; autumn: number; dull: number }) => (autumn > 0 ? (1 - leaves) : leaves > 0 ? 0 : 0.75 * dull + 0.1);

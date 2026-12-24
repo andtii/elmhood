@@ -82,11 +82,11 @@ export function lawnPatches(x0: number, z0: number, size: number, is: (x: number
     return Float32Array.from(out);
 }
 
-/** What shows of a kind on a day of the year: null, nothing. */
-export function lawnLook(kind: LawnKind, day: number): 'tufts' | 'daisies' | 'dandelions' | 'clocks' | 'leaves' | 'clover' | null {
+/** What shows of a kind on a day of the year: null, nothing. In winter there is straw where the daisies were. */
+export function lawnLook(kind: LawnKind, day: number): 'tufts' | 'daisies' | 'dandelions' | 'clocks' | 'leaves' | 'clover' | 'straw' | null {
     switch (kind) {
         case 'tufts': return 'tufts';
-        case 'daisies': return day > 105 && day < 290 ? 'daisies' : null;                                       // mid-April .. mid-October
+        case 'daisies': return day > 105 && day < 290 ? 'daisies' : day > 312 || day < 95 ? 'straw' : null;                                       // mid-April .. mid-October
         case 'dandelions': return day < 118 || day > 300 ? null : day < 150 ? 'dandelions' : day < 166 ? 'clocks' : 'leaves';   // yellow in May, clocks in early June
         case 'clover': return day < 125 || day > 300 ? null : day > 158 && day < 262 ? 'clover' : 'leaves';        // in flower from June to mid-September
     }
