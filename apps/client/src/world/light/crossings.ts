@@ -5,6 +5,7 @@
 // right of the road. Those with lights are in town/crossings.json: what stands there is ../../crossings/'s.
 // Pure, no three: it runs in the light worker.
 
+import { TRACK, lying } from '../ground/plough.ts';
 import type { FarRoad } from './roads.ts';
 
 type XZ = [number, number];
@@ -189,6 +190,8 @@ export type Solid = { v: number[]; i: number[] };
 
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as V3;
 const S_PLAIN = 3;
+/** What a crossing's surf says of the snow on it: every car goes over it, so no more lies there than in the wheels' tracks. */
+export const DRIVEN = lying(TRACK);
 /** How far under the rails' top the panels' top lies, and how deep their edges go into the ground (m). */
 export const PANEL_DOWN = 0.015, PANEL_DEPTH = 0.3;
 const SLAB = lin(SLAB_GREY), GROOVE_C = lin('#1e1e1f'), JOINT_C = lin('#5f5e5a'), EDGE = lin('#6e6c67');
@@ -196,7 +199,7 @@ const SLAB = lin(SLAB_GREY), GROOVE_C = lin('#1e1e1f'), JOINT_C = lin('#5f5e5a')
 /** A flat quad, wound to face its normal `n`; solid too, where `solid` is given. */
 function quad(o: PanelOut, q: V3[], n: V3, c: V3, solid?: Solid, type = S_PLAIN) {
     const base = o.pos.length / 3;
-    for (const v of q) { o.pos.push(v[0], v[1], v[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(v[0] + v[1], v[2] + v[1]); o.srf.push(type, 0.92, 99); }
+    for (const v of q) { o.pos.push(v[0], v[1], v[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(v[0] + v[1], v[2] + v[1]); o.srf.push(type, 0.92, DRIVEN); }
     const ux = q[1]![0] - q[0]![0], uy = q[1]![1] - q[0]![1], uz = q[1]![2] - q[0]![2], vx = q[2]![0] - q[0]![0], vy = q[2]![1] - q[0]![1], vz = q[2]![2] - q[0]![2];
     const same = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] > 0;
     if (same) o.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); else o.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
