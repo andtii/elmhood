@@ -277,7 +277,7 @@ function pine(seed: number): Model {
     // grey bark low, orange-brown "fox" bark higher up
     footed(trunk, [top[0] * 0.4, H * 0.4, top[2] * 0.4], 0.3, 0.2, 6, new Color(0.75, 0.68, 0.62), 'plates', new Color(1.5, 0.8, 0.45), { to: top, r: 0.09, c: new Color(1.6, 0.85, 0.45) });
     limb(midTrunk, [0, -0.3, 0], top, 0.28, 0.09, 4, new Color(0.75, 0.68, 0.62), 'plates', 0, new Color(1.6, 0.85, 0.45));
-    const clumps = 12, inner = (ny: number) => { const k = 0.24 + 0.36 * Math.max(0, ny); return new Color(k, k, k); };   // (shade, but where the sky is on it)
+    const clumps = 12, inner = (ny: number) => { const k = 0.62 + 0.3 * Math.max(0, ny) - 0.12 * Math.min(0, ny); return new Color(k, k, k); };   // (in shade, but not black against the sky: its underside has the least light from all round, so its own colour gives some back)
     for (let i = 0; i < clumps; i++) {
         const f = i / (clumps - 1);                       // 0 = lowest clump, 1 = leader
         const a = r() * Math.PI * 2, d = (1 - f) * (1.4 + r() * 1.6) + 0.2;
@@ -290,7 +290,7 @@ function pine(seed: number): Model {
         crown.leafyBlob(c, [rad * 0.75, rad * 0.4, rad * 0.75], 0, 0.3, r, inner, CORE_PINE, rng(seed + 40 + i));
         if (i % 2) midCrown.leafyBlob(c, [rad * 0.85, rad * 0.45, rad * 0.85], 0, 0.1, rng(seed + 20 + i), inner, CORE_PINE, rng(seed + 60 + i));
         const nrm = (p: Vector3) => p.clone().sub(C).divideScalar(rad).add(new Vector3(0, 0.9, 0)).normalize();
-        const shade = (p: Vector3) => { const k = 0.8 + 0.4 * Math.max(-0.5, Math.min(1, (p.y - C.y) / rad)); return new Color(k, k, k); };
+        const shade = (p: Vector3) => { const k = 1.15 + 0.4 * Math.max(-0.5, Math.min(1, (p.y - C.y) / rad)); return new Color(k, k, k); };
         for (let k = 0; k < 5; k++) {
             const flat = k < 3;
             const tilt = flat ? r() * 0.7 : 1.35 + r() * 0.2, az = r() * Math.PI * 2;
