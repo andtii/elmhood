@@ -50,6 +50,8 @@ export class Light {
     /** how grey the sky is, 0..1 */
     grey = 0;
     stars = 0;
+    /** how much of its colour what lies in the dark has lost to the eye, 0..1 (worldShading.ts) */
+    fade = 0;
     /** metres */
     fogNear = 180; fogFar = 900;
     /** the directional light: the sun's, or the moon's at night */
@@ -79,6 +81,8 @@ const FROM_ABOVE = 0.91;
 const STRONG: [h: number, key: number][] = [[-0.8, 0], [0, 0.3], [1, 1], [2, 1.9], [3, 2.9], [4, 3.8], [6, 4.9], [8, 5.4], [12, 5.7], [16, 5.4], [20, 4.5], [28, 3.4], [90, 3.4]];
 const luma = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
+/** How much colour the dark takes at night: grass and hedges aren't a day's green then (the owner's choice between this, none and 0.75). */
+const FADES = 0.4;
 /** How much more the light of a night is worth to eyes used to the dark. */
 const ADAPT = 1.1;
 const NIGHT_PLANTS = new Color('#8ea6da'), NIGHT_FIGURES = new Color('#7f93c8');
@@ -99,6 +103,7 @@ export function lightAt(q: LightIn, out: Light): Light {
     // under thick cloud dusk comes a little earlier
     out.night = Math.max(out.night, (1 - smooth(q.sun, -2, 5)) * out.grey);
     out.stars = (1 - smooth(q.sun, -16, -6)) * (1 - out.grey);
+    out.fade = FADES * out.night;
     out.glowK = mix(a.glowK, b.glowK, k) * (1 - out.grey);
     out.horizon.lerp(tmp.lerpColors(a.greyAlong, b.greyAlong, k), out.grey);
     out.zenith.lerp(tmp.lerpColors(a.greyUp, b.greyUp, k), out.grey);
@@ -203,6 +208,7 @@ export function inCellar(l: Light, k: number): Light {
     l.fillUp.lerp(CELLAR_UP, k); l.fillDown.lerp(CELLAR_DOWN, k);
     l.plants.lerp(CELLAR_SEEN, k); l.figures.lerp(CELLAR_SEEN, k);
     l.night = mix(l.night, 1, k);
+    l.fade *= 1 - k; // its lamps show every colour
     return l;
 }
 

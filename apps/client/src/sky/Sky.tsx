@@ -163,7 +163,7 @@ export const Sky = component((ctx) => {
         sway = (sway + dt * (0.8 + e.wind * 0.07)) % 1000;
         windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
         ground.set(e.snowCover, Math.max(e.wetness, e.rain * 0.9), e.ice);
-        rainfall.set((e.now / 1000) % 1000, e.rain);
+        rainfall.set((e.now / 1000) % 1000, e.rain, l.fade);
         // (none of it in a room, a bus or a train: the haze there is what one sees through the windows)
         outside = Math.max(0, Math.min(1, outside + (indoors ? -dt : dt) * 2));
         const veil = veilOf(e.fog, e.rain, e.snowfall, fog.far);
