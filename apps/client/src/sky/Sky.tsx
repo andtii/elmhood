@@ -26,6 +26,7 @@ import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
 import { dryRide, inBox } from './dryRide.ts';
 import { aloft, EyesInDark, doorHalos, updateLamps } from './lamps.ts';
+import { tellHandWindows } from '../world/handWindows.ts';
 import { farLight, farWater, figureLight, light, plantLight, seasonLook, WATER_SHOWS, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
 import { updateMist } from './mist.ts';
@@ -166,6 +167,7 @@ export const Sky = component((ctx) => {
         const veil = veilOf(e.fog, e.rain, e.snowfall, fog.far);
         thickFog.set(outside * veil.share, fog.near, fog.far, veil.per);
         setBeams(l.night);
+        tellHandWindows();
         updateLamps(me.position.x, me.position.z, l.night, aloft(e), litShare(e.hour));
         if (fill.current) { fill.current.intensity = l.fillIntensity; fill.current.color.copy(l.fillUp); fill.current.groundColor.copy(l.fillDown); }
 
