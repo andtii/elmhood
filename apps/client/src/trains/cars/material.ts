@@ -7,7 +7,7 @@ import { figureLight } from '../../sky/materials.ts';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../../vehicles/coat.ts';
 import { ROW, SNALL_RED, SNALL_WHITE, atlas } from './atlas.ts';
 import { ARROWS, ATLAS, DOTS, FOLDS, FROST, LAMP, RINGS, SEAMS, SIGN as NEXT, SLANTS, WOOD } from '../inside/textures.ts';
-import { BOGIE, BOX, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
+import { BOGIE, BOX, FITTING, HEAD, INSIDE, KROSATAG, LEAF, MARK, MATT, NUMBER, PAGATAG, PAINT, PANE, RIBS, ROOM, SIGN, SJBLACK, SNALL, STRIPES, TAIL, WHEELS, WORD, X2000, X55 } from './build.ts';
 import { NEARBY, UNDER_IT } from './under.ts';
 
 /** Lamps that are on (the sum): white ahead, red behind, the light inside. HOLLOW: its real inside is drawn too (inside/), so one looks in through its windows and doorways. */
@@ -360,12 +360,12 @@ const COLOUR = /* glsl */ `
     float kind = vWhat.x;
     bool lamps = mod( vWhat.z, 8.0 ) > 3.5;
     if ( vWhat.z > 7.5 && ( kind == ${INSIDE}.0 || ( kind == ${PANE}.0 && vData.z > 0.0 && ${IN_PANE} ) ) ) discard;
-    if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${SJBLACK}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = sjBlack( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${SNALL}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = snall( vSpot, diffuseColor.rgb );
-    else if ( vWhat.y == ${X55}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 ) ) diffuseColor.rgb = x55( vSpot, diffuseColor.rgb );
+    if ( vWhat.y == ${PAGATAG}.0 && ( kind < ${PANE}.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = pagatag( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${KROSATAG}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = krosatag( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${X2000}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = x2000( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${SJBLACK}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = sjBlack( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${SNALL}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = snall( vSpot, diffuseColor.rgb );
+    else if ( vWhat.y == ${X55}.0 && ( kind < ${PANE}.0 - 0.5 || kind == ${MARK}.0 || kind == ${NUMBER}.0 || kind == ${FITTING}.0 ) ) diffuseColor.rgb = x55( vSpot, diffuseColor.rgb );
     if ( kind == ${WORD}.0 ) {
         vec3 under = snall( vSpot, abs( vData.z ) > 0.5 ? ${glsl(SNALL_RED)} : ${glsl(SNALL_WHITE)} );
         diffuseColor.rgb = mix( under, diffuseColor.rgb, texture2D( tAtlas, vData.xy ).a );
@@ -386,8 +386,17 @@ const COLOUR = /* glsl */ `
         if ( kind == ${NUMBER}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vWhat.y == ${KROSATAG}.0 || vWhat.y == ${X55}.0 ? vec3( 0.02 ) : vec3( 0.85 ), ink );
         else if ( vWhat.y == ${SJBLACK}.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85 ), ink );   // (printed)
         else { diffuseColor.rgb = vec3( 0.01 ); shine += ( vWhat.y == ${KROSATAG}.0 ? vec3( 0.55, 0.95, 0.12 ) : vec3( 1.0, 0.5, 0.06 ) ) * ink; }
-    } else if ( kind == ${HEAD}.0 ) { if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ); }
-    else if ( kind == ${TAIL}.0 ) { if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ); }
+    } else if ( kind == ${FITTING}.0 ) diffuseColor.rgb = fitted( diffuseColor.rgb, vData.xy, vData.w );
+    else if ( kind == ${HEAD}.0 ) {
+        float on = 1.0;
+        if ( vData.w > 0.5 ) diffuseColor.rgb = headlamp( vData.xy, min( uGlassLight, 1.0 ), on );
+        if ( mod( vWhat.z, 2.0 ) > 0.5 ) shine += vec3( 1.7, 1.55, 1.2 ) * on;
+    }
+    else if ( kind == ${TAIL}.0 ) {
+        float on = 1.0;
+        if ( vData.w > 0.5 ) diffuseColor.rgb *= tailLamp( vData.xy, on );
+        if ( mod( vWhat.z, 4.0 ) > 1.5 ) shine += vec3( 1.3, 0.05, 0.03 ) * on;
+    }
     else if ( kind == ${INSIDE}.0 ) { if ( lamps ) shine += diffuseColor.rgb * vec3( 0.75, 0.66, 0.5 ); else diffuseColor.rgb *= 0.55; }
     else if ( kind == ${ROOM}.0 ) { vec3 n = inverseTransformDirection( normalize( vNormal ), viewMatrix ), c = room( diffuseColor.rgb, n ); shine += c * ( vWhat.y == ${LAMP}.0 ? vec3( 1.0 ) : roomLight( n ) ); diffuseColor.rgb = vec3( 0.0 ); }
     else if ( kind == ${RIBS}.0 && vWhat.y == ${BOX}.0 ) {
@@ -408,7 +417,7 @@ const GLOW = /* glsl */ `
 float coat = 0.0;
 #ifdef COAT
 // what is painted (not logs or canvas, nor what is under the floor or between the cars, which is black and matt) has the cars' clear coat
-if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x == ${NUMBER}.0 || vWhat.x == ${WORD}.0 ) && vWhat.y != ${MATT}.0 && ( vWhat.y > 0.5 || max( vColor.r, max( vColor.g, vColor.b ) ) > 0.09 ) ) {
+if ( glassy < 1.0 && ( vWhat.x == ${PAINT}.0 || vWhat.x == ${MARK}.0 || vWhat.x == ${NUMBER}.0 || vWhat.x == ${WORD}.0 || vWhat.x == ${FITTING}.0 ) && vWhat.y != ${MATT}.0 && ( vWhat.y > 0.5 || max( vColor.r, max( vColor.g, vColor.b ) ) > 0.09 ) ) {
     ${HOW_COATED}
     // less of the sky's light reaches it the nearer the ground
     diffuseColor.rgb *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.35, 1.5, vSpot.y ) );
@@ -471,7 +480,7 @@ reflectedLight.indirectDiffuse *= mix( uFigureLight, vec3( dot( uFigureLight, ve
 reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * ( 0.25 + 0.8 * coat );
 #endif`);
     };
-    m.customProgramCacheKey = () => 'train-16';
+    m.customProgramCacheKey = () => 'train-17';
     return m;
 }
 let material: MeshToonMaterial | null = null;
