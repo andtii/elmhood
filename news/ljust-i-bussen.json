@@ -1,0 +1,11 @@
+{
+  "title": "Ljust i bussen när det är mörkt",
+  "text": "Kliv på en buss en mörk kväll: taklamporna lyser upp säten, stänger och passagerare hela vägen, också mellan gatlyktorna.",
+  "date": "2026-12-24",
+  "at": {
+    "x": 57.5,
+    "z": 14.5,
+    "yaw": -1.85
+  },
+  "kind": "vehicle"
+}

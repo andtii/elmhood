@@ -6,7 +6,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { beamGeometry } from '../sky/headlights.ts';
-import { BEHIND, WELL, WIPERS, WIPER_LONG, leavesOf } from './seats.ts';
+import { doorPoles, BEHIND, WELL, WIPERS, WIPER_LONG, leavesOf } from './seats.ts';
 import { GLASS, HEAD, INSIDE, LEFT_LAMP, RIGHT_LAMP, SALOON, TAIL, PLATE, VehicleBuilder, archEdge, surface, type Surface } from '../vehicles/builder.ts';
 
 export type BusModel = {
@@ -46,7 +46,7 @@ const FRAME = surface('#1d2022', 0.5);
 /** The window on the entrance's far side, as it is drawn in a bus without a real inside. */
 const BEYOND = surface('#171f24', 0.3, 0, INSIDE);
 const WALL = surface('#5f656a', 0.8, 0, INSIDE), LINO = surface('#4a4d50', 0.8, 0, INSIDE);
-const RAIL = surface('#e2b21c', 0.5), EDGE = surface('#e2b21c', 0.8);
+const RAIL = surface('#e2b21c', 0.5, 0, INSIDE), EDGE = surface('#e2b21c', 0.8);
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE);
 const RUBBER = surface('#101112', 0.6), REFLECTOR = surface('#c9731a', 0.35);
 const REVERSING = surface('#b9bdbd', 0.2), RED_REFLECTOR = surface('#6d100d', 0.3);
@@ -171,7 +171,7 @@ function build(s: Spec): BusModel {
     // the doors: two leaves that swing out and slide apart (Buses.tsx), and the entrance behind them
     const sill = s.floor + 0.1, lintel = s.winHi;
     for (const [z0, z1] of s.doors) {
-        const x = hx - 0.03, inner = -hx + 0.25, zm = (z0 + z1) / 2;
+        const x = hx - 0.03, inner = -hx + 0.25;
         b.quad([x + 0.02, sill, z0], [x + 0.02, sill, z1], [inner, sill, z1], [inner, sill, z0], LINO, [0, 1, 0]);
         b.quad([x + 0.02, sill + 0.004, z0], [x + 0.02, sill + 0.004, z1], [x - 0.06, sill + 0.004, z1], [x - 0.06, sill + 0.004, z0], EDGE, [0, 1, 0]);
         b.quad([x, s.floor, z0], [x, s.floor, z1], [x, sill, z1], [x, sill, z0], DARK, [1, 0, 0]);
@@ -180,8 +180,8 @@ function build(s: Spec): BusModel {
         b.quad([x, sill, z1], [inner, sill, z1], [inner, lintel, z1], [x, lintel, z1], WALL, [0, 0, -1]);
         b.quad([inner, sill, z0], [inner, sill, z1], [inner, lintel, z1], [inner, lintel, z0], WALL, [1, 0, 0]);
         b.quad([inner + 0.01, s.winLo, z0], [inner + 0.01, s.winLo, z1], [inner + 0.01, s.winHi - 0.1, z1], [inner + 0.01, s.winHi - 0.1, z0], BEYOND, [1, 0, 0]);
-        // a pole to hold on to
-        for (const [px, pz] of [[x - 0.25, z0 + 0.07], [x - 0.25, z1 - 0.07], [0.15, zm]] as const)
+        // poles to hold on to (in a bus with an inside they are that one's, in its light)
+        for (const [px, pz] of doorPoles(s, z0, z1))
             for (const [dx, dz] of [[0.017, 0], [-0.017, 0], [0, 0.017], [0, -0.017]] as const)
                 b.quad([px + dx - dz, sill, pz + dz + dx], [px + dx + dz, sill, pz + dz - dx], [px + dx + dz, lintel, pz + dz - dx], [px + dx - dz, lintel, pz + dz + dx], RAIL, [dx, 0, dz]);
         for (const { far, a, e, y0, y1, pane: [p, q, lo, hi] } of leavesOf(s, z0, z1)) {

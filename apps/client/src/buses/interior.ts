@@ -9,12 +9,12 @@
 //
 // Three draw calls a bus: the shell (shared per model), who sits in it (per bus: who is a hash of
 // the bus and its way: vehicles/sitters.ts), the display (its own canvas). Bus frame as models.ts.
-import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { insideMaterial as material, PLAIN, MOQUETTE, LAMP, BUTTON, SCREEN } from '../vehicles/insideMaterial.ts';
 import { anew, sittersGeometry, SITS, type Shown, type Sitter } from '../vehicles/sitters.ts';
 import { DROPS, WIPED } from '../vehicles/wear.ts';
 import { SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from '../vehicles/coat.ts';
-import { REAR_PANE, seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, leavesOf, type BusSpec, type SeatPlan } from './seats.ts';
+import { doorPoles, REAR_PANE, seatPlan, WELL, WIPERS, WIPER_LONG, CUSHION, SEAT_H, SEAT_W, leavesOf, type BusSpec, type SeatPlan } from './seats.ts';
 
 type V3 = [number, number, number];
 
@@ -154,6 +154,8 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
         m.quad([x0, ceil - 0.012, cab], [x1, ceil - 0.012, cab], [x1, ceil - 0.012, rear - 0.3], [x0, ceil - 0.012, rear - 0.3], '#fff8e8', [0, -1, 0], LAMP);
     }
     for (let z = cab + 0.6; z < rear - 0.5; z += 2.4) m.box(-0.18, 0.18, ceil - 0.03, ceil, z, z + 0.5, '#b9bcb8', PLAIN, 't');
+    // the next-stop display's case (its face: Interior)
+    m.box(-0.83, 0.83, ceil - 0.275, ceil - 0.125, cab, cab + 0.045, CAB);
     // the back wall and the windscreen's frame
     m.quad([-w, fl, rear], [w, fl, rear], [w, s.winLo, rear], [-w, s.winLo, rear], LOWER, [0, 0, -1]);
     m.quad([-w, s.winHi, rear], [w, s.winHi, rear], [w, ceil, rear], [-w, ceil, rear], PANEL, [0, 0, -1]);
@@ -209,6 +211,7 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     }
     m.quad([-w + 0.52, fl + 0.005, pz - 0.24], [-w + 0.6, fl + 0.005, pz - 0.24], [-w + 0.6, fl + 0.005, pz - 0.02], [-w + 0.52, fl + 0.005, pz - 0.02], '#f2f2f0', [0, 1, 0]);
     // poles (each with a stop button), the rails along the ceiling and their straps
+    for (const [a, b] of doors) for (const [x, z] of doorPoles(s, a, b)) m.bar([x, fl, z], [x, s.winHi, z], 0.019, YELLOW);
     for (const [x, z] of p.poles) {
         m.bar([x, fl, z], [x, ceil, z], 0.019, YELLOW);
         m.box(x - 0.03, x + 0.03, fl + 1.2, fl + 1.3, z - 0.03, z + 0.03, RED, BUTTON);
@@ -355,7 +358,7 @@ export class Interior {
         this.canvas.width = 832; this.canvas.height = 64;
         this.tex = new CanvasTexture(this.canvas);
         this.tex.colorSpace = SRGBColorSpace;
-        this.screen = new MeshBasicMaterial({ map: this.tex, toneMapped: false, side: DoubleSide });
+        this.screen = new MeshBasicMaterial({ map: this.tex, toneMapped: false });
         this.plane = new PlaneGeometry(1.6, 0.123);
         const p = e.plan;
         // under the ceiling behind the cab, facing back down the bus
