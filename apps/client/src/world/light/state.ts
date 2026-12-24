@@ -1,6 +1,6 @@
 // What the light ground (LightGround.tsx) shows, for the layers beyond it, the note and the probe: no
 // three.js here, so those can read it without loading the drawing.
-import { tileId } from '@elmhood/protocol';
+import { inRing, tileId } from '@elmhood/protocol';
 import { LAKE_N, LIGHT } from './size.ts';
 import { WADE } from '../water/lake.ts';
 import type { LandingTile } from '../../map/landing.ts';
@@ -44,6 +44,11 @@ export function deepAt(x: number, z: number, ground: (x: number, z: number) => n
 
 /** What a landing must keep clear of in the cells shown (lightPlan.landingOf), by cell id. */
 export const lightLanding = new Map<string, LandingTile>();
+/** Is (x, z) in a lake itself? waterAt also answers on the banks round one, and on low land beside it. */
+export function inLake(x: number, z: number): boolean {
+    const t = lightLanding.get(tileId(Math.floor(x / LIGHT), Math.floor(-z / LIGHT)));
+    return t ? t.areas.some((a) => a.kind === 'water' && inRing(a.ring, x, z)) : townWater.at(x, z) !== null;
+}
 /** The pastures whose middle lies in a cell shown, by its id: what grazes in them is there with it (wildlife/). */
 export const pastures = new Map<string, readonly Pasture[]>();
 

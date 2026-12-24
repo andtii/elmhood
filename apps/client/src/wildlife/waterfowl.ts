@@ -12,6 +12,9 @@ export const newFowlPose = (): FowlPose => ({ x: 0, z: 0, yaw: 0, dabble: 0, v: 
 /** What a cell of 250 m says of its water: how deep it is at a point (m; null: no water or not known), and its level. */
 export type Water = { depth(x: number, z: number): number | null; level(x: number, z: number): number | null; /** whether boats go there, or skiers */ busy(x: number, z: number, r: number): boolean };
 
+/** The depth where the water's level is `level` over ground at `ground`: only in the lake itself. Its level goes on over its banks, and over low land beside it. */
+export const depthOf = (level: number | null, ground: number | null, lake: boolean) => (ground === null ? null : level === null || !lake ? -1 : level - ground);
+
 const CELL = 250, ROAM = 7.5, SPARE = 1.5;
 /** The young: hatched from this day of the year, over so many days (each family on one of its own), grown in so many, from such a size to such, and gone after
  *  that day. */
@@ -22,8 +25,8 @@ const IN_DOWN = 0.7;
 export const dayOf = (date: string) => Math.round((Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) - Date.UTC(+date.slice(0, 4), 0, 0)) / 864e5);
 /** So many cells with room for one have a flock; every one by a bathing place does. */
 const SHARE = 0.38;
-/** Water enough for a bird (m), all round where they swim; a shore is no farther off than this from there, but not on it. */
-const DEEP = 0.35, SHORE = [16, 24, 34];
+/** How deep the water is all round where they swim (m): more than where reeds grow (swim/bed.ts), so never at a shore's edge. A shore is no farther off than this from there. */
+const DEEP = 1.4, SHORE = [16, 24, 34];
 const around = (n: number, f: (dx: number, dz: number) => boolean, all: boolean) => { for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; if (f(Math.cos(a), Math.sin(a)) !== all) return !all; } return all; };
 
 /** The flock of the cell whose north-west corner is (x0, z0), on a date (YYYY-MM-DD); `baths`: where people bathe, ducks near them. */
@@ -36,10 +39,11 @@ export function flockIn(id: string, x0: number, z0: number, date: string, w: Wat
     // (in an order of the cell's own; by a bathing place the nearest first)
     for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j]!, spots[i]!]; }
     if (bath) spots.sort((a, b) => a.o - b.o);
-    const deep = (x: number, z: number) => (w.depth(x, z) ?? -1) > DEEP, R = ROAM + SPARE;
+    const deep = (x: number, z: number) => (w.depth(x, z) ?? -1) > DEEP, R = ROAM + SPARE, inCell = (x: number, z: number) => x > x0 && x < x0 + CELL && z > z0 && z < z0 + CELL;
     for (const { x, z } of spots) {
         if (!deep(x, z) || !around(8, (u, v) => deep(x + u * R, z + v * R), true)) continue;
-        if (!SHORE.some((d) => around(12, (u, v) => (w.depth(x + u * d, z + v * d) ?? 1) < 0, false)) || w.busy(x, z, R + 6)) continue;
+        // (a shore in the cell itself: whether the next cell is there differs from page to page)
+        if (!SHORE.some((d) => around(12, (u, v) => inCell(x + u * d, z + v * d) && (w.depth(x + u * d, z + v * d) ?? 1) < 0, false)) || w.busy(x, z, R + 6)) continue;
         return { id: `fowl:${id}`, kind, x, z, r: ROAM, level: w.level(x, z)!, seed, birds: birdsOf(kind, r, dayOf(date)) };
     }
     return null;

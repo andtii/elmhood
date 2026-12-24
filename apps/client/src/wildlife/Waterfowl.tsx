@@ -12,13 +12,13 @@ import { environment } from '../sky/environment.ts';
 import { me } from '../state.ts';
 import { BATHS } from '../swim/places.ts';
 import { track } from '../waterski/track.ts';
-import { light, waterAt } from '../world/light/state.ts';
+import { inLake, light, waterAt } from '../world/light/state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { surfaceAt } from '../world/water/surface.ts';
 import { lakesOfTile } from '../world/water/townWater.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { WHITE, Pool } from './pool.ts';
-import { flockIn, fowlPose, liveFowl, newFowlPose, type Bird, type Flock, type Water } from './waterfowl.ts';
+import { depthOf, flockIn, fowlPose, liveFowl, newFowlPose, type Bird, type Flock, type Water } from './waterfowl.ts';
 import { CYGNET, drakeGeometry, ducklingGeometry, fowlMaterial, henGeometry, swanGeometry } from './waterfowlModel.ts';
 
 const OFF = new URLSearchParams(location.search).get('deer') === 'off';
@@ -38,7 +38,7 @@ function busy(x: number, z: number, r: number): boolean {
 }
 const water: Water = {
     level: waterAt, busy,
-    depth: (x, z) => { const l = waterAt(x, z), g = heightAt(x, z); return g === null ? null : l === null ? -1 : l - g; },
+    depth: (x, z) => depthOf(waterAt(x, z), heightAt(x, z), inLake(x, z)),
 };
 const baths = BATHS.map((b): [number, number] => { const d = b.decks[b.decks.length - 1]!; return [d.x - Math.sin(d.yaw) * d.len, d.z - Math.cos(d.yaw) * d.len]; });
 
