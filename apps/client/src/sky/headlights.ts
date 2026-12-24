@@ -1,7 +1,7 @@
 // Headlights: the light a vehicle throws on the road ahead (a soft additive patch lying on it, in
 // the vehicle's own frame: -z forward, y up from the road) and the glare of lamps that face you.
 // No light sources: a patch costs the pixels it covers.
-import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Color, type Matrix4 } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Matrix4 } from 'three';
 import { glowIn, hazy, inFog } from './lamps.ts';
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
@@ -115,21 +115,27 @@ export function setBeams(night: number) {
     if (windows) windows.opacity = 1.0 * night;
 }
 
+/** A headlamp's glare, a tail lamp's, and one's that brakes: the picture of it is a headlamp's, so red ones are strong in red alone. */
+const WHITE = new Color(1, 1, 1);
+export const TAIL_GLARE = new Color(0.5, 0.02, 0.012), BRAKE_GLARE = new Color(2.6, 0.16, 0.08);
 /** How wide the glare is on a clear night (m). */
 const GLARE = 1.5;
 
-/** The glare of headlights seen from the front: one draw call of points, filled every frame. */
+/** The glare of lamps seen from where they shine, headlamps and tail lamps: one draw call of points, filled every frame. */
 export class Glare {
-    private static readonly MAX = 160;
+    private static readonly MAX = 256;
     readonly points: Points;
     private pos: BufferAttribute;
+    private colour: BufferAttribute;
     private mat: PointsMaterial;
     private n = 0;
     constructor() {
         const g = new BufferGeometry();
         this.pos = new Float32BufferAttribute(new Float32Array(Glare.MAX * 3), 3);
         this.pos.setUsage(DynamicDrawUsage);
-        g.setAttribute('position', this.pos);
+        this.colour = new Float32BufferAttribute(new Float32Array(Glare.MAX * 3), 3);
+        this.colour.setUsage(DynamicDrawUsage);
+        g.setAttribute('position', this.pos); g.setAttribute('color', this.colour);
         g.setDrawRange(0, 0);
         this.mat = inFog(new PointsMaterial({
             map: canvas(64, 64, (c) => {
@@ -137,16 +143,18 @@ export class Glare {
                 r.addColorStop(0, 'rgba(255,252,240,1)'); r.addColorStop(0.1, 'rgba(255,246,220,0.7)'); r.addColorStop(0.35, 'rgba(255,240,210,0.15)'); r.addColorStop(1, 'rgba(255,240,210,0)');
                 c.fillStyle = r; c.fillRect(0, 0, 64, 64);
             }),
-            size: GLARE, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false,
+            size: GLARE, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false,
         }), GLARE);
         this.points = new Points(g, this.mat);
         this.points.frustumCulled = false;
         this.points.renderOrder = 6;
         this.points.name = 'headlight-glare';
     }
-    /** A lamp at (x, y, z). */
-    add(x: number, y: number, z: number) {
-        if (this.n < Glare.MAX) this.pos.setXYZ(this.n++, x, y, z);
+    /** A lamp at (x, y, z), a white one if no `light` is given. */
+    add(x: number, y: number, z: number, light: Color = WHITE) {
+        if (this.n >= Glare.MAX) return;
+        this.colour.setXYZ(this.n, light.r, light.g, light.b);
+        this.pos.setXYZ(this.n++, x, y, z);
     }
     flush(night: number) {
         const { size, strong } = glowIn(hazy.value * night);
@@ -154,7 +162,7 @@ export class Glare {
         this.mat.opacity = (0.2 + 0.6 * night) * strong;
         this.points.geometry.setDrawRange(0, this.n);
         this.points.visible = this.n > 0;
-        if (this.n) this.pos.needsUpdate = true;
+        if (this.n) this.pos.needsUpdate = this.colour.needsUpdate = true;
         this.n = 0;
     }
     dispose() { this.points.geometry.dispose(); this.mat.map?.dispose(); this.mat.dispose(); }

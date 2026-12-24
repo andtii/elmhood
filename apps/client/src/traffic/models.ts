@@ -5,7 +5,7 @@ import { Color, type BufferGeometry } from 'three';
 import type { V3 } from '@elmhood/town-kit';
 import { MODELS, carLength, mix } from '@elmhood/traffic';
 import { VehicleBuilder } from '../vehicles/builder.ts';
-import { carBody, lampHeight, type CarSpec } from '../vehicles/carBody.ts';
+import { carBody, lampHeight, tailLamp, type CarSpec } from '../vehicles/carBody.ts';
 import { vehicleMaterial } from '../vehicles/material.ts';
 import { Fleet } from '../vehicles/fleet.ts';
 import { whole } from '../world/slots.ts';
@@ -15,6 +15,8 @@ export type CarModel = {
     geo: BufferGeometry;
     /** the right headlamp: to the side, up, and ahead of the middle */
     headlamp: V3;
+    /** and the right tail lamp */
+    tail: V3;
     len: number; width: number; height: number;
     wheelR: number;
 };
@@ -92,7 +94,7 @@ export function* modelParts(s: CarSpec, more?: More): Generator<void, CarModel> 
     const b = new VehicleBuilder();
     carBody(b, s);
     if (more) { b.into = 'near'; more(b, (d) => d - s.len / 2); }
-    return { geo: yield* b.geometryParts(), headlamp: [s.face?.lamp[0] ?? s.width * 0.3, lampHeight(s), -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
+    return { geo: yield* b.geometryParts(), headlamp: [s.face?.lamp[0] ?? s.width * 0.3, lampHeight(s), -s.len / 2], tail: [...tailLamp(s), s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
 }
 
 let models: CarModel[] | null = null;
