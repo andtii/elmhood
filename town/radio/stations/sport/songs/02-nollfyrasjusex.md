@@ -30,5 +30,5 @@ Made by the owner with OpenGen (opengen.ai); prompt and style not written down
 
 ## Notes
 
-- Rights: made by the song's owner with OpenGen (opengen.ai), free tier, on 2026-12-22 or before; the music model isn't noted. The owner says it may be used in the game.
-- OpenGen's terms (updated 2026-08-06, read 2026-12-24): OpenGen doesn't claim the output, promises no rights in it, and leaves it to the user to find out whether it may be published; the music model's own terms may apply too. Its pricing page allows commercial use of videos from paid plans and says nothing of music or of the free tier.
+- Rights: made by the song's owner with OpenGen (opengen.ai), a paid plan (which one isn't noted), on 2026-12-22 or before; the music model isn't noted. The owner says it may be used in the game.
+- OpenGen's terms (updated 2026-08-06, read 2026-12-24): OpenGen doesn't claim the output, promises no rights in it, and leaves it to the user to find out whether it may be published; the music model's own terms may apply too. Its pricing page allows commercial use of videos from paid plans and says nothing of music.
