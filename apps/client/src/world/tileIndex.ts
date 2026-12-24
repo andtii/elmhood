@@ -27,7 +27,7 @@ import { SITES } from './light/siteData.ts';
 import home from 'virtual:tiles';
 import towns from 'virtual:tiles-towns';
 import region from '../../../../town/region.json';
-import { COURSE_CLEARINGS, courseBenches, courseTrees } from '../discgolf/course/courses.ts';
+import { beechWood, COURSE_CLEARINGS, courseBenches, courseTrees } from '../discgolf/course/courses.ts';
 import { MTB_CLEARINGS } from '../mtb/trails.ts';
 import { LIFT_CLEARINGS } from '../paradis/lift.ts';
 import { PARK_CLEARINGS } from '../wildlife/park.ts';
@@ -117,7 +117,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const taken = housesOf([...inTown[0], ...inTown[1]]);
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(withPast(wet, edgeWays[id]), town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, whole: edgeWays[id]?.whole, again: edgeWays[id]?.again, land: edgeWays[id]?.land, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, withYardBays(gapsInBays(s, tile), tile));
-        const ready = withBenches(withPathLamps(clearTrees(withEdge(withHomes(withoutFelled(tile, edgeWays[id]), edgeWays[id]), edgeWays[id]?.edge), clearingsOf(tx, ty))), [...benchesByTile.get(id) ?? [], ...playBenches(id), ...courseBenches(id)]);
+        const ready = withBenches(withPathLamps(beechWood(clearTrees(withEdge(withHomes(withoutFelled(tile, edgeWays[id]), edgeWays[id]), edgeWays[id]?.edge), clearingsOf(tx, ty)))), [...benchesByTile.get(id) ?? [], ...playBenches(id), ...courseBenches(id)]);
         return withMeasuredTrees(ready, courseTrees.get(id));
     })();
 }

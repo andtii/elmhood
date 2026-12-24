@@ -3,6 +3,8 @@
 // are lit comes from the same tile's discgolf.ts, found by path like skate.ts. So the tees, signs,
 // baskets, map board, lamps and the fairways through the wood are the same for every course, and a
 // new one is two plain files in a tile. Pure, tested.
+import type { GenTile } from '@elmhood/town-kit';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { tileId, tileOfWorld, type Board, type CourseHole } from '@elmhood/protocol';
 import { tileAt as tileOf } from '../../world/tileAt.ts';
 import { BOARDS } from '../../games/boards.ts';
@@ -13,8 +15,22 @@ import type { MeasuredTree } from '../../world/nature/placement.ts';
 export type { XZ };
 
 /** A second mat or a drop zone is scenery. Only the board's tee starts a turn. */
-export type Marker = { at: XZ; length: number; left?: boolean; drop?: boolean };
-export type HoleLook = { left?: boolean; width?: number; extra?: Marker[] };
+export type Marker = { at: XZ; length: number; left?: boolean; drop?: boolean; sign?: Beside | false; pad?: Pad };
+export type HoleLook = { left?: boolean; width?: number; sign?: Beside; pad?: Pad; extra?: Marker[] };
+/** A place beside a tee's middle, in metres: how far on along the line of play, how far to the right. */
+export type Beside = [on: number, right: number];
+/** A mat that isn't 3 by 1.5 m: its size, and with `deck` so much of a plank deck behind it. */
+export type Pad = { l?: number; w?: number; deck?: number; /** without the white boards round it */ bare?: boolean };
+
+/** What stands round the holes, in world metres; `a` turns it (a LocalFrame's angle: its long side along (cos a, sin a)). */
+export type Thing =
+    | { kind: 'rock'; at: XZ; r: number }
+    | { kind: 'heap'; at: XZ; r: number; h: number }
+    | { kind: 'table'; at: XZ; a: number }
+    | { kind: 'log'; at: XZ; a: number; l: number; r: number }
+    | { kind: 'stump'; at: XZ; r: number; h: number }
+    /** words or an arrow, its lower edge `y` over the ground, read by who looks along (-sin a, cos a) turned about: on a post, on two, or on a trunk */
+    | { kind: 'plate'; at: XZ; a: number; y: number; w: number; h: number; text: string; ink: string; paper: string; posts: 0 | 1 | 2 };
 
 /** What a tile says of a course whose board it has (town/tiles/<id>/discgolf.ts, `courses`). */
 export type CourseLook = {
@@ -34,7 +50,13 @@ export type CourseLook = {
     details?: Record<number, HoleLook>;
     trees?: MeasuredTree[];
     benches?: TileBench[];
-    timber?: boolean;
+    things?: Thing[];
+    /** its mats lie on the wood's floor, a row of rubber tiles before each, not on a bed of gravel */
+    floor?: boolean;
+    /** the colour of its map board's posts, where they are bent into one pipe over it */
+    pipe?: string;
+    /** the wood it lies in is beech: what the pipeline scatters inside this ring is grown as one */
+    beech?: XZ[];
 };
 
 /** A tile's discgolf.ts. `lit`: the paths (OSM ways) with lamps along them, for the evening. */
@@ -102,6 +124,13 @@ export const tileAt = ([x, z]: XZ): string => tileOf(x, z);
 
 const benches = COURSES.flatMap((c) => c.benches ?? []);
 export const courseBenches = (id: string) => benches.filter((b) => tileAt(b.p) === id);
+
+const beeches = COURSES.flatMap((c) => (c.beech ? [c.beech] : []));
+/** The tile with the scattered trees of a course's beech wood of its kind; the same object where there is none. */
+export function beechWood<T extends Pick<GenTile, 'trees'>>(t: T, rings: readonly XZ[][] = beeches): T {
+    const turns = (q: GenTile['trees'][number]) => q[3] === 'f' && rings.some((r) => inRing(r, q[0], q[1]));
+    return rings.length && t.trees.some(turns) ? { ...t, trees: t.trees.map((q): GenTile['trees'][number] => (turns(q) ? [q[0], q[1], q[2], 'fk'] : q)) } : t;
+}
 
 /** Keep real trunks after the filler trees are cleared. They go through the ordinary
  * tile worker, instancing, collision and flight crown index just like the surrounding wood. */
