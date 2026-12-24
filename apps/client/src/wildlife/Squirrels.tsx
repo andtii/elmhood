@@ -1,0 +1,97 @@
+// The squirrels near the player (squirrels.ts), three draw calls for them all: leaping over the grass, on the bark, sitting up with something to eat. By day only.
+import { component } from 'sigx';
+import { Euler, Group, Matrix4, Quaternion, Vector3 } from 'three';
+import type { GenTile } from '@elmhood/town-kit';
+import { LITE } from '../device.ts';
+import { useTimedFrame } from '../meter/timing.ts';
+import { serverNow } from '../net/clock.ts';
+import { environment } from '../sky/environment.ts';
+import { me } from '../state.ts';
+import { RIDE_ANIM } from '../trains/ride.ts';
+import { contactAt, SMALL_FAR, standsAt, UNDER_FEET } from '../world/contact.ts';
+import { MIN_TRUNK_R, placeTrees, TRUNK } from '../world/nature/placement.ts';
+import { groundUnder } from '../world/ground/groundRay.ts';
+import { heightAt } from '../world/terrain.ts';
+import { tileData } from '../world/tileIndex.ts';
+import { Pool, WHITE } from './pool.ts';
+import { liveSquirrels, newScare, newSquirrelPose, scared, squirrelPose, squirrelsOf, type Scare, type Squirrel, type Tree } from './squirrels.ts';
+import { NAPE, RUMP, SIZE, squirrelBody, squirrelHead, squirrelMaterial, squirrelTail, WINTER } from './squirrelModel.ts';
+
+const DEER = new URLSearchParams(location.search).get('deer'), CALM = DEER === 'calm', OFF = DEER === 'off';
+const VIEW = LITE ? 45 : 65;
+/** The bark lies so much nearer the middle than what is solid of a trunk (placement.ts), and a leap is so long and so high (m). */
+const BARK = 0.88, LEAP = 0.62, HIGH = 0.1;
+
+/** The trees a squirrel lives in: the town's and the gardens', none of the woods, no spruces. */
+function treesOf(t: GenTile): Tree[] {
+    const trees = t.trees.filter(([, , , hint = 'g']) => hint[0] !== 'f' && hint !== 'y');
+    return trees.length < 3 ? [] : placeTrees({ ...t, trees }).filter((i) => i.sp !== 'spruce').map((i) => ({ x: i.x, z: i.z, r: Math.max(MIN_TRUNK_R, TRUNK[i.sp].r * i.s) * BARK }));
+}
+
+type Kept = { s: Squirrel; scare: Scare; way: number; run: number; /** how much higher than the terrain what it is on lies, and where that was looked up */ lift: number; lx: number; lz: number };
+
+export const Squirrels = component((ctx) => {
+    const root = new Group();
+    root.name = 'squirrels';
+    let pools: [Pool, Pool, Pool] | null = null;
+    const here = new Map<string, Kept[]>(), o = newSquirrelPose();
+    const m = new Matrix4(), part = new Matrix4(), tail = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), one = new Vector3().setScalar(SIZE), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
+    let sync = 1;
+
+    if (!OFF) useTimedFrame('ekorrar', (_, rawDt) => {
+        const dt = Math.min(rawDt, 0.1);
+        sync += dt;
+        if (sync > 0.5) {
+            sync = 0;
+            for (const id of here.keys()) if (!tileData.has(id)) { here.delete(id); liveSquirrels.delete(id); }
+            // (one tile a time)
+            for (const [id, t] of tileData) if (!here.has(id)) { const l = squirrelsOf(t, treesOf(t)); here.set(id, l.map((s) => ({ s, scare: newScare(), way: 0, run: 0, lift: 0, lx: NaN, lz: NaN }))); liveSquirrels.set(id, l); break; }
+        }
+        // (they sleep at night)
+        if (environment.daylight > 0.12) {
+            const t = serverNow() / 1000, px = me.position.x, pz = me.position.z, month = Number(environment.date.slice(5, 7)), coat = month > 10 || month < 4 ? WINTER : WHITE;
+            const afoot = me.anim !== RIDE_ANIM;
+            for (const list of here.values()) for (const own of list) {
+                const { s } = own, home = s.trees[0]!;
+                if (Math.hypot(home.x - px, home.z - pz) > VIEW + 25) continue;
+                squirrelPose(s, t, o);
+                if (!CALM && afoot) scared(s, own.scare, dt, px, pz, o);
+                const d = Math.hypot(o.x - px, o.z - pz), land = d < VIEW ? heightAt(o.x, o.z) : null;
+                if (land === null) continue;
+                // (a path lies a little over the terrain)
+                if (d < 30 && !(Math.hypot(o.x - own.lx, o.z - own.lz) < 0.3)) { const top = groundUnder(o.x, land, o.z); own.lx = o.x; own.lz = o.z; own.lift = top === null ? 0 : Math.max(0, Math.min(0.25, top - land)); }
+                const ground = land + own.lift;
+                pools ??= [new Pool(squirrelBody(), squirrelMaterial, root, 8, true), new Pool(squirrelTail(), squirrelMaterial, root, 8, true), new Pool(squirrelHead(), squirrelMaterial, root, 8, true)];
+                own.way = (own.way + (o.v * dt) / LEAP) % 1;
+                own.run += ((o.v > 0.5 ? 1 : 0) - own.run) * Math.min(1, dt * 9);
+                const leap = Math.sin(own.way * Math.PI), rock = Math.cos(own.way * Math.PI) * own.run;
+                if (o.h > 0.02 || o.up) {
+                    // on the bark: its back out from the trunk, its nose up or down it, by way of the side as it turns
+                    Y.set(Math.sin(o.yaw), 0, Math.cos(o.yaw));
+                    const side = Math.sqrt(Math.max(0, 1 - o.up * o.up));
+                    Z.set(-Y.z * side, -o.up, Y.x * side).normalize();
+                    X.crossVectors(Y, Z).normalize();
+                    m.makeBasis(X, Y, Z).scale(one).setPosition(o.x, ground + o.h + 0.12, o.z);
+                } else {
+                    q.setFromEuler(e.set(0.32 * rock, o.yaw, 0));
+                    m.compose(p.set(o.x, ground + HIGH * leap * own.run, o.z), q, one);
+                    if (d < SMALL_FAR) standsAt(o.x, ground, o.z, o.yaw, 0.07, 0.17, UNDER_FEET * contactAt(d, SMALL_FAR));
+                    // up on its haunches: it turns about them, and nibbles
+                    if (o.sit > 0) m.multiply(part.makeRotationX(1.02 * o.sit).setPosition(0, 0.061 * o.sit, 0.012 * o.sit));
+                }
+                pools[0].push(m, coat);
+                // the head: level when it sits, nibbling, a look aside now and then; lifted off the bark
+                const gaze = t * 0.7 + (s.seed % 9), turn = Math.floor(gaze), side = (n: number) => Math.sin(n * 2.4), swing = Math.min(1, (gaze - turn) * 6);
+                const look = 0.55 * (side(turn - 1) + (side(turn) - side(turn - 1)) * swing) * (1 - own.run) * (1 - 0.6 * o.sit);
+                q.setFromEuler(e.set(-0.98 * o.sit + 0.07 * Math.sin(t * 17) * o.sit + (o.h > 0.02 ? 0.15 : 0) - 0.2 * rock, look, 0));
+                pools[2].push(tail.multiplyMatrices(m, part.makeRotationFromQuaternion(q).setPosition(0, NAPE.y, NAPE.z)), coat);
+                // the tail: up along its back when it sits, out behind when it runs or climbs, a flick now and then
+                const flick = Math.max(0, Math.sin(t * 1.7 + s.seed % 7) - 0.93) * 4 * Math.sin(t * 26), out = Math.max(own.run, o.h > 0.02 ? 0.75 : 0);
+                pools[1].push(tail.multiplyMatrices(m, part.makeRotationX(0.95 * out - 0.75 * o.sit + 0.25 * flick - 0.2 * rock).setPosition(0, RUMP.y, RUMP.z)), coat);
+            }
+        }
+        if (pools) for (const x of pools) x.flush();
+    });
+    ctx.onUnmounted(() => { if (pools) for (const x of pools) x.dispose(); liveSquirrels.clear(); });
+    return () => <primitive object={root} />;
+});

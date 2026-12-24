@@ -41,6 +41,7 @@ import { Boars } from './wildlife/Boars.tsx';
 import { Rabbits } from './wildlife/Rabbits.tsx';
 import { Moose } from './wildlife/Moose.tsx';
 import { Cows, Horses, Sheep } from './wildlife/Grazers.tsx';
+import { Squirrels } from './wildlife/Squirrels.tsx';
 export { Pets } from './pets/Pets.tsx';
 import { Cats } from './wildlife/Cats.tsx';
 import { Children } from './playing/Children.tsx';
@@ -187,6 +188,7 @@ const LATER = [
     () => <Cows key="Cows" />,
     () => <Horses key="Horses" />,
     () => <Sheep key="Sheep" />,
+    () => <Squirrels key="Squirrels" />,
     () => <Cats key="Cats" />,
     () => <Gardeners key="Gardeners" />,
     () => <Children key="Children" />,
