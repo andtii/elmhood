@@ -56,3 +56,9 @@
 .mg-result { color:#ffd184; font:600 25px Fredoka,sans-serif; text-align:center; margin-bottom:9px; }
 .hud:has(.mg-card) .hub-after { visibility:hidden; }
 .mg-card { box-shadow:0 12px 50px #0009,0 0 0 100vmax #031a24ad; }
+.mgl-courses { display:flex; gap:8px; margin:0 0 12px; }
+.mgl-course { flex:1; border:2px solid #ffffff22; border-radius:12px; padding:8px 6px; min-height:44px; background:#0000001f; color:inherit; font:700 14px Fredoka,Nunito,system-ui,sans-serif; cursor:pointer; }
+.mgl-course small { display:block; font:12px Nunito,system-ui,sans-serif; opacity:.75; }
+.mgl-course.on { border-color:#ffd184; background:#ffd18422; }
+.mgl-course:disabled { cursor:default; }
+.mgl-course:disabled:not(.on) { opacity:.45; }

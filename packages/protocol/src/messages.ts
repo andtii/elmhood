@@ -77,7 +77,7 @@ export type GameInfo = {
   seats: number;      // how many more can join it now (0: nobody; a golf round being played: from the next hole)
   away: number[];     // players who dropped out (a reload, a lost connection): their seat is held SEAT_HOLD_MS (games.ts)
   sides?: number[];   // a team game (games.ts `isMatch`): each player's side (0, 1), in the order of `players`
-  mode?: number;      // pingis: which game (games.ts PINGIS_SINGEL, PINGIS_DUBBEL, PINGIS_RUND); boule: every one for themself or teams (boule.ts BOULE_EACH, BOULE_TEAMS)
+  mode?: number;      // pingis: which game (games.ts PINGIS_SINGEL, PINGIS_DUBBEL, PINGIS_RUND); boule: every one for themself or teams (boule.ts BOULE_EACH, BOULE_TEAMS); bangolf: which course (minigolf.ts MINI_CELLAR, MINI_SUMMER)
 };
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';
@@ -86,7 +86,7 @@ export type GameWinner = '' | 'seeker' | 'hiders';
  *  ready in its lobby (again: not ready); join (by game id), start, leave: either (a disc golf round
  *  being played is joined from its next hole, a team match at once on a free seat); side: in a team
  *  game's lobby, play for side `target` (0, 1); mode: in pingis's lobby, the host picks the game
- *  `target` (games.ts PINGIS_*). */
+ *  `target` (games.ts PINGIS_*), in bangolf's the course (minigolf.ts MINI_SUMMER; play and host take it too). */
 export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play' | 'host' | 'side' | 'mode';
 
 /** A notice from one player to another anywhere in town (friends.ts): list: something between them

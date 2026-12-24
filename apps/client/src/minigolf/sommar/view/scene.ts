@@ -34,7 +34,7 @@ export const GRADES = {
 const HAZE = new Color(0.44, 0.74, 0.98), THICK = 0.0014, haze = `${HAZE.r}, ${HAZE.g}, ${HAZE.b}`;
 /** Where the camera is: over the ball, high up over the hole, or gliding in from the door. */
 export type Look = 'ball' | 'survey' | 'door';
-export type Frame = { x: number; y: number; z: number; seen: boolean; ready: boolean; aim: number; power: number; shot: Shot | null; elapsed: number; t: number; strokes: number };
+export type Frame = { x: number; y: number; z: number; seen: boolean; ready: boolean; aim: number; power: number; shot: Shot | null; elapsed: number; t: number; strokes: number; /** the ball's (a round: whose it is) */ colour?: string };
 
 export class SummerView {
     readonly cam = new PerspectiveCamera(49, 1.7, 0.05, 4000);
@@ -97,7 +97,7 @@ export class SummerView {
         // the ball rolls: turned about the axis across its way
         const [bx, by, bz] = fromHole(this.at, f.x, f.y, f.z + this.lift(f.x, f.y) + BALL_R); this.v.set(bx - this.ball.position.x, 0, bz - this.ball.position.z); const went = this.v.length();
         if (went > 1e-5 && went < 0.5) this.ball.quaternion.premultiply(this.Q.setFromAxisAngle(this.v.set(this.v.z / went, 0, -this.v.x / went), went / BALL_R));
-        this.ball.position.set(bx, by, bz); this.ball.visible = f.seen;
+        this.ball.position.set(bx, by, bz); this.ball.visible = f.seen; if (f.colour) this.ball.material.color.set(f.colour);
         this.club.visible = f.ready; this.dots.count = 0;
         if (f.ready) {
             this.club.position.set(bx, by - BALL_R, bz); this.club.rotation.y = place.yaw - f.aim; this.stick.position.set(0, 0.012, 0.075 + f.power * 0.26);

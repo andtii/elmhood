@@ -25,12 +25,12 @@ export function pressLeave(then: () => void = () => sendGame('leave')) {
     if (asksFirst(g, play.myId)) { go = then; asking.game = g!.id; document.exitPointerLock?.(); } else then();
 }
 
-/** "Ny frame" / "Nytt parti" at table `board`, after game `last` there. */
-export function playAgain(board: string, last: number) {
+/** "Ny frame" / "Nytt parti" at table `board`, after game `last` there (`mode`: bangolf's course). */
+export function playAgain(board: string, last: number, mode?: number) {
     const a = againAt(play.games, board, play.myId);
     setAside(last);
     play.note = '';
-    if (a.action === 'join') sendGame('join', a.game); else sendGame('play', undefined, undefined, board);
+    if (a.action === 'join') sendGame('join', a.game); else sendGame('play', undefined, mode, board);
 }
 
 // Esc answers "play on". Listening from the start, so before the games' own Esc (they put the cue

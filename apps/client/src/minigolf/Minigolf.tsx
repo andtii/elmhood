@@ -29,8 +29,9 @@ import { type MoverView } from './deco.ts';
 
 import { buildEntrance, buildRoom, ROWS } from './room.ts';
 import { Labels } from './labels.ts';
-import { ballColour, meOnCard, mini, miniCard, miniCards, controls, personalBest, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
-import type { MiniCard, MiniPlayer } from '@elmhood/protocol';
+import { ballColour, courseOf, meOnCard, mini, miniCard, miniCards, miniPick, NEW, controls, personalBest, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
+import { MINI_SUMMER, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
+import type { Summer } from './sommar/game.ts';
 import { myGame, play } from '../games/state.ts';
 import { BOARDS } from '../games/boards.ts';
 import { sendGame } from '../net/net.ts';
@@ -38,8 +39,6 @@ import { openLobby } from '../games/GameLobby.tsx';
 import { pressGame } from '../games/flow.ts';
 import { sounds, soundOf } from './sound.ts';
 import { watched } from '../version/watch.ts';
-/** `?bangolf=ny`: the door leads to the summer course (sommar/), until it takes the cellar's place. */
-const NEW = new URLSearchParams(location.search).get('bangolf') === 'ny';
 const DOOR_REACH = 1.6, COUNTER_REACH = 2.6;
 /** (no ball: the hall is only looked at) */
 const STILL: Sample = { t: 0, x: 0, y: -9, z: 0, hidden: true };
@@ -170,6 +169,7 @@ export const Minigolf = component((ctx) => {
     // the card says the ball lies (a new server numbers its games anew, so its results are new too)
     miniCards.back = (c) => {
         shownOver = -1;
+        summer?.back(c);
         if (c.shot?.id === play.myId) return;
         putted = null; shotMine = false; rest = null; mini.rolling = false;
     };
@@ -226,7 +226,7 @@ export const Minigolf = component((ctx) => {
         }
         return false;
     };
-    if (import.meta.env.DEV) (window as unknown as { __minigolf: unknown }).__minigolf = { mini, miniCard, get built() { return built; }, solo: () => pressGame('minigolf', 'solo', board()), quit, move: (x: number, y: number, z: number, yaw: number) => { miniMove.to = { x, y, z, yaw }; }, hit: (p: number) => hit(p), auto: () => autoHole() };
+    if (import.meta.env.DEV) (window as unknown as { __minigolf: unknown }).__minigolf = { mini, miniCard, get built() { return built; }, get summer() { return summer; }, solo: () => pressGame('minigolf', 'solo', board()), quit, move: (x: number, y: number, z: number, yaw: number) => { miniMove.to = { x, y, z, yaw }; }, hit: (p: number) => hit(p), auto: () => autoHole() };
 
     /** Whose putt it is that rolls on hole `k`, for a line about it, and how many strokes they have there. */
     const putter = (c: MiniCard | null, k: number) => ({ n: c?.players.find((p) => p.id === shotBy)?.strokes[k] ?? 0, who: shotBy === play.myId ? '' : `${c ? nameIn(c, shotBy) : ''}: ` });
@@ -251,15 +251,17 @@ export const Minigolf = component((ctx) => {
         putted = null; shotMine = false;
     };
     // the summer course: its own picture over the town's, which isn't drawn meanwhile
-    let summer: { close(): void } | null = null, away = false;
-    const toSummer = () => {
+    let summer: Summer | null = null, away = false, leftRound = -1;
+    /** There: alone, or (`round`) to play game `round` of the server's. */
+    const toSummer = (round = -1) => {
         if (away) return;
         away = true;
         const gl = three.gl!, render = gl.render;
         const still: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
         gl.render = still;
+        const leave = () => { leftRound = round; quit(); }, others = () => { miniPick.course = MINI_SUMMER; const b = board(); if (b) openLobby('minigolf', b.id); };
         const back = () => { summer = null; away = false; if (gl.render === still) gl.render = render; };
-        void watched(() => import('./sommar/game.ts'))().then((m) => { if (gone) back(); else summer = m.openSummer(back); }, back);
+        void watched(() => import('./sommar/game.ts'))().then((m) => { if (gone) back(); else summer = m.openSummer(back, round >= 0 ? { round: true, leave } : { others }); }, () => { if (round >= 0) leave(); back(); });
     };
     let lookIn = 0, black = 0, fade: { to: { x: number; y: number; z: number; yaw: number }; half: boolean } | null = null, passage = -1;
     useTimedFrame('bangolf', (_, dt) => {
@@ -313,18 +315,24 @@ export const Minigolf = component((ctx) => {
         }
 
         const g = myGame(), mg = g?.kind === 'minigolf' ? g : null, c = mg ? myMiniCard() : null;
+        // a round on the summer course is played over there, from its countdown until one has seen its end
+        const onIsland = mg?.mode === MINI_SUMMER || courseOf(c) === MINI_SUMMER;
+        if (!mg) leftRound = -1;
+        if (mg && onIsland && (mg.phase === 'counting' || mg.phase === 'playing') && !c?.over && leftRound !== mg.id) {
+            if (!away) toSummer(mg.id); else if (summer && !summer.round) summer.close();
+        }
         // a round begins (or I joined one): down the stairs, once
-        if (mg && (mg.phase === 'counting' || mg.phase === 'playing') && downFor !== mg.id && !fade && !inside && Math.hypot(px - course.start.x, pz - course.start.z) < 80) {
+        if (mg && !onIsland && (mg.phase === 'counting' || mg.phase === 'playing') && downFor !== mg.id && !fade && !inside && Math.hypot(px - course.start.x, pz - course.start.z) < 80) {
             downFor = mg.id;
             const p = course.passages.find((q) => q.y > course.start.y + 1);
             if (p) fade = { to: p.to, half: false };
         }
-        const live = !!mg && mg.phase === 'playing' && !!c && !c.over;
+        const live = !!mg && !onIsland && mg.phase === 'playing' && !!c && !c.over;
         const meP = c ? meOnCard(c) : null;
         if (mini.playing !== (live && !!meP)) mini.playing = live && !!meP;
-        if (c && c.over && shownOver !== c.game && meP) {
+        if (c && c.over && shownOver !== c.game && meP && !away) {
             shownOver = c.game;
-            mini.best = personalBest(c.players.length === 1 && meP.done ? meP.strokes : undefined);
+            mini.best = personalBest(c.players.length === 1 && meP.done ? meP.strokes : undefined, courseOf(c));
             mini.card = true; mini.ready = false;
             sounds.fanfare(c.winners.includes(play.myId));
         }

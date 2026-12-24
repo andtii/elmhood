@@ -10,6 +10,29 @@
 
 /** Par of each of the 18 holes, in order (the client's holes.ts must agree: course.test.ts). */
 export const MINI_PARS: number[] = [2, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
+/** The courses a round is played on, picked in the lobby (`GameInfo.mode`, `MiniCard.course`): the cellar's 18 holes, or the
+ *  summer course's nine on their island (the client's sommar/holes.ts must agree: its round.test.ts). */
+export const MINI_CELLAR = 0, MINI_SUMMER = 1;
+export const MINI_SUMMER_PARS: number[] = [2, 3, 3, 3, 3, 3, 3, 3, 4];
+/** How many holes `course` has, and the par of its hole `k` (0-based): one number at a time, since the server
+ *  may only read a constant list by its places under its world's lock, never hand it on. */
+export function miniHoles(course: number): number {
+  return course == MINI_SUMMER ? MINI_SUMMER_PARS.length : MINI_PARS.length;
+}
+export function miniPar(course: number, k: number): number {
+  if (course == MINI_SUMMER) {
+    return MINI_SUMMER_PARS[k];
+  }
+  return MINI_PARS[k];
+}
+/** The pars of `course`'s holes, in order. */
+export function miniPars(course: number): number[] {
+  const pars: number[] = [];
+  for (let k = 0; k < miniHoles(course); k++) {
+    pars.push(miniPar(course, k));
+  }
+  return pars;
+}
 /** Most strokes on a hole: the ball is picked up after it, and the card says this many. */
 export const MINI_MOST = 7;
 /** The putter's fastest ball (m/s), as sim.ts's V_MAX. */
@@ -42,10 +65,10 @@ export type MiniPlayer = { id: number; name: string; strokes: number[]; x: numbe
 
 /**
  * A round of bangolf as the server keeps it, sent to its players whenever it changes. `hole` the
- * index (0..17); `turn` whose putt it is (-1: nobody's, the round is over); `shot` the putt rolling
+ * index (0..17; 0..8 on the summer course, `course`: MINI_SUMMER); `turn` whose putt it is (-1: nobody's, the round is over); `shot` the putt rolling
  * (null when none); `winners` once it is over. `v` counts the changes.
  */
-export type MiniCard = { game: number; board: string; hole: number; turn: number; players: MiniPlayer[]; shot: MiniShot | null; over: boolean; winners: number[]; v: number };
+export type MiniCard = { game: number; board: string; hole: number; turn: number; players: MiniPlayer[]; shot: MiniShot | null; over: boolean; winners: number[]; v: number; course?: number };
 
 /**
  * hit: the putt (`x`, `y` the lie it is hit from, `aim`, `v`, `t` as in MiniShot); rest: where it
@@ -58,13 +81,13 @@ export type MiniMsg = { type: 'minigolf'; action: 'hit' | 'rest'; x: number; y: 
 /** The server's card for the players of a round. */
 export type MiniCardMsg = { type: 'minigolf'; card: MiniCard };
 
-/** Strokes over (+) or under par on the holes in `strokes` that count (finished, not missed): the
- *  first `upTo` of them. */
-export function miniToPar(strokes: number[], upTo: number): number {
+/** Strokes over (+) or under par on the holes of `course` in `strokes` that count (finished, not missed):
+ *  the first `upTo` of them. */
+export function miniToPar(strokes: number[], upTo: number, course: number = MINI_CELLAR): number {
   let n = 0;
-  for (let k = 0; k < strokes.length && k < upTo && k < MINI_PARS.length; k++) {
+  for (let k = 0; k < strokes.length && k < upTo && k < miniHoles(course); k++) {
     if (strokes[k] > 0) {
-      n = n + strokes[k] - MINI_PARS[k];
+      n = n + strokes[k] - miniPar(course, k);
     }
   }
   return n;

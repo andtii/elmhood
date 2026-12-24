@@ -2,7 +2,8 @@
 // what the prompt offers, the round being played (the server's card: a game at a board, AGENTS.md
 // section 40), the shot, and a move the player's body makes (down the stairs and up again).
 import { load, save } from '../storage.ts';
-import { MINI_MOST, miniToPar, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
+import { signal } from 'sigx';
+import { MINI_CELLAR, MINI_MOST, MINI_SUMMER, miniPars, miniToPar, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
 import { HOLES } from './holes.ts';
 import { gameStore } from '../games/gameStore.ts';
 import { play } from '../games/state.ts';
@@ -10,6 +11,13 @@ import { myTurn } from '../hud/xTurn.ts';
 
 /** Most strokes on a hole: the ball is picked up after it. */
 export const MOST = MINI_MOST;
+
+/** `?bangolf=ny`: the summer course (sommar/) may be picked, and the door leads to it, until it is there for everybody. */
+export const NEW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('bangolf') === 'ny';
+/** The course a round of my own is on, picked in the lobby. */
+export const miniPick = signal({ course: NEW ? MINI_SUMMER : MINI_CELLAR });
+export const courseOf = (c: { course?: number } | null) => c?.course ?? MINI_CELLAR;
+export const courseName = (course: number) => (course === MINI_SUMMER ? 'Sommarbanan' : 'Bangolfen');
 
 /** Each player's colour, by their place in the round: their ball, their row on the card. */
 export const BALL_COLOURS = ['#ff5aa5', '#f2c14e', '#3cb4de', '#7ad35b'];
@@ -60,10 +68,9 @@ const store = gameStore<MiniCard>()({
 export const { state: mini, last: miniCard, cards: miniCards, press: miniPress, send: sendMini, onCard: onMiniCard } = store;
 /** Commands consumed by the play view on its next frame. */
 export const controls = { aim: 0, strike: false };
-const recordKey = 'elmhood:bangolf:18';
-export function personalBest(strokes?: number[]) {
-    const old = Number(load(recordKey)) || 0;
-    if (!strokes || strokes.length !== HOLES.length || strokes.some(n => n <= 0)) return old;
+export function personalBest(strokes?: number[], course: number = MINI_CELLAR) {
+    const holes = miniPars(course).length, recordKey = `elmhood:bangolf:${holes}`, old = Number(load(recordKey)) || 0;
+    if (!strokes || strokes.length !== holes || strokes.some(n => n <= 0)) return old;
     const score = played(strokes);
     if (old && old <= score) return old;
     save(recordKey, String(score));
@@ -73,11 +80,11 @@ export function personalBest(strokes?: number[]) {
 export const miniMove: { to: { x: number; y: number; z: number; yaw: number } | null } = { to: null };
 
 export const parOf = (i: number) => HOLES[i]!.par;
-export const totalPar = () => HOLES.reduce((s, h) => s + h.par, 0);
+export const totalPar = (course: number = MINI_CELLAR) => miniPars(course).reduce((s, n) => s + n, 0);
 export const played = (strokes: number[] = mini.strokes) => strokes.reduce((s, n) => s + Math.max(0, n), 0);
 /** Strokes against par over the holes finished (all of them once the round is over). */
-export function overPar(strokes: number[] = mini.strokes, hole = mini.hole, over = false) {
-    return miniToPar(strokes, over ? strokes.length : hole);
+export function overPar(strokes: number[] = mini.strokes, hole = mini.hole, over = false, course: number = MINI_CELLAR) {
+    return miniToPar(strokes, over ? strokes.length : hole, course);
 }
 export const parText = (o: number) => (o === 0 ? '±0' : o > 0 ? `+${o}` : `−${-o}`);
 
