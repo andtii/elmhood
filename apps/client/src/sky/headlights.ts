@@ -46,7 +46,8 @@ const windowTexture = () => canvas(128, 64, (g) => {
 });
 
 let mat: MeshBasicMaterial | null = null, windows: MeshBasicMaterial | null = null;
-const lightOnGround = (map: CanvasTexture, [factor, units]: readonly [number, number]) => new MeshBasicMaterial({
+/** A picture of light laid on what is there, `[factor, units]` drawn forward; its opacity is its strength. */
+export const lightOnGround = (map: CanvasTexture, [factor, units]: readonly [number, number]) => new MeshBasicMaterial({
     map, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending,
     polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: units,
 });

@@ -10,6 +10,7 @@ One in each town on weekdays, along the streets whose bins are out that day (`pl
 | Älmhult's cars keep clear of it, as of the buses (section 14): places on it, and one farther behind before it backs (`keptBack`) | `packages/buses/src/road.ts`, `server/src/busroad.velt`; an hour or a day of it: `traffic-soak.ts --truck 3` |
 | Which truck the player sees, fetched for that town and day; the day made ready in a worker; when it is solid (pure, tested) | `apps/client/src/refuse/state.ts`; `plan.ts`; `rules.ts` |
 | Emptying the bins: whose turn is when (`turnsOf`, from the way's `homes`); how a bin goes to the lift and back by how far into its turn it is (pure, tested); drawing them, with those emptied left askew, their lids ajar | `apps/client/src/refuse/plan.ts`; `bins.ts`; `drawTurning` in `places/Routine.tsx` |
+| What its lamps throw round it in the dark: the glow of the amber ones, one side and then the other, the patch on the road, the lamp over the hopper while it stands; phones have the glow alone | `apps/client/src/refuse/lights.ts` |
 | Its model; drawing it; its body; its engine and beeps | `apps/client/src/refuse/model.ts`; `RefuseTruck.tsx`; `RefuseBody.tsx`; `refuse` in `ambience/townSounds.ts` |
 
 - **By the shared clock**, as the buses: nothing about it is sent, and it brakes for nobody, cars either: it may come out of a street through one.
