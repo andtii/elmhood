@@ -73,3 +73,10 @@ export function lampsAt(closings: readonly Closing[], id: string, t: number): La
 export function ringsAt(closings: readonly Closing[], id: string, t: number): boolean {
     return closings.some((c) => c.id === id && t >= c.warn && t < c.up) && barrierAt(closings, id, t) < 1;
 }
+
+/** Which of the posts with lamps shine towards (x, z): a bit each, in the order they stand in `posts`. */
+export function seenFrom(l: Layout, x: number, z: number): number {
+    let bits = 0, i = 0;
+    for (const p of l.posts) if (p.lights) { if ((x - p.x) * p.nx + (z - p.z) * p.nz > 0) bits |= 1 << i; i++; }
+    return bits;
+}
