@@ -363,3 +363,4 @@ What every lane needs is in this file. What only one part of the game needs is a
 | 81 | The jump plane at Älmhults flygfält (`airplane`) | `docs/agents/81-airplane.md` |
 | 82 | Following a friend (`follow`) | `docs/agents/82-follow.md` |
 | 83 | Fishing off a jetty (`fiske`) | `docs/agents/83-fiske.md` |
+| 84 | The monster truck track (`monstertruck`) | `docs/agents/84-monstertruck.md` |

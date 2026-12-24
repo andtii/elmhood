@@ -60,9 +60,10 @@ import { leftAt } from '../bikes/headway.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { CAR, Car, type Wheel } from '../taxi/car.ts';
 import { look as lookRound, round } from '../taxi/around.ts';
-import { mine as myTaxi, outOf, rankEmpty, taxiNear } from '../taxi/taxis.ts';
+import { mine as myTaxi, outOf, rankEmpty, SPECS, taxiNear, type CarKind } from '../taxi/taxis.ts';
 import { RANK, bayOf } from '../taxi/rank.ts';
 import { taxiPress, taxiUi } from '../taxi/ui.ts';
+import { feel } from '../monster/feel.ts';
 import { say } from '../hud/say.ts';
 import { touchProp, type Prop } from '../physics/props/registry.ts';
 import { hands } from '../physics/props/hands.ts';
@@ -188,6 +189,7 @@ const SKI_DIST = 6.2;   // m: the camera behind somebody on water skis
 const TRAMP_DIST = 5.8, TRAMP_CALM = 0.6;   // m: the camera behind somebody on a trampoline, and how much of the bouncing it leaves out
 const BIKE_DIST = 5.6;     // m: the camera behind somebody cycling
 const CAR_DIST = 8.2, CAR_OVER = 0.9;   // m: the camera behind a taxi, and how much higher
+const TRUCK_DIST = 11, TRUCK_OVER = 2.2, TRUCK_EYE = 2.5;   // ...behind a monster truck (monster/), and its driver's eyes
 const STEER = 0.55;        // rad: A/D or the stick, how far aside you look and the bicycle turns
 const GLIDE_STEER = 0.6;   // rad: the same under a parachute or on wings
 // a prop we may move: ours on the network, or nobody's (offline)
@@ -298,10 +300,11 @@ export const Player = component((ctx) => {
         bikeUi.riding = true;
     };
     /** Into the taxi here. */
-    const getIn = (b: PlayerBody, at: { id: number; x: number; y: number; z: number; yaw: number }) => {
+    const getIn = (b: PlayerBody, at: { id: number; kind: CarKind; x: number; y: number; z: number; yaw: number }) => {
         if (hands.held) hands.release(hands.held);
         take(at.id, at.x, at.y, at.z);
-        car = new Car(R, at.x, at.y, at.z, at.yaw);
+        car = new Car(R, at.x, at.y, at.z, at.yaw, SPECS[at.kind]);
+        myTaxi.kind = taxiUi.kind = at.kind;
         ride = car.ride;
         round.edge = (x, z, vx, vz) => { const no = atEdge(heightAt, x, z, vx, vz, closed, closedBy); if (no) sayBorder(x, z, vx, vz); return no; };
         aim = prevYaw = me.yaw = camYaw = at.yaw; steering = false; turnLeft = 0; drove = 0;
@@ -315,11 +318,11 @@ export const Player = component((ctx) => {
     };
     /** Out of it: it stands where it is, we beside it. */
     const getOut = (b: PlayerBody) => {
-        const c = car!, to = outOf(b, c.x, c.y, c.z, c.ride.yaw), yaw = c.ride.yaw;
+        const c = car!, to = outOf(b, c.x, c.y, c.z, c.ride.yaw, c.spec), yaw = c.ride.yaw;
         // left in the street it would stand in everybody's way: it drives back to the rank by itself
         lookRound(c.x, c.z, yaw, Infinity);
         leave(round.street ? bikes.mine : 0, c.x, c.y, c.z, yaw);
-        if (round.street && drove > 5) say('Taxin kör tillbaka till stationen');
+        if (round.street && drove > 5) say(myTaxi.kind === 'monster' ? 'Monstertrucken kör tillbaka till banan' : 'Taxin kör tillbaka till stationen');
         putOff();
         // (nowhere clear beside it: on its roof, and down from there)
         b.place(to?.x ?? c.x, to?.y ?? c.y + 1.6, to?.z ?? c.z);
@@ -447,7 +450,9 @@ export const Player = component((ctx) => {
         const { x, y, z } = b.curr;
         if (car) return Math.abs(car.ride.v) < 0.5 && !car.pulling ? 'out' : '';
         if (!afoot() || sk.has || vehicleUi.riding || onTrain() || busy() || travel.target || hands.held) return '';
-        return taxiNear(x, y, z) ? 'in' : rankEmpty(x, z) ? 'none' : '';
+        const cab = taxiNear(x, y, z), empty = cab ? '' : rankEmpty(x, z), kind = cab?.kind || empty;
+        if (kind && taxiUi.kind !== kind) taxiUi.kind = kind;
+        return cab ? 'in' : empty ? 'none' : '';
     };
     /** Back into the lane nearest, when there is room for it there. */
     const toRoad = (b: PlayerBody) => {
@@ -826,7 +831,7 @@ export const Player = component((ctx) => {
             if (taxiUi.prompt !== cp) taxiUi.prompt = cp;
             if (car) {
                 const v = Math.abs(car.ride.v), off = !!round.on && v < 0.5 && (car.stuck > 1.2 || (round.on.d > 5 && round.on.d < 40) || Math.abs(wrapAngle(round.on.yaw - car.ride.yaw)) > 2);
-                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round(Math.min(50, round.limit * 3.6) / 5) * 5, held: v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
+                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round(Math.min(50, car.limitIn(round) * 3.6) / 5) * 5, held: v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
             }
             const ts = towersOf(0), c = b.curr;
             const lp = !!ts && !car && !linbana.ride && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && atBoarding(LIFTS[0]!, ts, c.x, c.y, c.z);
@@ -1045,6 +1050,7 @@ export const Player = component((ctx) => {
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (car) {
             avatar.group.visible = false;
+            if (car.spec.air) { feel(dt, car.landed, car.ride.rate, car.ride.v); car.landed = 0; }
             Object.assign(myTaxi, { on: true, hidden: !third, x: nx, y: ny - 0.04, z: nz, yaw, pitch: car.pitch, v: car.ride.v, pressed: wheel.brake || (wheel.ahead < 0 && car.ride.v > 0), brake: wheel.brake || Math.abs(car.ride.v) < 0.1 || !!car.held || (wheel.ahead < 0 && car.ride.v > 0) });
         } else if (ride && ridden) {
             avatar.update(dt, 0, me.anim === 'idle' ? 'still' : me.anim, 0);
@@ -1089,8 +1095,8 @@ export const Player = component((ctx) => {
         // See the lifted wheels from the side without twisting the deck
         // away from its line of travel.
         truckView = motion ? truckView + ((sk.manual ? 1 : 0) - truckView) * Math.min(1, dt * 5) : 0;
-        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * .43 - lipView * .94, over = fc ? fc.over : car ? CAR_OVER : lipView * 3.8;
-        camDist += ((fc ? fc.dist : car ? CAR_DIST : sk.on ? 3.6 + lipView * 1.65 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
+        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * .43 - lipView * .94, over = fc ? fc.over : car ? (car.spec.air ? TRUCK_OVER : CAR_OVER) : lipView * 3.8;
+        camDist += ((fc ? fc.dist : car ? (car.spec.air ? TRUCK_DIST : CAR_DIST) : sk.on ? 3.6 + lipView * 1.65 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         // on a trampoline the camera goes up and down less than we do, and comes and goes softly
         if (tramp.on) matY = tramp.on.mat.y;
         calm += ((tramp.on ? TRAMP_CALM : 0) - calm) * Math.min(1, dt * 4);
@@ -1138,7 +1144,7 @@ export const Player = component((ctx) => {
         } else if (rideCam(cam, drawn, dt)) {
             // outside the bus or the train one sits in (rideview/)
         } else if (!third) {
-            cam.position.set(nx, ny + boatLift + (car ? 1.25 : EYE) - dip - (sitting.seat || !!seatedIn() || (trainRide.spot?.seat ?? -1) >= 0 ? SEATED_EYE : 0), nz);
+            cam.position.set(nx, ny + boatLift + (car ? (car.spec.air ? TRUCK_EYE : 1.25) : EYE) - dip - (sitting.seat || !!seatedIn() || (trainRide.spot?.seat ?? -1) >= 0 ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             // on a swing the camera stays nearly where it hangs, and lets it go to and fro (swings/)

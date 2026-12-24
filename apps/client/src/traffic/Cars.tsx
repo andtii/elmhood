@@ -154,6 +154,7 @@ export const Cars = component((ctx) => {
         const cabs = taxis(performance.now());
         for (let i = 0; i < cabs.n; i++) {
             const c = cabs.list[i]!;
+            if (c.kind !== 'taxi') continue;   // (a monster truck is drawn by monster/Trucks.tsx)
             if ((c.x - px) ** 2 + (c.z - pz) ** 2 > VIEW * VIEW || (mine.hidden && c.id === bikes.mine)) continue;
             pose.x = c.x; pose.z = c.z; pose.yaw = c.yaw; pose.v = c.v; pose.kind = 0; pose.len = models[TAXI]!.len;
             ground.y = c.y; ground.pitch = c.pitch;

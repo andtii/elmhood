@@ -13,7 +13,7 @@ export const Trips = component((ctx) => {
     let run: TripRun | null = null, asked = false, gone = false;
     useTimedFrame('taxiturer', (_, dt) => {
         if (run) { run.update(Math.min(dt, 0.1)); return; }
-        if (!mine.on || asked) return;
+        if (!mine.on || mine.kind !== 'taxi' || asked) return;
         asked = true;
         void watched(() => import('./TripRun.ts'))().then((m) => {
             if (gone) return;
