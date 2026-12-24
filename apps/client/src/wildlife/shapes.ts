@@ -1,5 +1,5 @@
 // What the animals are made of: balls drawn out into ellipsoids, and limbs.
-import { Color, LatheGeometry, SphereGeometry, Vector2, Vector3, type BufferGeometry } from 'three';
+import { Color, Float32BufferAttribute, LatheGeometry, SphereGeometry, Vector2, Vector3, type BufferGeometry } from 'three';
 import { joined, painted } from '../world/painted.ts';
 
 /** An ellipsoid of radii rx, ry, rz round (x, y, z); `w` × `h` faces. */
@@ -61,4 +61,19 @@ export function growing(limb: BufferGeometry, balls: readonly Parameters<typeof 
         }
     }
     return limb;
+}
+
+/**
+ * A leg in one piece hanging from y = 0, from its rows [radius, y, colour] from below and up: the colour goes over into the next row's, and changes at once,
+ * in a level line, where two rows share a height.
+ */
+export function shank(rows: readonly (readonly [number, number, Color])[], radial: number): BufferGeometry {
+    const g = new LatheGeometry(rows.map(([r, y]) => new Vector2(r + 1e-4, y)), radial), p = g.attributes.position!, a = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) rows[i % rows.length]![2].toArray(a, i * 3);
+    // (as `painted` leaves them: triangles by themselves, no uv)
+    g.setAttribute('color', new Float32BufferAttribute(a, 3));
+    g.deleteAttribute('uv');
+    const flat = g.toNonIndexed();
+    g.dispose();
+    return flat;
 }

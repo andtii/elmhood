@@ -6,9 +6,9 @@ import { inflateSync } from 'node:zlib';
 import { tileId } from '@elmhood/protocol';
 import { cropAt } from '../../../../../packages/town-kit/src/open-ground.ts';
 import { lineDist, segDist } from '../../../../../packages/protocol/src/segment.ts';
-import { grazersIn } from '../../wildlife/grazers.ts';
+import { grazersIn, kindIn } from '../../wildlife/grazers.ts';
 import { deerPose } from '../../wildlife/herds.ts';
-import { COW } from '../../wildlife/cows.ts';
+import { COW, GRAZERS, HORSE, SHEEP } from '../../wildlife/grazerKinds.ts';
 import { decodeMid } from '../mid/format.ts';
 import { onPlace, type XZ } from './farms.ts';
 import { ringOf, type FarHouse } from './houses.ts';
@@ -37,18 +37,23 @@ describe('a pasture', () => {
         const parts = [[-1e6, p.x], [p.x, 1e6]].flatMap(([a, b]) => [[-1e6, p.z], [p.z, 1e6]].flatMap(([c, d]) => pastureFence(p, { minX: a!, maxX: b!, minZ: c!, maxZ: d! })));
         expect(long(parts)).toBeCloseTo(long(whole), 3);
     });
-    it('has its cows in summer and none in winter; none goes through the fence or into another', () => {
-        expect(grazersIn(p, COW, '2026-12-24')).toEqual([]);
-        expect(grazersIn(p, COW, '2026-04-01')).toEqual([]);
-        const herd = grazersIn(p, COW, '2026-07-10'), at = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
-        expect(herd.length).toBeGreaterThanOrEqual(5);
-        expect(grazersIn(p, COW, '2026-11-02')).toEqual(herd);
+    it('has cows in summer and none in winter, sheep and horses all year, lambs from the spring', () => {
+        for (const d of ['2026-12-24', '2026-04-01']) expect(grazersIn(p, COW, d)).toEqual([]);
+        expect(grazersIn(p, COW, '2026-07-10').length).toBeGreaterThanOrEqual(COW.many[0]);
+        for (const g of [SHEEP, HORSE]) expect(grazersIn(p, g, '2026-12-24').length).toBeGreaterThanOrEqual(g.many[0]);
+        const lambs = (d: string) => some.flatMap((q) => grazersIn(q, SHEEP, d)).filter((h) => h.members.length > 1).length;
+        expect(lambs('2026-05-20')).toBeGreaterThan(10); expect(lambs('2026-12-24')).toBe(0);
+        const kinds = some.map((q) => kindIn(q, GRAZERS));
+        expect(some.map((q) => kindIn(q, GRAZERS))).toEqual(kinds);
+    });
+    it.each(GRAZERS.map((g) => [g.name, g] as const))('%s: none goes through the fence or into another', (_, g) => {
+        const herd = grazersIn(p, g, '2026-07-10'), at = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
         let nearest = Infinity;
         for (let t = 1e6; t < 1e6 + 1500; t += 3) {
             const all = herd.map((h) => { deerPose(h, 0, t, at); expect(inPasture(p, at.x, at.z, -2)).toBe(true); return [at.x, at.z] as XZ; });
             for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) nearest = Math.min(nearest, Math.hypot(all[i]![0] - all[j]![0], all[i]![1] - all[j]![1]));
         }
-        expect(nearest).toBeGreaterThan(2.6);
+        expect(nearest).toBeGreaterThan(g.room * 0.23);
     });
 });
 
@@ -78,8 +83,9 @@ describe('every pasture between the towns', () => {
                 for (const h of houses) if (Math.hypot(h.o[0] / 10 - q.x, h.o[1] / 10 - q.z) < 120 && ringOf(h).some((c) => inPasture(q, ...c, 1) || ring.some((a, i) => segDist(c[0], c[1], a, ring[(i + 1) % 4]!) < 1))) say('by a wall');
             }
         }
-        if (process.env.PASTURES) writeFileSync(process.env.PASTURES, JSON.stringify({ farms, took, warm, all }));
+        if (process.env.PASTURES) writeFileSync(process.env.PASTURES, JSON.stringify({ farms, took, warm, all: all.map((q) => ({ ...q, kind: kindIn(q, GRAZERS).name })) }));
         expect([...new Set(bad)]).toEqual([]);
         expect(all.length).toBeGreaterThan(60);
+        for (const g of GRAZERS) expect(all.filter((q) => kindIn(q, GRAZERS) === g).length).toBeGreaterThan(all.length * g.share * 0.6);
     }, 60000);
 });

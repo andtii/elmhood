@@ -3,7 +3,7 @@
 // commonest Swedish breed; cows.ts makes some darker, some paler. Standing on y = 0, facing -z, about 1.35 m at the shoulder.
 import { BufferGeometry, Color, MeshStandardMaterial } from 'three';
 import { painted } from '../world/painted.ts';
-import { body, ell, melted, taper, thighs } from './shapes.ts';
+import { body, ell, growing, melted, shank, taper, thighs } from './shapes.ts';
 import type { Rig } from './Animals.tsx';
 
 const LEG = 0.72;
@@ -55,7 +55,7 @@ export function cowHead(): BufferGeometry {
             [0.14, 0.15, 0.17, 0, 0.17, -0.47, COAT, 10, 7],                // skull
             [0.108, 0.13, 0.2, 0, 0.065, -0.6, COAT, 10, 8],            // face
             [0.1, 0.09, 0.09, 0, -0.03, -0.755, PINK, 10, 7],          // muzzle
-        ], 0.03).map(blazed),
+        ], 0.03).map((g, i) => (i ? blazed(g) : growing(g, [[0.31, 0.37, 0.38, 0, -0.09, 0.26, COAT]], 0.07))),   // (the neck out of the shoulders, as cowBody has them)
         ...[-1, 1].flatMap((s) => [
             ell(0.02, 0.016, 0.012, s * 0.045, -0.015, -0.838, BLACK, 5, 3),
             ell(0.02, 0.034, 0.024, s * 0.124, 0.17, -0.555, BLACK, 6, 5),
@@ -65,13 +65,10 @@ export function cowHead(): BufferGeometry {
 }
 
 /** One leg hanging from its hip at the origin to the hoof at y = -LEG: dark above, white from the knee. */
-export function cowLeg(): BufferGeometry {
-    return body([
-        painted(taper(0.105, 0.062, LEG * 0.5, 7, true), COAT),
-        painted(taper(0.064, 0.05, LEG * 0.46, 7, true).translate(0, -LEG * 0.48, 0), WHITE),
-        painted(taper(0.062, 0.066, 0.07, 6).translate(0, -LEG + 0.07, 0), HOOF),
-    ]);
-}
+export const cowLeg = (): BufferGeometry => body([shank([
+    [0, -LEG, HOOF], [0.07, -LEG, HOOF], [0.061, -LEG + 0.075, HOOF], [0.061, -LEG + 0.075, WHITE], [0.047, -LEG * 0.7, WHITE], [0.063, -LEG * 0.52, WHITE], [0.068, -LEG * 0.4, COAT], [0.105, 0, COAT],
+], 8)]);
 
-export const cowMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-cowMaterial.defines!.NO_WEATHER = '';
+/** The grazers' one material. */
+export const grazerMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+grazerMaterial.defines!.NO_WEATHER = '';

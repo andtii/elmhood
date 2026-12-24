@@ -3,6 +3,9 @@ import type { BufferGeometry } from 'three';
 import { boarBody, boarHead, boarLeg } from './boarModel.ts';
 import { deerBody, deerHead, deerLeg } from './model.ts';
 import { rabbitBody, rabbitHead, rabbitLeg } from './rabbitModel.ts';
+import { cowBody, cowHead, cowLeg } from './cowModel.ts';
+import { horseBody, horseHead, horseLeg } from './horseModel.ts';
+import { sheepBody, sheepHead, sheepLeg } from './sheepModel.ts';
 import { coarse } from './coarse.ts';
 import { melted } from './shapes.ts';
 import { Color } from 'three';
@@ -11,6 +14,9 @@ describe('the animals seen from far off', () => {
     const parts: [string, () => BufferGeometry, number][] = [
         ['boar body', boarBody, 0.15], ['boar head', boarHead, 0.105], ['boar leg', boarLeg, 0.045],
         ['deer body', deerBody, 0.13], ['deer head', deerHead, 0.091], ['deer leg', deerLeg, 0.039],
+        ['cow body', cowBody, 0.32], ['cow head', cowHead, 0.224], ['cow leg', cowLeg, 0.096],
+        ['horse body', horseBody, 0.3], ['horse head', horseHead, 0.21], ['horse leg', horseLeg, 0.09],
+        ['sheep body', sheepBody, 0.17], ['sheep head', sheepHead, 0.119], ['sheep leg', sheepLeg, 0.051],
         ['rabbit body', rabbitBody, 0.055], ['rabbit head', rabbitHead, 0.0385], ['rabbit leg', rabbitLeg, 0.0165],
     ];
     for (const [name, make, cell] of parts) it(`${name}: a fraction of the triangles, much the same shape`, () => {

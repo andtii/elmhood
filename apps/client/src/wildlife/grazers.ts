@@ -9,8 +9,12 @@ import type { Herd, XZ } from './herds.ts';
 
 export type Grazer = {
     name: string;
-    /** how many in a pasture, at least and at most, and how many of them have a young one */
-    many: [number, number]; young: number; youngScale: number;
+    /** so many of the pastures have this kind (of 1, all kinds together) */
+    share: number;
+    /** how many in a pasture, at least and at most */
+    many: [number, number];
+    /** so many of them have a young one, so large, from this day to that one (MM-DD; none: whenever they are out) */
+    young: { share: number; scale: number; from?: string; to?: string };
     /** out from this day to that one (MM-DD), inside the rest of the year; none: out all year */
     out?: [string, string];
     /** metres to itself */
@@ -22,11 +26,17 @@ export type Grazer = {
 /** Metres an animal keeps from the fence. */
 const OFF = 3;
 
-export const isOut = (g: Pick<Grazer, 'out'>, date: string): boolean => !g.out || (date.slice(5) >= g.out[0] && date.slice(5) <= g.out[1]);
+const within = (date: string, from = '01-01', to = '12-31') => date.slice(5) >= from && date.slice(5) <= to;
+
+/** Which kind a pasture has. */
+export function kindIn(p: Pasture, kinds: readonly Grazer[]): Grazer {
+    let r = ((hashString(`grazes here:${p.id}`) >>> 0) / 4294967296) * kinds.reduce((s, k) => s + k.share, 0);
+    return kinds.find((k) => (r -= k.share) < 0) ?? kinds[0]!;
+}
 
 /** Those in a pasture on `date` (YYYY-MM-DD). */
 export function grazersIn(p: Pasture, g: Grazer, date: string): Herd[] {
-    if (!isOut(g, date)) return [];
+    if (g.out && !within(date, ...g.out)) return [];
     const r = rng(hashString(`${g.name}:${p.id}`)), L = p.len - OFF, W = p.wid - OFF;
     const nu = Math.max(1, Math.floor((2 * L) / g.room)), nv = Math.max(1, Math.floor((2 * W) / g.room)), parts: [number, number][] = [];
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) parts.push([i, j]);
@@ -39,7 +49,7 @@ export function grazersIn(p: Pasture, g: Grazer, date: string): Herd[] {
         });
         const coat = g.coats[Math.floor(r() * g.coats.length)], a = r() * Math.PI * 2, period = 70 + r() * 90;
         const members: Herd['members'] = [{ ox: 0, oz: 0, phase: r() * 100, coat }];
-        if (r() < g.young) members.push({ ox: Math.cos(a) * g.room * 0.17, oz: Math.sin(a) * g.room * 0.17, phase: r() * 100, coat, young: true, scale: g.youngScale * (0.92 + 0.16 * r()) });
+        if (r() < g.young.share && within(date, g.young.from, g.young.to)) members.push({ ox: Math.cos(a) * g.room * 0.17, oz: Math.sin(a) * g.room * 0.17, phase: r() * 100, coat, young: true, scale: g.young.scale * (0.92 + 0.16 * r()) });
         return { id: `${g.name}:${p.id}:${k}`, spots, members, period, shift: r() * period, seed: Math.floor(r() * 2 ** 31) };
     });
 }
