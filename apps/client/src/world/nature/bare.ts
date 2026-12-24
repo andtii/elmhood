@@ -6,6 +6,7 @@ import { Geo, type V3 } from './geo.ts';
 import { LITE } from '../../device.ts';
 import { BARK_M, barkU, type Bark } from './placement.ts';
 import { rng } from './rand.ts';
+import { roots } from './roots.ts';
 
 export type Bare = { wood: BufferGeometry; twigs: BufferGeometry; /** the same two, coarse, for a little way off */ midWood: BufferGeometry; midTwigs: BufferGeometry };
 /** How a kind grows without its leaves: within the same egg as its leafy crown (species.ts), so that a tree is as high and as wide the year round. */
@@ -64,7 +65,7 @@ function grow(k: Grows, coarse = false): [wood: BufferGeometry, twigs: BufferGeo
         return a.clone().lerp(b, (y - a.y) / (b.y - a.y));
     }, thick = (y: number) => k.r * (y < 0.5 ? 1.15 : 1) * Math.max(0.04, 1 - 0.98 * (y / high)) ** 0.8;
     if (coarse) limb(line[0]!, line[4]!, k.r, 0.03, 3, k.birch ? WOOD.clone().multiplyScalar(0.7) : WOOD);
-    else for (let i = 1; i < line.length; i++) { const a = line[i - 1]!, b = line[i]!; limb(a, b, thick(a.y), thick(b.y), i < 3 ? 6 : 3, i === 1 ? (k.birch ? FOOT : WOOD.clone().multiplyScalar(0.42)) : WOOD, WOOD, a.y + 0.3); }
+    else for (let i = 1; i < line.length; i++) { const a = line[i - 1]!, b = line[i]!; if (i === 1) roots(wood, v3(b), thick(0), thick(b.y), 6, k.bark, k.birch ? FOOT : WOOD.clone().multiplyScalar(0.42), WOOD, k.seed); else limb(a, b, thick(a.y), thick(b.y), i < 3 ? 6 : 3, WOOD, WOOD, a.y + 0.3); }
     /** Twigs along the way from a to b, off to all sides and forwards, and one on from its end; none goes far out of the crown. */
     const brush = (a: Vector3, b: Vector3, n: number, long: number, wide: number) => {
         const d = b.clone().sub(a).normalize(), turn = r2() * 6.28;

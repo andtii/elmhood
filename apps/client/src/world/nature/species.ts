@@ -5,6 +5,7 @@
 import { BufferGeometry, Color, Vector3 } from 'three';
 import { Geo, hsl, type V3 } from './geo.ts';
 import { rng } from './rand.ts';
+import { roots } from './roots.ts';
 import { BARK_M, barkU, type Bark, type Species } from './placement.ts';
 
 export { SPECIES, type Species } from './placement.ts';
@@ -66,8 +67,8 @@ function limb(g: Geo, a: V3, b: V3, r0: number, r1: number, seg: number, c: Colo
 }
 /** A trunk from under the ground up to `b`, damp and dark at its foot. */
 function footed(g: Geo, b: V3, r0: number, r1: number, seg: number, c: Color, bark: Bark, cTop?: Color) {
-    const a: V3 = [0, -0.3, 0], k = (DAMP_M + 0.3) / (b[1] + 0.3), at: V3 = [b[0] * k, DAMP_M, b[2] * k], r = r0 + (r1 - r0) * k, there = c.clone().lerp(cTop ?? c, k);
-    limb(g, a, at, r0, r, seg, c.clone().multiplyScalar(0.42), bark, 0, there);
+    const k = (DAMP_M + 0.3) / (b[1] + 0.3), at: V3 = [b[0] * k, DAMP_M, b[2] * k], r = r0 + (r1 - r0) * k, there = c.clone().lerp(cTop ?? c, k);
+    roots(g, at, r0, r, seg, bark, c.clone().multiplyScalar(0.42), there, Math.round(r0 * 1000));
     limb(g, at, b, r, r1, seg, there, bark, DAMP_M + 0.3, cTop);
 }
 /** So high (m) it is darker. */
@@ -86,7 +87,7 @@ function broadleaf(s: CrownSpec): Model {
     const mid: V3 = [lean[0] * 0.4, s.trunkTop * 0.5, lean[2] * 0.4];
     if (birch) {
         const k = FOOT_M / mid[1], up: V3 = [mid[0] * k, FOOT_M, mid[2] * k], at = s.trunkR * (1.15 - 0.3 * k);
-        limb(trunk, [0, -0.3, 0], up, s.trunkR * 1.25, at, 7, FOOT, skin, 0, BARK);
+        roots(trunk, up, s.trunkR * 1.25, at, 7, skin, FOOT, BARK, s.seed);
         limb(trunk, up, mid, at, s.trunkR * 0.85, 7, BARK, skin, FOOT_M + 0.3);
     } else footed(trunk, mid, s.trunkR * 1.15, s.trunkR * 0.85, 7, BARK, skin);
     limb(trunk, mid, lean, s.trunkR * 0.85, s.trunkR * 0.6, 7, BARK, skin, mid[1] + 0.3);
