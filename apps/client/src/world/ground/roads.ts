@@ -20,7 +20,8 @@ import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
-import { layMends, layYards } from './layMends.ts';
+import { forecourtsOf } from './forecourts.ts';
+import { layForecourts, layMends, layYards } from './layMends.ts';
 import { yardWay } from './yardPaint.ts';
 import { nearTrack, trackAt, tracksOver } from './atTracks.ts';
 import { lowAt, lowKerbs, nearLow } from './driveKerbs.ts';
@@ -58,6 +59,8 @@ const OPEN_FROM = WIDE + 2;
 const LOT_RIM = 0.53;
 /** The snow that may lie where streets meet (0..1), and over how many metres it eases into a street's own lanes. */
 const CROSSED = 0.2, EASE = 4;
+/** So much narrower at each side may a street be than the pipeline paved up to (m). */
+const SLACK = 1.3;
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
 const C = {
@@ -318,6 +321,18 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     layMends(g, asphalted, iron.filter((i) => i.k === 'cover'), marks, (x, z) => { const d = fc.at(x, z); return d < -RIM && lotAt(x, z) ? -OPEN_FROM : d; }, (p) => fc.at(p[0], p[1]) < -0.08 && offTracks(p) && !painted.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)
         && Math.min(p[0] - t.bounds.minX, t.bounds.maxX - p[0], p[1] - t.bounds.minZ, t.bounds.maxZ - p[1]) > 0.1
         && drive.filter((d, i) => { const [x0, z0, x1, z1] = reach[i]!; return p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1 && lineDist(d.r.pts, p[0], p[1]) < d.r.width / 2; }).length < 2);
+
+    // the asphalt from the pavement on to a large house: its own joint, drains and mends
+    const before = pavedAreas.filter((a) => a.road && !a.level && stuff.get(byEdge.get(a.road) ?? -1) === WALK && a.surface !== 'sett' && a.surface !== 'red' && a.surface !== 'sedum')
+        .map((a) => ({ a, x0: Math.min(...a.ring.map((p) => p[0])), x1: Math.max(...a.ring.map((p) => p[0])), z0: Math.min(...a.ring.map((p) => p[1])), z1: Math.max(...a.ring.map((p) => p[1])) }));
+    if (before.length) {
+        const walked = roads.filter((r) => !drive.some((d) => d.r === r));
+        const paved = (p: XZ) => fp.at(p[0], p[1]) < -0.03 && top(p[0], p[1]) > KERB_H * 0.98 && stuff.get(fp.ownerAt(p[0], p[1])) === WALK
+            && Math.min(p[0] - t.bounds.minX, t.bounds.maxX - p[0], p[1] - t.bounds.minZ, t.bounds.maxZ - p[1]) > 0.1 && !walked.some((r) => lineDist(r.pts, p[0], p[1]) < r.width / 2 + 0.1);
+        const own = (p: XZ) => paved(p) && before.some((q) => p[0] > q.x0 && p[0] < q.x1 && p[1] > q.z0 && p[1] < q.z1 && inRing(p, q.a.ring) && !q.a.holes?.some((h) => inRing(p, h)));
+        // (a street drawn narrower than the map has it: what is left between is paved too)
+        layForecourts(g, laid.flatMap((s) => forecourtsOf(s, PAVE_W, (p) => own(p) || (lineDist(s.pts, p[0], p[1]) < s.width / 2 + PAVE_W + SLACK && paved(p)))), C.walk, marks, own, KERB_H);
+    }
 
     const yards = t.areas.filter((a) => a.kind === 'industrial' || a.kind === 'commercial');
     if (yards.length) {

@@ -50,10 +50,15 @@ export function layIron(t: GenTile, streets: Street[], b: SurfaceBuilder, fc: Fi
     const all = ironOf(streets, t.bounds, (x, z) => fc.at(x, z), free);
     for (const { k, p, t: d } of all) {
         if (k === 'cover') { disc(b, g, p, 0.36, 0, RIM); disc(b, g, p, 0.3, 0.002, IRON); continue; }
-        rect(b, g, p, d, 0.25, 0.2, 0, DARK);
-        for (const u of [-0.15, 0, 0.15]) rect(b, g, [p[0] + d[0] * u, p[1] + d[1] * u], d, 0.045, 0.19, 0.002, IRON);
+        layDrain(b, g, p, d);
     }
     return all;
+}
+
+/** A drain's grate; `up`: so far above where the street's lie (m). */
+export function layDrain(b: SurfaceBuilder, g: Grid, p: XZ, d: XZ, up = 0) {
+    rect(b, g, p, d, 0.25, 0.2, up, DARK);
+    for (const u of [-0.15, 0, 0.15]) rect(b, g, [p[0] + d[0] * u, p[1] + d[1] * u], d, 0.045, 0.19, up + 0.002, IRON);
 }
 
 function vert(b: SurfaceBuilder, g: Grid, x: number, z: number, up: number, c: Tint) {
