@@ -10,6 +10,7 @@ import type { Landmark } from './landmark.ts';
 import { frontsOf, withHomes, withPast, withoutFelled, type Edges } from './gardens/overEdges.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
+import { withMeasuredTrees } from './nature/placement.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { PITCH_CLEARINGS } from './pitches.ts';
 import { OPENED } from './nature/opened.ts';
@@ -117,8 +118,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(withPast(wet, edgeWays[id]), town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, whole: edgeWays[id]?.whole, again: edgeWays[id]?.again, land: edgeWays[id]?.land, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, withYardBays(gapsInBays(s, tile), tile));
         const ready = withBenches(withPathLamps(clearTrees(withEdge(withHomes(withoutFelled(tile, edgeWays[id]), edgeWays[id]), edgeWays[id]?.edge), clearingsOf(tx, ty))), [...benchesByTile.get(id) ?? [], ...playBenches(id), ...courseBenches(id)]);
-        const measuredTrees = courseTrees.get(id);
-        return measuredTrees ? { ...ready, measuredTrees } : ready;
+        return withMeasuredTrees(ready, courseTrees.get(id));
     })();
 }
 
