@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromSwedish } from './events.ts';
 import {
-    adAllowed, dayOrder, hashInts, hourPlan, onAir, pickVariant, plays, reportPlays, stationHere, stationOpen,
+    adAllowed, dayOrder, hashInts, hourPlan, onAir, pickVariant, plays, reportPlays, stationAt, stationHere, townStations, stationOpen,
     GAP, REPORT_EVERY, type RadioAd, type RadioManifest, type RadioStation,
 } from './radio.ts';
 import { hashString } from './hash.ts';
@@ -203,6 +203,9 @@ test('a place\'s station is open only there; the one to play falls back to the o
     assert.ok(!stationOpen(sport, []));
     assert.ok(stationOpen(sport, ['skatepark']));
     const all = [everywhere, sport];
+    assert.deepEqual(townStations(all), [everywhere]);
+    assert.equal(stationAt(all, 'skatepark'), sport);
+    assert.equal(stationAt(all, 'badhuset'), null);
     assert.equal(stationHere(all, ['paradisfjallet'], 'sport', 'mockeln'), 'sport');
     assert.equal(stationHere(all, [], 'sport', 'mockeln'), 'mockeln');
     assert.equal(stationHere(all, [], 'sport', ''), '');

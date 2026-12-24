@@ -61,6 +61,13 @@ export type RadioStation = {
 export const stationOpen = (st: RadioStation, here: readonly string[]): boolean =>
     !st.places?.length || st.places.some((p) => here.includes(p));
 
+/** The stations heard all over town: not those of some places only. */
+export const townStations = (stations: readonly RadioStation[]): RadioStation[] => stations.filter((s) => !s.places?.length);
+
+/** The station of a place, whose songs a game there plays as its own music; null when it has none. */
+export const stationAt = (stations: readonly RadioStation[], place: string): RadioStation | null =>
+    stations.find((s) => s.places?.includes(place)) ?? null;
+
 /** The station to play, given the one chosen and the one before it (chosen before a place's station):
  *  the chosen while it can be heard here, else the one before, else off (''). */
 export function stationHere(stations: readonly RadioStation[], here: readonly string[], chosen: string, before: string): string {

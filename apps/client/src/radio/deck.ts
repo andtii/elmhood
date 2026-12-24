@@ -25,7 +25,7 @@ export class Deck {
     private failed = 0;
     private retry = 0;
 
-    /** Heard through `out`, or without one straight from the element (a game's own music, berget/music.ts). */
+    /** Heard through `out`, or without one straight from the element (a game's own music, portalgame/music.ts). */
     constructor(ac?: AudioContext, out?: AudioNode) {
         this.el.preload = 'auto';
         if (ac && out) { this.node = ac.createMediaElementSource(this.el); this.node.connect(out); }

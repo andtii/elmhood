@@ -1,5 +1,5 @@
 // The mountain's own sounds, made here: the wind of one's speed, the edges in the snow (dry and
-// scraping when it is hard, soft when it is deep), landings and falls. Not the music (music.ts).
+// scraping when it is hard, soft when it is deep), landings and falls. Not the music (portalgame/music.ts).
 import { ambienceBus } from '../ambience/bus.ts';
 
 export class Sound {

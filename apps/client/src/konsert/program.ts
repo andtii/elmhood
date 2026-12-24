@@ -1,6 +1,6 @@
 // The concert in the park: when it is, when its stage stands there, and what is played (docs/design/konsert.md).
 // Pure, tested. Nothing is sent: every page reckons it from the clock and the radio's own songs.
-import { hashString, songSrc, type RadioManifest, type RadioPlay, type RadioSong } from '@elmhood/protocol';
+import { hashString, songSrc, townStations, type RadioManifest, type RadioPlay, type RadioSong } from '@elmhood/protocol';
 import { dayMin, momentOf, weekdayOf, type Limits } from '../world/badWeather.ts';
 
 const MIN = 60_000, HOUR = 60 * MIN, FRIDAY = 4;
@@ -37,7 +37,7 @@ export const NAMES: readonly string[] = ['Linnea Vass', 'Elsa Strand', 'Tora Vas
 
 /** Every song a band here can play, the stations' in turn, always in the same order. */
 export function songsFor(m: RadioManifest): RadioSong[] {
-    const lists = m.stations.filter((s) => !QUIET.has(s.id)).map((s) => s.songs.filter((x) => !NAMES.includes(x.artist)).sort((a, b) => hashString(a.id) - hashString(b.id) || (a.id < b.id ? -1 : 1)));
+    const lists = townStations(m.stations).filter((s) => !QUIET.has(s.id)).map((s) => s.songs.filter((x) => !NAMES.includes(x.artist)).sort((a, b) => hashString(a.id) - hashString(b.id) || (a.id < b.id ? -1 : 1)));
     const out: RadioSong[] = [];
     for (let i = 0; i < Math.max(0, ...lists.map((l) => l.length)); i++) for (const l of lists) if (l[i]) out.push(l[i]!);
     return out;
