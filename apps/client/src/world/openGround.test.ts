@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { GROUND, OPEN_KINDS, OPEN_STEP, grassAt, meanOpen, openColour, openPicture, openShare, openSide, tallAt } from '@elmhood/town-kit';
+import { GROUND, OPEN_KINDS, OPEN_STEP, ROAD, grassAt, meanOpen, openColour, openPicture, openShare, openSide, tallAt } from '@elmhood/town-kit';
 import { edgeWays } from '../../../../tools/scripts/edgeWays.ts';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { withHomes } from './gardens/overEdges.ts';
 import { CLASS, COLOUR_N, COLOUR_STEP, cellCorner, classAt, lightCell, pngIndices } from './light/lightWork.ts';
+import { LEAVES } from './ground/materials.ts';
 import { groundColourAt } from './light/tileColour.ts';
 import { decodeMid } from './mid/format.ts';
 import { mownBeyond } from './mown.ts';
@@ -35,6 +36,20 @@ describe('open ground', () => {
         }
         const [base, , farm] = OPEN_KINDS.map(meanOpen);
         expect(farm![0] - base![0]).toBeGreaterThan(5);
+    });
+    it('is nowhere taken for a beech wood\'s fallen leaves, which are', () => {
+        // (the shader goes by how red the paint is, in linear colour)
+        const linear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), red = ([r, g]: readonly number[]) => linear(r!) / linear(g!);
+        const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+        let most = 0;
+        for (const kind of OPEN_KINDS) for (let i = 0; i < 8000; i++) for (const blades of [false, true]) most = Math.max(most, red(openColour(kind, (i % 80) * 13.7 - 9000, Math.floor(i / 80) * 21.3 - 4000, blades)));
+        // the map's areas, and whatever else ground.ts paints with a colour of its own (shore, paths, the railway's bed)
+        const own = [...readFileSync(resolve(ROOT, 'apps/client/src/world/ground.ts'), 'utf8').matchAll(/#[0-9a-f]{6}/g)].map(([c]) => c);
+        expect(own.length).toBeGreaterThan(3);
+        for (const c of [...Object.entries(GROUND).flatMap(([k, c]) => (k === 'beech' ? [] : [c])), ...Object.values(ROAD), ...own]) most = Math.max(most, red(hex(c)));
+        expect(most).toBeGreaterThan(1.7);   // (the needles)
+        expect(most).toBeLessThan(LEAVES[0]);
+        expect(red(hex(GROUND.beech!))).toBeGreaterThan(LEAVES[1]);
     });
     it('lies in shade where the grass stands high, and a kind keeps nearly its middle colour: the far land is painted with that', () => {
         const mean = (kind: (typeof OPEN_KINDS)[number], blades: boolean) => { let s = 0; for (let i = 0; i < 8100; i++) s += openColour(kind, (i % 90) * 37, Math.floor(i / 90) * 37, blades)[1] / 8100; return s; };

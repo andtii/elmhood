@@ -15,7 +15,7 @@ const MIX: Record<string, number[]> = {
     f: [0.05, 0.05, 0.2, 0.45, 0.25],   // Småland mixed forest: mostly spruce and pine, birch
     fn: [0, 0, 0.05, 0.55, 0.4],
     fb: [0.25, 0.3, 0.45, 0, 0],
-    fk: [0.52, 0.36, 0.06, 0.06, 0],    // a beech wood (discgolf/course/courses.ts): the two broad ones, the nearest there is to beech
+    fk: [0.55, 0.38, 0.06, 0.01, 0],    // a beech wood (discgolf/course/courses.ts): the two broad ones, the nearest there is to beech
     t: [0.45, 0.3, 0.2, 0.03, 0.02],    // mapped town trees: linden / maple avenues, birches
     tb: [0.5, 0.3, 0.2, 0, 0],
     tn: [0, 0, 0, 0.6, 0.4],

@@ -148,17 +148,23 @@ const BANK_VARYING = /* glsl */`
 varying vec2 vBank;
 #endif
 `;
+/** How much redder than green (linear) the paint of a floor of fallen leaves is: none below the first, wholly from the second on. A wood's
+ *  needles reach some 1.8, `GROUND.beech` is at 2.4, and no other paint on the terrain may come over the first (openGround.test.ts). */
+export const LEAVES = [1.95, 2.25] as const;
 const TERRAIN_FRAG = /* glsl */`
 {
     vec3 c = diffuseColor.rgb;
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
     float green = smoothstep(0.3, 0.55, (mx - mn) / max(mx, 1e-4));
+    float leaves = smoothstep(${LEAVES[0].toFixed(2)}, ${LEAVES[1].toFixed(2)}, c.r / max(c.g, 1e-4)); // (a beech wood's floor: fallen leaves, no grass)
+    green *= 1.0 - leaves;
     vec4 d1 = texture2D(uDetail, vWxz * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 d2 = texture2D(uDetail, vWxz * 0.0613 + vec2(0.37, 0.71), 4.0); // (clumps and mottling: no blades four times as long)
     vec4 mc = texture2D(uMacro, vWxz * 0.013);
     float grass = d1.a * 0.65 + d2.a * 1.05 - 0.35; // (the clumps' mottling more than doubled: a lawn far off is not one even green)
     float hard = d1.r * 0.6 + d2.r * 0.4;
     diffuseColor.rgb *= mix(hard, grass, green) * 2.0 * (0.84 + 0.32 * mc.r);
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.5, 0.42, 0.42), vec3(1.6, 1.62, 1.5), smoothstep(0.3, 0.7, d1.b * 0.6 + d2.b * 0.4)), leaves);
     // the tips are yellower than what is down between the blades
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 0.94), vec3(1.14, 1.0, 0.86), smoothstep(0.3, 0.7, grass)), green);
     // patches of drier / lusher grass
@@ -278,6 +284,6 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
         if (shore) s.uniforms.uLakeWeather = lakeWeather;
         if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uLakeWeather;\nvarying vec2 vShore;\nvarying float vWy;\n' + BANK_VARYING + LAP);
     };
-    m.customProgramCacheKey = () => `elmhood-ground-terrain-7${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-9${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
 }

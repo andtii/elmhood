@@ -81,10 +81,11 @@ drawing, trunk collisions and disc flight share one placement. Course benches us
 
 Where a course has been measured, its look says more. `sign: [on, right]` puts a hole's sign so many metres along
 the line of play and to the right of the mat's middle (`false` on an `extra`: no sign), and `pad` gives a mat its size, a
-plank deck behind it (`deck`, metres) or no white frame (`bare`). `floor` lays the mats on the leaves with a
-row of rubber tiles before each, not on gravel. `pipe` is the colour of a map board hung in one bent pipe.
+plank deck behind it (`deck`, metres), its sign lying on that (`flat`) or no white frame (`bare`). `floor` lays the mats on the leaves with a
+row of rubber tiles before each, not on gravel, with no worn ring round its baskets. `pipe` is the colour of a map board hung in one bent pipe.
 `things` are the rocks, heaps of stones, picnic tables, logs, stumps and plates with words or an arrow round the
 holes: they go in the tile's merged mesh and collider, no draw call each. `beech` is a ring in which the forest's scattered
-trees are grown as a beech wood: the two broad trees the game has, no species of its own. In a tile's
+trees are grown as a beech wood: the two broad trees the game has, no species of its own, and fewer (`OPEN` in `courses.ts`: an old one is open, as the laser counts it),
+and on a floor of fallen leaves (`GROUND.beech`, an area laid over the forest's as the tile is loaded). In a tile's
 `discgolf.ts` write such places relative to the tee, so that moving a tee in `games.json` moves them all
 (`by` in `town/tiles/+2_-3/discgolf.ts`).

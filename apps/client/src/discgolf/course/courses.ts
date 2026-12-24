@@ -3,7 +3,7 @@
 // are lit comes from the same tile's discgolf.ts, found by path like skate.ts. So the tees, signs,
 // baskets, map board, lamps and the fairways through the wood are the same for every course, and a
 // new one is two plain files in a tile. Pure, tested.
-import type { GenTile } from '@elmhood/town-kit';
+import { placeChance, type GenTile } from '@elmhood/town-kit';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { tileId, tileOfWorld, type Board, type CourseHole } from '@elmhood/protocol';
 import { tileAt as tileOf } from '../../world/tileAt.ts';
@@ -20,7 +20,7 @@ export type HoleLook = { left?: boolean; width?: number; sign?: Beside; pad?: Pa
 /** A place beside a tee's middle, in metres: how far on along the line of play, how far to the right. */
 export type Beside = [on: number, right: number];
 /** A mat that isn't 3 by 1.5 m: its size, and with `deck` so much of a plank deck behind it. */
-export type Pad = { l?: number; w?: number; deck?: number; /** without the white boards round it */ bare?: boolean };
+export type Pad = { l?: number; w?: number; deck?: number; /** without the white boards round it */ bare?: boolean; /** its sign lies on the deck, not on a post */ flat?: boolean };
 
 /** What stands round the holes, in world metres; `a` turns it (a LocalFrame's angle: its long side along (cos a, sin a)). */
 export type Thing =
@@ -126,10 +126,20 @@ const benches = COURSES.flatMap((c) => c.benches ?? []);
 export const courseBenches = (id: string) => benches.filter((b) => tileAt(b.p) === id);
 
 const beeches = COURSES.flatMap((c) => (c.beech ? [c.beech] : []));
-/** The tile with the scattered trees of a course's beech wood of its kind; the same object where there is none. */
-export function beechWood<T extends Pick<GenTile, 'trees'>>(t: T, rings: readonly XZ[][] = beeches): T {
-    const turns = (q: GenTile['trees'][number]) => q[3] === 'f' && rings.some((r) => inRing(r, q[0], q[1]));
-    return rings.length && t.trees.some(turns) ? { ...t, trees: t.trees.map((q): GenTile['trees'][number] => (turns(q) ? [q[0], q[1], q[2], 'fk'] : q)) } : t;
+/** An old beech wood is open: so many of the trees the pipeline scatters in a ring stay. With the measured ones that is the 0.8 on
+ *  100 m² the laser counts at Älmhult's course, where all of them would be nearly twice as many. By the place, so they are always the same. */
+const OPEN = 0.47;
+/** The tile with a course's beech wood: the scattered trees in it of that kind and fewer, and its floor of leaves, over the
+ *  forest's and under what else the map has there. The same object where there is none. */
+export function beechWood<T extends Pick<GenTile, 'trees' | 'areas' | 'bounds'>>(t: T, rings: readonly XZ[][] = beeches): T {
+    const { minX, minZ, maxX, maxZ } = t.bounds, near = rings.filter((r) => Math.min(...r.map((p) => p[0])) < maxX && Math.max(...r.map((p) => p[0])) > minX && Math.min(...r.map((p) => p[1])) < maxZ && Math.max(...r.map((p) => p[1])) > minZ);
+    const wood = t.areas.findLastIndex((a) => a.kind === 'forest');
+    if (!near.length || wood < 0) return t;
+    const areas = near.map((ring): GenTile['areas'][number] => ({ id: 'beech', kind: 'beech', ring: ring.map(([x, z]): XZ => [x, z]) }));
+    return {
+        ...t, areas: [...t.areas.slice(0, wood + 1), ...areas, ...t.areas.slice(wood + 1)],
+        trees: t.trees.flatMap((q): GenTile['trees'] => (q[3] !== 'f' || !near.some((r) => inRing(r, q[0], q[1])) ? [q] : placeChance(q[0], q[1], 7) < OPEN ? [[q[0], q[1], q[2], 'fk']] : [])),
+    };
 }
 
 /** Keep real trunks after the filler trees are cleared. They go through the ordinary
