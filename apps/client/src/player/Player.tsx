@@ -99,7 +99,7 @@ import { ARM, heldOut } from '../selfie/frame.ts';
 import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../selfie/state.ts';
 import { cameraWay, shoulderWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
-import { view as hudView } from '../hud/view.ts';
+import { togglePhoto, view as hudView } from '../hud/view.ts';
 import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
 import { onToy } from '../swings/figure.ts';
@@ -872,15 +872,18 @@ export const Player = component((ctx) => {
         if (hud.carry !== carry) hud.carry = carry;
 
         // gamepad Back opens and closes the town map (M and the button: map/Map.tsx)
-        if (input.justPressed('map')) mapToggle.fn?.();
+        // (in photo mode nothing is seen but the town: nothing opens by the gamepad there, and B leaves it)
+        const bare = hudView.photo;
+        if (input.justPressed('map') && !bare) mapToggle.fn?.();
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
-        if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
+        if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
+        else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
-        if (input.justPressed('menu') && !gameNow() && !frozen) openPanel('menu');
+        if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic
-        if (input.justPressed('emotes') && !gameNow() && !frozen) toggleWheel(true);
+        if (input.justPressed('emotes') && !gameNow() && !frozen && !bare) toggleWheel(true);
         if (input.justPressed('mic') && !gameNow() && !frozen) void toggleMic();
         still = frozen;
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
