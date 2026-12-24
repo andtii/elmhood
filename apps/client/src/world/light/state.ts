@@ -4,6 +4,7 @@ import { tileId } from '@elmhood/protocol';
 import { LAKE_N, LIGHT } from './size.ts';
 import { WADE } from '../water/lake.ts';
 import type { LandingTile } from '../../map/landing.ts';
+import type { Pasture } from './pastures.ts';
 
 /** The cells drawn now, by tile id, and a number that changes whenever they do (for the far layer). */
 export const light = { shown: new Set<string>(), version: 0, coming: 0, failed: 0, waitingForLine: false,
@@ -43,6 +44,8 @@ export function deepAt(x: number, z: number, ground: (x: number, z: number) => n
 
 /** What a landing must keep clear of in the cells shown (lightPlan.landingOf), by cell id. */
 export const lightLanding = new Map<string, LandingTile>();
+/** The pastures whose middle lies in a cell shown, by its id: what grazes in them is there with it (wildlife/). */
+export const pastures = new Map<string, readonly Pasture[]>();
 
 /** The nearest place to (x, z) where the water is no deeper than one wades, on the light ground shown, searched in
  *  rings 10 m apart out to `reach`; null when there is none (the cells aren't there). */

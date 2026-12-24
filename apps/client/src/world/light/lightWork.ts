@@ -17,6 +17,7 @@ import { onPlace, type Place } from './farms.ts';
 import type { Packed, Trimesh } from '../packed.ts';
 import { groundGrid, type GroundGrid } from './groundGrid.ts';
 import { streams, type Streams } from '../water/streams.ts';
+import { inPasture, type Pasture } from './pastures.ts';
 import { BASIN_AT, WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
 import { countrySigns } from './countrySigns.ts';
@@ -84,6 +85,8 @@ export type LightCell = {
     roads: RoadMesh | null;
     /** the houses it draws (houses.ts, houseBuild.ts): one mesh and what is solid of them; set by the worker (lightJob.ts) */
     houses?: { mesh: Packed; solid: Trimesh } | null;
+    /** the pastures whose middle lies in it (pastures.ts); set by the worker */
+    pastures?: Pasture[];
 };
 
 /** A cell's corner: tile (tx, ty) covers x in [250·tx, 250·(tx+1)), z in (−250·(ty+1), −250·ty]. */
@@ -386,7 +389,7 @@ export function brookMap(b: MidBlock, classes: Uint8Array, blocks?: BrookBlocks)
 /** `lakeWindow`: the level of each lake pixel of the cell and LAKE_MARGIN round it (NaN: not a lake), one level
  *  per lake (water/levels.ts); without it each lake pixel's own model, smoothed (tests). `listed`: the level crossings
  *  whose crosses and signals are drawn elsewhere (town/crossings.json). */
-export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks | null): LightCell {
+export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: number, rails: RailSegs, edges: Edges = {}, colours: EdgeColours = {}, lakeWindow?: Float32Array, farRoads: FarRoad[] = [], sites: Site[] = [], houses: FarHouse[] = [], listed: readonly { x: number; z: number }[] = [], places: readonly Place[] = [], stones: readonly Cairn[] = [], blocks?: BrookBlocks | null, pastures: readonly Pasture[] = []): LightCell {
     const c = cellCorner(tx, ty);
     // the sites reaching into it (sites.ts): their pads' levels, from the land as it is, the same in every cell
     const levels = sites.flatMap((s) => s.pads.map((p) => padLevel(p, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))));
@@ -468,6 +471,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     for (const { tree } of places) if (tree && tree[0] >= c.x && tree[0] < c.x + LIGHT && tree[1] >= c.z && tree[1] < c.z + LIGHT) trees.push(tree[0], tree[1], -tree[2]);
     // tall grass on its fields, by the same rule as a tile's (tileColour.ts meadowOf)
     const field = (x: number, z: number) => {
+        // (grazed short in a pasture, but for a tussock here and there and along its fence)
+        if (pastures.some((p) => inPasture(p, x, z, -1.6)) && hash01(x, z, 31) > 0.09) return null;
         const open = OPEN_CLASS[classAt(b, classes, x, z)];
         return open && openShare(x, z, homes) > 0.9 && !mown.some((r) => inRing(r, x, z)) && !nearestRail(rails, x, z, 3 + MEADOW_OFF) && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(places.length && onPlace(places, x, z, MEADOW_OFF)) ? open : null;
     };

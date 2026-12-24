@@ -29,6 +29,8 @@ import { endOffer, offer, offerTick, pickFor, step as stepTo, type Giver } from 
 import { remotes } from '../net/net.ts';
 import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
+import { pastures } from '../world/light/state.ts';
+import type { Pasture } from '../world/light/pastures.ts';
 
 export type Rig = {
     neck: { y: number; z: number };
@@ -39,6 +41,8 @@ export type Rig = {
 export type Species = {
     name: string;
     herds(t: GenTile): Herd[];
+    /** those in a pasture between the towns (grazers.ts) */
+    pastured?(p: Pasture): Herd[];
     rig: Rig;
     parts(): { body: BufferGeometry; head: BufferGeometry; leg: BufferGeometry };
     material: Material;
@@ -157,7 +161,8 @@ export function animalLayer(S: Species) {
                 sync = 0;
                 shrubs = shrubsNow();
                 for (const id of tileData.keys()) if (!herds.has(id)) herds.set(id, S.herds(tileData.get(id)!).map(kept));
-                for (const id of herds.keys()) if (!tileData.has(id)) {
+                if (S.pastured) for (const [id, list] of pastures) if (!herds.has(id)) herds.set(id, list.flatMap((q) => S.pastured!(q)).map(kept));
+                for (const id of herds.keys()) if (!tileData.has(id) && !(S.pastured && pastures.has(id))) {
                     for (const { keys } of herds.get(id)!) for (const key of keys) locals.delete(key);
                     herds.delete(id);
                 }
@@ -266,7 +271,7 @@ export function animalLayer(S: Species) {
                     if (!close && !frustum.intersectsSphere((ball.center.set(x, ground + 0.5, z), ball))) continue;
                     const { bodies, heads, legs, gear: gearPool } = pools[close ? 0 : 1];
 
-                    const c = mem.young ? tint : WHITE;
+                    const c = mem.coat ?? (mem.young ? tint : WHITE);
                     const s = S.size * k, legsAt = S.rig.legs, sin = Math.sin(L.yaw), cos = Math.cos(L.yaw);
                     // on a slope: by the ground under each hoof near by, along the body alone from far off
                     const under = (lx: number, lz: number) => heightAt(x + (lx * cos + lz * sin) * s, z + (lz * cos - lx * sin) * s) ?? ground;

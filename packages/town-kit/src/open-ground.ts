@@ -90,6 +90,9 @@ export function openColour(kind: OpenKind, x: number, z: number, blades = false)
   return [c[0] * light, c[1] * light, c[2] * light];
 }
 
+/** Whether what the map calls farmland is a crop at (x, z), not ley or meadow. */
+export function cropAt(x: number, z: number): boolean { const { pi, pj } = parcelAt(x, z); return at(pi, pj, 5) < SHARES.farmland[0]![0]; }
+
 /** How high the grass stands on open ground at (x, z), 0 (mown, or a crop) to 1, by its parcel: a meadow's dry patches and the strip between two
  *  highest, a pasture's in tussocks, a ley's hardly. */
 export function tallAt(kind: OpenKind, x: number, z: number): number {
