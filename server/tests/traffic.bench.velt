@@ -3,7 +3,8 @@
 // graph and a sum over everything sent to every player: two versions that print the same sum sent the
 // same cars. Not a test: velt build --release, then run it in server/ with the walk's file.
 // Before the file: "buses" has the cars keep clear of Älmhult's buses as in the server (busroad.velt), and a number
-// is the time it starts at (epoch ms); "alone" leaves out where they stand behind the cars at a closed crossing.
+// is the time it starts at (epoch ms); "alone" leaves out where they stand behind the cars at a closed crossing, "noway" that
+// cars keep out of a junction a bus is about to drive through.
 import { readFile } from "velt/fs";
 import { args } from "velt/process";
 import {
@@ -119,7 +120,7 @@ export async function main(): Promise<void> {
       onBuses += buses.length / 2;
     }
     t = u;
-    crowd.update(now, spots, buses);
+    crowd.update(now, spots, buses, road != null && !given.includes("noway") ? road.ahead() : []);
     u = performance.now();
     if (on) {
       joinMs += u - t;

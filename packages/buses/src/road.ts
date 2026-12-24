@@ -3,7 +3,7 @@
 // pages draw the bus by. Pure; Velt compiles it.
 import type { Spot } from '../../traffic/src/people.ts';
 import { DRIVE_HALF_LEN } from '../../protocol/src/drive.ts';
-import { DOOR, lengthOf, placeBus, pointAt, seenAt, tailFirst, type Line, type Live, type Place, type Point, type Prepared } from './plan.ts';
+import { DOOR, lengthOf, placeBus, pointAt, poseOf, schedOf, seenAt, tailFirst, type BusPose, type Line, type Live, type Place, type Point, type Prepared } from './plan.ts';
 
 /** Places on a bus: one a car's length at its front and one at its back (between them there is no room for a car). */
 const EACH = 2;
@@ -27,8 +27,12 @@ function keptBack(l: Line, mid: number, len: number): number {
     return -1;
 }
 
-/** The places on every bus on the road at epoch ms `t`. */
-export function busSpots(p: Prepared, t: number, live: Live, under: number = 0): Spot[] {
+/** The cars keep out of a junction that a bus drives through within so many seconds: its way that far on, a point every so many metres. */
+const SOON = 5, STEP = 4;
+const later: BusPose = { s: 0, v: 0, stop: -1, standing: false };
+
+/** The places on every bus on the road at epoch ms `t`. `ahead`: where to put the way each drives next (SOON; x, z, x, z ...). */
+export function busSpots(p: Prepared, t: number, live: Live, under: number = 0, ahead: number[] = []): Spot[] {
     const out: Spot[] = [];
     for (const b of seenAt(p, t, live)) {
         const trip = p.tt.trips[b.run.trip], len = lengthOf(p.tt.routes[trip.r]), line = p.lines[trip.sh];
@@ -39,6 +43,12 @@ export function busSpots(p: Prepared, t: number, live: Live, under: number = 0):
         for (let k = 0; k < EACH; k++) {
             const off = (k === 0 ? 1 : -1) * (len / 2 - DRIVE_HALF_LEN);
             out.push({ id: idOf(b.run.trip, k, under), x: (at.ax + at.bx) / 2 + ux * off, z: (at.az + at.bz) / 2 + uz * off, vx: ux * v, vz: uz * v, rides: false, drives: true });
+        }
+        if (poseOf(schedOf(p, b.run.trip), b.run.tau + SOON * b.run.rate, later)) {
+            for (let s = b.s + DOOR; s <= later.s + DOOR && later.s > b.s; s += STEP) {
+                pointAt(line, s, held);
+                ahead.push(held.x); ahead.push(held.z);
+            }
         }
         const back = keptBack(line, b.s - (len / 2 - DOOR), len);
         if (back > 0) {
@@ -59,6 +69,8 @@ export class BusPlaces {
     private to: Map<number, Spot> = new Map<number, Spot>();
     /** when `to` is (a whole number of BUS_STEPs) */
     private due: number = -1;
+    /** the way every bus drives next, as it was last worked out (x, z, x, z ...) */
+    ahead: number[] = [];
     private readonly under: number;
 
     constructor(under: number = 0) {
@@ -71,7 +83,8 @@ export class BusPlaces {
         if (next !== this.due) {
             this.from = next - BUS_STEP === this.due ? [...this.to.values()] : busSpots(p, next - BUS_STEP, live, this.under);
             const to = new Map<number, Spot>();
-            for (const s of busSpots(p, next, live, this.under)) to.set(s.id, s);
+            this.ahead = [];
+            for (const s of busSpots(p, next, live, this.under, this.ahead)) to.set(s.id, s);
             this.to = to;
             this.due = next;
         }

@@ -231,7 +231,7 @@ for (const seed of SEEDS) {
         }
       }
     }
-    crowd.update(Math.floor(now), players, wide);
+    crowd.update(Math.floor(now), players, wide, truck ? [...places.ahead, ...truckPlaces.ahead] : places.ahead);
     tr.step(now, players, [], crowd);
     tr.gates.forEach((c, k) => {
       for (const car of tr.cars.values()) {

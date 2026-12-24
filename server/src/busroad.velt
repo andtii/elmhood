@@ -70,6 +70,21 @@ export class BusRoad {
     return p == null ? [] : this.truckPlaces.at(p, now, this.truckLive);
   }
 
+  /** The way the buses and the truck drive in the next seconds, after at() (x, z, x, z ...). */
+  ahead(): number[] {
+    if (this.truck == null) {
+      return this.places.ahead;
+    }
+    const out: number[] = [];
+    for (const v of this.places.ahead) {
+      out.push(v);
+    }
+    for (const v of this.truckPlaces.ahead) {
+      out.push(v);
+    }
+    return out;
+  }
+
   /** The level crossings' closings, from a while back on (waits.ts REMEMBER). */
   closed(list: Closing[]) {
     this.told.list = list;

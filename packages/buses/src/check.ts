@@ -90,6 +90,9 @@ export function roomSummary(): number[] {
     for (let k = 0; k < 230; k++) {
         const s = 85 + k * 0.5, t = Math.floor(checkTime(s));
         for (const b of places.at(p, t, live)) if (k % 4 === 0 && b.id >= -2) { out.push(b.x); out.push(b.z); out.push(b.vz); }
+        // the way they drive next: how far that is, and where it ends
+        if (k % 12 === 0) for (let i = Math.max(0, places.ahead.length - 2); i < places.ahead.length; i++) out.push(places.ahead[i]);
+        if (k % 12 === 0) out.push(places.ahead.length);
         if (askedAt(p, waits, t).length === 0) continue;
         const more = settleRoom(p, waits, t, checkCars(s));
         if (more.length === 0) continue;

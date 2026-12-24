@@ -44,6 +44,8 @@ export class People {
   withBuses: Spot[] = [];
   withX: number[] = [];
   withZ: number[] = [];
+  /** the way the buses drive in the next seconds (x, z, x, z ...): no car enters a junction there */
+  busWay: number[] = [];
   /** the tiles with a bus in them or beside them */
   byBus: Set<number> = new Set<number>();
   private busTiles: number[] = [];
@@ -52,9 +54,10 @@ export class People {
   private still: Map<number, Still> = new Map<number, Still>();
 
   /** The players at server time `t` (whole ms). `buses`: places along the buses (packages/buses road.ts), which cars
-   *  stop for as for a player's car; they wake no tile up, and nobody sees by them. */
-  update(t: number, players: Spot[], buses: Spot[] = []) {
+   *  stop for as for a player's car; they wake no tile up, and nobody sees by them. `busWay`: the way they drive next. */
+  update(t: number, players: Spot[], buses: Spot[] = [], busWay: number[] = []) {
     this.now = t;
+    this.busWay = busWay;
     this.all = players;
     const walkers: Spot[] = [];
     const tiles: number[] = [];
