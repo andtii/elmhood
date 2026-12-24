@@ -88,6 +88,20 @@ function loader(b: VehicleBuilder, far: boolean) {
     for (const x of [-0.6, 0.6]) b.box(x - 0.05, x + 0.05, 0.7, 0.98, R - 0.16, R - 0.05, FRAME);
 }
 
+/** A round tank along the truck, its middle at (x, y): rounded ends, two straps and its cap. */
+function tank(b: VehicleBuilder, x: number, y: number, r: number, z0: number, z1: number) {
+    const N = 12, at = (i: number, q: number, z: number): V3 => [x + Math.cos((i / N) * Math.PI * 2) * q, y + Math.sin((i / N) * Math.PI * 2) * q, z];
+    const band = (q0: number, za: number, q1: number, zb: number, s: Surface, along = 0) => { for (let i = 0; i < N; i++) { const t = ((i + 0.5) / N) * Math.PI * 2; b.quad(at(i, q0, za), at(i + 1, q0, za), at(i + 1, q1, zb), at(i, q1, zb), s, [Math.cos(t), Math.sin(t), along]); } };
+    band(r, z0 + 0.05, r, z1 - 0.05, STEEL);
+    for (const [z, d] of [[z0, -1], [z1, 1]] as const) {
+        band(r * 0.78, z, r, z - d * 0.05, STEEL, d);
+        for (let i = 0; i < N; i++) b.tri([x, y, z], at(i, r * 0.78, z), at(i + 1, r * 0.78, z), STEEL, [0, 0, d]);
+    }
+    for (const z of [z0 + 0.28, z1 - 0.28]) band(r + 0.012, z - 0.03, r + 0.012, z + 0.03, FRAME);
+    const c = z0 + 0.14;
+    b.box(x - r - 0.02, x - r + 0.08, y + 0.02, y + 0.12, c - 0.05, c + 0.05, RUBBER, true);
+}
+
 export function refuseModel(): RefuseModel {
     const b = new VehicleBuilder(), arch = WHEEL + 0.09;
     b.into = 'far';
@@ -110,11 +124,14 @@ export function refuseModel(): RefuseModel {
         b.box(Math.min(x, x + sx * 0.03), Math.max(x, x + sx * 0.03), BELT - 0.2, BELT - 0.15, F + 1.2, F + 1.42, RUBBER);
         // the step, low, as the driver is in and out all day
         b.box(sx > 0 ? HX - 0.2 : -HX, sx > 0 ? HX : -HX + 0.2, SILL - 0.1, SILL, F + 0.62, F + 1.42, FRAME, true);
-        // mirrors on their arms
-        const mx = sx * (HX + 0.1);
-        b.box(Math.min(sx * (HX - 0.05), mx), Math.max(sx * (HX - 0.05), mx), 2.4, 2.44, F + 0.3, F + 0.35, FRAME, true);
-        b.box(mx - 0.09, mx + 0.09, 1.78, 2.42, F + 0.27, F + 0.4, FRAME, true);
-        b.quad([mx - 0.075, 1.82, F + 0.404], [mx + 0.075, 1.82, F + 0.404], [mx + 0.075, 2.38, F + 0.404], [mx - 0.075, 2.38, F + 0.404], PANE, [0, 0, 1]);
+        // the mirrors, a tall one and a wide one under it, on a stay that two arms hold out from the pillar by the door
+        const mx = sx * (HX + 0.165), mz = F + 0.44, stay = sx * (HX + 0.09);
+        for (const y of [1.6, 2.46]) b.box(Math.min(sx * (HX - 0.07), stay), Math.max(sx * (HX - 0.07), stay), y, y + 0.035, mz - 0.02, mz + 0.02, FRAME, true);
+        b.box(stay - 0.016, stay + 0.016, 1.6, 2.495, mz - 0.016, mz + 0.016, FRAME, true);
+        for (const [y0, y1] of [[1.63, 1.83], [1.87, 2.43]] as const) {
+            b.box(mx - 0.08, mx + 0.08, y0, y1, mz - 0.1, mz + 0.02, FRAME, true);
+            b.quad([mx - 0.065, y0 + 0.02, mz + 0.027], [mx + 0.065, y0 + 0.02, mz + 0.027], [mx + 0.065, y1 - 0.02, mz + 0.027], [mx - 0.065, y1 - 0.02, mz + 0.027], PANE, [0, 0, 1]);
+        }
         // the lamps in front
         const lens: [V3, V3, V3, V3] = [[sx * 0.62, 0.64, F - 0.006], [sx * 1.0, 0.64, F + 0.048], [sx * 1.0, 0.84, F + 0.048], [sx * 0.62, 0.84, F - 0.006]];
         b.lens(lens, [0, 1], HEADLAMP, [0, 0, -1]);
@@ -131,7 +148,7 @@ export function refuseModel(): RefuseModel {
         const p = edge[i]!, q = edge[i + 1]!, zm = (p[0] + q[0]) / 2, a = Math.abs(zm - AXLES[0]) < Math.abs(zm - AXLES[1]) ? AXLES[0] : AXLES[1];
         if (Math.abs(zm - a) < arch && q[0] - p[0] > 1e-3) b.lip(sx * (HX - 0.084), p, q, [a, WHEEL], 0.09, RUBBER);
     }
-    b.box(-HX + 0.02, -HX + 0.5, 0.5, 0.98, -0.75, 0.45, STEEL, true);
+    tank(b, -HX + 0.3, 0.64, 0.28, -0.75, 0.55);
     b.box(HX - 0.4, HX - 0.02, 0.5, 0.98, -0.9, 0.7, FRAME, true);
 
     // the body: bevelled along the top, upright ribs, a rail along its foot
