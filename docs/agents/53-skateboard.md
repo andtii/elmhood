@@ -20,3 +20,4 @@
 - On a board X near a machine, a game's table or the tower's lift steps off (X again plays); a board carried there is put down first. A board let go anywhere (in the air, on a rail, up a quarterpipe) lies on the first solid surface below (`groundBelow`).
 - Every park has a 🛹 mark on the town map at its rack (`parkPois` in `map/pois.ts`). Each finish belongs to a physical board in the rack. Choose with a tap or the arrow keys. Number keys take the selected finish of a kind.
 - A park is built within 300 m and let go beyond 400 m. Its slab is a plane fitted to the ground under it: the DEM is rough. `?skate=off` leaves it all out. `?probe=1` adds `__elmhood.skate()`.
+- **A rack on a slab** stands on it, not on the ground under it (`underRack` in `Park.tsx`): the slab is lifted clear of every bump, so it lies 10 to 20 cm over the terrain. Its bars go from post to post, so it leans as the slope does; a BMX stands on both its wheels (`stance`).

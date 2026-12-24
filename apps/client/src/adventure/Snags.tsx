@@ -7,7 +7,7 @@ import { component } from 'sigx';
 import { Group, type Mesh } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
-import { heightAt } from '../world/terrain.ts';
+import { standOn } from '../world/ground/standOn.ts';
 import { adv, commit, line, note } from './store.ts';
 import { activeQuests, advance, stepOf, useSpot, type Quest } from './quests.ts';
 import { twistOf, type Step, SNOWED } from './twists.ts';
@@ -31,7 +31,7 @@ type Live = {
     tired: number;
 };
 
-const ground = (x: number, z: number) => heightAt(x, z) ?? me.position.y;
+const ground = (x: number, z: number) => standOn(x, z)?.y ?? me.position.y;
 
 const stop = (say: string) => (say.endsWith('.') || say.endsWith('!') ? say : `${say}.`);
 
