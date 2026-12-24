@@ -45,6 +45,7 @@ import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
 import { callApi, joinAgain, type Joined } from './join.ts';
+import { Silence, TICK } from './silence.ts';
 
 /** Other entities in our interest area. `name`, `pid`, `guest` and `look` (the figure code, '' if
  *  unknown) come from the server's Peer for the id (`peers`). `test`: a load test's, nobody to call
@@ -132,8 +133,7 @@ export async function connect(name: string, first?: Joined) {
     if (j.kind === 'refused') { hud.out = j.error; return; }
     if (j.kind === 'later') {
         console.warn(`join: ${j.error}; trying again`);
-        setTimeout(() => connect(name), retry);
-        retry = Math.min(retry * 2, 15000);
+        tryLater(name);
         return;
     }
     const token = j.kind === 'token' ? j.token : undefined;
@@ -150,29 +150,67 @@ export async function connect(name: string, first?: Joined) {
         clearInterval(sendTimer);
         sendTimer = window.setInterval(() => sendState(), 1000 / TICK_HZ);
     };
-    ws.onmessage = (ev) => onMessage(JSON.parse(ev.data) as ServerMessage);
-    ws.onclose = () => {
-        friendsOnClose();
-        safetyOnClose();
-        callReset();
-        hud.connected = false;
-        clearInterval(sendTimer);
-        remotes.clear();
-        peers.clear();
-        setGames([]);
-        clearRoster();
-        resetChat();
-        resetBikes();
-        hud.players = 0;
-        myId = -1;
-        toBodies(null);
-        toCars(null);
-        // the same player joined in another window: that one plays now, until we take over (takeOver)
-        // and a page too old for the server is so until it is loaded again
-        if (replaced || newVersion.must) return;
-        setTimeout(() => connect(name), retry);
-        retry = Math.min(retry * 2, 15000);
-    };
+    ws.onmessage = (ev) => { silence.heard(); onMessage(JSON.parse(ev.data) as ServerMessage); };
+    ws.onclose = () => lost(name);
+    silence.heard();
+    watchLine();
+}
+
+/** The line is gone: nobody is seen until we are back. */
+function lost(name: string) {
+    ws = null;
+    friendsOnClose();
+    safetyOnClose();
+    callReset();
+    hud.connected = false;
+    clearInterval(sendTimer);
+    remotes.clear();
+    peers.clear();
+    setGames([]);
+    clearRoster();
+    resetChat();
+    resetBikes();
+    hud.players = 0;
+    myId = -1;
+    toBodies(null);
+    toCars(null);
+    // the same player joined in another window: that one plays now, until we take over (takeOver)
+    // and a page too old for the server is so until it is loaded again
+    if (replaced || newVersion.must) return;
+    tryLater(name);
+}
+
+let trying: number | undefined;
+function tryLater(name: string) {
+    clearTimeout(trying);
+    trying = window.setTimeout(() => { trying = undefined; void connect(name); }, retry);
+    retry = Math.min(retry * 2, 15000);
+}
+
+/** Whether the server still says something (silence.ts). It owes us a word once we have said hello, and all the time it knows where we are. */
+const silence = new Silence();
+let watching = false;
+function watchLine() {
+    if (watching) return;
+    watching = true;
+    setInterval(() => { if (ws && silence.tick(myId < 0 || sends.told, performance.now())) letGo(); }, TICK);
+    // reason to doubt it: another network, the page seen again
+    const doubt = () => { if (ws) silence.doubt(); else if (trying !== undefined) { retry = 250; tryLater(hud.name); } };
+    window.addEventListener('online', doubt);
+    window.addEventListener('offline', doubt);
+    (navigator as { connection?: EventTarget }).connection?.addEventListener?.('change', doubt);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) doubt(); });
+}
+/** A dead line: a new one at once. (Closing it says so only after a long wait for an answer.) */
+function letGo() {
+    const old = ws;
+    if (!old) return;
+    console.warn('server: silent, connecting again');
+    old.onopen = old.onmessage = old.onclose = null;
+    old.close();
+    silence.heard();
+    retry = 250;
+    lost(hud.name);
 }
 
 let replaced = false;
@@ -242,8 +280,13 @@ const sends = new StateSends();
 
 /** Fifteen times a second; `first`: before a message the server takes by where we are. */
 function sendState(first = false) {
-    if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
-    if (sendHold.on) return;   // a rider's train going faster than trains do, where nothing is drawn
+    // mid-teleport the jump goes out as one 'teleport' once we land; a rider's train going faster than trains do, where nothing is drawn: our
+    // place isn't told, but that we are here is
+    if (travel.target || sendHold.on) {
+        const was = sends.stale(performance.now());
+        if (was) { sends.sent(was, performance.now()); say({ type: 'state', state: was }); }
+        return;
+    }
     if (sendHold.jump) { sendHold.jump = false; travel.arrived = true; }
     const p = me.position, v = me.velocity;
     const state = {
@@ -311,6 +354,8 @@ function onMessage(m: ServerMessage) {
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
         case 'signal': signaling.onSignal?.(m.from, m.data); break;
         case 'snapshot': {
+            // a hidden page's timer comes once a minute, the server's word still every other second
+            if (document.hidden && sends.stale(now)) sendState();
             asked = m.ask === undefined ? null : { ask: m.ask, at: now };
             // who is new to us (or changed) comes before where they are
             for (const p of m.peers ?? []) {
