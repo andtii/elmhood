@@ -4,7 +4,7 @@
 // posts; and the rocks, logs, tables and plates round the holes. Built a tile at a time, so each part stands on its own tile's ground. Plain geometry: it
 // needs no scene.
 import { Color } from 'three';
-import { BASKET, LocalFrame, MeshBuilder, beamBetween, boulder, boulderHeap, frameBox, lathe, picnicTable, type DiscBasket, type V3, type Yard } from '@elmhood/town-kit';
+import { BASKET, LocalFrame, MeshBuilder, beamBetween, boulder, MOSSY, boulderHeap, frameBox, lathe, picnicTable, type DiscBasket, type V3, type Yard } from '@elmhood/town-kit';
 import { nearestOnSeg, type CourseHole } from '@elmhood/protocol';
 import type { DrawnBoard } from '../../world/drawnBoards.ts';
 import { drawHole, drawMap, drawPlate } from './boards.ts';
@@ -14,8 +14,10 @@ import { NEON, type Night } from './night.ts';
 
 type H = (x: number, z: number) => number;
 
-const TURF = new Color('#3f8f45'), EDGE = new Color('#e9ebe6'), PLANK = new Color('#7a5a3f'), RUBBER = new Color('#4b4a49'), GRAVEL = new Color('#6f675b');
+const TURF = new Color('#3f8f45'), WORN = new Color('#668f6c'), EDGE = new Color('#e9ebe6'), PLANK = new Color('#7a5a3f'), RUBBER = new Color('#6b6663'), GRAVEL = new Color('#6f675b');
 const STEEL = new Color('#a9aeb1'), WEAR = new Color('#6f5a43'), SIGN_BACK = new Color('#55595b'), POST = new Color('#2c3a33');
+/** Weathered wood. */
+const GREY = new Color('#5d5044');
 const MOSS = new Color('#71833a'), ROCK = new Color('#7f7b73'), BARK = new Color('#5b5148'), CUT = new Color('#9c8566');
 
 /** What a tile's part of the courses is made of: drawn, bumped into, the signs' faces (lit at
@@ -91,14 +93,14 @@ function addTee(c: Course, hole: CourseHole, h: H, around: Around, p: Parts, mar
     const { solid, walk, lit } = p, { pad: f, sign: s, size } = teeFrames(c, hole, marker);
     // Mat 5 cm up, frame 7 cm. The collider has a walkable apron around the mat.
     if (!marker?.drop) {
-        const U = (size?.l ?? 3) / 2, V = (size?.w ?? 1.5) / 2, back = size?.deck ?? 0, edge = 0.04;
+        const U = (size?.l ?? 3) / 2, V = (size?.w ?? 1.5) / 2, back = size?.deck ?? 0, edge = c.floor ? 0.025 : 0.04;
         if (back) {
             // a deck of planks across, the mat at its front
             const n = Math.round((2 * U + back) / 0.5);
             for (let i = 0; i < n; i++) slab(solid, f, h, -U - back + i * 0.5, -U - back + i * 0.5 + 0.485, -V - 0.12, V + 0.12, 0.045, PLANK);
         } else if (c.floor && !size?.bare) slab(solid, f, h, U + edge, U + 0.54, -V, V, 0.03, RUBBER);
         else if (!c.floor) patch(solid, f, h, U + 0.6, V + 0.5, 16, 0.02, GRAVEL);
-        slab(solid, f, h, -U, U, -V, V, 0.05 + (back ? 0.01 : 0), TURF);              // the mat
+        slab(solid, f, h, -U, U, -V, V, 0.05 + (back ? 0.01 : 0), c.floor && !back ? WORN : TURF);   // the mat: old rubber, or grass on a deck
         if (!back && !size?.bare) {
             for (const v of [-V - edge, V + edge]) slab(solid, f, h, -U - edge, U + edge, v - edge, v + edge, 0.07, EDGE);
             for (const u of [-U, U]) slab(solid, f, h, u - edge, u + edge, -V, V, 0.07, EDGE);
@@ -109,23 +111,32 @@ function addTee(c: Course, hole: CourseHole, h: H, around: Around, p: Parts, mar
         for (const u of [-U, U]) slab(lit.glow, f, h, u - 0.022, u + 0.022, -V - 0.02, V + 0.02, 0.09, NEON.tee, false);
         const mid = f.P(0, 0, 0);
         lit.lamps.push({ x: mid[0], y: h(mid[0], mid[2]) + 1.2, z: mid[2], r: 4.5, k: 0.35 });
-    } else {
+    } else if (c.floor) slab(solid, f, h, -0.2, 0.2, -0.2, 0.2, 0.03, EDGE);   // a painted slab among the leaves
+    else {
         patch(solid, f, h, 0.8, 0.7, 10, 0.015, WEAR);
     }
     if (marker?.sign === false) return;
-    const sg = s.P(0, 0, 0), sy = h(sg[0], sg[2]);                        // the post on its own ground
+    const face: Pick<DrawnBoard, 'ppm' | 'draw'> = { ppm: 700, draw: (d, w, hh) => drawHole(d, w, hh, c, hole, around, marker) };
+    if (size?.flat) {
+        const [on, right] = (marker ? marker.sign : c.details?.[hole.n]?.sign) || [-2, 0], at = (u: number, v: number): V3 => { const p = f.P(on + u, right + v, 0); return [p[0], h(p[0], p[2]) + 0.065, p[2]]; };
+        const from = at(-0.32, -0.23), top = at(0.32, -0.23);
+        p.boards.push({ from, to: at(-0.32, 0.23), rise: [top[0] - from[0], top[1] - from[1], top[2] - from[2]], h: 0.64, ...face });
+        return;
+    }
+    // (a drop zone's stands low among the leaves)
+    const sg = s.P(0, 0, 0), sy = h(sg[0], sg[2]) - (c.floor && marker?.drop ? 0.75 : 0);   // the post on its own ground
     for (const m of [solid, walk]) frameBox(m, s, -0.025, 0.025, -0.06, -0.01, sy - 0.4, sy + 1.66, STEEL);
     frameBox(solid, s, -0.23, 0.23, -0.01, 0.0, sy + 0.99, sy + 1.63, SIGN_BACK);
-    p.boards.push({ from: s.P(-0.22, 0.004, sy + 1.0), to: s.P(0.22, 0.004, sy + 1.0), h: 0.62, ppm: 700, draw: (d, w, hh) => drawHole(d, w, hh, c, hole, around, marker) });
+    p.boards.push({ from: s.P(-0.22, 0.004, sy + 1.0), to: s.P(0.22, 0.004, sy + 1.0), h: 0.62, ...face });
     // its frame lit at night (the face itself lights up too)
     for (const [u0, u1, y0, y1] of [[-0.25, 0.25, 0.97, 0.99], [-0.25, 0.25, 1.63, 1.65], [-0.25, -0.23, 0.97, 1.65], [0.23, 0.25, 0.97, 1.65]] as const)
         frameBox(lit.glow, s, u0, u1, 0.0, 0.012, sy + y0, sy + y1, NEON.sign);
 }
 
-function addBasket(hole: CourseHole, h: H, { solid, walk, lit, baskets }: Parts) {
+function addBasket(c: Course, hole: CourseHole, h: H, { solid, walk, lit, baskets }: Parts) {
     const line = fairwayOf(hole), b = line.at(-1)!, back = line.at(-2)!;
     const f = new LocalFrame(b[0], b[1], 0, h(...b));
-    patch(solid, f, h, 1.3, 1.3, 12, 0.015, WEAR);                        // worn ground round it
+    if (!c.floor) patch(solid, f, h, 1.3, 1.3, 12, 0.015, WEAR);                        // worn ground round it
     // the basket itself, its chains and the text on its band: here where it stands, its text
     // towards who comes down the fairway
     baskets.push({ x: b[0], y: f.base, z: b[1], yaw: Math.atan2(b[0] - back[0], b[1] - back[1]) });
@@ -195,17 +206,22 @@ export function mapBoard(c: Course, h: H, around: Around): DrawnBoard {
     return { from: f.P(-0.77, 0.024, y), to: f.P(0.77, 0.024, y), h: 1.04, ppm: 900, draw: (d, w, hh) => drawMap(d, w, hh, c, around) };
 }
 
-/** A rock on the wood's floor, half sunk, moss over the top of it. */
+/** A rock on the wood's floor, half sunk, lit as the round thing it is, moss from its shoulders up. */
 function mossy(b: Yard, x: number, z: number, r: number) {
-    boulder(b, x, z, r, -r * 0.3, ROCK);
-    boulder({ ...b, solid: new MeshBuilder() }, x, z, r * 0.93, -r * 0.18, MOSS);
+    const { m } = b, from = m.triangles, y = b.y(x, z);
+    boulder(b, x, z, r, -r * 0.35, ROCK);
+    m.round(from, [x, y - r * 0.5, z]);
+    for (let v = from * 9; v < m.pos.length; v += 3) {
+        const t = Math.max(0, Math.min(1, ((m.pos[v + 1]! - y) / r + 0.02) / 0.3));
+        m.col[v] = ROCK.r + (MOSS.r - ROCK.r) * t; m.col[v + 1] = ROCK.g + (MOSS.g - ROCK.g) * t; m.col[v + 2] = ROCK.b + (MOSS.b - ROCK.b) * t;
+    }
 }
 
 function addThing(t: Thing, h: H, { solid, walk, boards }: Parts) {
     const [x, z] = t.at, b: Yard = { m: solid, solid: walk, y: h, month: 1 };
     if (t.kind === 'rock') mossy(b, x, z, t.r);
-    else if (t.kind === 'heap') boulderHeap(b, x, z, t.r, t.h);
-    else if (t.kind === 'table') picnicTable(b, x, z, t.a);
+    else if (t.kind === 'heap') boulderHeap(b, x, z, t.r, t.h, MOSSY);
+    else if (t.kind === 'table') picnicTable(b, x, z, t.a, GREY);
     else if (t.kind === 'stump') {
         const f = new LocalFrame(x, z, 0, h(x, z));
         lathe(solid, f, 0, 0, [[t.r * 1.5, -0.1], [t.r * 1.1, 0.15], [t.r, t.h]], BARK, 8);
@@ -213,10 +229,14 @@ function addThing(t: Thing, h: H, { solid, walk, boards }: Parts) {
         frameBox(walk, f, -t.r, t.r, -t.r, t.r, -0.2, t.h, BARK);
     } else if (t.kind === 'log') {
         const du = Math.cos(t.a) * t.l / 2, dv = Math.sin(t.a) * t.l / 2, p: [number, number] = [x - du, z - dv], q: [number, number] = [x + du, z + dv], y = (at: [number, number]) => h(...at) + t.r * 0.8;
-        // (eight-sided: two beams across each other)
-        for (const m of [solid, walk]) beamBetween(m, p, q, y(p) - t.r * 0.7, y(q) - t.r * 0.7, t.r * 1.75, t.r * 1.4, BARK);
-        beamBetween(solid, p, q, y(p) - t.r, y(q) - t.r, t.r * 1.0, t.r * 2, BARK);
-        beamBetween(solid, p, q, y(p) + t.r, y(q) + t.r, t.r * 0.8, 0.03, MOSS);
+        beamBetween(walk, p, q, y(p) - t.r, y(q) - t.r, t.r * 1.8, t.r * 1.9, BARK);
+        // eight-sided, moss along its top
+        const side = (at: [number, number], k: number, r = t.r): V3 => { const a = ((k + 0.5) / 8) * Math.PI * 2; return [at[0] - Math.sin(t.a) * Math.cos(a) * r, y(at) + Math.sin(a) * r, at[1] + Math.cos(t.a) * Math.cos(a) * r]; };
+        for (let k = 0; k < 8; k++) {
+            const a = ((k + 1) / 8) * Math.PI * 2, out: V3 = [-Math.sin(t.a) * Math.cos(a), Math.sin(a), Math.cos(t.a) * Math.cos(a)];
+            solid.quad(side(p, k), side(q, k), side(q, k + 1), side(p, k + 1), k === 1 ? MOSS : BARK, out);
+            for (const [at, d] of [[p, -1], [q, 1]] as const) solid.tri([at[0], y(at), at[1]], side(at, k), side(at, k + 1), CUT, [Math.cos(t.a) * d, 0, Math.sin(t.a) * d]);
+        }
     } else {
         const f = new LocalFrame(x, z, t.a, h(x, z)), w = t.w / 2;
         for (const u of t.posts === 2 ? [-w * 0.7, w * 0.7] : t.posts ? [0] : []) for (const m of [solid, walk]) frameBox(m, f, u - 0.04, u + 0.04, -0.09, -0.02, -0.3, t.y + t.h * 0.9, PLANK);
@@ -232,7 +252,7 @@ export function addCourse(c: Course, id: string, h: H, around: Around, p: Parts)
         if (tileAt(line[0]!) === id) addTee(c, hole, h, around, p);
         for (const m of c.details?.[hole.n]?.extra ?? [])
             if (tileAt(m.at) === id) addTee(c, fromMarker(hole, m), h, around, p, m);
-        if (tileAt(line.at(-1)!) === id) addBasket(hole, h, p);
+        if (tileAt(line.at(-1)!) === id) addBasket(c, hole, h, p);
     }
     for (const t of c.things ?? []) if (tileAt(t.at) === id) addThing(t, h, p);
     if (tileAt(c.at) === id) addMapBoard(c, h, around, p);

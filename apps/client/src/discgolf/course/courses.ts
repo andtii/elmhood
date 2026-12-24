@@ -20,7 +20,7 @@ export type HoleLook = { left?: boolean; width?: number; sign?: Beside; pad?: Pa
 /** A place beside a tee's middle, in metres: how far on along the line of play, how far to the right. */
 export type Beside = [on: number, right: number];
 /** A mat that isn't 3 by 1.5 m: its size, and with `deck` so much of a plank deck behind it. */
-export type Pad = { l?: number; w?: number; deck?: number; /** without the white boards round it */ bare?: boolean };
+export type Pad = { l?: number; w?: number; deck?: number; /** without the white boards round it */ bare?: boolean; /** its sign lies on the deck, not on a post */ flat?: boolean };
 
 /** What stands round the holes, in world metres; `a` turns it (a LocalFrame's angle: its long side along (cos a, sin a)). */
 export type Thing =
@@ -126,10 +126,17 @@ const benches = COURSES.flatMap((c) => c.benches ?? []);
 export const courseBenches = (id: string) => benches.filter((b) => tileAt(b.p) === id);
 
 const beeches = COURSES.flatMap((c) => (c.beech ? [c.beech] : []));
-/** The tile with the scattered trees of a course's beech wood of its kind; the same object where there is none. */
-export function beechWood<T extends Pick<GenTile, 'trees'>>(t: T, rings: readonly XZ[][] = beeches): T {
-    const turns = (q: GenTile['trees'][number]) => q[3] === 'f' && rings.some((r) => inRing(r, q[0], q[1]));
-    return rings.length && t.trees.some(turns) ? { ...t, trees: t.trees.map((q): GenTile['trees'][number] => (turns(q) ? [q[0], q[1], q[2], 'fk'] : q)) } : t;
+/** The tile with a course's beech wood: the scattered trees in it of that kind, and its floor of leaves, over the
+ *  forest's and under what else the map has there. The same object where there is none. */
+export function beechWood<T extends Pick<GenTile, 'trees' | 'areas' | 'bounds'>>(t: T, rings: readonly XZ[][] = beeches): T {
+    const { minX, minZ, maxX, maxZ } = t.bounds, near = rings.filter((r) => Math.min(...r.map((p) => p[0])) < maxX && Math.max(...r.map((p) => p[0])) > minX && Math.min(...r.map((p) => p[1])) < maxZ && Math.max(...r.map((p) => p[1])) > minZ);
+    const wood = t.areas.findLastIndex((a) => a.kind === 'forest');
+    if (!near.length || wood < 0) return t;
+    const areas = near.map((ring): GenTile['areas'][number] => ({ id: 'beech', kind: 'beech', ring: ring.map(([x, z]): XZ => [x, z]) }));
+    return {
+        ...t, areas: [...t.areas.slice(0, wood + 1), ...areas, ...t.areas.slice(wood + 1)],
+        trees: t.trees.map((q): GenTile['trees'][number] => (q[3] === 'f' && near.some((r) => inRing(r, q[0], q[1])) ? [q[0], q[1], q[2], 'fk'] : q)),
+    };
 }
 
 /** Keep real trunks after the filler trees are cleared. They go through the ordinary

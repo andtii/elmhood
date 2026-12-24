@@ -10,7 +10,9 @@ import type { UV } from './lathe.ts';
 
 const STONE = ['#8d8a80', '#7d7b73', '#999488', '#86847b', '#74736d', '#a19b8d'].map((c) => new Color(c)), MOSS = ['#66723f', '#74794c', '#5b673b'].map((c) => new Color(c)), GRASS = ['#6f8440', '#849050', '#5f7639'].map((c) => new Color(c));
 /** Those out in a field, where sun and rain get at them from all sides: paler, with grey-green lichen; and what lies between them. */
-const PALE = ['#abad9b', '#9da08e', '#b6b6a5', '#a4a893', '#969a8b', '#bdbcab'].map((c) => new Color(c)), EARTH = new Color('#6e6b5e');
+export const PALE = ['#abad9b', '#9da08e', '#b6b6a5', '#a4a893', '#969a8b', '#bdbcab'].map((c) => new Color(c)), EARTH = new Color('#6e6b5e');
+/** Those that have lain long in a wood: most of them overgrown. */
+export const MOSSY = ['#7f8d45', '#939d55', '#87857a', '#75736a', '#98958a', '#8a9450', '#7b796e'].map((c) => new Color(c));
 /** How many corners a boulder has round it. */
 const ROUND = 4;
 
@@ -49,7 +51,7 @@ const tuft = (b: Yard, x: number, z: number, angle: number, out: UV) => {
 };
 
 /** The same stones in a heap, as they lie out in a field: `r` m out from its middle and `h` high. */
-export function boulderHeap(b: Yard, x: number, z: number, r: number, h: number) {
+export function boulderHeap(b: Yard, x: number, z: number, r: number, h: number, tones: readonly Color[] = PALE) {
     // what is between them, dark: small stones and earth, or one would see the grass through the heap
     const at = (i: number, out: number, up: number): [number, number, number] => { const a = (i / 8) * 2 * Math.PI, px = x + out * Math.cos(a), pz = z + out * Math.sin(a); return [px, b.y(px, pz) + up, pz]; };
     for (let i = 0; i < 8; i++) {
@@ -58,16 +60,17 @@ export function boulderHeap(b: Yard, x: number, z: number, r: number, h: number)
         b.m.tri(at(i, r * 0.5, h * 0.66), at(i + 1, r * 0.5, h * 0.66), [x, b.y(x, z) + h * 0.8, z], EARTH, [0, 1, 0]);
     }
     // rings of them, each a little in on the one under it, and one on top
-    const rings = Math.max(2, Math.round(r / 0.62));
+    const small = tones === MOSSY ? 0.62 : 1;   // (in the wood they are smaller than those a plough goes round)
+    const rings = Math.max(2, Math.round(r / 0.62 / small));
     for (let n = 0; n < rings; n++) {
-        const t = n / rings, out = r * (1 - t) - 0.3, size = 0.95 - 0.2 * t, many = Math.max(1, Math.round((2 * Math.PI * out) / (size * 0.86)));
+        const t = n / rings, out = r * (1 - t) - 0.3 * small, size = (0.95 - 0.2 * t) * small, many = Math.max(1, Math.round((2 * Math.PI * out) / (size * 0.86)));
         for (let i = 0; i < many; i++) {
             const q = (k: number) => placeChance(x + n * 7.7, z + i * 3.1, k), a = ((i + 0.5 * (n % 2) + 0.35 * (q(1) - 0.5)) / many) * 2 * Math.PI, o = many === 1 ? 0 : out * (0.92 + 0.18 * q(2)), l = size * (0.72 + 0.7 * q(3) * q(3) + 0.15 * q(4));
             const px = x + o * Math.cos(a), pz = z + o * Math.sin(a), high = l * (0.6 + 0.2 * q(5));
-            heapStone(b.m, px, b.y(px, pz) + (h - 0.35) * Math.sin((t * Math.PI) / 2) + high * 0.2, pz, l * 1.12, l * (0.85 + 0.3 * q(6)), high, a + Math.PI / 2 + (q(7) - 0.5), n + 3, n < rings - 1 ? [-Math.cos(a), -Math.sin(a)] : undefined, PALE);
+            heapStone(b.m, px, b.y(px, pz) + (h - 0.35) * Math.sin((t * Math.PI) / 2) + high * 0.2, pz, l * 1.12, l * (0.85 + 0.3 * q(6)), high, a + Math.PI / 2 + (q(7) - 0.5), n + 3, n < rings - 1 ? [-Math.cos(a), -Math.sin(a)] : undefined, tones);
         }
     }
-    for (let i = 0, many = Math.round(r * 7); i < many; i++) { const a = (i / many) * 2 * Math.PI, o = r * (1.02 + 0.12 * placeChance(x + i, z, 1)); tuft(b, x + o * Math.cos(a), z + o * Math.sin(a), a + Math.PI / 2, [Math.cos(a), Math.sin(a)]); }
+    if (tones !== MOSSY) for (let i = 0, many = Math.round(r * 7); i < many; i++) { const a = (i / many) * 2 * Math.PI, o = r * (1.02 + 0.12 * placeChance(x + i, z, 1)); tuft(b, x + o * Math.cos(a), z + o * Math.sin(a), a + Math.PI / 2, [Math.cos(a), Math.sin(a)]); }
     const f = spot(b, x, z, 0), low = h * 0.55, s = r * 0.62;
     frameBox(b.solid, f, -r * 0.88, r * 0.88, -s, s, -0.6, low, STONE[0]!);
     frameBox(b.solid, f, -s, s, -r * 0.88, r * 0.88, -0.6, low, STONE[0]!);
@@ -76,7 +79,7 @@ export function boulderHeap(b: Yard, x: number, z: number, r: number, h: number)
 
 /** The wall along world points, some `h` high and `w` broad. Leave its openings out: a wall for each stretch between them. It runs out at its
  *  ends, but not at one that goes on (`from`: its first point, `to`: its last). */
-export function boulderWall(b: Yard, pts: readonly UV[], { from = false, to = false, h = 0.8, w = 1 } = {}) {
+export function boulderWall(b: Yard, pts: readonly UV[], { from = false, to = false, h = 0.8, w = 1, tones = STONE }: { from?: boolean; to?: boolean; h?: number; w?: number; tones?: readonly Color[] } = {}) {
     const at: number[] = [0];
     for (let i = 1; i < pts.length; i++) at.push(at[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
     const whole = at[at.length - 1]!;
@@ -94,12 +97,12 @@ export function boulderWall(b: Yard, pts: readonly UV[], { from = false, to = fa
             const o = place(d, 0), r = (n: number) => placeChance(o.x, o.z, k * 11 + n), f = full(d), l = size * (0.62 + 0.85 * r(1) * r(1) + 0.15 * r(2));
             const p = place(Math.min(whole, d + l / 2), v * (0.75 + 0.5 * r(3)) * (1.25 - 0.25 * f)), high = Math.min(h * 0.72, l * (0.6 + 0.2 * r(4)));
             // (one on top lies where the two under it leave it, and not everywhere)
-            if (up ? f > 0.8 && r(5) < 0.86 : r(5) < 0.35 + f) heapStone(b.m, p.x, b.y(p.x, p.z) + up * (0.85 + 0.3 * r(6)) + high * 0.2, p.z, l * 1.08, l * (0.75 + 0.3 * r(7)), high, p.angle + (r(8) - 0.5) * 0.9, k, v ? [Math.sin(p.angle) * v, -Math.cos(p.angle) * v] : undefined);
+            if (up ? f > 0.8 && r(5) < 0.86 : r(5) < 0.35 + f) heapStone(b.m, p.x, b.y(p.x, p.z) + up * (0.85 + 0.3 * r(6)) + high * 0.2, p.z, l * 1.08, l * (0.75 + 0.3 * r(7)), high, p.angle + (r(8) - 0.5) * 0.9, k, v ? [Math.sin(p.angle) * v, -Math.cos(p.angle) * v] : undefined, tones);
             d += l * (up ? 1.05 : 0.93);
         }
     };
     row(-w * 0.25, 0, w * 0.62, 1); row(w * 0.25, 0, w * 0.62, 2); row(0, h * 0.5, w * 0.56, 3);
-    for (const v of [-1, 1]) for (let d = 0.3; d < whole; d += 0.8) {
+    if (tones !== MOSSY) for (const v of [-1, 1]) for (let d = 0.3; d < whole; d += 0.8) {   // (no grass under the trees)
         const o = place(d, v * w * (0.5 + 0.12 * placeChance(d, v, 1)));
         tuft(b, o.x, o.z, o.angle, [-Math.sin(o.angle) * v, Math.cos(o.angle) * v]);
     }

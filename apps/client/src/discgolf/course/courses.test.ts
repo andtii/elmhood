@@ -73,11 +73,22 @@ describe('a disc golf course', () => {
         expect(full.walk.trimesh().indices.length).toBeGreaterThan(bare.walk.trimesh().indices.length);
         expect(east.walk.trimesh().indices.length).toBeGreaterThan(0);
     });
-    it('grows what is scattered in its beech wood as beech, and leaves every other tile as it is', () => {
+    it('grows what is scattered in its beech wood as beech on a floor of leaves, and leaves every other tile as it is', () => {
         const ring: XZ[] = [[0, 0], [10, 0], [10, -10], [0, -10]], trees = [[5, -5, 1, 'f'], [5, -6, 1, 'g'], [20, -5, 1, 'f']] as GenTile['trees'];
-        expect(beechWood({ trees }, [ring]).trees.map((t) => t[3])).toEqual(['fk', 'g', 'f']);
-        const none = { trees: trees.slice(1) };
-        expect(beechWood(none, [ring])).toBe(none);
+        const areas = ['residential', 'forest', 'pitch'].map((kind) => ({ id: kind, kind, ring })), tile = { trees, areas, bounds: { minX: 0, maxX: 250, minZ: -250, maxZ: 0 } };
+        const t = beechWood(tile, [ring]);
+        expect(t.trees.map((q) => q[3])).toEqual(['fk', 'g', 'f']);
+        expect(t.areas.map((a) => a.kind)).toEqual(['residential', 'forest', 'beech', 'pitch']);
+        expect(beechWood(tile, [ring.map(([x, z]): XZ => [x + 300, z])])).toBe(tile);
+        expect(beechWood(tile, [])).toBe(tile);
+    });
+    it('lays a sign flat on its deck where that is how it is', () => {
+        const flat: Course = { ...c!, details: { 1: { sign: [-2, -0.8], pad: { l: 2.8, w: 2, deck: 1.8, flat: true } } } }, p = parts();
+        addCourse(flat, '+0_+0', () => 100, nothingAround(), p);
+        const b = p.boards[0]!;
+        expect(b.rise![1]).toBeCloseTo(0);
+        expect(Math.hypot(b.rise![0], b.rise![2])).toBeCloseTo(0.64);
+        expect(b.from[1]).toBeCloseTo(100.065);
     });
     it('keeps the scattered trees off its fairways, tees, baskets and map board', () => {
         const cs = clearingsOf(c!);
@@ -139,7 +150,7 @@ function check(c: Course) {
         ...starts.map(({ h }) => ({ what: `tee ${h.n}`, p: fairwayOf(h)[0]! })),
         ...c.holes.map((h) => ({ what: `basket ${h.n}`, p: fairwayOf(h).at(-1)! })),
     ];
-    const signs = starts.map(({ h, marker }) => {
+    const signs = starts.filter(({ marker }) => marker?.sign !== false).map(({ h, marker }) => {
         const [x, , z] = teeFrames(c, h, marker).sign.P(0, 0, 0);
         return { what: `sign ${h.n}`, p: [x, z] as XZ };
     });

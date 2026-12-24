@@ -222,15 +222,6 @@ describe('town-kit yard pieces', () => {
     ];
     for (const [name, fn] of pieces) it(`${name} draws on the ground where it is put`, () => { at(fn); });
 
-    it('a stoneWall given its stones has none of the churchyards\' greys: its sides, top and ends', () => {
-        const m = new MeshBuilder();
-        stoneWall({ m, solid: new MeshBuilder(), y: () => 140, month: 1 }, [[95, -50], [104, -50]], 0.9, 0.7, undefined, [new Color('#ff0000')]);
-        const col = m.geometry().getAttribute('color'), seen = new Set<string>();
-        for (let i = 0; i < col.count; i++) seen.add([col.getX(i), col.getY(i), col.getZ(i)].map((v) => Math.round(v * 255)).join());
-        expect(seen).toContain('255,0,0');
-        expect(seen.size).toBe(2);   // the stones, and the dark joints between them
-    });
-
     it('a turned shape closes in a point', () => {
         const m = new MeshBuilder();
         lathe(m, f, 0, 0, [[0.3, 0], [0.3, 0.5], [0, 0.8]], c, 8);

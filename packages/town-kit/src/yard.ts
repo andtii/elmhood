@@ -250,16 +250,16 @@ export function cafeTable(b: Yard, x: number, z: number, angle: number) {
 }
 
 /** A picnic table with its benches on both sides. */
-export function picnicTable(b: Yard, x: number, z: number, angle: number) {
+export function picnicTable(b: Yard, x: number, z: number, angle: number, wood = WOOD) {
     const f = spot(b, x, z, angle), m = b.m;
-    for (const v of [-0.36, -0.12, 0.12]) frameBox(m, f, -0.9, 0.9, v, v + 0.22, 0.71, 0.75, WOOD);
-    for (const s of [-1, 1]) frameBox(m, f, -0.9, 0.9, s * 0.75 - 0.13, s * 0.75 + 0.13, 0.43, 0.47, WOOD);
+    for (const v of [-0.36, -0.12, 0.12]) frameBox(m, f, -0.9, 0.9, v, v + 0.22, 0.71, 0.75, wood);
+    for (const s of [-1, 1]) frameBox(m, f, -0.9, 0.9, s * 0.75 - 0.13, s * 0.75 + 0.13, 0.43, 0.47, wood);
     for (const u of [-0.62, 0.62]) {
-        for (const s of [-1, 1]) bar(m, f.P(u, s * 0.22, 0.71), f.P(u, s * 0.6, -0.05), 0.045, WOOD, 4);
-        frameBox(m, f, u - 0.03, u + 0.03, -0.8, 0.8, 0.36, 0.43, WOOD);
+        for (const s of [-1, 1]) bar(m, f.P(u, s * 0.22, 0.71), f.P(u, s * 0.6, -0.05), 0.045, wood, 4);
+        frameBox(m, f, u - 0.03, u + 0.03, -0.8, 0.8, 0.36, 0.43, wood);
     }
     block(b, f, 0.9, 0.36, 0.75);
-    for (const s of [-1, 1]) frameBox(b.solid, f, -0.9, 0.9, s * 0.75 - 0.13, s * 0.75 + 0.13, -0.2, 0.47, WOOD);
+    for (const s of [-1, 1]) frameBox(b.solid, f, -0.9, 0.9, s * 0.75 - 0.13, s * 0.75 + 0.13, -0.2, 0.47, wood);
 }
 
 // ---- gardens and courtyards

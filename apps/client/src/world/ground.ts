@@ -92,6 +92,8 @@ export function paintLand(g: CanvasRenderingContext2D, t: GenTile, open: OpenPic
         for (const h of a.holes ?? []) path(h);
         g.fillStyle = colour;
         g.fill('evenodd');
+        // (its leaves thin out into the ground round it)
+        if (a.kind === 'beech') for (const w of [3, 6, 9]) lines([[...a.ring, a.ring[0]!]], w, `${colour}50`);
         // (the railway's own land: grass beside its tracks and gravel by them; a wood is kept down along the wires)
         if (a.kind === 'railway' || (a.kind === 'forest' && strips.length)) {
             g.save();

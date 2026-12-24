@@ -8,7 +8,7 @@ import { lampMap } from '../sky/worldShading.ts';
 
 /** A flat board: its bottom-left and bottom-right corner as seen from the front, its height, pixels
  *  per metre, and what is painted on it (`w` × `h` pixels, the origin at its top left). */
-export type DrawnBoard = { from: V3; to: V3; h: number; ppm?: number; draw: (c: CanvasRenderingContext2D, w: number, h: number) => void };
+export type DrawnBoard = { from: V3; to: V3; h: number; /** which way and how far its top is from its bottom, where that isn't straight up: one that lies */ rise?: V3; ppm?: number; draw: (c: CanvasRenderingContext2D, w: number, h: number) => void };
 
 const widthOf = (b: DrawnBoard) => Math.hypot(b.to[0] - b.from[0], b.to[2] - b.from[2]);
 /** Between two boards in the texture, so neither's colours reach the other from afar (pixels). */
@@ -45,8 +45,8 @@ export function drawnBoards(boards: DrawnBoard[], lit: boolean): { mesh: Mesh; r
     if (!tex) return null;
     const pos: number[] = [], uv: number[] = [], index: number[] = [];
     boards.forEach((b, i) => {
-        const { from: a, to: e } = b, [x, y] = at[i]!, [bw, bh] = sizes[i]!, k = i * 4;
-        pos.push(a[0], a[1], a[2], e[0], e[1], e[2], e[0], e[1] + b.h, e[2], a[0], a[1] + b.h, a[2]);
+        const { from: a, to: e, rise: q = [0, b.h, 0] } = b, [x, y] = at[i]!, [bw, bh] = sizes[i]!, k = i * 4;
+        pos.push(a[0], a[1], a[2], e[0], e[1], e[2], e[0] + q[0], e[1] + q[1], e[2] + q[2], a[0] + q[0], a[1] + q[1], a[2] + q[2]);
         const u0 = x / w, u1 = (x + bw) / w, v1 = 1 - y / h, v0 = 1 - (y + bh) / h;
         uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
         index.push(k, k + 1, k + 2, k, k + 2, k + 3);
