@@ -8,6 +8,7 @@ import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { useThree } from '@sigx/three';
 import { BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, SphereGeometry, type WebGLRenderer, type Scene } from 'three';
+import { letGo, NEAR } from './away.ts';
 import { lane } from './lane.ts';
 import type { table } from './view.ts';
 import { dress, lookOf, type Dressed, type Look } from './look.ts';
@@ -45,10 +46,6 @@ const STILL: Sample = { t: 0, x: 0, y: -9, z: 0, hidden: true };
 const clockNow = () => (serverNow() / 1000) % 86400;
 
 type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; lanes: Group; dressed: { d: Dressed; f: HoleFrame }[]; objs: Object3D[]; geos: BufferGeometry[] };
-
-/** The hall is built when the player comes within NEAR metres of it and let go beyond FAR (not
- *  while it is played or the player is inside): nothing ahead of time, nothing kept. */
-const NEAR = 120, FAR = 200;
 
 export const Minigolf = component((ctx) => {
     const st = ctx.signal({ v: 0 });
@@ -273,7 +270,7 @@ export const Minigolf = component((ctx) => {
         }
         if (!built) {
             for (const [id, c] of found) if (farFrom(c, me.position.x, me.position.z) < NEAR) { build(id, c); break; }
-        } else if (farFrom(built.course, me.position.x, me.position.z) > FAR && !mini.inside && myGame()?.kind !== 'minigolf') drop();
+        } else if (letGo(farFrom(built.course, me.position.x, me.position.z), { inside: mini.inside, round: myGame()?.kind === 'minigolf', playing: mini.playing })) drop();
         if (!built) return;
         const { course } = built, t = clockNow(), now = performance.now();
         const px = me.position.x, py = me.position.y, pz = me.position.z;
