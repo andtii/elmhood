@@ -12,6 +12,8 @@ import { kindFields } from './kinds.ts';
 import { mixed, SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles, side, type Poly } from './cut.ts';
+import { fringe, kindAt, mouthsOf } from './gravelMouth.ts';
+import { layPoly } from './layPoly.ts';
 import { wheelTracks } from './wheelTracks.ts';
 import { GRAVEL as SNOWY, WIDE, lying, ploughed } from './plough.ts';
 import { SURF } from './surf.ts';
@@ -135,6 +137,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
 
 
     // --- carriageway surface
+    let finer: ReturnType<typeof kindFields>;
     {
         const vmap = new Map<number, number>();
         const mains = drive.filter((d) => d.cls === 0 && isMain(d.r.kind));
@@ -174,7 +177,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             return lotAt(x, z) ? (inside ? 2 : 1) : inside && [a, b, c].some((p) => junction(p[0], p[1]) > 0) ? 3 : 0;
         };
         const strips = tilePaved.filter((a) => a.level === 'road').map((a) => ({ ring: a.ring, holes: a.holes, owner: byEdge.get(a.road ?? '') ?? nDrive })).map((s) => ({ ...s, cls: drive[s.owner]?.cls ?? 0 }));
-        const finer = kindFields(fc, { drive, compat, lots: parking, strips, fillet: FILLET });
+        finer = kindFields(fc, { drive, compat, lots: parking, strips, fillet: FILLET });
         mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, finer, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : finer ? 0 : (drive[0] ?? parking[0])?.cls ?? 0) },
             (a, b, c, cls) => { const lot = cls ? 0 : placeOf(a, b, c); surface.triUp(vert(a[0], a[1], cls, lot), vert(b[0], b[1], cls, lot), vert(c[0], c[1], cls, lot), true); });
         const segs = polygonise(fc, MERGE);
@@ -297,7 +300,10 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     }
     // --- markings
     markings(t, drive, fc, compat, marks, g, zebras, tracks);
-    if (streets) paintStreets(t, streets, marks, fc);
+    // (nobody paints on loose gravel, and it is carried out over the asphalt where they meet)
+    const gravelled = finer?.find((k) => k.kind === 1)?.at, onGravel = (x: number, z: number) => !!gravelled && kindAt(fc, gravelled, x, z) < 0;
+    for (const m of mouthsOf(fc, finer)) for (const p of fringe(m, (x, z) => fc.at(x, z) < -0.05 && !onGravel(x, z))) layPoly(marks, g, p, ROAD_LIFT + 0.002, C.gravel, SURF.gravel, 1, () => lying(SNOWY.open));
+    if (streets) paintStreets(t, streets, marks, fc, onGravel);
     const asphalted = drive.filter((d) => d.cls === 0 && d.r.kind !== 'service' && !d.r.bridge && !d.r.tunnel).map((d) => ({
         kerb: d.kerb, country: !d.kerb, pts: d.r.pts, width: d.r.width, edge: d.r.edge, asphalt: isMain(d.r.kind) ? C.main : C.asphalt, lined: isMain(d.r.kind) || d.r.kind === 'unclassified' || d.r.width >= 7,
     }));
