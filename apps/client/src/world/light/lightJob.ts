@@ -203,6 +203,8 @@ function pasturesIn(b: MidBlock, classes: Uint8Array, all: readonly FarHouse[], 
         const clear = (x: number, z: number) => {
             // (a little inside the block: its neighbour knows nothing of it)
             if (x < x0 + 2 || x > x0 + b.size - 2 || z < z0 + 2 || z > z0 + b.size - 2) return false;
+            // (a brook is cut within some 10 m of its pixels' middles (water/streams.ts), and a lake has its bank)
+            for (const u of [-10, 0, 10]) for (const v of [-10, 0, 10]) if (classAt(b, classes, x + u, z + v) === CLASS.water) return false;
             const k = classAt(b, classes, x, z);
             return (k === CLASS.open || k === CLASS.grass || k === CLASS.farmland && !cropAt(x, z)) && !houses.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + 3) && !near.some((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1 && onPlace(l.q, x, z, 1))
                 && !mown.some((r) => inRing(r, x, z)) && !fair.some((_, i) => i % 3 === 0 && Math.hypot(x - fair[i]!, z - fair[i + 1]!) < fair[i + 2]! + 20)

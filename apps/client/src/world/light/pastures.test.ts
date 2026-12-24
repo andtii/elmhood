@@ -58,7 +58,7 @@ describe('a pasture', () => {
 });
 
 describe('every pasture between the towns', () => {
-    it('lies on open ground that is no crop, clear of houses, roads, yards and tiles', async () => {
+    it('lies on open ground that is no crop, clear of houses, roads, yards, brooks and tiles', async () => {
         const far = resolve(process.cwd(), '../../town/far'), tiles = new Set(readdirSync(resolve(process.cwd(), '../../town/tiles'))), bad: string[] = [], all: Pasture[] = [];
         let farms = 0, took = 0, warm = 0;
         for (const f of readdirSync(far).filter((q) => /^h.*json$/.test(q))) {
@@ -76,6 +76,8 @@ describe('every pasture between the towns', () => {
                 for (let u = -q.len; u <= q.len; u += 4) for (let v = -q.wid; v <= q.wid; v += 4) {
                     const x = q.x + q.ux * u - q.uz * v, z = q.z + q.uz * u + q.ux * v, k = classAt(b, px, x, z);
                     if (k !== CLASS.open && k !== CLASS.grass && !(k === CLASS.farmland && !cropAt(x, z))) say(`on ground of kind ${k}`);
+                    // no water's pixel so near that its brook's bank could reach here (10 m from the pixel's middle at most)
+                    for (let i = -20; i <= 20; i += 10) for (let j = -20; j <= 20; j += 10) if (classAt(b, px, x + i, z + j) === CLASS.water && Math.hypot((Math.floor((x + i) / 10) + 0.5) * 10 - x, (Math.floor((z + j) / 10) + 0.5) * 10 - z) < 13) say('by a brook');
                     if (near.some(({ r, pts }) => lineDist(pts, x, z) < r.w / 2 + 2)) say('in a road');
                     if (onPlace(places, x, z, 0)) say('in a yard');
                     if (tiles.has(tileId(Math.floor(x / 250), Math.floor(-z / 250)))) say('in a tile');
