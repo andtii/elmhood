@@ -2,8 +2,10 @@
 // tile's streets: give-way triangles and stop lines, parking bays, cycle and pedestrian symbols,
 // BUSS at bus stops, cycle lane lines. All flat quads in the tile's one markings mesh, so they
 // look like, wear like and take snow and wet like the centre lines.
+import { strip } from './strip.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { segDist } from '@elmhood/protocol';
+import { lineDist, segDist } from '@elmhood/protocol';
+import { densify } from './roads.ts';
 import { sampleGrid } from '../terrain.ts';
 import type { SurfaceBuilder, Tint } from './builder.ts';
 import type { Field } from './field.ts';
@@ -32,18 +34,24 @@ export const WHITE = tint('#ecebe4'), WORN = tint('#d8d7cf');
 
 // the symbols as strokes: [right, ahead] in metres from the symbol's middle, as a rider sees them
 type Strokes = [number, number][][];
-const circle = (x: number, y: number, rx: number, ry: number, n = 10): [number, number][] =>
+const circle = (x: number, y: number, rx: number, ry: number, n = 20): [number, number][] =>
     Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * rx, y + Math.sin((i / n) * Math.PI * 2) * ry]);
+/** A line with its corners cut, twice: the bends of a letter, its ends where they were. */
+const bent = (pts: [number, number][], times = 2): [number, number][] => (times ? bent(pts.flatMap((p, i): [number, number][] => {
+    const q = pts[i + 1], to = (u: number): [number, number] => [p[0] + (q![0] - p[0]) * u, p[1] + (q![1] - p[1]) * u];
+    return !q ? [p] : i === 0 ? (pts.length === 2 ? [p] : [p, to(0.75)]) : i === pts.length - 2 ? [to(0.25)] : [to(0.25), to(0.75)];
+}), times - 1) : pts);
+// (in shares of a letter's width and height; the B's stem reaches as far as its bows are wide)
 const LETTER: Record<string, Strokes> = {
-    B: [[[0, 0], [0, 1], [0.7, 1], [1, 0.85], [1, 0.62], [0.7, 0.5], [0, 0.5]], [[0.7, 0.5], [1, 0.38], [1, 0.15], [0.7, 0], [0, 0]]],
-    U: [[[0, 1], [0, 0.15], [0.25, 0], [0.75, 0], [1, 0.15], [1, 1]]],
-    S: [[[1, 0.85], [0.75, 1], [0.25, 1], [0, 0.85], [0, 0.65], [0.25, 0.53], [0.75, 0.47], [1, 0.35], [1, 0.15], [0.75, 0], [0.25, 0], [0, 0.15]]],
+    B: [[[0, -0.037], [0, 1.037]], bent([[0, 1], [0.95, 1], [0.95, 0.52], [0, 0.52]]), bent([[0, 0.52], [1.05, 0.52], [1.05, 0], [0, 0]])],
+    U: [bent([[0, 1], [0, 0], [1, 0], [1, 1]])],
+    S: [bent([[1, 0.82], [0.95, 1], [0, 1.02], [0, 0.58], [1, 0.44], [1, -0.02], [0.05, 0], [0, 0.18]])],
 };
 const word = (s: string, w: number, h: number, gap: number): Strokes => {
     const total = s.length * w + (s.length - 1) * gap;
     return [...s].flatMap((c, i) => LETTER[c].map((st) => st.map(([x, y]): [number, number] => [-total / 2 + i * (w + gap) + x * w, (y - 0.5) * h])));
 };
-const SYMBOL: Record<Sym['k'], { s: Strokes; hw: number }> = {
+const SYMBOL: Record<Sym['k'], { s: Strokes; hw: number; /** of its first strokes, where they are broader */ hws?: number[] }> = {
     bus: { s: word('BUSS', 0.36, 1.6, 0.2), hw: 0.06 },
     bike: {
         hw: 0.035,
@@ -52,23 +60,33 @@ const SYMBOL: Record<Sym['k'], { s: Strokes; hw: number }> = {
             [[0.32, -0.35], [0.17, 0.38], [0.32, 0.44]], [[-0.24, 0.32], [-0.04, 0.32]], [[-0.12, 0.2], [-0.14, 0.32]]],
     },
     walk: {
-        hw: 0.045,
-        s: [circle(0, 0.62, 0.09, 0.13, 8), [[0, 0.42], [0, -0.1]], [[-0.17, -0.7], [0, -0.1], [0.17, -0.7]], [[-0.2, -0.02], [0, 0.4], [0.2, -0.02]]],
+        // a head, a body and what it walks with, each as broad as it is
+        hw: 0.045, hws: [0.055, 0.085],
+        s: [circle(0, 0.63, 0.056, 0.075, 12), [[0, 0.46], [0, 0]], [[-0.18, -0.7], [-0.1, -0.35], [-0.03, 0.02]], [[0.03, 0.02], [0.06, -0.34], [0.17, -0.7]], [[-0.2, 0], [-0.17, 0.12], [0, 0.44], [0.13, 0.17], [0.23, 0.08]]],
     },
 };
+
+/** Half as wide a bicycle is (m): the walker is beside it, as large. */
+const HALF = 0.57;
 
 export function paintStreets(t: GenTile, d: StreetData, b: SurfaceBuilder, fc: Field) {
     const g = t.terrain[0];
     // bridges and ramps carry their own heights (graded.ts): nothing here lies on them
     const graded = (t.roads as (GenTile['roads'][0] & { h?: number[] })[]).filter((r) => r.h);
     const onBridge = (p: XZ) => graded.some((r) => r.pts.some((q, i) => i > 0 && segDist(p[0], p[1], r.pts[i - 1], q) < r.width / 2 + 0.5));
+    /** How large a symbol is here: whole, or as its path has room for on both sides of its middle. */
+    const ways = t.roads.filter((r) => /cycleway|footway|path/.test(r.kind) && !r.bridge);
+    const roomFor = (q: XZ, half: number) => { const on = ways.map((r) => r.width / 2 - lineDist(r.pts, q[0], q[1])).filter((v) => v > 0.1); return on.length ? Math.max(0.5, Math.min(1, (Math.max(...on) - 0.06) / half)) : 1; };
     for (const p of d.paint) {
         if (p.k === 'line') {
             if (!onBridge(p.pts[0])) dashed(b, g, p);
         } else if (!onBridge(p.p)) {
             if (p.k === 'yield') triangles(b, g, p);
             else if (p.k === 'stop') bar(b, g, at(p, -p.w / 2, 0), at(p, p.w / 2, 0), 0.25, WHITE);
-            else for (const st of SYMBOL[p.k].s) for (let i = 0; i + 1 < st.length; i++) bar(b, g, at(p, ...st[i]), at(p, ...st[i + 1]), SYMBOL[p.k].hw, WORN);
+            else {
+                const { s, hw, hws } = SYMBOL[p.k], k = p.k === 'bus' ? 1 : roomFor(p.p, HALF);
+                s.forEach((st, i) => stroke(b, g, st.map(([x, y]) => at(p, x * k, y * k)), (hws?.[i] ?? hw) * k, WORN));
+            }
         }
     }
     for (const r of d.bays) if (!r.unpainted) bayLines(b, g, r, fc);
@@ -78,6 +96,16 @@ export function paintStreets(t: GenTile, d: StreetData, b: SurfaceBuilder, fc: F
 function at(p: { p: XZ; a: number }, right: number, ahead: number): XZ {
     const s = Math.sin(p.a), c = Math.cos(p.a);
     return [p.p[0] - c * right + s * ahead, p.p[1] + s * right + c * ahead];
+}
+
+/** A painted line with its bends mitred (strip.ts); one that comes back to where it began is a ring. */
+export function stroke(b: SurfaceBuilder, g: Grid, pts: readonly XZ[], hw: number, col: Tint) {
+    const n = pts.length, ring = n > 3 && Math.hypot(pts[0]![0] - pts[n - 1]![0], pts[0]![1] - pts[n - 1]![1]) < 1e-3, quads = strip(pts, hw * 2, 0, ring ? pts[n - 2] : undefined, ring ? pts[1] : undefined);
+    // (a road's strip is laid in two halves: a line has no middle)
+    for (let i = 0; i < quads.length; i += 2) {
+        const [l, r] = [quads[i]!, quads[i + 1]!], v = [l[0]!, l[1]!, r[2]!, r[3]!].map((q) => vert(b, g, [q.x, q.z], col));
+        b.triUp(v[0]!, v[1]!, v[2]!); b.triUp(v[0]!, v[2]!, v[3]!);
+    }
 }
 
 /** A row of triangles across the lane, pointing at who has to give way. */
@@ -114,13 +142,13 @@ function bayLines(b: SurfaceBuilder, g: Grid, r: Bays, fc: Field) {
 }
 
 function dashed(b: SurfaceBuilder, g: Grid, l: Line) {
+    if (!l.dash) return stroke(b, g, l.pts.length > 1 ? densify(l.pts, 2) : [], l.w / 2, WORN);
     let s = 0;
     const period = l.dash + l.gap;
     for (let i = 0; i + 1 < l.pts.length; i++) {
         const p = l.pts[i], q = l.pts[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
         const pt = (d: number): XZ => [p[0] + ((q[0] - p[0]) * d) / L, p[1] + ((q[1] - p[1]) * d) / L];
         if (L < 0.05) continue;
-        if (!l.dash) { bar(b, g, p, q, l.w / 2, WORN); continue; }
         for (let k = Math.floor(s / period); k * period < s + L; k++) {
             const d0 = Math.max(0, k * period - s), d1 = Math.min(L, k * period + l.dash - s);
             if (d1 - d0 > 0.1) bar(b, g, pt(d0), pt(d1), l.w / 2, WHITE);
