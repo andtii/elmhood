@@ -1,5 +1,5 @@
 // The things on the ground of a disc golf course (courses.ts), as geometry: for each hole a tee pad
-// (artificial turf in a white board frame, on a gravel bed) with its sign on a post beside it, and
+// (artificial turf in a board frame, on a gravel bed) with its sign on a post beside it, and
 // where its DiscGolfPark basket stands (Baskets.tsx draws it); the course's map board on its two
 // posts. Built a tile at a time, so each part stands on its own tile's ground. Plain geometry: it
 // needs no scene.
@@ -8,13 +8,13 @@ import { BASKET, LocalFrame, MeshBuilder, frameBox, type DiscBasket, type V3 } f
 import { nearestOnSeg, type CourseHole } from '@elmhood/protocol';
 import type { DrawnBoard } from '../../world/drawnBoards.ts';
 import { drawHole, drawMap } from './boards.ts';
-import { fairwayOf, tileAt, type Course } from './courses.ts';
+import { fairwayOf, fromMarker, tileAt, type Course, type Marker } from './courses.ts';
 import type { Around } from './around.ts';
 import { NEON, type Night } from './night.ts';
 
 type H = (x: number, z: number) => number;
 
-const TURF = new Color('#3f8f45'), EDGE = new Color('#e9ebe6'), GRAVEL = new Color('#6f675b');
+const TURF = new Color('#3f8f45'), EDGE = new Color('#e9ebe6'), TIMBER = new Color('#80654c'), GRAVEL = new Color('#6f675b');
 const STEEL = new Color('#a9aeb1'), WEAR = new Color('#6f5a43'), SIGN_BACK = new Color('#55595b'), POST = new Color('#2c3a33');
 
 /** What a tile's part of the courses is made of: drawn, bumped into, the signs' faces (lit at
@@ -78,27 +78,36 @@ function patch(m: MeshBuilder, f: LocalFrame, h: H, ru: number, rv: number, n: n
 }
 
 /** A tee: u along the line of play, v to the right of a player throwing. */
-function addTee(c: Course, hole: CourseHole, h: H, around: Around, p: Parts) {
-    const { solid, walk, lit } = p, [f0, f1] = fairwayOf(hole);
-    // the pad follows the ground: the mat 5 cm up, its white frame 7 cm, on a gravel bed; stood on,
-    // not walked into (padCollider)
+export function teeFrames(c: Course, hole: CourseHole, marker?: Marker) {
+    const [f0, f1] = fairwayOf(hole);
     const f = new LocalFrame(f0![0], f0![1], Math.atan2(f1![1] - f0![1], f1![0] - f0![0]), 0);
-    patch(solid, f, h, 2.1, 1.25, 16, 0.02, GRAVEL);
-    slab(solid, f, h, -1.5, 1.5, -0.75, 0.75, 0.05, TURF);              // the mat
-    for (const v of [-0.79, 0.79]) slab(solid, f, h, -PAD_U, PAD_U, v - 0.04, v + 0.04, 0.07, EDGE);
-    for (const u of [-1.5, 1.5]) slab(solid, f, h, u - 0.04, u + 0.04, -0.75, 0.75, 0.07, EDGE);
-    padCollider(walk, f, h);
-    // at night a neon tube along the top of the frame, and a little light on the turf
-    for (const v of [-0.79, 0.79]) slab(lit.glow, f, h, -PAD_U - 0.01, PAD_U + 0.01, v - 0.022, v + 0.022, 0.09, NEON.tee, false);
-    for (const u of [-1.5, 1.5]) slab(lit.glow, f, h, u - 0.022, u + 0.022, -0.77, 0.77, 0.09, NEON.tee, false);
-    const mid = f.P(0, 0, 0);
-    lit.lamps.push({ x: mid[0], y: h(mid[0], mid[2]) + 1.2, z: mid[2], r: 4.5, k: 0.35 });
-    // the hole's sign on a post at the back right of the pad, turned to face the way you come
-    const s = f.sub(-1.0, 1.4, Math.PI / 2 + 0.4);
+    const side = (marker ? marker.left : c.details?.[hole.n]?.left) ? -1 : 1;
+    const s = f.sub(-1.0, side * 1.4, Math.PI / 2 + side * 0.4);
+    return { pad: f, sign: s };
+}
+
+function addTee(c: Course, hole: CourseHole, h: H, around: Around, p: Parts, marker?: Marker) {
+    const { solid, walk, lit } = p, { pad: f, sign: s } = teeFrames(c, hole, marker);
+    // Mat 5 cm up, frame 7 cm. The collider has a walkable apron around the mat.
+    if (!marker?.drop) {
+        const edge = c.timber ? TIMBER : EDGE;
+        patch(solid, f, h, 2.1, 1.25, 16, 0.02, GRAVEL);
+        slab(solid, f, h, -1.5, 1.5, -0.75, 0.75, 0.05, TURF);              // the mat
+        for (const v of [-0.79, 0.79]) slab(solid, f, h, -PAD_U, PAD_U, v - 0.04, v + 0.04, 0.07, edge);
+        for (const u of [-1.5, 1.5]) slab(solid, f, h, u - 0.04, u + 0.04, -0.75, 0.75, 0.07, edge);
+        padCollider(walk, f, h);
+        // at night a neon tube along the top of the frame, and a little light on the turf
+        for (const v of [-0.79, 0.79]) slab(lit.glow, f, h, -PAD_U - 0.01, PAD_U + 0.01, v - 0.022, v + 0.022, 0.09, NEON.tee, false);
+        for (const u of [-1.5, 1.5]) slab(lit.glow, f, h, u - 0.022, u + 0.022, -0.77, 0.77, 0.09, NEON.tee, false);
+        const mid = f.P(0, 0, 0);
+        lit.lamps.push({ x: mid[0], y: h(mid[0], mid[2]) + 1.2, z: mid[2], r: 4.5, k: 0.35 });
+    } else {
+        patch(solid, f, h, 0.8, 0.7, 10, 0.015, WEAR);
+    }
     const sg = s.P(0, 0, 0), sy = h(sg[0], sg[2]);                        // the post on its own ground
     for (const m of [solid, walk]) frameBox(m, s, -0.025, 0.025, -0.06, -0.01, sy - 0.4, sy + 1.66, STEEL);
     frameBox(solid, s, -0.23, 0.23, -0.01, 0.0, sy + 0.99, sy + 1.63, SIGN_BACK);
-    p.boards.push({ from: s.P(-0.22, 0.004, sy + 1.0), to: s.P(0.22, 0.004, sy + 1.0), h: 0.62, ppm: 700, draw: (d, w, hh) => drawHole(d, w, hh, c, hole, around) });
+    p.boards.push({ from: s.P(-0.22, 0.004, sy + 1.0), to: s.P(0.22, 0.004, sy + 1.0), h: 0.62, ppm: 700, draw: (d, w, hh) => drawHole(d, w, hh, c, hole, around, marker) });
     // its frame lit at night (the face itself lights up too)
     for (const [u0, u1, y0, y1] of [[-0.25, 0.25, 0.97, 0.99], [-0.25, 0.25, 1.63, 1.65], [-0.25, -0.23, 0.97, 1.65], [0.23, 0.25, 0.97, 1.65]] as const)
         frameBox(lit.glow, s, u0, u1, 0.0, 0.012, sy + y0, sy + y1, NEON.sign);
@@ -178,6 +187,8 @@ export function addCourse(c: Course, id: string, h: H, around: Around, p: Parts)
     for (const hole of c.holes) {
         const line = fairwayOf(hole);
         if (tileAt(line[0]!) === id) addTee(c, hole, h, around, p);
+        for (const m of c.details?.[hole.n]?.extra ?? [])
+            if (tileAt(m.at) === id) addTee(c, fromMarker(hole, m), h, around, p, m);
         if (tileAt(line.at(-1)!) === id) addBasket(hole, h, p);
     }
     if (tileAt(c.at) === id) addMapBoard(c, h, around, p);

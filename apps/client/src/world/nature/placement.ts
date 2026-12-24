@@ -7,7 +7,7 @@ import { outsideDist } from '../../../../../packages/protocol/src/segment.ts';
 import { sampleGrid } from '../terrain.ts';
 import { hashXZ, rng } from './rand.ts';
 
-export type Species = 'linden' | 'maple' | 'birch' | 'spruce' | 'pine' | 'oak';
+export type Species = NonNullable<GenTile['trees'][number][4]>['sp'];
 export const SPECIES: Species[] = ['linden', 'maple', 'birch', 'spruce', 'pine', 'oak'];
 
 // species mix per hint: [linden, maple, birch, spruce, pine] weights
@@ -51,10 +51,24 @@ export type TreeInst = { sp: Species; x: number; y: number; z: number; yaw: numb
 /** Whether a house stands within `far` m, or flats a balcony farther. */
 const byHouse = (t: GenTile, x: number, z: number, far: number) => (t.buildings ?? []).some(({ obb, footprint, levels }) => { const room = far + (levels > 2 ? BALCONY : 0); return Math.hypot(obb.cx - x, obb.cz - z) < room + (obb.len + obb.wid) / 2 && outsideDist(footprint, x, z) < room; });
 
+export type MeasuredTree = readonly [x: number, z: number, high: number, crown: number, sp: Species];
+
+/** Add a real row per tree after clearing. Wildlife and gardens index these rows in placement order. */
+export function withMeasuredTrees(t: GenTile, trees?: readonly MeasuredTree[]): GenTile {
+    if (!trees?.length) return t;
+    const rows = trees.map(([x, z, high, crown, sp]): GenTile['trees'][number] =>
+        [x, z, high / SIZE[sp].high, sp === 'spruce' || sp === 'pine' ? 'tn' : 'tb', { high, crown, sp }]);
+    return { ...t, trees: [...t.trees, ...rows] };
+}
+
 export function placeTrees(t: GenTile): TreeInst[] {
     const g = t.terrain[0];
     const out: TreeInst[] = [];
-    for (const [x, z, sc, hint = 'g'] of t.trees) {
+    for (const [x, z, sc, hint = 'g', measured] of t.trees) {
+        if (measured) {
+            out.push(measuredTree(t, x, z, measured.high, measured.crown, measured.sp));
+            continue;
+        }
         const r = rng(hashXZ(x, z, 1));
         const w = MIX[hint] ?? MIX.g;
         let u = r() * w.reduce((a, b) => a + b, 0), k = 0;

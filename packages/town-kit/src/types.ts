@@ -126,7 +126,7 @@ export type GenTile = {
   rails: { way: string; kind: string; pts: XZ[] }[];
   buildings: GenBuilding[];
   /** [x, z, scale, hint]; hint = species mix: f/fb/fn forest, t/tb/tn mapped tree, g garden, p park */
-  trees: [number, number, number, string?][];
+  trees: [number, number, number, string?, { high: number; crown: number; sp: 'linden' | 'maple' | 'birch' | 'spruce' | 'pine' | 'oak' }?][];
   /** the houses in it and right past its edges, as open-ground.ts has them (`Homes`): where the lawn ends and the field begins */
   homes?: readonly number[];
   /** a = yaw the front faces (atan2(dx, dz)), h = height (lamps) */

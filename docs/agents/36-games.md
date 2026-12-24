@@ -65,3 +65,14 @@ Design: `docs/design/games.md`. Built so far: the shared part (boards, lobbies, 
 - **A landing that never arrived** (the connection broke with the disc in the air, or the page was loaded anew): the card still has the throw, so the thrower's page flies it again, the same way, and tells where it lands (`games/heard.ts`, bangolf's too; `flyMine` in `discgolf/throw.ts`), once the course is solid there. Without that the server waits `GOLF_LANDED_MS` and gives a penalty stroke. The games whose server works out where things stop (boule, bowling, pool, shuffleboard, basket) need nothing of the kind.
 - **Before the throw** (`discgolf/preview.ts`, pure parts tested): dots on the course show the first 60 % of the flight for the disc, style, angle and power in hand (the meter's, else 92 %), without the wind or the trees; the bag (on a desktop the corner too) draws the disc's line from above thrown hyzer, flat and anhyzer, with the basket's distance across it, and prints its numbers. One draw call, worked out 10 times a second while it is your throw.
 - Dev: a board is only a `games.json` in a tile (never committed from a core branch: the tile lane adds it). `?probe=1` adds `__elmhood.golf()` (the card, the bag, the meter, my disc in the air, the HUD's mode, the way, the card shown).
+
+### Disc golf course details
+
+A hole still has one playable tee in `games.json`. In its `CourseLook.details` entry,
+`width` is the full fairway width in metres, `left` puts the sign to the left of the thrower,
+and `extra` lists other mats or drop zones with the distance printed on each. A second mat
+shares the hole's bends, a drop zone points to the basket. Both are scenery. Put actual
+course instructions in `notes`. The game does not judge posted OB or mandatory lines.
+`trees` are measured trees in world metres as in a churchyard, with estimated crown radius
+and species where necessary. The tile loader adds them after clearing scattered trees so
+drawing, trunk collisions and disc flight share one placement. Course benches use `TileBench`.

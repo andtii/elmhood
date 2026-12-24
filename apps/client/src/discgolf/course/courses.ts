@@ -7,8 +7,14 @@ import { tileId, tileOfWorld, type Board, type CourseHole } from '@elmhood/proto
 import { tileAt as tileOf } from '../../world/tileAt.ts';
 import { BOARDS } from '../../games/boards.ts';
 import type { Clearing, XZ } from '../../world/nature/clearings.ts';
+import type { TileBench } from '../../world/props/tileBenches.ts';
+import type { MeasuredTree } from '../../world/nature/placement.ts';
 
 export type { XZ };
+
+/** A second mat or a drop zone is scenery. Only the board's tee starts a turn. */
+export type Marker = { at: XZ; length: number; left?: boolean; drop?: boolean };
+export type HoleLook = { left?: boolean; width?: number; extra?: Marker[] };
 
 /** What a tile says of a course whose board it has (town/tiles/<id>/discgolf.ts, `courses`). */
 export type CourseLook = {
@@ -25,6 +31,10 @@ export type CourseLook = {
     parking?: XZ;
     /** the note on a hole's sign, by its number (a few words: wait, mandatory, out of bounds) */
     notes?: Record<number, string>;
+    details?: Record<number, HoleLook>;
+    trees?: MeasuredTree[];
+    benches?: TileBench[];
+    timber?: boolean;
 };
 
 /** A tile's discgolf.ts. `lit`: the paths (OSM ways) with lamps along them, for the evening. */
@@ -35,6 +45,12 @@ export type Course = CourseLook & { holes: CourseHole[] };
 
 /** A hole's line of play: the tee, the bends, the basket. */
 export const fairwayOf = (h: CourseHole): XZ[] => [h.tee, ...(h.via ?? []), h.basket].map((p) => [p.x, p.z]);
+
+/** The display line starts at this marker. A drop zone points straight to the target. */
+export function fromMarker(hole: CourseHole, marker: Marker): CourseHole {
+    const [x, z] = marker.at;
+    return { ...hole, tee: { x, z }, length: marker.length, via: marker.drop ? [] : hole.via };
+}
 
 /** The courses of these files whose board has holes. */
 export function coursesOf(files: CourseFile[], boards: Board[]): Course[] {
@@ -59,18 +75,22 @@ export const LIT: ReadonlySet<string> = new Set(files.flatMap((f) => f.lit ?? []
 const FAIRWAY = 5.5, TEE = 6.5, BASKET = 6, SIGHT = 4, BOARD = 3;
 
 /** Where the pipeline's scattered trees must not stand for a course. */
-export function clearingsOf(c: Pick<Course, 'holes' | 'at'>): Clearing[] {
+export function clearingsOf(c: Pick<Course, 'holes' | 'at' | 'details' | 'trees' | 'benches'>): Clearing[] {
     return [
         ...c.holes.flatMap((h) => {
             const line = fairwayOf(h), tee = line[0]!, basket = line.at(-1)!;
+            const look = c.details?.[h.n];
             return [
-                { pts: line, r: FAIRWAY },
+                { pts: line, r: look?.width ? look.width / 2 : FAIRWAY },
+                ...(look?.extra ?? []).map((m) => ({ pts: [m.at], r: m.drop ? 2 : TEE })),
                 { pts: [tee], r: TEE },
                 { pts: [basket], r: BASKET },
                 ...(line.length > 2 ? [{ pts: [tee, basket], r: SIGHT }] : []),
             ];
         }),
         { pts: [c.at], r: BOARD },
+        ...(c.benches ?? []).map(({ p }) => ({ pts: [p], r: 2 })),
+        ...(c.trees ?? []).map(([x, z]) => ({ pts: [[x, z] as XZ], r: 2.5 })),
     ];
 }
 
@@ -79,6 +99,18 @@ export const COURSE_CLEARINGS: Clearing[] = COURSES.flatMap(clearingsOf);
 
 /** The tile a spot lies in. */
 export const tileAt = ([x, z]: XZ): string => tileOf(x, z);
+
+const benches = COURSES.flatMap((c) => c.benches ?? []);
+export const courseBenches = (id: string) => benches.filter((b) => tileAt(b.p) === id);
+
+/** Keep real trunks after the filler trees are cleared. They go through the ordinary
+ * tile worker, instancing, collision and flight crown index just like the surrounding wood. */
+export const courseTrees = new Map<string, MeasuredTree[]>();
+for (const c of COURSES) for (const tree of c.trees ?? []) {
+    const id = tileAt([tree[0], tree[1]]);
+    const list = courseTrees.get(id);
+    if (list) list.push(tree); else courseTrees.set(id, [tree]);
+}
 
 /** The tiles a course's map board shows. */
 export function windowTiles({ map }: Pick<CourseLook, 'map'>): string[] {

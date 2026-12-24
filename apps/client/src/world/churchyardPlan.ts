@@ -1,6 +1,6 @@
 // What a tile says of its churchyard (churchyard.tsx draws it), and where a headstone may stand in it. Pure.
 import { lineDist, outsideDist } from '../../../../packages/protocol/src/segment.ts';
-import type { Species } from './nature/placement.ts';
+import type { MeasuredTree } from './nature/placement.ts';
 
 type XZ = readonly [number, number];
 type Foot = readonly [x: number, z: number, y?: number];
@@ -19,7 +19,7 @@ export type ChurchyardPlan = {
     graves?: readonly { at: XZ; angle: number; l: number; w: number; row?: number; gap?: number; full?: number }[];
     hedges?: readonly { pts: readonly XZ[]; w?: number; h?: number }[];
     /** x, z, how high it is, how far out its crown goes, what it is */
-    trees?: readonly (readonly [x: number, z: number, high: number, crown: number, sp: Species])[];
+    trees?: readonly MeasuredTree[];
     /** x, z; a third word for one that isn't as the rest of them */
     lamps?: readonly (readonly [x: number, z: number, kind?: 'ball' | 'lantern'])[];
     /** what the lamps are: a ball of glass or a lantern, on a post of a colour */
