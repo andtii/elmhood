@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GenTile } from '@elmhood/town-kit';
-import { newScare, newSquirrelPose, scared, squirrelPose, squirrelsOf, treeAt, type Squirrel, type Tree } from './squirrels.ts';
+import { ROOTS_OUT, ROOTS_UP } from '../world/nature/trunkLine.ts';
+import { newScare, newSquirrelPose, ON_AT, onBark, scared, squirrelPose, squirrelsOf, treeAt, type Squirrel, type Tree } from './squirrels.ts';
 
 const tile = (id: string, more: Partial<GenTile> = {}) => ({ id, tx: 0, ty: 0, bounds: { minX: 0, maxX: 250, minZ: 0, maxZ: 250 }, buildings: [], areas: [], roads: [], trees: [], ...more }) as unknown as GenTile;
 const trees: Tree[] = Array.from({ length: 16 }, (_, i) => ({ x: 60 + (i % 4) * 11 + (i % 3), z: 60 + Math.floor(i / 4) * 12, r: 0.25 }));
@@ -31,11 +32,21 @@ describe('squirrels', () => {
             for (let t = 9000; t < 9200; t += 0.05) {
                 squirrelPose(s, t, a); squirrelPose(s, t + 0.05, b);
                 expect(Math.hypot(a.x - b.x, a.z - b.z, a.h - b.h)).toBeLessThan(0.55);
-                for (const w of s.trees) expect(Math.hypot(a.x - w.x, a.z - w.z)).toBeGreaterThan(w.r);
+                for (const w of s.trees) expect(Math.hypot(a.x - w.x, a.z - w.z)).toBeGreaterThan(w.r * 0.9);
                 high = Math.max(high, a.h); if (a.sit > 0.9) { sat++; expect(a.h).toBe(0); }
             }
             expect(high).toBeGreaterThan(1.9); expect(sat).toBeGreaterThan(100);
         }
+    });
+    it('leap on to a trunk and off it over its roots, which reach out less and less up to where it lands', () => {
+        const r = 0.3, line = [[-0.1, 0, 0, r], [1.7, -0.04, 0.03, 0.22], [3.5, -0.09, 0.07, 0.16]] as const, t: Tree = { x: 5, z: 5, r, foot: r * ROOTS_OUT, line, top: 3.2 }, o = newSquirrelPose();
+        for (const up of [1, -1]) for (let h = 0; h < 3.2; h += 0.02) {
+            onBark(t, 0.7, h, up, o);
+            const out = Math.hypot(o.x - 5, o.z - 5), wide = ROOTS_OUT - 1, root = o.h > ROOTS_UP ? 0 : r * (1 + wide * (o.h > 0.24 ? 0.42 * (ROOTS_UP - o.h) / (ROOTS_UP - 0.24) : 1 - 0.58 * Math.max(0, o.h - 0.05) / 0.19));
+            expect(out, `${h.toFixed(2)} m up`).toBeGreaterThan(root);
+            expect(o.rear).toBe(Math.min(1, h / ON_AT));
+        }
+        expect(o.h).toBeGreaterThan(3); expect(Math.hypot(o.x - 5, o.z - 5)).toBeLessThan(0.3);
     });
     it('are off up the far side of a tree when somebody comes, and home again when they have gone', () => {
         const s = all[0] as Squirrel, o = newSquirrelPose(), c = newScare(), was = newSquirrelPose();

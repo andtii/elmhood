@@ -9,7 +9,10 @@ import { environment } from '../sky/environment.ts';
 import { me } from '../state.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
-import { MIN_TRUNK_R, placeTrees, TRUNK } from '../world/nature/placement.ts';
+import { placeTrees } from '../world/nature/placement.ts';
+import { ROOTS_OUT, trunkOf } from '../world/nature/trunkLine.ts';
+import { treeNow } from '../world/nature/turn.ts';
+import { seasonLook } from '../sky/materials.ts';
 import { groundUnder } from '../world/ground/groundRay.ts';
 import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
@@ -19,8 +22,8 @@ import { NAPE, RUMP, SIZE, squirrelBody, squirrelHead, squirrelMaterial, squirre
 
 const DEER = new URLSearchParams(location.search).get('deer'), CALM = DEER === 'calm', OFF = DEER === 'off';
 const VIEW = LITE ? 45 : 65;
-/** The bark lies so much nearer the middle than what is solid of a trunk (placement.ts), and a leap is so long and so high (m). */
-const BARK = 0.88, LEAP = 0.62, HIGH = 0.1;
+/** A leap is so long and so high (m). */
+const LEAP = 0.62, HIGH = 0.1;
 /** How steep the ground is there is felt so far out (m). */
 const STEP = 0.25;
 /** How the ground slopes to the east and to the south there, and how much of a crease it has: 1 on a plane, 0 where a flat patch would be cut off. */
@@ -32,10 +35,15 @@ function slopes(x: number, z: number, y: number) {
     return lies;
 }
 
-/** The trees a squirrel lives in: the town's and the gardens', none of the woods, no spruces. */
+/** The trees a squirrel lives in: the town's and the gardens', none of the woods, no spruces, none whose trunk soon ends. */
 function treesOf(t: GenTile): Tree[] {
-    const trees = t.trees.filter(([, , , hint = 'g']) => hint[0] !== 'f' && hint !== 'y');
-    return trees.length < 3 ? [] : placeTrees({ ...t, trees }).filter((i) => i.sp !== 'spruce').map((i) => ({ x: i.x, z: i.z, r: Math.max(MIN_TRUNK_R, TRUNK[i.sp].r * i.s) * BARK }));
+    const trees = t.trees.filter(([, , , hint = 'g']) => hint[0] !== 'f' && hint !== 'y'), { x: leaves, y: autumn, w: dull } = seasonLook.value, now = { leaves, autumn, dull };
+    return trees.length < 3 ? [] : placeTrees({ ...t, trees }).flatMap((i): Tree[] => {
+        const line = trunkOf(i, treeNow(i, now).bare), leafy = trunkOf(i, false);
+        // (no higher than the leafy crown's first boughs)
+        const top = Math.min(6, leafy ? leafy.at(-1)![0] * 0.94 : 0);
+        return line && top > 1.7 ? [{ x: i.x, z: i.z, r: line[0]![3], foot: line[0]![3] * ROOTS_OUT, line, top }] : [];
+    });
 }
 
 type Kept = { s: Squirrel; scare: Scare; way: number; run: number; /** how much higher than the terrain what it is on lies, and where that was looked up */ lift: number; lx: number; lz: number };
@@ -75,7 +83,11 @@ export const Squirrels = component((ctx) => {
                 own.way = (own.way + (o.v * dt) / LEAP) % 1;
                 own.run += ((o.v > 0.5 ? 1 : 0) - own.run) * Math.min(1, dt * 9);
                 const leap = Math.sin(own.way * Math.PI), rock = Math.cos(own.way * Math.PI) * own.run;
-                if (o.h > 0.02 || o.up) {
+                if (o.rear > 0 && o.rear < 1) {
+                    // the leap on to the trunk and off it: its nose comes up, or was down
+                    q.setFromEuler(e.set((o.up > 0 ? 1 : -1) * o.rear * (Math.PI / 2), o.yaw, 0));
+                    m.compose(p.set(o.x, ground + o.h + 0.12 * o.rear, o.z), q, one);
+                } else if (o.rear) {
                     // on the bark: its back out from the trunk, its nose up or down it, by way of the side as it turns
                     Y.set(Math.sin(o.yaw), 0, Math.cos(o.yaw));
                     const side = Math.sqrt(Math.max(0, 1 - o.up * o.up));
