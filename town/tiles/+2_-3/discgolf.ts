@@ -74,16 +74,16 @@ const things: Thing[] = [
     { kind: 'heap', at: green(1, 5, 3.4), r: 2.8, h: 0.9 }, rock(green(1, 1, -7.5), 1.2),
     // 2: rubble where the wall ends, a heap and old trunks by the lane
     { kind: 'heap', at: by(2, 14, -3.4), r: 1.3, h: 0.45 }, { kind: 'heap', at: by(2, 3, -4, 1), r: 1.6, h: 0.5 }, { kind: 'log', at: by(2, 0, -6, 1), a: angleOf(2) + 0.3, l: 3.2, r: 0.17 },
-    rock(by(2, 9, 2.8, 1), 0.35), rock(by(2, 6, -1.8, 2), 0.3), rock(by(2, 10, 3, 2), 0.3), { kind: 'stump', at: green(2, 4, -3), r: 0.24, h: 0.7 },
+    rock(by(2, 9, 2.8, 1), 0.35), rock(by(2, 6, -1.8, 2), 0.3), rock(by(2, 10, 3, 2), 0.3), { kind: 'stump', at: green(2, 4, -3), r: 0.24, h: 0.7 }, { kind: 'heap', at: green(2, -7.5, -7.2), r: 1.6, h: 0.5 }, rock(green(2, -5.5, 2.4), 0.45),
     // 3
-    { kind: 'stump', at: by(3, -6.3, 4.1), r: 0.3, h: 0.5 }, rock(by(3, 6, -3.4), 0.4), rock(by(3, 13, 2.8), 0.35), rock(by(3, 4, 3.4, 1), 0.4), { kind: 'heap', at: green(3, -9, -4.4), r: 1.5, h: 0.45 }, rock(green(3, -5, -3.5), 0.4),
+    { kind: 'stump', at: by(3, -6.3, 4.1), r: 0.3, h: 0.5 }, rock(by(3, 6, -3.4), 0.4), rock(by(3, 13, 2.8), 0.35), rock(by(3, 4, 3.4, 1), 0.4), { kind: 'heap', at: green(3, -9, -4.4), r: 1.5, h: 0.45 }, rock(green(3, -5, -3.5), 0.4), { kind: 'heap', at: green(3, -9.5, 9.6), r: 1.3, h: 0.4 }, rock(by(3, 1.6, 2.4), 0.4),
     // 4
     { kind: 'table', at: by(4, 3.6, -6.4), a: angleOf(4) + 0.5 }, rock(by(4, 1.3, 2.4), 0.55), rock(by(4, 2.4, -3.4), 0.75), { kind: 'heap', at: by(4, 5.5, 5.4), r: 1.4, h: 0.5 },
     plate(4, green(4, 7.5, 3), 0.75, 0.42, 0.34, 'NEXT\nTEE ↑', 1, '#2c2f30', '#f1f1ec', 0.9, 2),
     // 5: the burnt stump by the mat; at the other end a fallen trunk across the lane, another beside it
     { kind: 'stump', at: by(5, 2.8, 2.1), r: 0.32, h: 0.95 }, { kind: 'log', at: green(5, -12.5, 1.5), a: angleOf(5, 2) + 1.45, l: 9, r: 0.27 }, { kind: 'log', at: green(5, -6, -4), a: angleOf(5, 2) + 0.15, l: 7, r: 0.24 }, { kind: 'stump', at: green(5, -1.5, -4.6), r: 0.4, h: 2.4 },
     // 6
-    { kind: 'table', at: by(6, 1.6, -5.2), a: angleOf(6) + 1.45 }, rock(by(6, 3.8, -6.4), 0.75), rock(by(6, 3.6, -0.9), 0.25), { kind: 'heap', at: by(6, 17, 7), r: 2, h: 0.55 }, rock(by(6, 22, 2.6), 0.6), rock(green(6, -9, 1.6), 0.8), rock(green(6, -1.6, -2.2), 0.35),
+    { kind: 'table', at: by(6, 1.6, -5.2), a: angleOf(6) + 1.45 }, rock(by(6, 3.8, -6.4), 0.75), rock(by(6, 3.6, -0.9), 0.25), { kind: 'heap', at: by(6, 17, 7), r: 2, h: 0.55 }, rock(by(6, 22, 2.6), 0.6), rock(green(6, -5, 1.1), 0.6), rock(green(6, -3.6, -2.4), 0.5), rock(green(6, -1.6, -2.2), 0.35),
     // 7
     plate(7, by(7, 4.15, -4.35, SHORT), 1.75, 0.34, 0.26, '➜', 0, undefined, undefined, 0, 1), plate(7, by(7, 7.75, 1.85, SHORT), 1.75, 0.34, 0.26, '⬅', 0, undefined, undefined, 0, 1),
     rock(by(7, 1.9, -2, SHORT), 0.45), rock(by(7, 8.3, 4.1, SHORT), 0.55), { kind: 'heap', at: green(7, -17, -4), r: 1.6, h: 0.5 }, { kind: 'stump', at: green(7, -18, -7), r: 0.35, h: 0.6 },
@@ -94,7 +94,7 @@ const things: Thing[] = [
     plate(8, green(8, 6.4, -4.6), 2.1, 1.1, 0.22, 'HÅL 9  50 M  →', 0, '#5d564e', '#eeeae0', -0.6, 2),
     // 9
     { kind: 'table', at: by(9, -4, -4, SHORT), a: angleOf(9, 1) + 1.3 }, { kind: 'heap', at: green(9, 4, 5), r: 1.5, h: 0.4 },
-    rock(by(9, 14, -3.4, SHORT), 0.45), rock(by(9, 22, -3.6, SHORT), 0.5), rock(green(9, -9, -3), 0.45), rock(green(9, -4, 2.4), 0.5), rock(green(9, 2.6, -3), 0.55), { kind: 'stump', at: green(9, -26, -6), r: 0.5, h: 0.5 }, { kind: 'log', at: green(9, -10, -8), a: angleOf(9, 2) + 1.2, l: 4, r: 0.2 },
+    rock(by(9, 14, -3.4, SHORT), 0.45), rock(by(9, 22, -3.6, SHORT), 0.5), rock(green(9, -9.4, -0.7), 0.6), rock(green(9, -6, -3), 0.45), rock(green(9, -4, 2.4), 0.5), rock(green(9, 2.6, -3), 0.55), { kind: 'stump', at: green(9, -26, -6), r: 0.5, h: 0.5 }, { kind: 'log', at: green(9, -10, -8), a: angleOf(9, 2) + 1.2, l: 4, r: 0.2 },
 ];
 
 // The other trees along the front nine's lanes: tops of the crowns in Laserdata skog (© Lantmäteriet,
@@ -128,8 +128,8 @@ const measured: MeasuredTree[] = [
             [734.5, 811.5, 20, 2.7, 'spruce'], [736.5, 825.5, 24, 2.9, 'birch'], [742.5, 814.5, 11, 1.5, 'pine'], [753.5, 814.5, 21, 3.1, 'linden'], [753.5, 831.5, 18, 2.5, 'pine'],
             [760.5, 833.5, 22, 3.1, 'pine'], [761.5, 809.5, 15, 2.0, 'spruce'], [779.5, 818.5, 21, 2.7, 'spruce'],
             // by hole 6
-            [575.5, 747.5, 23, 3.3, 'linden'], [579.5, 748.5, 22, 3.8, 'maple'], [587.5, 750.5, 21, 3.1, 'linden'], [589.5, 733.5, 27, 3.9, 'linden'], [594.5, 738.5, 24, 3.1, 'spruce'],
-            [603.5, 746.5, 26, 3.8, 'linden'], [615.5, 770.5, 25, 3.6, 'linden'], [616.5, 743.5, 27, 3.9, 'linden'], [619.5, 768.5, 26, 3.3, 'spruce'], [626.5, 760.5, 23, 3.4, 'linden'],
+            [575.5, 747.5, 23, 3.3, 'linden'], [579.5, 748.5, 22, 3.8, 'maple'], [587.5, 750.5, 21, 3.1, 'linden'], [589.5, 733.5, 27, 3.9, 'linden'], [594.5, 738.5, 24, 3.1, 'linden'],
+            [603.5, 746.5, 26, 3.8, 'linden'], [615.5, 770.5, 25, 3.6, 'linden'], [616.5, 743.5, 27, 3.9, 'linden'], [619.5, 768.5, 26, 3.3, 'linden'], [626.5, 760.5, 23, 3.4, 'linden'],
             [656.5, 793.5, 21, 3.6, 'maple'], [661.5, 778.5, 20, 2.9, 'linden'], [663.5, 785.5, 20, 3.4, 'maple'],
             // by hole 7
             [553.5, 725.5, 15, 2.6, 'maple'], [563.5, 737.5, 23, 3.3, 'linden'], [584.5, 718.5, 30, 5.1, 'maple'], [591.5, 719.5, 32, 4.6, 'linden'], [602.5, 717.5, 30, 5.2, 'maple'],
@@ -141,10 +141,10 @@ const measured: MeasuredTree[] = [
             [714.5, 652.5, 23, 3.9, 'maple'],
             // by hole 9
             [724.5, 592.5, 24, 4.1, 'maple'], [725.5, 586.5, 25, 4.3, 'maple'], [729.5, 573.5, 24, 3.5, 'linden'], [730.5, 605.5, 16, 2.8, 'maple'], [737.5, 574.5, 19, 3.2, 'maple'],
-            [739.5, 554.5, 17, 2.5, 'linden'], [739.5, 563.5, 22, 3.8, 'maple'], [745.5, 540.5, 28, 4.7, 'maple'], [751.5, 532.5, 26, 3.4, 'spruce'], [754.5, 496.5, 24, 3.5, 'linden'],
-            [756.5, 507.5, 18, 2.6, 'linden'], [758.5, 530.5, 27, 4.5, 'maple'], [758.5, 554.5, 28, 4.0, 'linden'], [761.5, 537.5, 28, 3.6, 'spruce'], [762.5, 493.5, 24, 4.2, 'maple'],
-            [762.5, 516.5, 26, 4.5, 'maple'], [762.5, 558.5, 27, 3.6, 'spruce'], [763.5, 549.5, 29, 4.9, 'maple'], [764.5, 527.5, 28, 4.1, 'linden'], [764.5, 542.5, 27, 3.6, 'spruce'],
-            [766.5, 498.5, 22, 2.9, 'spruce'],
+            [739.5, 554.5, 17, 2.5, 'linden'], [739.5, 563.5, 22, 3.8, 'maple'], [745.5, 540.5, 28, 4.7, 'maple'], [751.5, 532.5, 26, 3.4, 'linden'], [754.5, 496.5, 24, 3.5, 'linden'],
+            [756.5, 507.5, 18, 2.6, 'linden'], [758.5, 530.5, 27, 4.5, 'maple'], [758.5, 554.5, 28, 4.0, 'linden'], [761.5, 537.5, 28, 3.6, 'linden'], [762.5, 493.5, 24, 4.2, 'maple'],
+            [762.5, 516.5, 26, 4.5, 'maple'], [762.5, 558.5, 27, 3.6, 'linden'], [763.5, 549.5, 29, 4.9, 'maple'], [764.5, 527.5, 28, 4.1, 'linden'], [764.5, 542.5, 27, 3.6, 'linden'],
+            [766.5, 498.5, 22, 2.9, 'linden'],
 ];
 
 const ob = 'Om du kastar OB tas discen in där den passerade OB-gränsen. Ett pliktkast påförs hålresultatet. OB-gränsen definieras av stolpar.';
