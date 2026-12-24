@@ -16,6 +16,8 @@ import { useTimedFrame } from '../../../apps/client/src/meter/timing.ts';
 import { lid, panes, roomSteps } from './badhus-inside.ts';
 import { noSmoking } from './marks.ts';
 import { schoolFrame } from './school.ts';
+import * as hall from './sporthall-inside.ts';
+import { doorway as hallDoor } from './sporthall.ts';
 
 type XZ = [number, number];
 const GALV = new Color('#a3a9ac'), BLACK = new Color('#26282a'), SETTS = new Color('#a09a92'), ASPHALT = new Color('#6f6a6c'), GRAVEL = new Color('#5c5b5e'), LINE = new Color('#e4e4e0'), STONE = new Color('#8f8b84'), TOP = new Color('#4c4a48'), WARM = new Color('#c07f3f'), LIGHT = new Color('#e9e7da'), TYRE = new Color('#2a2b2d'), BARK = new Color('#6f5a45'), BOULDER = new Color('#8d8a83'), BUSH = new Color('#5f7a3c');
@@ -129,8 +131,11 @@ export default component<TileLayerProps>((ctx) => {
     const paneGeo = panes(), paneMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), windows = new Mesh(paneGeo, paneMat);
     root.add(windows);
     useTimedFrame('hallar', () => { windows.visible = roomShown('Haganäsbadet'); if (windows.visible) paneMat.color.setRGB(0.07 + 0.93 * environment.daylight, 0.09 + 0.93 * environment.daylight, 0.16 + 0.88 * environment.daylight); });
+    // and the sports hall's (sporthall.ts)
+    const sports = useRoom({ name: 'Sporthallen', ...hallDoor(), reach: 14, place: '', lid: hall.lid(), steps: hall.roomSteps });
+    root.add(sports.group);
     const col = b.solid.trimesh();
-    ctx.onUnmounted(() => { removeLamps('handelsplatsen +4_+0'); pool.dispose(); paneGeo.dispose(); paneMat.dispose(); trees?.dispose(); for (const x of [geo, mat, groundGeo, groundMat]) x.dispose(); signs.dispose(); });
+    ctx.onUnmounted(() => { removeLamps('handelsplatsen +4_+0'); pool.dispose(); paneGeo.dispose(); paneMat.dispose(); sports.dispose(); trees?.dispose(); for (const x of [geo, mat, groundGeo, groundMat]) x.dispose(); signs.dispose(); });
     return () => (
         <group>
             <primitive object={root} />
