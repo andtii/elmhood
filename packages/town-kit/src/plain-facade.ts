@@ -4,6 +4,7 @@
 // with it (apps/client/src/world/shadersAhead.ts). Keep it short: it is only of use while it is quick to compile.
 import { BackSide, MeshStandardMaterial, type Material } from 'three';
 import { LIFE_GLSL } from './window-life.ts';
+import { WINDOWS_GLSL } from './window-light.ts';
 
 /** What a wall's vertices carry (MeshBuilder), handed on to the pixels: the same for both. */
 export const FACADE_VERT_HEAD = /* glsl */ `
@@ -24,6 +25,7 @@ uniform float uNight;
 uniform float uLitShare;
 float fH1(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 float fH2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+${WINDOWS_GLSL}
 float fBox(float x, float lo, float hi, float w) { return clamp(min(x - lo, hi - x) / w + 0.5, 0.0, 1.0); }
 ${LIFE_GLSL.slice(LIFE_GLSL.indexOf('// The window of column n'), LIFE_GLSL.indexOf('// What one sees in it'))}`;
 
@@ -44,7 +46,7 @@ float fGlass = 0.0, fRnd = vFB.w, fShare = uLitShare;
     float prob = s == 1.0 ? 0.82 : s == 4.0 ? (top > 4.5 ? 0.55 : 0.0) : s == 5.0 || s == 6.0 ? 1.0 : s == 7.0 ? 0.3 : s == 8.0 ? 0.35 : 0.95;
     float n = max(1.0, floor(Lw / sp + 0.5)), bay = Lw / n, bi = floor(u / bay), bx = u - (bi + 0.5) * bay, lvl = floor(v / lvH), vy = v - lvl * lvH;
     float edgeSeed = fract(Lw * 0.731 + seed * 13.13), hw = min(ww * 0.5, bay * 0.5 - 0.35), mull = 0.0;
-    fRnd = fH2(vec2(bi * 1.7 + lvl, edgeSeed + seed));
+    fRnd = fNumber(bi, lvl, edgeSeed, seed);
     fShare = s < 2.5 ? uLitShare : s == 3.0 ? (v < lvH ? 0.35 : uLitShare) : s == 4.0 ? uLitShare * 0.2 : s == 5.0 ? 0.0 : s == 6.0 ? uLitShare * 0.3 : 0.04;
     if (s == 3.0 && lvl < 0.5) { fRnd = fH2(vec2(bi, 3.0) + seed); hw = bay * 0.5 - 0.3; sill = 0.4; high = min(lvH - 0.45, 3.0); }
     if (doorU >= 0.0 && floor(doorU / bay) == bi && lvl < 0.5) {
@@ -52,7 +54,7 @@ float fGlass = 0.0, fRnd = vFB.w, fShare = uLitShare;
       vec3 leaf = s == 7.0 ? vec3(0.7) : s == 4.0 ? diffuseColor.rgb * 0.9 + 0.08 : vec3(0.05, 0.04, 0.035);
       diffuseColor.rgb = mix(diffuseColor.rgb, leaf, fBox(bx, -dw, dw, fw.x) * fBox(v, s == 1.0 ? 0.3 : 0.0, min(s == 4.0 ? 4.2 : 2.3, top - 0.25), fw.y));
     } else if (hw > 0.22 && v < top - 0.3 && lvl >= 0.0 && (s == 4.0 || s == 5.0 ? lvl < 0.5 : true)) {
-      float r = s == 1.0 ? fH2(vec2(bi, edgeSeed * 7.0)) : fH2(vec2(bi + lvl * 31.0, edgeSeed * 7.0));
+      float r = fThere(bi, s == 1.0 ? 0.0 : lvl, edgeSeed);
       if (s == 1.0 && n < 2.5) r *= 0.6;
       if (s == 1.0) fSize(bi * 1.7 + edgeSeed * 9.1 + seed * 5.7, bay, hw, sill, high, mull);
       if (r < prob) fGlass = fBox(bx, -hw, hw, fw.x) * fBox(vy, sill, high, fw.y);
@@ -62,10 +64,10 @@ float fGlass = 0.0, fRnd = vFB.w, fShare = uLitShare;
 }
 `;
 
-// (on behind the same windows as fRoom in building-material.ts has it)
+// (on behind the same windows as building-material.ts has it: window-light.ts)
 const LIT = /* glsl */ `
 #include <emissivemap_fragment>
-if (fGlass > 0.0 && uNight > 0.01 && fH1(fRnd * 57.31 + vFB.w * 131.7) < fShare)
+if (fGlass > 0.0 && uNight > 0.01 && fLitFrom(fRnd, vFB.w) < fShare)
   totalEmissiveRadiance += fGlass * uNight * (0.5 + 0.6 * fH1(fRnd * 91.9)) * vec3(1.0, 0.57, 0.24);
 `;
 
@@ -81,7 +83,7 @@ export function plainFacade(lit: { uNight: { value: number }; uLitShare: { value
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.2, fGlass);')
             .replace('#include <emissivemap_fragment>', LIT);
     };
-    plain.customProgramCacheKey = () => 'elmhood-building-plain-1';
+    plain.customProgramCacheKey = () => 'elmhood-building-plain-2';
     return plain;
 }
 

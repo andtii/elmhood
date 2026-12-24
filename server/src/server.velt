@@ -5,7 +5,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, PoolOutgoing, ShufOutgoing, BkOutgoing, BowlOutgoing, BouleOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
+import { World, Who, SEAT_TAKEN, SilentLine, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, QueueOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, PoolOutgoing, ShufOutgoing, BkOutgoing, BowlOutgoing, BouleOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, loadCrossings, setCrossings } from "./traffic";
@@ -30,6 +30,7 @@ import { busLoop, currentLive } from "./buses";
 import { BusRoad, loadBusRoad } from "./busroad";
 import { REMEMBER } from "../../packages/buses/src/waits";
 import { Spot } from "../../packages/traffic/src/people";
+import { CarThere } from "../../packages/traffic/src/sim";
 import { CallQuota } from "../../packages/protocol/src/callQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
 
@@ -554,6 +555,15 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matc
   }
 }
 
+/** Closes a line nobody may be at the other end of: beside the tick, which doesn't wait for it. */
+async function hangUp(ws: WebSocket) {
+  try {
+    await ws.close();
+  } catch (e) {
+    return;
+  }
+}
+
 /** Queued after a group of an update's snapshots, so its turn comes when each of them has been written to its socket. */
 async function turn(steps: shared<Mutex<StepMeter>>, g: usize, t: number) {
   steps.with((s) => s.turn(g, t, performance.now()));
@@ -579,6 +589,7 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
   const buses: BusRoad | null = crossings == null ? null : await loadBusRoad(townDir, crossings);
   let closingsAt: number = 0; // when the level crossings' closings are worked out again
   let playing = false; // whether the match loop may have something
+  let silentAt: number = 0; // when it was last looked for those who have fallen silent
   const ticker = new Ticker(1000 / TICK_HZ);
   // a load test follows every update from when it was due (steps.velt)
   const grid = new Grid(1000 / TICK_HZ, performance.now());
@@ -594,6 +605,14 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       const over: MatchEnd[] = matches.with((m) => m.over());
       const strained: bool = matches.with((m) => m.strained());
       world.with((w) => w.matchesOver(over, strained, now));
+    }
+    if (start - silentAt >= 1000) {
+      silentAt = start;
+      const silent: SilentLine[] = world.with((w) => w.dropSilent(start));
+      for (const s of silent) {
+        console.log(`- ${s.name} (#${s.id}): silent`);
+        spawn(hangUp(s.socket));
+      }
     }
     const games: GameInfo[] = world.with((w) => w.games(now));
     const gamesKey = gamesText(games);
@@ -615,6 +634,16 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       const closings = closingsNow(crossings, now - REMEMBER);
       buses?.closed(closings);
       world.with((w) => { w.closings = closings; });
+    }
+    if (buses != null && someone) {
+      const at = buses.asking(now);
+      if (at.length > 0) {
+        const near: CarThere[] = world.with((w) => w.carsRound(at));
+        if (buses.settle(now, near)) {
+          const rooms = buses.rooms();
+          world.with((w) => w.queue(rooms));
+        }
+      }
     }
     const onRoad: Spot[] = buses != null && someone ? buses.at(now) : [];
     const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace, onRoad));
@@ -671,6 +700,10 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const online: OnlineOutgoing[] = world.with((w) => w.onlineTick());
     for (const o of online) {
       sends.push(reply(o.socket, { type: "online", players: o.players }));
+    }
+    const queues: QueueOutgoing[] = world.with((w) => w.queueTick());
+    for (const q of queues) {
+      sends.push(reply(q.socket, { type: "queue", rooms: q.rooms }));
     }
     const rosters: RosterOutgoing[] = world.with((w) => w.rosters(t));
     for (const r of rosters) {

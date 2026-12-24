@@ -6,6 +6,7 @@ import { MeshBuilder, type V3 } from './mesh-builder.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { HouseSite } from './house-details.ts';
+import { balconyLook, blockBalcony } from './block-balcony.ts';
 import { FacadeStyle, bayWidth } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance, weighted } from './house-look.ts';
@@ -194,6 +195,24 @@ const seenStacks = (b: GenBuilding, walls: readonly Edge[]) => {
   return (b.balconies ?? []).flatMap((o, i) => { const e = named[o.wall ?? 'front']; if (!e) return []; const { a, wide } = onWall(e, o.at, o.w ?? 3.1); return [{ e, i, a, hw: wide / 2, o }]; });
 };
 
+/** A block with more balconies than this (a hotel) has them simpler. */
+const MANY = 40;
+/** A balcony: its wall, middle along it and half width, its floor over the house's, how deep it is, its colour where that was seen, whether it is its stack's highest, and a key of its own. */
+export type Balcony = { e: Edge; a: number; hw: number; y: number; deep: number; colour?: string; top: boolean; key: string };
+/** Those of `stacks`. As they were seen: each at the storey nearest its height, or one at every storey over the ground's. */
+function balconiesIn(b: GenBuilding, f: WallFacade, stacks: readonly (Stack & { o?: NonNullable<GenBuilding['balconies']>[number] })[], rise: Around['rise']): Balcony[] {
+  const lh = f.levelHeight, levels = Math.round(b.height / lh), all = Array.from({ length: Math.max(0, levels - 1) }, (_, k) => k + 1);
+  return stacks.flatMap(({ e, i, a, hw, o }) => (o?.y === undefined ? all : [Math.min(levels - 1, Math.max(0, Math.round((o.y + rise(e, a)) / lh)))]).map((k): Balcony => ({
+    // (in a wall whose openings were seen it is just as high as it was seen, as they are)
+    e, a, hw, y: o?.y !== undefined && f.blind?.has(e.i) ? o.y + (b.foot ?? 0) : k * lh + 0.08, deep: o?.deep ?? 1.35, colour: o?.colour, top: k === levels - 1, key: o ? `bd${i}:${k}` : `bd${e.i}:${i}:${k}`,
+  })));
+}
+/** The balconies of a block of flats nobody has made by hand, on its walls as `m` has them. */
+export function balconiesOf(m: MeshBuilder, b: GenBuilding, f: WallFacade, site: HouseSite): Balcony[] {
+  const walls = wallsOf(m, b), door = walls.find((e) => e.i === f.doorEdge), { free, rise } = aroundOf(b, site);
+  return balconiesIn(b, f, b.balconies ? seenStacks(b, walls) : stacksOf(b, f, walls, entrancesOf(b, f, walls).filter((d) => d.e === door).map((d) => d.a), free), rise);
+}
+
 /** So far out a patio under them goes (m). */
 const PATIO = 1.8;
 /** The stacks with a patio under them, where one walks out on the ground: all of a block's, or none (none where its balconies were seen). */
@@ -257,7 +276,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   }
 
   if (style === FacadeStyle.Apartments) {
-    const levels = Math.round(top / f.levelHeight), lh = f.levelHeight;
+    const levels = Math.round(top / f.levelHeight);
     // the openings that were seen, and the stairwell doors, each under a canopy
     if (b.openings) addBlockOpenings(m, b, b.trimColour ? new Color(b.trimColour) : LIGHT);
     const doors = bare ? [] : entrancesOf(b, f, walls), at = doors.filter((d) => d.e === door).map((d) => d.a);
@@ -273,28 +292,22 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       if (roof) w.block(a - hw - 0.2, a + hw + 0.2, over + 0.07, over + 0.23, 0, 1.3, chance(id, 'canopy') < 0.5 ? DARK : CONCRETE);
       if (seen ? low : rise(e, a) < 0.1) up(e, a, seen ? room : hw, sill);
     }
-    /** One at the storey `k`, `hw` to each side of `a`, the door out to it towards one end. */
-    const balcony = (e: Edge, a: number, hw: number, k: number, deep: number, rail: Color, seed: string, at?: number) => {
-      const y = at ?? k * lh + 0.08, d = Math.min(1.11, hw - 0.44);
-      e.w.block(a - hw, a + hw, y - 0.16, y, 0, deep, LIGHT);
+    const look = balconyLook(id, !!b.balconies);
+    /** One with its door, towards one end. */
+    const balcony = ({ e, a, hw, y, deep, key }: Balcony, rail: Color, roof?: number) => {
+      const d = Math.min(1.11, hw - 0.44);
+      blockBalcony(e.w, a, hw, y, deep, rail, look, roof, stacks.length * (levels - 1) > MANY);
       e.w.rect(a + d - 0.39, a + d + 0.39, y, y + 2.15, 0.02, LIGHT);
-      e.w.pane(a + d - 0.31, a + d + 0.31, y + 0.1, y + 2.07, 0.03, chance(id, seed));
-      e.w.block(a - hw, a + hw, y + 0.04, y + 1, deep - 0.07, deep - 0.01, rail);
-      for (const s of [-1, 1]) e.w.block(a + s * hw - 0.03, a + s * hw + 0.03, y + 0.04, y + 1, 0, deep - 0.05, rail);
+      e.w.pane(a + d - 0.31, a + d + 0.31, y + 0.1, y + 2.07, 0.03, chance(id, key));
     };
     // balconies, in stacks, on the other long sides (or over the entrances' wall, between the doors)
     const rail = new Color(weighted([['#e9e7e0', 3], ['#8f9ba0', 2], ['#a65a44', 1], ['#6f8a6a', 1], ['#c9a25a', 1], ['#4b5156', 2]], chance(id, 'rail')));
     const seen = b.balconies && seenStacks(b, walls), stacks = seen ?? stacksOf(b, f, walls, at, free), low = patiosAt(b, stacks, rise);
-    // as they were seen: each at the storey nearest its height, or one at every storey over the ground's
-    for (const { e, i, a, hw, o } of seen ?? []) {
-      const ks = o.y === undefined ? Array.from({ length: levels - 1 }, (_, k) => k + 1) : [Math.min(levels - 1, Math.max(0, Math.round((o.y + rise(e, a)) / lh)))];
-      // (in a wall whose openings were seen it is just as high as it was seen, as they are)
-      for (const k of ks) balcony(e, a, hw, k, o.deep ?? 1.35, new Color(o.colour), `bd${i}:${k}`, o.y !== undefined && f.blind?.has(e.i) ? o.y + (b.foot ?? 0) : undefined);
-    }
-    if (!seen) for (const { e, i, a, hw } of stacks) {
-        for (let k = 1; k < levels; k++) balcony(e, a, hw, k, 1.35, rail, `bd${e.i}:${i}:${k}`);
-        // the top one has a little roof
-        if (chance(id, 'broof') < 0.5) e.w.block(a - hw - 0.05, a + hw + 0.05, top - 0.25, top - 0.17, 0, 1.4, STEEL);
+    // the top one has a little roof, on its posts
+    const roof = !seen && chance(id, 'broof') < 0.5 ? top - 0.25 : undefined;
+    for (const q of balconiesIn(b, f, stacks, rise)) balcony(q, new Color(q.colour ?? rail), q.top ? roof : undefined);
+    if (roof !== undefined) for (const { e, a, hw } of stacks) {
+        e.w.block(a - hw - 0.05, a + hw + 0.05, top - 0.25, top - 0.17, 0, 1.4, STEEL);
     }
     // on the ground floor a door out to a patio of slabs
     for (const { e, i, a, hw } of low) {

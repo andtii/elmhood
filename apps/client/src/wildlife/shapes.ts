@@ -6,16 +6,20 @@ import { joined, painted } from '../world/painted.ts';
 export const ell = (rx: number, ry: number, rz: number, x: number, y: number, z: number, c: Color, w = 12, h = 8) =>
     painted(new SphereGeometry(1, w, h).scale(rx, ry, rz).translate(x, y, z), c);
 
-/** A limb hanging from y = 0 down to y = -len, radius r0 at the top and r1 at the bottom. */
-export function taper(r0: number, r1: number, len: number, radial: number): BufferGeometry {
+/** A limb hanging from y = 0 down to y = -len, radius r0 at the top and r1 at the bottom; `open`: without its round top, for one that begins inside something. */
+export function taper(r0: number, r1: number, len: number, radial: number, open = false): BufferGeometry {
     const pts: Vector2[] = [];
     for (let i = 0; i <= 3; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 6; pts.push(new Vector2(r1 * Math.cos(a) + 1e-4, -len + r1 * Math.sin(a))); }
-    for (let i = 0; i <= 3; i++) { const a = (i * Math.PI) / 6; pts.push(new Vector2(r0 * Math.cos(a) + 1e-4, r0 * Math.sin(a))); }
+    for (let i = 0; i <= (open ? 0 : 3); i++) { const a = (i * Math.PI) / 6; pts.push(new Vector2(r0 * Math.cos(a) + 1e-4, r0 * Math.sin(a))); }
     return new LatheGeometry(pts, radial);
 }
 
 /** An animal's part from its pieces, each smooth. */
 export const body = (pieces: readonly BufferGeometry[]) => joined(pieces);
+
+/** Shoulders and thighs for `melted`: a ball of radii rx, ry, rz (the hind ones `hind` larger) over each of a rig's four hips, `up` over it, from which the leg comes out. */
+export const thighs = (legs: readonly [number, number, number][], [rx, ry, rz]: [number, number, number], up: number, c: Color, hind = 1.15, w = 8, h = 6) =>
+    legs.map(([x, y, z], i): Parameters<typeof ell> => { const k = i > 1 ? hind : 1; return [rx, ry * k, rz * k, x, y + up, z, c, w, h]; });
 
 /**
  * Balls (what `ell` takes) under one skin: where one comes out of another its light and its colour go over into the other's within some `reach` metres,

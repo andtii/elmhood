@@ -11,6 +11,9 @@ export const MOVING_EVERY = 190, STILL_EVERY = 2000;
 /** Farther from where the last one's speed takes them (m), or turned more (radians), or with a speed that differs more (m/s): at once. */
 export const OFF_LINE = 0.05, TURNED = 0.1, OTHER_SPEED = 0.5;
 
+/** Nothing sent for so long (ms): something is, whatever it is. */
+export const STALE = 5000;
+
 const moves = (s: EntityState) => s.vx !== 0 || s.vy !== 0 || s.vz !== 0;
 
 export class StateSends {
@@ -32,7 +35,14 @@ export class StateSends {
         return this.last !== null && (!sameState(s, this.last) || !sameAboard(s.aboard ?? null, this.last.aboard ?? null));
     }
 
+    /** The server knows where we are. */
+    get told(): boolean { return this.last !== null; }
+
     sent(s: EntityState, now: number) { this.last = s; this.at = now; }
+
+    /** What the server has of us, when nothing has told it for so long that it may think us gone (limits.ts, LINE_DEAD_MS); null: no need. For
+     *  when our place isn't to be told: it hears the last one again. */
+    stale(now: number): EntityState | null { return this.last && now - this.at >= STALE ? this.last : null; }
 
     /** A new connection has heard nothing. */
     clear() { this.last = null; }

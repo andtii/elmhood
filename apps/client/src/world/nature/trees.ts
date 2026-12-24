@@ -20,7 +20,7 @@ import { buildMeadow } from './meadow.ts';
 import type { MeadowMask } from './meadowPlan.ts';
 import { buildUndergrowth, type PutStand } from './undergrowth.ts';
 import type { Growth } from './undergrowthPlan.ts';
-import { bushLook, bushModels, type BushAt } from './bush.ts';
+import { BUSH, bushLook, bushModels, type BushAt } from './bush.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
@@ -128,12 +128,12 @@ export const lawn = (t: GenTile, patches: Float32Array) => low('lawn', (stand) =
 
 /** A bush in full is drawn no farther off than this (m), its flowers a little less far. */
 const BUSH_NEAR = LITE ? 32 : 55;
-/** The bushes of a tile's gardens (bush.ts), of the crowns' materials: in full near the camera, else as a few solid lumps. */
-export function buildBushes(t: GenTile, list: readonly BushAt[]): Trees | null {
+/** The bushes of a tile's gardens (bush.ts), of the crowns' materials: in full near the camera, else as a few solid lumps; none beyond `far` m, where that is given. */
+export function buildBushes(t: Pick<GenTile, 'bounds'>, list: readonly BushAt[], far?: number): Trees | null {
     if (!list.length) return null;
     const object = new Group(), n = list.length, md = bushModels(), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), up = new Vector3(0, 1, 0), col = new Color();
     object.name = 'bushes';
-    const at = new Float32Array(n * 2), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3), blooms = new Float32Array(n * 3), boughs = new Float32Array(n * 3), looks = list.map((b) => bushLook(b.v));
+    const at = new Float32Array(n * 2), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3), blooms = new Float32Array(n * 3), boughs = new Float32Array(n * 3), looks = list.map((b) => ({ ...bushLook(b.v), ...(b.bloom && { bloom: b.bloom }), ...(b.high && { high: b.high / (b.s * BUSH.high) }) }));
     list.forEach((b, i) => {
         m.compose(p.set(b.x, b.y, b.z), q.setFromAxisAngle(up, b.yaw), new Vector3(b.s * looks[i]!.wide, b.s * looks[i]!.high, b.s * looks[i]!.wide)).toArray(matrices, i * 16);
         col.setHSL(...looks[i]!.hsl).toArray(colours, i * 3);
@@ -144,19 +144,33 @@ export function buildBushes(t: GenTile, list: readonly BushAt[]): Trees | null {
     const order = new Uint16Array(n), flowering = new Uint16Array(n), { x: leaves, y: autumn } = seasonLook.value;
     const near = new Stand(n, [{ geo: md.near, mat: mats.bush, tinted: true, shadow: leaves > 0.35 }], object, 3), low = new Stand(n, [{ geo: md.low, mat: mats.lowBush, tinted: true, shadow: false }], object, 3);
     // (from when the leaves are out until they turn)
-    const bloom = leaves > 0.9 && autumn === 0 && looks.some((l) => l.bloom) ? new Stand(n, [{ geo: md.bloom, mat: mats.bush, tinted: true, shadow: false }], object, 3) : null;
+    const blossom = (full: boolean) => ({ full, stand: new Stand(n, [{ geo: full ? md.full : md.bloom, mat: mats.bush, tinted: true, shadow: false }], object, 3) });
+    const blossoms = leaves > 0.9 && autumn === 0 ? [false, true].filter((full) => looks.some((l, i) => l.bloom && !!list[i]!.full === full)).map(blossom) : [];
     // (some have shed their leaves)
     const bare = leaves < 1 ? new Stand(n, [{ geo: md.twigs, mat: mats.lowBush, tinted: true, shadow: false }], object, 3) : null;
-    const unseen = asSeen(t.bounds, BUSH_NEAR, (x, z) => {
-        const c = sortSeen(at, x, z, order, IN_FULL ? Infinity : BUSH_NEAR, BUSH_NEAR);
-        near.set(matrices, colours, order, 0, c.near, c.near);
-        low.set(matrices, colours, order, c.near, n, 0);
-        bare?.set(matrices, boughs, order, 0, c.near, 0);
+    const away = new Uint16Array(far ? n : 0), some = new Uint16Array(far ? n : 0);
+    let off = 0;
+    /** Has those farther off that are in view drawn. */
+    const looked = () => {
         let k = 0;
-        if (bloom) for (let i = 0; i < c.near; i++) if (looks[order[i]!]!.bloom) flowering[k++] = order[i]!;
-        bloom?.set(matrices, blooms, flowering, 0, k, 0);
+        for (let i = 0; i < off; i++) { const o = away[i]! * 16; if (mayBeInView(matrices[o + 12]!, matrices[o + 13]!, matrices[o + 14]!, 2)) some[k++] = away[i]!; }
+        low.set(matrices, colours, some, 0, k, 0);
+    };
+    const unseen = asSeen(t.bounds, far ?? BUSH_NEAR, (x, z) => {
+        const c = sortSeen(at, x, z, order, IN_FULL ? Infinity : BUSH_NEAR, far ?? BUSH_NEAR);
+        // (a garden's lie close together, and its tile is out of view as a whole; those that lie all over town are drawn where one looks)
+        if (far) { away.set(order.subarray(c.near, c.near + c.mid)); off = c.mid; }
+        near.set(matrices, colours, order, 0, c.near, c.near);
+        if (far) looked(); else low.set(matrices, colours, order, c.near, n, 0);
+        bare?.set(matrices, boughs, order, 0, c.near, 0);
+        for (const { full, stand } of blossoms) {
+            let k = 0;
+            for (let i = 0; i < c.near; i++) if (looks[order[i]!]!.bloom && !!list[order[i]!]!.full === full) flowering[k++] = order[i]!;
+            stand.set(matrices, blooms, flowering, 0, k, 0);
+        }
     });
-    return { object, dispose: () => { unseen(); for (const s of [near, low, bloom, bare]) s?.meshes.forEach((im) => im.dispose()); } };
+    const turned = far ? inView(looked) : null;
+    return { object, dispose: () => { unseen(); turned?.(); for (const s of [near, low, bare, ...blossoms.map((b) => b.stand)]) s?.meshes.forEach((im) => im.dispose()); } };
 }
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {

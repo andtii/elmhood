@@ -8,6 +8,7 @@ import { gameKey, closePanel } from '../hud/panels.ts';
 import { wantRoster } from '../map/store.ts';
 import { TOUCH } from '../device.ts';
 import { isHide, myGame, play } from './state.ts';
+import { joinGroup as join } from './flow.ts';
 import { hub, playersIn, setAfter } from './hub.ts';
 import { golfRoundActive, myCard } from '../discgolf/store.ts';
 import { myMiniCard } from '../minigolf/store.ts';
@@ -23,10 +24,15 @@ import { pressLeave, quitGame } from './Leave.tsx';
 import { overText } from './leaveRules.ts';
 import { TopLists } from './TopLists.tsx';
 import type { ListDef } from './topLists.ts';
-import type { GameKind } from '@elmhood/protocol';
+import type { GameInfo, GameKind } from '@elmhood/protocol';
 import './hub.css';
 
-export { joinGroup } from './flow.ts';
+/** "Gå med" from outside the games' views (a friend's invitation, the friends' list): by way of the game's own lobby, which
+ *  carries the press out (the jump, then the server) and says what became of it. */
+export function joinGroup(g: GameInfo) {
+    openLobby(g.kind, g.board);
+    join(g);
+}
 
 /** Open the list of all games. */
 export function openHub() {

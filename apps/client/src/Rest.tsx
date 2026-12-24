@@ -122,6 +122,7 @@ export { SwimHud } from './swim/SwimHud.tsx';
 export { MoosePark } from './wildlife/MoosePark.tsx';
 export { TameHud } from './wildlife/TameHud.tsx';
 export { Trampolines } from './trampoline/Trampolines.tsx';
+export { KitBushes } from './world/nature/KitBushes.tsx';
 export { TrampolineHud } from './trampoline/TrampolineHud.tsx';
 export { WaterskiHud } from './waterski/WaterskiHud.tsx';
 export { Waterski } from './waterski/Waterski.tsx';

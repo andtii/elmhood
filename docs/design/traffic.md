@@ -221,8 +221,11 @@ Nothing of it is sent.
 
 - The other way round it does not hold: a bus is where its timetable has it and can't brake. One that catches up with a
   slower car still drives through it, and one that turns may cut a car's corner.
-- At a closed level crossing the bus still stands at the line, where cars may stand already: the pages put it there and
-  know nothing of the queue.
+- At a closed level crossing it stands behind the cars that are there already: the server settles how far back, once,
+  1.5 s before the bus begins to brake, and tells the pages (`packages/buses/src/room.ts`). Measured 2026-12-23, twelve
+  hours each of rush hour with a closing every four minutes: a car in a bus at a closed crossing for 61 s an hour before
+  and 1 after between 7 and 8, 47 and 1 between 15 and 16. One that is too near to stop behind them stops as far back as it can.
+  It costs the server some 0.03 % of the traffic's instructions while a bus is on its way there, nothing measurable else.
 - A bus's place is worked out twice a second and goes evenly between (`BusPlaces`): within 0.35 m of where it is drawn.
   A car looks at the buses only when one is within what it plans ahead. Both are for the server's sake: working out
   every bus 15 times a second cost 13 to 20 % of the traffic's instructions.

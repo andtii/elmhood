@@ -154,9 +154,10 @@ const TERRAIN_FRAG = /* glsl */`
     // the tips are yellower than what is down between the blades
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 0.94), vec3(1.14, 1.0, 0.86), smoothstep(0.3, 0.7, grass)), green);
     // patches of drier / lusher grass
-    // in winter the grass is dull and straw-coloured
+    // in winter the grass is dull and straw-coloured, but where moss grows in it, down between the clumps, in soft patches: that stays green
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-    diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), green * uSeason.w * 0.75);
+    float moss = smoothstep(0.02, 0.15, 0.5 - d2.a + (mc.b - 0.5) * 0.45);
+    diffuseColor.rgb = mix(diffuseColor.rgb, lum * mix(mix(vec3(1.05, 1.0, 0.62), vec3(1.2, 1.02, 0.6), mc.g), vec3(0.86, 1.05, 0.38), moss), green * uSeason.w * 0.75);
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.85, 0.95, 0.85), vec3(1.15, 1.05, 0.78), smoothstep(0.35, 0.7, mc.g)), green);
 }
 `;
@@ -218,7 +219,10 @@ for (int i = 0; i < ${MAX_CUTS}; i++) {
  *  to the triangles they reach (cutLast in shape.ts): a shader that may leave a pixel out costs an
  *  iPad's graphics card what is hidden behind it too. */
 export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): MeshStandardMaterial {
-    const m = new MeshStandardMaterial({ map, roughness: 1 }), cut = cuts.length > 0;
+    // Pushed back by its slope as it is seen: a hill's far side exactly edge-on has no depth to speak of, and won over walls standing before it
+    // (single pixels of grass in the walls of a room, 25 m off). What lies on it is pulled the other way (surfaceMaterial).
+    // Not where there is a lake: its water isn't, and the shore moved metres far off.
+    const m = new MeshStandardMaterial({ map, roughness: 1, polygonOffset: !shore, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), cut = cuts.length > 0;
     m.defines = { ...m.defines, SNOW_DRIFTS: '' };
     const segs = Array.from({ length: MAX_CUTS }, (_, i) => {
         const c = cuts[i];

@@ -33,7 +33,7 @@ import { places } from '../places/store.ts';
 import { drawnFronts } from '../places/fronts.ts';
 import { buildProps } from './props/furniture.ts';
 import { setAside } from './props/lampsAside.ts';
-import { addLamps, lampsAt, removeLamps } from '../sky/lamps.ts';
+import { addLamps, windowLamps, lampsAt, removeLamps } from '../sky/lamps.ts';
 import { environment } from '../sky/environment.ts';
 import { dayOfYear, seasonOf } from '../sky/season.ts';
 import type { Slot } from '../bikes/store.ts';
@@ -101,7 +101,10 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     // the light of the lamps by its houses' doors
     const doors = lampsAt(work.doorLamps), lampKey = `doors ${t.id}`;
     addLamps(lampKey, doors);
-    disposables.push({ dispose: () => removeLamps(lampKey, doors) });
+    // and out of its homes' windows
+    const panes = windowLamps(work.windows), paneKey = `windows ${t.id}`;
+    addLamps(paneKey, panes);
+    disposables.push({ dispose: () => { removeLamps(lampKey, doors); removeLamps(paneKey, panes); } });
     const mesh = (p: Packed | null, material: Material | Material[], name: string, shadow: boolean) => {
         if (!p) return;
         const g = unpack(p), m = new Mesh(g, material);

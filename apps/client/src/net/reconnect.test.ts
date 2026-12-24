@@ -16,6 +16,7 @@ class Socket {
 type Error = Extract<ServerMessage, { type: 'error' }>;
 const welcome: ServerMessage = { type: 'welcome', id: 7, tickHz: 15, pid: 'p_a', name: 'Ann' } as ServerMessage;
 let join: () => Response, joins = 0;
+const snapshot = { type: 'snapshot', t: 0, entities: [], games: [] } as unknown as ServerMessage;
 const token = () => new Response(JSON.stringify({ token: 't', name: 'Ann', pid: 'p_a', look: '' }), { status: 200 });
 
 beforeEach(() => {
@@ -79,6 +80,32 @@ it('a ban said by /api/join ends it', async () => {
 });
 
 it('after a restart of the server it is back within a second, every time it was in', async () => {
-    const { gaps } = await tries(100, (w) => { w.onopen?.(); say(w, welcome); setTimeout(() => w.close(), 20_000); });
+    const { gaps } = await tries(100, (w) => { w.onopen?.(); say(w, welcome); const talks = setInterval(() => say(w, snapshot), 2000); setTimeout(() => { clearInterval(talks); w.close(); }, 20_000); });
     expect(gaps).toEqual([21, 21, 21, 21]);
+});
+
+it('a line that dies without a word: some seconds of silence and it takes another, and what the old one says late is nothing', async () => {
+    const { gaps } = await tries(60, (w, n) => {
+        w.onopen?.(); say(w, { ...welcome, id: 7 + n } as ServerMessage);
+        // the first dies after 10 s, the second lives
+        const talks = setInterval(() => say(w, snapshot), 2000);
+        if (n === 0) setTimeout(() => { clearInterval(talks); w.close = () => {}; }, 10_000);
+    });
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]).toBeGreaterThanOrEqual(15);
+    expect(gaps[0]).toBeLessThanOrEqual(22);
+    const { hud } = await import('../state.ts');
+    Socket.all[0]!.onclose?.();
+    expect(hud.connected).toBe(true);
+});
+it('on another network it looks sooner, and while it waits to try again it doesn\'t wait any longer', async () => {
+    let up = false;
+    setTimeout(() => { window.dispatchEvent(new Event('online')); }, 12_000);
+    const { gaps } = await tries(40, (w, n) => {
+        w.onopen?.(); say(w, welcome);
+        const talks = setInterval(() => say(w, snapshot), 2000);
+        if (n === 0) setTimeout(() => { clearInterval(talks); w.close = () => {}; }, 11_000); else up = true;
+    });
+    expect(up).toBe(true);
+    expect(gaps[0]).toBeLessThanOrEqual(17);
 });
