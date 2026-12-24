@@ -8,7 +8,7 @@ import { Ticker } from "velt/time";
 import { World, Who, SEAT_TAKEN, SilentLine, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, QueueOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, PoolOutgoing, ShufOutgoing, BkOutgoing, BowlOutgoing, BouleOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
-import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, loadCrossings, setCrossings } from "./traffic";
+import { findTown, loadTraffic, loadAreaTraffic, loadShares, loadLinks, joinTraffic, loadCrossings, setCrossings } from "./traffic";
 import { loadBoards } from "./boardgames";
 import { TickMeter, TickTimes } from "./meter";
 import { Stats, reading, statsLoop } from "./stats";
@@ -30,6 +30,7 @@ import { busLoop, currentLive } from "./buses";
 import { BusRoad, loadBusRoad } from "./busroad";
 import { REMEMBER } from "../../packages/buses/src/waits";
 import { Spot, TileBox } from "../../packages/traffic/src/people";
+import { sharesOf } from "../../packages/traffic/src/share";
 import { CarThere } from "../../packages/traffic/src/sim";
 import { CallQuota } from "../../packages/protocol/src/callQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
@@ -803,7 +804,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   const townDir = await findTown(town);
   const build = await buildOf(townDir);
   const links = await loadLinks(townDir);
-  const tr = await loadTraffic(townDir, "", links, 0);
+  const tr = await loadTraffic(townDir, "", links, 0, 0, sharesOf(await loadShares(townDir), ""));
   if (tr != null) {
     tr.fixedBusy = busy;
   }

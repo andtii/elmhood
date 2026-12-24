@@ -9,7 +9,9 @@
 //
 // Cars exist only on active tiles (within ACTIVE tiles of a player) and appear where nobody can
 // see them appear.
-import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, densityOf, smallLoops, TILE_SPAN } from './graph.ts';
+import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, TILE, densityOf, smallLoops, TILE_SPAN } from './graph.ts';
+import { fillOf, LONG, type Fill } from './fill.ts';
+import { carsOn, COUNTRY } from './share.ts';
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 import { DRIVE_HALF_LEN, DRIVE_HALF_WID } from '../../protocol/src/drive.ts';
@@ -33,6 +35,9 @@ export const SOURCE_HIDDEN = 50;
 const SPAWNS_PER_TICK = 4;
 /** More cars than THIN_OVER × the target: up to THIN_PER_TICK of those farther than THIN_HIDDEN (m) from every player leave. */
 const THIN_OVER = 1.2;
+/** Where only a part of a car is wanted (a corner of a graph, an evening) there is one that part of the time: for so long at a time (ms), the
+ *  times spread evenly by the golden section. */
+const PART_MS = 40000, GOLDEN = 0.6180339887;
 const THIN_PER_TICK = 2;
 const THIN_HIDDEN = 200;
 
@@ -260,10 +265,21 @@ export class Traffic {
   box: TileBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
   private props: Thing[] = [];
   // the tiles with traffic now that have lanes (wanted), for the crowd's `active` they were worked out from
+  /** the share of the cars its class gives a road has, by class, in Älmhult and then in the country (share.ts) */
+  shares: number[] = [];
+  /** where its cars are to be */
+  private fill: Fill;
   private wantKey: number[] = [];
   private wantLoad: number[] = [];
   private wantPart: number[] = [];
   private want: number[] = [];
+  /** how many that is, how many of them are to go the way 1, and the second it was worked out in */
+  private wantAll: number = 0;
+  private wantThere: number = 0;
+  private wantAt: number = -1;
+  private busyAt: number = -1;
+  /** how many cars go the way 1 (Fill.way) at this step */
+  private goThere: number = 0;
   private wantOf: number = -1;
   // the paths ahead of the car being decided, and how far ahead of it each starts (m)
   private routeLane: number[] = [];
@@ -303,13 +319,16 @@ export class Traffic {
   private idFirst: number = 1;
   private idLast: number = 16777215;
 
-  constructor(g: Graph, seed: number = 12345) {
+  /** `shares`: the share of cars its roads have (share.ts; none: all). */
+  constructor(g: Graph, seed: number = 12345, shares: number[] = []) {
     this.g = g;
+    this.shares = shares;
     this.rng = 1 + (Math.abs(Math.floor(seed)) % 2147483646);
     this.loops = smallLoops(g);
     for (let i = 0; i < g.paths.length; i++) { this.rear.push(-1); this.lead.push(-1); this.holder.push(-1); this.turn.push(-1); }
+    this.fill = fillOf(g, shares);
     const tiles: number[] = [];
-    for (const k of g.tileLanes.keys()) tiles.push(k);
+    for (const k of this.fill.pieces.keys()) tiles.push(Math.floor(k / 2));
     this.box = tileBox(tiles);
     for (let i = 0; i < this.loops.len.length; i++) { this.loopUse.push(0); this.loopSlots.push(0); this.loopCar.push(-1); }
     for (let i = 0; i < g.paths.length; i++) {
@@ -401,11 +420,16 @@ export class Traffic {
     this.people = this.crowd.withBuses;
     if (this.cars.size == 0 && !this.crowd.near(this.box)) return;
     this.props = props;
-    this.busy = this.fixedBusy >= 0 ? this.fixedBusy : trafficFactor(swedishTime(t, this.local).h, this.local.weekend);
+    // (by the whole second: what is worked out from it once a second is then the same whenever in it that is)
+    const sec = Math.floor(t / 1000);
+    if (this.fixedBusy >= 0) this.busy = this.fixedBusy;
+    else if (sec != this.busyAt) this.busy = trafficFactor(swedishTime(sec * 1000, this.local).h, this.local.weekend);
+    this.busyAt = this.fixedBusy >= 0 ? -1 : sec;
     const active = this.crowd.active;
     // where every car is now; drop cars at the end of their trip or off the active tiles
     const P = this.g.paths;
-    const drop: number[] = [];
+    const drop: number[] = [], order: Car[] = [];
+    let there = 0;
     for (const c of this.cars.values()) {
       travel(c.seg.v, c.seg.a, c.seg.vt, (t - c.seg.t) / 1000, this.tr);
       walk(this.g, c.id, c.cur, this.tr.d - c.segD);
@@ -423,6 +447,7 @@ export class Traffic {
       }
       // the last resort: a car stuck this long where nobody can see it leaves (another comes)
       else if (c.stillAt >= 0 && t - this.stuckSince(c) >= STUCK_GONE && this.nearestPlayer(c.x, c.z) >= SPAWN_HIDDEN) { drop.push(c.id); this.cleared++; }
+      else { order.push(c); there += this.fill.way[c.cur.lane]; }
     }
     for (const id of drop) this.remove(id);
 
@@ -431,9 +456,8 @@ export class Traffic {
     for (const l of this.heldNow) this.holder[l] = -1;
     this.used = [];
     this.heldNow = [];
-    const order: Car[] = [];
-    for (const c of this.cars.values()) order.push(c);
     this.order = order;
+    this.goThere = there;
     for (let n = 0; n < order.length; n++) {
       const c = order[n];
       for (let i = c.holds.length - 1; i >= 0; i--) {
@@ -998,27 +1022,38 @@ export class Traffic {
     this.issued++;
   }
 
-  /** How many cars each tile round the players should have now (want), and all of them together: lane length by road
-   *  class (graph tileLoad) times how busy it is (the fraction of a car rounds up on some tiles and down on others,
-   *  so the town as a whole gets the right number even when every tile wants less than one). */
+  /** How many cars each tile round the players should have now, each way by itself (want; Fill.way), and all of
+   *  them together: lane length by road class (fill.ts) times how busy it is. A part of a car on a tile in
+   *  Älmhult is rounded up on some and down on others (wantPart, by the tile); out in the country, where a tile wants
+   *  less than one, what is left on one goes on to the next (wantPart -1), so there are as many as there should be. */
   private wanted(active: Set<number>): number {
     if (this.wantOf != this.crowd.moves) {
       this.wantOf = this.crowd.moves;
       this.wantKey = []; this.wantLoad = []; this.wantPart = []; this.want = [];
-      for (const key of active) {
-        const load = this.g.tileLoad.get(key) ?? 0;
-        if (load <= 0) continue;
-        this.wantKey.push(key); this.wantLoad.push(load); this.wantPart.push((mix(seedOf(key), 7) % 1000) / 1000); this.want.push(0);
+      for (const tile of active) {
+        for (let way = 0; way < 2; way++) {
+          const key = tile * 2 + way, load = this.fill.load.get(key) ?? 0;
+          if (load <= 0) continue;
+          this.wantKey.push(key); this.wantLoad.push(load); this.want.push(0);
+          this.wantPart.push(len2((keyTx(tile) + 0.5) * TILE, (keyTy(tile) + 0.5) * TILE) > COUNTRY ? -1 : (mix(seedOf(tile), 7) % 1000) / 1000);
+        }
       }
-    }
-    let total = 0;
+    } else if (this.wantAt == Math.floor(this.now / 1000)) return this.wantAll;     // (once a second is enough)
+    this.wantAt = Math.floor(this.now / 1000);
+    const part = (Math.floor(this.now / PART_MS) * GOLDEN) % 1;
+    let back = part, there = (part + 0.5) % 1;
     for (let i = 0; i < this.wantLoad.length; i++) {
-      const want = this.wantLoad[i] * this.busy, whole = Math.floor(want);
-      const target = whole + (want - whole > this.wantPart[i] ? 1 : 0);
-      this.want[i] = target;
-      total += target;
+      const want = this.wantLoad[i] * this.busy;
+      if (this.wantPart[i] >= 0) {
+        const whole = Math.floor(want);
+        this.want[i] = whole + (want - whole > this.wantPart[i] ? 1 : 0);
+        if (this.wantKey[i] % 2 == 1) there += this.want[i]; else back += this.want[i];
+      } else if (this.wantKey[i] % 2 == 1) { this.want[i] = Math.floor(there + want) - Math.floor(there); there += want; }
+      else { this.want[i] = Math.floor(back + want) - Math.floor(back); back += want; }
     }
-    return total;
+    this.wantThere = Math.floor(there);
+    this.wantAll = this.wantThere + Math.floor(back);
+    return this.wantAll;
   }
 
   private spawn(t: number, players: Spot[], active: Set<number>) {
@@ -1036,24 +1071,35 @@ export class Traffic {
       }
       for (const id of leave) this.remove(id);
     }
-    if (this.cars.size >= MAX_CARS || this.cars.size >= total) return;
+    if (this.cars.size >= MAX_CARS) return;
+    // each way by itself: cars that come from another town's graph (links.ts) would else fill the road with those that
+    // drive away from there, and none would be made to drive there
+    let roomThere = this.wantThere - this.goThere, roomBack = total - this.wantThere - (this.order.length - this.goThere);
+    if (roomThere <= 0 && roomBack <= 0) return;
     const count: Map<number, number> = new Map<number, number>();
-    for (const c of this.cars.values()) count.set(c.tile, (count.get(c.tile) ?? 0) + 1);
+    for (const c of this.order) {
+      const key = c.tile * 2 + this.fill.way[c.cur.lane];
+      count.set(key, (count.get(key) ?? 0) + 1);
+    }
     let made = 0;
     for (let w = 0; w < this.wantKey.length; w++) {
       const key = this.wantKey[w];
-      if (made >= SPAWNS_PER_TICK || this.cars.size >= MAX_CARS || this.cars.size >= total) return;
+      if (made >= SPAWNS_PER_TICK || this.cars.size >= MAX_CARS || (roomThere <= 0 && roomBack <= 0)) return;
+      if ((key % 2 == 1 ? roomThere : roomBack) <= 0) continue;
       if ((count.get(key) ?? 0) >= this.want[w]) continue;
-      const lanes = this.g.tileLanes.get(key);
-      if (lanes === undefined) continue;
-      const lane = lanes[Math.floor(this.random() * lanes.length) % lanes.length];
+      const pieces = this.fill.pieces.get(key);
+      if (pieces === undefined) continue;
+      const piece = pieces[Math.floor(this.random() * pieces.length) % pieces.length], lane = piece.lane;
       const path = P[lane];
       if (path.len < 12) continue;
-      if (this.random() * densityOf(5) > densityOf(path.rank)) continue; // busier roads get more of the new cars
+      if (path.len > LONG && this.random() * TILE > piece.to - piece.from) continue;     // (hardly any on a stub of a lane in the corner of a tile)
+      if (this.random() * densityOf(5) > carsOn(path, this.shares)) continue; // busier roads get more of the new cars
       // a car comes out of a side road's dead end, or out of a driveway or car park (a garage)
       // (not at a link node: cars come from the other town's graph there, links.ts)
-      const source = (this.g.nodeDeg[path.start] == 1 && !this.g.nodeLink[path.start]) || (this.g.nodeGarage[path.start] && this.random() < 0.5);
-      const s = source ? 3 : 5 + this.random() * (path.len - 10);
+      const source = piece.from == 0 && ((this.g.nodeDeg[path.start] == 1 && !this.g.nodeLink[path.start]) || (this.g.nodeGarage[path.start] && this.random() < 0.5));
+      const from = Math.max(piece.from, 5), to = Math.min(piece.to, path.len - 5);
+      if (!source && to <= from) continue;
+      const s = source ? 3 : from + this.random() * (to - from);
       pointOn(this.g, lane, s, this.pt);
       const hidden = source ? SOURCE_HIDDEN : SPAWN_HIDDEN;
       let seen = false;
@@ -1062,7 +1108,11 @@ export class Traffic {
       const gate = this.gatesOn.get(lane);
       let free = true;
       if (gate !== undefined) for (const o of gate) if (Math.abs(o.s - s) < o.gate.line + 10) free = false;
-      for (let k = this.rear[lane]; k >= 0; k = this.inFront[k]) if (Math.abs(this.order[k].cur.s - s) < 20) free = false;
+      // (nor before one that has its way through the junction ahead reserved)
+      for (let k = this.rear[lane]; k >= 0; k = this.inFront[k]) {
+        const o = this.order[k];
+        if (Math.abs(o.cur.s - s) < 20 || (o.cur.s < s && o.holds.length > 0)) free = false;
+      }
       // pulling out from a standstill: not in front of a car coming along
       if (source) for (const o of this.cars.values()) if (len2(o.x - this.pt.x, o.z - this.pt.z) < 40) free = false;
       if (!free) continue;
@@ -1074,6 +1124,7 @@ export class Traffic {
       const v = source ? 0 : q(Math.min(path.speed * this.pace * 0.9, Math.sqrt(2 * 3 * Math.max(0, path.len - s - 8))));
       this.add(id, kind, t, lane, s, v, source ? ACCEL : 0, source ? q(Math.min(path.speed * this.pace, 8)) : v);
       count.set(key, (count.get(key) ?? 0) + 1);
+      if (key % 2 == 1) roomThere--; else roomBack--;
       made++;
     }
   }

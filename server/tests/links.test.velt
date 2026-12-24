@@ -1,7 +1,8 @@
 // Cars between the towns' road graphs (packages/traffic/src/links.ts): the server's compiled simulation hands cars
 // over exactly as the TypeScript does, and the real files join Älmhult's graph and Diö's at their link.
 import { linkSummary } from "../../packages/traffic/src/testTown";
-import { loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, findTown } from "../src/traffic";
+import { loadTraffic, loadAreaTraffic, loadShares, loadLinks, joinTraffic, findTown } from "../src/traffic";
+import { sharesOf } from "../../packages/traffic/src/share";
 import { beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { Spot, Traffic } from "../../packages/traffic/src/sim";
 
@@ -21,7 +22,7 @@ export async function test_real_towns_are_joined() {
   const links = await loadLinks(town);
   assert(links != null);
   // a fixed seed: the same day every run (the server draws one from the clock)
-  const main = await loadTraffic(town, "", links, 0, 7);
+  const main = await loadTraffic(town, "", links, 0, 7, sharesOf(await loadShares(town), ""));
   const areas = await loadAreaTraffic(town, links, 7);
   const joins = joinTraffic(main, areas, links);
   // Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Delary-Hallaryd, Delary-Göteryd,

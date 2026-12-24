@@ -140,9 +140,26 @@ CPU.
   (07:30 and 16:30, Swedish time), about 0.6 at midday, 0.1 at night, and a flatter day peaking
   at 0.6 at weekends (`packages/traffic/src/clock.ts`). Swedish time comes from the server clock
   with the EU summer-time rule worked out in code, since the Velt server has no time zone data.
-  A tile's fraction of a car rounds up or down by a fixed hash of the tile, so the town as a
-  whole gets the right count even at night, when every tile wants less than one car. The
-  whole active area never holds more than the sum of its tiles' targets.
+  In Älmhult a tile's fraction of a car rounds up or down by a fixed hash of the tile, so the town
+  as a whole gets the right count even at night, when every tile wants less than one car. Out in
+  the country (farther than 2.5 km from the station, the villages too) it goes on to the next tile,
+  and where all of them together want only a part of a car there is one that part of the time
+  (`PART_MS`). The whole active area never holds more than the sum of its tiles' targets.
+- **Which tile a lane counts in** (`fill.ts`): the one its middle lies in, and a lane longer than
+  500 m in every tile it runs through. Out there one is up to 10.5 km long, and before 2026-12-24 all
+  its cars were its middle tile's: 51 cars drove about somebody at the middle of Ljungbyvägen, and
+  none at most of its other places.
+- **Each way by itself, out in the country:** a road's two lanes go different ways (`wayOf` in
+  `fill.ts`), and each way has its own target. With one for both, the cars that came from another
+  town's graph filled it with those driving *from* there, and none was made to drive there: between
+  Älmhult and Pjätteryd one met 1,789 cars one way and none the other. In Älmhult both ways are
+  counted together, as before: with each by itself, and long lanes or not, the roundabout by
+  Hallandsvägen (200, 145) locked now and then in the soak. `links.town.test.ts` holds the roads between the towns, and all along
+  the two longest, to cars both ways.
+- **By road:** the classes are right in Älmhult and gave the villages as many cars as Hallandsvägen
+  or more (Häradsbäck 630 an hour at 16:30, now some 280). `town/traffic.json` has the share of them each bigger
+  road has out there, by hand, each with where it is from: a third so far, **a guess**. Only
+  the server reads it (`share.ts`): the lanes and the graph's hash don't change with it.
 - **Spawning** happens on tiles below target (at most 400 cars, at most 4 new cars per tick),
   more often on bigger roads: at least 120 m from every player, or at a dead end or a garage at
   least 50 m from every player, so a car can come out of a side street or a driveway near you.
