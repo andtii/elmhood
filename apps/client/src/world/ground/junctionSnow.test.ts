@@ -37,7 +37,7 @@ it('a junction has little snow all over and no lanes, a street by itself its lan
     for (const v of near) { expect(v).toBeGreaterThan(lying(0) - 1e-6); expect(v).toBeLessThan(lying(0.35)); }
 });
 
-it('a national road is bare past a small street that comes out on it, and the street has its snow again some metres off', () => {
+it('a national road is bare past a small street that comes out on it, and the street isn\'t salted', () => {
     const { t, streets } = loadedTile(resolve(process.cwd(), '../..'), '+53_+65')!, b = new SurfaceBuilder();
     buildRoads(t, b, new SurfaceBuilder(), streets);
     // (by Eneryda)
