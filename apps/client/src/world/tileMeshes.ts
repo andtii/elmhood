@@ -7,7 +7,7 @@ import { createBuildingMaterial, type GenTile } from '@elmhood/town-kit';
 import { paintGround, terrainMaterial } from './ground.ts';
 import { standsOn } from './ground/standsOn.ts';
 import { markingMaterial, surfaceMaterial } from './ground/materials.ts';
-import { buildTrees, drifts, lawn, litter, meadow, undergrowth, windrows } from './nature/trees.ts';
+import { buildTrees, drifts, gutters, lawn, litter, meadow, undergrowth, windrows } from './nature/trees.ts';
 import { logColliders, undergrowthOf, type Growth } from './nature/undergrowthPlan.ts';
 import { clearingsOf } from './tileIndex.ts';
 import { isWood, meadowOf } from './light/tileColour.ts';
@@ -160,6 +160,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTrees(t, trees)),
         part(() => litter(t, trees, work.litter)),
         part(() => windrows(t, work.rows)),
+        part(() => gutters(t, work.gutters)),
         part(() => drifts(t, trees)),
         () => { under = undergrowthOf(t.trees.flatMap((w) => (w[3]?.[0] === 'f' ? [[w[0], w[1]] as const] : [])), t.bounds); },
         part(() => undergrowth(t, under, (x, z) => isWood(t, x, z))),

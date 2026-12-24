@@ -15,7 +15,7 @@ import { boughMaterial, twigMaterial } from './twigMaterial.ts';
 import { treeNow } from './turn.ts';
 import { buildDrifts } from './drifts.ts';
 import { buildLawn } from './lawn.ts';
-import { buildLitter, buildWindrows } from './litter.ts';
+import { buildGutters, buildLitter, buildWindrows } from './litter.ts';
 import { buildMeadow } from './meadow.ts';
 import type { MeadowMask } from './meadowPlan.ts';
 import { buildUndergrowth, type PutStand } from './undergrowth.ts';
@@ -118,6 +118,8 @@ export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: numb
 export const litter = (t: GenTile, trees: readonly TreeInst[], tops?: ArrayLike<number>) => low('litter', (stand) => buildLitter(t, trees, stand, tops));
 /** The leaves the wind has gathered in a tile (litter.ts), of the heaps its worker found. */
 export const windrows = (t: GenTile, rows: Float32Array) => low('windrows', (stand) => buildWindrows(t, rows, stand));
+/** And those along its kerbs. */
+export const gutters = (t: GenTile, rows: Float32Array) => low('gutters', (stand) => buildGutters(t, rows, stand));
 /** The snow round the trunks of `trees`, while it lies deep (drifts.ts). */
 export const drifts = (t: GenTile, trees: readonly TreeInst[]) => low('drifts', (stand) => buildDrifts(t, trees, stand));
 /** `?meadow=off` leaves it out (to compare, and `pnpm perf --query meadow=off` to price it). */

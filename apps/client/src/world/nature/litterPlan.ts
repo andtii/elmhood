@@ -4,6 +4,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import { halfThick } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import type { Kerb } from '../ground/roads.ts';
 import { surfaceTops, type Surface } from '../ground/tops.ts';
 import { sampleGrid } from '../terrain.ts';
 import { SIZE, type TreeInst } from './placement.ts';
@@ -83,6 +84,23 @@ export function windrows(walls: readonly { pts: readonly (readonly [number, numb
             const f = (i + 0.5) * APART / long, x = a[0] + dx * f + nx * (thick + OFF), z = a[1] + dz * f + nz * (thick + OFF), r = rng(hashXZ(x, z, 121)), near = Math.min(...shed.map((t) => Math.hypot(t.x - x, t.z - z)));
             if (near > BLOWN || r() > 1.15 - near / BLOWN || !clear(x, z)) continue;
             out.push(x, z, -Math.atan2(dz, dx) + (nx * dz - nz * dx < 0 ? 0 : Math.PI), 0.75 + r() * 0.5, r());
+        }
+    }
+    return Float32Array.from(out);
+}
+/** Leaves gather in the gutter as well: how far apart (m) along a kerb, how far a heap's middle is from it, and how far from a leafy tree. */
+const GUTTER = 1.35, SWEPT = 9;
+export const GUTTER_EACH = 7;
+/** The low strips of leaves along the streets' `kerbs`, on the street's side of them: x, z, yaw, size, the share that must have fallen, the height and the colour of the tree
+ *  they came from (turn.ts TURNED); fewer the farther it is. The street lies `lift` over the ground. */
+export function gutters(kerbs: readonly Kerb[], trees: readonly Pick<TreeInst, 'sp' | 'x' | 'z'>[], grid: GenTile['terrain'][0], lift: number): Float32Array {
+    const out: number[] = [], shed = trees.filter((t) => t.sp !== 'spruce' && t.sp !== 'pine');
+    for (const { a, b, n, along } of kerbs) {
+        const dx = b[0] - a[0], dz = b[1] - a[1], long = Math.hypot(dx, dz), by = shed.filter((t) => segDist(t.x, t.z, a, b) < SWEPT + 1);
+        if (by.length) for (let s = Math.ceil(along / GUTTER) * GUTTER; s < along + long; s += GUTTER) {
+            const f = (s - along) / long, x = a[0] + dx * f, z = a[1] + dz * f, r = rng(hashXZ(x, z, 137)), far = (t: { x: number; z: number }) => Math.hypot(t.x - x, t.z - z), tree = by.reduce((p, q) => (far(q) < far(p) ? q : p));
+            if (far(tree) > SWEPT || r() > 1.35 - far(tree) / SWEPT) continue;
+            out.push(x, z, Math.atan2(-n[0], -n[1]), 0.85 + r() * 0.3, r(), sampleGrid(grid, x, z) + lift, colourOf(tree.x, tree.z));
         }
     }
     return Float32Array.from(out);

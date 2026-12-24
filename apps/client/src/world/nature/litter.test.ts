@@ -1,9 +1,9 @@
 // Fallen leaves: under the trees that shed them, more as they fall, the same ones each time, and none in summer.
 import { describe, expect, it } from 'vitest';
 import { seasonOf } from '../../sky/season.ts';
-import { MOST, ROW_EACH, blown, litterOf, litterTops, lying, windrowsOf } from './litterPlan.ts';
+import { GUTTER_EACH, MOST, ROW_EACH, blown, gutters, litterOf, litterTops, lying, windrowsOf } from './litterPlan.ts';
 import { SIZE, type TreeInst } from './placement.ts';
-import { treeNow, turnOf } from './turn.ts';
+import { colourOf, treeNow, turnOf } from './turn.ts';
 
 const tree = (sp: TreeInst['sp'], x: number): TreeInst => ({ sp, x, y: 0, z: 10, yaw: 0, s: 1, sy: 1, hsl: [0, 0, 0] });
 const NOVEMBER = { leaves: 0, autumn: 1, dull: 0 };
@@ -68,6 +68,18 @@ describe('leaves blown together', () => {
         const trees = [tree('linden', 6)], path = { a: [6, -9] as [number, number], b: [6, 0] as [number, number], w: 1.4 };
         expect(rows(trees, [path]).filter(([x, z]) => z < 0 && Math.abs(x - 6) < 1.3)).toEqual([]);
         expect(rows(trees, [], [{ position: [-50, 0.12, -50, 50, 0.12, -50, 50, 0.12, 50, -50, 0.12, 50], index: [0, 1, 2, 0, 2, 3] }])).toEqual([]);
+    });
+    it('and in the gutter, against the kerb, by a leafy tree', () => {
+        // (a street west of x 10, its kerb there)
+        const kerbs = [{ a: [10, -30] as [number, number], b: [10, 30] as [number, number], n: [1, 0] as [number, number], along: 0 }], r = gutters(kerbs, [tree('linden', 12)], grid, 0.06), n = r.length / GUTTER_EACH;
+        expect(n).toBeGreaterThan(3);
+        for (let i = 0; i < n; i++) {
+            const [x, z, yaw, , , y, hue] = r.subarray(i * GUTTER_EACH);
+            expect(x).toBeCloseTo(10); expect(Math.abs(z! - 10)).toBeLessThan(9); expect(y).toBeCloseTo(0.06); expect(hue).toBe(colourOf(12, 10));
+            // (its back, -z, to the kerb)
+            expect(-Math.sin(yaw!)).toBeCloseTo(1);
+        }
+        expect(gutters(kerbs, [tree('pine', 12)], grid, 0.06).length).toBe(0);
     });
     it('are there all winter, and gone in May', () => {
         const at = (d: string) => blown(seasonOf(d));

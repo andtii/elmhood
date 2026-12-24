@@ -29,10 +29,11 @@ import { drawPitches } from './pitches.ts';
 import { drawPlay } from './playgrounds.ts';
 import { drawFieldWalls, unpackWalls } from './fieldWalls.ts';
 import { drawFlatYards, flatYards, withoutYards } from './flatYard.ts';
+import { ROAD_LIFT } from './ground/roads.ts';
 import { sampleGrid } from './terrain.ts';
 import { groundStands, standAt, standsOf, type Stand } from '../bikes/stands.ts';
 import { propTops, type Tops } from './ground/tops.ts';
-import { litterTops, windrowsOf } from './nature/litterPlan.ts';
+import { gutters, litterTops, windrowsOf } from './nature/litterPlan.ts';
 import { placeTrees } from './nature/placement.ts';
 import { bedLook, lawnMask, lawnOf } from './nature/lawnPlan.ts';
 import { monthOf, sitsOut } from '../sky/season.ts';
@@ -87,6 +88,8 @@ export type TileWork = {
     litter: Float32Array;
     /** the leaves the wind has gathered by its houses, hedges and walls (windrowsOf there) */
     rows: Float32Array;
+    /** and those along its streets' kerbs (gutters there) */
+    gutters: Float32Array;
     /** what grows in its lawns (nature/lawnPlan.ts) */
     lawn: Float32Array;
     /** what is dug out of its ground */
@@ -198,7 +201,7 @@ export function workTile({ tile, streets, hand, shops, doors = shops, gardens: g
     return {
         ...(down.length && { sunk: down.map(({ a, b, w, foot, level, top }) => ({ a, b, w, foot, level, top })) }),
         loose: looseProps(tile, inTheWay(t, gardens, site, (id) => skip.has(id), doors), (id) => skip.has(id), streets), bins, garageCars: stallsOf(garageCars), lamps, gardens, cats: catsOf(t, gardens, site), toil: yardsOf(t, gardens, site), play: playGrounds(t, site), garden: made, terrain: pack(inParts(tg, drawn.clear)), open: openOf(t), clear: drawn.clear, cuts, stands, tops, lawn: lawnOf(lawnMask(t, t.homes ?? homesIn(t.buildings), surfaces.map((q) => q ?? null), [...gardens.flatMap((q) => q.strips), ...covered(gardens)])), yards: flats.props, doorLamps: Float32Array.from(lit), windows, homeDoors: fronts, buildings,
-        litter: litterTops(trees, t.terrain[0], surfaces), rows: windrowsOf(t, gardens, trees, t.terrain[0], surfaces),
+        litter: litterTops(trees, t.terrain[0], surfaces), rows: windrowsOf(t, gardens, trees, t.terrain[0], surfaces), gutters: gutters(ground.kerbs, trees, t.terrain[0], ROAD_LIFT),
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: [...under, ...over], groundPieces: under.length,
         mass: block.triangles ? block.trimesh() : null,

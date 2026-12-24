@@ -5,7 +5,7 @@ import { DRIVEWAY } from './asphalt.ts';
 import type { BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { SurfaceBuilder, tint } from './builder.ts';
-import { buildRoads, ribbon } from './roads.ts';
+import { buildRoads, ribbon, type Kerb } from './roads.ts';
 import { CLEARED, isCleared, lying } from './plough.ts';
 import { buildPlatforms } from './platforms.ts';
 import { SURF, cutDist, type Cut } from './surf.ts';
@@ -18,7 +18,7 @@ import type { Trimesh } from '../packed.ts';
 import type { Strip } from '../gardens/plan.ts';
 import { drawFloor, type CellarDrive } from './cellarDrive.ts';
 
-export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[]; /** this many of `marks`' indices come first that are painted on the streets on the ground (the others: in trenches and on bridges) */ onStreets: number };
+export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[]; /** the streets' kerbs, where they aren't lowered */ kerbs: Kerb[]; /** this many of `marks`' indices come first that are painted on the streets on the ground (the others: in trenches and on bridges) */ onStreets: number };
 
 const BLOCKS = tint('#8d8b86'), SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint(DRIVEWAY);
 const PAVING = {
@@ -42,7 +42,8 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
         }
         return b;
     });
-    buildRoads(t, surface, marks, streets, gardens, strips.filter((s) => s.kind === 'drive'));
+    const kerbs: Kerb[] = [];
+    buildRoads(t, surface, marks, streets, gardens, strips.filter((s) => s.kind === 'drive'), kerbs);
     for (const d of down) { const [c, type] = SEEN[d.paving]; drawFloor(surface, d, c, type); }
     const onStreets = marks.idx.length;
     paintPitches(t, surface, marks);
@@ -51,7 +52,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
     const cuts = [...buildGraded(t, graded, struct, marks), ...buildUnderpass(t, struct)];
     buildDecks(t, struct, marks);
     const colliders = [surface, struct].flatMap((b) => b.trimesh() ?? []);
-    return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts, onStreets };
+    return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts, kerbs, onStreets };
 }
 
 /** How far (x, z) is from the nearest cut's edge (m; less than 0: in it). */
