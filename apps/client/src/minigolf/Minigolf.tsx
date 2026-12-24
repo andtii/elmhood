@@ -146,6 +146,7 @@ export const Minigolf = component((ctx) => {
         b.geos.forEach((g) => g.dispose());
         removeLamps(`bangolf-${b.id}`); removeLamps(`bangolf-${b.id}-door`);
         cols.length = 0;
+        mini.prompt = '';               // (its counter's: jumped away from it, nobody looks again)
         st.v++;
     }
 

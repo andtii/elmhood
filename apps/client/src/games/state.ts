@@ -3,6 +3,7 @@
 // phases end, who is found, who is in which game); this only mirrors it.
 import { signal } from 'sigx';
 import type { GameInfo } from '@elmhood/protocol';
+import { say } from '../hud/say.ts';
 
 export const play = signal({
     /** every game on the server (replaced only when something other than the clock changes) */
@@ -18,6 +19,27 @@ export const play = signal({
 export const back = signal({ until: 0, game: -1, jumped: false });
 let welcomed = false;
 export function onWelcome() { welcomed = true; }
+
+/** The game we were in when the line broke. Without us in it some seconds after we are back (a server that started anew is given its
+ *  games a moment later), our seat was given up: said once, for every kind of game. */
+const missed = { game: -1, until: 0 };
+const MISSED_MS = 5000;
+/** The line is gone (net.ts, before it empties the games). */
+export function gamesOnClose() {
+    const g = myGame();
+    missed.until = 0;               // (and gone again before we knew: we wait anew)
+    if (g && g.phase !== 'over') missed.game = g.id;
+}
+function tellMissed(games: readonly GameInfo[], now: number, back: boolean) {
+    if (missed.game < 0) return;
+    if (back) missed.until = now + MISSED_MS;
+    const g = games.find((q) => q.id === missed.game);
+    if (games.some((q) => q.players.includes(play.myId)) || isPutAway(missed.game)) missed.game = -1;
+    else if (missed.until && now > missed.until) {
+        missed.game = -1;
+        say(g && g.phase !== 'over' ? 'Du kom inte tillbaka i tid, spelet går vidare' : 'Spelet tog slut medan du var borta', 5000);
+    }
+}
 
 /** Whether `id` dropped out of `g` and has their seat held. */
 export const isAway = (g: GameInfo, id: number) => (g.away ?? []).includes(id);
@@ -35,11 +57,13 @@ export function setGames(games: GameInfo[]) {
     }
     const k = JSON.stringify(games.map((g) => ({ ...g, left: 0 })));
     if (k !== key) { key = k; play.games = games; }
-    if (welcomed && play.myId >= 0) {
+    const first = welcomed && play.myId >= 0;
+    if (first) {
         welcomed = false;
         const g = games.find((q) => q.players.includes(play.myId) && q.phase !== 'over');
         if (g) { back.game = g.id; back.until = now + 5000; back.jumped = false; }
     }
+    if (first || missed.until) tellMissed(games, now, first);
 }
 
 /** "Tillbaka i rundan · hål 3": shown a few seconds after a resume, else ''. */

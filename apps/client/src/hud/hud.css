@@ -124,6 +124,8 @@
 /* under whatever else is up there meanwhile: a banner, a ride's or a seat's note, a song's, a game's pill (one line high) or a
    board combo with a balance arc; and what has its place on a phone under both */
 .hud:has(:is(.hud-banner, .bus-note, .radio-now, .mu-banner, .lk-pill:not(.lk-back))) .hud-say { top: calc(var(--banner-top) + 46px); }
+/* (and over the score of a table or a lane one stands and watches) */
+.hud:where(:has(.pl-score)) .hud-say { top: calc(var(--banner-top) + 82px); z-index: 30; }
 .hud:has(.board-banner) { --below-board: calc(var(--banner-top) + 118px); }
 @media (min-width: 560px) and (max-height: 500px) {
   .hud.touch-ui:has(.board-banner) { --below-board: calc(var(--edge-t) + 100px); }
