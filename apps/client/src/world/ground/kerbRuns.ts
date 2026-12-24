@@ -10,15 +10,18 @@ export type EdgePiece = { a: XZ; b: XZ; na: XZ; nb: XZ; kerb: boolean | null };
 export const SHORT = 2, SINK = 1;
 
 const key = (p: XZ) => `${p[0].toFixed(3)} ${p[1].toFixed(3)}`;
+const byStart = (pieces: readonly EdgePiece[]) => new Map(pieces.map((p, i) => [key(p.a), i])), byEnd = (pieces: readonly EdgePiece[]) => new Map(pieces.map((p, i) => [key(p.b), i]));
 const long = (p: EdgePiece) => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]);
 
 /** Stretches of pieces that follow on each other and are alike; `before`, `after`: what the pieces next to it are (undefined: none, as at the tile's edge, or it goes round). */
-function runs(pieces: readonly EdgePiece[], from: ReadonlyMap<string, number>, to: ReadonlyMap<string, number>) {
+export function runs(pieces: readonly EdgePiece[], from: ReadonlyMap<string, number> = byStart(pieces), to: ReadonlyMap<string, number> = byEnd(pieces)) {
     const seen = new Uint8Array(pieces.length), out: { at: number[]; long: number; before?: boolean | null; after?: boolean | null }[] = [];
     pieces.forEach((p, i) => {
         if (seen[i]) return;
         let first = i;
-        for (let k = to.get(key(p.a)); k !== undefined && k !== i && pieces[k]!.kerb === p.kerb; k = to.get(key(pieces[k]!.a))) first = k;
+        // (where two pieces begin at one corner the way back may go round a ring that this one isn't in: it ends at a piece it has passed)
+        const back = new Set([i]);
+        for (let k = to.get(key(p.a)); k !== undefined && !back.has(k) && !seen[k] && pieces[k]!.kerb === p.kerb; k = to.get(key(pieces[k]!.a))) { back.add(k); first = k; }
         const at: number[] = [];
         for (let k: number | undefined = first; k !== undefined && !seen[k] && pieces[k]!.kerb === p.kerb; k = from.get(key(pieces[k]!.b))) { seen[k] = 1; at.push(k); }
         const next = (k: number | undefined) => (k === undefined || pieces[k]!.kerb === p.kerb ? undefined : pieces[k]!.kerb);
@@ -32,13 +35,13 @@ const low = (p: EdgePiece, k: XZ, n: XZ, half: number): Low => { const L = long(
 
 /** The short ones left: stubs of kerb and gaps in one, and how many real ends there are (for the test on every tile). */
 export function shortRuns(pieces: readonly EdgePiece[]) {
-    const all = runs(pieces, new Map(pieces.map((p, i) => [key(p.a), i])), new Map(pieces.map((p, i) => [key(p.b), i]))), of = (is: boolean) => all.filter((r) => pieces[r.at[0]!]!.kerb === is && r.before === !is && r.after === !is && r.long < SHORT).length;
+    const all = runs(pieces), of = (is: boolean) => all.filter((r) => pieces[r.at[0]!]!.kerb === is && r.before === !is && r.after === !is && r.long < SHORT).length;
     return { stubs: of(true), gaps: of(false), ends: all.reduce((s, r) => s + (pieces[r.at[0]!]!.kerb ? +(r.before === false) + +(r.after === false) : 0), 0) };
 }
 
 /** Sets `kerb` right in `pieces`, and tells where kerbs end, and where a gap that was filled is a path's (`way`): lowered there. An end at the tile's edge is none: it goes on in the next tile. */
 export function kerbRuns(pieces: EdgePiece[], way: (p: XZ) => boolean = () => false): Low[] {
-    const from = new Map(pieces.map((p, i) => [key(p.a), i])), to = new Map(pieces.map((p, i) => [key(p.b), i]));
+    const from = byStart(pieces), to = byEnd(pieces);
     const ends: Low[] = [];
     // (the gaps first: two stubs with a gap between them may be a kerb)
     for (const is of [false, true]) for (const r of runs(pieces, from, to)) {
