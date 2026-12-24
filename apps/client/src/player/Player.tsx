@@ -56,7 +56,7 @@ import { RiddenBike } from '../bikes/model.ts';
 import { cycleTick } from '../bikes/cycle.ts';
 import { boundAim, type Ride } from '../bikes/ride.ts';
 import { bikes, freeSlot, leave, nearestBike, take } from '../bikes/store.ts';
-import { clear } from '../bikes/headway.ts';
+import { leftAt } from '../bikes/headway.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { CAR, Car, type Wheel } from '../taxi/car.ts';
 import { look as lookRound, round } from '../taxi/around.ts';
@@ -329,9 +329,8 @@ export const Player = component((ctx) => {
         const { x, y, z } = b.curr, s = put ? freeSlot(x, y, z, BIKE_REACH) : null;
         if (s) leave(s.id, s.x, s.y, s.z, s.a);
         else {
-            const rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
-            const side = clear(x, y, z, rx, rz, 0.9) ? 0.55 : clear(x, y, z, -rx, -rz, 0.9) ? -0.55 : 0;
-            leave(0, x + rx * side, y, z + rz * side, me.yaw);
+            const at = leftAt(x, y, z, me.yaw);
+            leave(0, at.x, y, at.z, me.yaw);
         }
         putOff();
     };
