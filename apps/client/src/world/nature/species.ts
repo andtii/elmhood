@@ -2,7 +2,7 @@
 // coarse one a little way off (the same shape of fewer, larger leaf cards) and a cheap one-mesh
 // model for far away. Models are built once at a reference size
 // (metres) and instanced with per-tree scale / yaw / tint.
-import { Color, Vector3, type BufferGeometry } from 'three';
+import { BufferGeometry, Color, Vector3 } from 'three';
 import { Geo, hsl, type V3 } from './geo.ts';
 import { rng } from './rand.ts';
 import { BARK_M, barkU, type Bark, type Species } from './placement.ts';
@@ -16,6 +16,7 @@ export type Model = {
     midCrown: BufferGeometry;
     low: BufferGeometry;         // trunk + crown in one, solid: no leaf cards
     height: number;              // reference height in metres
+    thin?: BufferGeometry;       // an oak's crown that has shed every second of its cards (trees.ts)
     young?: BufferGeometry;      // one a metre or two high, as large as the grown one (undergrowth.ts makes it small)
 };
 
@@ -124,7 +125,7 @@ function broadleaf(s: CrownSpec): Model {
     // a few lobes make the silhouette lumpy instead of a perfect ellipsoid
     const lobes: { dir: Vector3; k: number }[] = [];
     for (let i = 0; i < 6; i++) lobes.push({ dir: new Vector3(r() - 0.5, r() - 0.35, r() - 0.5).normalize(), k: 0.85 + r() * 0.3 });
-    const total = Math.round(s.clusters * 1.35);
+    const total = Math.round(s.clusters * 1.35), cards = crown.idx.length;
     for (let i = 0; i < total; i++) {
         const inner = i >= s.clusters; // an inner layer of darker clusters fills the crown
         // points on the ellipsoid, fewer underneath
@@ -157,6 +158,14 @@ function broadleaf(s: CrownSpec): Model {
         }
     }
 
+    const full = crown.geometry();
+    let thin: BufferGeometry | undefined;
+    if (s.uv === UV_OAK) {
+        thin = new BufferGeometry();
+        for (const [name, a] of Object.entries(full.attributes)) thin.setAttribute(name, a);
+        thin.setIndex(crown.idx.filter((_, i) => i < cards || Math.floor((i - cards) / 6) % 2 === 0));
+    }
+
     // distant model: a few solid clumps, so that a wood far off is no row of balls. No leaf cards: what is cut out of a picture costs a tablet
     // far more than its triangles
     const lr = rng(s.seed + 99), bark = s.birch ? new Color(0.55, 0.55, 0.52) : new Color(0.12, 0.09, 0.07), bough = new Color(0.16, 0.125, 0.105), v = s.uv === UV_OAK ? 1 : 0;   // (v: an oak's, as in its cards)
@@ -174,7 +183,7 @@ function broadleaf(s: CrownSpec): Model {
         for (const p of [[-z * w, y0, x * w], [z * w, y0 + w, -x * w], [x * out, y1, z * out]] as V3[]) low.vert(p, n, FAR_BOUGHS, v, bough);
         low.idx.push(k, k + 1, k + 2, k, k + 2, k + 1);
     }
-    return { trunk: trunk.geometry(), crown: crown.geometry(), midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
+    return { trunk: trunk.geometry(), crown: full, thin, midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
 }
 
 function spruce(seed: number): Model {
