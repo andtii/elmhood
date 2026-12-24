@@ -1,7 +1,6 @@
 // One opaque surface for town tiles and open water. The same four
 // active wave fronts tilt the reflected sky and carry the boats.
 import { BufferAttribute, Color, DoubleSide, MeshStandardMaterial, Vector4, type BufferGeometry } from 'three';
-import { LITEST } from '../../device.ts';
 import { PEBBLES } from '../ground/stone.ts';
 import type { Streams } from './streams.ts';
 import { lakeRoom } from './surface.ts';
@@ -9,7 +8,8 @@ import { environment } from '../../sky/environment.ts';
 import { windVector } from '../../sky/weather.ts';
 import { amplitude, SWELLS, waveScale, WAVE_PERIOD } from './waves.ts';
 
-const made: Partial<Record<'brook' | 'water', MeshStandardMaterial>> = {};
+type WaterKind = 'lake' | 'mixed' | 'brook';
+const made: Partial<Record<WaterKind, MeshStandardMaterial>> = {};
 export const WATER_ORDER = 1;
 export const WATER_RGB = '#2f5a73';
 
@@ -36,7 +36,7 @@ export function tickWater() {
 /** Shared phase at the line between moving water and wet sand. */
 export const LAP = 'float lapAt(vec2 p) { return sin(dot(p,vec2(2.4,1.6))-uLakeWeather.x*2.159845); }';
 export function setLakeRoom(geometry: BufferGeometry, brook?: Streams) {
-    // A one-component attribute supplies zero for y on lake-only meshes.
+    // Only meshes containing streams carry flow and tree cover.
     const p = geometry.getAttribute('position'), step = brook ? 3 : 1, room = new Float32Array(p.count * step);
     const start = p.count - (brook?.phase.length ?? 0);
     for (let i = 0; i < start; i++) room[i * step] = lakeRoom(p.getY(i));
@@ -51,40 +51,37 @@ export function setLakeRoom(geometry: BufferGeometry, brook?: Streams) {
 const shared = `
 varying vec3 vWaterPos;
 varying float vRoom;
-${LITEST ? 'const float vFlow = 0., vAcross = 0.;' : 'varying float vFlow, vAcross;'}
 uniform vec4 uLakeWeather;
 uniform vec4 uFronts[${active}];
-#ifdef BROOK_ONLY
-    #define IS_BROOK true
-#else
-    #define IS_BROOK (vFlow > 0.)
-#endif
 `;
 
-export function waterMaterial(brookOnly = false): MeshStandardMaterial {
-    const key = brookOnly ? 'brook' : 'water';
-    const cached = made[key];
+export function waterMaterial(kind: WaterKind = 'lake'): MeshStandardMaterial {
+    const cached = made[kind];
     if (cached) return cached;
+    const lake = kind === 'lake';
+    // Resolve IS_BROOK at source generation for pure meshes. Only a
+    // mixed draw needs a fragment test. Keep the lake source unchanged.
+    const choose = (still: string, running: string) => lake ? still : kind === 'brook' ? running
+        : `if (vFlow > 0.) { ${running} } else { ${still} }`;
+    const common = lake ? shared : shared + 'varying float vFlow, vAcross;\n';
     const m = new MeshStandardMaterial({ color: new Color(WATER_RGB), roughness: 0.12, envMapIntensity: 1.1, side: DoubleSide });
     m.defines = { ...m.defines, NO_WEATHER: '' };
-    // A constant lets the compiler drop the lake fronts and deep-water
-    // lighting on brook-only draws. Mixed meshes still choose per fragment.
-    if (brookOnly) m.defines.BROOK_ONLY = 1;
+    m.customProgramCacheKey = () => `elmhood-water-${kind}`;
     m.name = 'water';
     m.onBeforeCompile = (sh) => {
         sh.uniforms.uFronts = fronts;
         sh.uniforms.uLakeWeather = lakeWeather;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\n' + shared + (LITEST ? 'attribute float aRoom;' : 'attribute vec3 aRoom;'))
+            .replace('#include <common>', '#include <common>\n' + common + (lake ? 'attribute float aRoom;' : 'attribute vec3 aRoom;'))
             .replace('#include <begin_vertex>', `#include <begin_vertex>
-                ${LITEST ? 'vRoom = aRoom;' : `
+                ${lake ? 'vRoom = aRoom;' : `
                 // On a brook the spare swell weight carries tree cover.
                 vRoom = aRoom.y > 0. ? aRoom.z : aRoom.x;
                 vAcross = aRoom.x;
                 vFlow = aRoom.y;`}
                 vWaterPos = transformed;`);
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\n' + shared + PEBBLES + 'float darkBand = 0., shelf = 0.;')
+            .replace('#include <common>', '#include <common>\n' + common + (lake ? 'float darkBand = 0.;' : PEBBLES + 'float darkBand = 0., shelf = 0.;'))
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
                 vec2 p = vWaterPos.xz;
@@ -92,6 +89,10 @@ export function waterMaterial(brookOnly = false): MeshStandardMaterial {
                 float d = length(vViewPosition);
                 float closeWater = 1. - smoothstep(45., 125., d);
                 vec2 g = vec2(0.);
+                ${choose(`for (int i=0; i<${active}; ++i) {
+                    vec4 w = uFronts[i];
+                    g += w.xy * (cos(dot(p,w.xy)+w.z) * w.w);
+                }`, '')}
                 // Beyond the readable crests, broad wind patches break up the reflection.
                 float gust = sin(p.x*.081 - t*.098175) * sin(p.y*.117 + p.x*.039 - t*.147262);
                 // Short ripples turn across the travelling fronts in gusts.
@@ -99,18 +100,10 @@ export function waterMaterial(brookOnly = false): MeshStandardMaterial {
                 float crossWind = sin(dot(p,vec2(.73,-.41)) + t*.638136 + 2.*gust);
                 vec2 fine = vec2(cos(dot(p,vec2(8.7,3.8))-t*9.817477+crossWind),
                                  cos(dot(p,vec2(-4.9,8.2))+t*9.621128-1.6*crossWind));
-                if (IS_BROOK) {
-                    float run = cos(6.2831853 * (vFlow - .625*t) + 1.4*crossWind + .55*fine.x);
-                    g = vec2(.024,-.032) * run + .024 * fine;
-                } else {
-                    for (int i=0; i<${active}; ++i) {
-                        vec4 w = uFronts[i];
-                        g += w.xy * (cos(dot(p,w.xy)+w.z) * w.w);
-                    }
-                    g *= vRoom * (1.-smoothstep(20.,85.,d));
-                    g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
-                    g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
-                }
+                ${choose(`g *= vRoom * (1.-smoothstep(20.,85.,d));
+                g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
+                g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));`, `float run = cos(6.2831853 * (vFlow - .625*t) + 1.4*crossWind + .55*fine.x);
+                    g = vec2(.024,-.032) * run + .024 * fine;`)}
                 if (uLakeWeather.z > 0. && d < 22.) {
                     vec2 cell = p * 3.;
                     float age = fract(t * 2. + fract(dot(floor(cell),vec2(.73,.39))));
@@ -122,25 +115,21 @@ export function waterMaterial(brookOnly = false): MeshStandardMaterial {
                 float sky = dot(normal, normalize(vViewPosition));
                 darkBand = closeWater * (1.-smoothstep(.035,.13,sky)) * (.55-.2*strength);
                 vec3 ink = gl_FrontFacing ? vec3(.022,.068,.075) * (1.-.26*gust*strength*vRoom) : vec3(.09,.23,.22);
-                if (IS_BROOK) {
-                    // Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
+                ${choose(`diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
+                roughnessFactor = mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);`, `// Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
                     shelf = smoothstep(.49,.94,abs(vAcross) + .088*fine.y + .068*crossWind);
                     // The gravel only contributes at the shallow edge.
                     float grit = 0.;
                     if (shelf > 0.) grit = pebbles(p + fine * .012);
                     diffuseColor.rgb = mix(vec3(.032,.050,.036),mix(vec3(.096,.085,.064),vec3(.053,.051,.046),grit),shelf);
-                } else diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
-                roughnessFactor = IS_BROOK ? .155 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
+                    roughnessFactor = .155;`)}
             }
             `)
             .replace('#include <opaque_fragment>', `
-                if (!IS_BROOK) outgoingLight *= mix(vec3(1.),vec3(.12,.22,.17),darkBand);
-                else {
-                    // Tree cover masks bright sky in the reflection. The
+                ${choose(`outgoingLight *= mix(vec3(1.),vec3(.12,.22,.17),darkBand);`, `// Tree cover masks bright sky in the reflection. The
                     // shallow shelf shows through along the quieter edges.
-                    outgoingLight = totalDiffuse + totalSpecular * mix(vec3(.78,.83,.80),vec3(.38,.51,.43),vRoom) * (1.-.86*shelf);
-                }
+                    outgoingLight = totalDiffuse + totalSpecular * mix(vec3(.78,.83,.80),vec3(.38,.51,.43),vRoom) * (1.-.86*shelf);`)}
                 #include <opaque_fragment>`);
     };
-    return made[key] = m;
+    return made[kind] = m;
 }

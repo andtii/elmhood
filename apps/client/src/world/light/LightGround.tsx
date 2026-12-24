@@ -133,10 +133,9 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 wg.computeVertexNormals();
                 if (cell.streams) levelBrookNormals(wg, cell.streams);
                 wg.computeBoundingSphere(); setLakeRoom(wg, cell.streams);
-                const brookOnly = cell.streams?.index.length === wq.index.length;
-                const wm = new Mesh(wg, waterMaterial(brookOnly));
+                const lakes = wq.index.length - (cell.streams?.index.length ?? 0);
+                const wm = new Mesh(wg, waterMaterial(!cell.streams ? 'lake' : lakes ? 'mixed' : 'brook'));
                 if (cell.streams) {
-                    const lakes = wq.index.length - cell.streams.index.length;
                     parts.push({ dispose: asSeen(box, BROOK_REACH, (x, z) => {
                         const count = nearWater(wq.position, wq.index, lakes, x, z, drawn);
                         // Switch only when the last reach in the cell goes
