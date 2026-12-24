@@ -29,7 +29,7 @@ const near: MeasuredTree[] = [
     // 2
     tree(by(2, 9.3, -2.9), 25, 5.2), tree(by(2, 25.6, 3.9), 26, 4.6),
     // 3
-    tree(by(3, -10.6, 1.4), 22, 2.8, 'pine'), tree(by(3, -7.9, -5.1), 22, 3, 'pine'), tree(by(3, -2.8, -4.8), 25, 3.4, 'spruce'), tree(by(3, 4.6, 3.6), 22, 4.2, 'maple'), tree(by(3, 9, -5), 25, 4.6),
+    tree(by(3, -10.9, 1.9), 22, 2.8, 'pine'), tree(by(3, -7.9, -5.1), 22, 3, 'pine'), tree(by(3, -2.8, -4.8), 25, 3.4, 'spruce'), tree(by(3, 4.6, 3.6), 22, 4.2, 'maple'), tree(by(3, 9, -5), 25, 4.6),
     // 4: two beeches close by the mat on its left
     tree(by(4, -0.9, -2.7), 25, 4.2), tree(by(4, 0.5, -2.1), 26, 4.4), tree(by(4, 8, 2.6), 25, 4, 'maple'), tree(by(4, 9.1, 7.5), 25, 4.6),
     // 5
@@ -52,7 +52,7 @@ const details: Record<number, HoleLook> = {
     1: { width: 24, sign: [0.8, 2.1] },
     2: { width: 24, sign: [0.1, -2.5] },
     // (a raised deck behind the mat, for a longer throw: no sign there tells how long)
-    3: { width: 24, sign: [3.2, -2.6], extra: [{ at: by(3, -9, -0.8), length: 82, sign: false, pad: { l: 2.6, w: 2, deck: 1.8 } }] },
+    3: { width: 24, sign: [3.2, -2.6], extra: [{ at: by(3, -9, -0.8), length: 82, sign: false, pad: { l: 2.8, w: 2, deck: 1.8 } }] },
     4: { width: 24, sign: [3.1, 2.5] },
     5: { width: 24, sign: [0.2, -1.9], pad: { l: 3.5, w: 2.2, bare: true } },
     6: { width: 24, sign: [2.9, -2.9] },
