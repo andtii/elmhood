@@ -5,7 +5,8 @@
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { MINI_PARS, miniToPar, type MiniCard } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
+import { MINIGOLF, padLine } from '../input/games.ts';
+import { told } from '../input/playing.ts';
 import { sendGame } from '../net/net.ts';
 import { play } from '../games/state.ts';
 import { HOLES } from './holes.ts';
@@ -208,7 +209,7 @@ export const MinigolfHud = component(() => {
                         {m.ready && (
                             <div class="mg-meter">
                                 <div class="mg-how">
-                                    {TOUCH ? 'Dra för att sikta' : 'Dra eller ← → · ↑ ↓ styrka · Slå med mellanslag'} · Till hål {metres(m.distance)}
+                                    {told({ keys: 'Dra eller ← → · ↑ ↓ styrka · Slå med mellanslag', touch: 'Dra för att sikta', pad: padLine(MINIGOLF) })} · Till hål {metres(m.distance)}
                                 </div>
                                 <label>
                                     Styrka <b>{Math.round(m.power * 100)} %</b>
