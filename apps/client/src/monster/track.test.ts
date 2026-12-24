@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { inFrame, onTrack, onTrackArea, TRACK, TRUCK_BAYS } from './depot.ts';
-import { GAP, jumpHeight, JUMPS, tyres, WRECK, WRECKS } from './track.ts';
+import { GAP, JUMP_TOP, jumpHeight, JUMPS, tyres, WRECK, WRECKS } from './track.ts';
 import { TRUCK } from './truck.ts';
 
 test('the frame goes both ways, and the trucks stand on the track', () => {
@@ -18,7 +18,10 @@ test('a jump rises to its lip and drops behind it; a truck climbs it but not a w
     expect(jumpHeight(j, lip + j.way * 0.2, j.b)).toBe(0);
     for (const k of JUMPS) expect(Math.atan2(k.high, k.len)).toBeLessThan(0.3);   // a slope, not a wall
     expect(WRECK.high).toBeLessThan(TRUCK.step);
-    for (const k of JUMPS) expect(k.high).toBeLessThanOrEqual(TRUCK.boxUp - TRUCK.boxH);
+    for (const k of JUMPS) expect(k.high).toBeLessThanOrEqual(JUMP_TOP);
+    expect(JUMP_TOP).toBeLessThanOrEqual(TRUCK.boxUp - TRUCK.boxH);
+    // the wrecks lie side by side, not on each other
+    for (let i = 1; i < WRECKS.length; i++) expect(WRECKS[i]!.a - WRECKS[i - 1]!.a).toBeGreaterThan(WRECK.halfWid * 2);
 });
 
 test('everything is on the track, clear of the trucks, and the jumps are clear of each other', () => {

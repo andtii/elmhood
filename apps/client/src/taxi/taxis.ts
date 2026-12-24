@@ -56,6 +56,16 @@ function driverOf(id: number): { id: number } | null {
     return null;
 }
 
+/** Somebody else's car is on its wheels when the ground under them is this near where their pose says (m). */
+const ON = 0.6;
+/** How high somebody else's car is drawn: on the ground under its wheels when their pose is near it (the pose comes
+ *  15 times a second, the ground is exact), where the pose says when it is well above (a truck in a jump), and
+ *  between the two in between, so it leaves the ground and comes down to it without a jerk. */
+export function drawnY(ground: number, pose: number): number {
+    const k = Math.min(1, Math.max(0, (Math.abs(pose - ground) - ON / 2) / ON));
+    return ground + (pose - ground) * k * k * (3 - 2 * k);
+}
+
 /** The taxis at `now` (performance.now(), as the players' poses): the first `n` of `list`. Reused from call to call. */
 export function taxis(now: number): { list: readonly Taxi[]; n: number } {
     let n = 0;
@@ -75,8 +85,8 @@ export function taxis(now: number): { list: readonly Taxi[]; n: number } {
                 m.v += (v - m.v) * Math.min(1, dt * 10);
                 const lost = (was - m.v) / dt;
                 m.brake = Math.abs(m.v) < 0.2 || lost > (m.brake ? 0.6 : 1.6);
-                const on = onWheels(pose.x, pose.y, pose.z, pose.yaw, fit, spec.axle) && Math.abs(fit.y - pose.y) < 0.6;
-                m.y = on ? fit.y : pose.y;
+                const seen = onWheels(pose.x, pose.y, pose.z, pose.yaw, fit, spec.axle), on = seen && Math.abs(fit.y - pose.y) < ON;
+                m.y = seen ? drawnY(fit.y, pose.y) : pose.y;
                 if (on) m.pitch += (fit.pitch - m.pitch) * Math.min(1, dt * 12);
                 m.x = pose.x; m.z = pose.z; m.t = now;
             }

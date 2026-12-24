@@ -5,15 +5,18 @@ import { onTrack, TRACK } from './depot.ts';
 
 /** A jump: its middle `a`, `b`; which way one drives up it (1 along the track, -1 back), how long, wide and high. */
 export type Jump = { a: number; b: number; way: 1 | -1; len: number; wide: number; high: number };
-/** (none higher than 1.5 m: what a truck feels ahead with begins above that, truck.ts) */
+/** (none higher than `JUMP_TOP`: what a truck feels ahead with begins above that, truck.ts) */
+export const JUMP_TOP = 1.5;
 export const JUMPS: readonly Jump[] = [
     { a: -12, b: -7, way: 1, len: 7, wide: 6, high: 1.5 },
     { a: 16, b: -7, way: 1, len: 8, wide: 6, high: 1.5 },
-    { a: 10, b: 8, way: -1, len: 7, wide: 6, high: 1.6 },
+    { a: 10, b: 8, way: -1, len: 7, wide: 6, high: 1.5 },
 ];
-/** The crushed cars: a row across the left lane, `a` along, each `b`; half length, width, height (m). */
-export const WRECKS: readonly { a: number; b: number; yaw: number }[] = [-4.2, -1.4, 1.4, 4.2].map((d, i) => ({ a: -14 + (i % 2) * 0.6, b: 8 + d, yaw: Math.PI / 2 + (i - 1.5) * 0.08 }));
-export const WRECK = { halfLen: 2.1, halfWid: 0.85, high: 0.65 };
+/** The crushed cars: a row in the left lane, side by side, each lying across the way one drives over them: `a`
+ *  along, `b`, its turn from across (rad), which of the traffic's car shapes and how it is painted. */
+export const WRECKS: readonly { a: number; b: number; yaw: number; seed: number }[] = [0, 1, 2, 3, 4].map((i) => ({ a: -18 + i * 2.05, b: 8 + ((i * 7) % 3 - 1) * 0.3, yaw: Math.PI / 2 + ((i * 5) % 4 - 1.5) * 0.06, seed: 11 + i * 17 }));
+/** How long and wide one is at most (m, as the traffic's longest car), and how high, crushed. */
+export const WRECK = { halfLen: 2.65, halfWid: 1, high: 0.62 };
 /** Tyres round its edge, every so many m, with gaps to drive in and out at the ends' middles. */
 export const TYRE_EVERY = 2.2, GAP = 8;
 

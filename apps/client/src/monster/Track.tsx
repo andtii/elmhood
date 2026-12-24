@@ -1,13 +1,18 @@
 // The monster truck track in the world (depot.ts, track.ts): a floor of packed earth, the jumps, the crushed
 // cars, the tyres round it and the sign over the way in. Made once the ground under it is there and the player
 // is within reach; let go farther off. What a truck drives on or into is solid: the jumps, the wrecks, the
-// tyres, the sign's posts.
+// tyres, the sign's posts. The wrecks are the traffic's cars (traffic/models.ts), pressed flat, in a little
+// fleet of their own with the traffic's material, so they have windows, wheels, and snow in winter as the cars do.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TorusGeometry } from 'three';
+import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { onTick } from '../physics/loop.ts';
+import { useTimedFrame } from '../meter/timing.ts';
+import { carModels, TAXI as TAXI_MODEL } from '../traffic/models.ts';
+import { Fleet } from '../vehicles/fleet.ts';
+import { vehicleMaterial } from '../vehicles/material.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { inFrame, onTrack, TRACK } from './depot.ts';
@@ -16,6 +21,31 @@ import { JUMPS, tyres, WRECK, WRECKS, type Jump } from './track.ts';
 /** Made within this distance of the track's middle (m), let go beyond the second. */
 const MAKE = 320, DROP = 420;
 const EARTH = '#7a5a3c', RAMP = '#8a6a48', TYRE = '#1d1d1f';
+/** How willingly snow lies on a wreck (as on a parked car), and how much of its paint is left. */
+const SNOW = 0.9;
+/** What is left of their paint: dull, some of it rust. */
+const WRECK_PAINT = ['#7d4a32', '#56707d', '#8c8a7a', '#3f5a46', '#9a3b2f'];
+
+/** The wrecks' shapes, by WRECKS' order: the traffic's cars but the taxi. */
+const shapes = () => {
+    const n = carModels().length, pick = (seed: number) => { const k = seed % n; return k === TAXI_MODEL ? (k + 1) % n : k; };
+    return WRECKS.map((w) => pick(w.seed));
+};
+/** Their fleet, made once: it shares the traffic's car shapes and material, which are never let go. */
+let fleet: Fleet | null = null;
+const wreckFleet = () => fleet ??= new Fleet('skrotbilar', carModels().map((m) => m.geo), vehicleMaterial, { near: WRECKS.length, far: WRECKS.length });
+
+/** Where each wreck is: its matrix (pressed down to WRECK.high), and its box. */
+function wreckPlaces(ground: (x: number, z: number) => number) {
+    const models = carModels(), kinds = shapes(), q = new Quaternion(), e = new Euler();
+    return WRECKS.map((w, i) => {
+        const p = onTrack(w.a, w.b), model = models[kinds[i]!]!, yaw = TRACK.yaw + w.yaw, y = ground(p.x, p.z);
+        // (a little askew, as they were dropped there)
+        q.setFromEuler(e.set(0, yaw, ((i * 3) % 5 - 2) * 0.03, 'YXZ'));
+        const m = new Matrix4().compose(new Vector3(p.x, y - 0.02, p.z), q, new Vector3(1, WRECK.high / model.height, 1));
+        return { m, model: kinds[i]!, x: p.x, y, z: p.z, q: { x: q.x, y: q.y, z: q.z, w: q.w }, hx: model.width / 2, hz: model.len / 2, paint: new Color(WRECK_PAINT[i % WRECK_PAINT.length]!), seed: (w.seed % 97) / 97 };
+    });
+}
 
 function painted(g: BufferGeometry, c: string): BufferGeometry {
     const n = g.toNonIndexed(), col = new Color(c), k = n.getAttribute('position').count, a = new Float32Array(k * 3);
@@ -55,7 +85,9 @@ export const Track = component((ctx) => {
     const rapier = useRapier();
     const root = new Group();
     let made: { group: Group; colliders: RAPIER.Collider[]; dispose: () => void } | null = null;
-    let tick = 0;
+    let tick = 0, since = 0;
+    /** Puts the wrecks in their fleet anew (it draws only those it reckons in view, as it was laid). */
+    let lay: (() => void) | null = null;
 
     const make = (world: RAPIER.World): boolean => {
         const R = rapier.rapier!;
@@ -88,14 +120,9 @@ export const Track = component((ctx) => {
             const hull = R.ColliderDesc.convexHull(new Float32Array(w));
             if (hull) colliders.push(world.createCollider(hull.setFriction(0.9)));
         }
-        // the crushed cars: flat boxes, dented colours
-        WRECKS.forEach((wk, i) => {
-            const p = onTrack(wk.a, wk.b), g0 = ground(p.x, p.z)!, yaw = TRACK.yaw + wk.yaw;
-            const box = new BoxGeometry(WRECK.halfWid * 2, WRECK.high, WRECK.halfLen * 2).rotateY(yaw).translate(p.x, g0 + WRECK.high / 2, p.z);
-            parts.push(painted(box, ['#6b7a8f', '#9c3d3d', '#c9c3b5', '#3d5c4a'][i % 4]!));
-            const q = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
-            colliders.push(world.createCollider(R.ColliderDesc.cuboid(WRECK.halfWid, WRECK.high / 2, WRECK.halfLen).setTranslation(p.x, g0 + WRECK.high / 2, p.z).setRotation(q).setFriction(0.8)));
-        });
+        // the crushed cars (drawn by their fleet, below)
+        const wrecks = wreckPlaces((x, z) => ground(x, z)!);
+        for (const w of wrecks) colliders.push(world.createCollider(R.ColliderDesc.cuboid(w.hx, WRECK.high / 2, w.hz).setTranslation(w.x, w.y + WRECK.high / 2, w.z).setRotation(w.q).setFriction(0.8)));
         // the tyres round the edge: two high, half buried
         for (const t of tyres()) {
             const g0 = ground(t.x, t.z)!;
@@ -121,8 +148,9 @@ export const Track = component((ctx) => {
         board.rotation.y = TRACK.yaw + Math.PI;   // (read by who drives in: it faces out of the track)
         const back = board.clone();
         back.rotation.y = TRACK.yaw;
-        group.add(board, back);
+        group.add(board, back, wreckFleet().root);
         root.add(group);
+        lay = () => wreckFleet().park(() => { for (const w of wrecks) wreckFleet().push(w.model, true, w.m, w.paint, w.seed * 6, 0, 0, SNOW, 0, 0, 0, w.seed); });
         made = { group, colliders, dispose: () => { geo.dispose(); mat.dispose(); s.geo.dispose(); s.mat.dispose(); s.tex.dispose(); } };
         return true;
     };
@@ -133,11 +161,18 @@ export const Track = component((ctx) => {
         if (!made && far < MAKE) make(world);
         else if (made && far > DROP) {
             for (const c of made.colliders) world.removeCollider(c, false);
-            root.remove(made.group); made.dispose(); made = null;
+            root.remove(made.group); made.dispose(); made = null; lay = null;
+            wreckFleet().park(() => {}); wreckFleet().flush();
         }
+    });
+    useTimedFrame('monsterbana', (_, dt) => {
+        if (!lay || (since -= dt) > 0) return;
+        since = 1;
+        lay(); wreckFleet().flush();
     });
     ctx.onUnmounted(() => {
         off();
+        if (lay) { wreckFleet().park(() => {}); wreckFleet().flush(); }
         if (made) { const w = rapier.world; if (w) for (const c of made.colliders) w.removeCollider(c, false); made.dispose(); }
     });
     return () => <primitive object={root} />;
