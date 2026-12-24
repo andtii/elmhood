@@ -4,13 +4,13 @@
 // else (sky, sounds, people, shops) just reads its fields.
 //
 // Dev, in any build: ?time=16.5 (Swedish local hour, stands still), ?date=2026-06-21,
-// ?weather=snow|rain|shower|fog|clear|fair|cloudy|winter|frost|haze. `now` stays the real shared clock, so trains and
+// ?weather=snow|rain|shower|coming|near|gone|fog|clear|fair|cloudy|winter|frost|haze. `now` stays the real shared clock, so trains and
 // everything else that moves goes on as usual.
 import { WEATHER_PATH, fromSwedish, toSwedish, type WeatherReply } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { poll } from '../net/poll.ts';
 import { daylightOf, sunAt, type SkyPos } from './sun.ts';
-import { asIn, fairWeather, showerNow, snowHere, weatherFrom, weatherOverride, wintry, type Weather } from './weather.ts';
+import { asIn, fairWeather, SHOWER_SEEN, showerNow, showerWay, snowHere, weatherFrom, weatherOverride, wintry, type SeenShower, type Weather } from './weather.ts';
 
 export interface Environment {
     /** shared server time, ms (serverNow()) */
@@ -47,11 +47,13 @@ export interface Environment {
     fog: number;
     /** 0..1: how much of a shower is about, falling now or just gone (showerNow) */
     shower: number;
+    /** a shower one sees from afar, coming or gone (showerWay) */
+    seen: SeenShower | null;
 }
 
 const DAY = 86_400_000, HOUR = 3_600_000;
 
-export type Overrides = { hour: number | null; date: string | null; weather: (Partial<Weather> & { shower?: number }) | null; noClouds: boolean };
+export type Overrides = { hour: number | null; date: string | null; weather: (Partial<Weather> & { shower?: number; seen?: SeenShower }) | null; noClouds: boolean };
 
 /** The URL's ?time, ?date and ?weather (what isn't a time, a date or a weather is ignored), and ?clouds=off: a sky without them, and none before
  *  the sun, to price them (pnpm perf) and to compare two pictures. */
@@ -79,7 +81,7 @@ export function setOverrides(q: string) {
 }
 
 export const environment: Environment = {
-    now: 0, hour: 12, date: '1970-01-01', weekday: 4, sunElevation: 30, daylight: 1, ...fairWeather(6), shower: 0,
+    now: 0, hour: 12, date: '1970-01-01', weekday: 4, sunElevation: 30, daylight: 1, ...fairWeather(6), shower: 0, seen: null,
 };
 
 /** The moment the sky shows (`environment.now` with ?time and ?date): for the sun and the moon. */
@@ -100,7 +102,7 @@ async function askWeather(): Promise<number | void> {
         const r = await fetch(WEATHER_PATH);
         const j = r.ok ? await r.json() as WeatherReply | null : null;
         if (!Array.isArray(j?.timeSeries)) return 60_000;
-        reply = j; nextLook = 0;
+        reply = j; nextLook = 0; rains.clear(); rainKnown = false;
     } catch { return 60_000; }
 }
 
@@ -127,6 +129,29 @@ const sun: SkyPos = { elevation: 0, azimuth: 0 };
 let target: Weather | null = null, shower = 0, settled = false;
 let nextLook = 0, dayNo = NaN, snowWas = false;
 
+/** How hard it rains by the forecast in each whole minute from some way back to some way ahead. One of them takes a quarter of a
+ *  millisecond and there are some 70, so one a frame: all are there a second after a forecast has come, then one a minute. */
+const rains = new Map<number, number>();
+const AROUND = SHOWER_SEEN + 11;
+/** Works out one that isn't there. Are all of them? */
+function moreRain(now: number): boolean {
+    const m0 = Math.floor(now / 60_000);
+    for (let m = m0 - AROUND; m <= m0 + AROUND; m++) if (!rains.has(m)) {
+        if (rains.size > 4 * AROUND) for (const k of rains.keys()) if (k < m0 - AROUND) rains.delete(k);
+        rains.set(m, weatherFrom(reply!, m * 60_000)?.rain ?? 0);
+        return false;
+    }
+    return true;
+}
+function rainAt(t: number): number {
+    const m = Math.floor(t / 60_000), k = t / 60_000 - m;
+    return (rains.get(m) ?? 0) * (1 - k) + (rains.get(m + 1) ?? 0) * k;
+}
+let rainKnown = false;
+/** The shower one sees, by the clock: when it is here, or went. */
+let met: { at: number; hard: number; came: boolean } | null = null;
+const near: SeenShower = { min: 0, hard: 0 };
+
 /** Once a frame. Allocates only when the day or the weather it is heading for changes. */
 export function updateEnvironment(dt: number, now = serverNow()) {
     const e = environment;
@@ -143,13 +168,19 @@ export function updateEnvironment(dt: number, now = serverNow()) {
     e.sunElevation = sun.elevation;
     e.daylight = daylightOf(sun.elevation);
 
+    if (reply && !overrides.weather) { const all = moreRain(now); if (all && !rainKnown) nextLook = 0; rainKnown ||= all; }
     if (now >= nextLook || now < nextLook - 60_000 || snowHere.on !== snowWas) {
         nextLook = now + 10_000;
         // the real weather, also with ?time: the forecast is for now
         const real = weatherFor(now, Number(e.date.slice(5, 7)));
         target = snowHere.on ? { ...wintry(real), ...overrides.weather } : real;
         snowWas = snowHere.on;
-        shower = overrides.weather ? overrides.weather.shower ?? 0 : snowHere.on || !reply ? 0 : showerNow((m) => weatherFrom(reply!, now - m * 60_000)?.rain ?? 0);
+        if (overrides.weather || snowHere.on || !reply) { shower = overrides.weather?.shower ?? 0; met = null; }
+        else if (rainKnown) {
+            shower = showerNow((m) => rainAt(now - m * 60_000));
+            const way = showerWay((m) => rainAt(now + m * 60_000));
+            met = way && { at: now + way.min * 60_000, hard: way.hard, came: way.min > 0 };
+        }
     }
     if (!target) return;
     const snap = !settled, k = snap ? 1 : 1 - Math.exp(-Math.min(dt, 1) / EASE);
@@ -160,6 +191,8 @@ export function updateEnvironment(dt: number, now = serverNow()) {
         } else e[key] += (target[key] - e[key]) * k;
     }
     e.shower += (shower - e.shower) * k;
+    if (met) { near.min = (met.at - now) / 60_000; near.min = met.came ? Math.max(0.5, near.min) : Math.min(-0.5, near.min); near.hard = met.hard; }
+    e.seen = overrides.weather ? overrides.weather.seen ?? null : met && near;
     // until the first forecast arrives there is nothing to ease from: take it as it comes
     settled = reply !== null;
 }
