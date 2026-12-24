@@ -63,8 +63,11 @@ const C = {
 type Look = { c: Tint; type: number; rough: number };
 const SLABS: Look = { c: C.slabs, type: SURF.slabs, rough: 0.85 }, SETTS: Look = { c: C.cobbles, type: SURF.setts, rough: 0.9 }, WALK: Look = { c: C.walk, type: SURF.asphalt, rough: 0.92 };
 
-/** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else; `drives`: where the drives run, the kerb is lowered before them. */
-export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = [], drives: readonly { a: XZ; b: XZ; w: number }[] = []): Field {
+/** A stretch of whole kerb: from `a` to `b`, the way from the street up to it (n), and how far along the kerb it begins (m). */
+export type Kerb = { a: XZ; b: XZ; n: XZ; along: number };
+
+/** `kerbs` gets the kerbs that aren't lowered. `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else; `drives`: where the drives run, the kerb is lowered before them. */
+export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = [], drives: readonly { a: XZ; b: XZ; w: number }[] = [], kerbs: Kerb[] = []): Field {
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
@@ -157,6 +160,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             if (kerb) {
                 const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
                 const dipped = dips.some((d) => Math.hypot(mx - d.q[0], mz - d.q[1]) < d.w / 2 + 5) || nearLow(lows, mx, mz, L / 2) || nearTrack(tracks, mx, mz, L / 2);
+                if (!dipped && L > 0.01) { const n: XZ = [na[0] + nb[0], na[1] + nb[1]], l = Math.hypot(n[0], n[1]) || 1; kerbs.push({ a, b, n: [n[0] / l, n[1] / l], along }); }
                 inPieces(dipped, a, b, na, nb, (p, q, np, nq, from) => kerbPiece(surface, g, p, q, np, nq, top(p[0], p[1]), top(q[0], q[1]), along + from));
             } else if (kerb === false) skirt(surface, g, a, b, na, nb, ROAD_LIFT, C.asphalt, SURF.asphalt);
         }
