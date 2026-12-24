@@ -128,7 +128,7 @@ async function draw(cell: LightCell & { key: string; sig: string[] }, line: Rail
                 // Opaque brook water writes depth before the terrain, so the hidden
                 // bed can skip shading. Keep lake and mixed cells in lake order.
                 const brookOnly = cell.streams?.index.length === wq.index.length;
-                const wm = new Mesh(wg, waterMaterial());
+                const wm = new Mesh(wg, waterMaterial(brookOnly));
                 if (cell.streams) {
                     const lakes = wq.index.length - cell.streams.index.length;
                     parts.push({ dispose: asSeen(box, BROOK_REACH, (x, z) => {
