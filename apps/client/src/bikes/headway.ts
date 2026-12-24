@@ -30,3 +30,17 @@ export function clear(x: number, y: number, z: number, dx: number, dz: number, d
     ray.dir.x = dx; ray.dir.y = 0; ray.dir.z = dz;
     return !sim.world.castRay(ray as never, d, true, FIXED, GROUND_QUERY_GROUPS);
 }
+
+/** Where a bicycle is left that one gets off at (x, y, z), facing `yaw`: beside us, or where we stand; and as far back or forward as keeps both its
+ *  wheels out of the wall one rode up to. */
+export function leftAt(x: number, y: number, z: number, yaw: number): { x: number; z: number } {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
+    for (const back of [0, 0.3, 0.6, 0.9, -0.3, -0.6]) for (const side of [0.55, -0.55, 0]) {
+        const px = x + rx * side - fx * back, pz = z + rz * side - fz * back, s = Math.sign(side);
+        // (nothing between us and it, by its handlebars, or at either wheel)
+        if (side && !clear(x, y, z, rx * s, rz * s, 0.9)) continue;
+        if (back && !clear(x, y, z, -fx * Math.sign(back), -fz * Math.sign(back), Math.abs(back))) continue;
+        if (clear(px, y, pz, fx, fz, NOSE) && clear(px, y, pz, -fx, -fz, NOSE)) return { x: px, z: pz };
+    }
+    return { x, z };
+}
