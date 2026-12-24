@@ -96,6 +96,7 @@
 //   __elmhood.gardeners()    who works in the gardens near the player (townsfolk/Gardeners.tsx): where, with what
 //   __elmhood.cats()         the villas' cats near the player (wildlife/Cats.tsx): where each is and what it does
 //   __elmhood.squirrels()    the squirrels of the loaded tiles (wildlife/squirrels.ts), with their trees
+//   __elmhood.fowl()         the mallards and swans near by (wildlife/waterfowl.ts), a flock each
 //   __elmhood.moose()        the moose park (wildlife/tame.ts): the prompt, the nearest tame one and how far off, who comes, eating or not
 //   __elmhood.sled()         sledding (sledding/): snow on the hills, the pulka (speed, way), the anim
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
@@ -207,6 +208,7 @@ import { trampUi } from './trampoline/state.ts';
 import { playingHere } from './playing/tileGrounds.ts';
 import { gardenersHere } from './townsfolk/tileYards.ts';
 import { liveSquirrels } from './wildlife/squirrels.ts';
+import { liveFowl } from './wildlife/waterfowl.ts';
 import { catsHere } from './wildlife/tileCats.ts';
 import { offer, tameUi } from './wildlife/tame.ts';
 import { allMats } from './trampoline/mats.ts';
@@ -368,6 +370,7 @@ export function installProbe() {
         gardeners: () => [...gardenersHere.values()].map(({ o, ...at }) => ({ key: o.key, work: o.work, ...at })),
         cats: () => [...catsHere].map(([h, { cat: c, where }]) => ({ id: h.id, where, x: c.x, z: c.z, yaw: c.yaw, v: c.v, sit: c.sit, paw: c.paw, spots: h.spots })),
         squirrels: () => [...liveSquirrels.values()].flat(),
+        fowl: () => [...liveFowl.values()].filter((f) => !!f),
         moose: () => ({ prompt: tameUi.prompt, ...offer, anim: me.anim }),
         golf: () => {
             const d = golfLocal.disc;
