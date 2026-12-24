@@ -14,7 +14,7 @@ import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
 import { roomHides } from '../hall/shown.ts';
 import { remotes, sendGame } from '../net/net.ts';
-import { play, myGame, secondsLeft, endsAt, counting, isHide, back, backText } from './state.ts';
+import { play, myGame, secondsLeft, endsAt, counting, isAway, isHide, back, backText } from './state.ts';
 import { BOARDS, boardIcon, boardNear, waitingAt } from './boards.ts';
 import { GolfCardTable, GolfHud } from '../discgolf/GolfHud.tsx';
 import { LobbyCard } from './Lobby.tsx';
@@ -158,6 +158,15 @@ function resumeAtLie() {
     }
 }
 
+/** What the hiders read while the seeker is away (their line broke: the server waits a moment for them), '' when they aren't. */
+const lost = (g: GameInfo) => (isAway(g, g.seeker) ? `${seekerName(g)} tappade kontakten, vänta lite` : '');
+/** The seeker's name, also while they are away: nobody with that number is in town then. */
+let seeker = { game: -1, name: '' };
+function seekerName(g: GameInfo): string {
+    if (!isAway(g, g.seeker)) seeker = { game: g.id, name: nameOf(g.seeker) };
+    return seeker.game === g.id ? seeker.name : 'Den som letar';
+}
+
 export const Lekar = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
     const onKey = (e: KeyboardEvent) => {
@@ -239,12 +248,12 @@ export const Lekar = component((ctx) => {
                 <GolfHud />
                 {g && isHide(g) && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div></div>
-                    : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}</div>)}
+                    : <div class="lk-pill">Göm dig! {lost(g) || `${seekerName(g)} räknar`} · {s}</div>)}
                 {g && g.phase === 'seeking' && (seeker
                     ? <div class="lk-pill">👀 Leta! Hittade {g.found.length} av {g.players.length - 1} · {clock(s)}</div>
                     : g.found.includes(play.myId)
                         ? <div class="lk-pill">Du blev hittad! {hidersLeft} gömmer sig fortfarande · {clock(s)}</div>
-                        : <div class="lk-pill">🤫 Göm dig! {nameOf(g.seeker)} letar · {clock(s)}</div>)}
+                        : <div class="lk-pill">{lost(g) ? `⏳ ${lost(g)}` : `🤫 Göm dig! ${seekerName(g)} letar`} · {clock(s)}</div>)}
                 {g && isHide(g) && g.phase === 'over' && (
                     <div class="lk-big lk-result"><div class="lk-title">{g.winner === 'seeker' ? `${nameOf(g.seeker)} hittade alla!` : 'De gömda vann!'}</div><div>Kurragömman är slut.</div></div>
                 )}

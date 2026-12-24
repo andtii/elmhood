@@ -71,6 +71,8 @@ export const JOIN_NEAR = 40;
  *  coming back as the same player (the same pid; in dev mode the same name) puts them back in it,
  *  the same hole, strokes and lie. Meanwhile a round goes on without them (their turn is skipped). */
 export const SEAT_HOLD_MS = 120000;
+/** ...but the seeker of a kurragömma being played this many: nobody is found meanwhile, and the round's clock runs on. Then the hiders have won. */
+export const SEEKER_HOLD_MS = 15000;
 
 /** A player of a saved round (`GamesSave`): who by their seat (the pid; in dev mode `~` and the
  *  name), never a connection id, which a restarted server hands out anew. `late`: joined while the
