@@ -8,7 +8,7 @@ import { layDrain } from './iron.ts';
 import { layPoly } from './layPoly.ts';
 import { lying } from './plough.ts';
 import { CRACK, NEW, NEW_ROUGH, TAR, TAR_ROUGH, crackPieces, mendPieces, mendsOf, type MendedStreet } from './mends.ts';
-import { SURF } from './surf.ts';
+import { SALTED, SURF } from './surf.ts';
 import { yardLook, yardStrips } from './yardPaint.ts';
 
 /** Above the carriageway, under its paint and its iron (m). */
@@ -34,10 +34,11 @@ export function layForecourts(g: GenTile['terrain'][0], all: readonly Forecourt[
     layMends(g, all.map((f) => ({ ...asStreet(f), asphalt: look(f) })), [], b, () => -99, (p) => free(p) && !drains.some((d) => Math.hypot(p[0] - d.p[0], p[1] - d.p[1]) < 1), up + 0.002);
 }
 
-/** Lays them, `up` above the carriageway. `edge`: how far a place is from the carriageway's edge (below 0: in it), `asphalt`: the street's own colour. */
-export function layMends(g: GenTile['terrain'][0], streets: readonly (MendedStreet & { asphalt: Tint })[], covers: readonly { p: XZ; t: XZ; edge: string }[], b: SurfaceBuilder, edge: (x: number, z: number) => number, free: (p: XZ) => boolean, up = 0) {
-    const put = (poly: Poly, c: Tint, rough: number) => layPoly(b, g, poly, LIFT + up, c, SURF.asphalt, rough, (x, z) => Math.max(0, -edge(x, z)));
+/** Lays them, `up` above the carriageway; `salted`: on a road without snow (asphalt.ts isSalted). `edge`: how far a place is from the carriageway's edge (below 0: in it), `asphalt`: the street's own colour. */
+export function layMends(g: GenTile['terrain'][0], streets: readonly (MendedStreet & { asphalt: Tint; salted?: boolean })[], covers: readonly { p: XZ; t: XZ; edge: string }[], b: SurfaceBuilder, edge: (x: number, z: number) => number, free: (p: XZ) => boolean, up = 0) {
+    const lay = (poly: Poly, c: Tint, rough: number, salted?: boolean) => layPoly(b, g, poly, LIFT + up, c, SURF.asphalt + (salted ? SALTED : 0), rough, (x, z) => Math.max(0, -edge(x, z)));
     for (const s of streets) {
+        const put = (poly: Poly, c: Tint, rough: number) => lay(poly, c, rough, s.salted);
         const { mends, cracks } = mendsOf(s, covers.filter((c) => c.edge === s.edge), free);
         for (const p of mends.flatMap(mendPieces)) if (p.new === undefined) put(p.poly, tar, TAR_ROUGH); else put(p.poly, mixed(s.asphalt, fresh, p.new), NEW_ROUGH);
         for (const p of cracks.flatMap(crackPieces)) put(p, mixed(s.asphalt, tar, CRACK), NEW_ROUGH);

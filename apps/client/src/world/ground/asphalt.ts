@@ -7,3 +7,5 @@ export const ASPHALT = '#8f8b86', PAVEMENT = '#918a83', DRIVEWAY = '#807e7a', KE
 export const MAIN_ROAD = '#757473';
 /** The streets that are such: OpenStreetMap's kinds. */
 export const isMain = (kind: string) => /^(trunk|primary|secondary|tertiary)(_link)?$/.test(kind);
+/** Those kept bare with salt in winter: the national roads. (A guess: the county salts some of the others too.) */
+export const isSalted = (kind: string) => /^(motorway|trunk|primary)(_link)?$/.test(kind);

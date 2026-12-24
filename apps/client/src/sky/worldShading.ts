@@ -96,6 +96,7 @@ ShaderChunk.fog_pars_fragment += /* glsl */`
     uniform vec3 uRain;
     float wxSnow = 1.0, wxPuddle = 0.0, wxFilm = 1.0;
     vec3 wxLampLight = vec3( 0.0 );
+    float wxBrine = 0.0;   // 1: a salted road, wet with what has melted
     #ifdef SNOW_DRIFTS
         uniform sampler2D tDrifts;
     #endif
@@ -211,7 +212,7 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         float lies = uGround.x * wxSnow;
         float snow = smoothstep( 0.0, 0.3, lies * 1.35 - ( 0.75 * n + 0.25 * f ) ) * smoothstep( 0.3, 0.75, up + 0.12 * ( f - 0.5 ) );
         wxLies = snow;
-        float wet = uGround.y * ( 1.0 - snow );
+        float wet = max( uGround.y, 0.34 * wxBrine ) * ( 1.0 - snow );
         // frost: white on what faces up, thinner on the streets, where it is trodden and driven to ice
         // (yellower than snow: a clear winter sky's light is so blue that thin white would look like water)
         float frost = uGround.z * wxSnow * ( 1.0 - snow ) * smoothstep( 0.3, 0.8, up ) * ( 0.08 + 0.2 * n + 0.12 * f + 0.1 * grain ) * ( 1.0 - 0.7 * wxPuddle );

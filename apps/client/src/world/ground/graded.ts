@@ -3,12 +3,12 @@
 // approaches, and underpasses: trench ramps between retaining walls with railings, a concrete
 // box passage under the track bed (roof = deck for the tracks), portal headwalls. The terrain is
 // cut away along trenches / passages (returned as `cuts` for the terrain shader + collider).
-import { ASPHALT, PAVEMENT } from './asphalt.ts';
+import { ASPHALT, PAVEMENT, isSalted } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { UNDERPASS, bridgeOf, segDist, tunnelEdge } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
-import { SURF, type Cut } from './surf.ts';
+import { SALTED, SURF, type Cut } from './surf.ts';
 import { DRIVE, ROAD_LIFT, normal, type Road } from './roads.ts';
 
 type Grid = GenTile['terrain'][0];
@@ -88,7 +88,7 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
         // as good as on the ground: not under it where it slopes across the road
         if (!under && !r.bridge) st.forEach((s, i) => { if (state[i] === 'flat') for (let o = -1; o <= 1; o += 0.5) s.h = Math.max(s.h, Math.min(s.h + 0.25, sampleAt(g, s, o * w) + 0.03)); });
         // road surface (always)
-        sweep(b, g, st, [{ o: () => -w, y: (s) => s.h }, { o: () => w, y: (s) => s.h }], surf, SURF.asphalt, true, 0.92);
+        sweep(b, g, st, [{ o: () => -w, y: (s) => s.h }, { o: () => w, y: (s) => s.h }], surf, SURF.asphalt + (isSalted(r.kind) ? SALTED : 0), true, 0.92);
         if (drive) lines(mb, st, r);
 
         if (r.bridge) {
