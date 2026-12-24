@@ -16,8 +16,10 @@ const long = (p: EdgePiece) => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]);
 /** Stretches of pieces that follow on each other and are alike; `before`, `after`: what the pieces next to it are (undefined: none, as at the tile's edge, or it goes round). */
 export function runs(pieces: readonly EdgePiece[], from: ReadonlyMap<string, number> = byStart(pieces), to: ReadonlyMap<string, number> = byEnd(pieces)) {
     const seen = new Uint8Array(pieces.length), out: { at: number[]; long: number; before?: boolean | null; after?: boolean | null }[] = [];
-    pieces.forEach((p, i) => {
-        if (seen[i]) return;
+    // (again for the same piece if the walk from the first one didn't come by it: it goes off from a ring)
+    for (let i = 0; i < pieces.length; i += seen[i]!) {
+        if (seen[i]) continue;
+        const p = pieces[i]!;
         let first = i;
         // (where two pieces begin at one corner the way back may go round a ring that this one isn't in: it ends at a piece it has passed)
         const back = new Set([i]);
@@ -26,7 +28,7 @@ export function runs(pieces: readonly EdgePiece[], from: ReadonlyMap<string, num
         for (let k: number | undefined = first; k !== undefined && !seen[k] && pieces[k]!.kerb === p.kerb; k = from.get(key(pieces[k]!.b))) { seen[k] = 1; at.push(k); }
         const next = (k: number | undefined) => (k === undefined || pieces[k]!.kerb === p.kerb ? undefined : pieces[k]!.kerb);
         out.push({ at, long: at.reduce((s, k) => s + long(pieces[k]!), 0), before: next(to.get(key(pieces[first]!.a))), after: next(from.get(key(pieces[at.at(-1)!]!.b))) });
-    });
+    }
     return out;
 }
 
