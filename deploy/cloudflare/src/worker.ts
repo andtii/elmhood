@@ -912,13 +912,12 @@ async function fingerprint(s: string): Promise<string> {
 }
 
 /** This isolate's data centre, from Cloudflare's trace. */
-let colo: Promise<string | null> | null = null;
+let colo: string | null = null;
 async function dataCentre(): Promise<string | null> {
-    // at most 2 s (releases wait on /health); a failure is asked again next time
-    colo ??= fetch('https://www.cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(2000) }).then((t) => t.text()).then((t) => /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? null).catch(() => null);
-    const here = await colo;
-    if (here === null) colo = null;
-    return here;
+    // at most 2 s (releases wait on /health); a failure is asked again next time. The answer is kept,
+    // not the promise: another request can't wait for it (schema.ts)
+    colo ??= await fetch('https://www.cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(2000) }).then((t) => t.text()).then((t) => /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? null).catch(() => null);
+    return colo;
 }
 
 /** The group chat's word filter (the private list), made once per isolate. */

@@ -6,6 +6,7 @@
 import type { PlayerKind } from '../../../packages/protocol/src/jointoken.ts';
 import { ASK_KEEP_S, type Asking, type Friend, type FriendStore, type Person } from '../../../packages/protocol/src/friends.ts';
 import { GROUP_KEEP_S, GROUP_LINES, type GroupInfo, type GroupLine, type GroupStore } from '../../../packages/protocol/src/groups.ts';
+import { onceSchema } from './schema.ts';
 
 export const FRIENDS_SCHEMA = [
     // one row each way, so a player's friends are one index lookup
@@ -19,12 +20,8 @@ export async function makeFriendsSchema(db: D1Database): Promise<void> {
     await db.batch(FRIENDS_SCHEMA.map((s) => db.prepare(s)));
 }
 
-let ready: Promise<void> | null = null;
 /** makeFriendsSchema once per Worker isolate (a failure is retried on the next request). */
-export function ensureFriendsSchema(db: D1Database): Promise<void> {
-    ready ??= makeFriendsSchema(db).catch((e) => { ready = null; throw e; });
-    return ready;
-}
+export const ensureFriendsSchema = onceSchema(makeFriendsSchema);
 
 type P = { pid: string; name: string; look: string };
 const person = (r: P): Person => ({ pid: r.pid, name: r.name, look: r.look ?? '' });

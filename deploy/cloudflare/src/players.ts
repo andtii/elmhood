@@ -12,6 +12,7 @@ import type { AccountStore, Credential, Flow, Via } from '../../../packages/prot
 import type { PlayerKind } from '../../../packages/protocol/src/jointoken.ts';
 import type { ReportStore } from '../../../packages/protocol/src/report.ts';
 import { REPORT_KEEP_S, type ReportReason, type ReportShown } from '../../../packages/protocol/src/reportTypes.ts';
+import { onceSchema } from './schema.ts';
 
 /**
  * The tables, created when missing (idempotent), so a deploy works on a new, empty database
@@ -133,13 +134,8 @@ export async function newGuestToday(db: D1Database, what: string, day: number): 
     return row?.n ?? 1;
 }
 
-let ready: Promise<void> | null = null;
-
 /** makeSchema once per Worker isolate (a failure is retried on the next request). */
-export function ensureSchema(db: D1Database): Promise<void> {
-    ready ??= makeSchema(db).catch((e) => { ready = null; throw e; });
-    return ready;
-}
+export const ensureSchema = onceSchema(makeSchema);
 
 /** Writes a load test's report down; the newest `kept` stay. `started`: epoch ms. */
 export async function keepRun(db: D1Database, id: string, started: number, text: string, kept: number): Promise<void> {
