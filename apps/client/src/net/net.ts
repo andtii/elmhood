@@ -9,7 +9,7 @@ import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onInviteError, onNotice } from '../friends/store.ts';
 import { safetyOnClose, safetyOnWelcome } from '../safety/store.ts';
-import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
+import { callOnClose, callOnWelcome, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, StateSends, TICK_HZ, type ClientMessage, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
@@ -161,7 +161,7 @@ function lost(name: string) {
     ws = null;
     friendsOnClose();
     safetyOnClose();
-    callReset();
+    callOnClose();
     hud.connected = false;
     clearInterval(sendTimer);
     remotes.clear();
@@ -312,7 +312,7 @@ function onMessage(m: ServerMessage) {
             friendsOnWelcome();
             safetyOnWelcome();
             cardsOnWelcome();
-            callReset();
+            callOnWelcome();
             break;
         case 'bikes': onBikes(m.list); break;
         case 'online': hud.players = m.players; break;

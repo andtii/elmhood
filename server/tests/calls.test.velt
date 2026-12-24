@@ -141,3 +141,50 @@ export async function test_a_call_across_town() {
   await bo.close();
   server.close();
 }
+
+/** 1 (Ann) and 2 (Bo) in a call. */
+function talk(c: Calls): i64 {
+  assertEq(c.ring(1, 2, "p_2", 0), null);
+  const call = c.callOf(1);
+  assertEq(c.answer(2, call, 10), null);
+  c.tick(20, [1, 2]);
+  return call;
+}
+
+/** Two in a call whose line breaks: the place is kept, and named, until the hold is over. */
+export function test_a_place_is_kept_and_given_back() {
+  const c = new Calls();
+  assertEq(c.hold(1), false);                       // in no call: nothing to keep
+  const call = talk(c);
+  assert(c.hold(2), "Bo's place is kept");
+  let heard = c.tick(1000, [1, 3]);
+  assertEq(heard.length, 1);
+  assertEq(heard[0].members.join(","), "1,2");
+  assertEq(heard[0].away.join(","), "2");
+  assertEq(c.tick(1100, [1, 3]).length, 0);
+  c.rekey(2, 9);                                    // back, on a new connection
+  assertEq(c.callOf(2), -1);
+  assertEq(c.callOf(9), call);
+  heard = c.tick(1200, [1, 9]);
+  assertEq(heard.length, 2);
+  for (const h of heard) {
+    assertEq(h.members.join(","), "1,9");
+    assertEq(h.away.length, 0);
+  }
+}
+
+export function test_a_place_given_up_ends_a_call_of_two() {
+  const c = new Calls();
+  talk(c);
+  c.hold(2);
+  c.tick(1000, [1]);
+  c.leave(2);
+  const heard = c.tick(1100, [1]);
+  assertEq(heard.length, 1);
+  assertEq(heard[0].call, -1);
+  // and the one still there may hang up without waiting
+  talk(c);
+  c.hold(2);
+  c.leave(1);
+  assertEq(c.callOf(2), -1);
+}

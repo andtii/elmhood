@@ -19,7 +19,7 @@ export const MIC_KEY = VOICE.micKey.replace(/^Key/, '');
 /** "Samtal: Ann, Bo · ringer Cia · Lägg på": the group call we are in (friends/calls.ts). */
 function CallLine() {
     const others: string[] = [];
-    call.members.forEach((id, i) => { if (id !== play.myId) others.push(call.names[i]); });
+    call.members.forEach((id, i) => { if (id !== play.myId) others.push(call.away.includes(id) ? `${call.names[i]} (tappade kontakten)` : call.names[i]); });
     const rung = call.ringing.map((pid) => friends.list?.friends.find((f) => f.pid === pid)?.name ?? '').filter(Boolean);
     return (
         <div class="voice-call">

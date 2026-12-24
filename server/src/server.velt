@@ -720,7 +720,7 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     }
     const calls: CallOutgoing[] = world.with((w) => w.callTick(Date.now()));
     for (const c of calls) {
-      sends.push(reply(c.socket, { type: "call", call: c.call, members: c.members, names: c.names, ringing: c.ringing }));
+      sends.push(reply(c.socket, { type: "call", call: c.call, members: c.members, names: c.names, ringing: c.ringing, away: c.away }));
     }
     const arcade: ArcadeOutgoing[] = world.with((w) => w.arcadeTick());
     for (const a of arcade) {
