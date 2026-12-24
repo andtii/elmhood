@@ -9,7 +9,7 @@ import { postOf, type Past } from '../../packages/protocol/src/pastEdge.ts';
 import { gapsInBays } from '../../apps/client/src/world/lotWays.ts';
 import { withYardBays } from '../../apps/client/src/world/worksLand.ts';
 import { withPlatform } from '../../apps/client/src/world/platformThings.ts';
-import { asLoaded, type Known, type WholeStreets } from '../../apps/client/src/world/asLoaded.ts';
+import { asLoaded, housesOf, type Known, type Taken, type WholeStreets } from '../../apps/client/src/world/asLoaded.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { lookAgain } from './lookAgain.ts';
 import { platformLands } from './platformLands.ts';
@@ -20,13 +20,13 @@ import { fromMiddle, townOfTile } from '../../apps/client/src/world/stream/towns
 export const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
 
 type Towns = Parameters<typeof fromMiddle>[0];
-const regions = new Map<string, Towns>(), placeHouses = new Map<string, Set<string>>();
+const regions = new Map<string, Towns>(), placeHouses = new Map<string, Taken>();
 const townsOf = (root: string): Towns => regions.get(root) ?? regions.set(root, json<{ towns: Towns }>(join(root, 'town/region.json'))?.towns ?? []).get(root)!;
 
-/** The buildings with a place in them (town/places.gen.json, a town's town/areas/<key>/): never cut into homes (town-kit's split-rows.ts). */
-function housesWithPlaces(root: string, key: string): Set<string> {
+/** The buildings with a place in them (town/places.gen.json, a town's town/areas/<key>/): never cut into homes (town-kit's split-rows.ts), and what it is by them. */
+function housesWithPlaces(root: string, key: string): Taken {
     const f = join(root, 'town', key ? `areas/${key}` : '', 'places.gen.json');
-    return placeHouses.get(f) ?? placeHouses.set(f, new Set(json<{ places: { b?: string }[] }>(f)?.places.flatMap((p) => p.b ?? []) ?? [])).get(f)!;
+    return placeHouses.get(f) ?? placeHouses.set(f, housesOf(json<{ places: { b?: string; kind: string }[] }>(f)?.places ?? [])).get(f)!;
 }
 
 /** What is known of tile `t` beside its data. */
@@ -66,7 +66,7 @@ export function withGround<T extends Pick<GenTile, 'terrain'>>(root: string, t: 
     return { ...t, terrain: [{ ...g, past }, ...t.terrain.slice(1)] };
 }
 
-export type Loaded = { t: GenTile; streets?: StreetData; hand: Set<string>; whole: WholeStreets; taken: ReadonlySet<string>; looks?: HouseLooks };
+export type Loaded = { t: GenTile; streets?: StreetData; hand: Set<string>; whole: WholeStreets; taken: Taken; looks?: HouseLooks };
 /** Tile `id` as the game has it, but for its lakes, clearings and benches; null where there is none. `fronts`: what the next one says of its strips (edgeWays.ts); `posts`: as withGround's. */
 export function loadedTile(root: string, id: string, fronts?: Known['fronts'], posts?: Map<number, number>): Loaded | null {
     const dir = join(root, 'town/tiles', id), gen = genOf(root, id);
