@@ -68,7 +68,7 @@ describe('what the features put on the ground', () => {
         }
         expect(STOOD.length).toBeGreaterThan(150);
         expect(wrong).toEqual([]);
-    });
+    }, 120_000);   // (it makes every tile something stands in, for the other tests here too: 17 to 32 s on CI)
     it('has no foot in the air on a slope', () => {
         const wrong: string[] = [];
         for (const s of STOOD) {
