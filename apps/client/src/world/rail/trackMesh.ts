@@ -24,7 +24,7 @@ import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { platformTopIn } from '../ground/platformTop.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
-import { hasTrough, layTrough, TROUGH, troughIn, troughSide } from './trough.ts';
+import { hasTrough, layTrough, sinks, TROUGH, troughIn, troughSide } from './trough.ts';
 import { sleeperMaterial } from './sleeperMaterial.ts';
 import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge } from './railData.ts';
 
@@ -289,12 +289,12 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         for (const p of e.pts) if (p[0] >= minX - 30 && p[0] < maxX + 30 && p[2] > minZ - 30 && p[2] <= maxZ + 30) { hit = true; break; }
         if (!hit) continue;
         const near = (a: Section) => a.x > minX - 5 && a.x < maxX + 5 && a.z > minZ - 5 && a.z < maxZ + 5;
-        const S = finer(edgeSections(e), (a, b) => open && near(a) && (heapedAt(g, a) || heapedAt(g, b)));
+        const S = finer(edgeSections(e), (a, b) => near(a) && (open ? heapedAt(g, a) || heapedAt(g, b) : walls.length > 0 && (endsBy(a, walled) || endsBy(b, walled))));
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
         const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined, open) }; } return rows[i]!; };
         // the cable trough beside it, where it has one at both ends of a piece, to the tile's own border
         const has: boolean[] = [];
-        for (const [a, b, ends, last] of troughIn(S, t.bounds, (i) => (has[i] ??= hasTrough(e, S[i]!, data, taken)))) layTrough(ballast, a, b, beside, (q) => toBorder(g, q, troughSide(q) * TROUGH), SURF.kerb, [ends, last]);
+        for (const [a, b, ends, last] of troughIn(S, t.bounds, (i) => (has[i] ??= hasTrough(e, S[i]!, data, taken)))) layTrough(ballast, a, b, beside, (q) => toBorder(g, q, troughSide(q) * TROUGH), SURF.kerb, [ends, last], (q) => sinks(q, walled));
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
@@ -416,7 +416,7 @@ export function mappedAt(t: GenTile): (x: number, z: number) => boolean {
 
 /** A side of a track's bed: how far out the ballast goes, and whether it is laid on the ground there or falls away
  *  under what is there; `out`: how far it then goes on over the ground, towards a track farther off. */
-type Side = { w: number; laid: boolean; out?: number; /** it goes level in under a platform there */ wall?: boolean };
+type Side = { w: number; laid: boolean; out?: number; /** it goes level in under a platform there */ wall?: boolean; /** a platform ends right beside this place: the ground comes up to its foot */ end?: boolean };
 
 /** Whether no other track is within BETWEEN of a track, asked for one cross-section after the other. A look farther out
  *  holds for as far along as it found nothing (as `placeSleepers` does), so a lone track hardly asks. */
@@ -446,10 +446,16 @@ export function bedSides(S: Section, skip: (e: RailEdge) => boolean, data: RailD
         // beside a platform it goes on, level, to the wall and in under it
         const to = walled && WALL.find((w) => walled(S.x + nx * w, S.z + nz * w));
         if (to) return { w: to, laid: false, wall: true };
+        const end = !!walled && endsBy(S, walled, [side]);
         // (its edge isn't drawn with a ruler)
-        return { w: BED_W + ragged(S.x + nx * BED_W, S.z + nz * BED_W), laid: free(BED_W) };
+        return { w: BED_W + ragged(S.x + nx * BED_W, S.z + nz * BED_W), laid: free(BED_W), end };
     });
 }
+/** Whether a platform ends within a few metres along the track from S, where there is none beside it. */
+const endsBy = (S: Section, walled: (x: number, z: number) => boolean, sides: readonly number[] = [-1, 1]) => sides.some((side) => {
+    const by = (d: number) => WALL.some((w) => walled(S.x - S.tz * side * w + S.tx * d, S.z + S.tx * side * w + S.tz * d));
+    return !by(0) && [-2 * STEP, -STEP, STEP, 2 * STEP].some(by);
+});
 /** How far out one looks for a platform's wall (m). */
 const WALL = [1.9, 2.2, BED_W, 2.8, 3.1, 3.4, 3.7];
 /** From where one looks for a track farther off than YARD (m). */
@@ -493,11 +499,13 @@ const heapedAt = (g: Grid, S: Section) => [-CROWN_W, 0, CROWN_W].some((o) => hea
 
 /** Across the track at S, from left to right: how far from its middle and how high the ballast is; `street`: where one goes over the track, the bed lies under it. */
 export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?: (x: number, z: number) => boolean, heaped = false): { o: number; y: number }[] {
-    const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid, wall }: Side) => {
+    const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid, wall, end }: Side) => {
         const land = (o: number, along = 0) => landBy(g, S, sg * o, along);
         // (over the ground where that is higher: it rises towards the platform here and there)
         if (wall) return { o: sg * w, y: Math.min(crown + 0.4, Math.max(crown - 0.03, ...[-STEP / 2, 0, STEP / 2].flatMap((s) => [0.3, 0.6, 1].map((f) => crown + (land(CROWN_W + (w - CROWN_W) * f, s) + LAID - crown) / f)))) };
         const here = land(w), floor = trackFloor(S.x - S.tz * sg * w, S.z + S.tx * sg * w, S.y, here);
+        // at a platform's end it is over the earth heaped up to the platform's foot, as its folds are a metre to either side
+        if (end && laid && floor === here && here > crown - 1.1) return { o: sg * w, y: Math.min(crown + 0.6, Math.max(...[-1, -0.5, 0, 0.5, 1].flatMap((f) => [land(w, f), 2 * land((w + CROWN_W) / 2, f) - crown])) + LAID) };
         // on a bridge, at a level crossing and on a steep bank it falls away too
         if (!laid || floor !== here || here > crown + 0.06 || here < crown - 1.1) return { o: sg * w, y: Math.min(crown - 0.25, Math.max(crown - 1.1, floor - 0.08)) };
         // over the ground's folds up to the next cross-section, and between here and the crown
@@ -505,6 +513,12 @@ export function bedRow(g: Grid, S: Section, drop: number, sides: Side[], street?
         return { o: sg * w, y: Math.min(fold, here + FOLD) + LAID };
     };
     const row = [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
+    // (there the earth may be higher than the crown too: the ballast goes over it, up to the rails' heads between them)
+    for (const k of [0, 1] as const) if (sides[k]!.end || sides[k]!.wall) for (const [i, most] of [[k ? 4 : 1, S.y + 0.2], [k ? 3 : 2, S.y - HEAD]] as const) {
+        const q = row[i]!, land = Math.max(...[-0.6, -0.3, 0, 0.3, 0.6].map((d) => landBy(g, S, q.o, d))) + LAID;
+        // (only where it is: the sleepers' tops are but a few centimetres over the crown)
+        if (land > q.y + LAID) q.y = Math.min(most, land);
+    }
     if (heaped && heapedAt(g, S)) return row.map(({ o, y }, i) => ({ o, y: Math.max(i % 5 ? y : -Infinity, Math.min(S.y - HEAD, heapOf(g, S, o))) }));
     if (!street) return row;
     return row.map(({ o, y }) => {

@@ -8,7 +8,7 @@ import { sampleGrid } from '../terrain.ts';
 import { getCatenary } from './catenary.ts';
 import { nearestTrack, rail, type RailData } from './railData.ts';
 import { edgeSections, landBy, toBorder } from './trackMesh.ts';
-import { hasTrough, layTrough, TROUGH, troughIn, troughSide } from './trough.ts';
+import { hasTrough, layTrough, sinks, TROUGH, troughIn, troughSide } from './trough.ts';
 
 const line = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/line.gen.json'), 'utf8')) as RailData;
 
@@ -34,6 +34,14 @@ describe('the cable trough', () => {
         expect(b.triangles).toBe(8);
         const ys = b.pos.filter((_, k) => k % 3 === 1);
         expect(Math.max(...ys)).toBeCloseTo(9.05); expect(Math.min(...ys)).toBeLessThan(8.8);
+    });
+    it('goes down into the earth before a platform, and is as it was away from one', () => {
+        const S = (z: number) => ({ x: 0, y: 10, z, tx: 0, tz: 1, s: z }), walled = (_: number, z: number) => z > 20;
+        expect(sinks(S(0), walled)).toBe(0); expect(sinks(S(40), () => false)).toBe(0);
+        expect(sinks(S(14), walled)).toBeGreaterThan(0.2); expect(sinks(S(17), walled)).toBeCloseTo(0.6);
+        const b = new SurfaceBuilder();
+        layTrough(b, S(15.5), S(18), () => 9, () => 100, 5.3, [false, true], (q) => sinks(q, walled));
+        expect(Math.max(...b.pos.filter((_, k) => k % 3 === 1))).toBeLessThan(8.7);
     });
     it('goes on at the same height where one tile ends and the next begins, and is not under the ground', () => {
         const tiles = readdirSync(resolve(process.cwd(), '../../town/tiles')), ends = new Map<string, number[]>();
