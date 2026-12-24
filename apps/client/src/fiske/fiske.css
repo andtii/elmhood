@@ -1,0 +1,19 @@
+/* the card has zone E's place (bottom centre) while one fishes, and the other prompts give way */
+.fiske { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); pointer-events: none; }
+.hud:has(.fiske) .chat-prompt { display: none; }
+.fiske-card { pointer-events: auto; min-width: 300px; max-width: min(420px, 92vw); padding: 10px 14px 12px; border-radius: 14px; background: #2E3A5Cf2; color: #F6EFE4; font: 15px/1.35 Nunito, system-ui, sans-serif; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); text-align: center; }
+.fiske-top { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; opacity: 0.9; }
+.fiske-title { color: #9fd3ff; }
+.fiske-line { margin: 8px 0 4px; font-size: 20px; font-weight: 700; min-height: 1.4em; }
+.fiske-bite .fiske-line { color: #ffd34d; animation: fiske-pulse 0.25s ease-in-out infinite alternate; }
+.fiske-caught .fiske-line { color: #8ff0a4; }
+.fiske-scared .fiske-line, .fiske-gone .fiske-line { color: #ffb0a0; font-size: 16px; }
+.fiske-sub { font-size: 13px; opacity: 0.8; margin-top: 2px; }
+.fiske-buttons { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.fiske-buttons button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 10px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+.fiske-pull { background: #ffd34d; color: #1b2430; min-width: 130px; justify-content: center; }
+.fiske-stop { background: rgba(255, 255, 255, 0.16); color: #f2f6f8; }
+@keyframes fiske-pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+@media (pointer: coarse) {
+    .fiske-pull { min-width: 160px; padding: 14px 20px; font-size: 18px; }
+}

@@ -6,8 +6,8 @@ import type { GameKind } from '@elmhood/protocol';
 import { SCORES_PATH, type ScoresReply, type TopEntry, type TopLists } from '../../../../packages/protocol/src/scores.ts';
 import { poll, type Poller } from '../net/poll.ts';
 
-/** One list: its id at the server, its name, and the game's own lobby (none: a machine in the arcade).
- *  `title` is the machine's own (a test holds them to the arcade's). */
+/** One list: its id at the server, its name, and the game's own lobby (none: a machine in the arcade, or
+ *  a game out in town). An arcade game's `title` is the machine's own (a test holds them to the arcade's). */
 export type ListDef = { id: string; title: string; icon: string; note: string; kind?: GameKind };
 export const LISTS: ListDef[] = [
     { id: 'bowling', title: 'Bowling', icon: '🎳', note: 'Bästa serien, utan barnräcken', kind: 'bowling' },
@@ -17,6 +17,7 @@ export const LISTS: ListDef[] = [
         ['anga', 'Ånga!'], ['mockeln', 'Möckeln by Night'], ['platta', 'Platta paket'], ['ralsrusch', 'Rälsrusch'], ['sparvaxel', 'Spårväxel'], ['luftpuck', 'Luftpuck'],
         ['rullboll', 'Rullboll'], ['dart', 'Dart'], ['tegelkross', 'Tegelkross'], ['vandskivan', 'Vändskivan'], ['algen', 'Älgen'],
     ] as const).map(([id, title]) => ({ id, title, icon: '🕹️', note: 'I Lokstallarna' })),
+    { id: 'fiske', title: 'Fiske', icon: '🎣', note: 'En minut från bryggorna vid Möckeln' },
 ];
 
 export type Row = { place: number; name: string; score: string; who: 'me' | 'friend' | 'blocked' | '' };

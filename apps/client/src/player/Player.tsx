@@ -163,6 +163,8 @@ import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from
 import { linbana, linbanaUi, towersOf } from '../paradis/state.ts';
 import { graffiti, openWall } from '../graffiti/state.ts';
 import { atWall } from '../graffiti/wall.ts';
+import { fiske, fiskePress, fishTick, startFishing, stopFishing } from '../fiske/state.ts';
+import { spotAt } from '../fiske/spots.ts';
 import { danceAlong, konsert, konsertTick } from '../konsert/state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
 import { flyg, flygPress } from '../flyg/state.ts';
@@ -430,6 +432,7 @@ export const Player = component((ctx) => {
         konsert: { here: () => konsert.prompt && afoot(), press: danceAlong },
         graffiti: { here: () => graffiti.prompt && afoot(), press: openWall },
         tame: { here: () => tameUi.prompt && afoot(), press: () => { tamePress.pressed = true; } }, // a twig for a moose
+        fiske: { here: () => fiske.spot && !fiske.round && afoot(), press: () => { fiskePress.start = true; } }, // a jetty's end (fiske/)
     };
     /** What the prompt says. */
     const bikePrompt = (b: PlayerBody) => {
@@ -843,6 +846,11 @@ export const Player = component((ctx) => {
             // before the graffiti wall (graffiti/)
             const wall = fp && !hands.held && !sitting.seat && atWall(c.x, c.z);
             if (graffiti.prompt !== wall) graffiti.prompt = wall;
+            // at the end of a bathing place's jetty: fishing (fiske/); X casts, and one stands there facing out
+            const spot = fp && !hands.held && !sitting.seat && afoot() && !swimmer.on && !inRound ? spotAt(c.x, c.z) : null;
+            if (fiske.spot !== (spot?.id ?? '')) fiske.spot = spot?.id ?? '';
+            if (fiskePress.start) { fiskePress.start = false; if (spot && !fiske.round) { startFishing(spot); me.yaw = spot.yaw; } }
+            if (fiske.round && (!spot || inRound)) stopFishing();
             // the concert in the park: what is played, and dancing along before the stage (konsert/)
             konsertTick(fp && !hands.held && !sitting.seat && afoot());
             // a trampoline beside us; on one, the way down (trampoline/)
@@ -878,13 +886,19 @@ export const Player = component((ctx) => {
         if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
         else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
         if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic
         if (input.justPressed('emotes') && !gameNow() && !frozen && !bare) toggleWheel(true);
         if (input.justPressed('mic') && !gameNow() && !frozen && !bare) void toggleMic();
         still = frozen;
+        // fishing (fiske/): Space or A pulls (Dra!), B reels in and walks off
+        if (fiske.round) {
+            if (input.justPressed('jump')) fiskePress.pull = true;
+            if (input.justPressed('events')) stopFishing();
+            fishTick();
+        }
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
         if (selfie.on) {
             if (input.justPressed('jump')) shoot();

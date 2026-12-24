@@ -28,6 +28,10 @@ export const SCORE = {
 
 /** The games a score may be for: the arcade's (apps/client/src/arcade/games/index.ts, which a test checks). */
 export const ARCADE_GAMES: readonly string[] = ['ralsrusch', 'tegelkross', 'vandskivan', 'algen', 'sparvaxel', 'luftpuck', 'rullboll', 'anga', 'mockeln', 'platta', 'dart'];
+/** The games out in town whose page sends its own score, like the arcade's: fishing off a jetty (apps/client/src/fiske/). */
+export const TOWN_GAMES: readonly string[] = ['fiske'];
+/** Every game a page may send a score for. */
+export const PAGE_GAMES: readonly string[] = [...ARCADE_GAMES, ...TOWN_GAMES];
 
 /** The lists only the game server fills, and the most each can hold: 300 is ten-pin's perfect series,
  *  30 is ten threes. A page's POST for one of these is refused as an unknown game. */
@@ -53,6 +57,7 @@ export const SCORE_PACE: Record<string, { first: number; perS: number; cap?: num
     mockeln: { first: 30_000, perS: 5_000 },
     platta: { first: 80_000, perS: 15_000 },
     dart: { first: 300, perS: 120 },                  // Poängjakt: 60 a dart at most, a dart takes over a second
+    fiske: { first: 200, perS: 60, cap: 4_000 },       // a pike (80) every 3.5 s at most, in a minute
 };
 /** No game is longer than this (ms). */
 export const PLAY_MAX_MS = 3 * 3_600_000;
@@ -200,7 +205,7 @@ export async function handleScores(req: Request, players: PlayerStore, store: Sc
     if (raw.length > 512) return jsonReply({ error: 'För stor.' }, 413);
     let b: Partial<NewScore>;
     try { b = JSON.parse(raw) as Partial<NewScore>; } catch { return jsonReply({ error: 'Trasig förfrågan.' }, 400); }
-    if (!b || typeof b.game !== 'string' || !ARCADE_GAMES.includes(b.game)) return jsonReply({ error: 'Okänt spel.' }, 400);
+    if (!b || typeof b.game !== 'string' || !PAGE_GAMES.includes(b.game)) return jsonReply({ error: 'Okänt spel.' }, 400);
     if (typeof b.score !== 'number' || !Number.isInteger(b.score) || b.score < 1 || b.score > SCORE.max) return jsonReply({ error: 'Trasig poäng.' }, 400);
     if (typeof b.ms !== 'number' || !Number.isInteger(b.ms) || b.ms < 0 || b.ms > PLAY_MAX_MS) return jsonReply({ error: 'Trasig speltid.' }, 400);
     if (b.score > paceLimit(b.game, b.ms)) return jsonReply({ error: 'Poängen går inte ihop med speltiden.' }, 422);

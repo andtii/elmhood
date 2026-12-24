@@ -15,6 +15,8 @@ export { GraffitiWall } from './graffiti/Wall.tsx';
 export { Konsert } from './konsert/Konsert.tsx';
 export { KonsertHud } from './konsert/KonsertHud.tsx';
 export { GraffitiPanel, GraffitiPrompt } from './graffiti/GraffitiHud.tsx';
+export { FiskeHud, FiskePrompt } from './fiske/FiskeHud.tsx';
+export { Fiske } from './fiske/Fiske.tsx';
 export { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx';
 export { Trains } from './trains/Trains.tsx';
 export { Planes } from './planes/Planes.tsx';
