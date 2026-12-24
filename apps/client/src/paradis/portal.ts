@@ -15,7 +15,7 @@ export const portalLocal = place.local, atPortal = place.at, inPortal = place.in
  *  is before it too, not looking through its light. */
 export const BACK = { ...place.before(9), yaw: PORTAL.yaw };
 /** Where the map puts one: before it, facing it. */
-export const FRONT = { ...place.before(4), yaw: PORTAL.yaw + Math.PI };
+export const FRONT = { ...place.before(5.5), yaw: PORTAL.yaw + Math.PI };
 /** No filler trees round it. */
 const behind = place.before(-4), ahead = place.before(9);
 export const PORTAL_CLEARINGS: Clearing[] = [{ pts: [[behind.x, behind.z], [ahead.x, ahead.z]], r: 7 }];
