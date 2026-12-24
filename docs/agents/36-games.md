@@ -85,7 +85,7 @@ plank deck behind it (`deck`, metres), its sign lying on that (`flat`) or no whi
 row of rubber tiles before each, not on gravel, with no worn ring round its baskets. `pipe` is the colour of a map board hung in one bent pipe.
 `things` are the rocks, heaps of stones, picnic tables, logs, stumps and plates with words or an arrow round the
 holes: they go in the tile's merged mesh and collider, no draw call each. `beech` is a ring in which the forest's scattered
-trees are grown as a beech wood: the two broad trees the game has, no species of its own,
+trees are grown as a beech wood: the two broad trees the game has, no species of its own, and fewer (`OPEN` in `courses.ts`: an old one is open, as the laser counts it),
 and on a floor of fallen leaves (`GROUND.beech`, an area laid over the forest's as the tile is loaded). In a tile's
 `discgolf.ts` write such places relative to the tee, so that moving a tee in `games.json` moves them all
 (`by` in `town/tiles/+2_-3/discgolf.ts`).

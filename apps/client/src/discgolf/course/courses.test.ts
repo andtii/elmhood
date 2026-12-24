@@ -74,10 +74,15 @@ describe('a disc golf course', () => {
         expect(east.walk.trimesh().indices.length).toBeGreaterThan(0);
     });
     it('grows what is scattered in its beech wood as beech on a floor of leaves, and leaves every other tile as it is', () => {
-        const ring: XZ[] = [[0, 0], [10, 0], [10, -10], [0, -10]], trees = [[5, -5, 1, 'f'], [5, -6, 1, 'g'], [20, -5, 1, 'f']] as GenTile['trees'];
+        const ring: XZ[] = [[0, 0], [10, 0], [10, -10], [0, -10]], trees = [...Array.from({ length: 400 }, (_, i) => [0.25 + (i % 20) * 0.5, -0.25 - Math.floor(i / 20) * 0.5, 1, 'f']), [5, -6, 1, 'g'], [20, -5, 1, 'f']] as GenTile['trees'];
         const areas = ['residential', 'forest', 'pitch'].map((kind) => ({ id: kind, kind, ring })), tile = { trees, areas, bounds: { minX: 0, maxX: 250, minZ: -250, maxZ: 0 } };
         const t = beechWood(tile, [ring]);
-        expect(t.trees.map((q) => q[3])).toEqual(['fk', 'g', 'f']);
+        // (a beech wood is open: about half of them, always the same; what stands outside, and a garden's tree, stay)
+        const grown = t.trees.filter((q) => q[3] === 'fk');
+        expect(grown.length / 400).toBeGreaterThan(0.4);
+        expect(grown.length / 400).toBeLessThan(0.54);
+        expect(beechWood(tile, [ring]).trees).toEqual(t.trees);
+        expect(t.trees.slice(grown.length).map((q) => q[3])).toEqual(['g', 'f']);
         expect(t.areas.map((a) => a.kind)).toEqual(['residential', 'forest', 'beech', 'pitch']);
         expect(beechWood(tile, [ring.map(([x, z]): XZ => [x + 300, z])])).toBe(tile);
         expect(beechWood(tile, [])).toBe(tile);
