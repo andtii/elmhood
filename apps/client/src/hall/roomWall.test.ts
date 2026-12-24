@@ -37,6 +37,13 @@ describe('the inside of a room\'s wall', () => {
         expect(Math.max(...cuts.slice(1).map((c, i) => c - cuts[i]!))).toBeLessThanOrEqual(1.2);
         expect(cornerCuts(0.3)).toEqual([0, 0.3]);
     });
+    it('goes all the way to its corner, however its length comes out', () => {
+        // (72.6 - 43 is a hair less than 29.6: the last strip was left out, and one saw out through the corner)
+        const m = new MeshBuilder();
+        roomWall(m, new LocalFrame(0, 0, 0, 0), [0, 43], [0, 72.6], [1, 0], 1.25, 10.5, look);
+        const pos = m.geometry().getAttribute('position'), on = Array.from({ length: pos.count }, (_, i) => [pos.getX(i), pos.getY(i), pos.getZ(i)] as const).filter(([x]) => Math.abs(x) < 1e-3);
+        for (const [k, to] of [[2, 72.6], [1, 10.5]] as const) expect(Math.max(...on.filter((p) => k === 1 || p[1] > 5).map((p) => p[k]!))).toBeCloseTo(to, 3);
+    });
     it('costs a bare wall of that size little', () => { expect(wall([]).triangles).toBeLessThan(220); });
     it('has a radiator that stands out into the room, whichever way the wall faces', () => {
         for (const n of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {

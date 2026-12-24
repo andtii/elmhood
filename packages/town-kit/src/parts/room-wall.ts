@@ -41,8 +41,8 @@ export function roomWall(m: MeshBuilder, f: Pick<LocalFrame, 'P' | 'N'>, from: r
   const isDoor = (h: RoomHole) => h.y0 <= y0 + 0.05;
   // the plaster and the panelling
   const top = look.panel ? y0 + look.panel.h : y0;
-  const as = sorted([...cornerCuts(len), ...holes.flatMap((h) => [h.a0, h.a1])].filter((a) => a >= 0 && a <= len));
-  const ys = sorted([...cornerCuts(y1 - y0).map((y) => y + y0), top, ...holes.flatMap((h) => [h.y0, h.y1])].filter((y) => y >= y0 && y <= y1));
+  const as = sorted([...cornerCuts(len), ...holes.flatMap((h) => [h.a0, h.a1])].filter((a) => a >= 0 && a <= len + 1e-3));   // (the cuts are rounded: the last may lie a hair past the end)
+  const ys = sorted([...cornerCuts(y1 - y0).map((y) => y + y0), top, ...holes.flatMap((h) => [h.y0, h.y1])].filter((y) => y >= y0 - 1e-3 && y <= y1 + 1e-3));
   for (let i = 0; i + 1 < as.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
     const a0 = as[i]!, a1 = as[i + 1]!, p = ys[j]!, q = ys[j + 1]!, a = (a0 + a1) / 2, y = (p + q) / 2;
     if (a1 - a0 < 1e-3 || q - p < 1e-3 || holes.some((h) => a > h.a0 && a < h.a1 && y > h.y0 && y < h.y1)) continue;

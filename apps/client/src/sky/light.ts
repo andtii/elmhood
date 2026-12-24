@@ -197,14 +197,14 @@ export class BakedLook {
 }
 
 /** What reaches a cellar of its lamps by way of its walls, from above and from below, and how light people and plants are there. */
-const CELLAR_UP = new Color('#fff1dc'), CELLAR_DOWN = new Color('#8f8577'), CELLAR_SEEN = new Color(0.86, 0.8, 0.72);
+const CELLAR_UP = new Color('#e3d6c3'), CELLAR_DOWN = new Color('#d9cdbd'), CELLAR_SEEN = new Color(0.86, 0.8, 0.72);
 
 /** Down in a cellar the sky has no part in the light, whatever the hour: only its lamps, on as in the evening. `k`: how far down one
  *  is, 0..1 (Sky.tsx lets it come and go). */
 export function inCellar(l: Light, k: number): Light {
     if (k <= 0) return l;
     l.keyIntensity *= 1 - k; l.shadow *= 1 - k; l.envIntensity *= 1 - k;
-    l.fillIntensity = mix(l.fillIntensity, 1.5, k);
+    l.fillIntensity = mix(l.fillIntensity, 2.8, k);
     l.fillUp.lerp(CELLAR_UP, k); l.fillDown.lerp(CELLAR_DOWN, k);
     l.plants.lerp(CELLAR_SEEN, k); l.figures.lerp(CELLAR_SEEN, k);
     l.night = mix(l.night, 1, k);
