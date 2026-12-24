@@ -1,11 +1,16 @@
-// Tables made when missing, once per Worker isolate: the first request makes them, later ones wait
-// for the same promise, and a failure is forgotten so that the next request tries again.
+// Tables made when missing, once per Worker isolate. What is remembered between requests is only
+// that they are made, never the promise: the runtime settles a promise only in the request that
+// made it, so when that request ended early (the visitor left) every later one that waited for it
+// failed, for as long as the isolate lived (503 on /api/join, 24 December 2026).
 
-/** A function that runs `statements` (CREATE … IF NOT EXISTS) once per isolate. */
-export function onceSchema(statements: string[]): (db: D1Database) => Promise<void> {
-    let ready: Promise<void> | null = null;
-    return (db) => {
-        ready ??= db.batch(statements.map((s) => db.prepare(s))).then(() => undefined).catch((e) => { ready = null; throw e; });
-        return ready;
+/** A function that runs `make` (statements like CREATE … IF NOT EXISTS, or a function that may run
+ *  twice at once) until it has worked once. Requests that come meanwhile each run their own. */
+export function onceSchema(make: string[] | ((db: D1Database) => Promise<void>)): (db: D1Database) => Promise<void> {
+    let made = false;
+    return async (db) => {
+        if (made) return;
+        if (typeof make === 'function') await make(db);
+        else await db.batch(make.map((s) => db.prepare(s)));
+        made = true;
     };
 }

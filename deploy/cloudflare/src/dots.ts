@@ -2,6 +2,7 @@
 // own table, made on first use next to the players' (players.ts); the daily cron forgets old ones
 // and those of players who are gone.
 import { DOT_KEEP_S, type DotStore } from '../../../packages/protocol/src/dots.ts';
+import { onceSchema } from './schema.ts';
 
 export const DOTS_SCHEMA = [
     `CREATE TABLE IF NOT EXISTS wish_dots (wish INTEGER NOT NULL, pid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (wish, pid))`,
@@ -12,12 +13,8 @@ export async function makeDotsSchema(db: D1Database): Promise<void> {
     await db.batch(DOTS_SCHEMA.map((s) => db.prepare(s)));
 }
 
-let ready: Promise<void> | null = null;
 /** makeDotsSchema once per Worker isolate (a failure is retried on the next request). */
-export function ensureDotsSchema(db: D1Database): Promise<void> {
-    ready ??= makeDotsSchema(db).catch((e) => { ready = null; throw e; });
-    return ready;
-}
+export const ensureDotsSchema = onceSchema(makeDotsSchema);
 
 export function d1DotStore(db: D1Database): DotStore {
     return {
