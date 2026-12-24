@@ -56,8 +56,11 @@ export function skyThrough(geo: BufferGeometry, bare: BufferAttribute, panes: re
 /** The daylight (0..1) in steps, so that a room's colours are made anew only now and then. */
 export const dayStep = (daylight: number) => Math.round(Math.min(1, Math.max(0, daylight)) * STEPS) / STEPS;
 
-/** The lamps' colours with this much of the day's, none past white, written in `to`. */
+/** The lamps' colours with this much of the day's, none past white, written in `to`, which may have been let go of since it was last sent
+ *  to the graphics card (world/letGo.ts); `lamps` may not: a copy that is on no geometry. */
 export function addDay(lamps: BufferAttribute, day: Float32Array, k: number, to: BufferAttribute): BufferAttribute {
+    if (to.array.length !== lamps.array.length) to.array = lamps.array.slice();
     for (let i = 0, o = 0; i < to.count; i++, o += 3) to.setXYZ(i, Math.min(1, lamps.getX(i) + day[o]! * k), Math.min(1, lamps.getY(i) + day[o + 1]! * k), Math.min(1, lamps.getZ(i) + day[o + 2]! * k));
+    to.needsUpdate = true;
     return to;
 }

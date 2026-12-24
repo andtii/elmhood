@@ -24,6 +24,15 @@ describe('the daylight in a room', () => {
         const g = m.geometry(), c = g.getAttribute('color') as BufferAttribute, day = skyThrough(g, c, panes);
         const lamps = new BufferAttribute(new Float32Array(c.count * 3).fill(0.1), 3), half = addDay(lamps, day, 0.5, lamps.clone()), full = addDay(lamps, day, 1, lamps.clone());
         expect(half.getX(0)).toBeGreaterThan(0.1); expect(full.getX(0)).toBeGreaterThan(half.getX(0)); expect(full.getX(0)).toBeLessThanOrEqual(1);
+        // written in again for the next step of the day, and then sent to the graphics card again
+        const was = half.version;
+        expect(addDay(lamps, day, 0.75, half)).toBe(half);
+        expect(half.version).toBeGreaterThan(was);
+        // (also when the page has let go of it meanwhile: world/letGo.ts)
+        const three = half.getX(0);
+        half.array = new Float32Array(0);
+        expect(addDay(lamps, day, 0.75, half).getX(0)).toBeCloseTo(three, 6);
+        expect(half.array.length).toBe(lamps.array.length);
         expect(lamps.getX(0)).toBeCloseTo(0.1, 5);
         expect([dayStep(0), dayStep(0.02), dayStep(1), dayStep(2)]).toEqual([0, 0, 1, 1]);
     });

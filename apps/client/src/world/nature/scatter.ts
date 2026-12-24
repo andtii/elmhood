@@ -4,6 +4,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { asSeen, inView, mayBeInView } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
+import { noGrass } from './noGrass.ts';
 import type { PutStand } from './undergrowth.ts';
 
 /** `y`: the height it lies at, where that isn't the ground's. */
@@ -12,10 +13,10 @@ export type Lying = { x: number; z: number; yaw: number; s: number; y?: number }
 /** Has `list` drawn by `put` within `reach` m of the camera, shrinking to nothing over the last `grows`; one is `wide` m from its middle at `s` 1. What it gives takes it away.
  *  `tint` writes one's colour, asked as it comes near (white else); `low`: how far down in the ground all of them are now, in metres at `s` 1. */
 export function scatter(t: GenTile, list: readonly Lying[], put: ReturnType<PutStand>, { reach, grows, wide, hidden, low = () => 0, tint }: { reach: number; grows: number; wide: number; hidden: () => boolean; low?: () => number; tint?: (l: Lying, out: Float32Array, at: number) => void }): () => void {
-    const n = list.length, m = new Float32Array(n * 16), c = new Float32Array(n * 3).fill(1), order = new Uint16Array(n), done = new Uint8Array(n), at = (x: number, z: number) => sampleGrid(t.terrain[0], x, z);
+    const n = list.length, m = new Float32Array(n * 16), c = new Float32Array(n * 3).fill(1), order = new Uint16Array(n), done = new Uint8Array(n), indoors = new Uint8Array(n), at = (x: number, z: number) => sampleGrid(t.terrain[0], x, z);
     const one = new Matrix4(), q = new Quaternion(), turn = new Quaternion(), up = new Vector3(0, 1, 0), slope = new Vector3(), p = new Vector3(), sv = new Vector3(), whole = new Float32Array(n * 16);
     const near = new Uint16Array(n);
-    let k = 0, away = false, lx = Infinity, lz = 0, down = 0;
+    let rooms = 0, k = 0, away = false, lx = Infinity, lz = 0, down = 0;
     /** Has those in view drawn, but while they are hidden. */
     const fill = () => {
         let seen = 0;
@@ -26,12 +27,13 @@ export function scatter(t: GenTile, list: readonly Lying[], put: ReturnType<PutS
         // (asked again and again, also while the camera stands still, for snow comes and goes: little to do then)
         const was = away, deep = low();
         away = hidden();
-        if (was === away && Math.abs(deep - down) < 0.01 && Math.hypot(x - lx, z - lz) < 1.5) return;
+        if (was === away && rooms === noGrass.version && Math.abs(deep - down) < 0.01 && Math.hypot(x - lx, z - lz) < 1.5) return;
         lx = x; lz = z; down = deep;
+        if (rooms !== noGrass.version) { rooms = noGrass.version; list.forEach((l, i) => { indoors[i] = +noGrass.inRoom(l.x, l.z, wide * l.s); }); }
         k = 0;
         list.forEach((l, i) => {
             const d = Math.hypot(l.x - x, l.z - z);
-            if (d >= reach) return;
+            if (d >= reach || indoors[i]) return;
             if (!done[i]) {
                 done[i] = 1;
                 tint?.(l, c, i * 3);

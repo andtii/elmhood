@@ -75,7 +75,8 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
     const pictures: CanvasTexture[] = [];
     let state: 'none' | 'making' | 'made' = 'none', gone = false, wait = Math.random() * 0.3;
     // the parts with colours for both, the kinds dimmed as a whole, and what the room shows now
-    type Twice = { geometry: BufferGeometry; open: BufferAttribute; shut: BufferAttribute; day: Float32Array | null; now: BufferAttribute | null };
+    // (`by`: the day through the windows, the colours it is added to, and what they make together now)
+    type Twice = { geometry: BufferGeometry; open: BufferAttribute; shut: BufferAttribute; by: { day: Float32Array; open: BufferAttribute; shut: BufferAttribute; now: BufferAttribute } | null };
     const twice: Twice[] = [], once = new Set<RoomKind>(), windows = windowsOf(o.lid, o.out);
     let isOpen: boolean | null = null, isDay = 0;
     const some: { mesh: Mesh; when: NonNullable<RoomPart['when']> }[] = [];
@@ -84,11 +85,14 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
         if (picture) { pictures.push(picture); mats[kind].map = picture; }
         const mesh = new Mesh(geometry, mats[kind]), shut = geometry.userData.shut as BufferAttribute | undefined;
         if (shut) {
-            const t: Twice = { geometry, open: geometry.getAttribute('color') as BufferAttribute, shut, day: null, now: null }, bare = geometry.userData.bare as BufferAttribute | undefined;
+            const t: Twice = { geometry, open: geometry.getAttribute('color') as BufferAttribute, shut, by: null }, bare = geometry.userData.bare as BufferAttribute | undefined;
             delete geometry.userData.bare;
             twice.push(t);
             // (no day in a cellar)
-            if (bare && !when) later.push(() => { t.day = skyThrough(geometry, bare, windows); });
+            if (bare && !when) {
+                const open = t.open.clone(), own = shut.clone();
+                later.push(() => { t.by = { day: skyThrough(geometry, bare, windows), open, shut: own, now: open.clone() }; });
+            }
         } else once.add(kind);
         isOpen = null;
         mesh.name = `${o.name} ${kind}`;
@@ -119,7 +123,10 @@ export function useRoom(o: RoomOptions): { group: Group; dispose(): void } {
         if (open === isOpen && day === isDay) return;
         isOpen = open; isDay = day;
         for (const k of once) mats[k].color.setScalar(open ? 1 : SHUT[k]);
-        for (const t of twice) { const lamps = open ? t.open : t.shut; t.geometry.setAttribute('color', t.day && day ? (t.now = addDay(lamps, t.day, day, t.now ?? lamps.clone())) : lamps); }
+        for (const t of twice) {
+            const { by } = t, k = open ? 'open' : 'shut';
+            t.geometry.setAttribute('color', by && day ? addDay(by[k], by.day, day, by.now) : t[k]);
+        }
     });
     return {
         group,
