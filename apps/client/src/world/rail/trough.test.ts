@@ -8,7 +8,7 @@ import { sampleGrid } from '../terrain.ts';
 import { getCatenary } from './catenary.ts';
 import { nearestTrack, rail, type RailData } from './railData.ts';
 import { edgeSections, landBy, toBorder } from './trackMesh.ts';
-import { hasTrough, layTrough, sinks, TROUGH, troughIn, troughSide } from './trough.ts';
+import { HIGHEST, hasTrough, layTrough, sinks, TROUGH, troughIn, troughShown, troughSide } from './trough.ts';
 
 const line = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/line.gen.json'), 'utf8')) as RailData;
 
@@ -43,9 +43,25 @@ describe('the cable trough', () => {
         layTrough(b, S(15.5), S(18), () => 9, () => 100, 5.3, [false, true], (q) => sinks(q, walled));
         expect(Math.max(...b.pos.filter((_, k) => k % 3 === 1))).toBeLessThan(8.7);
     });
+    it('goes into a bank and not up over it: never higher than some centimetres over the bed', () => {
+        // a bank by a bridge, 5 m high, that begins at z = 20 (the track's bed at 9.8, its rails' tops at 10)
+        const S = (z: number) => ({ x: 0, y: 10, z, tx: 0, tz: 1, s: z }), bank = (z: number) => 9.3 + Math.min(5, Math.max(0, (z - 20) * 0.7));
+        const top = (z: number) => { const b = new SurfaceBuilder(); layTrough(b, S(z), S(z + 3), (Q, _o, d) => bank(Q.z + d), () => 100, 5.3, [false, false]); return b.pos[1]!; };
+        for (let z = 0; z < 60; z += 0.5) expect(top(z), `${z} m`).toBeLessThanOrEqual(10 + HIGHEST + 1e-9);
+        expect(top(5)).toBeCloseTo(9.35);
+        for (let z = 24; z < 60; z += 0.5) expect(top(z), `${z} m`).toBeLessThan(bank(z) - 0.2);
+    });
+    it('shows in pieces of some length, never as a scrap of lid between two buried ones', () => {
+        const S = Array.from({ length: 40 }, (_, k) => ({ x: 0, y: 10, z: k * 3, tx: 0, tz: 1, s: k * 3 }));
+        const which = (low: (k: number) => boolean, has = (_: number) => true) => { const f = troughShown(S, has, (q) => (low(q.s / 3) ? 9.3 : 11)); return S.flatMap((_, i) => (f(i) ? [i] : [])); };
+        expect(which(() => true)).toHaveLength(40);
+        expect(which((k) => k === 10 || k === 11)).toEqual([]);                                  // 3 m of it in the earth
+        expect(which((k) => k >= 10 && k <= 20)).toEqual(Array.from({ length: 15 }, (_, i) => i + 8));     // and two sections past each end
+        expect(which((k) => k === 10 || k === 11, (k) => k === 10 || k === 11)).toEqual([10, 11]);      // between two roads: it is that short
+    });
     it('goes on at the same height where one tile ends and the next begins, and is not under the ground', () => {
         const tiles = readdirSync(resolve(process.cwd(), '../../town/tiles')), ends = new Map<string, number[]>();
-        let under = 0, all = 0;
+        let under = 0, all = 0, high = 0;
         for (const id of tiles) {
             const t = JSON.parse(readFileSync(resolve(process.cwd(), `../../town/tiles/${id}/tile.gen.json`), 'utf8')) as GenTile, g = t.terrain[0]!, m = t.bounds;
             for (const e of rail.edges) {
@@ -58,7 +74,9 @@ describe('the cable trough', () => {
                     for (const [k, s] of [[0, a], [3, b]] as const) {
                         const o = troughSide(s) * TROUGH, x = s.x - s.tz * o, z = s.z + s.tx * o, y = q.pos[k * 3 + 1]!;
                         all++;
-                        if (y < sampleGrid(g, x, z) + 0.01) under++;
+                        if (y > s.y + HIGHEST + 1e-6) high++;
+                        // (under it only where the ground is as high as it may lie)
+                        if (y < sampleGrid(g, x, z) + 0.01 && sampleGrid(g, x, z) + 0.6 < s.y + HIGHEST) under++;
                         if (toBorder(g, s, o) < 0.001) { const key = `${x.toFixed(1)},${z.toFixed(1)}`; ends.set(key, [...ends.get(key) ?? [], y]); }
                     }
                 }
@@ -69,5 +87,6 @@ describe('the cable trough', () => {
         expect(Math.max(...steps)).toBeLessThan(0.02);
         expect(all).toBeGreaterThan(1500);
         expect(under).toBe(0);
+        expect(high).toBe(0);
     });
 });

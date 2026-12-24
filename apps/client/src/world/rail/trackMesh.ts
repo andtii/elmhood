@@ -24,7 +24,7 @@ import { SurfaceBuilder, tint, type Tint } from '../ground/builder.ts';
 import { platformTopIn } from '../ground/platformTop.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
-import { hasTrough, layTrough, sinks, TROUGH, troughIn, troughSide } from './trough.ts';
+import { hasTrough, layTrough, sinks, TROUGH, troughIn, troughShown, troughSide } from './trough.ts';
 import { sleeperMaterial } from './sleeperMaterial.ts';
 import { rail, rank, nearestTrack, line, at, type RailData, type RailEdge } from './railData.ts';
 
@@ -293,8 +293,8 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
         const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => { if (!rows[i]) { const sides = bedSides(S[i]!, not, data, mapped, alone(S[i]!), walled); rows[i] = { S: S[i]!, sides, at: bedRow(g, S[i]!, drop, sides, atCrossing(S[i]!.x, S[i]!.z) ? street : undefined, open) }; } return rows[i]!; };
         // the cable trough beside it, where it has one at both ends of a piece, to the tile's own border
-        const has: boolean[] = [];
-        for (const [a, b, ends, last] of troughIn(S, t.bounds, (i) => (has[i] ??= hasTrough(e, S[i]!, data, taken)))) layTrough(ballast, a, b, beside, (q) => toBorder(g, q, troughSide(q) * TROUGH), SURF.kerb, [ends, last], (q) => sinks(q, walled));
+        const has: boolean[] = [], shown = troughShown(S, (i) => (has[i] ??= hasTrough(e, S[i]!, data, taken)), (q) => beside(q, troughSide(q) * TROUGH, 0));
+        for (const [a, b, ends, last] of troughIn(S, t.bounds, shown)) layTrough(ballast, a, b, beside, (q) => toBorder(g, q, troughSide(q) * TROUGH), SURF.kerb, [ends, last], (q) => sinks(q, walled));
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
