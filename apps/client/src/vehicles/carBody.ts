@@ -72,6 +72,12 @@ export const lampHeight = (s: CarSpec) => {
     return y0 + (at(s.deck, 0) - y0) * (UP[2]! + (UP[3]! - UP[2]!) * 0.58);
 };
 
+/** The middle of the right tail lamp, on the tail: to the side and up (m). */
+export const tailLamp = (s: CarSpec): [number, number] => {
+    const y0 = s.sill + 0.06;
+    return [s.width * 0.35, y0 + (at(s.deck, s.len) - y0) * (UP[2]! + UP[3]!) / 2];
+};
+
 /** The body from above, `d` metres back from the nose: half its width there, and how far back of its middle its sides are. */
 export function planOf(s: CarSpec) {
     const L = s.len, hw = s.width / 2;

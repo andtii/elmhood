@@ -17,6 +17,7 @@ import { traffic } from '../traffic/store.ts';
 import { getPaid, kronor } from '../wallet/store.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
 import { placeMark, type MarkLook } from '../world/placeMark.ts';
+import { standOn } from '../world/ground/standOn.ts';
 import { heightAt, standAt } from '../world/terrain.ts';
 import { nearestLane } from './lanes.ts';
 import { findWay, onWay, type Way } from './route.ts';
@@ -65,6 +66,8 @@ export class TripRun {
     private drawn = { x: NaN, z: NaN };
     private readonly line: Mesh<BufferGeometry, MeshBasicMaterial>;
     private ring: Mesh | null = null;
+    /** whether it lies on solid ground (else it is made again) */
+    private ringSure = false;
     /** the stop it is over */
     private over: Stop | null = null;
     /** so many of the line's corners are drawn */
@@ -252,12 +255,14 @@ export class TripRun {
     private draw() {
         const to = this.goal, w = this.way;
         if (to !== this.over) this.unmark();
-        if (to && !this.ring) {
-            const { x, z } = to.on, y = heightAt(x, z);
-            if (y !== null) {
-                this.root.add(this.ring = placeMark(YELLOW, (dx, dz) => (heightAt(x + dx, z + dz) ?? y) - y, STOP));
-                this.ring.position.set(x, y + ROAD_LIFT, z);
-                this.over = to;
+        if (to && !this.ringSure) {
+            // on what is drawn there, the pavement too; made once more when the ground there is solid (standOn.ts)
+            const { x, z } = to.on, foot = standOn(x, z);
+            if (foot && (!this.ring || foot.sure)) {
+                this.unmark();
+                this.root.add(this.ring = placeMark(YELLOW, (dx, dz) => (standOn(x + dx, z + dz)?.y ?? foot.y) - foot.y, STOP));
+                this.ring.position.set(x, foot.y + ROAD_LIFT, z);
+                this.over = to; this.ringSure = foot.sure;
             }
         }
         this.line.visible = !!to && !!w && this.idxs > 0;
@@ -335,5 +340,5 @@ export class TripRun {
     }
 
     dispose() { this.end(0); this.line.geometry.dispose(); this.line.material.dispose(); }
-    private unmark() { this.ring?.geometry.dispose(); this.ring?.removeFromParent(); this.ring = this.over = null; }
+    private unmark() { this.ring?.geometry.dispose(); this.ring?.removeFromParent(); this.ring = this.over = null; this.ringSure = false; }
 }

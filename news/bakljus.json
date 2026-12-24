@@ -1,0 +1,11 @@
+{
+  "title": "Bakljusen lyser",
+  "text": "I mörkret glöder bilarnas bakljus röda, och starkare när de bromsar.",
+  "date": "2026-12-24",
+  "at": {
+    "x": 4640,
+    "z": -8898,
+    "yaw": 2.55
+  },
+  "kind": "sky"
+}

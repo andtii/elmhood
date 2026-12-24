@@ -11,7 +11,7 @@ import { me, teleport } from '../state.ts';
 import { serverNow, startTimetable } from '../trains/timetable.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
-import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlights.ts';
+import { BRAKE_GLARE, Beams, Glare, TAIL_GLARE, beamGeometry, lightsOn, pointsAt } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, TAXI, besideOf, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
@@ -39,6 +39,8 @@ const BLINK_MS = 400;
 const BEAM = 130;
 /** The wheels turn and the body sways within this distance (m). */
 const LIVELY = 110;
+/** Tail lamps glow within this distance (m). */
+const TAIL = 260;
 const SIDES = [-1, 1] as const;
 /** The taxis' yellow: one tells them from the town's own. */
 const TAXI_PAINT = new Color('#f2b705');
@@ -123,7 +125,7 @@ export const Cars = component((ctx) => {
             }
             if (dark && d2 < BEAM * BEAM) {
                 mirrored(inRoad, m, model.headlamp[0], model.headlamp[1], -model.len / 2, cam, WHITE_LAMP);
-                mirrored(inRoad, m, model.width * 0.36, model.headlamp[1] + 0.08, model.len / 2, cam, lit & BRAKE ? BRAKE_LAMP : RED_LAMP);
+                mirrored(inRoad, m, model.tail[0], model.tail[1], model.tail[2], cam, lit & BRAKE ? BRAKE_LAMP : RED_LAMP);
             }
             if (dark) {
                 // (the one we drive lights the town itself: flashlight/state.ts)
@@ -132,6 +134,10 @@ export const Cars = component((ctx) => {
                 if (pointsAt(pose.x, pose.z, pose.yaw, cam.x, cam.z)) {
                     const [hx, hy, hz] = model.headlamp;
                     for (const sx of SIDES) { v.set(sx * hx, hy, hz - 0.05).applyMatrix4(m); glare.add(v.x, v.y, v.z); }
+                } else if (d2 < TAIL * TAIL && pointsAt(pose.x, pose.z, pose.yaw + Math.PI, cam.x, cam.z)) {
+                    // and of its tail lamps, seen from behind
+                    const [tx, ty, tz] = model.tail;
+                    for (const sx of SIDES) { v.set(sx * tx, ty, tz + 0.05).applyMatrix4(m); glare.add(v.x, v.y, v.z, lit & BRAKE ? BRAKE_GLARE : TAIL_GLARE); }
                 }
             }
         };
