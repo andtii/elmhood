@@ -21,7 +21,8 @@ const SNOWED = 0.2;
 
 // Colours are laid on the lawn's own, about 1; a flower's is divided by a lawn's middle colour, so it comes out its own.
 const own = (red: number, green: number, blue: number) => new Color(red / 0.16, green / 0.275, blue / 0.076);
-const WHITE = own(0.82, 0.82, 0.78), SUN = own(0.85, 0.55, 0.02), CLOCK = own(0.6, 0.6, 0.56), PINK = own(0.72, 0.6, 0.62), STEM = new Color(0.85, 1, 0.8), DARK = new Color(0.8, 0.95, 0.74), LEAF = new Color(0.5, 0.72, 0.75);
+const WHITE = own(0.82, 0.82, 0.78), SUN = own(0.85, 0.55, 0.02), CLOCK = own(0.6, 0.6, 0.56), PINK = own(0.72, 0.6, 0.62), STEM = new Color(0.85, 1, 0.8), DARK = new Color(0.8, 0.95, 0.74), LEAF = new Color(0.5, 0.72, 0.75),
+    /** (winter's, whatever the lawn is: a colour of its own, not on the lawn's) */ STRAW = new Color(0.66, 0.54, 0.26), WINTERS = new Set<Model>(['straw']);
 
 class Lawn extends Blades {
     /** `n` places spread over the patch, closer in its middle. */
@@ -62,6 +63,11 @@ const MODELS = {
         b.head(x, y, z, a, 6, 0.026, 0.5, CLOCK, 0); b.head(x, y, z, a, 6, 0.026, 0.5, CLOCK, 1.6);
     })),
     leaves: () => patch(115, (b) => b.each(LITE ? 6 : 8, (x, z, a) => b.rosette(x, z, a, 6, 0.1, 2.2, DARK))),
+    // last year's grass, bleached and bent over
+    straw: () => patch(117, (b) => b.clumps(LITE ? 6 : 9, 3, (x, z, a) => {
+        const tone = 0.85 + b.r() * 0.3;
+        for (let i = 0; i < (LITE ? 6 : 8); i++) { const q = a + i * 2.4; b.blade(x + Math.cos(q) * 0.03, z + Math.sin(q) * 0.03, q, 0.08 + 0.1 * b.r(), 0.05 + 0.1 * b.r(), 1.1, STRAW.clone().multiplyScalar(0.6 * tone), STRAW.clone().multiplyScalar(tone), false); }
+    })),
     clover: () => patch(116, (b) => {
         b.clumps(LITE ? 20 : 30, 10, (x, z, a) => { const c = LEAF.clone().multiplyScalar(0.85 + b.r() * 0.35), y = 0.03 + b.r() * 0.03; for (let i = 0; i < 3; i++) { const q = a + i * 2.094; b.head(x + Math.cos(q) * 0.028, y, z + Math.sin(q) * 0.028, q, 4, 0.027, 0.7, c, -0.2); } });
         b.clumps(LITE ? 9 : 12, 4, (x, z, a, k) => { const y = 0.075 + b.r() * 0.04, c = k % 3 ? WHITE : PINK; b.head(x, y, z, a, 5, 0.017, 0.6, c, 0.2); b.head(x, y - 0.004, z, a, 5, 0.017, 0.5, c.clone().multiplyScalar(0.75), 1.5); });
@@ -89,6 +95,6 @@ export function buildLawn(t: GenTile, patches: Float32Array, stand: PutStand): (
         const grey = linear.r * 0.3 + linear.g * 0.59 + linear.b * 0.11;
         out[at] = linear.r + (grey * 1.5 - linear.r) * dull; out[at + 1] = linear.g + (grey * 1.15 - linear.g) * dull; out[at + 2] = linear.b + (grey * 0.7 - linear.b) * dull;
     };
-    const offs = [...by].map(([name, list]) => scatter(t, list, stand(list.length, lawnPatch(name), true, mat), { reach: REACH, grows: 0.01, wide: LAWN_PATCH, hidden: () => environment.snowCover > SNOWED, tint }));
+    const offs = [...by].map(([name, list]) => scatter(t, list, stand(list.length, lawnPatch(name), true, mat), { reach: REACH, grows: 0.01, wide: LAWN_PATCH, hidden: () => environment.snowCover > SNOWED, ...(!WINTERS.has(name) && { tint }) }));
     return offs.length ? () => offs.forEach((off) => off()) : null;
 }

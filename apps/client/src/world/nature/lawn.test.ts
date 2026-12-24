@@ -30,15 +30,15 @@ it('grows nothing out on the fields, but in a park there', () => {
     expect(lawnOf(lawnMask({ ...tile, areas: [] }, [], [], [])).length).toBe(0);
     expect(lawnOf(lawnMask({ ...tile, areas: [{ kind: 'grass', ring: box(0, 0, 250, 250), mown: true }] }, [], [], [])).length).toBeGreaterThan(0);
 });
-it('the dandelions are yellow in May, grey in June; in winter only the tufts are there', () => {
+it('the dandelions are yellow in May, grey in June; in winter there is straw', () => {
     const on = (day: number) => LAWN_KINDS.map((k) => lawnLook(k, day));
     expect(on(135)).toEqual(['tufts', 'daisies', 'dandelions', 'leaves']);
     expect(on(155)[2]).toBe('clocks');
     expect(on(190)).toEqual(['tufts', 'daisies', 'leaves', 'clover']);
-    expect(on(20)).toEqual(['tufts', null, null, null]);
+    expect(on(20)).toEqual(['tufts', 'straw', null, null]);
 });
 it('a patch is few triangles', () => {
-    for (const k of ['tufts', 'daisies', 'dandelions', 'clocks', 'leaves', 'clover'] as const) expect(lawnPatch(k).index!.count / 3, k).toBeLessThan(260);
+    for (const k of ['tufts', 'daisies', 'dandelions', 'clocks', 'leaves', 'clover', 'straw'] as const) expect(lawnPatch(k).index!.count / 3, k).toBeLessThan(260);
 });
 it('nothing grows in the asphalt of a street cut down to a tunnel (Köpmantunneln)', () => {
     const { t, streets, hand } = loadedTile(resolve(process.cwd(), '../..'), '+0_+1')!, { lawn } = workTile({ tile: t, streets, hand: [...hand], shops: [], gardens: true });

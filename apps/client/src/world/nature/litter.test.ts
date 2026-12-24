@@ -1,7 +1,7 @@
 // Fallen leaves: under the trees that shed them, more as they fall, the same ones each time, and none in summer.
 import { describe, expect, it } from 'vitest';
 import { seasonOf } from '../../sky/season.ts';
-import { MOST, litterOf, litterTops, lying } from './litterPlan.ts';
+import { MOST, ROW_EACH, blown, litterOf, litterTops, lying, windrowsOf } from './litterPlan.ts';
 import { SIZE, type TreeInst } from './placement.ts';
 import { treeNow, turnOf } from './turn.ts';
 
@@ -52,4 +52,25 @@ it('leaves lie on the pavement, on the ground beside it, and not half over the k
     expect(all.length).toBeLessThan(bare.length);
     expect(all.some((l) => l.x > 11 && l.y! > 0.1)).toBe(true); expect(all.some((l) => l.x < 9 && l.y === undefined)).toBe(true);
     expect(all.filter((l) => Math.abs(l.x - 10) < 0.5)).toEqual([]);
+});
+describe('leaves blown together', () => {
+    const grid = { step: 5, n: 51, origin: [-125, -125], heights: Array(51 * 51).fill(0) } as unknown as Parameters<typeof litterTops>[1];
+    const house = { footprint: [[0, 0], [12, 0], [12, 8], [0, 8]] as [number, number][] }, tile = { buildings: [house], barriers: [{ kind: 'hedge', h: 1, pts: [[-20, 20], [20, 20]] as [number, number][] }] };
+    const rows = (trees: TreeInst[], strips: { a: [number, number]; b: [number, number]; w: number }[] = [], laid: Parameters<typeof windrowsOf>[4] = []) => { const r = windrowsOf(tile, [{ fences: [], strips }], trees, grid, laid); return Array.from({ length: r.length / ROW_EACH }, (_, i) => [r[i * ROW_EACH]!, r[i * ROW_EACH + 1]!] as const); };
+    it('lie in the lee of the house and the hedge, right by them, where a leafy tree stands near', () => {
+        const all = rows([tree('linden', 6), tree('birch', -8)]);
+        expect(all.length).toBeGreaterThan(8);
+        // (the wind is from the south-west: north and east of them)
+        for (const [x, z] of all) expect((z < 0 && z > -0.6 && x > 0 && x < 12) || (x > 12 && x < 12.6) || (z < 20 && z > 18.5), `${x}, ${z}`).toBe(true);
+        expect(rows([tree('spruce', 6)])).toEqual([]); expect(rows([{ ...tree('linden', 90), z: 90 }])).toEqual([]);
+    });
+    it('not on a path, nor on paving', () => {
+        const trees = [tree('linden', 6)], path = { a: [6, -9] as [number, number], b: [6, 0] as [number, number], w: 1.4 };
+        expect(rows(trees, [path]).filter(([x, z]) => z < 0 && Math.abs(x - 6) < 1.3)).toEqual([]);
+        expect(rows(trees, [], [{ position: [-50, 0.12, -50, 50, 0.12, -50, 50, 0.12, 50, -50, 0.12, 50], index: [0, 1, 2, 0, 2, 3] }])).toEqual([]);
+    });
+    it('are there all winter, and gone in May', () => {
+        const at = (d: string) => blown(seasonOf(d));
+        expect(at('2026-09-10')).toBe(0); expect(at('2026-11-20')).toBeGreaterThan(0.9); expect(at('2027-01-20')).toBeGreaterThan(0.7); expect(at('2027-05-10')).toBe(0);
+    });
 });
