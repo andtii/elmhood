@@ -68,13 +68,14 @@ vec2 lumps( vec3 p ) {
 }
 `;
 
-/** Declares `bead` (how much of a drop is here, 0..1) and tilts `normal` as it: for a fragment main where `normal` is ready, at the place `p` (m) on the vehicle; `wiped`: how clean the wipers have it there, reads `dn`, which way the face looks (not of length 1). */
-export const DROPS = (p: string, wiped = '0.0') => /* glsl */ `
+/** Declares `bead` (how much of a drop is here, 0..1) and tilts `normal` as it: for a fragment main where `normal` is ready, at the place `p` (m) on the vehicle; `wiped`: how clean the wipers have it there, reads `dn`, which way the face looks (not of length 1).
+ *  Where it stands in a branch only some pixels take, a derivative mustn't be asked for: then `dn` is the shader's own. `to`: seen no farther off (m). */
+export const DROPS = (p: string, wiped = '0.0', { to = DROPS_TO, dn }: { to?: number; dn?: string } = {}) => /* glsl */ `
 float bead = 0.0;
 #ifdef WORLD_SHADING
 if ( uRain.y > 0.02 ) {
-    vec3 dp = cross( dFdx( ${p} ), dFdy( ${p} ) ), dn = abs( dp );
-    float beads = smoothstep( ${DROPS_TO}.0, ${DROPS_TO / 3}, length( vViewPosition ) ) * ( 1.0 - wxLies );
+    ${dn ? `vec3 dn = ${dn};` : `vec3 dp = cross( dFdx( ${p} ), dFdy( ${p} ) ), dn = abs( dp );`}
+    float beads = smoothstep( ${to}.0, ${to / 3}, length( vViewPosition ) ) * ( 1.0 - wxLies );
     if ( beads > 0.0 ) beads *= 1.0 - ${wiped};
     if ( beads > 0.0 ) {
         // on the face's own plane: seen from the side, from in front or from above; turned, so that they stand in no rows
