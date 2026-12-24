@@ -8,9 +8,9 @@
 // Labels (streets, places) come from town/addresses.gen.json and town/places.gen.json and are drawn here, crisp at any
 // zoom. Players come from the roster (store.ts), which the server sends about once a second
 // only while the map is open; players near us move with the snapshots instead.
+import { btn, hands } from '../input/playing.ts';
 import { component } from 'sigx';
 import { picture } from '../input/pad.ts';
-import { playing as plays } from '../input/playing.ts';
 import { isOpen, parseTileId, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
@@ -846,9 +846,9 @@ export const TownMap = component((ctx) => {
                         {mapState.note && <div class="map-note">{mapState.note}</div>}
                     </div>
                 )}
-                {plays.by === 'pad' && <div class="map-cross" aria-hidden="true" />}
-                {!sel && plays.by === 'pad' && <div class="map-help">Vänster spak flyttar · LT och RT zoomar · A väljer det under korset · styrkorset går till knapparna · B stänger</div>}
-                {!sel && !TOUCH && plays.by !== 'pad' && <div class="map-help">Dra för att flytta · hjulet zoomar · klicka på en plats eller en spelare för att hoppa dit · M eller Esc stänger</div>}
+                {hands() === 'pad' && <div class="map-cross" aria-hidden="true" />}
+                {!sel && hands() === 'pad' && <div class="map-help">{`Vänster spak flyttar · ${btn('LT')} och ${btn('RT')} zoomar · ${btn('A')} väljer det under korset · styrkorset går till knapparna · ${btn('B')} stänger`}</div>}
+                {!sel && hands() === 'keys' && <div class="map-help">Dra för att flytta · hjulet zoomar · klicka på en plats eller en spelare för att hoppa dit · M eller Esc stänger</div>}
             </div>
         );
     };

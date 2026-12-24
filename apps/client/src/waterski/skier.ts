@@ -1,5 +1,6 @@
 // The local player on water skis: out from Bökhult's jetty, behind a motorboat the game drives (ski.ts, track.ts), into the
 // water and up again, and back on the jetty. It moves the body itself. Run by player/Player.tsx.
+import { btn, type By } from '../input/playing.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { LEVEL } from '../boat/riding.ts';
 import { DECK_UP } from '../swim/jetty.ts';
@@ -41,7 +42,7 @@ export class WaterSkier {
     idle(dt: number) { if (this.said > 0 && (this.said -= dt) <= 0) this.line = this.small = ''; }
 
     /** `them`: the others in the water or on skis. False when it is over: then they are to be put on the jetty. */
-    tick(b: PlayerBody, inp: SkiIn, them: readonly { x: number; z: number }[], touch: boolean, dt: number): boolean {
+    tick(b: PlayerBody, inp: SkiIn, them: readonly { x: number; z: number }[], by: By, dt: number): boolean {
         const s = this.ski!;
         this.t += dt;
         inp.most = them.length ? mostFor(s.i, them) : Infinity;
@@ -54,7 +55,7 @@ export class WaterSkier {
         else if (said === 'fall') { splashSound(6); this.tell('Plums!', 'Båten kommer tillbaka', 3.5); }
         else if (said === 'trick') { trickSound(); const n = s.done.length, a = TRICKS[s.done[n - 1]!].name; this.tell(n === 1 ? `${a}!` : `${n} i ett hopp!`); }
         if (this.said > 0) this.said -= dt;
-        else if (s.up && this.t < TAUGHT) { this.line = touch ? 'Spaken: sväng ut åt sidan' : 'A, D: sväng ut åt sidan'; this.small = touch ? 'Hoppa över svallet, spaken i luften: volt' : 'Mellanslag över svallet: hopp · W, S i luften: volt'; }
+        else if (s.up && this.t < TAUGHT) { this.line = by === 'keys' ? 'A, D: sväng ut åt sidan' : 'Spaken: sväng ut åt sidan'; this.small = by === 'touch' ? 'Hoppa över svallet, spaken i luften: volt' : by === 'pad' ? `${btn('A')} över svallet: hopp · Spaken i luften: volt` : 'Mellanslag över svallet: hopp · W, S i luften: volt'; }
         else this.line = this.small = '';
         return s.idle < IDLE;
     }

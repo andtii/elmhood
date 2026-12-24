@@ -1,5 +1,6 @@
 // The local player on a trampoline: the hop up onto it, the bouncing (bounce.ts), the hop down again to where they
 // came from. While it lasts it moves the body itself, a tick at a time. Run by player/Player.tsx.
+import { btn, type By } from '../input/playing.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { Bounce, TOP, hopAt, type Hit, type Input } from './bounce.ts';
 import { FRAME_R, MAT_R, SOLID_HALF, matNear, type Mat } from './mats.ts';
@@ -129,11 +130,11 @@ export class Jumper {
     }
 
     /** The two lines for the screen: a trick or how high, and at first what to do. */
-    lines(touch: boolean): [string, string] {
+    lines(by: By): [string, string] {
         const o = this.on;
         if (!o || (o.hop && !o.hop.up)) return ['', ''];
         const high = `${o.b.height.toFixed(1).replace('.', ',')} m`, best = `Högst ${o.b.best.toFixed(1).replace('.', ',')} m`;
-        if (o.hops < TAUGHT) return [touch ? 'Tryck Hoppa när du landar' : 'Tryck mellanslag när du landar', touch ? 'Spaken i luften: volt och snurr' : 'W, S i luften: volt · A, D: snurr'];
+        if (o.hops < TAUGHT) return [{ touch: 'Tryck Hoppa när du landar', keys: 'Tryck mellanslag när du landar', pad: `Tryck ${btn('A')} när du landar` }[by], by === 'keys' ? 'W, S i luften: volt · A, D: snurr' : 'Spaken i luften: volt och snurr'];
         return [this.said > 0 && this.line ? this.line : high, best];
     }
 

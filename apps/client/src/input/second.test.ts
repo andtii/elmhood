@@ -24,7 +24,7 @@ it('leaves what X does, what isn\'t shown and what can\'t be pressed', () => {
     expect([pressSecond(), said]).toEqual([false, []]);
 });
 it('presses the key a hint on a wall names', () => {
-    page('<div class="hall-hint"><kbd>klick</kbd> <kbd>N</kbd> sätt upp en lapp</div>');
+    page('<div class="hall-hint"><kbd>klick</kbd> <kbd data-k="N">Y</kbd> sätt upp en lapp</div>');
     const heard = vi.fn((e: KeyboardEvent) => e.code);
     addEventListener('keydown', heard);
     expect(pressSecond()).toBe(true);

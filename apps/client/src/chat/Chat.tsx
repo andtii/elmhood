@@ -2,9 +2,9 @@
 // one somebody here is in (the HUD's zone E), and the panel with its lines (zone D). You walk on
 // while it is open; far from the others you have left it. Enter writes while you are in a chat. A
 // name in it opens what one can do about that player (Tysta, Blockera, Anmäl: safety/).
+import { told, fingers } from '../input/playing.ts';
 import { component } from 'sigx';
 import { CHAT_MAX_TEXT } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { remotes } from '../net/net.ts';
 import { sameWorld } from '../adventure/wear.ts';
@@ -104,7 +104,7 @@ const Panel = component((ctx) => {
                     ))}</div>
                 )}
                 <div class="chat-log" role="log" aria-live="polite" ref={(el: HTMLElement) => { log = el; }}>
-                    {!chat.lines.length && <p class="chat-what">Gå fram till någon{TOUCH ? ' och tryck på "Chatta"' : ' och tryck C'}, så kan ni skriva till varandra. Fler som kommer fram kan gå med.</p>}
+                    {!chat.lines.length && <p class="chat-what">Gå fram till någon{told({ touch: ' och tryck på "Chatta"', keys: ' och tryck C', pad: ' och välj "Chatta"' })}, så kan ni skriva till varandra. Fler som kommer fram kan gå med.</p>}
                     {chat.lines.map((l) => l.from < 0
                         ? <p class="chat-what">{l.text}</p>
                         : <p class={l.from === play.myId ? 'chat-line own' : 'chat-line'}>{l.from !== play.myId && <b>{l.name}</b>}<span>{l.text}</span></p>)}
@@ -147,7 +147,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <PromptButton cls={(TOUCH && hud.carry) || (xTurn.what && !(taxiUi.offer && myTurn('taxi'))) || (taxiUi.road && !taxiUi.offer) || boardUi.alt || seatUi.act ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
+                <PromptButton cls={(fingers() && hud.carry) || (xTurn.what && !(taxiUi.offer && myTurn('taxi'))) || (taxiUi.road && !taxiUi.offer) || boardUi.alt || seatUi.act ? 'up' : ''} icon="chat" text={offerText()} k="C" pad={seatUi.act ? null : 'Y'} press={takeOffer} />
             )}
         </>
     );

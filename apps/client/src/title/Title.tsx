@@ -9,6 +9,7 @@
 // The check scripts find it by `.join`, `.join input`, `.join form`, `.join button[type=submit]`
 // and `.join .sign-link` (the "Logga in" tab): keep one input and one submit button here while
 // signing in is closed, and the tab the only `.sign-link`.
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { toSwedish } from '@elmhood/protocol';
 import { hud } from '../hudState.ts';
@@ -277,7 +278,7 @@ export const Title = component<TitleProps>((ctx) => {
                                     {hud.joinError && <p class="error" role="alert">{hud.joinError}</p>}
                                     <button type="submit" class="tk-go" disabled={form.busy}>
                                         <span>{form.busy ? 'Kliver på…' : 'Spela'}</span>
-                                        {!TOUCH && !form.busy && <kbd>Enter</kbd>}
+                                        {!form.busy && <Key k="Enter" />}
                                     </button>
                                     {tabs && <p class="tk-guest">{account.info?.can.members ? GUEST_NOTE : 'Som gäst sparas du bara på den här enheten.'}</p>}
                                 </form>

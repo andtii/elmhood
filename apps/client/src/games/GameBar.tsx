@@ -2,10 +2,10 @@
 // and the way out, always in the top right corner and always there while a game is on. No game draws
 // a leave, mic or sound button of its own. What is on, and how one leaves it: gameScreen.ts.
 // While it is up the body has `in-game`, and gamebar.css puts the town's own corners away.
+import { hands } from '../input/playing.ts';
 import { component, effect } from 'sigx';
 import { isMatch } from '@elmhood/protocol';
 import { ambience, setAmbience } from '../ambience/store.ts';
-import { TOUCH } from '../device.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen, panels, togglePanel } from '../hud/panels.ts';
 import { toggleMic, voiceHud } from '../voice/mic.ts';
@@ -34,7 +34,7 @@ if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
     e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 
-const key = (k: string) => (TOUCH ? '' : ` (${k})`);
+const key = (k: string) => (hands() === 'keys' ? ` (${k})` : '');
 
 /** A press is the bar's alone: no aim, no look round, and no focus, or Space would press it again. */
 const mine = { onPointerDown: (e: Event) => e.stopPropagation(), onMouseDown: (e: Event) => e.preventDefault() };

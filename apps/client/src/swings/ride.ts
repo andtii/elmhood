@@ -1,10 +1,10 @@
 // The local player on a swing: a seat (seats/) that moves. Forward pumps, back brakes; standing up brakes it first; a jump is a leap off it.
+import { btn, told } from '../input/playing.ts';
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { FOOT } from '../physics/playerBody.ts';
 import { SWING } from '@elmhood/town-kit';
 import type { Leave, NamedSeat, SeatRide } from '../seats/types.ts';
 import { seatNote } from '../seats/state.ts';
-import { TOUCH } from '../device.ts';
 import { hopAt } from '../trampoline/bounce.ts';
 import { hung, type Place } from './places.ts';
 import { creak, land, leap } from './sound.ts';
@@ -59,5 +59,5 @@ export class SwingRide implements SeatRide {
 /** A swing as a seat, for who comes to it at (x, z): they sit down looking to the side they stand on. */
 export function swingSeat(p: Place, y: number, x: number, z: number, ground: (x: number, z: number) => number | null): NamedSeat {
     const at = hung(p, y, Math.atan2(-(x - p.x), -(z - p.z)));
-    return { key: p.key, x: p.x, z: p.z, y, h: SWING.seat, yaw: at.yaw, ride: () => { seatNote(TOUCH ? 'Spaken framåt: högre · bakåt: bromsa · Hoppa: av i farten' : 'W högre · S bromsa · Mellanslag: hoppa av i farten', 6000); return new SwingRide(at, ground); } };
+    return { key: p.key, x: p.x, z: p.z, y, h: SWING.seat, yaw: at.yaw, ride: () => { seatNote(told({ touch: 'Spaken framåt: högre · bakåt: bromsa · Hoppa: av i farten', keys: 'W högre · S bromsa · Mellanslag: hoppa av i farten', pad: `Vänster spak framåt: högre · bakåt: bromsa · ${btn('A')}: hoppa av i farten` }), 6000); return new SwingRide(at, ground); } };
 }

@@ -9,6 +9,7 @@
 // (physics/loop.ts), after the world has stepped, with the motor in physics/motor.ts: momentum,
 // gravity, jumps, landings and sliding on steep ground. It rides on carriers (train cars) and
 // is pushed out of their way. Frames draw it interpolated between the last two ticks.
+import { hands as playsBy } from '../input/playing.ts';
 import { component } from 'sigx';
 import { useThree, useActionMap, usePointerLock } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -98,7 +99,7 @@ import { ARM, heldOut } from '../selfie/frame.ts';
 import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../selfie/state.ts';
 import { cameraWay, shoulderWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
-import { view as hudView } from '../hud/view.ts';
+import { togglePhoto, view as hudView } from '../hud/view.ts';
 import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
 import { onToy } from '../swings/figure.ts';
@@ -602,7 +603,7 @@ export const Player = component((ctx) => {
             skiIn.jump = intent.jump; skiIn.fast = intent.run;
             inWay.length = 0;
             for (const r of remotes.values()) { const e = r.samples[r.samples.length - 1]?.e; if (e && (isSwim(e.anim) || isWaterski(e.anim))) inWay.push(e); }
-            if (!skier.tick(b, skiIn, inWay, TOUCH, dt)) skier.end(b);
+            if (!skier.tick(b, skiIn, inWay, playsBy(), dt)) skier.end(b);
             if (skier.ski) { me.yaw = aim = skier.ski.yaw; turnLeft = 0; }
         } else if (tramp.on) {
             // on a trampoline: it throws us up again and again (trampoline/jumper.ts)
@@ -871,15 +872,18 @@ export const Player = component((ctx) => {
         if (hud.carry !== carry) hud.carry = carry;
 
         // gamepad Back opens and closes the town map (M and the button: map/Map.tsx)
-        if (input.justPressed('map')) mapToggle.fn?.();
+        // (in photo mode nothing is seen but the town: nothing opens by the gamepad there, and B leaves it)
+        const bare = hudView.photo;
+        if (input.justPressed('map') && !bare) mapToggle.fn?.();
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
-        if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
+        if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
+        else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
-        if (input.justPressed('menu') && !gameNow() && !frozen) openPanel('menu');
+        if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic
-        if (input.justPressed('emotes') && !gameNow() && !frozen) toggleWheel(true);
+        if (input.justPressed('emotes') && !gameNow() && !frozen && !bare) toggleWheel(true);
         if (input.justPressed('mic') && !gameNow() && !frozen) void toggleMic();
         still = frozen;
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
@@ -961,7 +965,7 @@ export const Player = component((ctx) => {
                 turnLeft = 0;
             }
         }
-        if (onTramp) { const [l, m] = tramp.lines(TOUCH); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
+        if (onTramp) { const [l, m] = tramp.lines(playsBy()); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
         saveIn -= dt;
         if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !inPlane() && !mini.inside && !linbana.ride && !tramp.on && !sitting.ride && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
@@ -977,7 +981,7 @@ export const Player = component((ctx) => {
         if (skiUi.line !== skier.line) skiUi.line = skier.line;
         if (skiUi.small !== skier.small) skiUi.small = skier.small;
         if (swimmer.anim && !flying && !pilot.busy && !sitting.seat && !linbana.ride) me.anim = swimmer.anim;
-        swimLines(swimmer, TOUCH, swum < 6);
+        swimLines(swimmer, playsBy(), swum < 6);
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') && !sk.on ? 'wave' : null);

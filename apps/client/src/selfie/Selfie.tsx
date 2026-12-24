@@ -1,5 +1,6 @@
 // Takes the selfie's picture out of the frame just drawn, and what is on the screen meanwhile: the
 // picture's edges, the countdown, the button, and the card with the place's name to save.
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { useFrame, useThree } from '@sigx/three';
 import { Vector3 } from 'three';
@@ -123,7 +124,7 @@ export const SelfieHud = component((ctx) => {
                 <div class="selfie-foot">
                     <p>{selfie.count ? 'Vinka!' : aimText(selfie.inPic, selfie.near)}</p>
                     <div class="selfie-row">
-                        <button class="selfie-btn main" disabled={selfie.count > 0} onClick={shoot}>Ta bilden{TOUCH ? '' : <kbd>Mellanslag</kbd>}</button>
+                        <button class="selfie-btn main" disabled={selfie.count > 0} onClick={shoot}>Ta bilden<Key k="Mellanslag" /></button>
                         <button class="selfie-btn" onClick={() => closeSelfie()}>Avbryt</button>
                     </div>
                 </div>

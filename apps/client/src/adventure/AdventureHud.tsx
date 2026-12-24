@@ -2,10 +2,10 @@
 // XP and coins under your name (zone A, AdvCorner) with the quests under way, a prompt to talk to
 // the person you stand by (J), the panel (zone D) for what they say, the quest log, the armours
 // and ICA's shelf, and a note at the top for what just happened.
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { me } from '../state.ts';
 import { serverNow } from '../net/clock.ts';
-import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree, promptTakenByOthers } from '../hud/promptFree.ts';
 import { closePanel, gameKey, isOpen, openPanel, panels } from '../hud/panels.ts';
@@ -105,7 +105,7 @@ export const AdventureHud = component((ctx) => {
                         <b>🌾 Liatorp Adventures</b>
                         <span>Hjälp byborna med uppdrag, gå upp i nivå, få rustningar och handla på ICA.</span>
                         <div class="adv-row">
-                            <button class="adv-btn go" onClick={() => goIn()}>Gå in{!TOUCH && <kbd>J</kbd>}</button>
+                            <button class="adv-btn go" onClick={() => goIn()}>Gå in<Key k="J" /></button>
                             <button class="adv-btn" onClick={() => { adv.declined = true; }}>Inte nu</button>
                         </div>
                     </div>

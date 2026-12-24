@@ -740,6 +740,8 @@ async function checkPad(p: P, run: Run) {
     await hold([]);
     const by = await probe(p, (e) => e.playing());
     report('pad', by === 'pad', `a controller's stick walked the player ${moved.toFixed(2)} m; one plays with: ${by}`);
+    const named = await p.page.evaluate(() => document.querySelector('.dock-map kbd')?.textContent ?? '');
+    report('pad', named === 'View', `the map's button in the toolbar shows the controller's own: "${named}"`);
     const yaw = (await probe(p, (e) => e.player()))!.yaw;
     await hold([], 0, 1);
     await until('the right stick to turn the look', 20000, async () => Math.abs((await probe(p, (e) => e.player()))!.yaw - yaw) > 0.3);
@@ -763,6 +765,20 @@ async function checkPad(p: P, run: Run) {
     await press(1);
     await p.page.waitForSelector('.hub', { state: 'detached', timeout: 20000 });
     report('pad', true, 'Back opened and closed the map, A chose the place under its cross, Start opened the menu with a ring on its first tile, A opened all games there and B closed them');
+    // photo mode, from the menu: nothing opens unseen there, and B leaves it
+    await press(9);
+    await p.page.waitForSelector('.hud-menu', { timeout: 20000 });
+    await p.page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.hud-menu button')].find((b) => b.textContent!.startsWith('Fotoläge'))!.click(); });
+    const out = p.page.locator('.photo-exit');
+    await out.waitFor({ timeout: 20000 });
+    const says = await out.locator('kbd').textContent();
+    await press(9); await press(14); await press(8);
+    const unseen = await p.page.evaluate(() => ['.hud-menu', '.em-wheel', '.map'].filter((s) => document.querySelector(s)));
+    report('pad', says === 'B' && !unseen.length && await out.count() === 1, `photo mode says ${says} leaves it; opened unseen there by Start, the d-pad and Back: ${unseen.join(', ') || 'nothing'}`);
+    await press(1);
+    await out.waitFor({ state: 'detached', timeout: 20000 });
+    await p.page.waitForSelector('.dock-map', { timeout: 20000 });
+    report('pad', true, 'B left photo mode');
     await p.page.evaluate(() => { delete (navigator as { getGamepads?: unknown }).getGamepads; });
 }
 

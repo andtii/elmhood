@@ -1,8 +1,9 @@
 // "Sätt dig" / "Res dig": the one prompt for sitting down (zone E; Z, or a tap), for a room's seats
 // a bus's and a train's alike (seats/state.ts). While a bus or a train has a prompt of its own ("Stig av",
 // "Stopp"), the button stands in that one (vehicles/VehiclePrompt.tsx, trains/RidePrompt.tsx), so the two never meet.
+import { fingers } from '../input/playing.ts';
+import { Key } from '../hud/Key.tsx';
 import { component } from 'sigx';
-import { TOUCH } from '../device.ts';
 import { vehicleUi } from '../vehicles/ui.ts';
 import { rideUi } from '../trains/riding.ts';
 import { Icon } from '../hud/icons.tsx';
@@ -21,10 +22,10 @@ const TEXT = { '': '', sit: 'Sätt dig', up: 'Res dig' };
 export function SeatButton() {
     return (
         <>
-            <PromptButton data={{ 'data-seat': seatUi.act }} text={(seatUi.act === 'sit' && seatUi.says) || TEXT[seatUi.act]} k="Z" press={() => { seatPress.pressed = true; }} />
+            <PromptButton data={{ 'data-seat': seatUi.act }} text={(seatUi.act === 'sit' && seatUi.says) || TEXT[seatUi.act]} k="Z" pad={rideView.can ? null : 'Y'} press={() => { seatPress.pressed = true; }} />
             {rideView.can && (
                 <button class={rideView.on ? 'chat-prompt ride-view on' : 'chat-prompt ride-view'} aria-label={rideView.on ? 'Tillbaka till sätet' : 'Se utifrån'} aria-pressed={rideView.on} onClick={() => { touch.viewPressed = true; }} onPointerDown={(e: Event) => e.stopPropagation()}>
-                    <Icon name="eye" />{!TOUCH && <><span>{rideView.on ? 'Från sätet' : 'Utifrån'}</span><kbd>V</kbd></>}
+                    <Icon name="eye" />{!fingers() && <><span>{rideView.on ? 'Från sätet' : 'Utifrån'}</span><Key k="V" /></>}
                 </button>
             )}
         </>

@@ -6,9 +6,9 @@
 // Games at a board (docs/design/games.md): walk up to a board and its lobby opens: join (J), say
 // you are ready, the first one there starts it and it counts down. While it is played the
 // screen has a game's frame and the hole's bar (discgolf/GolfHud.tsx).
+import { keyText, keyName } from '../hud/Key.tsx';
 import { component } from 'sigx';
 import { boardMax, GOLF_REACH, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
-import { TOUCH } from '../device.ts';
 import { me, travel } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
@@ -121,7 +121,7 @@ function Panel() {
             <>
                 {here && <LobbyCard spec={boardSpec(here.board)} game={here.waiting} onJoin={() => openHere(here.board)} />}
                 <LobbyCard spec={hideSpec()} game={near} onJoin={() => { if (near) sendGame('join', near.id); else sendGame('create'); }} />
-                <p class="lk-muted">Ser du någon som lyser? Gå fram till den och tryck {TOUCH ? '"Gå med"' : 'J'} för att vara med.</p>
+                <p class="lk-muted">Ser du någon som lyser? Gå fram till den och tryck {keyName('J') || '"Gå med"'} för att vara med.</p>
                 {BOARDS.length > 0 && <p class="lk-muted">Spel vid en tavla: {BOARDS.map((b) => b.name).join(', ')}. Tavlorna finns på kartan.</p>}
             </>
         );
@@ -226,13 +226,13 @@ export const Lekar = component((ctx) => {
                 {join && (
                     <div class="lk-join">
                         <span>🙈 {join.hostName} vill leka kurragömma</span>
-                        <button class="lk-btn" onClick={() => sendGame('join', join.id)}>Gå med{TOUCH ? '' : ' (J)'}</button>
+                        <button class="lk-btn" onClick={() => sendGame('join', join.id)}>Gå med{keyText('J')}</button>
                     </div>
                 )}
                 {here && (
                     <div class="lk-join">
                         <span>{boardIcon(here.board)} {here.board.name}{here.waiting ? ` · ${here.waiting.hostName} väntar (${here.waiting.players.length} av ${boardMax(here.board.kind)})` : ''}</span>
-                        <button class="lk-btn" onClick={() => openLobby(here.board.kind, here.board.id)}>Spela{TOUCH ? '' : ' (J)'}</button>
+                        <button class="lk-btn" onClick={() => openLobby(here.board.kind, here.board.id)}>Spela{keyText('J')}</button>
                     </div>
                 )}
                 {board && g.phase === 'lobby' && !isOpen('lekar') && (

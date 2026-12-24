@@ -37,6 +37,8 @@
   .hud.perf:has(> .panel) .hud-perf { display: none; }
 }
 .hud.touch-ui { --chip: 44px; --prompt-bottom: calc(184px + env(safe-area-inset-bottom)); }
+/* a hand controller is used on a tablet or a phone: no thumb's buttons to keep clear of */
+.hud.touch-ui.pad-ui { --prompt-bottom: calc(72px + env(safe-area-inset-bottom)); }
 
 /* a chip: the one button style of the HUD */
 .chip { position: relative; display: flex; align-items: center; gap: 8px; height: var(--chip); padding: 0 12px; border: 0; border-radius: 12px; background: #2E3A5Cd9; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; box-shadow: 0 2px 10px #0003; pointer-events: auto; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
@@ -44,6 +46,7 @@
 .chip.on { background: #F6EFE4; color: #2E3A5C; }
 .chip.icon { width: var(--chip); padding: 0; justify-content: center; }
 .hud kbd { font: 700 12px Nunito, system-ui, sans-serif; background: #F6EFE426; color: inherit; opacity: 0.85; border-radius: 5px; padding: 2px 6px; }
+.hud kbd.pad-key, .join kbd.pad-key { background: #F6EFE4; color: #2E3A5C; opacity: 1; text-shadow: none; border-radius: 999px; min-width: 1.5em; text-align: center; white-space: nowrap; }
 .chip.on kbd { background: #2E3A5C1f; }
 .touch-ui .chip kbd, .touch-ui .chip .lbl { display: none; }
 .touch-ui .chip { padding: 0; width: var(--chip); justify-content: center; border-radius: 14px; }
@@ -99,7 +102,9 @@
 /* E: the first-visit hints (desktop), where the prompts go */
 .hud-hints { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 14px; background: #2E3A5Cc4; font: 14px Nunito, system-ui, sans-serif; white-space: nowrap; max-width: calc(100vw - 2 * 270px); overflow: hidden; }
 .hud-hints .more { opacity: 0.75; }
-@media (max-width: 1100px) { .hud-hints span:nth-child(4) { display: none; } }
+@media (max-width: 1100px) { .hud:not(.pad-ui) .hud-hints span:nth-child(4) { display: none; } }
+/* a controller on a phone held upright: the tips have no room, and the voice chip stands above the credit */
+@media (max-width: 700px) { .pad-ui .hud-hints { display: none; } .pad-ui .voice.chip { bottom: calc(var(--edge-b, 0px) + 40px); } }
 
 /* calm mode: the corners and the voice chip fade while walking (hud/calm.ts) */
 .hud-tl, .hud-tr, .voice.chip, .hud-hints { transition: opacity 0.6s; }
