@@ -3,7 +3,7 @@
 // and for the wardrobe's picture (`petFigure`).
 import { BufferGeometry, Color, Euler, Group, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import type { PetKind } from '@elmhood/protocol';
-import { figureMaterial } from '../kuller/material.ts';
+import { softMaterial } from '../kuller/material.ts';
 import { joined } from '../world/painted.ts';
 import { DOG_LEG, dogLeg, dogParts } from '../wildlife/dogModel.ts';
 import { CAT_LEG, catLeg, catParts } from '../wildlife/catModel.ts';
@@ -115,8 +115,8 @@ export function posePet(m: PetModel, d: Doing, base: Matrix4, t: number, out: Pa
 
 /** One of its own beside the figure in the wardrobe: sitting, looking about, glad at first. */
 export function petFigure(kind: Pet, hair: string): { group: Group; update(dt: number): void; dispose(): void } {
-    const m = petModel(kind), parts = newParts(), group = new Group(), material = figureMaterial.clone();
-    material.onBeforeCompile = figureMaterial.onBeforeCompile; material.customProgramCacheKey = figureMaterial.customProgramCacheKey;
+    const m = petModel(kind), parts = newParts(), group = new Group(), material = softMaterial.clone();
+    material.onBeforeCompile = softMaterial.onBeforeCompile; material.customProgramCacheKey = softMaterial.customProgramCacheKey;
     material.color.copy(petTint(kind, hair));
     const meshes: Mesh[] = [];
     const add = (g: BufferGeometry, to: Matrix4) => {
