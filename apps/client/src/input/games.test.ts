@@ -28,4 +28,15 @@ describe('the games\' buttons', () => {
         a.rest();
         expect(a.look(pad('A'))).toBe('');
     });
+    describe.each(['A', 'RT'] as const)('a throw with %s', (b) => {
+        const held = () => { const p = pad(b); (p.buttons[BUTTON.RT] as { value: number }).value = b === 'RT' ? 1 : 0; return p; };
+        const taken = () => { const pull = games.pullOf(); pull(pad(), true, false); expect(pull(held(), true, false)).toBe('down'); expect(pull(held(), true, true)).toBe(''); return pull; };
+        it('is thrown as it is let go', () => { const pull = taken(); expect([pull(pad(), true, true), pull(pad(), true, false)]).toEqual(['up', '']); });
+        it('is not thrown when Start gives the controller to the bar, nor by what is still held after it', () => {
+            const pull = taken();
+            expect([pull(null, true, true), pull(null, true, false), pull(pad(), true, false)]).toEqual(['lost', '', '']);
+        });
+        it('nor when a panel takes its buttons', () => { const pull = taken(); expect(pull({ axes: [0, 0, 0, 0], buttons: [] } as unknown as Gamepad, true, true)).toBe('lost'); });
+        it('begins only where one may throw', () => { const pull = games.pullOf(); expect([pull(pad(), false, false), pull(held(), false, false)]).toEqual(['', '']); });
+    });
 });

@@ -272,7 +272,7 @@ export const Bowling = component((ctx) => {
             const power = pad.buttons[7]?.value ?? 0;
             if (power > .05 && !spaceHeld) { trigger = bowl.pulling = true; bowl.power = Math.max(bowl.power,power); }
             else if (trigger) { trigger = false; bowlAct.roll(); }
-        } else { trigger = false; aHold.rest(); if (byPad) { byPad = false; blur(); } }
+        } else { aHold.rest(); if (byPad || trigger) { byPad = false; blur(); } }
         let prompt: '' | 'roll' | 'rack' = '', roll = 0, rollG = 0;
         for (const x of built.values()) {
             x.group.visible = !roomHides(loadedHalls(), x.t.x, x.t.y, x.t.z);

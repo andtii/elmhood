@@ -32,7 +32,7 @@ import { golfSounds } from './sounds.ts';
 import { Baskets } from './Baskets.tsx';
 import type { Plate } from './chains.ts';
 import { typingIn } from '../hud/typing.ts';
-import { GOLF, hits, holdOf } from '../input/games.ts';
+import { GOLF, hits, pullOf } from '../input/games.ts';
 import { gamepad } from '../input/pad.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
@@ -173,8 +173,8 @@ export const DiscGolf = component((ctx) => {
     const UP = new Vector3(0, 1, 0), top = new Vector3();
     /** How each player's disc lies in the basket, until the next throw moves it. */
     const lies = new Map<number, { x: number; z: number; plate: Plate }>();
-    let swing = 0, padHeld = '' as '' | 'A' | 'RT', lastOver = false, lieKey = '', windKey = '', windDeg = NaN, wayDeg = NaN, pulled = 0;
-    const hit = hits(), aHold = holdOf('A');
+    let swing = 0, lastOver = false, lieKey = '', windKey = '', windDeg = NaN, wayDeg = NaN, pulled = 0;
+    const hit = hits(), padPull = pullOf();
     useTimedFrame('discgolf', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.05);
         const c = myCard();
@@ -240,10 +240,9 @@ export const DiscGolf = component((ctx) => {
         // the gamepad (input/games.ts): the right trigger or A is the meter, the left stick's sideways part the angle while it
         // runs; the d-pad steps the angle (left, right) and the disc (up, down), RB or X backhand / forehand
         const pad = gamepad();
-        const rt = pad?.buttons[7]?.value ?? 0;
-        const a = golf.ready || golf.charging ? aHold.look(pad) : (aHold.rest(), '');
-        if ((rt > 0.25 || a === 'down') && !padHeld && golf.ready && !golf.charging) { padHeld = a === 'down' ? 'A' : 'RT'; charge(); }
-        else if (padHeld === 'RT' ? rt < 0.15 : padHeld && (a || !golf.charging)) { padHeld = ''; if (golf.charging && !golf.dragging) throwNow(); }
+        const pull = padPull(pad, golf.ready, golf.charging);
+        if (pull === 'down') charge();
+        else if (pull && golf.charging && !golf.dragging) { if (pull === 'up') throwNow(); else cancelPull(); }
         if (pad) {
             if (hit(pad, GOLF.left)) stepTilt(1);
             if (hit(pad, GOLF.right)) stepTilt(-1);

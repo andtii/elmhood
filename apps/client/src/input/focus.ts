@@ -212,7 +212,8 @@ export function walker() {
         if (fresh) { root = up?.root ?? null; was = up?.s ?? null; m.reset(); since = now; }
         take(!up ? '' : up.s.walk ? 'buttons' : 'all');
         const a = pressed(pad, 'A'), b = pressed(pad, 'B'), start = pressed(pad, 'Start'), back = pressed(pad, 'Back'), to = way(pad, now, !!up && !up.s.walk && !up.s.cross, fresh);
-        if (!up) { bar = start && !!barNow(); return; }
+        // (at once: a throw held just now is not let go)
+        if (!up) { bar = start && !!barNow(); if (bar) take('all'); return; }
         const wanted = up.s.first ?? [];
         if (playing.by === 'pad' && !up.s.cross) m.begin(up.root, wanted);
         if (fresh || (up.s.late && now - since < LATE)) return;   // what opened it is still held

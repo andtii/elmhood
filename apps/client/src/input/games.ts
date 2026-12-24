@@ -57,6 +57,9 @@ export const named = (d: Does) => btn(d[1]!);
 /** The game's hint: every button and what it does. */
 export const padLine = (table: Readonly<Record<string, Does>>) => Object.values(table).filter((d) => d[0]).map((d) => `${named(d)} ${d[0]}`).join(' · ');
 
+/** Whether the game has the controller: a panel one walks on beside has its buttons (`taken`, pad.ts). */
+const there = (pad: Gamepad | null) => !!pad?.buttons.length;
+
 /** A plain button as a meter's: 'down' as one takes hold, 'up' as one lets go, 'lost' when the controller is gone
  *  meanwhile. What is held as the turn begins (`rest` until then) must be let go first: it chose something else. */
 export function holdOf(b: keyof typeof BUTTON) {
@@ -68,7 +71,26 @@ export function holdOf(b: keyof typeof BUTTON) {
             if (!armed) { armed = !!pad && !now; return ''; }
             if (now === was) return '';
             was = now;
-            return now ? 'down' : pad ? 'up' : 'lost';
+            return now ? 'down' : there(pad) ? 'up' : 'lost';
         },
+    };
+}
+
+/** The right trigger or A as a meter that runs while it is held (disc golf). `ready`: it may be taken hold of; `on`: it runs. */
+export function pullOf() {
+    const aHold = holdOf('A');
+    let by: '' | 'A' | 'RT' = '';
+    return (pad: Gamepad | null, ready: boolean, on: boolean): '' | 'down' | 'up' | 'lost' => {
+        const rt = pad?.buttons[BUTTON.RT]?.value ?? 0, a = ready || on ? aHold.look(pad) : (aHold.rest(), '');
+        if (!by) {
+            if (!ready || on || !(rt > 0.25 || a === 'down')) return '';
+            by = a === 'down' ? 'A' : 'RT';
+            return 'down';
+        }
+        // the controller is gone, or a menu or the game's bar has it: nobody let go
+        if (!there(pad)) { by = ''; return 'lost'; }
+        if (by === 'RT' ? rt >= 0.15 : !a && on) return '';
+        by = '';
+        return 'up';
     };
 }

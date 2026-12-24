@@ -127,6 +127,14 @@ describe('a game\'s bar', () => {
         press(9); expect([taken.by, key.mock.calls.length]).toEqual(['', 0]);
         removeEventListener('keydown', key);
     });
+    it('has the controller in the very frame Start goes down, so nothing held in the game is let go there', () => {
+        open();
+        const step = walker();
+        step(pad(), 0, 0.016); gamepad();
+        down = [7]; step(pad(), 20, 0.016); expect(gamepad()).not.toBe(null);
+        down = [7, 9]; step(pad(), 40, 0.016);
+        down = []; expect(gamepad()).toBe(null);
+    });
     it('isn\'t, where Start is the game\'s own', () => {
         open('data-own-start=""');
         const step = walker();
