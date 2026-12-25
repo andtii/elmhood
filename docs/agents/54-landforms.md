@@ -49,7 +49,7 @@ The same portal, another game: one large mountain, 790 m of it, ridden freely fr
 | What | Where |
 |---|---|
 | The mountain's shape and runs; what stands on it, the jumps, the solid things; the rails (pure, tested) | `terrain.ts`, `noise.ts`; `features.ts`; `rails.ts` |
-| Riding: edges, soft and hard snow, jumping, tricks, rails, falls, at 120 steps a second (pure, tested). How it feels is approved by its owner: a change there is ridden first | `sim.ts` |
+| Riding: edges, soft and hard snow, jumping, tricks, rails, falls, at 120 steps a second (pure, tested). How it feels is approved by its owner: a change there is ridden first. Who is caught against a rock or a trunk for 2 s and isn't braking starts again from a standstill up their own track, the third time in a row beside what holds them (`back`; `stuck.test.ts`): a new solid needs nothing for it | `sim.ts` |
 | Reindeer and bears; the races; the park contest, the longest jump, the points from the top, the places to set off from; the avalanche; riding against one's own best ("Skuggning") (all pure, tested) | `beasts.ts`; `race.ts`; `tricks.ts`; `slide.ts`; `skuggning.ts` |
 | When there are fireworks (tested): at a race's finish, when the park's contest ends, at the arch when one escapes the avalanche. **Never after an ordinary ride**, the village's arch too (the owner's rule) | `cheer.ts` |
 | The mountain worked out as the client is built, packed, and unpacked in a worker (tested) | `bake.ts`, `mountain.ts`, `terrain.worker.ts`; `tools/scripts/mountainFile.ts` |
