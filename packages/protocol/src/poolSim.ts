@@ -343,6 +343,28 @@ function pocket(b: PoolBall): number {
   return best;
 }
 
+/** A ball at rest past a pocket's mouth, the line from jaw to jaw, hangs over the hole and falls in:
+ *  which pocket (-1: none). It can stop there, between the cushions' ends, where no cushion turns it
+ *  back and its middle hasn't passed the cushion's line far enough for `pocket`. */
+function overMouth(b: PoolBall): number {
+  const ax = b.x < 0 ? -b.x : b.x, ay = b.y < 0 ? -b.y : b.y;
+  let at = -1;
+  if (ax + ay > POOL_HW + POOL_HL - POOL_CORNER) {
+    at = b.y < 0 ? (b.x < 0 ? 0 : 1) : (b.x < 0 ? 2 : 3);
+  } else if (ax > POOL_HW && ay < POOL_SIDE) {
+    at = b.x < 0 ? 4 : 5;
+  }
+  if (at >= 0) {
+    b.hole = at;
+    b.vx = 0;
+    b.vy = 0;
+    b.sx = 0;
+    b.sy = 0;
+    b.w = 0;
+  }
+  return at;
+}
+
 /** Runs the shot on by up to `n` steps; whether everything has come to rest (`run.done`). */
 export function poolStep(run: PoolRun, n: number): boolean {
   const balls = run.balls;
@@ -362,6 +384,10 @@ export function poolStep(run: PoolRun, n: number): boolean {
         b.sx = 0;
         b.sy = 0;
         b.w = 0;
+        if (b.hole < 0 && overMouth(b) >= 0) {
+          run.hits.push({ k: 2, t: run.steps, v: 0, x: b.x, y: b.y });
+          run.potted.push(b.n);
+        }
       }
       run.done = true;
       break;
