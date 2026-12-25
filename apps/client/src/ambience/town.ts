@@ -106,9 +106,6 @@ export function rareSound(kind: 'v8' | 'whine' | 'putter', d: number, v: number)
     if (kind === 'whine') return { gain: c * 0.16 * f, bright: 500 + v * 90 };
     return kind === 'v8' ? { gain: c * (0.2 + 0.24 * f), bright: 170 + v * 26 } : { gain: c * (0.09 + 0.13 * f), bright: 320 + v * 45 };
 }
-/** A balloon's burner `d` m away, burning `fire` (0..1). */
-export const BURNER_EAR = 320;
-export const burnerSound = (d: number, fire: number) => carry(d, BURNER_EAR) * 0.42 * fire;
 /** The jump plane's engine `d` m away: at full power while it climbs (`power` 0..1). */
 export const PLANE_EAR = 1400;
 export const planeSound = (d: number, power: number) => ({ gain: carry(d, PLANE_EAR) * (0.12 + 0.26 * power), bright: 260 + 520 * power });

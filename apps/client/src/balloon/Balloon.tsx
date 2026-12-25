@@ -1,38 +1,31 @@
-// The balloon drawn: its envelope lit from inside while the burner burns, the basket, and on days it doesn't fly packed on
-// the grass; its colliders, and the sign on its field. Nothing is made before somebody is near enough to see it.
+// The balloon drawn: its envelope lit from inside while the burner burns, the flame, the basket, and on days it doesn't fly packed
+// on the grass; its colliders, and the sign on its field; and on a flying day the hundreds in the sky (others.ts). Nothing is made
+// before somebody is near enough to see it.
 import { component } from 'sigx';
+import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
-import { ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { AdditiveBlending, CircleGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type BufferGeometry, type Fog, type Material, type PerspectiveCamera } from 'three';
 import { longDate } from '../events/format.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
-import { onTick } from '../physics/loop.ts';
+import { onTick, renderTime } from '../physics/loop.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
-import { frameMatrix } from '../vehicles/cabin.ts';
+import { frameMatrix, toLocal } from '../vehicles/cabin.ts';
 import { TimeSigns, type SignText } from '../world/timeSign.ts';
 import { hour } from '../boat/riding.ts';
+import { burner, clothMaterial, litMaterial } from './cloth.ts';
+import { flameHull, flameMaterial } from './flame.ts';
 import { FIELD, flights } from './flight.ts';
-import { basket, envelope, FLAME } from './model.ts';
+import { basket, envelope } from './model.ts';
+import { Others } from './others.ts';
 import { balloon, balloonDrawn, balloonTick, byBalloon, calledOff, dropBalloon, HOURS, isOff } from './riding.ts';
+import { skyNow, skyOpen, skyShare } from './sky.ts';
 
 /** Where the sign stands, and the way its board faces. */
 export const SIGN = { x: FIELD.x - 5.5, z: FIELD.z + 6.5, yaw: 2.5 };
-
-const flame = { value: 0 }, dark = { value: 0 };
-/** Thin cloth: by day a little light comes through it, in the dark the burner's, by its `glow`. */
-function clothMaterial(): MeshStandardMaterial {
-    const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide });
-    m.defines = { NO_WEATHER: '' };
-    m.onBeforeCompile = (s) => {
-        s.uniforms.uFlame = flame; s.uniforms.uDark = dark;
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlame, uDark;\nvarying float vGlow;')
-            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.72, 0.42 ) * vGlow * uFlame * ( 0.16 + 1.1 * uDark ) + diffuseColor.rgb * 0.2 * ( 1.0 - uDark );');
-    };
-    m.customProgramCacheKey = () => 'balloon-cloth';
-    return m;
-}
+/** The burner's light on the grass reaches so far (m), and is seen until it is this high. */
+const POOL = 11, HIGH = 26;
 
 function signText(ms: number): SignText {
     const at = flights.next(ms, isOff), f = balloon.f;
@@ -42,48 +35,70 @@ function signText(ms: number): SignText {
     return { title: 'Ballongen', name: 'Alla får åka med', rows };
 }
 
+/** A round patch of light, none at its edge. */
+function pool(): BufferGeometry {
+    const g = new CircleGeometry(POOL, 24).rotateX(-Math.PI / 2), n = g.attributes.position!.count, c = new Float32Array(n * 3);
+    c[0] = c[1] = c[2] = 1;
+    g.setAttribute('color', new Float32BufferAttribute(c, 3));
+    return g;
+}
+
 export const Balloon = component((ctx) => {
+    const three = useThree();
     const root = new Group(), it = new Group();
     root.name = 'balloon';
     it.matrixAutoUpdate = false;
     root.add(it);
     const wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const fireMat = new MeshBasicMaterial({ color: '#ffa23a', transparent: true, opacity: 0.72, depthWrite: false, fog: false });
-    let made: { cloth: MeshStandardMaterial; geos: BufferGeometry[]; envelope: Mesh; ropes: Mesh; gate: Mesh; bag: Mesh; fire: Mesh } | null = null;
+    let made: { geos: BufferGeometry[]; mats: Material[]; envelope: Mesh; up: Mesh[]; gate: Mesh; bag: Mesh; fire: Mesh; pool: Mesh<BufferGeometry, MeshBasicMaterial> } | null = null;
     const make = () => {
-        const b = basket(), e = envelope(), cone = new ConeGeometry(0.17, 1.5, 9, 1, true).translate(0, 0.75, 0), cloth = clothMaterial();
-        const env = new Mesh(e, cloth), hold = new Mesh(b.basket, wood), ropes = new Mesh(b.ropes, wood), gate = new Mesh(b.gate, wood), bag = new Mesh(b.bag, wood), fire = new Mesh(cone, fireMat);
+        const b = basket(), cane = litMaterial(true), rest = litMaterial(false), cloth = clothMaterial(false), flame = flameMaterial(false);
+        const glow = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+        const env = new Mesh(envelope(), cloth), hold = new Mesh(b.wicker, cane), fittings = new Mesh(b.fittings, rest), gate = new Mesh(b.gate, cane), bag = new Mesh(b.bag, rest), fire = new Mesh(flameHull(), flame), lit = new Mesh(pool(), glow);
         env.castShadow = hold.castShadow = true;
-        fire.position.set(...FLAME);
-        it.add(env, hold, ropes, gate, bag, fire);
-        return { cloth, geos: [e, b.basket, b.ropes, b.gate, b.bag, cone], envelope: env, ropes, gate, bag, fire };
+        hold.receiveShadow = fittings.receiveShadow = gate.receiveShadow = true;
+        fire.renderOrder = 12; lit.renderOrder = 6;
+        lit.position.set(FIELD.x, FIELD.y + 0.05, FIELD.z);
+        it.add(env, hold, fittings, gate, bag, fire); root.add(lit);
+        return { geos: [env, hold, fittings, gate, bag, fire, lit].map((m) => m.geometry as BufferGeometry), mats: [cane, rest, cloth, flame, glow], envelope: env, up: [fire], gate, bag, fire, pool: lit };
     };
-    const signs = new TimeSigns(root, wood), rapier = useRapier();
+    let sky: Others | null = null;
+    const signs = new TimeSigns(root, wood), rapier = useRapier(), warm = new Color(1, 0.5, 0.18), eye = new Vector3();
     const off = onTick('pre', (dt, world) => balloonTick(rapier.rapier!, world, dt, me.position.x, me.position.y, me.position.z));
     let lookIn = 0;
     useTimedFrame('ballong', (_, dt) => {
         const near = byBalloon(me.position.x, me.position.z);
         if (root.visible !== near) root.visible = near;
-        if (!near) return;
+        if (!near) { skyNow.now = null; return; }
         if ((lookIn -= dt) <= 0) { lookIn = 1; signs.keep('field', SIGN.x, SIGN.z, SIGN.yaw, () => signText(serverNow())); }
-        const f = balloonDrawn(), m = (made ??= make());
+        const f = balloonDrawn(), m = (made ??= make()), camera = three.camera as unknown as PerspectiveCamera, t = renderTime() ?? serverNow(), s = (t / 1000) % 1000;
+        // the hundreds: made on a flying day only
+        const open = skyOpen(t);
+        if (open && !sky) { sky = new Others(); root.add(sky.root); }
+        skyNow.now = open ? sky!.sky : null;
+        if (sky) { sky.root.visible = open; if (open) sky.set(t, skyShare(t, isOff), camera, three.scene.fog as unknown as Fog | null); }
         frameMatrix(f, it.matrix);
         it.matrixWorldNeedsUpdate = true;
         // it fills from the ground up
         m.envelope.visible = f.fill > 0.02;
         const k = 0.25 + 0.75 * f.fill;
         if (m.envelope.visible) m.envelope.scale.set(k, f.fill, k);
-        m.ropes.visible = f.fill > 0.9; m.bag.visible = f.fill < 0.5; m.gate.visible = !(f.standing && f.fill === 1);
-        const flicker = f.fire * (0.86 + 0.14 * Math.sin(performance.now() * 0.031) * Math.sin(performance.now() * 0.047));
-        flame.value = flicker; dark.value = light.night;
+        m.bag.visible = f.fill < 0.5; m.gate.visible = !(f.standing && f.fill === 1);
+        const flicker = f.fire * (0.88 + 0.07 * Math.sin(s * 31) * Math.sin(s * 47) + 0.05 * Math.sin(s * 83));
+        burner.fire.value = flicker; burner.dark.value = light.night; burner.time.value = s;
+        camera.getWorldPosition(eye);
+        toLocal(f, eye.x, eye.y, eye.z, burner.eye.value);
         m.fire.visible = f.fire > 0.02;
-        if (m.fire.visible) m.fire.scale.set(0.8 + 0.2 * flicker, flicker, 0.8 + 0.2 * flicker);
+        const up = f.y - FIELD.y, shine = flicker * (0.04 + 0.5 * light.night) * Math.max(0, 1 - up / HIGH) ** 2;
+        m.pool.visible = shine > 0.004;
+        if (m.pool.visible) { m.pool.position.x = f.x; m.pool.position.z = f.z; m.pool.material.color.copy(warm).multiplyScalar(shine); }
     });
     ctx.onUnmounted(() => {
         off(); if (rapier.world) dropBalloon();
         signs.dispose();
-        if (made) { for (const g of made.geos) g.dispose(); made.cloth.dispose(); }
-        wood.dispose(); fireMat.dispose();
+        if (made) { for (const g of made.geos) g.dispose(); for (const a of made.mats) a.dispose(); }
+        if (sky) { skyNow.now = null; sky.dispose(); }
+        wood.dispose();
     });
     return () => <primitive object={root} />;
 });

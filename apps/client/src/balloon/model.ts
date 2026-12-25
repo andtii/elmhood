@@ -1,78 +1,101 @@
-// The balloon as drawn (its frame: plan.ts): a striped envelope, a wicker basket with leather round its edge, the burner on
-// its frame; and packed on the grass: the envelope in its bag. Made up: no real balloon's look, name or advertising.
-import { BufferAttribute, BufferGeometry, Color } from 'three';
-import { frameBox, MeshBuilder } from '@elmhood/town-kit';
+// The balloon as made (its frame: plan.ts): the envelope and its gores (coloured and lit in cloth.ts), a wicker basket with a padded
+// edge, gas tanks and a double burner on its frame; a small one for those in the sky; and packed on the grass: the envelope in its
+// bag. Made up: no real balloon's look, name or advertising.
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { joined, painted, placed, rod } from '../world/painted.ts';
 import { CROWN, EDGE, FLOOR, GATE, HX, HZ, MOUTH, RIM, WIDE } from './plan.ts';
 
 type V3 = [number, number, number];
-const F = { P: (u: number, v: number, y: number): V3 => [u, y, v], N: (u: number, v: number, y: number): V3 => [u, y, v] };
-const GORES = 20;
-/** The rings, 0 at the mouth to 1 at the top; two close together where the stripes change colour, so that they change there. */
-const BAND = [0.46, 0.72] as const, AT = [0, 0.06, 0.13, 0.21, 0.29, 0.38, BAND[0] - 0.001, BAND[0] + 0.001, 0.54, 0.62, BAND[1] - 0.001, BAND[1] + 0.001, 0.79, 0.85, 0.9, 0.945, 0.98, 1], RINGS = AT.length - 1;
-const RED = new Color('#c8452f'), CREAM = new Color('#f3ead2'), GOLD = new Color('#e9b44c'), BLUE = new Color('#2f5f8a');
-const WICKER = new Color('#a87b45'), DARK = new Color('#8a6236'), LEATHER = new Color('#5c3b22'), STEEL = new Color('#b9bfc3'), ROPE = new Color('#d8cba8'), CANVAS = new Color('#7d8467');
+/** Where the gas comes out of the burner (its frame). */
+export const FLAME: V3 = [0, FLOOR + 2.42, 0];
+export const GORES = 20;
+/** The rings, 0 at the mouth to 1 at the top. */
+const FULL = [0, 0.03, 0.07, 0.13, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.67, 0.73, 0.79, 0.85, 0.9, 0.945, 0.98, 1];
+const WICKER = '#a87b45', DARK = '#7a5530', LEATHER = '#5c3b22', STEEL = '#b9bfc3', BRASS = '#b08a3e', ROPE = '#d8cba8', CANVAS = '#7d8467', TANK = '#8f979b', PAD = '#3d2a1c';
 
 /** Half its width at `u` (0 at the mouth, 1 at the top). */
 const wide = (u: number) => { const a = Math.min(1, u / 0.62); return u < 0.62 ? 1.15 + (WIDE - 1.15) * Math.sin(a * Math.PI / 2) ** 1.15 : WIDE * Math.sqrt(Math.max(0, 1 - ((u - 0.62) / 0.38) ** 2)); };
 
-/** The envelope: its `glow` (0 top .. 1 by the burner) in an attribute, for its light from inside. */
-export function envelope(): BufferGeometry {
-    const pos: number[] = [], col: number[] = [], glow: number[] = [], idx: number[] = [];
-    for (let g = 0; g < GORES; g++) {
-        for (let r = 0; r <= RINGS; r++) {
-            const u = AT[r]!, y = MOUTH + (CROWN - MOUTH) * u, w = wide(u);
-            const band = u > BAND[0] && u < BAND[1], c = band ? (g % 2 ? CREAM : BLUE) : (g >> 1) % 2 ? RED : GOLD;
-            for (const s of [0, 0.5, 1]) {
-                // each gore bulges a little between its seams
-                const a = ((g + s) / GORES) * Math.PI * 2, k = w * (s === 0.5 ? 1.025 : 1);
-                pos.push(Math.sin(a) * k, y, Math.cos(a) * k); col.push(c.r, c.g, c.b); glow.push(Math.max(0.12, 1 - u * 0.95));
-            }
+/** An envelope with `sides` round it and these rings; `cloth`: which gore, how high up, and 0 for the cloth (cloth.ts). */
+export function envelope(sides = GORES * 2, rings: readonly number[] = FULL): BufferGeometry {
+    const pos: number[] = [], nor: number[] = [], cloth: number[] = [], idx: number[] = [], w = sides + 1;
+    for (const [r, u] of rings.entries()) {
+        const d = 0.004, u0 = Math.max(0, u - d), u1 = Math.min(1, u + d), rise = (CROWN - MOUTH) * (u1 - u0), grow = wide(u1) - wide(u0), l = Math.hypot(rise, grow);
+        // (at the very top it lies flat)
+        const ny = u === 1 ? 1 : -grow / l, nr = u === 1 ? 0 : rise / l;
+        for (let s = 0; s <= sides; s++) {
+            // (with two sides a gore it bulges between its tapes)
+            const a = (s / sides) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a), w0 = wide(u) * (sides === GORES * 2 && s % 2 ? 1.022 : 1);
+            pos.push(x * w0, MOUTH + (CROWN - MOUTH) * u, z * w0); nor.push(x * nr, ny, z * nr); cloth.push((s / sides) * GORES, u, 0);
+            if (r < rings.length - 1 && s < sides) { const p = r * w + s, q = p + w; idx.push(p, p + 1, q + 1, p, q + 1, q); }
         }
-        const at = g * (RINGS + 1) * 3;
-        for (let r = 0; r < RINGS; r++) for (let s = 0; s < 2; s++) { const a = at + r * 3 + s, b = a + 1, c = a + 3, d = c + 1; idx.push(a, b, d, a, d, c); }
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
-    g.setAttribute('glow', new BufferAttribute(new Float32Array(glow), 1));
-    g.setIndex(idx); g.computeVertexNormals();
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+    g.setAttribute('cloth', new BufferAttribute(new Float32Array(cloth), 3));
+    g.setIndex(idx);
     return g;
 }
 
-/** The basket and the burner's frame; the ropes; the gate by itself; the bag with the envelope in it. */
-export function basket() {
-    const m = new MeshBuilder(), box = (b: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) => frameBox(b, F, x0, x1, z0, z1, y0, y1, c);
-    const X = HX + EDGE, Z = HZ + EDGE, top = FLOOR + RIM;
-    box(m, -X, X, 0.02, FLOOR, -Z, Z, DARK);
-    /** A wall of woven bands between two corners of the floor plan. */
-    const weave = (b: MeshBuilder, x0: number, x1: number, z0: number, z1: number) => {
-        const n = 8, h = (top - FLOOR) / n;
-        for (let i = 0; i < n; i++) box(b, x0, x1, FLOOR + i * h, FLOOR + (i + 1) * h - 0.012, z0, z1, i % 2 ? WICKER : DARK);
-        box(b, x0 - 0.03, x1 + 0.03, top - 0.02, top + 0.07, z0 - 0.03, z1 + 0.03, LEATHER);
-    };
-    weave(m, HX, X, -Z, Z); weave(m, -HX, HX, -Z, -HZ); weave(m, -HX, HX, HZ, Z);
-    weave(m, -X, -HX, -Z, -GATE / 2); weave(m, -X, -HX, GATE / 2, Z);
-    // the burner on four poles, the ropes up to the mouth
-    const by = FLOOR + 2.25, ropes = new MeshBuilder();
-    for (const x of [-1, 1]) for (const z of [-1, 1]) {
-        box(m, x * HX - 0.03, x * HX + 0.03, top, by, z * HZ - 0.03, z * HZ + 0.03, STEEL);
-        const a: V3 = [x * HX, by, z * HZ], b: V3 = [x * 0.85, MOUTH + 0.05, z * 0.85];
-        for (const w of [0.018, -0.018]) ropes.quad([a[0] - w, a[1], a[2]], [a[0] + w, a[1], a[2]], [b[0] + w, b[1], b[2]], [b[0] - w, b[1], b[2]], ROPE, [0, 0, w > 0 ? 1 : -1]);
-        ropes.quad([a[0], a[1], a[2] - 0.018], [a[0], a[1], a[2] + 0.018], [b[0], b[1], b[2] + 0.018], [b[0], b[1], b[2] - 0.018], ROPE, [1, 0, 0]);
-    }
-    for (const z of [-HZ, HZ]) box(m, -HX, HX, by - 0.03, by + 0.03, z - 0.025, z + 0.025, STEEL);
-    box(m, -HX, HX, by - 0.03, by + 0.03, -0.03, 0.03, STEEL);
-    box(m, -0.3, 0.3, by - 0.1, by + 0.16, -0.22, 0.22, STEEL);
-    const gate = new MeshBuilder(); weave(gate, -X, -HX, -GATE / 2, GATE / 2);
-    // the bag beside the basket
-    const bag = new MeshBuilder();
-    for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2, b = ((i + 1) / 12) * Math.PI * 2, r = 0.62, y = r * 0.8;
-        const p = (t: number, z: number, k = 1): V3 => [2.9 + Math.cos(t) * r * k, y + Math.sin(t) * r * 0.8 * k, z];
-        bag.quad(p(a, -1.1), p(b, -1.1), p(b, 1.1), p(a, 1.1), CANVAS, [Math.cos((a + b) / 2), Math.sin((a + b) / 2), 0]);
-        for (const z of [-1, 1]) bag.tri(p(a, z * 1.1), p(b, z * 1.1), [2.9, y, z * 1.28], CANVAS, [0, 0, z]);
-    }
-    return { basket: m.geometry(), ropes: ropes.geometry(), gate: gate.geometry(), bag: bag.geometry() };
+/** One for the sky, basket and all, in one mesh: finer the nearer it is drawn (0: near). */
+export function small(step: 0 | 1 | 2): BufferGeometry {
+    const e = step === 0 ? envelope(GORES, FULL) : step === 1 ? envelope(GORES, [0, 0.12, 0.28, 0.44, 0.6, 0.76, 0.88, 0.96, 1]) : envelope(10, [0, 0.26, 0.52, 0.74, 0.92, 1]);
+    const parts: BufferGeometry[] = [new BoxGeometry(2 * HX, RIM, 2 * HZ).translate(0, FLOOR + RIM / 2, 0)];
+    if (step < 2) for (const x of [-1, 1]) for (const z of [-1, 1]) parts.push(rod(new Vector3(x * HX * 0.95, FLOOR + RIM, z * HZ * 0.95), new Vector3(x * 0.85, MOUTH + 0.1, z * 0.85), 0.03, 3));
+    const b = joined(parts), n = b.attributes.position!.count, m = e.attributes.position!.count;
+    const both = (name: string, more: ArrayLike<number>) => { const a = new Float32Array((m + n) * 3); a.set(e.attributes[name]!.array); a.set(more, m * 3); e.setAttribute(name, new BufferAttribute(a, 3)); };
+    both('cloth', Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 2 ? 1 : 0)));
+    both('position', b.attributes.position!.array); both('normal', b.attributes.normal!.array);
+    e.setIndex([...e.index!.array, ...Array.from({ length: n }, (_, i) => m + i)]);
+    b.dispose();
+    return e;
 }
-/** Where the flame is (its frame). */
-export const FLAME: V3 = [0, FLOOR + 2.42, 0];
+
+const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => painted(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), c);
+const tube = (a: V3, b: V3, r: number, c: string, n = 6) => painted(rod(new Vector3(...a), new Vector3(...b), r, n), c);
+
+/** The wicker walls; what else there is in and over the basket; the gate by itself; the bag with the envelope in it. */
+export function basket() {
+    const X = HX + EDGE, Z = HZ + EDGE, top = FLOOR + RIM;
+    const wall = (x0: number, x1: number, z0: number, z1: number) => box(x0, x1, FLOOR - 0.1, top, z0, z1, WICKER);
+    /** The padded leather along an edge, and a band of it lower down. */
+    const pad = (x0: number, z0: number, x1: number, z1: number) => [tube([x0, top + 0.02, z0], [x1, top + 0.02, z1], 0.075, LEATHER, 9)];
+    const m = EDGE / 2;
+    const wicker = joined([wall(HX, X, -Z, Z), wall(-HX, HX, -Z, -HZ), wall(-HX, HX, HZ, Z), wall(-X, -HX, -Z, -GATE / 2), wall(-X, -HX, GATE / 2, Z)]);
+    const gate = joined([wall(-X, -HX, -GATE / 2, GATE / 2), box(-X - 0.012, -HX + 0.012, FLOOR + 0.62, FLOOR + 0.68, -GATE / 2, GATE / 2, LEATHER)]);
+    const f: BufferGeometry[] = [
+        box(-X, X, 0.02, FLOOR, -Z, Z, DARK),
+        ...pad(X - m, -Z + m, X - m, Z - m), ...pad(-X + m, -Z + m, X - m, -Z + m), ...pad(-X + m, Z - m, X - m, Z - m), ...pad(-X + m, -Z + m, -X + m, Z - m),
+    ];
+    // runners under it
+    for (const z of [-0.7, 0, 0.7]) f.push(box(-X, X, -0.01, 0.05, z - 0.05, z + 0.05, DARK));
+    const by = FLOOR + 2.25;
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+        // leather round the corners, the padded poles up to the burner's frame
+        f.push(tube([x * (X - m), 0.03, z * (Z - m)], [x * (X - m), top, z * (Z - m)], 0.07, LEATHER, 8), painted(new SphereGeometry(0.082, 8, 6).translate(x * (X - m), top + 0.02, z * (Z - m)), LEATHER));
+        f.push(tube([x * (HX - 0.03), top, z * (HZ - 0.03)], [x * (HX * 0.8), by, z * (HZ * 0.8)], 0.036, PAD, 7));
+        // a gas tank in each corner, strapped to the wall, and its hose up along the pole
+        const tx = x * (HX - 0.13), tz = z * (HZ - 0.13);
+        f.push(tube([tx, FLOOR, tz], [tx, FLOOR + 0.72, tz], 0.12, TANK, 12), painted(placed(new SphereGeometry(0.12, 12, 5, 0, 6.3, 0, 1.57), [tx, FLOOR + 0.72, tz], [1, 0.5, 1]), TANK));
+        for (const y of [0.2, 0.55]) f.push(tube([tx, FLOOR + y, tz], [tx, FLOOR + y + 0.04, tz], 0.126, LEATHER, 12));
+        f.push(tube([tx, FLOOR + 0.78, tz], [tx, FLOOR + 0.86, tz], 0.025, BRASS), tube([tx, FLOOR + 0.84, tz], [x * (HX * 0.78), by - 0.05, z * (HZ * 0.76)], 0.014, '#2a2a2c', 5));
+        // the wires from the frame, three from each corner, to the mouth
+        const c = Math.atan2(x * HX, z * HZ);
+        for (const s of [-0.3, 0, 0.3]) f.push(tube([x * HX * 0.8, by, z * HZ * 0.8], [Math.sin(c + s) * 1.13, MOUTH + 0.04, Math.cos(c + s) * 1.13], 0.011, STEEL, 4));
+    }
+    const [fx, fz] = [HX * 0.8, HZ * 0.8];
+    for (const s of [-1, 1]) f.push(tube([-fx, by, s * fz], [fx, by, s * fz], 0.022, STEEL), tube([s * fx, by, -fz], [s * fx, by, fz], 0.022, STEEL));
+    f.push(tube([-fx, by, 0], [fx, by, 0], 0.02, STEEL), tube([0, by, -fz], [0, by, fz], 0.02, STEEL));
+    // the two burners: the coil the gas is warmed in, the can round it, the valve one pulls
+    for (const x of [-0.17, 0.17]) {
+        f.push(tube([x, by - 0.12, 0], [x, by + 0.02, 0], 0.07, BRASS, 10));
+        for (const y of [0.05, 0.1, 0.15]) f.push(painted(placed(new TorusGeometry(0.115, 0.017, 5, 14), [x, by + y, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), STEEL));
+        f.push(painted(new CylinderGeometry(0.15, 0.15, 0.13, 14, 1, true).translate(x, by + 0.08, 0), '#7b8084'), tube([x, by - 0.1, 0.03], [x, by - 0.2, 0.2], 0.012, '#b8322a'));
+    }
+    // rope handles outside
+    for (const x of [-0.75, 0.75]) for (const z of [-1, 1]) f.push(painted(placed(new TorusGeometry(0.11, 0.016, 5, 10, Math.PI), [x, FLOOR + 0.78, z * (Z + 0.01)], [1, 1, 1], [Math.PI, 0, 0]), ROPE));
+    // the bag beside the basket
+    const bag = joined([painted(placed(new SphereGeometry(0.62, 14, 9), [2.9, 0.5, 0], [1, 0.8, 2]), CANVAS), ...[-0.5, 0.5].map((z) => painted(placed(new TorusGeometry(0.6, 0.025, 5, 16), [2.9, 0.5, z], [1, 0.8, 1]), LEATHER))]);
+    return { wicker, gate, fittings: joined(f), bag };
+}
