@@ -135,3 +135,27 @@ test('the cue ball is placed only on the bed, clear of the balls, behind the hea
 test('the shots the Velt server runs too give the fixture exactly', () => {
     assert.deepEqual(poolSummary(), POOL_FIXTURE);
 });
+
+test('a ball that comes to rest past a pocket mouth, over the hole, falls in', () => {
+    // past the line from jaw to jaw of a corner, and of a side pocket: in
+    const corner = poolShoot([poolBall(0, 0, 0), poolBall(1, POOL_HW - 0.01, -POOL_HL + 0.012)], { dx: 0, dy: 1, power: 0, side: 0, spin: 0 });
+    assert.deepEqual(corner.potted, [1]);
+    assert.equal(corner.balls[1].hole, 1);
+    const side = poolShoot([poolBall(0, 0, 0), poolBall(9, -POOL_HW - 0.005, 0.01)], { dx: 0, dy: 1, power: 0, side: 0, spin: 0 });
+    assert.deepEqual(side.potted, [9]);
+    assert.equal(side.balls[1].hole, 4);
+    // in the mouth but short of that line it stays on the table, as one resting against a jaw
+    const jaw = poolShoot([poolBall(0, 0, 0), poolBall(1, POOL_HW - POOL_R, POOL_HL - POOL_CORNER + 0.01)], { dx: 0, dy: 1, power: 0, side: 0, spin: 0 });
+    assert.deepEqual(jaw.potted, []);
+});
+
+test('the cue ball rolled slowly into a corner never rests in its mouth: it is on the bed or in', () => {
+    // these used to stop between the jaws, drawn on the black hole and played on from there
+    const a = (35.5 * Math.PI) / 180;
+    for (let p = 0.12; p < 0.145; p += 0.006) {
+        const r = poolShoot([poolBall(0, POOL_HW - 0.5, POOL_HL - 0.6)], { dx: Math.sin(a), dy: Math.cos(a), power: p, side: 0, spin: 0 });
+        const c = r.balls[0];
+        assert.ok(c.hole >= 0 || Math.abs(c.x) + Math.abs(c.y) <= POOL_HW + POOL_HL - POOL_CORNER, `power ${p.toFixed(3)}: rests at ${c.x.toFixed(3)}, ${c.y.toFixed(3)}`);
+        if (c.hole >= 0) assert.deepEqual(r.potted, [0]);
+    }
+});
