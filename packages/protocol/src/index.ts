@@ -31,6 +31,7 @@ export * from './buses.ts';
 export * from './refuse.ts';
 export * from './sweref.ts';
 export * from './notes.ts';
+export * from './plays.ts';
 export * from './news.ts';
 export * from './wishes.ts';
 export * from './dots.ts';

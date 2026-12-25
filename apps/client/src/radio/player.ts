@@ -27,6 +27,7 @@ import { musicTaken } from './ownMusic.ts';
 import { songCache } from '../music/songCache.ts';
 import { music } from '../music/store.ts';
 import { radioFile, setRadioFiles } from './files.ts';
+import { Listen, sendPlay } from '../plays/listen.ts';
 
 /** Schedule a clip this long before it plays (ms); a song's element is made this long before (ms). */
 const START_AHEAD = 2_000, SONG_AHEAD = 25_000;
@@ -50,6 +51,10 @@ export class RadioPlayer {
     private songPlan = '';
     /** of those, the ones still to be fetched */
     private songsWanted: string[] = [];
+    /** the song on air and how long it has been heard, for counting it as played (plays/listen.ts) */
+    private listen = new Listen();
+    private onAir = -1;
+    private heardAt = 0;
     private timer = 0;
 
     start() {
@@ -112,6 +117,18 @@ export class RadioPlayer {
         if (this.songPlan) { this.songPlan = ''; this.songsWanted = []; if (!music.playing) songCache.want([], new Set()); }
     }
 
+    /** Counts the song on air as played once it has been heard long enough (a new airing counts anew). */
+    private hear(around: RadioPlay[], now: number, audible: boolean) {
+        const t = performance.now(), dt = (t - this.heardAt) / 1000;
+        this.heardAt = t;
+        const p = around.find((x) => x.kind === 'song' && x.song && x.at <= now && now < x.at + x.dur * 1000);
+        if (!p?.song) return;
+        if (p.at !== this.onAir) { this.onAir = p.at; this.listen.start(p.song.id); return; }
+        if (!audible) return;
+        const played = this.listen.hear(p.song.id, Math.min(dt, 1), p.dur);
+        if (played) sendPlay(played, 'radio');
+    }
+
     private tick() {
         const id = document.hidden || musicTaken() ? '' : radio.station;
         const st = id ? openById(id) : null;   // (never another place's station)
@@ -124,6 +141,7 @@ export class RadioPlayer {
         this.out!.gain.setTargetAtTime(radio.volume * radio.volume, ac.currentTime, 0.05);
         const now = serverNow();
         const around = playsAround(st, now);
+        this.hear(around, now, !radio.blocked && radio.volume > 0);
         const list = ahead(around, now);
         // the songs: the music player's cache keeps them on the device (one download at a time), so
         // the next one plays from the disk, and a song heard before needs no network at all

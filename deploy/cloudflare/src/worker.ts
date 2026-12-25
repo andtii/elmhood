@@ -43,8 +43,10 @@
 //     from D1, the lists in the Durable Object's storage.
 import { DurableObject } from 'cloudflare:workers';
 import { jsonReply } from '../../../packages/protocol/src/api.ts';
-import { handleNotes, NOTE_POSTER_HEADER, NOTES_PATH, posterOf, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
+import { AddressLimiter } from '../../../packages/protocol/src/addressLimiter.ts';
+import { handleNotes, NOTE_POSTER_HEADER, NOTES_PATH, posterOf, NOTE, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { findPoster } from '../../../packages/protocol/src/poster.ts';
+import { handlePlays, PLAY, PLAYS_PATH, type PlayCount, type PlayStore } from '../../../packages/protocol/src/plays.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order } from '../../../packages/protocol/src/jointoken.ts';
 import { keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
@@ -174,7 +176,7 @@ const PORT = 8080;
 const SIZE = 'lite';
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
-const WORKER_PATHS = new Set(['/notes', '/weather', '/wishes', '/folkan']);
+const WORKER_PATHS = new Set(['/notes', '/weather', '/wishes', '/folkan', '/plays']);
 /** The Durable Object answers /events itself, from the kommun's calendar page; an iCalendar feed
  *  (or a source named on purpose) is the game server's. */
 const eventsHere = (env: Env) => !env.EVENTS_ICS_URL && ['', 'auto', 'almhult'].includes((env.EVENTS_SOURCE ?? '').trim().toLowerCase());
@@ -360,7 +362,7 @@ async function api(request: Request, env: Env): Promise<Response> {
         if (admin) {
             await ensureGraffitiSchema(env.DB!);
             const game = town(env);
-            const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id), server: (since) => game.server(since), load: loads(env), tags: d1TagStore(env.DB!) };
+            const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id), plays: () => game.playCounts(), server: (since) => game.server(since), load: loads(env), tags: d1TagStore(env.DB!) };
             return await handleAdmin(request, d1AdminStore(env.DB!), here);
         }
         if (scores) {
@@ -450,7 +452,7 @@ function loads(env: Env): LoadApi {
 
 export class GameServer extends DurableObject<Env> {
     private starting: Promise<void> | null = null;
-    private limiter = new PostLimiter();
+    private limiter = new AddressLimiter(NOTE);
     private feed: EventsFeed | null = null;
     private weather = new WeatherCache({ key: this.env.TRAFIKVERKET_API_KEY, radar: true });
     /** where the players' wishes are (wishes.ts): GitHub's file, read at most once a minute and only while somebody asks */
@@ -526,6 +528,7 @@ export class GameServer extends DurableObject<Env> {
         if (path === WEATHER_PATH) return this.weather.reply();
         if (path === WISHES_PATH) return this.wishes.reply();
         if (path === FOLKAN_PATH) return this.folkan.reply(request.url);
+        if (path === PLAYS_PATH) return handlePlays(request, this.playStore(), this.playLimiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
         if (WORKER_PATHS.has(path)) return this.notes(request);
         if (path === EVENTS_PATH && eventsHere(this.env)) return this.events(request);
         if (path === '/health') return this.health(request);
@@ -589,6 +592,23 @@ export class GameServer extends DurableObject<Env> {
             put: (note, token) => storage.put(`note:${note.id}`, { note, token }),
             remove: async (id) => { await storage.delete(`note:${id}`); },
         };
+    }
+
+    // How many times each song has been played (plays.ts): one value per song, nothing about who.
+    private playLimiter = new AddressLimiter(PLAY);
+    private playStore(): PlayStore {
+        const storage = this.ctx.storage;
+        return {
+            get: async (song) => (await storage.get<PlayCount>(`play:${song}`)) ?? null,
+            put: (c) => storage.put(`play:${c.song}`, c),
+            all: async () => [...(await storage.list<PlayCount>({ prefix: 'play:' })).values()],
+            size: async () => (await storage.list({ prefix: 'play:', limit: 5000 })).size,
+        };
+    }
+
+    async playCounts(): Promise<PlayCount[]> {
+        await this.arrive();
+        return this.playStore().all();
     }
 
     private notes(request: Request): Promise<Response> {

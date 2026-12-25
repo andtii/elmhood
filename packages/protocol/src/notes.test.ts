@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanText, handleNotes, mentionRuns, mentionsIn, NOTE, PostLimiter, type Note, type NoteStore } from './notes.ts';
+import { AddressLimiter } from './addressLimiter.ts';
+import { cleanText, handleNotes, mentionRuns, mentionsIn, NOTE, type Note, type NoteStore } from './notes.ts';
 
 const memStore = (): NoteStore & { rows: { note: Note; token: string }[] } => {
   const rows: { note: Note; token: string }[] = [];
@@ -30,7 +31,7 @@ test('text is cleaned and cut', () => {
 });
 
 test('put up, list, and only the author may take down', async () => {
-  const store = memStore(), lim = new PostLimiter();
+  const store = memStore(), lim = new AddressLimiter(NOTE);
   const r = await handleNotes(post('Idé: @Andreas bygg en kiosk'), store, lim, 'ip1', 1000);
   assert.equal(r.status, 200);
   const { note } = await r.json() as { note: Note };
@@ -47,7 +48,7 @@ test('put up, list, and only the author may take down', async () => {
 });
 
 test('refuses empty notes, unknown boards, and posting too fast', async () => {
-  const store = memStore(), lim = new PostLimiter();
+  const store = memStore(), lim = new AddressLimiter(NOTE);
   assert.equal((await handleNotes(post('   '), store, lim, 'a', 0)).status, 400);
   assert.equal((await handleNotes(post('x', { board: 'Bad Board!' }), store, lim, 'a', 0)).status, 400);
   assert.equal((await handleNotes(post('ett'), store, lim, 'a', 0)).status, 200);
@@ -57,19 +58,19 @@ test('refuses empty notes, unknown boards, and posting too fast', async () => {
 });
 
 test('a full board refuses new notes', async () => {
-  const store = memStore(), lim = new PostLimiter();
+  const store = memStore(), lim = new AddressLimiter(NOTE);
   for (let i = 0; i < NOTE.perBoard; i++) await handleNotes(post('n' + i), store, lim, 'ip' + i, 0);
   assert.equal(store.rows.length, NOTE.perBoard);
   assert.equal((await handleNotes(post('en till'), store, lim, 'new', 0)).status, 409);
 });
 
 test('only Idéväggen takes notes: a made-up board is refused', async () => {
-  const store = memStore(), lim = new PostLimiter();
+  const store = memStore(), lim = new AddressLimiter(NOTE);
   assert.equal((await handleNotes(post('x', { board: 'egen-tavla' }), store, lim, 'a', 0)).status, 400);
 });
 
 test('where there are accounts: a session, the own name, the word list, and members only', async () => {
-  const store = memStore(), lim = new PostLimiter();
+  const store = memStore(), lim = new AddressLimiter(NOTE);
   const guest = { pid: 'p_gggggggggg', name: 'Gästen', kind: 'guest' as const };
   const ann = { pid: 'p_aaaaaaaaaa', name: 'Ann', kind: 'account' as const };
   const blocked = (t: string) => t.includes('fult');

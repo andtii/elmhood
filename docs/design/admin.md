@@ -100,7 +100,7 @@ everything else here. Numbers only: no names, addresses or chat text. Nothing of
 ## The page
 
 A menu down the left side: Översikt, Spelare (I stan nu, Sök, Avstängda), Ordning (Anmälningar, Lappar), Servern
-(Läget nu, Belastningstest), Dev (Tavlan, Epics, Pull requests) and Team (Personal, Logg). From 700 to 1100 px it is a
+(Läget nu, Belastningstest), Dev (Tavlan, Epics, Pull requests), Stan (Hälsningstavlan, Lyssningar) and Team (Personal, Logg). From 700 to 1100 px it is a
 rail of icons whose sub-menus fly out, and on a phone a bar at the bottom and a drawer. Each page has an address
 (`/admin/#lappar`; `apps/client/src/admin/pages.ts`), so back, reload and links work. A moderator's menu lacks what
 only admins have; the server refuses it too.

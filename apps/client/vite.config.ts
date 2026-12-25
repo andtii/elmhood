@@ -9,7 +9,9 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
-import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
+import { AddressLimiter } from '../../packages/protocol/src/addressLimiter.ts';
+import { handleNotes, NOTE, NOTES_PATH, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
+import { handlePlays, PLAY, PLAYS_PATH, type PlayCount, type PlayStore } from '../../packages/protocol/src/plays.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { FRIENDS_PATH, handleFriends, memoryFriendStore } from '../../packages/protocol/src/friends.ts';
 import { handleReport, handleReportList, memoryReportStore } from '../../packages/protocol/src/report.ts';
@@ -43,7 +45,7 @@ import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packag
 import { GREETING, GREETING_PATH, handleGreeting, memoryGreetingStore } from '../../packages/protocol/src/greeting.ts';
 import { greetingAdmin } from '../../packages/protocol/src/greetingAdmin.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
-import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
+import { devFile, devList, oneAtATime } from '../../tools/scripts/devFile.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
 import { grown, packed, startFiles, type StartSize, weighed } from '../../tools/scripts/startSize.ts';
@@ -91,7 +93,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), flygLand(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devGreeting(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
+    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devPlays(), devAccounts(), mapImage(), midBlocks(), flygLand(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devGreeting(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -200,37 +202,41 @@ function watchTown(): Plugin {
  * (packages/protocol/src/notes.ts), kept in a git-ignored file so notes survive a restart.
  */
 function devNotes(): Plugin {
-    const store = devNoteStore();
-    const limiter = new PostLimiter();
+    const store = devNoteStore(), limiter = new AddressLimiter(NOTE);
     // with JOIN_KEY, who posts is the session's player, as on elmhood.com (read from devAccounts' file)
     const playersFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url)));
-    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
-        server.middlewares.use('/notes', (req, res) => {
-            let body = '';
-            req.on('data', (c) => { body += c; });
-            req.on('end', async () => {
-                const reads = req.method === 'GET' || req.method === 'HEAD';
-                const sec = Math.floor(Date.now() / 1000);
-                const poster = !reads && devSecret('JOIN_KEY') ? await findPoster(req.headers.cookie ?? null, memoryAdminStore(playersFile.load()), sec) : undefined;
-                const members = devSecret(MEMBERS_ONLY_SETTING) === '1';
-                const r = await handleNotes(new Request('http://dev/notes', { method: req.method, body: reads ? undefined : body }), store, limiter, req.socket.remoteAddress ?? 'dev', Date.now(), { poster, members });
-                res.statusCode = r.status;
-                r.headers.forEach((v, k) => res.setHeader(k, v));
-                res.end(await r.text());
-            });
-        });
-    };
-    return { name: 'elmhood:dev-notes', configureServer: mw, configurePreviewServer: mw };
+    return devApi('elmhood:dev-notes', NOTES_PATH, async (r, who) => {
+        const reads = r.method === 'GET' || r.method === 'HEAD';
+        const poster = !reads && devSecret('JOIN_KEY') ? await findPoster(r.headers.get('cookie'), memoryAdminStore(playersFile.load()), Math.floor(Date.now() / 1000)) : undefined;
+        return handleNotes(r, store, limiter, who, Date.now(), { poster, members: devSecret(MEMBERS_ONLY_SETTING) === '1' });
+    });
+}
+
+/**
+ * /plays in dev and preview: how many times each song has been played (packages/protocol/src/plays.ts),
+ * as the Worker's Durable Object counts them on elmhood.com, in a git-ignored file.
+ */
+function devPlays(): Plugin {
+    const store = devPlayStore(), limiter = new AddressLimiter(PLAY);
+    return devApi('elmhood:dev-plays', PLAYS_PATH, (r, who) => handlePlays(r, store, limiter, who));
 }
 
 function devNoteStore(): NoteStore {
-    const file = fileURLToPath(new URL('./node_modules/.elmhood-notes.json', import.meta.url));
-    type Row = { note: Note; token: string };
-    const load = (): Row[] => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return []; } };
+    const list = devList<{ note: Note; token: string }>(fileURLToPath(new URL('./node_modules/.elmhood-notes.json', import.meta.url)), (x) => x.note.id);
     return {
-        all: async () => load(),
-        put: async (note, token) => writeFileSync(file, JSON.stringify([...load().filter((x) => x.note.id !== note.id), { note, token }])),
-        remove: async (id) => writeFileSync(file, JSON.stringify(load().filter((r) => r.note.id !== id))),
+        all: async () => list.all(),
+        put: async (note, token) => list.put({ note, token }),
+        remove: async (id) => list.remove(id),
+    };
+}
+
+function devPlayStore(): PlayStore {
+    const list = devList<PlayCount>(fileURLToPath(new URL('./node_modules/.elmhood-plays.json', import.meta.url)), (c) => c.song);
+    return {
+        get: async (song) => list.all().find((c) => c.song === song) ?? null,
+        put: async (c) => list.put(c),
+        all: async () => list.all(),
+        size: async () => list.all().length,
     };
 }
 
@@ -320,6 +326,7 @@ function devAccounts(): Plugin {
             },
             load: loadApi(localLeader({ port: ports.server, key, town: () => buildLoadTown(root) }), 'dev'),
             notes: async () => (await notes.all()).map((x) => x.note),
+            plays: () => devPlayStore().all(),
             removeNote: async (id) => {
                 const n = (await notes.all()).find((x) => x.note.id === id)?.note ?? null;
                 if (n) await notes.remove(id);
@@ -901,8 +908,9 @@ function devTurn(): Plugin {
 
 /** A dev middleware for one of the Worker's APIs: the request (its body up to `max` bytes) as a fetch
  *  Request at its full path (connect strips the path it is mounted at), the Response written back.
- *  The host is the dev server's own, so the API's same-origin check sees what the Worker would. */
-function asRequest(path: string, max: number, handle: (r: Request) => Promise<Response>) {
+ *  The host is the dev server's own, so the API's same-origin check sees what the Worker would.
+ *  `who`: the caller's address, for the APIs that limit how often one may send. */
+function asRequest(path: string, max: number, handle: (r: Request, who: string) => Promise<Response>) {
     return (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
         const parts: Buffer[] = [];
         let size = 0;
@@ -912,12 +920,21 @@ function asRequest(path: string, max: number, handle: (r: Request) => Promise<Re
             for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
             const bare = req.method === 'GET' || req.method === 'HEAD';
             const rest = req.url === '/' ? '' : req.url ?? '';
-            const r = await handle(new Request(`http://${req.headers.host ?? 'dev'}${path}${rest}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }));
+            const r = await handle(new Request(`http://${req.headers.host ?? 'dev'}${path}${rest}`, { method: req.method, headers, body: bare ? undefined : new Uint8Array(Buffer.concat(parts)) }), req.socket.remoteAddress ?? 'dev');
             res.statusCode = r.status;
             r.headers.forEach((v, k) => res.setHeader(k, v));
             res.end(Buffer.from(await r.arrayBuffer()));
         });
     };
+}
+
+/** One of the APIs the Worker's Durable Object answers by itself, as a plugin for dev and preview: `handle`
+ *  gets the whole body, and says itself what is too much. */
+function devApi(name: string, path: string, handle: (r: Request, who: string) => Promise<Response>): Plugin {
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        server.middlewares.use(path, asRequest(path, Infinity, handle));
+    };
+    return { name, configureServer: mw, configurePreviewServer: mw };
 }
 
 /**
