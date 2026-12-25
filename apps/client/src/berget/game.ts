@@ -6,6 +6,7 @@ import { LITE, LITEST, TOUCH } from '../device.ts';
 import { gameScreen } from '../games/gameScreen.ts';
 import { BERGET, named, padHelp } from '../input/games.ts';
 import { hands, told as asPlayed } from '../input/playing.ts';
+import { serverNow } from '../net/clock.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import type { Baked } from './bake.ts';
 import { among, BEAST_DT, hunter, makeBeasts, stepBeasts, type BeastEvent } from './beasts.ts';
@@ -21,6 +22,7 @@ import { behind, play, readTape, record, tick, type Recorder, type Tape } from '
 import { lead, runSlide, type SlideEvent } from './slide.ts';
 import { along, beside, RAIL_NAME } from './rails.ts';
 import { Sound } from './sound.ts';
+import { count, dayOf, isDone, jobsOf, today, type Did } from './today.ts';
 import { AVALANCHE, CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, parkFall, parkTrick, runPark, STARTS, type ContestId, type Park, type ParkEvent, type Start } from './tricks.ts';
 import { MountainView } from './view/scene.ts';
 import './berget.css';
@@ -30,7 +32,7 @@ const here = signal({ on: false });
 let out = () => {};
 gameScreen({ on: () => here.on, full: true, ownStart: true, leave: () => out() });
 
-const PICK = 'elmhood:fjallet-val', BEST = 'elmhood:fjallet-basta', JUMPS = 'elmhood:fjallet-hopp', TIMES = 'elmhood:fjallet-lopp', FEATS = 'elmhood:fjallet-trick', SHADE = 'elmhood:fjallet-skuggning:', LOUD = 'elmhood:fjallet-ljud';
+const PICK = 'elmhood:fjallet-val', BEST = 'elmhood:fjallet-basta', JUMPS = 'elmhood:fjallet-hopp', TIMES = 'elmhood:fjallet-lopp', FEATS = 'elmhood:fjallet-trick', SHADE = 'elmhood:fjallet-skuggning:', LOUD = 'elmhood:fjallet-ljud', TODAY = 'elmhood:fjallet-uppdrag';
 const WISH: Record<Wish, string> = { flip: 'volt klarad', spin: 'helt varv klarat', grab: 'grepp klarat' }, MEDAL = ['I mål', 'Brons', 'Silver', 'Guld'];
 const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 const el = (cls: string, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
@@ -81,6 +83,16 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     /** Off from one of the places on the map, with a push: one is under way without knowing a key. */
     const top = (s: Start = STARTS[0]!) => { if (!view) return; r = newRider(view.world, gear, s.x, s.z, s.yaw); r.vx = Math.sin(s.yaw) * s.v; r.vz = Math.cos(s.yaw) * s.v; park = null; whole = s === STARTS[0]; view.beasts = makeBeasts(view.world); view.race = view.slide = null; rec = tape = null; ticks = 0; herds = 0; landedIn = home = false; view.cut(); berget.probe.rider = r; };
 
+    // ---------- the day's three jobs (today.ts) ----------
+    let jobs = today(loadJson(TODAY), dayOf(serverNow()));
+    const newDay = () => { const d = dayOf(serverNow()); if (d !== jobs.day) jobs = today(jobs, d); };
+    const did = (d: Did) => {
+        newDay(); const c = count(jobs, d); if (c.changed) saveJson(TODAY, jobs);
+        for (const j of c.done) { say('Uppdrag klart', j.text, 'bonus long'); sound.bells([784, 988, 1175]); }
+        if (c.all) { say('Alla uppdrag klara', 'Nya i morgon', 'bonus long'); sound.bells([523, 659, 784, 1047, 1319]); }
+    };
+    const jobList = () => { newDay(); return `<section class="bg-jobs" aria-label="Dagens uppdrag"><h2>Dagens uppdrag</h2><ul>${jobsOf(jobs.day).map((j, i) => `<li class="${isDone(jobs, i) ? 'done' : ''}"><i></i><span>${j.text}</span>${isDone(jobs, i) ? '<q>klart</q>' : j.goal > 1 ? `<q>${jobs.n[i]} av ${j.goal}</q>` : ''}</li>`).join('')}</ul>${jobs.days ? `<p>Du har klarat alla tre ${jobs.days === 1 ? 'en dag' : `${jobs.days} dagar`}</p>` : ''}</section>`; };
+
     // ---------- the screens ----------
     const parts = { mountain: 0, models: 0 };
     over.className = 'bg-over bg-load';
@@ -96,6 +108,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
             <div class="bg-gears">${card('ski', 'Skidor', 'Snabba från kant till kant. Fortast rakt fram.')}${card('board', 'Snowboard', 'Djupa svängar. Flyter i lössnö, snurrar lätt.')}</div>
             <div class="bg-times" role="group" aria-label="Tid på dygnet">${([[false, 'Dag'], [true, 'Kväll']] as const).map(([e, n]) => `<button data-evening="${e ? 1 : 0}" class="${e === evening ? 'on' : ''}" aria-pressed="${e === evening}">${n}</button>`).join('')}</div>
             <div class="bg-row"><button class="bg-go">Åk från toppen</button><button class="bg-second bg-tomap">Fjällkarta</button></div>
+            ${jobList()}
             <dl class="bg-keys">${hands() === 'pad' ? padHelp(BERGET) : TOUCH ? '<div><dt>Spaken</dt><dd>sväng, fart framåt, broms bakåt</dd></div><div><dt>Hopp</dt><dd>håll och släpp</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, sväng för att vrida dig</dd></div>' : `<div><dt>A D</dt><dd>sväng, i luften snurra</dd></div><div><dt>W</dt><dd>fart, i luften framåtvolt</dd></div><div><dt>S</dt><dd>broms, i luften bakåtvolt</dd></div><div><dt>Mellanslag</dt><dd>håll och släpp för hopp</dd></div><div><dt>J K L I</dt><dd>grepp i luften</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, A D vrider dig</dd></div><div><dt>R T</dt><dd>res dig, till toppen</dd></div><div><dt>G</dt><dd>byt skidor och bräda</dd></div><div><dt>F</dt><dd>fjällkarta</dd></div><div><dt>Q</dt><dd>titta bakåt</dd></div>`}</dl>
             ${s ? `<div class="bg-foot">${music.channel()}: ${s.title}, ${s.artist}</div>` : ''}`;
         over.querySelectorAll<HTMLElement>('[data-gear]').forEach((b) => b.addEventListener('click', () => { gear = b.dataset.gear as Gear; keep(); if (r) r.gear = gear; over.querySelectorAll<HTMLElement>('[data-gear]').forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
@@ -106,7 +119,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const ride = () => { if (!view || !r) return; const first = mode === 'menu' || mode === 'map'; map = null; mode = 'ride'; controls.clear(); if (first) view.cut(); view.shot = 'ride'; hud.classList.add('on'); over.className = 'bg-over'; over.innerHTML = ''; music.duck(false); (document.activeElement as HTMLElement | null)?.blur?.(); if (first && !told0) { told0 = true; radio(); } };
     const pause = () => {
         mode = 'pause'; sound.quiet(); music.duck(true); over.className = 'bg-over bg-paused';
-        over.innerHTML = `<div class="bg-title"><h1>Paus</h1></div><button class="bg-go">Fortsätt</button><button class="bg-top">Till toppen</button><button class="bg-tomap">Fjällkarta</button><button class="bg-change">Byt utrustning</button><button class="bg-light">${evening ? 'Byt till dag' : 'Byt till kväll'}</button><label class="bg-vol">Musik<input type="range" min="0" max="1" step="0.05" value="${music.volume}"></label><label class="bg-vol">Fjällets ljud<input type="range" min="0" max="1" step="0.05" value="${loud}"></label>`;
+        over.innerHTML = `<div class="bg-title"><h1>Paus</h1></div><button class="bg-go">Fortsätt</button><button class="bg-top">Till toppen</button><button class="bg-tomap">Fjällkarta</button><button class="bg-change">Byt utrustning</button><button class="bg-light">${evening ? 'Byt till dag' : 'Byt till kväll'}</button><label class="bg-vol">Musik<input type="range" min="0" max="1" step="0.05" value="${music.volume}"></label><label class="bg-vol">Fjällets ljud<input type="range" min="0" max="1" step="0.05" value="${loud}"></label>${jobList()}`;
         q('.bg-go').addEventListener('click', ride); q('.bg-tomap').addEventListener('click', openMap); q('.bg-top').addEventListener('click', () => { top(); ride(); }); q('.bg-change').addEventListener('click', () => { top(); menu(); }); q('.bg-light').addEventListener('click', () => { light(!evening); ride(); });
         over.querySelectorAll<HTMLInputElement>('.bg-vol input').forEach((i, n) => i.addEventListener('input', () => (n ? setLoud : music.setVolume)(Number(i.value))));
     };
@@ -126,9 +139,10 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const events: Event[] = [], handle = (e: Event) => {
         view!.happened(e, r!);
         if (e.type === 'back') { view!.cut(); dip.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], 650); say('Fast', 'Du börjar om en bit upp', 'long'); return; }
+        if (e.type === 'land' || e.type === 'jump') did(e);
         if (e.type === 'land') { flew = e.dist; if (e.hard > 4) controls.shake(Math.min(1, e.hard / 14)); if (e.hard > 2) sound.thud(Math.min(1, e.hard / 13), r!.firm < 0.5); if (e.dist > 14 && e.air > 1) say(`${e.dist.toFixed(0)} m`, 'hopp', 'long'); }
         else if (e.type === 'rail') { sound.clank(view!.world.rails[e.rail]!.kind === 'log'); controls.shake(0.25); }
-        else if (e.type === 'trick') { if (park) { const n = parkTrick(park, e.name, e.points); say(e.name, `+${pts(n)}${n < e.points ? ', samma trick igen ger mindre' : ' i parken'}`); } else say(e.name, `+${pts(e.points)}`); best(); }
+        else if (e.type === 'trick') { if (park) { const n = parkTrick(park, e.name, e.points); say(e.name, `+${pts(n)}${n < e.points ? ', samma trick igen ger mindre' : ' i parken'}`); } else say(e.name, `+${pts(e.points)}`); best(); did(e); }
         else if (e.type === 'jump' && e.k === OVER_TRAIN) { feat('krosa', Math.round(flew)); if (e.first) { saveJson(JUMPS, (Number(loadJson(JUMPS)) || 0) | (1 << e.k)); best(); } }
         else if (e.type === 'jump' && e.first) {
             const k = KICKERS[e.k]!, had = (Number(loadJson(JUMPS)) || 0) | (1 << e.k); saveJson(JUMPS, had); sound.bells(e.wish ? [660, 880, 1320, 1760] : [660, 990]);
@@ -140,7 +154,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     /** Done in a contest: said with its medal, and kept when it is the best yet. */
     const feat = (id: ContestId, n: number) => {
         const c = CONTESTS[id], old = feats(), was = old[id] ?? 0, medal = medalOf(c, n), up = nextUp(c, n); if (n > was) saveJson(FEATS, { ...old, [id]: n });
-        say(`${medal ? `${MEDAL[medal]} ` : ''}${amount(id, n)}`, `${c.name}${n > was && was ? ', nytt rekord' : up ? `, ${MEDAL[medal + 1]!.toLowerCase()} vid ${amount(id, up)}` : ''}`, 'bonus'); sound.bells(medal ? [523, 659, 784, 1047] : [523, 659]);
+        say(`${medal ? `${MEDAL[medal]} ` : ''}${amount(id, n)}`, `${c.name}${n > was && was ? ', nytt rekord' : up ? `, ${MEDAL[medal + 1]!.toLowerCase()} vid ${amount(id, up)}` : ''}`, 'bonus'); sound.bells(medal ? [523, 659, 784, 1047] : [523, 659]); did({ type: 'contest', id, medal });
     };
     /** Fireworks, if what just happened has any (cheer.ts). */
     const cheer = (e: Parameters<typeof rocketsFor>[0]) => { const f = rocketsFor(e); if (f) sound.rockets(view!.fireworks(f.n, f.at, speedOf(r!))); };
@@ -160,7 +174,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
                 const old = (loadJson(TIMES) ?? {}) as Record<string, number>, was = old[c.id], faster = !was || e.time < was; if (faster) saveJson(TIMES, { ...old, [c.id]: e.time });
                 // the ride itself is kept when it is the best there is a tape of
                 if (rec && (!tape || e.time < tape.time)) { rec.tape.time = e.time; rec.tape.gates[c.gates.length - 1] = e.time; saveJson(SHADE + c.id, rec.tape); }
-                say(`${MEDAL[e.medal]} ${clock(e.time)}`, `${c.name}${faster && was ? ', nytt rekord' : ''} ${give(300 + 400 * e.medal)}`, 'bonus'); sound.bells([523, 659, 784, 1047]); cheer(e);
+                say(`${MEDAL[e.medal]} ${clock(e.time)}`, `${c.name}${faster && was ? ', nytt rekord' : ''} ${give(300 + 400 * e.medal)}`, 'bonus'); sound.bells([523, 659, 784, 1047]); cheer(e); did({ type: 'race', course: e.course, missed: e.missed, medal: e.medal });
             }
         }
         if (!v.race) rec = tape = null;
@@ -181,10 +195,10 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         for (const e of beastEvents.splice(0)) {
             if (e.type === 'wake') { sound.roar(1); say('Björn!', 'Åk ifrån den', 'crash'); }
             else if (e.type === 'caught') { sound.roar(0.7); crash(me, 'bear', events); }
-            else if (e.type === 'shaken') { say('Björnen gav upp', give(400), 'bonus'); sound.bells([660, 880]); }
+            else if (e.type === 'shaken') { say('Björnen gav upp', give(400), 'bonus'); sound.bells([660, 880]); did({ type: 'shaken' }); }
         }
         herdT = !me.air && among(v.beasts, me) >= 3 ? herdT + BEAST_DT : 0;
-        if (herdT > 2.5 && herds < 6) { herdT = -4; herds++; say('Med renarna', give(250), 'bonus'); sound.bells([784, 988]); }
+        if (herdT > 2.5 && herds < 6) { herdT = -4; herds++; say('Med renarna', give(250), 'bonus'); sound.bells([784, 988]); did({ type: 'herd' }); }
     };
     // where the mountain ends: down in the valley one is told the way up, over the edge one is taken there
     let told = false;
@@ -209,7 +223,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     };
     /** The words that follow what is round one: the race's clock, the bear behind, the jump ahead. */
     const around = () => {
-        const v = view!, me = r!; let n = 0; for (let i = 0; i < KICKERS.length; i++) if (me.jumps & (1 << i)) n++;
+        const v = view!, me = r!; did({ type: 'speed', kmh: Math.round(speedOf(me) * 3.6) }); let n = 0; for (let i = 0; i < KICKERS.length; i++) if (me.jumps & (1 << i)) n++;
         lamps.textContent = `Hopp ${n} av ${KICKERS.length}`;
         const c = v.race && COURSES[v.race.course]!; racing.classList.toggle('on', !!c || !!park); if (park) { const k = CONTESTS.park, u = nextUp(k, park.points); racing.innerHTML = `<b>${pts(park.points)}</b><span>${k.name}${u ? `, ${MEDAL[medalOf(k, park.points) + 1]!.toLowerCase()} vid ${pts(u)}` : ', guld'}</span>`; } if (c) racing.innerHTML = `<b>${clock(v.race!.t)}</b><span>${c.name}, port ${Math.min(v.race!.next, c.gates.length - 2)} av ${c.gates.length - 2}${v.race!.missed ? `, ${v.race!.missed} missade` : ''}</span>${late === null ? '' : `<em class="${late > 0 ? 'late' : 'early'}">${late > 0 ? '+' : '−'}${Math.abs(late).toFixed(2).replace('.', ',')} s</em>`}`;
         const h = hunter(v.beasts, me), s = v.slide?.on ? Math.max(0, lead(v.slide, me.z)) : -1; bear.classList.toggle('on', !!h || s >= 0); root.classList.toggle('chased', s >= 0);
