@@ -41,4 +41,5 @@
     .dart-score footer { font-size:min(2.5vh,1.48vw) }
 }
 .dart-score nav { position:absolute; left:3%; bottom:3%; text-align:left; font-size:.79em; color:#ffe6ad }
-@media (max-width:950px), (pointer:coarse) { .dart-score nav {display:none} }
+@media (max-width:950px) { .dart-score nav {display:none} }
+:where(html.touch-first) .dart-score nav {display:none}
