@@ -9,6 +9,7 @@ const UA = {
     android: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
     // the old Edge's words on an Xbox (Chrome DevTools' list, 2019) with today's Edge's: what today's says is not known
     xbox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox One) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+    tesla: 'Mozilla/5.0 (X11; GNU/Linux) AppleWebKit/537.36 (KHTML, like Gecko) Chromium/108.0.5359.215 Chrome/108.0.5359.215 Safari/537.36 Tesla/2024.44.25.2',
 };
 const signs = (agent: string, o: Partial<Signs> = {}): Signs => ({ agent, coarse: false, touchPoints: 0, shortSide: 1080, asked: null, ...o });
 
@@ -38,5 +39,12 @@ describe('the picture', () => {
         expect(deviceOf(signs(UA.xbox, { asked: 'off' }))).toMatchObject({ lite: false, dpr: [1, 2] });
         // a touch screen never gets more than it can take
         expect(deviceOf(signs(UA.iphone, { coarse: true, shortSide: 390, asked: 'off' }))).toMatchObject({ lite: true, litest: true });
+    });
+    it("on a car's screen is an iPad's, with the touch controls", () => {
+        expect(deviceOf(signs(UA.tesla))).toMatchObject({ touch: true, phone: false, lite: true, litest: false, smooth: true, dpr: [1, 1.25] });
+    });
+    it('goes by the device, not by the controls chosen for it', () => {
+        expect(deviceOf(signs(UA.iphone, { coarse: true, shortSide: 390, choice: 'off' }))).toMatchObject({ touch: false, phone: false, lite: true, litest: true, dpr: [1, 1.5] });
+        expect(deviceOf(signs(UA.pc, { choice: 'on' }))).toMatchObject({ touch: true, phone: false, lite: false, litest: false, dpr: [1, 2] });
     });
 });
