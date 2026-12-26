@@ -18,6 +18,7 @@ import { beside as by, due, EVERY, hearAll, told as tellRide, type Mate, type Ne
 import { loadModels, type Models } from './models.ts';
 import type { Music } from '../portalgame/music.ts';
 import { COURSES, MISS, runRace, timeMedal, type RaceEvent } from './race.ts';
+import { apart, newName, type Name } from './names.ts';
 import { makeMapScreen, type Done } from './mapscreen.ts';
 import { again, crash, DT, newRider, NO_INPUT, speedOf, step, type Event, type Gear, type Input, type Rider } from './sim.ts';
 import { behind, play, readTape, record, tick, type Recorder, type Tape } from './skuggning.ts';
@@ -97,9 +98,9 @@ export function openBerget(music: Music, onClose: () => void, net?: Net): Berget
     const jobList = () => { newDay(); return `<section class="bg-jobs" aria-label="Dagens uppdrag"><h2>Dagens uppdrag</h2><ul>${jobsOf(jobs.day).map((j, i) => `<li class="${isDone(jobs, i) ? 'done' : ''}"><i></i><span>${j.text}</span>${isDone(jobs, i) ? '<q>klart</q>' : j.goal > 1 ? `<q>${jobs.n[i]} av ${j.goal}</q>` : ''}</li>`).join('')}</ul>${jobs.days ? `<p>Du har klarat alla tre ${jobs.days === 1 ? 'en dag' : `${jobs.days} dagar`}</p>` : ''}</section>`; };
 
     // ---------- riding with the others (live.ts) ----------
-    const mates = new Map<number, Mate>(), tags = new Map<number, HTMLElement>(); let toldAt = 0, listAt = 0, going: boolean | null = null, listed = '';
+    const mates = new Map<number, Mate>(), tags = new Map<number, HTMLElement>(), placed = new Map<number, Name>(); let row: Name[] = [], namedAt = 0, toldAt = 0, listAt = 0, going: boolean | null = null, listed = '';
     const safe = (s: string) => { const e = document.createElement('i'); e.textContent = s; return e.innerHTML; };
-    const alone = () => { telling.ride = undefined; going = null; mates.clear(); for (const t of tags.values()) t.remove(); tags.clear(); if (view) view.mates = []; };
+    const alone = () => { telling.ride = undefined; going = null; mates.clear(); for (const t of tags.values()) t.remove(); tags.clear(); placed.clear(); if (view) view.mates = []; };
     const setLive = (on: boolean) => { live = on && !!net; keep(); if (live) view?.company(); else alone(); mateList(); };
     /** What is said of the others in the menu and the pause, with a way to each. */
     const mateList = () => {
@@ -113,18 +114,21 @@ export function openBerget(music: Music, onClose: () => void, net?: Net): Berget
         if (!live || !view || !r) return;
         const { came, gone } = hearAll(view.world, mates, net!); view.mates = [...mates.values()];
         if (mode === 'ride') { for (const m of came) say(m.name, 'åker också på fjället', 'long'); for (const m of gone) say(m.name, 'lämnade fjället'); }
-        for (const m of gone) { tags.get(m.id)?.remove(); tags.delete(m.id); }
+        for (const m of gone) { tags.get(m.id)?.remove(); tags.delete(m.id); placed.delete(m.id); }
         if (now - listAt >= EVERY) { listAt = now; mateList(); }
         if (mode === 'load') { /* nothing to tell yet */ }
         else if (mode === 'menu') { telling.ride = undefined; going = null; }
         else if (due(now - toldAt, mode === 'ride', going)) { toldAt = now; going = mode === 'ride'; telling.ride = tellRide(r, inp.lean, now, going); }
         for (const m of view.mates) {
-            const p = mode === 'ride' ? view.nameAt(m) : null; let t = tags.get(m.id); if (!p) { if (t) t.style.display = 'none'; continue; }
+            const p = mode === 'ride' ? view.nameAt(m) : null; let t = tags.get(m.id); if (!p) { if (t) { t.style.display = 'none'; t.style.opacity = '0'; } placed.delete(m.id); continue; }
             if (!t) { t = el('bg-name', '<b></b><span></span>'); names.append(t); tags.set(m.id, t); }
-            if (t.firstChild!.textContent !== m.name) t.firstChild!.textContent = m.name;
-            const far = p.d > 25 ? `${Math.round(p.d / 5) * 5} m` : ''; if (t.lastChild!.textContent !== far) t.lastChild!.textContent = far;
-            t.style.display = ''; t.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`; t.style.opacity = String(Math.min(1, (430 - p.d) / 120));
+            t.style.display = ''; let n = placed.get(m.id); if (!n) placed.set(m.id, n = newName(m.id));
+            const far = p.d > 25 ? `${Math.round(p.d / 5) * 5} m` : ''; if (!n.w || t.firstChild!.textContent !== m.name || t.lastChild!.textContent !== far) { t.firstChild!.textContent = m.name; t.lastChild!.textContent = far; n.w = t.offsetWidth; n.h = t.offsetHeight; }
+            n.x = p.x; n.y = p.y; n.d = p.d;
         }
+        row = row.filter((n) => placed.get(n.id) === n); for (const n of placed.values()) if (!row.includes(n)) row.push(n);
+        apart(row, Math.min(0.1, (now - namedAt) / 1000)); namedAt = now;
+        for (const n of row) { const t = tags.get(n.id)!; if (!n.out) t.style.transform = `translate(${n.x.toFixed(1)}px, ${(n.y - n.up).toFixed(1)}px) translate(-50%, -100%)`; t.style.opacity = n.out ? '0' : String(Math.min(1, (430 - n.d) / 120)); }
     };
 
     // ---------- the screens ----------
