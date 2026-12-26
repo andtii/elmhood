@@ -47,7 +47,7 @@ export type Poi = {
 /** Every kind of game a board can be (a new one doesn't typecheck without its word), the arcades and the lit tracks. */
 const GAME_WORD: Record<GameKind | 'arcade' | 'elljus' | 'paradis' | 'flyg', string> = {
     discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', hockey: 'Ishockey', badminton: 'Badminton',
-    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', bowling: 'Bowling', boule: 'Boule', pingis: 'Pingis', basket: 'Basket', arcade: 'Arkad', elljus: 'Elljusspår', paradis: 'Paradisbacken', flyg: 'Flygspel',
+    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', bowling: 'Bowling', boule: 'Boule', pingis: 'Pingis', basket: 'Basket', basketmatch: 'Basket 3 mot 3', arcade: 'Arkad', elljus: 'Elljusspår', paradis: 'Paradisbacken', flyg: 'Flygspel',
 };
 
 /** The games' places: one mark each, at its entrance. */

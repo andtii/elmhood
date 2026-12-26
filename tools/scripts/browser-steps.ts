@@ -60,7 +60,7 @@ export const CABINET_FILES: { games: readonly string[]; files: RegExp }[] = [
  *  reads the imports and fails when one is missing. */
 export const SHARED: readonly string[] = [
     ...['shown.ts', 'store.ts', 'top.ts'].map((f) => `arcade/${f}`),
-    ...['Court.tsx', 'court.css', 'moving.ts', 'session.ts', 'sides.ts'].map((f) => `court/${f}`),
+    ...['Court.tsx', 'court.css', 'input.ts', 'moving.ts', 'session.ts', 'sides.ts', 'teamRoom.tsx'].map((f) => `court/${f}`),
     ...['GolfHud.tsx', 'course/courses.ts', 'follow.ts', 'lie.ts', 'store.ts'].map((f) => `discgolf/${f}`),
     ...['Pool.tsx', 'frame.ts', 'model.ts', 'pool.css', 'sound.ts', 'store.ts'].map((f) => `pool/${f}`),
 ].map((f) => `apps/client/src/${f}`);

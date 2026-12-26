@@ -2,7 +2,7 @@
 // dropping out, coming back and a restart, and a match of each sport that comes out as on the page.
 import { Table, readPad } from "../../packages/gamekit/src/table";
 import { TUG } from "../../packages/gamekit/src/tug";
-import { badmintonSummary, matchSummary, pingisSummary } from "../../packages/sports/src/testMatch";
+import { badmintonSummary, basketballSummary, matchSummary, pingisSummary } from "../../packages/sports/src/testMatch";
 
 function steps(t: Table, n: i64) {
   for (let i: i64 = 0; i < n; i++) {
@@ -60,6 +60,7 @@ export function test_pads_from_any_page() {
 export function test_matches_come_out_as_on_the_page() {
   // the same numbers as packages/sports/src/testMatch.test.ts
   assertEq(badmintonSummary(), [0, 7, 58825278251369]);
+  assertEq(basketballSummary(), [0, 10, 126372227222689]);
   assertEq(matchSummary(0), [2, 3, 30617460]);
   assertEq(matchSummary(1), [1, 4, 35083490]);
   assertEq(matchSummary(2), [0, 3, 38931240]);

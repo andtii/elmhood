@@ -32,7 +32,7 @@ describe('the bar', () => {
 });
 
 /** Every game there is: a new kind doesn't compile until it is here, and then has to have the bar. */
-const KINDS: Record<GameKind, true> = { kurragomma: true, discgolf: true, minigolf: true, innebandy: true, fotboll: true, hockey: true, badminton: true, pool: true, shuffleboard: true, pingis: true, basket: true, bowling: true, boule: true };
+const KINDS: Record<GameKind, true> = { kurragomma: true, discgolf: true, minigolf: true, innebandy: true, fotboll: true, hockey: true, badminton: true, pool: true, shuffleboard: true, pingis: true, basket: true, basketmatch: true, bowling: true, boule: true };
 
 describe('every game', () => {
     it('has the bar, with leave, mic, sound and menu', async () => {

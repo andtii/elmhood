@@ -18,7 +18,8 @@ import { lookFor } from '../games/flow.ts';
 import { FB } from '../kuller/figure.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { buildCourt, courtPoint, type BuiltCourt } from './build.ts';
-import { court, courtEvents, courtFrame, courtSeats, readPad } from './session.ts';
+import { court, courtEvents, courtFrame, courtSeats } from './session.ts';
+import { readPad } from './input.ts';
 import { keeperX, type TeamRules } from '@elmhood/sports';
 import { isTeamSport, rulesFor, sportOf, type Sport } from './sports.ts';
 import type { Frame } from './frame.ts';
@@ -84,9 +85,9 @@ function puckGeometry(r: number, colour: string): BufferGeometry {
 }
 
 /** A player's look in kit: their own face and hair, the side's shirt and shorts. */
-export function inKit(l: CharacterLook, t: number, keeper = false): CharacterLook {
-    const k = KITS[t]!;
-    return { ...l, top: keeper ? 'hoodie' : 'tshirt', jacket: keeper ? k.keeper : k.shirt, bottom: keeper ? 'trousers' : 'shorts', trousers: k.shorts, hat: 'none', accessories: [] };
+export function inKit(l: CharacterLook, t: number, keeper = false, kits: readonly { shirt: string; shorts: string; keeper?: string }[] = KITS): CharacterLook {
+    const k = kits[t]!;
+    return { ...l, top: keeper ? 'hoodie' : 'tshirt', jacket: (keeper && k.keeper) || k.shirt, bottom: keeper ? 'trousers' : 'shorts', trousers: k.shorts, hat: 'none', accessories: [] };
 }
 
 type Avatar = ReturnType<typeof makeKullerAvatar>;

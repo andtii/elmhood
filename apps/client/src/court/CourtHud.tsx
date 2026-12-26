@@ -7,19 +7,14 @@ import { Key } from '../hud/Key.tsx';
 import { COURT, named } from '../input/games.ts';
 import { fingers, told } from '../input/playing.ts';
 import { sportOf } from './sports.ts';
-import { chances, closeResult, court, courtTouch } from './session.ts';
+import { chances, closeResult, court } from './session.ts';
+import { hold } from './input.ts';
 import { sideWord as side } from './sides.ts';
 import { KITS } from './Court.tsx';
 import './court.css';
 
 const stop = (e: Event) => e.stopPropagation();
 const clock = (s: number) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-const hold = (k: keyof typeof courtTouch) => ({
-    onPointerDown: (e: Event) => { e.stopPropagation(); e.preventDefault(); courtTouch[k] = true; },
-    onPointerUp: () => { courtTouch[k] = false; },
-    onPointerCancel: () => { courtTouch[k] = false; },
-    onPointerLeave: () => { courtTouch[k] = false; },
-});
 
 
 export const CourtHud = component(() => {
