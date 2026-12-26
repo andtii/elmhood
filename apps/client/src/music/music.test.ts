@@ -23,12 +23,12 @@ const manifest: RadioManifest = {
 describe('the library', () => {
     const tracks = tracksOf(manifest);
 
-    it("leaves out a place's station (`places`): heard only there, never in the player", () => {
+    it("has the songs of a place's station (`places`) too, but no list of the station: it is chosen only there", () => {
         const m = { ...manifest, stations: [...manifest.stations, { ...station('sport', 'Sport', '#E8622C', [song('s-1', 'Fart', 'X')]), places: ['paradisfjallet'] }] };
-        const ts = tracksOf(m);
-        expect(ts.map((t) => t.id)).toEqual(['m-1', 'm-2', 'm-3', 'k-1']);
-        expect(playlists(m, ts, []).some((l) => l.id === 'station:sport' || l.name === 'Sport')).toBe(false);
-        expect(search(m, ts, 'fart')).toEqual([]);
+        const ts = tracksOf(m), ls = playlists(m, ts, []);
+        expect(ls.find((l) => l.id === 'all')!.tracks.map((t) => t.id)).toEqual(['m-1', 'm-2', 'm-3', 'k-1', 's-1']);
+        expect(ls.some((l) => l.id === 'station:sport' || l.name === 'Sport')).toBe(false);
+        expect(search(m, ts, 'fart').map((t) => t.id)).toEqual(['s-1']);
     });
 
     it('has every song once, with the stations that play it', () => {
