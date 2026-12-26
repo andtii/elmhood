@@ -56,4 +56,5 @@ minute. Three a side leaves room to run. What it is now:
 * Grass, lines and net are drawn by shaders at every distance alike, nothing is
   painted on a canvas. Boards with words of our own, no sponsors and no crests.
 * The crowd is heard more than seen: a murmur that rises near a goal, "ooh" at the
-  post and a save, a cheer for us and a sigh for them.
+  post and a save, clapping in time now and then, and a roar for every goal,
+  whoever scored.

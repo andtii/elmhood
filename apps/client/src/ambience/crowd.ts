@@ -1,5 +1,5 @@
 // A crowd at a match, made on the spot (no files): a murmur that rises while it gets exciting, a cheer, an "ooh",
-// a sigh, clapping. Many throats are noise through the vowels' two bands, shaking a little. Through the bus (bus.ts).
+// clapping, also in time. Many throats are noise through the vowels' two bands, shaking a little. Through the bus (bus.ts).
 import { out, whiteNoise } from './synth.ts';
 
 /** The two bands of a vowel (Hz): "aah" as one cheers, "ooh" as one sees it go past. */
@@ -41,16 +41,39 @@ export function claps(n: number, len: number, gain: number, at = 0) {
     }
 }
 
-/** They cheer: `big` 0..1. */
-export function cheer(big: number) {
-    voices(AAH, 1.6 + 1.7 * big, 0.2 + 0.42 * big, 0.16, 1.1);
-    voices([620, 1050], 1.2 + 1.5 * big, 0.12 + 0.24 * big, 0.3, 1.18, 0.12);
-    claps(Math.round(24 + 60 * big), 1.6 + 1.8 * big, 0.16 + 0.14 * big, 0.35);
+/** `n` throats that shout "jaaa" for `len` s, each at a pitch and a moment of its own: what makes a roar people and not wind. */
+function throats(n: number, len: number, gain: number, at = 0) {
+    const o = out(gain / Math.sqrt(n), true);
+    if (!o) return;
+    const { ac, g } = o, mouth = [AAH[0]!, AAH[1]!, 2600].map((f, i) => {
+        const b = ac.createBiquadFilter(), v = ac.createGain();
+        b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 4; v.gain.value = [1, 0.7, 0.25][i]!;
+        b.connect(v).connect(g);
+        return b;
+    });
+    for (let i = 0; i < n; i++) {
+        const s = ac.createOscillator(), v = ac.createGain(), t = o.t + at + Math.random() * 0.35, l = len * (0.55 + Math.random() * 0.45), f = 170 + 270 * Math.random();
+        s.type = 'sawtooth';
+        s.frequency.setValueAtTime(f * 0.85, t); s.frequency.linearRampToValueAtTime(f * 1.12, t + 0.25); s.frequency.linearRampToValueAtTime(f * 0.86, t + l);
+        v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(1, t + 0.12); v.gain.setValueAtTime(1, t + l * 0.45); v.gain.exponentialRampToValueAtTime(0.0001, t + l);
+        s.connect(v);
+        for (const m of mouth) v.connect(m);
+        s.start(t); s.stop(t + l + 0.05);
+    }
 }
+
+/** They cheer: `big` 0..1. A great one comes in two waves, with clapping till the end. */
+export function cheer(big: number) {
+    voices(AAH, 1.6 + 2.4 * big, 0.22 + 0.44 * big, 0.16, 1.1);
+    voices([620, 1050], 1.2 + 2.2 * big, 0.15 + 0.35 * big, 0.3, 1.18, 0.12);
+    throats(Math.round(6 + 12 * big), 1.3 + 1.7 * big, 0.26 + 0.48 * big, 0.05);
+    if (big > 0.6) throats(10, 1.7, 0.5 * big, 1.5);
+    claps(Math.round(30 + 90 * big), 2 + 2.6 * big, 0.2 + 0.2 * big, 0.35);
+}
+/** Clapping in time, to push them on: slow, slow, quick quick quick. */
+export function clapAlong() { for (const at of [0, 0.5, 1, 1.25, 1.5]) claps(16, 0.07, 0.17, at); }
 /** So close: up and down again. */
 export function ooh(gain = 1) { voices(OOH, 1.15, 0.36 * gain, 0.13, 0.72); }
-/** The other side scored. */
-export function sigh() { voices([330, 640], 1.3, 0.22, 0.2, 0.7); }
 
 /** The murmur as long as a match goes on: `stir` 0..1, how exciting it is. Its nodes are there only while it is heard. */
 export class Murmur {
@@ -71,7 +94,7 @@ export class Murmur {
             this.on = { ac, g, low, stop: () => { s.stop(); sway.stop(); g.disconnect(); } };
         }
         const { ac, g, low } = this.on;
-        g.gain.setTargetAtTime(0.05 + 0.17 * this.now ** 1.4, ac.currentTime, 0.08);
+        g.gain.setTargetAtTime(0.11 + 0.24 * this.now ** 1.4, ac.currentTime, 0.08);
         low.frequency.setTargetAtTime(420 + 420 * this.now, ac.currentTime, 0.12);
     }
     stop() { this.on?.stop(); this.on = null; this.now = 0; }

@@ -1,7 +1,7 @@
 // Football's sounds, made on the spot: the ball by how hard it is hit, the ground, a post that rings, gloves, the net,
 // a referee's pea whistle, and the crowd (ambience/crowd.ts). Through the soundscape's bus.
 import { out, synth } from '../ambience/synth.ts';
-import { cheer, claps, Murmur, ooh, sigh } from '../ambience/crowd.ts';
+import { cheer, clapAlong, claps, Murmur, ooh } from '../ambience/crowd.ts';
 import type { TeamEvent } from '@elmhood/sports';
 
 const { tone, hiss } = synth({ tone: 0.003, hiss: 0.002 }, true);
@@ -35,6 +35,7 @@ function whistle(len: number, at = 0) {
 export class FootSound {
     private murmur = new Murmur();
     private heard = 0;
+    private wait = 9;
     /** What just happened; `v`: how fast the ball goes, `side`: ours. */
     event(e: TeamEvent, v: number, side: number) {
         switch (e.k) {
@@ -53,7 +54,7 @@ export class FootSound {
             case 'ot': whistle(0.22); whistle(0.55, 0.32); break;
             case 'goal':
                 hiss(0.5, 0.26, 4300, 0.7, 0.05, 0.03); hiss(0.34, 0.12, 7600, 1.1, 0.12, 0.05); // the net
-                if (e.team === side) cheer(1); else { sigh(); cheer(0.25); }
+                cheer(e.team === side ? 1 : 0.8); // (whoever scored: they came to see goals)
                 whistle(0.5, 0.75);
                 break;
             case 'end': whistle(0.25); whistle(0.25, 0.4); whistle(0.95, 0.8); claps(70, 3.2, 0.13, 0.9); break;
@@ -66,7 +67,12 @@ export class FootSound {
     /** A slide through the grass. */
     slide() { hiss(0.32, 0.13, 3000, 0.6, 0, 0.06); }
     /** Every frame: how near a goal it is going on, 0..1. */
-    update(stir: number, dt: number) { this.murmur.update(stir, dt); }
+    update(stir: number, dt: number) {
+        this.murmur.update(stir, dt);
+        // now and then they clap in time, sooner while it is exciting
+        this.wait -= dt * (0.6 + stir);
+        if (this.wait <= 0) { this.wait = 13 + Math.random() * 9; clapAlong(); }
+    }
     private fresh() { const now = performance.now(), yes = now - this.heard > 120; if (yes) this.heard = now; return yes; }
     dispose() { this.murmur.stop(); }
 }
