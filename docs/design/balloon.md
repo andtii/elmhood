@@ -26,7 +26,25 @@ The real wind only sways it a little: a route by the real wind would end in anot
 - Leaving the game in the air, a reload or a lost connection: one wakes up on the field, where one last stood on the ground.
 - A page that stood still, or a device so slow that the physics' clock jumps, finds its rider where they stood in the basket: its floor takes them along, however far it went.
 - After landing the gate opens. Who stays goes along again.
-- The burner: a flame, a glow in the envelope and a roar for a few seconds at a time while it climbs, seldom while it drifts. Quiet between: one hears the town below, fainter the higher one is.
+- The burner: a flame, a glow in the envelope and a roar for a few seconds at a time while it climbs, seldom while it drifts. Quiet between: one hears the town below, fainter the higher one is, a soft wind, the basket creaking, and the burners of the balloons near by.
+
+## The company
+
+On a flying day 24 others go with it (`company.ts`): one rides among them. On other days there are none.
+
+- **By the shared clock** as the one people ride: everybody sees the same ones, and nothing is sent. They are only to be seen: not solid, and nobody rides in them but the two drawn in each.
+- **Each has its place** beside the ridden one, 46 to 200 m off, some lower and some higher, and keeps it all the way but for a few metres' straying: so no two ever meet. While it stands on its field they wait over it, 42 m lower than up there.
+- **None turns up or goes near by.** In the ten minutes before the first flight they drift in from 2 km south-west, and from 20:20 they drift away north-east, drawn smaller from 1.2 km on. The same when the weather calls a flight off, and when the flying begins again.
+- **Clear of** the houses and trees by 10 m under the basket wherever they are, the water tower to the tip of its rod too: tested on the town's own data, as the ridden one's ways are.
+- Nine patterns in twelve sets of colours, all made up: no company's, no known figure's. No two are alike.
+- Each burns for some seconds now and then, two or three at once: its cloth lights up, most to be seen in the dark, and the nearest are heard, softer than one's own.
+- **What they cost**: three draw calls at most (near by, farther off, the flames), only those in view, and no shadows.
+
+## The cloth, the flame, the basket
+
+- **The cloth** (`cloth.ts`): the sun shines through it, each gore bulges between its tapes with creases at the seams, and the burner lights it from inside, most near the mouth. The pattern is worked out in the shader, so it is sharp near by and soft far off. One material for the ridden one and for its company.
+- **The flame** (`flame.ts`) is looked through step by step in a cylinder round it, so it is right from the side and from straight under it: 20 steps, 12 on touch screens; in its company 12 and 7. Its light falls on the wicker, the frame and, near the ground, the grass.
+- **The heat** makes the cloth swim where one sees it through the air over the flame. What lies behind the balloon doesn't: that would take a copy of the picture, which is dear on an iPad.
 
 ## What is used again
 
