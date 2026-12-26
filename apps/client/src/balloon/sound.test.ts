@@ -5,7 +5,7 @@ import { COUNT } from './sky.ts';
 
 it('roars over one\'s head, and is fainter and duller from the balloons round about', () => {
     const own = burnerSound(2, 1), near = burnerSound(150, 1), far = burnerSound(400, 1);
-    expect(own.gain).toBeGreaterThan(0.45); expect(own.gain).toBeLessThan(0.6);
+    expect(own.gain).toBeGreaterThan(0.35); expect(own.gain).toBeLessThan(0.45);
     expect(near.gain).toBeLessThan(own.gain * 0.6); expect(far.gain).toBeLessThan(near.gain * 0.4);
     expect(far.bright).toBeLessThan(near.bright); expect(near.bright).toBeLessThan(own.bright);
     expect(burnerSound(BURNER_EAR, 1).gain).toBe(0); expect(burnerSound(2, 0).gain).toBe(0);

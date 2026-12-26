@@ -67,7 +67,7 @@ float onCloth = 1.0 - step( 0.5, vCloth.z );
     float nearest = clamp( - dot( uEye.xz, look.xz ) / max( dot( look.xz, look.xz ), 1e-4 ), 0.0, 1.0 );
     vec3 past = uEye + look * nearest;
     float hot = vFire * exp( - dot( past.xz, past.xz ) * 0.9 ) * smoothstep( ${(FLAME[1] - 0.3).toFixed(2)}, ${(FLAME[1] + 1).toFixed(2)}, past.y );
-    at += hot * vec2( 0.17, 0.011 ) * vec2( sin( vFrom.y * 2.1 - uTime * 13.0 + vFrom.x * 1.7 ) + 0.6 * sin( vFrom.y * 4.7 - uTime * 21.0 ), sin( vFrom.x * 2.3 + vFrom.z * 1.9 - uTime * 16.0 ) );
+    at += hot * vec2( 0.11, 0.009 ) * smoothstep( 0.0, 0.25, at.y ) * vec2( sin( vFrom.y * 2.1 - uTime * 13.0 + vFrom.x * 1.7 ) + 0.6 * sin( vFrom.y * 4.7 - uTime * 21.0 ), sin( vFrom.x * 2.3 + vFrom.z * 1.9 - uTime * 16.0 ) );
 #endif
 vec2 ax = dFdx( at ) * 0.25, ay = dFdy( at ) * 0.25;
 vec3 sewn = 0.25 * ( patternAt( at + ax + ay * 0.5 ) + patternAt( at - ax - ay * 0.5 ) + patternAt( at + ay - ax * 0.5 ) + patternAt( at - ay + ax * 0.5 ) );
@@ -87,7 +87,9 @@ const NORMAL = /* glsl */`
     vec3 across = normalize( vAcross - dot( vAcross, normal ) * normal ), along = cross( normal, across );
     float edge = abs( inGore ) * 2.0, pull = edge * edge * edge;
     float crease = sin( at.y * 210.0 + sin( floor( at.x ) * 7.3 ) * 9.0 ) * pull + 0.35 * sin( at.y * 74.0 + at.x * 5.1 );
-    normal = normalize( normal + onCloth * fine * ( across * faceDirection * ( inGore * 0.95 + 0.05 * crease ) + along * 0.17 * crease ) );
+    // (seen along the cloth a crease would turn away from the eye, and glitter)
+    float seen = onCloth * fine * smoothstep( 0.02, 0.35, dot( normal, normalize( vViewPosition ) ) );
+    normal = normalize( normal + seen * ( across * faceDirection * ( inGore * 0.95 + 0.05 * crease ) + along * 0.17 * crease ) );
 }
 `;
 /** The sun through the cloth, and the burner's light in it. */
@@ -122,7 +124,7 @@ function put(text: string, at: string, more: string): string {
 
 export function clothMaterial(many: boolean): MeshStandardMaterial {
     // (those in the sky are never seen from inside)
-    const m = new MeshStandardMaterial({ color: new Color(1, 1, 1), roughness: 0.82, side: many ? FrontSide : DoubleSide });
+    const m = new MeshStandardMaterial({ color: new Color(1, 1, 1), roughness: 0.92, side: many ? FrontSide : DoubleSide });
     m.name = many ? 'balloons-cloth' : 'balloon-cloth';
     m.defines = { NO_WEATHER: '', ...(many ? { MANY: '' } : {}) };
     m.onBeforeCompile = (s) => {

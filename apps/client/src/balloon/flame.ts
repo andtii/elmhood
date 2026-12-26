@@ -62,7 +62,7 @@ void main() {
         // two jets, one flame farther up
         float r = length( vec2( abs( p.x ) - 0.17 * ( 1.0 - smoothstep( 0.05, 0.6, h ) ), p.z ) );
         float w = mix( 0.055, 0.3, smoothstep( 0.0, 0.42, h ) ) * ( 1.0 - smoothstep( 0.42, 1.02, h + 0.1 * n.y ) );
-        float core = 1.0 - smoothstep( 0.0, max( w, 0.001 ), r ), d = smoothstep( 0.0, 0.55, core ) * step( 0.002, w );
+        float core = 1.0 - smoothstep( 0.0, max( w, 0.001 ), r ), d = smoothstep( 0.0, 0.55, core ) * smoothstep( 0.004, 0.06, w );
         if ( d <= 0.0 ) continue;
         vec3 hue = mix( vec3( 1.0, 0.26, 0.035 ), vec3( 1.0, 0.72, 0.3 ), smoothstep( 0.15, 0.85, core ) );
         hue = mix( vec3( 0.16, 0.36, 1.0 ), hue, smoothstep( 0.02, 0.17, h + 0.1 * core ) );

@@ -65,7 +65,7 @@ export function basket() {
     const wicker = joined([wall(HX, X, -Z, Z), wall(-HX, HX, -Z, -HZ), wall(-HX, HX, HZ, Z), wall(-X, -HX, -Z, -GATE / 2), wall(-X, -HX, GATE / 2, Z)]);
     const gate = joined([wall(-X, -HX, -GATE / 2, GATE / 2), box(-X - 0.012, -HX + 0.012, FLOOR + 0.62, FLOOR + 0.68, -GATE / 2, GATE / 2, LEATHER)]);
     const f: BufferGeometry[] = [
-        box(-X, X, 0.02, FLOOR, -Z, Z, DARK),
+        box(-X + 0.012, X - 0.012, 0.02, FLOOR, -Z + 0.012, Z - 0.012, DARK),
         ...pad(X - m, -Z + m, X - m, Z - m), ...pad(-X + m, -Z + m, X - m, -Z + m), ...pad(-X + m, Z - m, X - m, Z - m), ...pad(-X + m, -Z + m, -X + m, Z - m),
     ];
     // runners under it
@@ -82,7 +82,7 @@ export function basket() {
         f.push(tube([tx, FLOOR + 0.78, tz], [tx, FLOOR + 0.86, tz], 0.025, BRASS), tube([tx, FLOOR + 0.84, tz], [x * (HX * 0.78), by - 0.05, z * (HZ * 0.76)], 0.014, '#2a2a2c', 5));
         // the wires from the frame, three from each corner, to the mouth
         const c = Math.atan2(x * HX, z * HZ);
-        for (const s of [-0.3, 0, 0.3]) f.push(tube([x * HX * 0.8, by, z * HZ * 0.8], [Math.sin(c + s) * 1.13, MOUTH + 0.04, Math.cos(c + s) * 1.13], 0.011, STEEL, 4));
+        for (const s of [-0.3, 0, 0.3]) f.push(tube([x * HX * 0.8, by, z * HZ * 0.8], [Math.sin(c + s) * 1.13, MOUTH + 0.04, Math.cos(c + s) * 1.13], 0.008, STEEL, 4));
     }
     const [fx, fz] = [HX * 0.8, HZ * 0.8];
     for (const s of [-1, 1]) f.push(tube([-fx, by, s * fz], [fx, by, s * fz], 0.022, STEEL), tube([s * fx, by, -fz], [s * fx, by, fz], 0.022, STEEL));

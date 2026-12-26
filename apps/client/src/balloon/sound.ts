@@ -10,7 +10,7 @@ import { COUNT, skyNow } from './sky.ts';
 export const BURNER_EAR = 620;
 const HEARD = 3;
 /** A balloon's burner `d` m away, burning `fire` (0..1): how loud, and how bright. */
-export const burnerSound = (d: number, fire: number) => ({ gain: carry(d, BURNER_EAR) ** 1.4 * 0.5 * fire, bright: 260 + 1900 * Math.exp(-d / 110) * (0.5 + 0.5 * fire) });
+export const burnerSound = (d: number, fire: number) => ({ gain: carry(d, BURNER_EAR) ** 1.4 * 0.4 * fire, bright: 260 + 1900 * Math.exp(-d / 110) * (0.5 + 0.5 * fire) });
 /** The wind up there, `up` m over the ground (a level of the mix, 0..1): soft, for one goes with it. */
 export const windAloft = (up: number) => 0.42 * Math.max(0, Math.min(1, (up - 4) / 90));
 /** The valve, and the gas catching; and what is left hissing out as it goes off. */
