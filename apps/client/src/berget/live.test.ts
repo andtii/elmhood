@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { playerRide, RIDE_MAX } from '@elmhood/protocol';
 import type { World } from './features.ts';
-import { BEHIND, beside, EVERY, heard, hearAll, place, told, type Mate, type Net } from './live.ts';
+import { BEHIND, beside, due, EVERY, heard, hearAll, place, RESTING, told, type Mate, type Net } from './live.ts';
 import { newRider } from './sim.ts';
 import { N } from './terrain.ts';
 
@@ -43,4 +43,14 @@ test('one who comes and goes is said once each; put down elsewhere they are ther
 test('one rides to another in their own track, and beside one who stands', () => {
     const { samples, way } = ride(3000), all = new Map<number, Mate>(); hearAll(flat, all, net(samples)); const b = beside(flat, all.get(7)!); expect(b.v).toBeGreaterThan(15); expect(way(3000).z - b.z).toBeGreaterThan(15); expect(way(3000).z - b.z).toBeLessThan(35);
     const r = newRider(flat, 'ski', 50, 60), still = [0, 133].map((t) => ({ t: 100 + t, e: { ride: told(r, 0, t, false) } })), a = new Map<number, Mate>(); hearAll(flat, a, net(still)); const s = beside(flat, a.get(7)!); expect(Math.hypot(s.x - 50, s.z - 60)).toBeGreaterThan(2);
+});
+test('one in the pause tells of it at once, then seldom, and at once again when they ride on', () => {
+    const at: number[] = []; let last = -1e9, was: boolean | null = null; for (let now = 0; now < 10000; now += 10) { const going = now < 1000 || now >= 8000; if (due(now - last, going, was)) { at.push(now); last = now; was = going; } }
+    expect(at).toContain(1000); expect(at).toContain(8000); expect(at.filter((t) => t >= 1000 && t < 8000).length).toBe(Math.ceil(7000 / RESTING)); expect(at.filter((t) => t < 1000).length).toBeGreaterThan(6);
+});
+test('who comes while another rests, and hears an old moment first, soon has them where they are', () => {
+    // told at 0 and heard first 1400 ms later (the server still had it); from 1500 on they ride, heard 60 ms after
+    const r = newRider(flat, 'ski', 0, 100), samples = [{ t: 6400, e: { ride: told(r, 0, 77000, false) } }], all = new Map<number, Mate>(); hearAll(flat, all, net(samples)); Object.assign(r, { vz: 20 });
+    for (let t = 1500; t <= 3500; t += 125) { r.z = 100 + (t - 1500) * 0.02; samples.push({ t: 5060 + t, e: { ride: told(r, 0, 77000 + t, true) } }); hearAll(flat, all, net(samples)); }
+    const m = all.get(7)!; place(m, 8560, 0.016); expect(Math.abs(m.r.z - (100 + (2000 - BEHIND) * 0.02))).toBeLessThan(1);
 });
