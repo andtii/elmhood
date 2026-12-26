@@ -125,6 +125,7 @@ import { bouleCamera } from '../boule/Boule.tsx';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
 import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
+import { live3 } from '../basketmatch/session.ts';
 import { courtCam } from '../court/Court.tsx';
 import { pingis } from '../pingis/session.ts';
 import { elljus, trackTick } from '../elljus/state.ts';
@@ -891,7 +892,7 @@ export const Player = component((ctx) => {
         if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
         else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || live3.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
         if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic

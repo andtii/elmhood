@@ -32,6 +32,7 @@ import { arcadeLink } from '../arcade/store.ts';
 import { courtWire } from '../court/session.ts';
 import { pingisWire } from '../pingis/session.ts';
 import { badWire } from '../badminton/session.ts';
+import { liveWire } from '../basketmatch/session.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { mustReload, newVersion } from '../version/watch.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
@@ -257,6 +258,7 @@ gameWire.send = send;
 courtWire.send = send;
 pingisWire.send = send;
 badWire.send = send;
+liveWire.send = send;
 
 function say(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 function send(m: ClientMessage) {
@@ -335,7 +337,7 @@ function onMessage(m: ServerMessage) {
         case 'arcade': // (a seat kept for one who walked off meanwhile, or loaded the page anew)
             if (arcadeLink.onMsg) arcadeLink.onMsg(m); else if (m.seats.length) send({ type: 'arcade', action: 'stand' });
             break;
-        case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); badWire.onMsg(m); break;
+        case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); badWire.onMsg(m); liveWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':

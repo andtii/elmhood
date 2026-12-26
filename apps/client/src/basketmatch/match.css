@@ -1,0 +1,29 @@
+/* The basketball match's own look: the hall's plum and flame, rounded like the ball. */
+.lm-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 5px 6px; border-radius: 999px; background: #1a0b2be8; color: #fff3cf; border: 2px solid #ff843699; box-shadow: 0 6px 18px #0b041580; font: 700 14px Nunito, system-ui, sans-serif; pointer-events: auto; white-space: nowrap; }
+.lm-bar > b { min-width: 30px; text-align: center; font: 700 26px Fredoka, Nunito, system-ui, sans-serif; }
+.lm-team { padding: 4px 12px; border-radius: 999px; font-weight: 800; }
+.lm-clock { min-width: 58px; text-align: center; font: 700 19px ui-monospace, Menlo, monospace; color: #ffcf8a; }
+.lm-clock.lm-extra { color: #ff7a66; }
+.lm-shot { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); min-width: 34px; padding: 2px 6px; box-sizing: border-box; text-align: center; border-radius: 10px; background: #e2352b; color: #fff; font: 800 20px ui-monospace, Menlo, monospace; }
+.lm-tip { position: absolute; left: 50%; top: calc(var(--banner-top) + 54px); transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: #1a0b2bcc; color: #fff3cf; font: 700 14px Nunito, system-ui, sans-serif; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; pointer-events: none; }
+.lm-word { position: absolute; left: 50%; top: 17%; transform: translateX(-50%) rotate(-3deg); font: 700 clamp(30px, 5.4vw, 62px) Fredoka, Nunito, system-ui, sans-serif; color: #fff6e0; -webkit-text-stroke: 9px var(--side); paint-order: stroke fill; white-space: nowrap; pointer-events: none; animation: lm-in .28s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes lm-in { from { transform: translateX(-50%) translateY(26px) rotate(-3deg) scale(.6); opacity: 0; } }
+.lm-help { background: #1a0b2bd9; border-radius: 999px; }
+.lm-pad .ct-a { background: #f2691b; }
+.lm-pad .ct-a.on { background: #ff9a3d; }
+.lm-pad .ct-b { background: #6a3a96; }
+.lm-pad .ct-s { background: #33204a; }
+.ct-end.lm-end { background: #1a0b2bf7; border: 2px solid #ff8436; max-height: 94dvh; overflow-y: auto; }
+.lm-end .ct-stats { background: #ffffff12; border-radius: 12px; }
+.lm-end .ct-stats small { color: #ffb066; }
+.lm-end .ct-end-score .lm-team { font: 800 14px Nunito, system-ui, sans-serif; }
+.lm-end .ct-btn { background: #ff8436; color: #1a0b2b; }
+.gl[data-kind="basketmatch"] :is(.lb-sub, .lb-name, .lb-tag, .lb-invite, .lb-help, .dgl-fact small, .tr-side small, .gl-session-text small) { font-size: 13px; }
+@media (max-width: 560px) {
+    .lm-bar { gap: 5px; font-size: 13px; }
+    .lm-bar > b { min-width: 24px; font-size: 21px; }
+    .lm-team { padding: 3px 7px; }
+    .lm-clock { min-width: 46px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .lm-word { animation: none; } }
+.hud:has(.lm-bar, .lm-end) .hall-name { display: none; }

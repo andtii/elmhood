@@ -225,6 +225,13 @@ function floor(r: BkRun) {
   }
 }
 
+/** The hoop alone, for a ball somebody else moves (the live match, packages/sports/src/basketball.ts):
+ *  it comes off the steel and the glass, and `hits` says so. */
+export function bkIron(r: BkRun) {
+  rim(r);
+  board(r);
+}
+
 /** Moves the shot on by up to `n` steps; past the decision only while `after` (the page's eye). */
 export function bkStep(r: BkRun, n: number, after: boolean) {
   for (let i = 0; i < n; i++) {

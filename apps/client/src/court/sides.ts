@@ -12,6 +12,12 @@ export const COURT_KEYS: ReadonlySet<string> = new Set([
 
 /** The sides of a team game as the lobby says them, in their kits' colours (Court.tsx `KITS`). */
 export const SIDE_NAMES = ['Röda', 'Gula'];
+/** The basketball match's own sides: one light and one dark, and neither the ball's orange (it was lost
+ *  against an orange shirt). `ink`: letters on the shirt's colour. */
+export const HOOP_NAMES = ['Turkosa', 'Lila'], HOOP_KITS = [
+    { shirt: '#1cc9b7', shorts: '#0c3b4a', ink: '#06282c' },
+    { shirt: '#6a2fc9', shorts: '#f3e9ff', ink: '#ffffff' },
+];
 
 /** The side `id` plays for in team game `g`, as the lobby chose it (by place in `players` when the
  *  game has no sides). */

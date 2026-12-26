@@ -62,6 +62,11 @@ export function test_two_players_at_most() {
   assertEq(list[0].seats, 0);
 }
 
+export function test_the_basketball_match_is_a_sided_game_on_a_court() {
+  assertEq(boardProblem({ id: "b", kind: "basketmatch", name: "B", x: 0, z: 0 }), "court: missing");
+  assertEq(boardProblem({ id: "b", kind: "basketmatch", name: "B", x: 0, z: 0, court: { x: 0, z: 6, yaw: 0, len: 28, wid: 15, indoor: true } }), "");
+}
+
 export function test_badminton_uses_the_two_server_seats() {
   const match = playing().matches()[0];
   assertEq(match.kind, "badminton");

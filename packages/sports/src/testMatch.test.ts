@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { badmintonSummary, matchSummary, pingisSummary } from './testMatch.ts';
+import { badmintonSummary, basketballSummary, matchSummary, pingisSummary } from './testMatch.ts';
 import { PINGIS_GAMES } from './pingisPlay.ts';
 import { TEAM_GAMES } from './teamPlay.ts';
 import { matchSeats, pingisFits, pingisMatch, pingisMode, pingisPlaces, type GameKind } from '../../protocol/src/games.ts';
@@ -8,6 +8,7 @@ import { matchSeats, pingisFits, pingisMatch, pingisMode, pingisPlaces, type Gam
 test('a match of each sport comes out the same as on the server (server/tests/table.test.velt)', () => {
     assert.deepEqual([0, 1, 2].map(matchSummary), [[2, 3, 30617460], [1, 4, 35083490], [0, 3, 38931240]]);
     assert.deepEqual(badmintonSummary(), [0, 7, 58825278251369]);
+    assert.deepEqual(basketballSummary(), [0, 10, 126372227222689]);
 });
 
 test('a team game has a seat for every outfield player, as the lobby counts them (protocol games.ts)', () => {
