@@ -5,7 +5,7 @@ import { matchSeats, type GameInfo } from '@elmhood/protocol';
 import { sendGame } from '../net/net.ts';
 import { play } from '../games/state.ts';
 import { nameFor } from '../games/flow.ts';
-import { KITS } from './Court.tsx';
+import { KITS } from './kits.ts';
 import { SIDE_NAMES, sideOf, teams } from './sides.ts';
 
 export function TeamRoom(props: { g: GameInfo }) {

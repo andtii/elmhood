@@ -100,12 +100,12 @@ function FootInfo(props: { board: Board | null }) {
         <>
             <h3 class="gl-h" style={{ marginTop: 0 }}>{b.name}</h3>
             <div class="dgl-facts">
-                <span class="dgl-fact"><b>4</b><small>mot 4</small></span>
+                <span class="dgl-fact"><b>{FOTBOLL.team}</b><small>mot {FOTBOLL.team}</small></span>
                 <span class="dgl-fact"><b>{FOTBOLL.seconds / 60}</b><small>minuter</small></span>
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
-            <p class="gl-muted">Spela själv eller välj lag med upp till sju kompisar. Datorn fyller tomma platser. Vid lika avgör nästa mål inom två minuter.</p>
-            <p class="gl-muted">{hands() === 'pad' ? `${padLine(COURT)}.` : TOUCH ? 'Styr med spaken. Håll Skjut och släpp.' : 'WASD styr. Skjut med mellanslag eller vänsterklick, passa med E eller högerklick. Shift ger fart. Handkontroll: A, X och axelknappen.'} Håll inne utan att styra för att jaga bollen. Gul ring visar vem som får passningen. Spurta och passa i djupled. Håll skottet före mottagningen för ett snabbt avslut.</p>
+            <p class="gl-muted">Spela själv eller välj lag med upp till fem kompisar. Datorn fyller tomma platser och står i mål. Vid lika avgör nästa mål inom två minuter.</p>
+            <p class="gl-muted">{hands() === 'pad' ? `${padLine(COURT)}.` : TOUCH ? 'Styr med spaken. Håll Skjut och släpp. Håll Jaga för att ta bollen.' : 'WASD styr. Skjut med mellanslag eller vänsterklick, passa med E eller högerklick. Shift ger fart. Håll mellanslag för att jaga bollen.'} Spring mot målet: skottet siktar åt det håll du springer, bort från målvakten. Gul ring visar vem som får passningen.</p>
         </>
     );
 }
@@ -113,11 +113,11 @@ function FootInfo(props: { board: Board | null }) {
 registerLobby({
     kind: 'fotboll',
     title: 'Fotboll',
-    tagline: 'Fyra utespelare och en målvakt per lag',
+    tagline: 'Haganäs · 3 mot 3',
     theme: { bg: '#062f2c', panel: '#104839', accent: '#ffdf55', accentInk: '#062f2c', accentEdge: '#c9a93f', ink: '#F6EFE4' },
     Art: FootArt,
     Info: FootInfo,
-    spec: (b) => (b ? { ...boardSpec(b), sub: `4 mot 4 · ${boardMax('fotboll')} spelare som mest` } : { icon: '⚽', title: 'Fotboll', sub: '', max: boardMax('fotboll'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
+    spec: (b) => (b ? { ...boardSpec(b), sub: `3 mot 3 · ${boardMax('fotboll')} spelare som mest` } : { icon: '⚽', title: 'Fotboll', sub: '', max: boardMax('fotboll'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
     words: { solo: 'Spela mot datorn', host: 'Ny match', quick: 'Hoppa in', session: 'match', none: 'Ingen spelar just nu: starta en match' },
     Room: TeamRoom,
     most: boardMax('fotboll'),
