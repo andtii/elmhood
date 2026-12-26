@@ -14,6 +14,7 @@ import { current, loadLibrary, music, note, save, trackById } from './store.ts';
 import { next, prev, setShuffle, nextRepeat, playList, upcoming, type Queue } from './queue.ts';
 import { lean, wanted } from './cachePlan.ts';
 import { songCache } from './songCache.ts';
+import { Listen, sendPlay } from '../plays/listen.ts';
 
 /** Save how far in a song we are this often while it plays (ms). */
 const SAVE_EVERY = 5000;
@@ -39,6 +40,9 @@ export class MusicPlayer {
     private ticks = 0;
     /** paused by a game with music of its own: it goes on when that closes */
     private waiting = false;
+    /** how long the song playing now has been heard, for counting it as played (plays/listen.ts) */
+    private listen = new Listen();
+    private heardAt = 0;
     /** some browsers (iOS) won't let a page set the volume: then the panel has no slider */
     volumeWorks = true;
 
@@ -87,6 +91,13 @@ export class MusicPlayer {
         el.volume = music.volume * music.volume;
         el.addEventListener('timeupdate', () => {
             music.pos = el.currentTime;
+            // heard while it plays forwards; a seek or a stall is no hearing
+            const d = el.currentTime - this.heardAt;
+            this.heardAt = el.currentTime;
+            if (!el.paused && this.loaded && d > 0 && d < 2) {
+                const played = this.listen.hear(this.loaded, d, Number.isFinite(el.duration) ? el.duration : music.dur);
+                if (played) sendPlay(played, 'player');
+            }
             if (Date.now() - this.saved > SAVE_EVERY) { this.saved = Date.now(); save(); }
             this.position();
         });
@@ -98,7 +109,7 @@ export class MusicPlayer {
             this.session();
         });
         el.addEventListener('pause', () => { if (!el.ended) { music.playing = false; save(); this.session(); } });
-        el.addEventListener('ended', () => this.advance(true));
+        el.addEventListener('ended', () => { this.listen.start(''); this.advance(true); });
         el.addEventListener('error', () => {
             if (!el.getAttribute('src')) return;
             music.loading = false;

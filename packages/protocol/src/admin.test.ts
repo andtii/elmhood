@@ -56,6 +56,7 @@ async function town() {
         server: async (since) => { t.asked.push(since); return { state: 'good' } as ServerView; },
         notes: async () => t.notes,
         tags: memoryTagStore(() => store.rows.players, [{ id: 7, pid: 'p_Bo', day: '20270115', at: NOW - 60, slot: 2, parts: [{ s: 0, c: 0, z: 1, t: 1, x: 3, y: 3 }] }]),
+        plays: async () => [{ song: 'a-01', player: 1, radio: 0, first: 1, last: 1 }, { song: 'b-02', player: 2, radio: 3, first: 1, last: 2 }],
         load: {
             view: async (run) => (run === 'x' ? null : { run: run ?? null }),
             act: async (what, body) => { t.loads.push([what, body]); return body.bad ? { error: 'Nej.' } : what === 'keep' ? {} : { log: { name: 'Femtio', detail: '50 spelare' } }; },
@@ -101,6 +102,14 @@ test('only moderators and admins, signed in with a passkey, not long ago', async
     t.row('Mo').bannedUntil = null;
     t.now = NOW + STAFF_SECONDS;
     assert.equal((await errorOf(await mod.get())).code, 'sign-in');
+});
+
+test('staff see how many times each song has been played, the most played first', async () => {
+    const t = await town(), mod = await t.player('Mo', 'account', 'moderator');
+    const r = await mod.get('/plays');
+    assert.equal(r.status, 200);
+    assert.deepEqual(((await r.json()) as { plays: { song: string }[] }).plays.map((p) => p.song), ['b-02', 'a-01']);
+    assert.equal((await (await t.player('Bo', 'account')).get('/plays')).status, 403);
 });
 
 test('only our own page, only JSON, only what there is', async () => {

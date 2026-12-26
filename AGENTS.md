@@ -68,6 +68,8 @@ Where shared things live:
 | A search for a way: the heap it takes the nearest from, ties the same everywhere (the townsfolk's walks, the taxi's streets) | `packages/walk/src/heap.ts` |
 | A full-screen game of its own behind a portal in the town (`berget/`, `flyg/`): where the portal is offered and walked into (`place.ts`), when it is drawn and the town at rest behind the game (`portal.ts`), keys, gamepad and touch stick (`controls.ts`), what bleeds of the light (`post.ts`), how large the picture is drawn (`pace.ts`), its models packed and read (`models.sh`, `pack.ts`, `models.ts`) | `apps/client/src/portalgame/` |
 | Points along a track or trail; a painted sign on two posts, and one with the next departures on it; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`, `world/timeSign.ts`; `physics/dropCollider.ts` |
+| How often one address (or player) may send something: so many an hour, a minute, a gap between two; in memory only | `packages/protocol/src/addressLimiter.ts` (`AddressLimiter`) |
+| One of the Worker's APIs in `pnpm dev`: a `handle*(req, …)` as a Vite plugin (`devApi`, `asRequest`); what it keeps, in a git-ignored JSON file (`devFile`, `devList`) | `apps/client/vite.config.ts`; `tools/scripts/devFile.ts` |
 | The clock, polling the server, what a device remembers | `apps/client/src/net/clock.ts`, `net/poll.ts`, `storage.ts` |
 | Hour, weather, light; sounds | `environment` (section 24), `ambienceBus()` (section 26) |
 | A tool's options (`--name value`); D1 on SQLite for the tests; devices with passkeys for the sign-in checks | `tools/scripts/args.ts`, `d1Sqlite.ts`, `signInDevice.ts` |
