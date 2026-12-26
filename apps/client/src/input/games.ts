@@ -65,7 +65,7 @@ export const FJALLET = {
     g1: ['grabs i luften', 'X'], g2: ['', 'Y'], g3: ['', 'B'], g4: ['', 'LB'], pause: ['paus', 'Start'],
 } as const satisfies Record<string, Does>;
 export const FLYG = {
-    steer: ['styr', 'LStick'], fast: ['fart', 'RT', 'X'], slow: ['sakta', 'LT', 'B'], act: ['', 'A'], pause: ['paus', 'Start'],
+    steer: ['styr', 'LStick'], fast: ['fart', 'RT', 'X'], slow: ['sakta', 'LT', 'B'], roll: ['rulle', 'Y'], act: ['', 'A'], pause: ['paus', 'Start'],
 } as const satisfies Record<string, Does>;
 
 const at = (b: Shown): number | undefined => (BUTTON as Partial<Record<Shown, number>>)[b];

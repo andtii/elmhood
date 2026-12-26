@@ -14,12 +14,14 @@ export function makeClouds(reach: number, n: number) {
         vertexShader: NOISE + /* glsl */ `uniform vec3 uEye, uSun; uniform float uTime; varying vec2 vP; varying vec3 vC; varying float vA, vS, vSun;
             void main() {
                 int i = gl_InstanceID / ${n}, k = gl_InstanceID % ${n}; vec2 drift = uTime * vec2(-7.0, -3.0), cell = floor((uEye.xz - drift) / 1500.0) + vec2(float(i % ${side}), float(i / ${side})) - ${reach}.0; vec2 h = h22(cell + 13.0), q = h22(cell * 3.0 + float(k)), e = h22(cell + float(k) * 7.7);
-                float big = 0.6 + 0.9 * h12(cell + 4.0), s = (75.0 + 95.0 * e.x) * big; vec2 at = (cell + 0.15 + 0.7 * h) * 1500.0 + (q - 0.5) * vec2(620.0, 420.0) * big + drift; vec3 c = vec3(at.x, 640.0 + 260.0 * h.y + (e.y - 0.35) * 90.0 * big, at.y);
-                float d = distance(c, uEye); vA = step(0.42, h12(cell + 90.0)) * smoothstep(s * 0.35, s * 1.6, d) * (1.0 - smoothstep(${(reach * 1500 - 900).toFixed(1)}, ${(reach * 1500).toFixed(1)}, d)); vP = position.xy; vC = c; vS = e.x * 40.0 + float(k); vSun = 0.5 + 0.5 * (e.y - 0.35);
+                float big = 0.6 + 0.9 * h12(cell + 4.0), s = (75.0 + 95.0 * e.x) * big; vec2 at = (cell + 0.15 + 0.7 * h) * 1500.0 + (q - 0.5) * vec2(620.0, 420.0) * big + drift; vec3 c = vec3(at.x, 520.0 + 380.0 * h.y + (e.y - 0.35) * 90.0 * big, at.y);
+                float d = distance(c, uEye); vA = step(0.42, h12(cell + 90.0)) * smoothstep(s * 0.18, s * 1.15, d) * (1.0 - smoothstep(${(reach * 1500 - 900).toFixed(1)}, ${(reach * 1500).toFixed(1)}, d)); vP = position.xy; vC = c; vS = e.x * 40.0 + float(k); vSun = 0.5 + 0.5 * (e.y - 0.35);
                 if (vA <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } ${TURN}
             }`,
         fragmentShader: NOISE + LIGHT + /* glsl */ `varying vec2 vP; varying vec3 vC; varying float vA, vS, vSun;
-            void main() { float r = length(vP); if (r > 1.0) discard; float n = vn(vP * 2.3 + vS) * 0.6 + vn(vP * 5.1 + vS) * 0.4, a = smoothstep(1.0, 0.25, r + (n - 0.5) * 0.85) * vA * 0.62; float up = clamp(vP.y * 0.5 + 0.5 + (n - 0.5) * 0.5, 0.0, 1.0);
+            void main() { float r = length(vP); if (r > 1.0) discard; float n1 = vn(vP * 5.1 + vS), n = vn(vP * 2.3 + vS) * 0.6 + n1 * 0.4, a = smoothstep(1.0, 0.25, r + (n - 0.5) * 0.85) * vA * 0.62; if (a < 0.01) discard; 
+                // (its round side towards the sun, with the billows' own light and shade: the noise a little nearer the sun)
+                vec3 sv = mat3(viewMatrix) * uSun; float n2 = vn((vP + sv.xy * 0.16) * 2.3 + vS) * 0.6 + n1 * 0.4, k = dot(vec3(vP, sqrt(max(0.0, 1.0 - r * r))), sv), up = clamp(0.48 + 0.34 * k + 0.20 * vP.y + (n - n2) * 1.9 + (n - 0.5) * 0.3, 0.0, 1.0);
                 vec3 c = mix(vec3(0.62, 0.66, 0.92), vec3(1.75, 1.42, 1.22), up * (0.6 + 0.6 * vSun)); c += vec3(1.2, 0.7, 0.4) * pow(max(0.0, dot(normalize(vC - uEye), uSun)), 6.0) * 0.6; gl_FragColor = vec4(haze(c, vC), a); }`,
     });
     const root = new Mesh(g, m); root.frustumCulled = false; root.renderOrder = 40; return { root, dispose() { g.dispose(); m.dispose(); } };

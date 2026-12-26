@@ -40,6 +40,9 @@ export class Sound {
         if (full) { if (s % 8 === 0 || (L === 2 && s === 14)) this.tn('sine', 130, t, 0.002, 0.55, 0.26, M, 0, 42); if (s % 8 === 4) this.hiss(t, 'bandpass', 1700, 0.8, 0.22, 0.17, M); if (s % 2 === 0 || L === 2) this.hiss(t, 'highpass', 8500, 0.5, s % 4 === 2 ? 0.075 : 0.035, 0.05, M); }
         const at = n % 128; if (Math.floor(n / 128) % 2 || L === 3) for (const [w, m, l] of TUNE) if (w === at) { const g = this.tn('triangle', hz(m), t, 0.03, 0.16, l * STEP * 1.3, M); g.connect(this.echo); this.tn('sine', hz(m + 12), t, 0.02, 0.03, l * STEP, M); }
     }
+    /** Through a ring: a rush upwards and a bright fifth. */
+    ring() { const t = this.ctx.currentTime; this.hiss(t, 'bandpass', 500, 1.2, 0.45, 0.9, this.out, 4200, 0.05); this.tn('sawtooth', 110, t, 0.03, 0.12, 0.8, this.out, 1400, 330); for (const [i, m] of [74, 81, 86].entries()) { const g = this.tn('triangle', hz(m), t + i * 0.05, 0.004, 0.16, 0.7, this.out); g.connect(this.echo); } }
+    roll() { const t = this.ctx.currentTime; this.hiss(t, 'bandpass', 380, 1.6, 0.4, 0.45, this.out, 1500, 0.12); this.hiss(t + 0.4, 'bandpass', 1500, 1.6, 0.3, 0.45, this.out, 350, 0.05); }
     /** A spore caught: the next note up a scale when they come quickly after one another. */
     spore() { const t = this.ctx.currentTime; this.quick = t - this.quickAt < 1.5 ? Math.min(11, this.quick + 1) : 0; this.quickAt = t; const m = 74 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][this.quick]!; for (const [i, h] of [0, 7, 12].entries()) { const g = this.tn('sine', hz(m + h), t + i * 0.035, 0.004, 0.17 - i * 0.04, 0.6, this.out); g.connect(this.echo); } }
     portal() { const t = this.ctx.currentTime; this.hiss(t, 'bandpass', 300, 2.5, 0.5, 1.9, this.out, 5200, 0.5); this.tn('sine', 90, t, 0.4, 0.3, 1.9, this.out, 0, 880); this.tn('triangle', 180, t + 0.5, 0.5, 0.12, 1.8, this.out, 0, 1320); }

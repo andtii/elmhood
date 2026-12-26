@@ -10,7 +10,7 @@ export const SHIP_TIME = 45, JET_TIME = 45;
 export type Mode = 'ship' | 'jet' | 'chute' | 'down';
 export type Input = { x: number; y: number; fast: boolean; slow: boolean };
 export const STILL: Input = { x: 0, y: 0, fast: false, slow: false };
-export type Flyer = { mode: Mode; x: number; y: number; z: number; yaw: number; pitch: number; roll: number; v: number; vy: number; left: number; age: number; out: boolean; wet: boolean };
+export type Flyer = { mode: Mode; x: number; y: number; z: number; yaw: number; pitch: number; roll: number; v: number; vy: number; left: number; age: number; out: boolean; wet: boolean; /** seconds left of a ring's push */ boost: number };
 
 type Kind = { slow: number; cruise: number; fast: number; gain: number; turn: number; climb: number; clear: number; top: number };
 /** `clear`: how high over trees and roofs it is held by itself, `top`: over the ground, where it levels out. */
@@ -39,11 +39,15 @@ export class Obstacles {
     top(x: number, z: number, pad = 4) { const y = this.g.height(x, z); return Math.max(this.g.kind(x, z) === LAND.forest ? y + 13 : y, this.roof(x, z, pad)); }
 }
 
-export const newFlyer = (x: number, y: number, z: number, yaw: number): Flyer => ({ mode: 'ship', x, y, z, yaw, pitch: 0, roll: 0, v: 40, vy: 0, left: SHIP_TIME, age: 0, out: false, wet: false });
+export const newFlyer = (x: number, y: number, z: number, yaw: number): Flyer => ({ mode: 'ship', x, y, z, yaw, pitch: 0, roll: 0, v: 40, vy: 0, left: SHIP_TIME, age: 0, out: false, wet: false, boost: 0 });
 
 /** Out through the back of the ship, with the ship's way kept for a moment. */
 export function jump(f: Flyer) { if (f.mode !== 'ship') return; f.mode = 'jet'; f.left = JET_TIME; f.age = 0; f.y -= 6; f.v = Math.min(f.v, KIND.jet.fast * 1.25); f.pitch = -0.25; }
 export function openChute(f: Flyer) { if (f.mode !== 'jet') return; f.mode = 'chute'; f.left = 0; f.age = 0; f.vy = f.v * Math.sin(f.pitch); f.v *= Math.cos(f.pitch); f.pitch = 0; }
+
+/** Through a ring: thrown forward for a while, faster than one can fly by oneself. */
+export const BOOST = 1.6, PUSHED = 1.25;
+export function push(f: Flyer) { if (f.mode !== 'ship' && f.mode !== 'jet') return; f.boost = BOOST; f.v = Math.max(f.v, KIND[f.mode].fast * 0.8); }
 
 /** One step of 1/60 s. True: it went over to the next way of flying by itself. */
 export function step(f: Flyer, inp: Input, w: Obstacles): boolean {
@@ -59,14 +63,14 @@ export function step(f: Flyer, inp: Input, w: Obstacles): boolean {
             f.y = Math.max(g, f.y); f.mode = 'down'; f.v = f.vy = 0; f.roll = 0; f.wet = w.g.kind(f.x, f.z) === LAND.water; return true;
         }
     } else {
-        const k = KIND[f.mode], want = inp.fast ? k.fast : inp.slow ? k.slow : k.cruise; f.v = near(f.v, want, k.gain);
+        const k = KIND[f.mode], want = f.boost > 0 ? k.fast * PUSHED : inp.fast ? k.fast : inp.slow ? k.slow : k.cruise; f.v = near(f.v, want, k.gain);
         const top = Math.max(w.top(f.x, f.z), w.top(f.x - s * f.v * 0.35, f.z - c * f.v * 0.35), w.top(f.x - s * f.v * 0.8, f.z - c * f.v * 0.8)), over = f.y - top, fine = 1 / (1 + f.v / 700);
         f.yaw -= inp.x * k.turn * fine * DT; f.roll = near(f.roll, inp.x * (f.mode === 'ship' ? 0.75 : 0.6), 4);
         let aim = inp.y * k.climb; const high = f.y - w.g.height(f.x, f.z); if (high > k.top - 250) aim = Math.min(aim, Math.max(-0.2, (k.top - high) / 250 * k.climb));
         // near the trees and the roofs it is lifted over them, softly: one can't crash
         const room = k.clear + f.v * 0.16; if (over < room) aim = Math.max(aim, Math.min(0.9, (1 - over / room) * 1.1));
         f.pitch = near(f.pitch, aim, 2.6); f.vy = f.v * Math.sin(f.pitch); const h = f.v * Math.cos(f.pitch); f.x -= s * h * DT; f.z -= c * h * DT; f.y += f.vy * DT; f.y = Math.max(f.y, w.top(f.x, f.z) + k.clear * 0.4);
-        f.left -= DT;
+        f.left -= DT; f.boost = Math.max(0, f.boost - DT);
     }
     // out over the border: turned round towards the middle again
     f.out = !inKommun({ rings: border }, f.x, f.z); if (f.out) { let d = Math.atan2(f.x, f.z) - f.yaw; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; f.yaw += Math.sign(d) * Math.min(Math.abs(d), 1.5 * DT); f.v = Math.min(f.v, 260); }
