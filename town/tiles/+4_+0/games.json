@@ -1,6 +1,7 @@
 {
   "boards": [
     { "id": "haganas-bangolf", "kind": "minigolf", "name": "Bangolfen i Haganäs", "x": 1120.7, "z": -176.0 },
-    { "id": "haganas-basket", "kind": "basket", "name": "Basket i Haganäs sporthall", "x": 1106.53, "z": -100.48, "table": { "x": 1106.53, "y": 145.25, "z": -100.48, "yaw": -1.7434, "length": 14, "width": 15, "hall": "sporthallen" } }
+    { "id": "haganas-basket", "kind": "basket", "name": "Basket i Haganäs sporthall", "x": 1106.53, "z": -100.48, "table": { "x": 1106.53, "y": 145.25, "z": -100.48, "yaw": -1.7434, "length": 14, "width": 15, "hall": "sporthallen" } },
+    { "id": "haganas-basket-match", "kind": "basketmatch", "name": "Basket 3 mot 3 i Haganäs", "x": 1115.17, "z": -116.84, "court": { "x": 1113.43, "z": -99.28, "yaw": -0.1726, "len": 28, "wid": 15, "indoor": true, "y": 145.25 } }
   ]
 }
