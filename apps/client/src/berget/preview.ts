@@ -10,7 +10,7 @@ import { loadManifest } from '../radio/store.ts';
 
 void loadManifest(); // the radio's stations, for the music to start on the press
 const name = new URLSearchParams(location.search).get('live');
-const riders = name ? Promise.all([import('../paradis/riders.ts'), import('../net/net.ts'), import('../state.ts')]).then(([a, n, s]) => { s.travel.target = null; /* (nobody lands in a town that isn't there) */ void n.connect(name); return a.riders; }) : null;
+const riders = name ? Promise.all([import('../paradis/riders.ts'), import('../net/net.ts'), import('../state.ts')]).then(([a, n, s]) => { s.travel.target = null; /* (nobody lands in a town that isn't there) */ s.hud.name = name; /* (what a lost line is joined with again) */ void n.connect(name); return a.riders; }) : null;
 const go = document.querySelector('button')!;
 go.addEventListener('click', () => {
     const music = startMusic('paradisfjallet'); go.hidden = true; // on the press itself, before anything is fetched
