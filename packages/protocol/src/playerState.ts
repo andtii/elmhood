@@ -11,5 +11,6 @@ export const playerAt = (x: number, y: number, z: number, yaw: number, vx: numbe
 export function sameState(a: EntityState, b: EntityState): boolean {
     return a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && a.vx == b.vx && a.vy == b.vy && a.vz == b.vz
         && a.kind == b.kind && a.anim == b.anim && (a.talk ?? false) == (b.talk ?? false) && (a.seat ?? '') == (b.seat ?? '')
-        && (a.costume ?? '') == (b.costume ?? '') && (a.adv ?? 0) == (b.adv ?? 0) && (a.torch ?? false) == (b.torch ?? false);
+        && (a.costume ?? '') == (b.costume ?? '') && (a.adv ?? 0) == (b.adv ?? 0) && (a.torch ?? false) == (b.torch ?? false)
+        && (a.ride ?? '') == (b.ride ?? '');
 }

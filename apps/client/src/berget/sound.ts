@@ -5,16 +5,16 @@ import { ambienceBus } from '../ambience/bus.ts';
 export class Sound {
     readonly ctx = ambienceBus().ac; private loops: AudioBufferSourceNode[] = [];
     private out = this.ctx.createGain(); private noise: AudioBuffer;
-    private wind; private edge; private hiss; private low;
+    private dull = this.ctx.createBiquadFilter(); private wind; private edge; private hiss; private low;
     constructor() {
         const c = this.ctx, n = c.sampleRate * 3; this.noise = c.createBuffer(1, n, c.sampleRate);
         const d = this.noise.getChannelData(0); let b = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b = b * 0.82 + w * 0.18; d[i] = b * 1.6 + w * 0.25; }
-        this.out.gain.value = 0.55; this.out.connect(ambienceBus().direct);
+        this.out.gain.value = 0.55; this.out.connect(ambienceBus().direct); this.dull.type = 'lowpass'; this.dull.frequency.value = 20000; this.dull.connect(this.out);
         this.wind = this.band('bandpass', 420, 0.7); this.edge = this.band('bandpass', 1500, 0.9); this.hiss = this.band('highpass', 3800, 0.5); this.low = this.band('lowpass', 150, 0.8);
     }
     private band(type: BiquadFilterType, f: number, q: number) {
         const s = this.ctx.createBufferSource(), b = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2;
-        b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(this.out); s.start(0, Math.random() * 2); this.loops.push(s); return { b, g };
+        b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(this.dull); s.start(0, Math.random() * 2); this.loops.push(s); return { b, g };
     }
     /** v: m/s; edge 0..1: how hard the edges work; firm 0..1 */
     ride(v: number, edge: number, firm: number, air: boolean, rail: 'bar' | 'box' | 'log' | null = null) {
@@ -28,6 +28,23 @@ export class Sound {
     }
     /** An avalanche: k 0..1, how near and how large. */
     slide(k: number) { const t = this.ctx.currentTime; this.low.g.gain.setTargetAtTime(2.6 * k * k, t, 0.25); this.low.b.frequency.setTargetAtTime(110 + 330 * k, t, 0.25); }
+    /** Hunted (danger.ts), 0..1: the mountain goes dull round one. */
+    fear(k: number) { this.dull.frequency.setTargetAtTime(20000 * (0.03 ** k), this.ctx.currentTime, 0.15); }
+    /** One's own heart: two low knocks. */
+    heart(k: number) {
+        const c = this.ctx; for (const [after, loud, hz] of [[0, 1, 62], [0.13 + 0.07 * (1 - k), 0.7, 50]] as const) {
+            const t = c.currentTime + after, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(hz * 2.1, t); o.frequency.exponentialRampToValueAtTime(hz, t + 0.06);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((0.25 + 1.15 * k) * loud, t + 0.014); g.gain.exponentialRampToValueAtTime(0.001, t + 0.21); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.23);
+        }
+    }
+    /** One leap of the bear's: its paws in the snow and a panting breath. `near` 0..1, `side` -1 (left) .. 1. */
+    leap(near: number, side: number) {
+        const c = this.ctx, p = c.createStereoPanner(); p.pan.value = side * 0.8; p.connect(this.out);
+        for (const [after, long, from, to, loud] of [[0, 0.12, 420, 70, 1.1], [0.07, 0.12, 360, 60, 0.9], [0.16, 0.26, 700, 330, 0.55]] as const) {
+            const t = c.currentTime + after, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = after > 0.1 ? 'bandpass' : 'lowpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud * near * near + 0.002, t + long * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + long); s.connect(f); f.connect(g); g.connect(p); s.start(t, Math.random() * 2, long + 0.02);
+        }
+    }
     quiet() { const t = this.ctx.currentTime; for (const x of [this.wind, this.edge, this.hiss, this.low]) x.g.gain.setTargetAtTime(0, t, 0.08); }
     /** Down on a rail. */
     clank(wood: boolean) { this.thud(wood ? 0.45 : 0.2, wood); if (!wood) for (const hz of [1340, 2170, 3490]) this.bells([hz], 0.045); }

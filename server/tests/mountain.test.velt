@@ -1,0 +1,66 @@
+// Paradisfjället with others (packages/protocol/src/ride.ts): a player's state may carry where on the mountain
+// they ride, and the others get it in snapshots; what isn't a ride is dropped, and it ends when they stop.
+import { PROTOCOL_VERSION } from "../src/protocol";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { playerRide, RIDE_MAX } from "../../packages/protocol/src/ride";
+import { received, soon } from "./wait";
+
+export function test_only_rides_go_on() {
+  assertEq(playerRide("12,-3,0"), "12,-3,0");
+  assertEq(playerRide(undefined), "");
+  assertEq(playerRide("12,<b>"), "");
+  assertEq(playerRide("1 2"), "");
+  assertEq(playerRide("1".repeat(RIDE_MAX)), "1".repeat(RIDE_MAX));
+  assertEq(playerRide("1".repeat(RIDE_MAX + 1)), "");
+}
+
+async function state(ws: WebSocket, x: number, ride: string) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle", ride } }));
+}
+
+// Reads snapshots until the one at x has `want` for a ride ("" for none); what was last seen.
+async function rideOf(ws: WebSocket, x: number, want: string): Promise<string> {
+  const by = soon();
+  let seen = "nobody";
+  let i = 0;
+  while (i < 120 && seen != want) {
+    const m = await received(ws, by, `a snapshot with the ride at ${x}`);
+    if (m == null) {
+      return seen;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot") {
+      for (const e of msg.entities) {
+        if (e.x == x) {
+          seen = (e.ride ?? "").clone();
+        }
+      }
+    }
+    i++;
+  }
+  return seen;
+}
+
+export async function test_ride_is_relayed() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await ann.send(JSON.stringify({ type: "hello", name: "ann", version: PROTOCOL_VERSION }));
+  await bo.send(JSON.stringify({ type: "hello", name: "bo", version: PROTOCOL_VERSION }));
+  await state(ann, 10, "");
+  await state(bo, 12, "");
+  assertEq(await rideOf(bo, 10, ""), "");
+  await state(ann, 10, "1,2,-3");
+  assertEq(await rideOf(bo, 10, "1,2,-3"), "1,2,-3");
+  // (standing still in town, only the ride is new)
+  await state(ann, 10, "4,5,-6");
+  assertEq(await rideOf(bo, 10, "4,5,-6"), "4,5,-6");
+  await state(ann, 10, "no ride");
+  assertEq(await rideOf(bo, 10, ""), "");
+  await ann.close();
+  await bo.close();
+  server.close();
+}
