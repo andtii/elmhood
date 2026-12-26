@@ -1,13 +1,13 @@
-// What one hears of the balloons: the burner's roar with a thump as it catches, those of the balloons near by in the sky, fainter and
+// What one hears of the balloons: the burner's roar with a thump as it catches, those of the balloons that go with it, fainter and
 // duller, and aboard the wind up there and the basket creaking. All of it made of noise (ambience/engine.ts); how loud: pure, tested.
 import type { AmbienceEngine, Grain } from '../ambience/engine.ts';
 import { carry } from '../ambience/mix.ts';
 import { me } from '../state.ts';
 import { balloon, inBasket } from './riding.ts';
-import { COUNT, skyNow } from './sky.ts';
+import { companyNow, COUNT } from './company.ts';
 
-/** A burner is heard so far off (m), and so many of those in the sky at once, the nearest. */
-export const BURNER_EAR = 620;
+/** A burner is heard so far off (m), and so many of its company at once, the nearest, softer than one's own. */
+export const BURNER_EAR = 620, OTHERS = 0.55;
 const HEARD = 3;
 /** A balloon's burner `d` m away, burning `fire` (0..1): how loud, and how bright. */
 export const burnerSound = (d: number, fire: number) => ({ gain: carry(d, BURNER_EAR) ** 1.4 * 0.4 * fire, bright: 260 + 1900 * Math.exp(-d / 110) * (0.5 + 0.5 * fire) });
@@ -63,12 +63,12 @@ class BalloonSounds {
             this.wait -= dt * (1 + 1.6 * f.fire + (me.anim === 'walk' || me.anim === 'run' ? 1.5 : 0));
             if (this.wait <= 0) { this.wait = 4 + 9 * Math.random(); engine.puff(creak(Math.random), 0.1 + 0.1 * Math.random(), Math.random() * 1.2 - 0.6); }
         }
-        const sky = skyNow.now;
-        if (!sky) return;
-        const n = burning(sky.at, x, y, z, this.who, this.far);
+        const at = companyNow.now?.at;
+        if (!at) return;
+        const n = burning(at, x, y, z, this.who, this.far);
         for (let i = 0; i < n; i++) {
-            const b = this.who[i]!, k = b * 6, s = burnerSound(this.far[i]!, sky.at[k + 5]!);
-            engine.move(`ballong${b}`, 'burner', s.gain, pan(sky.at[k]!, sky.at[k + 2]!), s.bright);
+            const b = this.who[i]!, k = b * 6, s = burnerSound(this.far[i]!, at[k + 5]!);
+            engine.move(`ballong${b}`, 'burner', s.gain * OTHERS, pan(at[k]!, at[k + 2]!), s.bright);
         }
     }
 }

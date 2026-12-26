@@ -1,5 +1,5 @@
 // The balloon drawn: its envelope lit from inside while the burner burns, the flame, the basket, and on days it doesn't fly packed
-// on the grass; its colliders, and the sign on its field; and on a flying day the hundreds in the sky (others.ts). Nothing is made
+// on the grass; its colliders, and the sign on its field; and on a flying day those that go with it (others.ts). Nothing is made
 // before somebody is near enough to see it.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
@@ -15,12 +15,12 @@ import { frameMatrix, toLocal } from '../vehicles/cabin.ts';
 import { TimeSigns, type SignText } from '../world/timeSign.ts';
 import { hour } from '../boat/riding.ts';
 import { burner, clothMaterial, litMaterial } from './cloth.ts';
+import { companyNow, companyOut } from './company.ts';
 import { flameHull, flameMaterial } from './flame.ts';
 import { FIELD, flights } from './flight.ts';
 import { basket, envelope } from './model.ts';
 import { Others } from './others.ts';
 import { balloon, balloonDrawn, balloonTick, byBalloon, calledOff, dropBalloon, HOURS, isOff } from './riding.ts';
-import { skyNow, skyOpen, skyShare } from './sky.ts';
 
 /** Where the sign stands, and the way its board faces. */
 export const SIGN = { x: FIELD.x - 5.5, z: FIELD.z + 6.5, yaw: 2.5 };
@@ -62,21 +62,21 @@ export const Balloon = component((ctx) => {
         it.add(env, hold, fittings, gate, bag, fire); root.add(lit);
         return { geos: [env, hold, fittings, gate, bag, fire, lit].map((m) => m.geometry as BufferGeometry), mats: [cane, rest, cloth, flame, glow], envelope: env, up: [fire], gate, bag, fire, pool: lit };
     };
-    let sky: Others | null = null;
+    let others: Others | null = null;
     const signs = new TimeSigns(root, wood), rapier = useRapier(), warm = new Color(1, 0.5, 0.18), eye = new Vector3();
     const off = onTick('pre', (dt, world) => balloonTick(rapier.rapier!, world, dt, me.position.x, me.position.y, me.position.z));
     let lookIn = 0;
     useTimedFrame('ballong', (_, dt) => {
         const near = byBalloon(me.position.x, me.position.z);
         if (root.visible !== near) root.visible = near;
-        if (!near) { skyNow.now = null; return; }
+        if (!near) { companyNow.now = null; return; }
         if ((lookIn -= dt) <= 0) { lookIn = 1; signs.keep('field', SIGN.x, SIGN.z, SIGN.yaw, () => signText(serverNow())); }
         const f = balloonDrawn(), m = (made ??= make()), camera = three.camera as unknown as PerspectiveCamera, t = renderTime() ?? serverNow(), s = (t / 1000) % 1000;
-        // the hundreds: made on a flying day only
-        const open = skyOpen(t);
-        if (open && !sky) { sky = new Others(); root.add(sky.root); }
-        skyNow.now = open ? sky!.sky : null;
-        if (sky) { sky.root.visible = open; if (open) sky.set(t, skyShare(t, isOff), camera, three.scene.fog as unknown as Fog | null); }
+        // its company: made on a flying day only
+        const out = companyOut(t);
+        if (out && !others) { others = new Others(); root.add(others.root); }
+        companyNow.now = out ? others!.now : null;
+        if (others) { others.root.visible = out; if (out) others.set(t, isOff, camera, three.scene.fog as unknown as Fog | null); }
         frameMatrix(f, it.matrix);
         it.matrixWorldNeedsUpdate = true;
         // it fills from the ground up
@@ -97,7 +97,7 @@ export const Balloon = component((ctx) => {
         off(); if (rapier.world) dropBalloon();
         signs.dispose();
         if (made) { for (const g of made.geos) g.dispose(); for (const a of made.mats) a.dispose(); }
-        if (sky) { skyNow.now = null; sky.dispose(); }
+        if (others) { companyNow.now = null; others.dispose(); }
         wood.dispose();
     });
     return () => <primitive object={root} />;

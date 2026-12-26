@@ -1,6 +1,6 @@
 // A balloon's cloth: thin, so the sun shines through it and the burner lights it from inside; sewn of gores that bulge between their
 // tapes, with creases drawn in at the seams. Its pattern is worked out from where on the balloon a pixel is, so it is as sharp near by
-// as far off, and one material draws the balloon people ride and the hundreds in the sky (`many`: each its own place and colours).
+// as far off, and one material draws the balloon people ride and those that go with it (`many`: each its own place and colours).
 import { Color, DoubleSide, FrontSide, MeshStandardMaterial, Vector3 } from 'three';
 import { FLAME } from './model.ts';
 
@@ -11,7 +11,7 @@ const V = (v: readonly number[]) => `vec3( ${v.map((n) => n.toFixed(3)).join(', 
 export const FIRELIGHT = 'vec3( 1.0, 0.56, 0.22 )';
 
 const VERT = /* glsl */`
-attribute vec3 cloth;                   // which gore (0..20), how high up (0..1), and what: 0 the cloth, 1 the basket under it
+attribute vec3 cloth;                   // which gore (0..20), how high up (0..1), and what: 0 the cloth; under it 1 wicker, 2 leather, 3 steel, 4 a coat, 5 a face
 varying vec3 vCloth, vFrom, vAcross;
 varying float vFire;
 #ifdef MANY
@@ -78,8 +78,14 @@ float seam = fine * clamp( 1.2 - wideU * 2.5, 0.0, 1.0 ) * smoothstep( 0.03 + wi
 sewn *= 1.0 - 0.42 * tape - 0.16 * seam;
 sewn = mix( sewn, sewn * 0.55, smoothstep( 0.006 + fwidth( at.y ), 0.0, abs( at.y - 0.955 ) ) * fine );       // round the vent
 sewn = mix( sewn, vec3( 0.03, 0.028, 0.03 ), smoothstep( 0.035, 0.03, at.y ) );                               // fireproof at the mouth
-vec3 wicker = vec3( 0.32, 0.17, 0.07 ) * ( 0.75 + 0.25 * step( 0.5, fract( vFrom.y * 3.0 ) ) );
-diffuseColor.rgb = mix( wicker, sewn, onCloth );
+vec3 under = vec3( 0.36, 0.2, 0.085 );
+#ifdef MANY
+    if ( vCloth.z < 1.5 ) {
+        vec2 cane = vec2( vFrom.x + vFrom.z, vFrom.y ) / vec2( 0.15, 0.07 );
+        under *= 1.0 - 0.45 * clamp( 1.2 - 1.6 * max( fwidth( cane.x ), fwidth( cane.y ) ), 0.0, 1.0 ) * step( 0.5, fract( cane.x * 0.5 + 0.5 * floor( cane.y ) ) );
+    } else under = vCloth.z < 2.5 ? vec3( 0.105, 0.043, 0.016 ) : vCloth.z < 3.5 ? vec3( 0.48, 0.52, 0.55 ) : vCloth.z < 4.5 ? vC : vec3( 0.6, 0.36, 0.25 );
+#endif
+diffuseColor.rgb = mix( under, sewn, onCloth );
 `;
 /** Each gore's bulge, and the creases at its tapes, small ones between. */
 const NORMAL = /* glsl */`
@@ -107,7 +113,7 @@ const GLOW = /* glsl */`
     float far2 = dot( way, way ), lit = 0.2 + 1.7 * 22.0 / ( 22.0 + far2 );
     vec3 fire = ${FIRELIGHT} * vFire * ( 0.34 + 1.75 * uDark );
     #ifdef MANY
-        fire *= 1.0 + 0.9 * uDark;      // small in the sky, and the only light there
+        fire *= 1.0 + 0.9 * uDark;      // small, and the only light there
     #endif
     totalEmissiveRadiance += fire * mix( diffuseColor.rgb * 0.7, rich * lit * ( 1.0 + 0.5 * inside ), onCloth );
     // a pilot light, and the sky's last light in the cloth: never quite black against the night
@@ -123,8 +129,7 @@ function put(text: string, at: string, more: string): string {
 }
 
 export function clothMaterial(many: boolean): MeshStandardMaterial {
-    // (those in the sky are never seen from inside)
-    const m = new MeshStandardMaterial({ color: new Color(1, 1, 1), roughness: 0.92, side: many ? FrontSide : DoubleSide });
+    const m = new MeshStandardMaterial({ color: new Color(1, 1, 1), roughness: 0.92, side: DoubleSide });
     m.name = many ? 'balloons-cloth' : 'balloon-cloth';
     m.defines = { NO_WEATHER: '', ...(many ? { MANY: '' } : {}) };
     m.onBeforeCompile = (s) => {

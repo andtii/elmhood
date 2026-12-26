@@ -28,21 +28,22 @@ The real wind only sways it a little: a route by the real wind would end in anot
 - After landing the gate opens. Who stays goes along again.
 - The burner: a flame, a glow in the envelope and a roar for a few seconds at a time while it climbs, seldom while it drifts. Quiet between: one hears the town below, fainter the higher one is, a soft wind, the basket creaking, and the burners of the balloons near by.
 
-## The sky full of balloons
+## The company
 
-On a flying day 455 others hang over the town (`sky.ts`): whoever looks up sees hundreds, from the field, the streets and the basket.
+On a flying day 24 others go with it (`company.ts`): one rides among them. On other days there are none.
 
-- **By the shared clock** as the one people ride: everybody sees the same ones, and nothing is sent. They are only to be seen: not solid, and nobody rides in them.
-- They lie in 13 layers from 178 m over the field, 44 m apart, over the highest the ridden one's crown comes. **A layer drifts as one**, 1.7 to 3.3 m/s north-east, turning a little with the height, so no two ever meet (tested).
-- **None turns up or goes where one sees it.** They drift in a square of 3.8 km: what leaves over one edge comes in over the opposite one, drawn small there. In the morning they come in over the edges from 09:15, and after 20:20 they drift out and don't come back. Called off for the weather, they rise and are gone in three minutes.
-- Nine patterns in twelve sets of colours, all made up: no company's, no known figure's.
-- Each burns for some seconds now and then, some fifty at once: its cloth lights up, most to be seen in the dark.
-- **What they cost**: four draw calls at most (three by how far off they are, and the flames), only those in view; 120 triangles for one far off, and no shadows.
+- **By the shared clock** as the one people ride: everybody sees the same ones, and nothing is sent. They are only to be seen: not solid, and nobody rides in them but the two drawn in each.
+- **Each has its place** beside the ridden one, 46 to 200 m off, some lower and some higher, and keeps it all the way but for a few metres' straying: so no two ever meet. While it stands on its field they wait over it, 42 m lower than up there.
+- **None turns up or goes near by.** In the ten minutes before the first flight they drift in from 2 km south-west, and from 20:20 they drift away north-east, drawn smaller from 1.2 km on. The same when the weather calls a flight off, and when the flying begins again.
+- **Clear of** the houses and trees by 10 m under the basket wherever they are, the water tower to the tip of its rod too: tested on the town's own data, as the ridden one's ways are.
+- Nine patterns in twelve sets of colours, all made up: no company's, no known figure's. No two are alike.
+- Each burns for some seconds now and then, two or three at once: its cloth lights up, most to be seen in the dark, and the nearest are heard, softer than one's own.
+- **What they cost**: three draw calls at most (near by, farther off, the flames), only those in view, and no shadows.
 
 ## The cloth, the flame, the basket
 
-- **The cloth** (`cloth.ts`): the sun shines through it, each gore bulges between its tapes with creases at the seams, and the burner lights it from inside, most near the mouth. The pattern is worked out in the shader, so it is sharp near by and soft far off. One material for the ridden one and for those in the sky.
-- **The flame** (`flame.ts`) is looked through step by step in a cylinder round it, so it is right from the side and from straight under it: 20 steps, 12 on touch screens, 6 in the sky. Its light falls on the wicker, the frame and, near the ground, the grass.
+- **The cloth** (`cloth.ts`): the sun shines through it, each gore bulges between its tapes with creases at the seams, and the burner lights it from inside, most near the mouth. The pattern is worked out in the shader, so it is sharp near by and soft far off. One material for the ridden one and for its company.
+- **The flame** (`flame.ts`) is looked through step by step in a cylinder round it, so it is right from the side and from straight under it: 20 steps, 12 on touch screens; in its company 12 and 7. Its light falls on the wicker, the frame and, near the ground, the grass.
 - **The heat** makes the cloth swim where one sees it through the air over the flame. What lies behind the balloon doesn't: that would take a copy of the picture, which is dear on an iPad.
 
 ## What is used again

@@ -2,7 +2,7 @@
 // Pure, tested in flight.test.ts on the town's own houses and trees. Nothing is sent: every page reckons it from the clock.
 import { civilOf } from '@elmhood/protocol';
 import type { DeckFrame } from '../vehicles/deck.ts';
-import { Flights } from '../vehicles/flights.ts';
+import { Flights, type Window } from '../vehicles/flights.ts';
 import { paced, placeOn, rounded, sampled, spotAt, type Loop, type P } from '../vehicles/loop.ts';
 import { weekdayOf, type Limits } from '../world/badWeather.ts';
 
@@ -60,12 +60,15 @@ const spot = { i: 0, u: 0, v: 0 }, place = { x: 0, z: 0, yaw: 0 };
 /** Which way it goes on a flight. */
 export const wayOf = (at: number) => { const { day, min } = flights.local(at); return (Math.round(min / EVERY) + day) % WAYS.length; };
 
+/** Did the flight before the one of window `g` go, and does this one? */
+export const flown = ({ day, slot }: Window, off: (at: number) => boolean) => ({ was: flights.flies(day, slot - EVERY, off) || (flights.pretend !== null && flights.isFirst(slot)), will: flights.flies(day, slot, off) });
+
 /** The balloon at the server's time `ms`; `off(at)`: is the flight that goes at `at` called off? */
 export function balloonAt(ms: number, off: (at: number) => boolean, out: BalloonFrame): BalloonFrame {
     out.x = FIELD.x; out.z = FIELD.z; out.y = FIELD.y; out.yaw = 0; out.slope = 0; out.standing = true; out.fill = 0; out.at = NaN; out.off = false; out.t = -1; out.fire = 0;
     const g = flights.window(ms);
     if (!g) return out;
-    const { day, slot } = g, since = g.since + BEFORE, was = flights.flies(day, slot - EVERY, off) || (flights.pretend !== null && flights.isFirst(slot)), will = flights.flies(day, slot, off);
+    const since = g.since + BEFORE, { was, will } = flown(g, off);
     out.fill = will === was ? (will ? 1 : 0) : ease(will ? since / FILL : 1 - since / FILL);
     if (!g.goes) return out;
     out.at = g.at; out.off = !will;

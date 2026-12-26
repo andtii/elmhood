@@ -1,6 +1,6 @@
 // A burner's flame: two tongues side by side, blue where the gas comes out, white and yellow within and orange outside, torn upwards.
 // Looked through step by step in a cylinder round it, so it is right from the side and from straight under it, where the riders
-// stand. One material for the balloon people ride and, `many`, for all in the sky that burn just now.
+// stand. One material for the balloon people ride and, `many`, for all those that go with it and burn just now.
 import { BackSide, CylinderGeometry, ShaderMaterial, type BufferGeometry } from 'three';
 import { LITE } from '../device.ts';
 import { burner } from './cloth.ts';
@@ -80,6 +80,6 @@ void main() {
 export function flameMaterial(many: boolean): ShaderMaterial {
     return new ShaderMaterial({
         name: many ? 'balloons-flames' : 'balloon-flame', vertexShader: VERT, fragmentShader: FRAG, side: BackSide, transparent: true, premultipliedAlpha: true, depthWrite: false, toneMapped: false,
-        defines: { STEPS: many ? 6 : LITE ? 12 : 20, ...(many ? { MANY: '' } : {}) }, uniforms: { uTime: burner.time, uDark: burner.dark, uFire: burner.fire },
+        defines: { STEPS: LITE ? (many ? 7 : 12) : many ? 12 : 20, ...(many ? { MANY: '' } : {}) }, uniforms: { uTime: burner.time, uDark: burner.dark, uFire: burner.fire },
     });
 }

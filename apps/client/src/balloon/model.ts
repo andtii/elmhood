@@ -1,5 +1,5 @@
 // The balloon as made (its frame: plan.ts): the envelope and its gores (coloured and lit in cloth.ts), a wicker basket with a padded
-// edge, gas tanks and a double burner on its frame; a small one for those in the sky; and packed on the grass: the envelope in its
+// edge, gas tanks and a double burner on its frame; a plainer one for those that go with it; and packed on the grass: the envelope in its
 // bag. Made up: no real balloon's look, name or advertising.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { joined, painted, placed, rod } from '../world/painted.ts';
@@ -38,15 +38,35 @@ export function envelope(sides = GORES * 2, rings: readonly number[] = FULL): Bu
     return g;
 }
 
-/** One for the sky, basket and all, in one mesh: finer the nearer it is drawn (0: near). */
-export function small(step: 0 | 1 | 2): BufferGeometry {
-    const e = step === 0 ? envelope(GORES, FULL) : step === 1 ? envelope(GORES, [0, 0.12, 0.28, 0.44, 0.6, 0.76, 0.88, 0.96, 1]) : envelope(10, [0, 0.26, 0.52, 0.74, 0.92, 1]);
-    const parts: BufferGeometry[] = [new BoxGeometry(2 * HX, RIM, 2 * HZ).translate(0, FLOOR + RIM / 2, 0)];
-    if (step < 2) for (const x of [-1, 1]) for (const z of [-1, 1]) parts.push(rod(new Vector3(x * HX * 0.95, FLOOR + RIM, z * HZ * 0.95), new Vector3(x * 0.85, MOUTH + 0.1, z * 0.85), 0.03, 3));
-    const b = joined(parts), n = b.attributes.position!.count, m = e.attributes.position!.count;
+/** One of those that go with it, basket and all, in one mesh, near by or farther off (what each part is: cloth.ts). */
+export function small(near: boolean): BufferGeometry {
+    const e = near ? envelope() : envelope(GORES, [0, 0.12, 0.28, 0.44, 0.6, 0.76, 0.88, 0.96, 1]), parts: [number, BufferGeometry][] = [];
+    const at = (x: number, y: number, z: number) => new Vector3(x, y, z), bar = (kind: number, a: Vector3, b: Vector3, r: number, n = 4) => parts.push([kind, rod(a, b, r, n)]);
+    const top = FLOOR + RIM, by = FLOOR + 2.25, fx = HX * 0.8, fz = HZ * 0.8;
+    if (!near) parts.push([1, new BoxGeometry(2 * HX, RIM, 2 * HZ).translate(0, FLOOR + RIM / 2, 0)]);
+    else {
+        // its walls, so that one looks down into it from above, the padded edge, the burner on its frame, and two who ride in it
+        parts.push([2, new BoxGeometry(2 * HX, 0.1, 2 * HZ).translate(0, FLOOR - 0.05, 0)]);
+        for (const s of [-1, 1]) {
+            parts.push([1, new BoxGeometry(2 * HX + EDGE, RIM, EDGE).translate(0, FLOOR + RIM / 2, s * HZ)], [1, new BoxGeometry(EDGE, RIM, 2 * HZ).translate(s * HX, FLOOR + RIM / 2, 0)]);
+            bar(2, at(-HX, top, s * HZ), at(HX, top, s * HZ), 0.085, 5); bar(2, at(s * HX, top, -HZ), at(s * HX, top, HZ), 0.085, 5);
+            bar(3, at(-fx, by, s * fz), at(fx, by, s * fz), 0.03); bar(3, at(s * fx, by, -fz), at(s * fx, by, fz), 0.03);
+            bar(3, at(s * 0.17, by - 0.1, 0), at(s * 0.17, by + 0.14, 0), 0.13, 7);
+            parts.push([4, new CylinderGeometry(0.2, 0.25, 1.15, 7).translate(s * 0.85, FLOOR + 0.62, s * -0.35)], [5, new SphereGeometry(0.2, 7, 5).translate(s * 0.85, FLOOR + 1.42, s * -0.35)]);
+        }
+        bar(3, at(-fx, by, 0), at(fx, by, 0), 0.025);
+    }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+        if (near) bar(2, at(x * HX, top, z * HZ), at(x * fx, by, z * fz), 0.04);
+        const c = Math.atan2(x * HX, z * HZ);
+        for (const s of near ? [-0.2, 0.2] : [0]) bar(3, near ? at(x * fx, by, z * fz) : at(x * HX * 0.95, top, z * HZ * 0.95), at(Math.sin(c + s) * 1.13, MOUTH + 0.05, Math.cos(c + s) * 1.13), near ? 0.012 : 0.03, 3);
+    }
+    const b = joined(parts.map((p) => p[1])), n = b.attributes.position!.count, m = e.attributes.position!.count, kinds = new Float32Array(n * 3);
+    let v = 0;
+    for (const [kind, g] of parts) for (const end = v + (g.index?.count ?? g.attributes.position!.count); v < end; v++) kinds[v * 3 + 2] = kind;
+    if (v !== n) throw new Error(`${v} of ${n}`);
     const both = (name: string, more: ArrayLike<number>) => { const a = new Float32Array((m + n) * 3); a.set(e.attributes[name]!.array); a.set(more, m * 3); e.setAttribute(name, new BufferAttribute(a, 3)); };
-    both('cloth', Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 2 ? 1 : 0)));
-    both('position', b.attributes.position!.array); both('normal', b.attributes.normal!.array);
+    both('cloth', kinds); both('position', b.attributes.position!.array); both('normal', b.attributes.normal!.array);
     e.setIndex([...e.index!.array, ...Array.from({ length: n }, (_, i) => m + i)]);
     b.dispose();
     return e;
