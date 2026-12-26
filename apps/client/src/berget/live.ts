@@ -8,6 +8,10 @@ import { blend, MOMENT, moment } from './skuggning.ts';
 
 /** A moment is told so often (ms: every other of the connection's ticks), and drawn so long after it was. */
 export const EVERY = 125, BEHIND = 240;
+/** One who isn't under way (the pause, the map) tells only so often: nothing of it is new but the clock. */
+export const RESTING = 1500;
+/** Whether to tell again, `ago` ms after the last time: at once when one stops, sets off or comes. */
+export const due = (ago: number, going: boolean, was: boolean | null) => going !== was || ago >= (going ? EVERY : RESTING);
 /** Farther apart than this (ms), two moments are of one who stood still between them, or was gone. */
 const STOOD = 450, KEPT = 24;
 
@@ -43,7 +47,7 @@ export function hearAll(w: World, all: Map<number, Mate>, net: Net): { came: Mat
             const q = heard(s.e.ride, w.rails.length); if (!q) continue;
             if (!m) { m = { id: o.id, pid: o.pid, name: o.name, r: newRider(w, q.board ? 'board' : 'ski', q.at[0]! / 100, q.at[2]! / 100), lean: 0, jumped: true, list: [], got: 0, off: s.t - q.t, want: s.t - q.t }; all.set(o.id, m); came.push(m); }
             m.got = s.t; const before = m.list[m.list.length - 1]; if (before && q.t === before.t) continue; // (the same one again)
-            const off = s.t - q.t; if (!before || q.t < before.t || Math.abs(off - m.off) > 1500) { m.off = m.want = off; m.list.length = 0; } else m.want += (off - m.want) * 0.08; // (the way here is a little longer or shorter each time)
+            const off = s.t - q.t; if (!before || q.t < before.t || off - m.off > 1500 || off - m.off < -300) { m.off = m.want = off; m.list.length = 0; } else m.want += (off - m.want) * 0.08; // (the way here is a little longer or shorter each time; much shorter: what was heard first was old, of one who rested)
             m.list.push(q); if (m.list.length > KEPT) m.list.shift();
         }
         if (m?.list.length) { seen.add(o.id); m.name = o.name; m.pid = o.pid; }
