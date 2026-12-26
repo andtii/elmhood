@@ -24,8 +24,7 @@ export const MIN_LIST = 2;
 /** Every song once, in the manifest's order. */
 export function tracksOf(m: RadioManifest): Track[] {
     const seen = new Map<string, Track>();
-    // a place's station (`places`) is heard only there: its songs aren't the player's
-    for (const st of m.stations.filter((x) => !x.places?.length)) {
+    for (const st of m.stations) {
         for (const s of st.songs) {
             const t = seen.get(s.id);
             if (t) { if (!t.stations.includes(st.id)) t.stations.push(st.id); continue; }
@@ -51,6 +50,7 @@ export function playlists(m: RadioManifest, tracks: Track[], liked: readonly str
     if (tracks.length) add('all', 'all', 'Alla låtar', '#F2C14E', tracks);
     const likedTracks = liked.map((id) => tracks.find((t) => t.id === id)).filter((t): t is Track => !!t);
     add('liked', 'liked', 'Gillade låtar', '#C9503A', likedTracks, likedTracks.length ? undefined : 'Tryck på hjärtat vid en låt');
+    // a place's station (`places`) is chosen only there: its songs are the player's, the station no list
     for (const st of m.stations.filter((x) => !x.places?.length)) {
         const ts = tracks.filter((t) => t.stations.includes(st.id));
         if (ts.length) add(`station:${st.id}`, 'station', st.name, st.color, ts);
