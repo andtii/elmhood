@@ -66,7 +66,7 @@
 [data-by="pad"] .arc-over .pin-shortcut::after { content: none; }
 .pin-record { color: #ffd883; margin-top: 10px; overflow-wrap: anywhere; }
 .pin-record:empty { display: none; }
-@media (pointer: coarse) { .pin-shortcut { display: none; } }
+:where(html.touch-first) .pin-shortcut { display: none; }
 @media (max-height: 550px) {
     .pin-marquee { padding: 14px; }
     .pin-marquee .pin-name { font-size: 34px; margin: 2px 0; }

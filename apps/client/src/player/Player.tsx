@@ -140,7 +140,7 @@ import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
 import { followTick } from '../follow/state.ts';
 import { townFov } from '../mobile/portrait.ts';
-import { TOUCH } from '../device.ts';
+import { CAR_SCREEN, TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { othersOn } from '../trampoline/others.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
@@ -215,10 +215,10 @@ export const Player = component((ctx) => {
     const input = useActions(keys, TOWN);
     const canvas = three.gl!.domElement as HTMLCanvasElement;
     const lock = usePointerLock({ target: canvas });
-    // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
+    // mouse look uses pointer lock (not on a car's screen, whose finger may come as a mouse); touches look by dragging (touch/TouchControls.tsx)
     let lastPointer = 'mouse';
     const onPointer = (e: PointerEvent) => { lastPointer = e.pointerType; };
-    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value && !mini.playing && !golfAiming()) lock.lock(); };
+    const onClick = () => { if (lastPointer === 'mouse' && !CAR_SCREEN && !lock.isLocked.value && !mini.playing && !golfAiming()) lock.lock(); };
     canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
     const onWheel = (e: WheelEvent) => { if (rideView.on) asked.zoom *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015); };

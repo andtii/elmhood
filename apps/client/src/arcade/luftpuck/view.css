@@ -43,9 +43,7 @@
 .rk-call,.rk-hint { left:50%; translate:-50%; text-align:center; text-shadow:0 2px 5px #061832; white-space:pre }
 .rk-call { top:2%; font:italic 1000 3vh system-ui; color:var(--gold) }
 .rk-hint { bottom:1%; font-size:clamp(11px,1.6vh,18px) }
-@media (pointer:coarse) {
-    .rink[data-phase=play] .rk-boost { display:block; position:absolute; right:4%; bottom:4%; padding:11px 20px; z-index:1 }
-}
+:where(html.touch-first) .rink[data-phase=play] .rk-boost { display:block; position:absolute; right:4%; bottom:4%; padding:11px 20px; z-index:1 }
 @media (max-aspect-ratio: 1.24) {
     .rk-panel { justify-content:flex-end; padding:0 0 6vh; text-align:center; align-items:center; background:linear-gradient(transparent 25%,#091d39ee 63%,#091d39) }
     .rk-panel h1 { font-size:min(14vw,12vh); margin-bottom:.3em }
