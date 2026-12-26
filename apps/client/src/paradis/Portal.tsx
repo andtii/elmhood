@@ -20,6 +20,7 @@ import { loadManifest } from '../radio/store.ts';
 import { flyg } from '../flyg/state.ts';
 import { watched } from '../version/watch.ts';
 import { BACK, PORTAL } from './portal.ts';
+import { riders } from './riders.ts';
 
 /** The portal leads to the open mountain (berget/); `?fjallet=gammal`: to the first one (fjallet/). */
 const FIRST = new URLSearchParams(location.search).get('fjallet') === 'gammal';
@@ -115,7 +116,7 @@ export const Portal = component((ctx) => {
             void loadMountain().then((m) => {
                 loading = false;
                 if (!fjall.open) { music.stop(); give(); wake(); return; }
-                game = m.openBerget(music, () => { give(); wake(); back(); });
+                game = m.openBerget(music, () => { give(); wake(); back(); }, riders);
             }, () => { loading = false; fjall.open = false; music.stop(); give(); wake(); });
             return;
         }

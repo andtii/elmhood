@@ -36,7 +36,7 @@ function basis(out: Matrix4, from: Vector3, to: Vector3, front: Vector3): Matrix
 const X = V(0, 0, 0), Y = V(0, 0, 0), Z = V(0, 0, 0), FRONT = V(0, 0, 1);
 
 /** Weights by how near each bone is; a leg's cloth never follows the other leg. */
-function skin(g: BufferGeometry, wear: Partial<Record<Name, number>>) {
+export function skin(g: BufferGeometry, wear: Partial<Record<Name, number>>) {
     const p = g.getAttribute('position'), n = p.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), v = V(0, 0, 0), d = V(0, 0, 0), e = V(0, 0, 0);
     const bones = Object.entries(wear) as [Name, number][];
     for (let i = 0; i < n; i++) {
@@ -64,6 +64,45 @@ function bend(a: Vector3, b: Vector3, l1: number, l2: number, pole: Vector3, out
     return out.copy(a).addScaledVector(d, x).addScaledVector(p, h);
 }
 
+/** The pieces of the gear that move by themselves, and what each is made of. */
+const BITS = ['skiL', 'skiR', 'board', 'bootL', 'bootR', 'poleL', 'poleR'] as const;
+type Bit = (typeof BITS)[number];
+const OF_GEAR: Record<Gear, Partial<Record<Bit, string[]>>> = {
+    ski: { skiL: ['skiL', 'binding'], skiR: ['skiL', 'binding'], bootL: ['bootSki', 'buckle'], bootR: ['bootSki', 'buckle'], poleL: ['pole', 'grip'], poleR: ['pole', 'grip'] },
+    board: { board: ['board'], bootL: ['bootBoard', 'bindBoard'], bootR: ['bootBoard', 'bindBoard'] },
+};
+const CLOTH = ['jacket', 'pants', 'buff', 'pack', 'gloves'];
+/** Clothes and gear in one, near and coarse, on the body's bones and then the gear's (`hang`). */
+export type Whole = Record<Gear, BufferGeometry[]> & { mat: ShaderMaterial };
+
+/** The clothes, piece by piece, where they were made. */
+export function clothes(from: Group) {
+    const out: { part: string; g: BufferGeometry; wear: Partial<Record<Name, number>>; mat: MeshStandardMaterial }[] = [];
+    from.traverse((o) => {
+        const m = o as Mesh; if (!m.isMesh) return;
+        const part = m.name || m.parent!.name, wear = WEAR[part] ?? WEAR[m.parent!.name]; if (!wear) return;
+        const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
+        // the pack's straps lie inside the jacket but for a speck here and there: left out (they reach round to the front of it)
+        if (part === 'pack') { const p = g.getAttribute('position'), ix = Array.from(g.index!.array), keep: number[] = []; for (let i = 0; i < ix.length; i += 3) if (Math.max(p.getZ(ix[i]!), p.getZ(ix[i + 1]!), p.getZ(ix[i + 2]!)) < -0.112) keep.push(ix[i]!, ix[i + 1]!, ix[i + 2]!); g.setIndex(keep); }
+        out.push({ part, g, wear, mat: m.material as MeshStandardMaterial });
+    });
+    return out;
+}
+/** The gear, piece by piece, each in the space of the bit it is of. */
+export function gearPieces(from: Group, gear: Gear) {
+    const out: { bit: Bit; g: BufferGeometry; mat: MeshStandardMaterial }[] = [];
+    for (const [bit, names] of Object.entries(OF_GEAR[gear]) as [Bit, string[]][]) for (const n of names) {
+        const o = from.getObjectByName(n); if (!o) continue;
+        const c = o.clone(true); c.updateMatrixWorld(true); c.traverse((k) => { const m = k as Mesh; if (m.isMesh) { const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld); out.push({ bit, g, mat: m.material as MeshStandardMaterial }); } });
+    }
+    return out;
+}
+/** Stiff on a bit's own bone. */
+export function hang(g: BufferGeometry, bit: Bit) {
+    const n = g.getAttribute('position').count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), b = NAMES.length + BITS.indexOf(bit); for (let i = 0; i < n; i++) { si[i * 4] = b; sw[i * 4] = 1; }
+    g.setAttribute('skinIndex', new BufferAttribute(si, 4)); g.setAttribute('skinWeight', new BufferAttribute(sw, 4));
+}
+
 const mixN = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export class RiderView {
@@ -72,9 +111,11 @@ export class RiderView {
     private bones = NAMES.map(() => new Bone());
     private bind = NAMES.map((n) => basis(new Matrix4(), B[n][0], B[n][1], FRONT));
     private gear: Gear | null = null;
-    private bits: Partial<Record<'skiL' | 'skiR' | 'board' | 'bootL' | 'bootR' | 'poleL' | 'poleR', Object3D>> = {};
+    private bits: Partial<Record<Bit, Object3D>> = {};
     private made: Mesh[] = [];
     private gears: Group;
+    /** so far off that the coarse one does (a whole one's) */
+    far = false;
     // what is eased, so nothing jerks
     private e = { crouch: 0.3, edge: 0, skid: 0, lean: 0, air: 0, grab: 0, steer: 0, bump: 0, bumpV: 0, wob: 0, push: 0, spread: 0, tuckAir: 0, rail: 0, across: 0 };
     private grabbed = 1; private t = 0; private up = V(0, 1, 0); private wasLoad = 1; private q = new Quaternion();
@@ -82,38 +123,35 @@ export class RiderView {
     readonly foot = [V(0, 0, 0), V(0, 0, 0)];
     readonly head = V(0, 1.7, 0);
 
-    /** `shade`: of another's clothes, in one see-through matter. */
-    constructor(clothes: Group, gears: Group, private world: World, private shade?: { of: RiderView; mat: ShaderMaterial }) {
+    /** `shade`: of another's clothes, in one see-through matter. `whole`: clothes and gear in one piece (others.ts). */
+    constructor(worn: Group, gears: Group, private world: World, private shade?: { of: RiderView; mat: ShaderMaterial }, private whole?: Whole) {
         this.gears = gears; this.root.add(this.body);
         for (const b of this.bones) { b.matrixAutoUpdate = false; this.body.add(b); }
+        if (whole) {
+            // the gear hangs on bones of its own, after the body's
+            const bits = BITS.map((n) => { const b = new Bone(); this.bits[n] = b; this.body.add(b); return b; }), sk = new Skeleton([...this.bones, ...bits], [...this.bind.map((m) => m.clone().invert()), ...bits.map(() => new Matrix4())]);
+            for (const g of ['ski', 'board'] as const) for (const geo of whole[g]) { const s = new SkinnedMesh(geo, whole.mat); s.frustumCulled = false; s.bind(sk, new Matrix4()); this.body.add(s); this.made.push(s); }
+            return;
+        }
         const sk = new Skeleton(this.bones, this.bind.map((m) => m.clone().invert()));
         const wear1 = (g: BufferGeometry, mat: ShaderMaterial) => { const s = new SkinnedMesh(g, mat); s.frustumCulled = false; s.bind(sk, new Matrix4()); this.body.add(s); this.made.push(s); };
         if (shade) { for (const m of shade.of.worn) wear1(m.geometry, shade.mat); return; }
-        clothes.traverse((o) => {
-            const m = o as Mesh; if (!m.isMesh) return;
-            const part = m.name || m.parent!.name, wear = WEAR[part] ?? WEAR[m.parent!.name]; if (!wear) return;
-            const g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld); skin(g, wear);
-            // the pack's straps lie inside the jacket but for a speck here and there: left out (they reach round to the front of it)
-            if (part === 'pack') { const p = g.getAttribute('position'), ix = Array.from(g.index!.array), keep: number[] = []; for (let i = 0; i < ix.length; i += 3) if (Math.max(p.getZ(ix[i]!), p.getZ(ix[i + 1]!), p.getZ(ix[i + 2]!)) < -0.112) keep.push(ix[i]!, ix[i + 1]!, ix[i + 2]!); g.setIndex(keep); }
-            const std = m.material as MeshStandardMaterial, cloth = ['jacket', 'pants', 'buff', 'pack', 'gloves'].includes(part);
-            wear1(g, asMade(std, { kind: cloth ? 3 : 0 }));
-        });
+        for (const p of clothes(worn)) { skin(p.g, p.wear); wear1(p.g, asMade(p.mat, { kind: CLOTH.includes(p.part) ? 3 : 0 })); }
     }
 
     private get worn() { return this.made.filter((m) => (m as SkinnedMesh).isSkinnedMesh); }
 
     setGear(gear: Gear) {
+        if (this.whole) { this.gear = gear; this.made.forEach((m, i) => { m.visible = i === (gear === 'ski' ? 0 : 2) + (this.far ? 1 : 0); }); return; }
         if (gear === this.gear) return;
         this.gear = gear;
         for (const b of Object.values(this.bits)) b?.removeFromParent();
-        const take = (...names: string[]) => {
+        this.bits = {};
+        for (const [bit, names] of Object.entries(OF_GEAR[gear]) as [Bit, string[]][]) {
             const g = new Group();
             for (const n of names) { const o = this.gears.getObjectByName(n); if (o) { const c = o.clone(true); c.traverse((k) => { const m = k as Mesh; if (m.isMesh) { m.material = this.shade?.mat ?? asMade(m.material as MeshStandardMaterial); m.frustumCulled = false; this.made.push(m); } }); g.add(c); } }
-            this.body.add(g); return g;
-        };
-        this.bits = gear === 'ski'
-            ? { skiL: take('skiL', 'binding'), skiR: take('skiL', 'binding'), bootL: take('bootSki', 'buckle'), bootR: take('bootSki', 'buckle'), poleL: take('pole', 'grip'), poleR: take('pole', 'grip') }
-            : { board: take('board'), bootL: take('bootBoard', 'bindBoard'), bootR: take('bootBoard', 'bindBoard') };
+            this.body.add(g); this.bits[bit] = g;
+        }
     }
 
     /** Puts everything where the rider is. */

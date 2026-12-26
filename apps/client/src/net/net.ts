@@ -5,6 +5,7 @@ import { wornCostume } from '../adventure/wear.ts';
 import { behindCars } from '../buses/behindCars.ts';
 import { shining } from '../flashlight/state.ts';
 import { myAdvLevel } from '../adventure/store.ts';
+import { telling } from '../berget/telling.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onInviteError, onNotice } from '../friends/store.ts';
@@ -295,7 +296,7 @@ function sendState(first = false) {
     const p = me.position, v = me.velocity;
     const state = {
         ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined,
-        aboard: aboard.at && { ...aboard.at }, costume: wornCostume() || undefined, adv: myAdvLevel() || undefined, torch: shining() || undefined,
+        aboard: aboard.at && { ...aboard.at }, costume: wornCostume() || undefined, adv: myAdvLevel() || undefined, torch: shining() || undefined, ride: telling.ride,
     };
     const type = travel.arrived ? 'teleport' : 'state', now = performance.now();
     if (type === 'state' && !(first ? sends.behind(state) : sends.due(state, now))) return;
