@@ -12,7 +12,7 @@
     "directory": "../../apps/client/dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/", "/integritet", "/ws", "/trains", "/planes", "/buses", "/events", "/health", "/notes", "/weather", "/wishes", "/folkan", "/api/*", "/radio/songs/*", "/folk/*"]
+    "run_worker_first": ["/", "/integritet", "/ws", "/trains", "/planes", "/buses", "/events", "/health", "/notes", "/weather", "/wishes", "/folkan", "/plays", "/api/*", "/radio/songs/*", "/folk/*"]
   },
 
   // one game server for the whole town: a single instance (one shared world)

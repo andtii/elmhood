@@ -13,4 +13,4 @@
 .sf-wide { width: 100%; border: 0; border-radius: 12px; padding: 10px; background: #F6EFE4; color: #2E3A5C; font: 700 14px Nunito, system-ui, sans-serif; cursor: pointer; }
 .sf-wide:disabled { opacity: 0.45; cursor: default; }
 /* a finger's size on a touch screen */
-@media (pointer: coarse) { .sf-act { min-height: 40px; } }
+:where(html.touch-first) .sf-act { min-height: 40px; }

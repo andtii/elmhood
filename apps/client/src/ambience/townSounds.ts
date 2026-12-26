@@ -26,7 +26,7 @@ import type { Place } from './sense.ts';
 import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts';
 import { RARE, rareOf } from '../traffic/rare.ts';
 import { boats } from '../boat/riding.ts';
-import { balloon } from '../balloon/riding.ts';
+import { balloonSounds } from '../balloon/sound.ts';
 import { inPlane, plane } from '../airplane/riding.ts';
 import { gardenersHere } from '../townsfolk/tileYards.ts';
 import { strokesBy } from '../townsfolk/tools.ts';
@@ -34,7 +34,7 @@ import { taxis } from '../taxi/taxis.ts';
 import { backs, truckAt } from '../refuse/state.ts';
 import { newFrame } from '../buses/frame.ts';
 import { skiBoats } from '../waterski/state.ts';
-import { BOAT_EAR, BURNER_EAR, PLANE_EAR, planeSound, RARE_EAR, boatSound, burnerSound, braking, carSound, churchAt, hum, MOWER_EAR, mowerSound, rareSound, step, stride, strokes, surfaceAt, TOOL_EAR, toolStroke, trainSound, type Surface } from './town.ts';
+import { BOAT_EAR, PLANE_EAR, planeSound, RARE_EAR, boatSound, braking, carSound, churchAt, hum, MOWER_EAR, mowerSound, rareSound, step, stride, strokes, surfaceAt, TOOL_EAR, toolStroke, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -89,6 +89,7 @@ export class TownSounds {
         busSounds.tick(this.engine, dt, now, fx, fz);
         this.trains(t);
         this.boats(t);
+        balloonSounds.tick(this.engine, dt, (x, z) => this.pan(x, z));
         this.refuse(t);
         this.gardens();
         this.station(now);
@@ -150,9 +151,6 @@ export class TownSounds {
     /** The boats on Möckeln: the engine, slow at the jetties, and the water along the hull. */
     private boats(t: number) {
         for (const b of skiBoats) this.boat(b.key, b.x, b.z, b.v, 1.5);
-        // the balloon's burner: a roar while it burns
-        const f = balloon.frame, far = f.fire > 0.05 ? Math.hypot(f.x - me.position.x, f.y - me.position.y, f.z - me.position.z) : Infinity;
-        if (far < BURNER_EAR) this.engine.move('ballong', 'train', burnerSound(far, f.fire), this.pan(f.x, f.z), 900);
         // the jump plane's engine: idling, harder as it takes off and climbs; dull inside it, but for the open door
         const p = plane.frame, off = !p.standing || (p.at - t < 60_000 && p.at > t && !p.off) ? Math.hypot(p.x - me.position.x, p.y - me.position.y, p.z - me.position.z) : Infinity;
         if (off < PLANE_EAR) { const s = planeSound(inPlane() ? (p.jump ? 60 : 160) : off, p.standing ? 0 : Math.max(0.15, Math.min(1, p.v / 40 + p.slope * 3))); this.engine.move('flygplan', 'putter', s.gain, inPlane() ? 0 : this.pan(p.x, p.z), s.bright); }

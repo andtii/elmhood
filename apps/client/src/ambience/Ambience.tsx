@@ -29,6 +29,7 @@ import { ambienceBus } from './bus.ts';
 import { aloft } from './town.ts';
 import { inPlane } from '../airplane/riding.ts';
 import { inBasket } from '../balloon/riding.ts';
+import { windAloft } from '../balloon/sound.ts';
 import { heightAt } from '../world/terrain.ts';
 import { AmbienceEngine } from './engine.ts';
 import { carry, duck, hushGain, mix, panOf, silence, snowHush } from './mix.ts';
@@ -127,6 +128,7 @@ export const Ambience = component((ctx) => {
         mix(place, air, levels);
         const up = inBasket() || inPlane() ? aloft(me.position.y - (heightAt(x, z) ?? me.position.y)) : 1;
         if (up < 1) for (const k of Object.keys(levels) as (keyof typeof levels)[]) if (k !== 'wind') levels[k] *= up;
+        if (inBasket()) levels.wind = Math.max(levels.wind, windAloft(me.position.y - (heightAt(x, z) ?? me.position.y)));
         engine.set(levels, panOf(place.waterX * 20, place.waterZ * 20, fwd.x, fwd.z), snowHush(air), gain === 0);
         if (gain === 0 || document.hidden) { engine.sweep(); return; }
         const now = serverNow();

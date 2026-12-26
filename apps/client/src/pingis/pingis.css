@@ -66,9 +66,7 @@
     .pg-help { font-size: 11px; gap: 5px; }
     .pg-help span:nth-child(n+3) { display: none; }
 }
-@media (pointer: coarse) {
-    .pg-doing, .pg-hint { left: 12px; transform: none; max-width: calc(100vw - 230px); font-size: 12px; }
-}
+:where(html.touch-first) .pg-doing, :where(html.touch-first) .pg-hint { left: 12px; transform: none; max-width: calc(100vw - 230px); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) {
     .pg-banner { animation: none; }
     .pg-tb:active { transform: none; }

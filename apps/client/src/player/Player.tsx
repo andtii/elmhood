@@ -125,6 +125,7 @@ import { bouleCamera } from '../boule/Boule.tsx';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
 import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
+import { live3 } from '../basketmatch/session.ts';
 import { courtCam } from '../court/Court.tsx';
 import { pingis } from '../pingis/session.ts';
 import { elljus, trackTick } from '../elljus/state.ts';
@@ -139,7 +140,7 @@ import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
 import { followTick } from '../follow/state.ts';
 import { townFov } from '../mobile/portrait.ts';
-import { TOUCH } from '../device.ts';
+import { CAR_SCREEN, TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { othersOn } from '../trampoline/others.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
@@ -214,10 +215,10 @@ export const Player = component((ctx) => {
     const input = useActions(keys, TOWN);
     const canvas = three.gl!.domElement as HTMLCanvasElement;
     const lock = usePointerLock({ target: canvas });
-    // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
+    // mouse look uses pointer lock (not on a car's screen, whose finger may come as a mouse); touches look by dragging (touch/TouchControls.tsx)
     let lastPointer = 'mouse';
     const onPointer = (e: PointerEvent) => { lastPointer = e.pointerType; };
-    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value && !mini.playing && !golfAiming()) lock.lock(); };
+    const onClick = () => { if (lastPointer === 'mouse' && !CAR_SCREEN && !lock.isLocked.value && !mini.playing && !golfAiming()) lock.lock(); };
     canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
     const onWheel = (e: WheelEvent) => { if (rideView.on) asked.zoom *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015); };
@@ -891,7 +892,7 @@ export const Player = component((ctx) => {
         if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
         else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || live3.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
         if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic

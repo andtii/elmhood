@@ -44,6 +44,7 @@ import { SeatTable } from "../../packages/protocol/src/seats";
 import { roomSeat } from "../../packages/protocol/src/roomSeat";
 import { playerCostume } from "../../packages/protocol/src/costume";
 import { playerAdv } from "../../packages/protocol/src/adventure";
+import { playerRide } from "../../packages/protocol/src/ride";
 
 /** What `update` says when somebody else sits in the seat of a train (they stand there instead). */
 export const SEAT_TAKEN: string = "någon annan sitter där";
@@ -1015,6 +1016,9 @@ export class World {
     // a level in Liatorp Adventures (adventure.ts): only a real one goes on
     const level = playerAdv(s.adv);
     s.adv = level > 0 ? level : undefined;
+    // on Paradisfjället with the others (ride.ts): only what can be one goes on
+    const ride = playerRide(s.ride);
+    s.ride = ride != "" ? ride : undefined;
     // a page sends its state now and then, standing still too: the same one is encoded once (but one who says they move and
     // hasn't, against a wall, has said something: the others would draw them on by their speed)
     if (!m.hasState || s.vx != 0 || s.vy != 0 || s.vz != 0 || !sameState(m.state, s) || !sameAboard(m.aboard, a)) {
@@ -2096,7 +2100,7 @@ function entityOf(oid: i64, o: Member): Entity {
     x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
     aboard: copied(o.aboard),
     seat: s.seat != null ? s.seat.clone() : undefined,
-    costume: s.costume != null ? s.costume.clone() : undefined, adv: s.adv, torch: (s.torch ?? false) ? true : undefined, at: Math.round(o.at),
+    costume: s.costume != null ? s.costume.clone() : undefined, adv: s.adv, torch: (s.torch ?? false) ? true : undefined, ride: s.ride != null ? s.ride.clone() : undefined, at: Math.round(o.at),
   };
 }
 

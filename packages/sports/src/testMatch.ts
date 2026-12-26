@@ -2,6 +2,7 @@
 // and on the server, or moving ahead of the server's answer would be wrong (tested in Node here
 // and in Velt by server/tests/table.test.velt).
 import { BADMINTON } from './badminton.ts';
+import { BASKETBALL } from './basketball.ts';
 import { Table } from '../../gamekit/src/table.ts';
 import { TEAM_GAMES } from './teamPlay.ts';
 import { PINGIS_GAMES } from './pingisPlay.ts';
@@ -36,6 +37,10 @@ export function pingisSummary(mode: number): number[] {
 
 export function badmintonSummary(): number[] {
   return racketSummary(new Table(BADMINTON, [], 5));
+}
+
+export function basketballSummary(): number[] {
+  return racketSummary(new Table(BASKETBALL, [28, 15], 5));
 }
 
 function racketSummary(t: Table): number[] {

@@ -10,9 +10,11 @@ import { serverNow } from '../net/clock.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import type { Baked } from './bake.ts';
 import { among, BEAST_DT, hunter, makeBeasts, stepBeasts, type BeastEvent } from './beasts.ts';
+import { calm, CLOSE, fearful } from './danger.ts';
 import { rocketsFor } from './cheer.ts';
 import { GOAL, KICKERS, type Wish } from './features.ts';
 import { makeControls, type Press } from './input.ts';
+import { beside as by, EVERY, hearAll, told as tellRide, type Mate, type Net } from './live.ts';
 import { loadModels, type Models } from './models.ts';
 import type { Music } from '../portalgame/music.ts';
 import { COURSES, MISS, runRace, timeMedal, type RaceEvent } from './race.ts';
@@ -22,6 +24,7 @@ import { behind, play, readTape, record, tick, type Recorder, type Tape } from '
 import { lead, runSlide, type SlideEvent } from './slide.ts';
 import { along, beside, RAIL_NAME } from './rails.ts';
 import { Sound } from './sound.ts';
+import { telling } from './telling.ts';
 import { count, dayOf, isDone, jobsOf, today, type Did } from './today.ts';
 import { AVALANCHE, CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, parkFall, parkTrick, runPark, STARTS, type ContestId, type Park, type ParkEvent, type Start } from './tricks.ts';
 import { MountainView } from './view/scene.ts';
@@ -49,15 +52,15 @@ function makeMountain(say: (p: number) => void): Promise<Baked> {
 
 export type Berget = { close(): void; probe: { state(): unknown; view: MountainView | null; rider: Rider | null; auto: ((r: Rider) => Input) | null } };
 
-export function openBerget(music: Music, onClose: () => void): Berget {
-    const pick = (loadJson(PICK) ?? {}) as { gear?: Gear; evening?: boolean }; let gear: Gear = pick.gear === 'board' ? 'board' : 'ski', evening = pick.evening === true;
-    const keep = () => saveJson(PICK, { gear, evening });
+export function openBerget(music: Music, onClose: () => void, net?: Net): Berget {
+    const pick = (loadJson(PICK) ?? {}) as { gear?: Gear; evening?: boolean; live?: boolean }; let gear: Gear = pick.gear === 'board' ? 'board' : 'ski', evening = pick.evening === true, live = !!net && pick.live === true;
+    const keep = () => saveJson(PICK, { gear, evening, live });
     let mode: 'load' | 'menu' | 'ride' | 'pause' | 'map' = 'load', from: 'menu' | 'pause' = 'menu', map: { draw(): void } | null = null, view: MountainView | null = null, r: Rider | null = null, closed = false, raf = 0, inp: Input = NO_INPUT;
     const root = el('bg'); root.setAttribute('data-hud-free', '');
     const canvas = document.createElement('canvas'); canvas.className = 'bg-canvas';
-    const hud = el('bg-hud', '<div class="bg-speed"><b>0</b><span>km/h</span></div><div class="bg-alt"><b>900</b><span>m ö.h.</span></div><div class="bg-pts"><b>0</b><span>poäng</span><em></em></div><div class="bg-race"></div><div class="bg-bear"><b></b><i></i></div><div class="bg-next"></div><div class="bg-says"></div><button class="bg-pause" aria-label="Paus"><i></i><i></i></button><div class="bg-meter"></div>');
+    const hud = el('bg-hud', '<div class="bg-speed"><b>0</b><span>km/h</span></div><div class="bg-alt"><b>900</b><span>m ö.h.</span></div><div class="bg-pts"><b>0</b><span>poäng</span><em></em></div><div class="bg-race"></div><div class="bg-bear"><b></b><i></i></div><div class="bg-next"></div><div class="bg-names"></div><div class="bg-says"></div><button class="bg-pause" aria-label="Paus"><i></i><i></i></button><div class="bg-meter"></div>');
     const over = el('bg-over'), dip = el('bg-dip'); root.append(canvas, dip, hud, over); document.body.append(root); (document.activeElement as HTMLElement | null)?.blur?.();
-    const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T, speed = q('.bg-speed b'), alt = q('.bg-alt b'), score = q('.bg-pts b'), says = q('.bg-says'), meter = q('.bg-meter'), lamps = q('.bg-pts em'), racing = q('.bg-race'), bear = q('.bg-bear'), nextJump = q('.bg-next');
+    const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T, speed = q('.bg-speed b'), alt = q('.bg-alt b'), score = q('.bg-pts b'), says = q('.bg-says'), meter = q('.bg-meter'), lamps = q('.bg-pts em'), racing = q('.bg-race'), bear = q('.bg-bear'), nextJump = q('.bg-next'), names = q('.bg-names');
     let ticks = 0, herdT = 0, herds = 0, landedIn = false, home = false, park: Park | null = null, whole = false, flew = 0; let rec: Recorder | null = null, tape: Tape | null = null, late: number | null = null, shade: { r: Rider; inp: Input } | null = null; const parkEvents: ParkEvent[] = [], slideEvents: SlideEvent[] = [], beastEvents: BeastEvent[] = [], raceEvents: RaceEvent[] = [];
     const sound = new Sound(), wake = () => { if (sound.ctx.state !== 'running') void sound.ctx.resume(); }; root.addEventListener('pointerdown', wake);
     /** How loud the mountain's own sounds are, 0..1 (all sound on or off is the bar's). */
@@ -81,7 +84,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const say = (a: string, b = '', cls = '') => { const p = el(`bg-say ${cls}`, `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`); says.prepend(p); while (says.children.length > 3) says.lastChild!.remove(); setTimeout(() => p.remove(), 2400); };
     const radio = () => { const s = music.song(); if (s) say(s.title, `${s.artist} · ${music.channel()}`, 'radio'); };
     /** Off from one of the places on the map, with a push: one is under way without knowing a key. */
-    const top = (s: Start = STARTS[0]!) => { if (!view) return; r = newRider(view.world, gear, s.x, s.z, s.yaw); r.vx = Math.sin(s.yaw) * s.v; r.vz = Math.cos(s.yaw) * s.v; park = null; whole = s === STARTS[0]; view.beasts = makeBeasts(view.world); view.race = view.slide = null; rec = tape = null; ticks = 0; herds = 0; landedIn = home = false; view.cut(); berget.probe.rider = r; };
+    const top = (s: Pick<Start, 'x' | 'z' | 'yaw' | 'v'> = STARTS[0]!) => { if (!view) return; r = newRider(view.world, gear, s.x + (live && s === STARTS[0] ? (Math.random() - 0.5) * 7 : 0), s.z, s.yaw); r.vx = Math.sin(s.yaw) * s.v; r.vz = Math.cos(s.yaw) * s.v; park = null; whole = s === STARTS[0]; view.fear = calm(); view.beasts = makeBeasts(view.world); view.race = view.slide = null; rec = tape = null; ticks = 0; herds = 0; landedIn = home = false; view.cut(); berget.probe.rider = r; };
 
     // ---------- the day's three jobs (today.ts) ----------
     let jobs = today(loadJson(TODAY), dayOf(serverNow()));
@@ -92,6 +95,34 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         if (c.all) { say('Alla uppdrag klara', 'Nya i morgon', 'bonus long'); sound.bells([523, 659, 784, 1047, 1319]); }
     };
     const jobList = () => { newDay(); return `<section class="bg-jobs" aria-label="Dagens uppdrag"><h2>Dagens uppdrag</h2><ul>${jobsOf(jobs.day).map((j, i) => `<li class="${isDone(jobs, i) ? 'done' : ''}"><i></i><span>${j.text}</span>${isDone(jobs, i) ? '<q>klart</q>' : j.goal > 1 ? `<q>${jobs.n[i]} av ${j.goal}</q>` : ''}</li>`).join('')}</ul>${jobs.days ? `<p>Du har klarat alla tre ${jobs.days === 1 ? 'en dag' : `${jobs.days} dagar`}</p>` : ''}</section>`; };
+
+    // ---------- riding with the others (live.ts) ----------
+    const mates = new Map<number, Mate>(), tags = new Map<number, HTMLElement>(); let toldAt = 0, listed = '';
+    const safe = (s: string) => { const e = document.createElement('i'); e.textContent = s; return e.innerHTML; };
+    const alone = () => { telling.ride = undefined; mates.clear(); for (const t of tags.values()) t.remove(); tags.clear(); if (view) view.mates = []; };
+    const setLive = (on: boolean) => { live = on && !!net; keep(); if (live) view?.company(); else alone(); mateList(); };
+    /** What is said of the others in the menu and the pause, with a way to each. */
+    const mateList = () => {
+        const box = over.querySelector<HTMLElement>('.bg-mates'); if (!box) return;
+        const l = [...mates.values()], html = !live ? '' : !net!.online() ? '<p>Ingen kontakt med servern just nu. Du åker själv så länge.</p>' : l.length ? `<ul>${l.map((m) => `<li><b>${safe(m.name)}</b><button data-to="${m.id}">Åk till</button></li>`).join('')}</ul>` : '<p>Ingen annan åker live just nu. Du syns för den som kommer.</p>';
+        if (html === listed && box.innerHTML) return; listed = html; box.innerHTML = html;
+        box.querySelectorAll<HTMLElement>('[data-to]').forEach((b) => b.addEventListener('click', () => { const m = mates.get(Number(b.dataset.to)); if (m && view) { top(by(view.world, m)); ride(); } }));
+    };
+    /** Hears the others, tells of oneself, and puts their names over them. */
+    const together = (now: number) => {
+        if (!live || !view || !r) return;
+        const { came, gone } = hearAll(view.world, mates, net!); view.mates = [...mates.values()];
+        if (mode === 'ride') { for (const m of came) say(m.name, 'åker också på fjället', 'long'); for (const m of gone) say(m.name, 'lämnade fjället'); }
+        for (const m of gone) { tags.get(m.id)?.remove(); tags.delete(m.id); }
+        if (now - toldAt >= EVERY && mode !== 'load') { toldAt = now; mateList(); telling.ride = mode === 'menu' ? undefined : tellRide(r, inp.lean, now, mode === 'ride'); }
+        for (const m of view.mates) {
+            const p = mode === 'ride' ? view.nameAt(m) : null; let t = tags.get(m.id); if (!p) { if (t) t.style.display = 'none'; continue; }
+            if (!t) { t = el('bg-name', '<b></b><span></span>'); names.append(t); tags.set(m.id, t); }
+            if (t.firstChild!.textContent !== m.name) t.firstChild!.textContent = m.name;
+            const far = p.d > 25 ? `${Math.round(p.d / 5) * 5} m` : ''; if (t.lastChild!.textContent !== far) t.lastChild!.textContent = far;
+            t.style.display = ''; t.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`; t.style.opacity = String(Math.min(1, (430 - p.d) / 120));
+        }
+    };
 
     // ---------- the screens ----------
     const parts = { mountain: 0, models: 0 };
@@ -107,19 +138,22 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         over.innerHTML = `<div class="bg-title"><h1>Paradisfjället</h1><p>Åk pisten, skogen eller ravinen ner till OakValley Ski resort. Strålkastarna visar var hoppen finns.</p></div>
             <div class="bg-gears">${card('ski', 'Skidor', 'Snabba från kant till kant. Fortast rakt fram.')}${card('board', 'Snowboard', 'Djupa svängar. Flyter i lössnö, snurrar lätt.')}</div>
             <div class="bg-times" role="group" aria-label="Tid på dygnet">${([[false, 'Dag'], [true, 'Kväll']] as const).map(([e, n]) => `<button data-evening="${e ? 1 : 0}" class="${e === evening ? 'on' : ''}" aria-pressed="${e === evening}">${n}</button>`).join('')}</div>
+            ${net ? `<div class="bg-live"><div class="bg-times" role="group" aria-label="Vilka du åker med">${([[false, 'Själv'], [true, 'Live']] as const).map(([e, n]) => `<button data-live="${e ? 1 : 0}" class="${e === live ? 'on' : ''}" aria-pressed="${e === live}">${n}</button>`).join('')}</div><span>Live: du och alla andra som valt det ser varandra på berget.</span></div><div class="bg-mates"></div>` : ''}
             <div class="bg-row"><button class="bg-go">Åk från toppen</button><button class="bg-second bg-tomap">Fjällkarta</button></div>
             ${jobList()}
             <dl class="bg-keys">${hands() === 'pad' ? padHelp(BERGET) : TOUCH ? '<div><dt>Spaken</dt><dd>sväng, fart framåt, broms bakåt</dd></div><div><dt>Hopp</dt><dd>håll och släpp</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, sväng för att vrida dig</dd></div>' : `<div><dt>A D</dt><dd>sväng, i luften snurra</dd></div><div><dt>W</dt><dd>fart, i luften framåtvolt</dd></div><div><dt>S</dt><dd>broms, i luften bakåtvolt</dd></div><div><dt>Mellanslag</dt><dd>håll och släpp för hopp</dd></div><div><dt>J K L I</dt><dd>grepp i luften</dd></div><div><dt>Räcken</dt><dd>åk upp på rampen, A D vrider dig</dd></div><div><dt>R T</dt><dd>res dig, till toppen</dd></div><div><dt>G</dt><dd>byt skidor och bräda</dd></div><div><dt>F</dt><dd>fjällkarta</dd></div><div><dt>Q</dt><dd>titta bakåt</dd></div>`}</dl>
             ${s ? `<div class="bg-foot">${music.channel()}: ${s.title}, ${s.artist}</div>` : ''}`;
         over.querySelectorAll<HTMLElement>('[data-gear]').forEach((b) => b.addEventListener('click', () => { gear = b.dataset.gear as Gear; keep(); if (r) r.gear = gear; over.querySelectorAll<HTMLElement>('[data-gear]').forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
         const times = over.querySelectorAll<HTMLElement>('[data-evening]'); times.forEach((b) => b.addEventListener('click', () => { light(b.dataset.evening === '1'); times.forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
+        const lives = over.querySelectorAll<HTMLElement>('[data-live]'); lives.forEach((b) => b.addEventListener('click', () => { setLive(b.dataset.live === '1'); lives.forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); }));
+        mateList();
         q('.bg-go').addEventListener('click', () => { top(); ride(); }); q('.bg-tomap').addEventListener('click', openMap);
     };
     let told0 = false; // the song is named once, at the first ride
     const ride = () => { if (!view || !r) return; const first = mode === 'menu' || mode === 'map'; map = null; mode = 'ride'; controls.clear(); if (first) view.cut(); view.shot = 'ride'; hud.classList.add('on'); over.className = 'bg-over'; over.innerHTML = ''; music.duck(false); (document.activeElement as HTMLElement | null)?.blur?.(); if (first && !told0) { told0 = true; radio(); } };
     const pause = () => {
         mode = 'pause'; sound.quiet(); music.duck(true); over.className = 'bg-over bg-paused';
-        over.innerHTML = `<div class="bg-title"><h1>Paus</h1></div><button class="bg-go">Fortsätt</button><button class="bg-top">Till toppen</button><button class="bg-tomap">Fjällkarta</button><button class="bg-change">Byt utrustning</button><button class="bg-light">${evening ? 'Byt till dag' : 'Byt till kväll'}</button><label class="bg-vol">Musik<input type="range" min="0" max="1" step="0.05" value="${music.volume}"></label><label class="bg-vol">Fjällets ljud<input type="range" min="0" max="1" step="0.05" value="${loud}"></label>${jobList()}`;
+        over.innerHTML = `<div class="bg-title"><h1>Paus</h1></div><button class="bg-go">Fortsätt</button><button class="bg-top">Till toppen</button><button class="bg-tomap">Fjällkarta</button><button class="bg-change">Byt utrustning</button><button class="bg-light">${evening ? 'Byt till dag' : 'Byt till kväll'}</button><label class="bg-vol">Musik<input type="range" min="0" max="1" step="0.05" value="${music.volume}"></label><label class="bg-vol">Fjällets ljud<input type="range" min="0" max="1" step="0.05" value="${loud}"></label>${live ? '<div class="bg-mates"></div>' : ''}${jobList()}`; mateList();
         q('.bg-go').addEventListener('click', ride); q('.bg-tomap').addEventListener('click', openMap); q('.bg-top').addEventListener('click', () => { top(); ride(); }); q('.bg-change').addEventListener('click', () => { top(); menu(); }); q('.bg-light').addEventListener('click', () => { light(!evening); ride(); });
         over.querySelectorAll<HTMLInputElement>('.bg-vol input').forEach((i, n) => i.addEventListener('input', () => (n ? setLoud : music.setVolume)(Number(i.value))));
     };
@@ -195,7 +229,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         for (const e of beastEvents.splice(0)) {
             if (e.type === 'wake') { sound.roar(1); say('Björn!', 'Åk ifrån den', 'crash'); }
             else if (e.type === 'caught') { sound.roar(0.7); crash(me, 'bear', events); }
-            else if (e.type === 'shaken') { say('Björnen gav upp', give(400), 'bonus'); sound.bells([660, 880]); did({ type: 'shaken' }); }
+            else if (e.type === 'shaken') { const near = v.fear.near < CLOSE; say(near ? 'Nära ögat' : 'Björnen gav upp', near ? `Björnen var ${Math.max(1, Math.round(v.fear.near))} m bakom ${give(900)}` : give(400), 'bonus'); sound.bells(near ? [523, 660, 880, 1047] : [660, 880]); did({ type: 'shaken' }); }
         }
         herdT = !me.air && among(v.beasts, me) >= 3 ? herdT + BEAST_DT : 0;
         if (herdT > 2.5 && herds < 6) { herdT = -4; herds++; say('Med renarna', give(250), 'bonus'); sound.bells([784, 988]); did({ type: 'herd' }); }
@@ -210,13 +244,24 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         else if (r!.z > 1930 && speedOf(r!) < 4 && !told) { told = true; say('Nere på torget', asPlayed({ keys: 'T tar dig till toppen', touch: 'Pausa och välj Till toppen', pad: 'Pausa och välj Till toppen' })); }
         else if (r!.z < 1500) told = false;
     };
+    // hunted (danger.ts): one's heart, what comes behind, and all the rest gone dull
+    let stride = 0, growl = 0;
+    const afraid = (dt: number) => {
+        const v = view!, me = r!, f = v.fear, h = me.down > 0 ? null : hunter(v.beasts, me), s = v.slide?.on ? Math.max(0, lead(v.slide, me.z)) * 0.45 : null;
+        if (h?.bear.mode === 'roar' && h.bear.t < 0.1) f.near = 1e9;
+        if (fearful(f, h && s !== null ? Math.min(h.dist, s) : h ? h.dist : s, dt)) { sound.heart(f.k); if (f.k > 0.45) controls.shake(0.12 + 0.2 * f.k); }
+        sound.fear(f.k); music.duck(1 - 0.72 * f.k); if (!h) return;
+        const b = h.bear, a = speedOf(me) > 2 ? Math.atan2(me.vx, me.vz) : me.yaw, near = Math.max(0, 1 - h.dist / 45);
+        if (b.mode === 'chase' && b.stride < stride) sound.leap(near, ((me.x - b.x) * Math.cos(a) + (b.z - me.z) * Math.sin(a)) / (h.dist || 1)); stride = b.stride;
+        if ((growl -= dt) <= 0 && b.mode === 'chase' && h.dist < 12) { growl = 3.2; sound.roar(0.35 + 0.4 * near); }
+    };
     let last = performance.now(), acc = 0; const took: number[] = [], cpu: number[] = []; let hudIn = 0;
     const frame = (now: number) => {
         raf = requestAnimationFrame(frame); const ms = now - last, dt = Math.min(0.05, ms / 1000); last = now; if (!view || !r) return;
         const t0 = performance.now(); inp = controls.read(dt); if (berget.probe.auto && mode === 'ride') inp = berget.probe.auto(r);
-        if (mode === 'ride') { acc += dt; while (acc >= DT) { acc -= DT; const x0 = r.x, z0 = r.z; step(view.world, r, inp, events); life(x0, z0); } view.lag = (ticks % 4) * DT + acc; view.back = controls.back(); sound.slide(view.slide ? Math.min(1, view.slide.v / 12) * Math.max(0.12, 1 - Math.abs(lead(view.slide, r.z)) / 130) : 0); for (const e of events.splice(0)) handle(e); ends(); const v = speedOf(r); sound.ride(v, r.down > 0 ? 1 : Math.min(1, Math.abs(r.edge) * 0.8 + Math.abs(r.skid) + r.slip / 12), r.firm, r.air, r.rail >= 0 ? view.world.rails[r.rail]!.kind : null); }
+        if (mode === 'ride') { acc += dt; while (acc >= DT) { acc -= DT; const x0 = r.x, z0 = r.z; step(view.world, r, inp, events); life(x0, z0); } view.lag = (ticks % 4) * DT + acc; view.back = controls.back(); sound.slide(view.slide ? Math.min(1, view.slide.v / 12) * Math.max(0.12, 1 - Math.abs(lead(view.slide, r.z)) / 130) : 0); for (const e of events.splice(0)) handle(e); ends(); afraid(dt); const v = speedOf(r); sound.ride(v, r.down > 0 ? 1 : Math.min(1, Math.abs(r.edge) * 0.8 + Math.abs(r.skid) + r.slip / 12), r.firm, r.air, r.rail >= 0 ? view.world.rails[r.rail]!.kind : null); }
         if (mode !== 'pause') { shade ??= { r: newRider(view.world, gear), inp: { ...NO_INPUT } }; view.other = tape && rec && play(tape, rec.t, shade.r, shade.inp) ? shade : null; }
-        if (mode !== 'pause') view.draw(r, mode === 'ride' ? inp : NO_INPUT, dt);
+        together(now); if (mode !== 'pause') view.draw(r, mode === 'ride' ? inp : NO_INPUT, dt);
         if (mode === 'ride') view.pace(ms);
         took.push(ms); cpu.push(performance.now() - t0); if (took.length > 600) { took.shift(); cpu.shift(); }
         if ((hudIn -= dt) <= 0) { hudIn = 0.08; speed.textContent = String(Math.round(speedOf(r) * 3.6)); alt.textContent = String(Math.round(r.y)); score.textContent = pts(r.score); if (mode === 'ride') around(); if (show) { const s = stats(); meter.textContent = `${s.fps.toFixed(0)} bilder/s · bild ${s.size} · grafik ${s.gpu.toFixed(1)} ms · processor ${s.cpu.toFixed(1)} ms · ${s.calls} anrop · ${(s.triangles / 1e6).toFixed(2)} M trianglar`; } }
@@ -238,14 +283,14 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const t0 = performance.now(); let ready = 0;
     Promise.all([makeMountain((p) => { parts.mountain = p; bar(); }), loadModels((p) => { parts.models = p; bar(); })]).then(([b, m]: [Baked, Models]) => {
         if (closed) return;
-        view = new MountainView(canvas, b, m, LITE ? 'low' : 'high', LITEST); view.evening = evening; berget.probe.view = view; resize(); top(); ready = performance.now() - t0; menu(); root.classList.add('ready');
+        view = new MountainView(canvas, b, m, LITE ? 'low' : 'high', LITEST); view.evening = evening; if (live) view.company(); berget.probe.view = view; resize(); top(); ready = performance.now() - t0; menu(); root.classList.add('ready');
     }, (e: Error) => { if (closed) return; console.error(e); over.innerHTML = `<div class="bg-title"><h1>Fjället gick inte att öppna</h1><p>Ladda om sidan och försök igen.</p></div>`; });
     raf = requestAnimationFrame(frame);
 
     function close() {
-        if (closed) return; closed = true; here.on = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); document.removeEventListener('visibilitychange', away); controls.close(); sound.close(); music.stop(); view?.dispose(); view = null; Object.assign(berget.probe, { view: null, rider: null, auto: null }); root.remove(); onClose();
+        if (closed) return; closed = true; here.on = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); document.removeEventListener('visibilitychange', away); controls.close(); sound.close(); music.stop(); alone(); view?.dispose(); view = null; Object.assign(berget.probe, { view: null, rider: null, auto: null }); root.remove(); onClose();
     }
-    const berget: Berget = { close, probe: { view: null, rider: null, auto: null, state: () => ({ mode, ready: Math.round(ready), music: music.playing(), ...stats(), rider: r && { gear: r.gear, x: r.x, y: r.y, z: r.z, v: speedOf(r) * 3.6, edge: r.edge, air: r.air, down: r.down, score: r.score } }) } };
+    const berget: Berget = { close, probe: { view: null, rider: null, auto: null, state: () => ({ mode, live, mates: [...mates.values()].map((m) => ({ name: m.name, x: m.r.x, y: m.r.y, z: m.r.z, air: m.r.air })), ready: Math.round(ready), music: music.playing(), ...stats(), rider: r && { gear: r.gear, x: r.x, y: r.y, z: r.z, v: speedOf(r) * 3.6, edge: r.edge, air: r.air, down: r.down, score: r.score } }) } };
     out = close; here.on = true;
     return berget;
 }

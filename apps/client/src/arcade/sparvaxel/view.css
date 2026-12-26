@@ -27,10 +27,8 @@
 .rail-marker { transform:translate(-50%,-100%); color:white; text-shadow:0 2px 3px black; font-size:16px; }
 .rail-notice { top:43%; font:700 clamp(20px,3vw,46px) Fredoka,sans-serif; }
 .rail-hands { display:none; bottom:8%; gap:14px; }
-@media (pointer:coarse) {
-    .rail-hands { display:flex; }
-    .rail-hands button { min-width:70px; padding:16px; font-size:22px; }
-}
+:where(html.touch-first) .rail-hands { display:flex; }
+:where(html.touch-first) .rail-hands button { min-width:70px; padding:16px; font-size:22px; }
 @media (max-aspect-ratio:87/100) {
     .rail-view section.rail-lobby { top:auto; bottom:6%; left:6%; width:88%; box-sizing:border-box; transform:rotate(-1deg); padding:2.6vh; font-size:min(3.55vw,1.95vh); }
     .rail-view h1 { font-size:min(13vw,7.5vh); }

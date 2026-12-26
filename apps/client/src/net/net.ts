@@ -5,6 +5,7 @@ import { wornCostume } from '../adventure/wear.ts';
 import { behindCars } from '../buses/behindCars.ts';
 import { shining } from '../flashlight/state.ts';
 import { myAdvLevel } from '../adventure/store.ts';
+import { telling } from '../berget/telling.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onInviteError, onNotice } from '../friends/store.ts';
@@ -32,6 +33,7 @@ import { arcadeLink } from '../arcade/store.ts';
 import { courtWire } from '../court/session.ts';
 import { pingisWire } from '../pingis/session.ts';
 import { badWire } from '../badminton/session.ts';
+import { liveWire } from '../basketmatch/session.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { mustReload, newVersion } from '../version/watch.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
@@ -257,6 +259,7 @@ gameWire.send = send;
 courtWire.send = send;
 pingisWire.send = send;
 badWire.send = send;
+liveWire.send = send;
 
 function say(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 function send(m: ClientMessage) {
@@ -293,7 +296,7 @@ function sendState(first = false) {
     const p = me.position, v = me.velocity;
     const state = {
         ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined,
-        aboard: aboard.at && { ...aboard.at }, costume: wornCostume() || undefined, adv: myAdvLevel() || undefined, torch: shining() || undefined,
+        aboard: aboard.at && { ...aboard.at }, costume: wornCostume() || undefined, adv: myAdvLevel() || undefined, torch: shining() || undefined, ride: telling.ride,
     };
     const type = travel.arrived ? 'teleport' : 'state', now = performance.now();
     if (type === 'state' && !(first ? sends.behind(state) : sends.due(state, now))) return;
@@ -335,7 +338,7 @@ function onMessage(m: ServerMessage) {
         case 'arcade': // (a seat kept for one who walked off meanwhile, or loaded the page anew)
             if (arcadeLink.onMsg) arcadeLink.onMsg(m); else if (m.seats.length) send({ type: 'arcade', action: 'stand' });
             break;
-        case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); badWire.onMsg(m); break;
+        case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); badWire.onMsg(m); liveWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':

@@ -38,6 +38,7 @@ const GROUPS: [string, RegExp][] = [
     ['fordon', /^(traffic|buses|trains)/],
     ['folk', /^(townsfolk|commuters|remote-players|pets|\(nested SkinnedMesh)/],
     ['himmel', /^(sky|rain|snow)$/],
+    ['ballonger', /^balloon/],
 ];
 export const groupOf = (label: string) => GROUPS.find(([, re]) => re.test(label))?.[0] ?? 'annat';
 

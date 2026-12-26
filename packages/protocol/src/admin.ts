@@ -4,11 +4,12 @@
 // Design: docs/design/admin.md.
 import { isJson, jsonReply, sameOrigin } from './api.ts';
 import { cookieValue, SESSION_COOKIE, type PlayerRow, type Role } from './accounts.ts';
-import { FOREVER, mayAct, mayChangeBan, MODERATOR_BAN, WHY, ADMIN_PATH, type AdminDone, type AdminError, type AdminPlayer, type AdminView, type LogAct, type LogEntry } from './adminTypes.ts';
+import { FOREVER, mayAct, mayChangeBan, MODERATOR_BAN, WHY, ADMIN_PATH, type AdminDone, type AdminError, type AdminPlayer, type AdminView, type LogAct, type LogEntry, type AdminPlays } from './adminTypes.ts';
 import { sha256Hex, TOKEN_SECONDS, type Order } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import { tagWords, type TagStore } from './graffiti.ts';
 import type { Note } from './notes.ts';
+import { ranked, type PlayCount } from './plays.ts';
 import type { ServerView } from './serverKeep.ts';
 import { FRESH_SECONDS, memoryAccountStore, type AccountStore } from './signin.ts';
 
@@ -50,6 +51,8 @@ export interface Town {
     notes(): Promise<Note[]>;
     /** the note that was taken down, null if there is none */
     removeNote(id: string): Promise<Note | null>;
+    /** how many times each song has been played (plays.ts) */
+    plays(): Promise<PlayCount[]>;
     /** how the game server is doing, with its minutes after `since` (epoch ms); one that sleeps isn't woken */
     server(since: number): Promise<ServerView>;
     load: LoadApi;
@@ -197,6 +200,11 @@ async function wipeTag(c: Ctx): Promise<Response> {
     return done();
 }
 
+/** How many times each song has been played, the most played first: for all staff, a count per song and nothing about who. */
+async function plays(c: Ctx): Promise<Response> {
+    return jsonReply({ plays: ranked(await c.town.plays()) } satisfies AdminPlays);
+}
+
 /** ?run=<id>: one kept run, with its curves. For admins alone, as everything about load tests. */
 async function loads(c: Ctx): Promise<Response> {
     if (c.me.role !== 'admin') return NOT_YOURS();
@@ -217,7 +225,7 @@ const load = (what: LoadAct) => async (c: Ctx): Promise<Response> => {
     return done();
 };
 
-const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search, '/server': server, '/load': loads };
+const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search, '/server': server, '/load': loads, '/plays': plays };
 const POST: Record<string, (c: Ctx) => Promise<Response>> = { '/ban': ban, '/unban': unban, '/rename': rename, '/role': role, '/note': takeDown, '/tag': wipeTag, '/load/start': load('start'), '/load/stop': load('stop'), '/load/keep': load('keep'), '/load/forget': load('forget') };
 
 /** Who of the staff a request comes from, by its session cookie, or the refusal: the same rule for

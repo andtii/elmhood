@@ -17,7 +17,7 @@ const MAX_SHOTS = 10;
 type Running = { gain: GainNode; pan: StereoPannerNode; stop: () => void; level: number; offAt: number };
 type Mover = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; sources: AudioScheduledSourceNode[]; stamp: number };
 /** Something that moves and sounds all the while: a car, a bus, a train. */
-export type MoverKind = 'car' | 'bus' | 'train' | 'squeal' | 'v8' | 'whine' | 'putter' | 'mower' | 'wash';
+export type MoverKind = 'car' | 'bus' | 'train' | 'squeal' | 'v8' | 'whine' | 'putter' | 'mower' | 'wash' | 'burner';
 /** A puff of noise: at `t` s, `d` long, through a filter at `f` Hz. */
 export type Grain = { t: number; d: number; f: number; q: number; g: number; low?: boolean };
 type Noise = { pink: AudioBuffer; brown: AudioBuffer; slow: AudioBuffer; cricket: AudioBuffer; drops: AudioBuffer };
@@ -369,7 +369,17 @@ export class AmbienceEngine {
             g.gain.value = 0; p.pan.value = pan;
             filter.type = kind === 'squeal' ? 'bandpass' : 'lowpass';
             filter.frequency.value = bright; filter.Q.value = kind === 'squeal' ? 25 : 0.5;
-            filter.connect(g).connect(p).connect(this.bus.outdoors);
+            if (kind === 'burner') {
+                // a flame flutters: its roar shakes by slow noise, played fast
+                const shake = ac.createGain(), depth = ac.createGain(), slow = ac.createBufferSource();
+                shake.gain.value = 0.6; depth.gain.value = 0.7;
+                slow.buffer = N.slow; slow.loop = true; slow.playbackRate.value = 3.5;
+                slow.connect(depth).connect(shake.gain);
+                slow.start(0, Math.random() * 4);
+                sources.push(slow);
+                filter.connect(shake).connect(g);
+            } else filter.connect(g);
+            g.connect(p).connect(this.bus.outdoors);
             const noise = (b: AudioBuffer, level: number) => {
                 const s = ac.createBufferSource(), l = ac.createGain();
                 s.buffer = b; s.loop = true; l.gain.value = level;
@@ -389,6 +399,7 @@ export class AmbienceEngine {
             // the rare cars (traffic/rare.ts)
             else if (kind === 'v8') { noise(N.brown, 0.5); engine(21.5, 0.3); engine(43, 0.34); engine(64.7, 0.16); }
             else if (kind === 'wash') { noise(N.pink, 0.85); noise(N.brown, 0.17); }
+            else if (kind === 'burner') { noise(N.brown, 1); noise(N.pink, 0.7); }
             else if (kind === 'putter') { noise(N.brown, 0.35); engine(31, 0.3); engine(62.4, 0.24); }
             // one cylinder at a good pace, and the blade under its hood
             else if (kind === 'mower') { noise(N.brown, 0.4); noise(N.pink, 0.3); engine(47, 0.26); engine(94.6, 0.2); engine(141, 0.08); }

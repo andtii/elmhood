@@ -27,7 +27,7 @@ export const atTable = (g: GameInfo | null, boards: Board[] = BOARDS): boolean =
     !!g && (g.phase === 'playing' || g.phase === 'counting') && boards.some((b) => b.id === g.board && !!b.table);
 
 /** A game's sign on its prompt and marker. */
-export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : b.kind === 'minigolf' ? '⛳' : b.kind === 'innebandy' ? '🏑' : b.kind === 'fotboll' ? '⚽' : b.kind === 'hockey' ? '🏒' : b.kind === 'badminton' ? '🏸' : b.kind === 'pool' ? '🎱' : b.kind === 'shuffleboard' ? '🥌' : b.kind === 'bowling' ? '🎳' : b.kind === 'pingis' ? '🏓' : b.kind === 'basket' ? '🏀' : b.kind === 'boule' ? '🟤' : '🥏');
+export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : b.kind === 'minigolf' ? '⛳' : b.kind === 'innebandy' ? '🏑' : b.kind === 'fotboll' ? '⚽' : b.kind === 'hockey' ? '🏒' : b.kind === 'badminton' ? '🏸' : b.kind === 'pool' ? '🎱' : b.kind === 'shuffleboard' ? '🥌' : b.kind === 'bowling' ? '🎳' : b.kind === 'pingis' ? '🏓' : b.kind === 'basket' || b.kind === 'basketmatch' ? '🏀' : b.kind === 'boule' ? '🟤' : '🥏');
 
 /** How many holes game `g` has (0: none): a disc golf course's own, those of the bangolf course picked. */
 export function holesOf(g: Pick<GameInfo, 'board' | 'mode'>, boards: Board[] = BOARDS): number {

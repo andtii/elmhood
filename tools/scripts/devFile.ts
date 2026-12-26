@@ -21,3 +21,14 @@ export function devFile(path: string) {
         save: (rows: unknown) => { const now = JSON.stringify(rows); if (now !== was) { writeFileSync(path, now); was = now; } },
     };
 }
+
+/** A list in such a file, each row under its own key: `put` adds a row, in the place of one with its key. Read anew
+ *  every time, so two that have the same file open see each other's rows. */
+export function devList<T>(path: string, keyOf: (row: T) => string) {
+    const file = devFile(path), all = (): T[] => file.load() ?? [];
+    return {
+        all,
+        put: (row: T) => file.save([...all().filter((x) => keyOf(x) !== keyOf(row)), row]),
+        remove: (key: string) => file.save(all().filter((x) => keyOf(x) !== key)),
+    };
+}

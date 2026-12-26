@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { devFile, oneAtATime } from './devFile.ts';
+import { devFile, devList, oneAtATime } from './devFile.ts';
 
 const later = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const inFolder = async (fn: (path: string) => Promise<void> | void) => {
@@ -52,4 +52,13 @@ test('no file, or half of one, is nothing', () => inFolder((path) => {
     assert.equal(file.load(), undefined);
     file.save({});
     assert.equal(readFileSync(path, 'utf8'), '{}');
+}));
+
+test('a list: a row in the place of the one with its key, one taken away, and another reader sees it', () => inFolder((path) => {
+    const open = () => devList<{ id: string; n: number }>(path, (x) => x.id), a = open(), b = open();
+    assert.deepEqual(a.all(), []);
+    a.put({ id: 'x', n: 1 }); b.put({ id: 'y', n: 1 }); a.put({ id: 'x', n: 2 });
+    assert.deepEqual(b.all(), [{ id: 'y', n: 1 }, { id: 'x', n: 2 }]);
+    b.remove('y');
+    assert.deepEqual(a.all(), [{ id: 'x', n: 2 }]);
 }));

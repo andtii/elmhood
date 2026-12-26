@@ -28,8 +28,9 @@ const HERDS = [
     { x: pisteX(235) + 25, z: 235, n: 8 }, { x: ravineX(530) - 19, z: 530, n: 7 }, { x: forestX(600) + 20, z: 600, n: 7 }, { x: pisteX(690) - 24, z: 690, n: 7 },
     { x: pisteX(1010) - 28, z: 1010, n: 8 }, { x: ravineX(1310) - 17, z: 1310, n: 6 }, { x: forestX(1420) + 19, z: 1420, n: 6 }, { x: pisteX(1640) + 26, z: 1640, n: 7 },
 ];
-/** They wake at this (m), run this fast (m/s) at first and when tired, and give up after so long (s) or so far. */
-export const BEAR = { wake: 50, roar: 1.3, fast: 15.5, tired: 11, wind: 8, stop: 17, lost: 80, reach: 1.7, rest: 14 };
+/** They wake at this (m), run this fast (m/s) at first (`sprint` at most, after one who is faster: it comes up close behind,
+ *  and one has to hold out) and when tired, and give up after so long (s) or so far. */
+export const BEAR = { wake: 50, roar: 1.3, fast: 15.5, sprint: 23.5, close: 4.5, tired: 11, wind: 8, stop: 17, lost: 80, reach: 1.7, rest: 14 };
 export const REN = { shy: 24, /** m more for each m/s one comes at them with: they are off before one is there, and one runs in among them */ hears: 1.9, calm: 95, run: 12.5, long: 16 };
 /** Steps this long (s): four of the rider's. */
 export const BEAST_DT = 1 / 30;
@@ -99,7 +100,7 @@ export function stepBeasts(w: World, all: Beast[], who: readonly Seen[], out: Be
         else if (b.mode === 'chase') {
             // to where one will be, not where one is
             const ahead = Math.min(1.6, dist / 26); if (r) { dx = r.x + r.vx * ahead - b.x; dz = r.z + r.vz * ahead - b.z; }
-            want = b.t < BEAR.wind ? BEAR.fast : BEAR.tired; rate = 2.6;
+            want = b.t > BEAR.wind ? BEAR.tired : r ? clamp(Math.hypot(r.vx, r.vz) + clamp((dist - BEAR.close) * 0.4, -1.5, 6), BEAR.fast, BEAR.sprint) : BEAR.fast; rate = 2.6;
             const over = !r || b.t > BEAR.stop || dist > BEAR.lost || b.z > 1960;
             if (r && dist < BEAR.reach && !r.air && r.down <= 0) { out.push({ type: 'caught', bear: b.group, who: near }); b.mode = 'rest'; b.t = 0; }
             else if (over) { if (r && r.down <= 0) out.push({ type: 'shaken', bear: b.group, who: near }); b.mode = 'rest'; b.t = 0; }

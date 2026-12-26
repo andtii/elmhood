@@ -1,12 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { toSwedish } from '@elmhood/protocol';
-import type { GenTile } from '@elmhood/town-kit';
 import { TOWER } from '../../../../town/tiles/+2_-1/landmark.ts';
-import { placeTrees } from '../world/nature/placement.ts';
 import { balloonAt, EVERY, FIELD, flyingDay, newBalloonFrame, flights, way, WAY_COUNT, wayOf } from './flight.ts';
 import { MOUTH, WIDE } from './plan.ts';
+import { tallThings } from './testTall.ts';
 
 const NO: (at: number) => boolean = () => false, DAY = 86_400_000;
 /** 10:00 in Älmhult on Saturday 2 January 2027 */
@@ -73,15 +70,7 @@ it('goes softly: no jump, slow up, softer down, and home again within the half h
 });
 
 it('keeps clear of the houses, the trees and the water tower all the way', () => {
-    const dir = resolve(process.cwd(), '../../town/tiles'), tall: { x: number; z: number; top: number; r: number; what: string }[] = [];
-    for (const id of readdirSync(dir)) {
-        const [tx, ty] = id.split('_').map(Number);
-        if (Math.abs(tx!) > 5 || Math.abs(ty!) > 5) continue;
-        const t = JSON.parse(readFileSync(resolve(dir, id, 'tile.gen.json'), 'utf8')) as GenTile;
-        // (6 m for a house's roof and chimney; a shed has only its own low roof)
-        for (const b of t.buildings) for (const [x, z] of b.footprint) tall.push({ x, z, top: b.base + b.height + (b.kind === 'shed' ? b.roof.height + 1 : 6), r: 2, what: b.id });
-        for (const q of placeTrees(t)) tall.push({ x: q.x, z: q.z, top: q.y + 22, r: 3, what: 'a tree' });
-    }
+    const tall = tallThings();
     expect(tall.length).toBeGreaterThan(3000);
     const f = newBalloonFrame();
     for (let k = 0; k < WAY_COUNT; k++) {

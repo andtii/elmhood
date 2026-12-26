@@ -47,6 +47,8 @@ export type EntityState = {
   adv?: number;
   /** A lit flashlight in the hand. Sent only while it shines. */
   torch?: boolean;
+  /** Riding Paradisfjället with the others: where on the mountain, and how (ride.ts). Sent only while one does. */
+  ride?: string;
 };
 
 /** Where an entity is, up to 15 times a second. Who it is comes once, in a Peer.

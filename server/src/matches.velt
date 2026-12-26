@@ -9,6 +9,7 @@ import { Table, readPad } from "../../packages/gamekit/src/table";
 import { TEAM_GAMES } from "../../packages/sports/src/teamPlay";
 import { PINGIS_GAMES } from "../../packages/sports/src/pingisPlay";
 import { BADMINTON } from "../../packages/sports/src/badminton";
+import { BASKETBALL } from "../../packages/sports/src/basketball";
 import { counted, OUT_MATCH } from "./wire";
 import { PAD_RATE } from "../../packages/protocol/src/match";
 
@@ -353,6 +354,7 @@ export class Matches {
 function tableOf(l: LiveMatch): Table | null {
   const defs: GameDef[] = TEAM_GAMES.concat(PINGIS_GAMES);
   defs.push(BADMINTON);
+  defs.push(BASKETBALL);
   for (const def of defs) {
     if (def.kind != l.kind) {
       continue;

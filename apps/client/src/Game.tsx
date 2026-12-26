@@ -190,6 +190,7 @@ const Hud = component(() => () => (
         <Late of="CourtHud" />
         <Late of="PingisHud" />
         <Late of="BadHud" />
+        <Late of="LiveHud" />
         <Late of="PoolHud" />
         <Late of="ShuffleHud" />
         <Late of="BasketHud" />
@@ -299,6 +300,7 @@ export const Game = component((ctx) => {
                         <Late of="Court" before />
                         <Late of="Pingis" before />
                         <Late of="Hall" before />
+                        <Late of="Match" before />
                         <Late of="Pool" before />
                         <Late of="Shuffle" before />
                         <Late of="Basket" before />

@@ -18,6 +18,7 @@ import { Menu, type Counts } from './Menu.tsx';
 import { findBox, newReports, Overview } from './Overview.tsx';
 import { pageOf, PAGES, type Page } from './pages.ts';
 import { kindOf, PlayerPanel, PlayerTable, type TableKind } from './Players.tsx';
+import { Plays } from './Plays.tsx';
 import { reports } from './Reports.tsx';
 import { Server } from './Server.tsx';
 import { startServerFeed } from './serverFeed.ts';
@@ -183,6 +184,7 @@ export const Admin = component((ctx) => {
             // (one component for the three, so a card opened or a filter set stays between them)
             case 'dev': case 'epics': case 'pulls': return <Develop page={ui.page} lost={lost} />;
             case 'halsning': return <HalsningAdmin />;
+            case 'plays': return <>{top('Hur många gånger varje låt har spelats i minst 30 sekunder. Bara antal, inget om vem som lyssnade.', false)}<Plays lost={lost} /></>;
             case 'staff': {
                 const staff = v.staff ?? [];
                 return <>{top(`${staff.length} ${staff.length === 1 ? 'person' : 'personer'} håller ordning i stan`, false)}{messages()}

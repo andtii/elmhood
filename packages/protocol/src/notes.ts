@@ -2,6 +2,7 @@
 // and @mentions. Shared by the Worker that stores them (deploy/cloudflare, Durable Object storage),
 // the dev middleware (apps/client/vite.config.ts) and the client.
 
+import type { AddressLimiter } from './addressLimiter.ts';
 import { jsonReply } from './api.ts';
 import { GUEST_CODE, NOTES_MEMBERS } from './members.ts';
 
@@ -143,24 +144,6 @@ export interface NoteStore {
     remove(id: string): Promise<void>;
 }
 
-/** Recent posts per player (or address, where there are no accounts), for the rate limit (kept in memory: a restart forgets it, which is fine). */
-export class PostLimiter {
-    private seen = new Map<string, number[]>();
-    /** true if `who` may post now (and counts it) */
-    take(who: string, now: number): boolean {
-        const list = (this.seen.get(who) ?? []).filter((t) => now - t < 3_600_000);
-        if (list.length >= NOTE.perHour || (list.length && now - list[list.length - 1]! < NOTE.minGapMs)) {
-            this.seen.set(who, list);
-            return false;
-        }
-        list.push(now);
-        this.seen.set(who, list);
-        if (this.seen.size > 5000) for (const k of [...this.seen.keys()].slice(0, 1000)) this.seen.delete(k);
-        return true;
-    }
-}
-
-
 /**
  * The whole `/notes` API: GET lists the notes, POST puts one up, PATCH moves one and DELETE takes one
  * down (both its author only). `who` is the caller's address, for the rate limit where there are no
@@ -169,7 +152,7 @@ export class PostLimiter {
  * No check of which page asks (notOurs): the session cookie only says who, and moving or taking down
  * needs the note's token in the body, which another site can't read.
  */
-export async function handleNotes(req: Request, store: NoteStore, limiter: PostLimiter, who: string, now = Date.now(), cfg: NotesConfig = {}): Promise<Response> {
+export async function handleNotes(req: Request, store: NoteStore, limiter: AddressLimiter, who: string, now = Date.now(), cfg: NotesConfig = {}): Promise<Response> {
     if (req.method === 'GET') {
         const notes = (await store.all()).map((x) => x.note).sort((a, b) => a.at - b.at);
         return jsonReply({ now, notes } satisfies NotesReply);

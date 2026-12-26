@@ -54,4 +54,4 @@
   .touch-ui:has(.chat-panel) :is(.ev-prompt, .lk-join, .hall-hint, .hall-write-btn) { left: calc((100% - 472px - env(safe-area-inset-right)) / 2); }
 }
 /* a finger's size on a touch screen */
-@media (pointer: coarse) { .chat-who > button { min-height: 40px; padding: 0 14px; } }
+:where(html.touch-first) .chat-who > button { min-height: 40px; padding: 0 14px; }

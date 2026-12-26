@@ -1,5 +1,6 @@
 // The admin page (/admin/, /api/admin): what the page and the Worker share. The Worker's side is
 // admin.ts, which the page doesn't import. Design: docs/design/admin.md.
+import type { PlayCount } from './plays.ts';
 import type { Role } from './accounts.ts';
 import type { PlayerKind } from './jointoken.ts';
 import type { Tag } from './graffiti.ts';
@@ -32,6 +33,9 @@ export type AdminPlayer = {
  *  test's setup. */
 export type LogEntry = { at: number; byPid: string; byName: string; act: LogAct; pid: string; name: string; detail: string };
 export type LogAct = 'ban' | 'unban' | 'rename' | 'note' | 'tag' | 'role' | 'load' | 'load-stop';
+
+/** GET /api/admin/plays: how many times each song has been played, the most first (plays.ts) */
+export type AdminPlays = { plays: PlayCount[] };
 
 /** GET /api/admin. `online` null: the game server doesn't answer. */
 export type AdminView = {

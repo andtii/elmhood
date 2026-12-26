@@ -4,7 +4,7 @@
 // when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
 import { fingers } from '../input/playing.ts';
 import { component, effect } from 'sigx';
-import { TOUCH } from '../device.ts';
+import { CAR_SCREEN, TOUCH } from '../device.ts';
 import { swimUi } from '../swim/state.ts';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
@@ -30,7 +30,8 @@ export const TouchControls = component((ctx) => {
     const aiming = () => golfAiming() || rideView.on || selfie.on;
     const drop = () => { stickId = -1; ui.stick = false; touch.moveX = 0; touch.moveY = 0; };
     const down = (e: PointerEvent) => {
-        if (e.pointerType === 'mouse' && (e.button !== 0 || !golfAiming())) return;
+        // a mouse doesn't steer, but a car's browser may give a finger as a mouse (device.ts)
+        if (e.pointerType === 'mouse' && (e.button !== 0 || !(golfAiming() || CAR_SCREEN))) return;
         // the left 45 % starts the joystick where the thumb lands; the rest looks around
         // (at my lie in disc golf all of it looks around: discgolf/)
         if (stickId < 0 && e.clientX < innerWidth * 0.45 && !aiming()) {

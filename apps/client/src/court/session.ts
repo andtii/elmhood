@@ -6,16 +6,14 @@
 import { signal } from 'sigx';
 import { isMatch, type Board, type ClientMessage, type GameInfo, type GameKind, type MatchOutMsg } from '@elmhood/protocol';
 import { Follower, readFrame, type Pad } from '@elmhood/gamekit';
-import { A, B, SPRINT, TEAM_GAMES, TeamPlay, sized, type TeamEvent, type TeamRules } from '@elmhood/sports';
-import { COURT, holds } from '../input/games.ts';
+import { TEAM_GAMES, TeamPlay, sized, type TeamEvent, type TeamRules } from '@elmhood/sports';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
-import { touch } from '../touch/input.ts';
 import { isTeamSport, rulesFor, sportOf } from './sports.ts';
 import { happening, readTeam, teamView, type Frame } from './frame.ts';
-import { EndScreen, MOVE_KEYS, sideOf, takesKey } from './sides.ts';
+import { EndScreen, sideOf } from './sides.ts';
+import { keys, listener, readPad } from './input.ts';
 import { moving } from './moving.ts';
-import { gamepad } from '../input/pad.ts';
 
 import { sendPad } from '../games/sendPad.ts';
 
@@ -47,9 +45,6 @@ export const courtSeats = { who: [] as number[], here: [] as boolean[], mine: -1
 /** Where match messages go (net.ts sets `send`) and arrive (`onMsg`). */
 export const courtWire = { send: (_m: ClientMessage) => {}, onMsg: (_m: MatchOutMsg) => {} };
 
-/** The touch buttons (CourtHud.tsx) write these. */
-export const courtTouch = { a: false, b: false, sprint: false };
-
 type Live = {
     game: number; board: Board; rules: TeamRules; men: number;
     follow: Follower<Frame> | null;
@@ -63,76 +58,14 @@ type Live = {
 };
 
 let live: Live | null = null;
-const keys = new Set<string>();
-let listening = false;
 const endScreen = new EndScreen();
-
-/** In the capture phase, before the town's keys: the match's own keys stop here while it is played
- *  (E would open the emote wheel, K the wardrobe, J another lobby). A key let go always goes on, so
- *  nothing in town stays held. */
-function onKey(e: KeyboardEvent) {
-    if (e.type === 'keyup') { keys.delete(e.code); return; }
-    if (live?.ended) {
-        // the end screen: Esc closes it, and a step (heard, but left to the town too) does
-        if (e.code === 'Escape') { endScreen.escape(); e.stopPropagation(); }
-        else if (takesKey(e.code, e.target as HTMLElement | null, true, MOVE_KEYS)) keys.add(e.code);
-        return;
-    }
-    if (!takesKey(e.code, e.target as HTMLElement | null, !!live && !live.ended)) return;
-    e.stopPropagation();
-    keys.add(e.code);
-}
-const mouse = new Set<number>();
-function mouseAction(e: MouseEvent) {
-    if (e.type === 'mouseup') { mouse.delete(e.button); return; }
-    if (live?.ended || (e.target as HTMLElement)?.closest('button,input,a')) return;
-    if (e.type === 'contextmenu') e.preventDefault();
-    else mouse.add(e.button);
-}
-const onBlur = () => { keys.clear(); mouse.clear(); courtTouch.a = courtTouch.b = courtTouch.sprint = false; };
-/** A hidden tab gets no frames and the computer plays for it; shown again, it plays on. */
-const onShow = () => rest(document.hidden);
-function listen(on: boolean) {
-    if (on === listening) return;
-    listening = on;
-    if (on) {
-        for (const event of ['mousedown', 'mouseup', 'contextmenu'] as const) addEventListener(event, mouseAction, true);
-        addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true); addEventListener('blur', onBlur);
-        document.addEventListener('visibilitychange', onShow);
-    } else {
-        for (const event of ['mousedown', 'mouseup', 'contextmenu'] as const) removeEventListener(event, mouseAction, true);
-        removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); removeEventListener('blur', onBlur);
-        document.removeEventListener('visibilitychange', onShow);
-        onBlur();
-    }
-}
+const listen = listener({ playing: () => !!live && !live.ended, ended: () => !!live?.ended, escape: () => endScreen.escape(), away: (on) => rest(on) });
 
 function rest(on: boolean) {
     const l = live;
     if (!l || l.ended || on === l.resting) return;
     l.resting = on;
     courtWire.send({ type: 'match', act: on ? 'rest' : 'back' });
-}
-
-/** Our pad now: the keys, the gamepad and the touch controls together. Screen right is the
- *  court's +x; up (W, the stick forward) is away from the camera, the court's -y. */
-export function readPad(): Pad {
-    const k = (...c: string[]) => c.some((x) => keys.has(x));
-    let mx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
-    let my = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
-    let a = k('Space', 'KeyJ'), b = k('KeyE', 'KeyK'), sprint = k('ShiftLeft', 'ShiftRight');
-    const gp = gamepad();
-    if (gp) {
-        const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
-        if (Math.hypot(ax, ay) > 0.2) { mx = ax; my = ay; }
-        a ||= holds(gp, COURT.a); b ||= holds(gp, COURT.b); sprint ||= holds(gp, COURT.sprint);
-    }
-    if (Math.hypot(touch.moveX, touch.moveY) > 0.1) { mx = touch.moveX; my = -touch.moveY; }
-    a ||= courtTouch.a || mouse.has(0); b ||= courtTouch.b || mouse.has(2); sprint ||= courtTouch.sprint || touch.run;
-    const len = Math.hypot(mx, my);
-    if (len > 1) { mx /= len; my /= len; }
-    // to a hundredth, as it goes on the wire: what we move ahead with is what the server gets
-    return { mx: Math.round(mx * 100) / 100, my: Math.round(my * 100) / 100, b: (a ? A : 0) | (b ? B : 0) | (sprint ? SPRINT : 0) };
 }
 
 function myCourtGame(): GameInfo | null {

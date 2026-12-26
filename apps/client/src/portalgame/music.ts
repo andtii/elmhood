@@ -11,7 +11,7 @@ import { loadManifest, radio } from '../radio/store.ts';
 import { load, save } from '../storage.ts';
 
 const KEY = 'elmhood:fjallet-volym';
-export type Music = { /** the station's name and number, '' until it is known */ channel(): string; song(): Song | null; next(): void; volume: number; setVolume(v: number): void; duck(on: boolean): void; playing(): boolean; stop(): void };
+export type Music = { /** the station's name and number, '' until it is known */ channel(): string; song(): Song | null; next(): void; volume: number; setVolume(v: number): void; /** lower while `on`, or to a share of itself (0..1) */ duck(on: boolean | number): void; playing(): boolean; stop(): void };
 
 /** The songs in an order of chance, each player's own; the one just heard (`last`) isn't first, so none plays twice running. */
 export function mixed(songs: readonly Song[], last: Song | null, seed: number): Song[] {
@@ -21,7 +21,7 @@ export function mixed(songs: readonly Song[], last: Song | null, seed: number): 
 export function startMusic(place: string): Music {
     let station: RadioStation | null = null, songs: readonly Song[] = [];
     // the radio's own song player: it asks again for a file that didn't come, and plays at the next press when refused
-    const { ac, direct } = ambienceBus(), out = ac.createGain(), deck = new Deck(ac, out), el = deck.el, mix = (last: Song | null) => mixed(songs, last, Math.floor(Math.random() * 2 ** 32)); let list: Song[] = [], i = 0, volume = Math.min(1, Math.max(0, Number(load(KEY) ?? 0.7) || 0)), low = false, level = volume, over = false, bad = 0, raf = 0;
+    const { ac, direct } = ambienceBus(), out = ac.createGain(), deck = new Deck(ac, out), el = deck.el, mix = (last: Song | null) => mixed(songs, last, Math.floor(Math.random() * 2 ** 32)); let list: Song[] = [], i = 0, volume = Math.min(1, Math.max(0, Number(load(KEY) ?? 0.7) || 0)), low = 1, level = volume, over = false, bad = 0, raf = 0;
     // out by the town's sound switch, which the bar's button turns (games/GameBar.tsx)
     out.gain.value = volume; out.connect(direct); if (ac.state !== 'running') void ac.resume();
     const put = () => { const s = list[i]; if (s) { deck.load(songSrc(s.file)); deck.play(); } };
@@ -32,13 +32,13 @@ export function startMusic(place: string): Music {
     el.addEventListener('error', () => { if (!over && deck.src && songs.length > 1 && ++bad <= songs.length) next(); });
     // paused by the device (a call): on at the next press
     el.addEventListener('pause', () => { if (!over && !el.ended) deck.refused = true; });
-    const ease = () => { if (over) return; raf = requestAnimationFrame(ease); level += (volume * (low ? 0.35 : 1) - level) * 0.08; out.gain.value = Math.min(1, Math.max(0, level)); };
+    const ease = () => { if (over) return; raf = requestAnimationFrame(ease); level += (volume * low - level) * 0.08; out.gain.value = Math.min(1, Math.max(0, level)); };
     // the list of stations is here since the portal was near; if not, the press unlocks the deck and the song comes with it
     const begin = () => { station = over || !radio.manifest ? null : stationAt(radio.manifest.stations, place); if (station) { songs = station.songs; list = mix(null); put(); } };
     if (radio.manifest) begin(); else void loadManifest().then(begin);
     ease(); const settle = unlockDecks([deck]);
     return {
-        channel: () => (station ? `${station.name} ${station.freq}` : ''), song: () => list[i] ?? null, next, get volume() { return volume; }, setVolume(v) { volume = v; save(KEY, String(v)); }, duck(on) { low = on; }, playing: () => !el.paused,
+        channel: () => (station ? `${station.name} ${station.freq}` : ''), song: () => list[i] ?? null, next, get volume() { return volume; }, setVolume(v) { volume = v; save(KEY, String(v)); }, duck(on) { low = typeof on === 'number' ? on : on ? 0.35 : 1; }, playing: () => !el.paused,
         stop() { over = true; cancelAnimationFrame(raf); settle(); deck.dispose(); out.disconnect(); },
     };
 }
