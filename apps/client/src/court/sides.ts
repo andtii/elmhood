@@ -10,7 +10,7 @@ export const COURT_KEYS: ReadonlySet<string> = new Set([
     'Space', 'KeyJ', 'KeyE', 'KeyK', 'ShiftLeft', 'ShiftRight',
 ]);
 
-/** The sides of a team game as the lobby says them, in their kits' colours (Court.tsx `KITS`). */
+/** The sides of a team game as the lobby says them, in their kits' colours (kits.ts). */
 export const SIDE_NAMES = ['Röda', 'Gula'];
 
 /** The side `id` plays for in team game `g`, as the lobby chose it (by place in `players` when the

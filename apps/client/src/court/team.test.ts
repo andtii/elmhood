@@ -98,7 +98,7 @@ describe('a team match', () => {
         let a = 0, b = 0, saves = 0;
         for (let s = 1; s <= 8; s++) {
             const m = newMatch(fr, 2, s);
-            expect(m.p.length).toBe(8);
+            expect(m.p.length).toBe(6);
             for (const e of run(m, 700)) if (e === 'save') saves++;
             a += m.score[0]; b += m.score[1];
         }

@@ -111,7 +111,7 @@ export const SAVE_FRESH_MS = 600000;
 /** People in one match of a team game: every outfield player of both sides (the keepers are the
  *  computer's). packages/sports has the same numbers as its rules' `team` × 2 (tested there). */
 export function matchSeats(kind: GameKind): number {
-  return kind == 'innebandy' ? 6 : kind == 'fotboll' || kind == 'hockey' ? 8 : kind == 'pingis' ? PINGIS_MOST : kind == 'badminton' ? 2 : 0;
+  return kind == 'innebandy' || kind == 'fotboll' ? 6 : kind == 'hockey' ? 8 : kind == 'pingis' ? PINGIS_MOST : kind == 'badminton' ? 2 : 0;
 }
 
 /** Pingis (AGENTS.md section 56): its games, chosen in the lobby (`mode`), and the places at the

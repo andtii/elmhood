@@ -22,7 +22,7 @@ import type { BowlMsg, BowlCardMsg } from './bowling.ts';
 import type { BouleMsg, BouleCardMsg } from './boule.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export const TICK_HZ = 15;
 
 export type EntityKind = 'player' | 'vehicle' | 'npc';

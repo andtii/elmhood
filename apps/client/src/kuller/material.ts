@@ -31,7 +31,8 @@ export const figureDepthMaterial = new MeshDepthMaterial();
 figureDepthMaterial.onBeforeCompile = (s) => { s.vertexShader = oneBone(s.vertexShader); };
 figureDepthMaterial.customProgramCacheKey = () => 'kuller-depth';
 
-function makeMaterial(soft = false) {
+/** How much of the lamps' light a figure takes (`lamp`). */
+function makeMaterial(soft = false, lamp = 0.25) {
     // Palette colours should read as themselves, so the figures skip the scene's filmic tone
     // mapping (which is tuned for the photo-real town); fog still applies.
     const m = new MeshToonMaterial({ vertexColors: true, gradientMap: gradient(soft), toneMapped: false });
@@ -44,13 +45,16 @@ function makeMaterial(soft = false) {
             // a flat fill instead of the (dim) ambient light: the shade tone
             .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse = diffuseColor.rgb * kullerShade;\n'
                 // in the town (it has fog; the wardrobe has none) it is as light as the hour is
-                + '#ifdef USE_FOG\nreflectedLight.indirectDiffuse *= uFigureLight;\nreflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * 0.25;\n#endif');
+                + '#ifdef USE_FOG\nreflectedLight.indirectDiffuse *= uFigureLight;\nreflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight * ' + lamp.toFixed(2) + ';\n#endif');
     };
-    m.customProgramCacheKey = () => 'kuller-toon-4';
+    m.customProgramCacheKey = () => (lamp === 0.25 ? 'kuller-toon-4' : `kuller-toon-4-${lamp}`);
     return m;
 }
 
 /** Shared by every figure (players, villagers, passengers). Never dispose it. */
 export const figureMaterial = makeMaterial();
+let lit: MeshToonMaterial | undefined;
+/** The same under floodlights (court/football.ts): as bright in the evening as the grass they run on. Made the first time it is wanted. */
+export const floodlitMaterial = () => (lit ??= makeMaterial(false, 0.6));
 /** The same for animals of few triangles (pets/drawn.ts), on which the edge between the two tones is a zigzag: light goes over into shade, the colours are the same. */
 export const softMaterial = makeMaterial(true);

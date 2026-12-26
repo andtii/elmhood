@@ -88,7 +88,11 @@ export function capture(p: Prop) {
 const imp: Vec = { x: 0, y: 0, z: 0 };
 
 /** Set by Props.tsx: a touched prop becomes ours to simulate (sync.ts) before it is kicked. */
-export const hooks = { touched: null as ((p: Prop) => void) | null };
+export const hooks = {
+    touched: null as ((p: Prop) => void) | null,
+    /** Set while a match is played there (court/football.ts): what lies on the pitch isn't drawn, so there is one ball. */
+    away: null as ((x: number, z: number) => boolean) | null,
+};
 
 /**
  * The player (moving at `v`) touched the prop with this collider at sim time `now` (s): kick it

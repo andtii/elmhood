@@ -25,18 +25,14 @@ import type { Frame } from './frame.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
 import type { Pitch, surface } from './pitch.ts';
 import { courtSound } from './sound.ts';
+import { KITS } from './kits.ts';
 
 /** Courts are drawn within this far (m). */
 /** A court is built when the player comes within NEAR metres and let go beyond FAR: nothing ahead of time. */
 const NEAR = 90, FAR = 140;
-/** Within SOON of a court's board (m) a match may begin any moment: its figures and its grass are made ahead, a little a step;
+/** Within SOON of a court's board (m) a match may begin any moment: its figures are made ahead, a little a step;
  *  let go again beyond GONE. */
 const SOON = 15, GONE = 40;
-/** The two sides' kits: shirt, shorts, the keeper's jersey. */
-export const KITS = [
-    { shirt: '#d8342c', shorts: '#1c2230', keeper: '#2d3340' },
-    { shirt: '#f2c230', shorts: '#1f3a8a', keeper: '#6b3fa8' },
-];
 /** The rings under the people's players: ours, a teammate's, an opponent's. */
 const RING_ME = '#ffffff', RING_MATE = '#9be36d', RING_FOE = '#5ad1ff';
 /** At most this many people in a match (football and hockey: every outfield player). */
@@ -105,10 +101,10 @@ export const Court = component((ctx) => {
 
     // the match's things: a group in the court's frame (x along it, z across, y up)
     const field = new Group();
-    const football = useTableRoom<Pitch, ReturnType<typeof surface>>(() => import('./football.ts'), console.warn, 'Gräset kunde inte laddas');
+    const football = useTableRoom<Pitch, ReturnType<typeof import('./football.ts').room>>(() => import('./football.ts'), console.warn, 'Planen kunde inte laddas');
     const floorball = useTableRoom<Pitch, ReturnType<typeof import('./innebandy.ts').room>>(() => import('./innebandy.ts'), console.warn, 'Hallen kunde inte laddas');
     const hockey = useTableRoom<Pitch, ReturnType<typeof import('./hockey.ts').room>>(() => import('./hockey.ts'), console.warn, 'Isen kunde inte laddas');
-    let pitch: Pitch | null = null, view: ReturnType<typeof surface> | undefined;
+    let pitch: Pitch | null = null, view: ReturnType<typeof surface> | ReturnType<typeof football>;
     let shown: Frame | undefined;
     field.visible = false;
     root.add(field);
@@ -186,16 +182,15 @@ export const Court = component((ctx) => {
 
     // the figures made ahead of a match, by what they are made of; `soon`: the board they are for
     const ready = new Map<string, Avatar>();
-    let soon = '', lookIn = 0, turf: typeof import('./football.ts') | null = null;
+    let soon = '', lookIn = 0;
     const nameOf = (w: Who) => JSON.stringify([w.look, w.seed, w.side]);
     const make = (w: Who) => makeKullerAvatar(w.look, undefined, w.seed, false, undefined, w.side);
     const figure = (w: Who): Avatar => { const k = nameOf(w), a = ready.get(k); ready.delete(k); return a ?? make(w); };
-    /** Lets go of them; `grass`: of its picture too (a match that begins takes that itself, when its view has loaded). */
-    function forget(grass = true) {
+    /** Lets go of them. */
+    function forget() {
         soon = '';
         for (const a of ready.values()) a.dispose();
         ready.clear();
-        if (grass) turf?.forgetGrass();
     }
     /** Makes what a match at `b` begins with, for one who plays it alone (a person more is made as it begins). */
     function getReady(b: Board) {
@@ -207,7 +202,7 @@ export const Court = component((ctx) => {
         stepThrough((function* () {
             for (const w of [...all.field, ...all.keepers]) { const k = nameOf(w); if (!ready.has(k)) ready.set(k, make(w)); yield; }
         })(), over, run).catch(oops);
-        if (rules.football) void import('./football.ts').then((m) => { turf = m; return over() ? false : stepThrough(m.grassAhead(), over, run); }).catch(oops);
+        if (rules.football) void import('./football.ts').catch(oops); // (its view is there when the match begins)
     }
 
     /** The figures for a match: people in their own looks, the computer's in seeded ones. */
@@ -269,6 +264,8 @@ export const Court = component((ctx) => {
 
     const camPos = new Vector3(), camAt = new Vector3();
     let camX = 0, camY = 0, camInit = false;
+    /** football's own distance, height and lens, eased */
+    const out = { back: 10, up: 10, fov: 52 };
 
     useTimedFrame('court', (_s, dt) => {
         // the courts near the player
@@ -345,19 +342,13 @@ export const Court = component((ctx) => {
         cast(rules, game, sp);
         if (hall) kit(hall);
         // the next match has its own made ready, when this one is over
-        if (soon) forget(false);
+        if (soon) forget();
         field.visible = true;
 
         frame.p.forEach((p, i) => {
             const f = figs[i];
             if (!f) return;
             place(f, p.x, p.y, p.face, dt, !!rules.glide);
-            if (grass) {
-                const wind = Math.max(0, p.charge), kick = grass.fx.swing(i);
-                f.group.rotation.x = p.stun ? .4 : wind * .16 - kick * .2;
-                f.bones[FB.legR]!.rotation.x += kick * 1.35 - wind * .82;
-                f.bones[FB.handL]!.position.x -= wind * .17;
-            }
             if (f.stick) {
                 // the stick swings back while a shot is wound up, and drops when stumbling
                 if (hall) {
@@ -372,7 +363,10 @@ export const Court = component((ctx) => {
         });
         keepers.forEach((k, t) => place(k, keeperX(rules, t), frame.keepers[t]!, t === 0 ? 0 : Math.PI, dt));
 
-        if (view) {
+        const steered = frame.ctl[courtSeats.mine] ?? -1;
+        ball.visible = !grass;
+        if (grass) grass.draw(frame, steered, court.seat, figs, keepers, dt);
+        else if (view) {
             view.ripple(dt);
             if (ice) {
                 ball.rotation.set(0, 0, 0);
@@ -426,19 +420,24 @@ export const Court = component((ctx) => {
         const limit = gym ? 3 + narrow * 3 : rules.len * (ice ? .32 + narrow * .1 : big ? .38 : .32);
         const follow = ice ? .76 + narrow * .17 : gym ? (gym.fx.reduced ? narrow * .8 : .32 + narrow * .48) : .8;
         const aimX = frame.ball.x * follow + lead * frame.ball.vx * (gym ? .35 : 1);
-        const targetX = Math.max(-limit, Math.min(limit, aimX));
+        const own = grass?.camera(frame, steered, court.seat, narrow, innerHeight > innerWidth);
+        const targetX = own ? own.x : Math.max(-limit, Math.min(limit, aimX));
         const across = rules.wid * (view ? .36 : .25);
         // On tall touch screens keep the whole width of the ice between
         // the scoreboard and the thumb buttons. Follow rushes lengthwise.
         const touchIce = ice && TOUCH && innerHeight >= 700;
-        const targetY = touchIce ? rules.wid / 6 : big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
+        const targetY = own ? own.y : touchIce ? rules.wid / 6 : big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
         const k = camInit ? Math.min(1, dt * 3) : 1;
+        if (own) { const q = camInit ? Math.min(1, dt * 2.4) : 1; out.back += (own.back - out.back) * q; out.up += (own.up - out.up) * q; out.fov += (own.fov - out.fov) * q; }
         camX += (targetX - camX) * k; camY += (targetY - camY) * k;
         camInit = true;
         // a full ice rink: a little farther back and higher, to see the play behind the nets
         const rink = rules.len > 45 ? 3 : 0;
         let back = big ? camY + 13 + rink : rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = big ? 12 + rink : Math.max(7, rules.len * 0.45);
-        if (touchIce) {
+        if (own) {
+            up = out.up;
+            back = camY + out.back;
+        } else if (touchIce) {
             up = rules.wid;
             back = camY + rules.wid * .82;
         } else if (view) {
@@ -453,7 +452,7 @@ export const Court = component((ctx) => {
         camPos.set(p.x, floor + up, p.z);
         camAt.set(a.x, floor, a.z);
         courtView.pos.copy(camPos); courtView.at.copy(camAt); courtView.on = true;
-        courtView.fov = (big ? 55 : 50) + (room ? 12 : 0);
+        courtView.fov = own ? out.fov : (big ? 55 : 50) + (room ? 12 : 0);
     });
 
     return () => (

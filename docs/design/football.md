@@ -39,3 +39,21 @@ often better than the first. I want another go because I saw that run too late.
   movement and camera, then the match-only grass, effects, sound and HUD.
   Replay with delay and check the other sports. Leave out leagues, offside,
   full-size stadiums and cutaways. Keep the low boards for continuous play.
+
+## Three against three (December 2026)
+
+Four a side crowded a 40 m pitch, and the computer beat a child in half a
+minute. Three a side leaves room to run. What it is now:
+
+* The ball is touched ahead of the foot, further when sprinting: that is when it can
+  be taken. A shot goes for the corner one steers towards. Without the ball, hold
+  the same button to chase it. The nearest player to the ball is yours by itself.
+* The computer goes by the score, and warms up for half a minute: someone who
+  stands still for five seconds at kick-off concedes in one match of forty, not one of four.
+* A keeper sees a hard shot late and dives for it. A goal stays in the net, the
+  scorer runs off with arms up and the camera goes there; reduced motion keeps
+  the camera where it is.
+* Grass, lines and net are drawn by shaders at every distance alike, nothing is
+  painted on a canvas. Boards with words of our own, no sponsors and no crests.
+* The crowd is heard more than seen: a murmur that rises near a goal, "ooh" at the
+  post and a save, a cheer for us and a sigh for them.
