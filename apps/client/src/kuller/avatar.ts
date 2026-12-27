@@ -24,6 +24,8 @@ import { lake } from '../swim/state.ts';
 import { breath, BREATH_SEEN, newLungs } from '../world/breath.ts';
 import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts';
 import { Twig } from '../wildlife/twig.ts';
+import { SunGear } from '../strand/sunGear.ts';
+import { onStrand } from '../strand/place.ts';
 import { Torch } from '../flashlight/gear.ts';
 import { UPRIGHT } from './upright.ts';
 import { GymPose } from '../gym/pose.ts';
@@ -59,6 +61,8 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let torch: Torch | null = null;             // made the first time the figure lights one
     let twig: Twig | null = null;               // made the first time the figure holds one out to a moose
     let trains: GymPose | null = null;          // made the first time the figure trains at the outdoor gym
+    let sun: SunGear | null = null;             // made the first time the figure is on the beach behind the secret portal
+    let lit = false;                            // its torch
     const update = (dt: number, speed: number, a: string, dir?: number, playerId = 0) => {
         if (a === 'give' || twig) (twig ??= new Twig(fig.bones[FB.handR], fig.dims.k)).show(a === 'give');
         if (dt > 0) { const v = (g.position.y - lastY) / dt; rise += ((Math.abs(v) < 20 ? v : 0) - rise) * Math.min(1, dt * 15); lastY = g.position.y; }
@@ -106,6 +110,12 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         if (pulka || tp.sled > 0.01) (pulka ??= new SledGear(fig.bones, fig.dims)).update(tp.sled);
         // the mug: out while drinking, tipped towards the face at the top of a sip; "ahh" after
         const beer = anim.beer;
+        const beach = onStrand(g.position.x, g.position.z);
+        if (sun || beach) {
+            const glass = beach && !lit && beer.out < 0.05 && a !== 'selfie' && a !== 'give' && !isSwim(a);
+            (sun ??= new SunGear(fig.bones, fig.dims)).show(beach, glass);
+            anim.glass(glass);
+        }
         mug.visible = beer.out > 0.25;
         mug.rotation.x = 1.3 * Math.max(0, beer.sip - 0.6) / 0.4;
         if (beer.sip > 0.95) sipped = true;
@@ -115,7 +125,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         group: g, bones: fig.bones,
         update,
         talk: anim.talk,
-        torch: (on) => { if (on || torch) (torch ??= new Torch(fig.bones[FB.handR], fig.dims.k)).show(on); },
+        torch: (on) => { lit = on; if (on || torch) (torch ??= new Torch(fig.bones[FB.handR], fig.dims.k)).show(on); },
         dispose: () => {
             puff?.dispose();
             gear?.dispose();
@@ -124,6 +134,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
             torch?.dispose();
             twig?.dispose();
             trains?.dispose();
+            sun?.dispose();
             mug.geometry.dispose();
             fig.mesh.geometry.dispose();
             fig.mesh.skeleton.dispose();

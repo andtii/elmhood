@@ -1,6 +1,7 @@
 // The town map's state: open or not, and the roster the server sends about once a second while
 // it is open (every player in the town, far ones too; server/src/world.velt `rosters`).
 import { signal } from 'sigx';
+import { unseenThere } from '../strand/unseen.ts';
 import type { ClientMessage, RosterMsg, RosterPlayer } from '@elmhood/protocol';
 
 export const mapState = signal({
@@ -17,7 +18,7 @@ export const mapState = signal({
 export const roster = { players: [] as RosterPlayer[], at: 0 };
 
 export function onRoster(m: RosterMsg) {
-    roster.players = m.players;
+    roster.players = unseenThere(m.players);
     roster.at = performance.now();
     mapState.hidden = m.hidden;
     mapState.version++;

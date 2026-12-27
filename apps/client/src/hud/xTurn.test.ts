@@ -17,7 +17,7 @@ it('a bicycle left by a portal can be taken: the portal one can walk into (#1238
 });
 
 it('a board under the arm gives way to what one has come up to, and goes before what is there to look at', () => {
-    for (const w of ['fjall', 'flyg', 'linbana', 'glide', 'pool', 'vehicle'] as const) expect(of('carried', w)).toBe(w);
+    for (const w of ['fjall', 'flyg', 'strand', 'linbana', 'glide', 'pool', 'vehicle'] as const) expect(of('carried', w)).toBe(w);
     for (const w of ['tramp', 'graffiti', 'konsert', 'tame'] as const) expect(of('carried', w)).toBe('carried');
 });
 
@@ -28,7 +28,7 @@ it('on the way up with a bicycle or a board the lift comes first, and a door bef
 });
 
 it('one can sit down on a bench by the concert, the wall, the moose or a taxi, not at a machine or a bus\'s door', () => {
-    for (const w of ['', 'konsert', 'graffiti', 'tame', 'taxi', 'ski', 'linbana', 'flyg', 'fjall'] as const) expect(seatBeside(w)).toBe(true);
+    for (const w of ['', 'konsert', 'graffiti', 'tame', 'taxi', 'ski', 'linbana', 'flyg', 'fjall', 'strand'] as const) expect(seatBeside(w)).toBe(true);
     for (const w of ['train', 'vehicle', 'arcade', 'pool', 'boule', 'glide', 'board', 'carried', 'bike', 'tramp'] as const) expect(seatBeside(w)).toBe(false);
 });
 

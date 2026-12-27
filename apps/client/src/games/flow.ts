@@ -6,6 +6,8 @@ import { decodeLook, lookFromSeed, type Board, type CharacterLook, type GameInfo
 import { me, teleport, travel, jumpWait } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { roster } from '../map/store.ts';
+import { mapSpot } from '../strand/state.ts';
+import { onStrand } from '../strand/place.ts';
 import { BOARDS } from './boards.ts';
 import { outdoorTable } from './spots.ts';
 import { tableHere } from '../hall/tables.ts';
@@ -20,11 +22,11 @@ const roomTable = (b: Board | undefined) => (b?.table && !outdoorTable(b) ? () =
 
 /** Where player `id` is: near ones from the snapshots, the rest from the roster (the views ask for it). */
 export function whereIs(id: number): { x: number; z: number } | null {
-    if (id === play.myId) return { x: me.position.x, z: me.position.z };
+    if (id === play.myId) return mapSpot();
     const r = remotes.get(id), e = r?.samples[r.samples.length - 1]?.e;
-    if (e) return { x: e.x, z: e.z };
+    if (e) return onStrand(e.x, e.z) ? null : { x: e.x, z: e.z };
     const p = roster.players.find((q) => q.id === id);
-    return p ? { x: p.x, z: p.z } : null;
+    return p && !Number.isNaN(p.x) ? { x: p.x, z: p.z } : null;
 }
 
 /** A player's look: their peer's, else the roster's, else the one their name gives. */

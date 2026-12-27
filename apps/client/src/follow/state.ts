@@ -2,7 +2,8 @@
 // the button (Follow.tsx). Nothing is sent: the one followed sees an ordinary player walking after them.
 import { signal } from 'sigx';
 import { poseAt, remotes } from '../net/net.ts';
-import { jumpWait, teleport, travel } from '../state.ts';
+import { jumpWait, me as meAt, teleport, travel } from '../state.ts';
+import { onStrand } from '../strand/place.ts';
 import { busy, isHide, play, playing } from '../games/state.ts';
 import { isBlockedId } from '../safety/store.ts';
 import { isFriend } from '../friends/isFriend.ts';
@@ -73,6 +74,8 @@ export function followTick(me: Spot, yaw: number, dt: number, ownInput: boolean,
 
 /** Does what `gate` said: walk on (`s`), wait, jump to `x, z`, or stop with a line why. */
 function act(t: Who, v: ReturnType<typeof gate>, x: number, z: number, yaw: number, s: Step | null): { yaw: number; ahead: number; run: boolean } | null {
+    // through the secret portal (strand/): nobody is taken along, nor told where they went
+    if (Number.isNaN(x) || (onStrand(x, z) && !onStrand(meAt.position.x, meAt.position.z))) { stopFollow(`${t.name} går inte att följa dit.`); return null; }
     switch (v) {
         case 'blocked': stopFollow(); return null;
         case 'busy': stopFollow(playing() ? 'Inget följande under kurragömma.' : 'Inget följande under spelet.'); return null;

@@ -13,6 +13,7 @@ import { canSignIn, isAccount } from '../account/store.ts';
 import { askToJoin } from '../account/members.ts';
 import { promptTaken } from '../hud/promptFree.ts';
 import { currentInvite, dropInvite, friendAct, friends, invite, refreshFriends } from './store.ts';
+import { mapSpot } from '../strand/state.ts';
 import { friendRows, howFar, knownPids, strangers, type FriendRow } from './rules.ts';
 import { answerRing, call, declineRing, ringFriend, ringing } from './calls.ts';
 import { groups, openGroup, refreshGroups } from './groups.ts';
@@ -33,7 +34,7 @@ function goTo(f: FriendRow) {
 
 function FriendLine(p: { f: FriendRow; inviting: boolean }) {
     const f = p.f, online = f.id >= 0;
-    const where = !online ? 'inte inne' : f.doing || (Number.isNaN(f.x) ? 'inne nu' : howFar(me.position.x, me.position.z, f.x, f.z));
+    const where = !online ? 'inte inne' : f.doing || (Number.isNaN(f.x) ? 'inne nu' : howFar(mapSpot().x, mapSpot().z, f.x, f.z));
     const told = isWatched(f.pid) && !silencedKey(f.pid);
     return (
         <li class={`fr-row${online ? ' on' : ''}`}>
@@ -112,7 +113,7 @@ export const Friends = component((ctx) => {
         }
         const rows = list ? friendRows(list.friends, roster.players, play.games, play.myId) : [];
         const inviting = friends.inviting;
-        const others = list ? strangers(roster.players, { id: play.myId, pid: hud.pid }, knownPids(list), ui.q, me.position.x, me.position.z) : [];
+        const others = list ? strangers(roster.players, { id: play.myId, pid: hud.pid }, knownPids(list), ui.q, mapSpot().x, mapSpot().z) : [];
         return (
             <section class="panel hud-menu friends-panel" aria-label="Vänner" onPointerDown={(e: Event) => e.stopPropagation()}>
                 {head(inviting ? 'Bjud in en vän' : 'Vänner')}
@@ -140,7 +141,7 @@ export const Friends = component((ctx) => {
                         onKeydown={(e: KeyboardEvent) => e.stopPropagation()} onInput={(e: Event) => { ui.q = (e.target as HTMLInputElement).value; }} />
                     <ul class="fr-list">{others.map((p) => (
                         <li class="fr-row" key={p.id}>
-                            <span class="fr-who"><b>{p.name}</b><small>{p.guest ? 'gäst · ' : ''}{howFar(me.position.x, me.position.z, p.x, p.z)}</small></span>
+                            <span class="fr-who"><b>{p.name}</b><small>{p.guest ? 'gäst · ' : ''}{Number.isNaN(p.x) ? '' : howFar(mapSpot().x, mapSpot().z, p.x, p.z)}</small></span>
                             {!p.guest && <button class="fr-act" disabled={friends.busy} onClick={() => friendAct({ act: 'ask', pid: p.pid })}>Bli vänner</button>}
                             {p.pid && <details class="fr-more">
                                 <summary aria-label={`Mer om ${p.name}`}>⋯</summary>

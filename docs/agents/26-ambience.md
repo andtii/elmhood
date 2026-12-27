@@ -5,7 +5,7 @@
 | What is around the player (town, homes, trees, woods, the nearest water, tracks, a hall), from the loaded tiles (pure, tested) | `apps/client/src/ambience/sense.ts` |
 | The season, sun and weather it listens to (pure, tested) | `air.ts`, from the shared environment (section 24) |
 | How loud each layer is there and then, ducking, distance, left and right (pure, tested) | `mix.ts` |
-| Which birds sing when, from which tree (pure, tested); what each sings, as notes | `singers.ts`, `songs.ts` |
+| Which birds sing when, from which tree (pure, tested); what each sings, as notes | `singers.ts`, `songs.ts`; played by `playSong.ts` |
 | Cars, buses, trains, the station's loudspeakers, footsteps, the church clock: what they read and when (the numbers pure, tested) | `townSounds.ts`, `town.ts` |
 | What the station announces, and when (pure, tested); the spoken clips and the tool that makes them (`pnpm station`) | `station.ts`; `clips/`; `tools/scripts/station.ts` |
 | The sounds themselves: looped layers, one-shots, things that move, all synthesized but the announcements | `engine.ts`; what each is made of: `README.md` |

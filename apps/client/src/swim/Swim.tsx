@@ -13,6 +13,7 @@ import { dropCollider } from '../physics/dropCollider.ts';
 import { environment } from '../sky/environment.ts';
 import { bed } from './bed.ts';
 import { shafts } from './shafts.ts';
+import { onStrand } from '../strand/place.ts';
 import { immersion } from './dive.ts';
 import { serverNow } from '../net/clock.ts';
 import { me } from '../state.ts';
@@ -87,7 +88,7 @@ export const Swim = component((ctx) => {
     const ringList = Array.from({ length: RINGS }, () => ({ x: 0, y: 0, z: 0, t: 0, r: 0, depth: 0 }));
     const dropList = Array.from({ length: DROPS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, r: 0 }));
     let ringCount = 0, dropCount = 0;
-    const m4 = new Matrix4(), FOAM = new Color('#dcebf0'), WATER = new Color(WATER_RGB), tone = new Color();
+    const m4 = new Matrix4(), FOAM = new Color('#dcebf0'), WATER = new Color(WATER_RGB), TURQUOISE = new Color('#4fc4c0'), tone = new Color();
     rings.setColorAt(0, FOAM);
 
     const ring = (x: number, y: number, z: number, r: number) => {
@@ -240,7 +241,7 @@ export const Swim = component((ctx) => {
             if (r.t > RING_S) { ringList[i] = ringList[--ringCount]!; ringList[ringCount] = r; continue; }
             // out it goes, and into the water's own colour as it dies
             const u = r.t / RING_S, k = r.r * (0.25 + 0.95 * Math.sqrt(u));
-            rings.setColorAt(n, tone.copy(FOAM).lerp(WATER, u));
+            rings.setColorAt(n, tone.copy(FOAM).lerp(onStrand(r.x, r.z) ? TURQUOISE : WATER, u));
             rings.setMatrixAt(n++, m4.makeScale(k, 1, k).setPosition(r.x, r.y + 0.02 + lake.wave!(r.x, r.z, seconds, r.depth, r.y), r.z));
         }
         rings.count = n; rings.visible = n > 0; rings.instanceMatrix.needsUpdate = true;
