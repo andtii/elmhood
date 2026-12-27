@@ -5,8 +5,10 @@ import { gamePois, parkPois, towerPoi, type Poi } from '../map/pois.ts';
 import { GAME_SPOTS } from './spots.ts';
 import { PARKS } from '../skateboard/parks.ts';
 import { DOOR } from '../glide/site.ts';
+import { wishGym } from '../gym/wish.ts';
 
-export type PlayPlace = { poi: Poi; about: string };
+/** `start`: it begins by itself once one is there; `list`: its top list (topLists.ts). */
+export type PlayPlace = { poi: Poi; about: string; start?: () => void; list?: string };
 
 const spots = (kind: string, id?: string) => gamePois(GAME_SPOTS.filter((s) => s.kind === kind && (!id || s.id === id)));
 const rows = (about: string, pois: Poi[]): PlayPlace[] => pois.map((poi) => ({ poi, about }));
@@ -20,6 +22,7 @@ export const playPlaces = (snow: boolean): PlayPlace[] => [
         spots('paradis', snow ? 'paradis-pulkor' : 'paradis-cyklar').map((p) => ({ ...p, name: 'Paradisbacken' }))),
     ...rows('Snowboard och skidor genom portalen', spots('paradis', 'paradis-fjallet')),
     ...rows('Flyg över hela kommunen', spots('flyg')),
+    ...rows('Ett pass på två minuter: häng, håll balansen och hoppa', spots('utegym')).map((p) => ({ ...p, start: wishGym, list: 'utegym' })),
     ...rows('Hiss upp, fallskärm eller vingar ner', [towerPoi(DOOR)]),
     ...rows('Skateboard, longboard och sparkcykel', parkPois(PARKS)),
 ];

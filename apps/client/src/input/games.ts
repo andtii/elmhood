@@ -42,6 +42,11 @@ export const BADMINTON = {
     run: ['till guldringen', 'LStick'], a: ['smash', 'A', 'RT'], b: ['kort', 'X', 'B', 'LT'],
 } as const satisfies Record<string, Does>;
 
+/** The outdoor gym (gym/): the stick leans too. */
+export const GYM_PAD = {
+    left: ['', 'Left', 'LB', 'X'], right: ['', 'Right', 'RB', 'Y'], act: ['', 'A', 'RT'], away: ['', 'B'],
+} as const satisfies Record<string, Does>;
+
 /** The arcade's machines: each says itself what the buttons do in it (arcade/games/types.ts: `padHow`). */
 export const ARCADE = {
     go: ['', 'LStick', 'DPad'], a: ['', 'A', 'RT'], b: ['', 'X', 'LT'], view: ['', 'Y'], away: ['', 'B'],

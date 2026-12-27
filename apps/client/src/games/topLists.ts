@@ -18,6 +18,7 @@ export const LISTS: ListDef[] = [
         ['rullboll', 'Rullboll'], ['dart', 'Dart'], ['tegelkross', 'Tegelkross'], ['vandskivan', 'Vändskivan'], ['algen', 'Älgen'],
     ] as const).map(([id, title]) => ({ id, title, icon: '🕹️', note: 'I Lokstallarna' })),
     { id: 'fiske', title: 'Fiske', icon: '🎣', note: 'En minut från bryggorna vid Möckeln' },
+    { id: 'utegym', title: 'Utegymmet', icon: '💪', note: 'Ett helt pass, fyra stationer' },
 ];
 
 export type Row = { place: number; name: string; score: string; who: 'me' | 'friend' | 'blocked' | '' };

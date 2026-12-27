@@ -49,16 +49,18 @@ export const closeHub = () => { hub.open = false; };
 const back = () => { if (hub.lists) hub.lists = false; else closeHub(); };
 
 /** A place without a lobby of its own (places.ts): a jump there, as from its mark on the map. */
-function goTo({ poi: { land } }: PlayPlace) {
+function goTo({ poi: { land }, start }: PlayPlace) {
     if (busy()) { hub.note = 'Inga hopp mitt i ett spel'; return; }
     closeHub();
+    start?.();
     teleport(land.x, land.z, land.yaw, land.beside ? 'beside' : 'spot');
 }
-/** From a list to its game: its lobby, or the arcade where its machine stands. */
+/** From a list to its game: its lobby, its place in town, or the arcade where its machine stands. */
 const playList = (d: ListDef) => {
     if (d.kind) { openLobby(d.kind); return; }
     hub.lists = false;                                   // the note, when no jump may be made, is there
-    goTo(playPlaces(sledding.snow)[0]!);                 // the arcade
+    const places = playPlaces(sledding.snow);
+    goTo(places.find((p) => p.list === d.id) ?? places[0]!);   // (the first: the arcade)
 };
 /** L and the gamepad's Start: the list, or close whichever games view is open. */
 export const toggleHub = () => (hub.open || lobbyScreen.open ? (closeHub(), closeLobby()) : openHub());
@@ -139,7 +141,7 @@ export const Hub = component((ctx) => {
                                 <button class="hub-place" style={{ '--gl-bg': p.poi.bg, '--gl-accent': p.poi.ink }} onClick={() => goTo(p)}>
                                     <span class="hub-place-icon">{p.poi.icon}</span>
                                     <span class="hub-tile-text"><b>{p.poi.name}</b><small>{p.about}</small></span>
-                                    <span class="hub-tile-go">Ta mig dit ›</span>
+                                    <span class="hub-tile-go">{p.start ? 'Spela' : 'Ta mig dit'} ›</span>
                                 </button>
                             ))}
                         </div>

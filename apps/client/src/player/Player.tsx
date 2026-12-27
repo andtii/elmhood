@@ -167,6 +167,10 @@ import { graffiti, openWall } from '../graffiti/state.ts';
 import { atWall } from '../graffiti/wall.ts';
 import { fiske, fiskePress, fishTick, startFishing, stopFishing } from '../fiske/state.ts';
 import { spotAt } from '../fiske/spots.ts';
+import { gym, gymAnim, gymHold, gymPress, gymTick, gymYaw, startGym, stopGym } from '../gym/state.ts';
+import { nearGym } from '../gym/place.ts';
+import { takeWish } from '../gym/wish.ts';
+import { gymCamera } from '../gym/camera.ts';
 import { danceAlong, konsert, konsertTick } from '../konsert/state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
 import { flyg, flygPress } from '../flyg/state.ts';
@@ -437,6 +441,7 @@ export const Player = component((ctx) => {
         graffiti: { here: () => graffiti.prompt && afoot(), press: openWall },
         tame: { here: () => tameUi.prompt && afoot(), press: () => { tamePress.pressed = true; } }, // a twig for a moose
         fiske: { here: () => fiske.spot && !fiske.round && afoot(), press: () => { fiskePress.start = true; } }, // a jetty's end (fiske/)
+        utegym: { here: () => gym.near && !gym.on && afoot(), press: () => { gymPress.start = true; } }, // the outdoor gym (gym/)
     };
     /** What the prompt says. */
     const bikePrompt = (b: PlayerBody) => {
@@ -585,7 +590,12 @@ export const Player = component((ctx) => {
                 linbana.prompt = false;
             }
         }
-        if (seated || onSeat) {
+        if (gym.on && (travel.target || busy() || flying || seated || onSeat)) stopGym();
+        if (gym.on) {
+            // training at the outdoor gym: kept in one's place there (gym/)
+            gymHold(b, FOOT, heightAt, dt);
+            me.yaw = camYaw = aim = gymYaw(); turnLeft = 0;
+        } else if (seated || onSeat) {
             // (busStep or seatStep moved the body to the seat)
         } else if (linbana.ride) {
             const r = linbana.ride, ts = towersOf(0)!;
@@ -857,6 +867,11 @@ export const Player = component((ctx) => {
             if (fiske.spot !== (spot?.id ?? '')) fiske.spot = spot?.id ?? '';
             if (fiskePress.start) { fiskePress.start = false; if (spot && !fiske.round) { startFishing(spot); me.yaw = spot.yaw; } }
             if (fiske.round && (!spot || inRound)) stopFishing();
+            // at the outdoor gym (gym/): X begins a pass, or "Spela" in Alla spel did
+            const atGym = fp && !hands.held && !sitting.seat && afoot() && !swimmer.on && !inRound && nearGym(c.x, c.z);
+            if (gym.near !== atGym) gym.near = atGym;
+            if (atGym && !gym.on && (gymPress.start || takeWish())) startGym();
+            gymPress.start = false;
             // the concert in the park: what is played, and dancing along before the stage (konsert/)
             konsertTick(fp && !hands.held && !sitting.seat && afoot());
             // a trampoline beside us; on one, the way down (trampoline/)
@@ -892,7 +907,7 @@ export const Player = component((ctx) => {
         if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
         else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || live3.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || live3.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round || gym.on;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
         if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic
@@ -905,6 +920,7 @@ export const Player = component((ctx) => {
             if (input.justPressed('events')) stopFishing();
             fishTick();
         }
+        if (gym.on) gymTick();   // at the outdoor gym (gym/)
         // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
         if (selfie.on) {
             if (input.justPressed('jump')) shoot();
@@ -931,7 +947,7 @@ export const Player = component((ctx) => {
         const within = !!trainRide.spot || !!seatedIn();   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
         // Use the player's eyes for the throw without changing their saved walking view.
         // (nor through them on a trampoline: the camera takes it calmly, outside)
-        const third = (hud.view === 'third' || onTramp || onSki || selfie.on) && !within && !aimingDisc;
+        const third = (hud.view === 'third' || onTramp || onSki || selfie.on || gym.on) && !within && !aimingDisc;
         // sideways turns the player (and so the camera behind it)
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
@@ -996,6 +1012,7 @@ export const Player = component((ctx) => {
         if (sledding.sled) me.anim = 'sled';
         if (linbana.ride) me.anim = linbana.ride.hung === 'bike' ? 'idle' : linbana.ride.hung === 'pulka' ? 'sled' : 'sit';
         if (tramp.on) me.anim = tramp.anim;
+        if (gym.on) me.anim = gymAnim();
         if (skier.ski) me.anim = skier.ski.anim; else skier.idle(dt);
         if (skiUi.line !== skier.line) skiUi.line = skier.line;
         if (skiUi.small !== skier.small) skiUi.small = skier.small;
@@ -1193,6 +1210,7 @@ export const Player = component((ctx) => {
         if (bk.session) avatar.group.visible = false;
         if (bowlingCamera(cam, dt)) avatar.group.visible = false;
         if (bouleCamera(cam, dt)) avatar.group.visible = false;
+        if (gymCamera(cam, dt)) { avatar.group.visible = true; behind = false; }
         if (pilot.liftCam(cam)) avatar.group.visible = false;
         if (selfie.on) {
             const f = { x: -Math.sin(me.yaw), y: 0, z: -Math.cos(me.yaw) };
