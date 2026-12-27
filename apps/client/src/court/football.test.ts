@@ -3,7 +3,7 @@ import { A, B, FOTBOLL, SPRINT, newMatch, passTarget, step } from '@elmhood/spor
 import { NO_PAD } from '@elmhood/gamekit';
 
 function attacking() {
-    const m = newMatch({ ...FOTBOLL, len: 40, wid: 24 }, 8, 41);
+    const m = newMatch({ ...FOTBOLL, len: 40, wid: 24 }, 6, 41);
     m.phase = 'play';
     Object.assign(m.p[0]!, { x: 6, y: 3, face: 0 });
     Object.assign(m.p[1]!, { x: 10, y: 6 });
@@ -11,7 +11,7 @@ function attacking() {
     return m;
 }
 
-describe('five-a-side football', () => {
+describe('football, three a side', () => {
     it('chases with just the main button, then gives steering priority', () => {
         const m = attacking();
         Object.assign(m.ball, { x: 8, owner: -1 });
@@ -51,8 +51,8 @@ describe('five-a-side football', () => {
     it('rewards getting a foot to an exposed ball but leaves a shielded one alone', () => {
         for (const exposed of [true, false]) {
             const m = attacking();
-            Object.assign(m.p[4]!, { x: 7, y: 3, face: exposed ? Math.PI : 0 });
-            Object.assign(m.ball, { owner: 4, x: exposed ? 6.58 : 7.42 });
+            Object.assign(m.p[3]!, { x: 7, y: 3, face: exposed ? Math.PI : 0 });
+            Object.assign(m.ball, { owner: 3, x: exposed ? 6.58 : 7.42 });
             step(m, [{ ...NO_PAD, b: B }, NO_PAD], 1 / 60);
             expect(m.events.some(e => e.k === 'tackle')).toBe(exposed);
         }

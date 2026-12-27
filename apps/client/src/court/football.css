@@ -13,3 +13,8 @@
 .ct-end.ct-foot .ct-end-head { color: #ffdf55; text-transform: uppercase; font-style: italic; }
 .ct-banner.ct-foot { top: 24%; font-size: clamp(24px, 4vw, 46px); font-style: italic; }
 @media (max-height: 400px) { .ct-end.ct-foot { max-height: 94dvh; overflow-y: auto; } }
+/* large buttons for small thumbs */
+.ct-pad.ct-foot { width: 224px; height: 206px; }
+.ct-foot .ct-a { width: 112px; height: 112px; font-size: 19px; }
+.ct-foot .ct-b { right: 120px; bottom: 2px; width: 90px; height: 90px; font-size: 17px; }
+.ct-foot .ct-s { right: 24px; bottom: 122px; width: 74px; height: 74px; font-size: 15px; }

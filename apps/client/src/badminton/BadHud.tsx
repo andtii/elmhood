@@ -2,7 +2,7 @@ import { component } from 'sigx';
 import { Key } from '../hud/Key.tsx';
 import { BADMINTON } from '../input/games.ts';
 import { fingers } from '../input/playing.ts';
-import { KITS } from '../court/Court.tsx';
+import { KITS } from '../court/kits.ts';
 import { bad, badTouch, closeBadResult } from './session.ts';
 import { badminton as B } from '@elmhood/sports';
 import '../court/court.css';

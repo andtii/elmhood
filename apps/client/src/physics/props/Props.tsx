@@ -141,6 +141,7 @@ export const Props = component((ctx) => {
         for (const k of KIND_LIST) n.set(k, 0);
         // those that throw a shadow into the map first, then the others in view
         const draw = (p: Prop) => {
+            if (hooks.away?.(p.curr[0], p.curr[2])) return;
             const i = n.get(p.kind)!;
             const mesh = grow(p.kind, i + 1);
             // (read from the lists by three.js: a number handed over is a new object, eleven a thing a frame)

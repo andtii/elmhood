@@ -10,7 +10,7 @@ export const COURT_KEYS: ReadonlySet<string> = new Set([
     'Space', 'KeyJ', 'KeyE', 'KeyK', 'ShiftLeft', 'ShiftRight',
 ]);
 
-/** The sides of a team game as the lobby says them, in their kits' colours (Court.tsx `KITS`). */
+/** The sides of a team game as the lobby says them, in their kits' colours (kits.ts). */
 export const SIDE_NAMES = ['Röda', 'Gula'];
 /** The basketball match's own sides: one light and one dark, and neither the ball's orange (it was lost
  *  against an orange shirt). `ink`: letters on the shirt's colour. */

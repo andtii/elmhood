@@ -1,5 +1,5 @@
 import { BoxGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
-import { goalX, passTarget, shotAngle, type TeamRules, type TeamEvent } from '@elmhood/sports';
+import { footAim, goalX, passTarget, shotAngle, type TeamRules, type TeamEvent } from '@elmhood/sports';
 import { painted, joined } from '../world/painted.ts';
 import type { Frame } from './frame.ts';
 
@@ -57,7 +57,7 @@ export function action(parent: Group, hall = false, ice = false) {
             if (player && guide.visible) {
                 const gx = goalX(rules, mine < rules.team ? 0 : 1);
                 guide.position.set(player.x, .14, player.y);
-                guide.rotation.y = -shotAngle(player.x, player.y, player.face, gx, rules.goalW / 2);
+                guide.rotation.y = -(rules.football ? footAim(player.x, player.y, player.face, gx, rules.goalW / 2, f.keepers[mine < rules.team ? 1 : 0]) : shotAngle(player.x, player.y, player.face, gx, rules.goalW / 2));
                 guide.scale.x = 1 + player.charge;
             }
             target.visible = !!q;
