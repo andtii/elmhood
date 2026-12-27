@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { KEEP, NEAR, RADIUS, see, seeCut, seeTick } from './seeThrough.ts';
+import { KEEP, NEAR, RADIUS, see, seeCut, seeFar, seeTick } from './seeThrough.ts';
 import { towards } from '../rideview/orbit.ts';
 
 // the camera 4.5 m south of and 2 m above the player's middle, looking at it
@@ -46,16 +46,34 @@ describe('seeCut', () => {
     });
 });
 
+describe('seeFar', () => {
+    it('leaves out nothing that is cut, with the camera near or far, and is not much too large', () => {
+        for (const back of [0.3, 1.5, 4.5, 9]) {
+            const c = { x: 0, y: 1 + back * 0.4, z: back }, d2 = seeFar(Math.hypot(back * 0.4, back), null);
+            let missed = 0, farthest = 0;
+            for (let x = -4; x <= 4; x += 0.2) for (let y = -4; y <= 8; y += 0.2) for (let z = -4; z <= 13; z += 0.2) {
+                if (seeCut(c, me, { x, y, z }) <= 0) continue;
+                const p2 = (x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2;
+                farthest = Math.max(farthest, p2);
+                if (p2 >= d2) missed++;
+            }
+            expect(missed).toBe(0);
+            expect(farthest).toBeGreaterThan(d2 * 0.4);
+        }
+    });
+    it('is nothing when nothing is cut', () => { expect(seeFar(null, null)).toBe(0); });
+});
+
 describe('seeTick', () => {
     it('fades in and out, and is all off when off', () => {
-        const at = new Vector3(1, 2, 3);
+        const at = new Vector3(1, 2, 3), eye = new Vector3(1, 4, 8);
         see.value.w = 0;
-        seeTick(true, at, 0.05);
+        seeTick(true, eye, at, 0.05);
         expect(see.value.w).toBeGreaterThan(0); expect(see.value.w).toBeLessThan(1);
-        for (let k = 0; k < 20; k++) seeTick(true, at, 0.05);
+        for (let k = 0; k < 20; k++) seeTick(true, eye, at, 0.05);
         expect(see.value.w).toBe(1);
         expect(see.value.toArray().slice(0, 3)).toEqual([1, 2, 3]);
-        for (let k = 0; k < 20; k++) seeTick(false, at, 0.05);
+        for (let k = 0; k < 20; k++) seeTick(false, eye, at, 0.05);
         expect(see.value.w).toBe(0);
     });
 });
