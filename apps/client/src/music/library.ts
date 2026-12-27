@@ -21,10 +21,11 @@ export const MOODS: Record<string, string> = {
 /** A playlist is made only of this many songs or more (one song isn't a list). */
 export const MIN_LIST = 2;
 
-/** Every song once, in the manifest's order. */
-export function tracksOf(m: RadioManifest): Track[] {
+/** Every song once, in the manifest's order. A place's station (`places`) has its songs here only
+ *  with `placed`: for an admin, until it is settled that everybody may have them. */
+export function tracksOf(m: RadioManifest, placed: boolean): Track[] {
     const seen = new Map<string, Track>();
-    for (const st of m.stations) {
+    for (const st of m.stations.filter((x) => placed || !x.places?.length)) {
         for (const s of st.songs) {
             const t = seen.get(s.id);
             if (t) { if (!t.stations.includes(st.id)) t.stations.push(st.id); continue; }
