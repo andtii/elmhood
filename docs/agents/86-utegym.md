@@ -15,7 +15,7 @@ It is a game of the town's own: never write it as if the club were behind it. No
   the camera, so its right hand is the left one on the screen: rules, anims and buttons all say left and right as on the screen.
 - **The pass waits for the HUD** (`now.hud`): `GymHud.tsx` comes after the first download, and nobody should miss the first words.
 - **From Alla spel**: the row's `start` (`games/places.ts`) leaves a wish (`wish.ts`), and the pass begins by itself on arrival.
-- In the browser: `?pos=1258.5,126.5,180`, and `__elmhood.gym()` (`probe.ts`) has the pass as its rules have it.
+- In the browser: `?pos=1258.5,126.5,-0.19`, and `__elmhood.gym()` (`probe.ts`) has the pass as its rules have it.
 
 Shared with fishing: `games/pageScore.ts` (a page's own game: this device's best, the shared list, one's place on it) and
 `games/seeded.ts` (random numbers from a seed). Use them for the next game that runs on one page.
