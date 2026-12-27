@@ -129,7 +129,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             if (floor) { const p = rings[i]![0]!, q = rings[i + 1]![0]!; b.quad([-p[0], p[1], p[2]], p, q, [-q[0], q[1], q[2]], UNDER, [0, -1, 0]); }
             sides((sx, m) => {
                 for (let c = 0; c + 1 < corners.length; c++) {
-                    const k = corners[c]!, n = corners[c + 1]!, up = k > 3 ? 1 : 0;
+                    const k = corners[c]!, n = corners[c + 1]!, up = n > 4 ? 1 : 0;
                     const s0 = paintAt(k, (d0 + d1) / 2, sx), out: V3 = [sx * (1 - up), up + 0.01, 0];
                     const face: [V3, V3, V3, V3] = [m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!)];
                     // (the lamps go on round the corners)
