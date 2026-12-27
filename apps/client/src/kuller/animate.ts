@@ -51,6 +51,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
 
     let t = seed * 13.7, u = 0, speed = 0, offset = 0, blinkIn = 2 + seed * 3, blink = 0;
     let wW = 0, bW = 0, sW = 0, fW = 0;           // gesture blend weights: wave, blow, sit, fly
+    let glass = false, glassW = 0;                // a glass in the right hand (strand/sunGear.ts)
     let dW = 0, pW = 0, mW = 0;                   // emotes: dance, fart (puff), beer (mug)
     let cW = 0, gW = 0;                           // under a parachute, on wings or falling free, belly down (glide/)
     let jW = 0, kW = 0, puff = 0;                 // jogging, skiing (elljus/); out of breath 0..1
@@ -135,6 +136,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         fW = approach(fW, flying ? 1 : 0, 5, dt);
         dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
         pW = approach(pW, anim === 'fart' ? 1 : 0, 8, dt);
+        glassW = approach(glassW, glass ? 1 : 0, 6, dt);
         mW = approach(mW, anim === 'beer' ? 1 : 0, 6, dt);
         cW = approach(cW, anim === 'chute' ? 1 : 0, 5, dt);
         gW = approach(gW, anim === 'wings' || anim === 'fall' ? 1 : 0, 5, dt);
@@ -262,6 +264,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
                 const up = vW * smooth(0.15, 0.75, Math.sin(t * 1.5 + seed * 20 + i * Math.PI)) * (1 - 0.8 * run) * (1 - sW);
                 if (up > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.03 * k), r.y + (0.2 + 0.035 * Math.sin(t * 7.3)) * k, front - (0.1 + 0.05 * Math.sin(t * 4.1 + i)) * k), up);
             }
+            // a glass: held up beside the body, and level whatever the legs do
+            if (i === 0 && glassW > 0.001) v3.lerp(goal.set(dims.R + 0.07 * k, r.y + (0.17 + 0.008 * Math.sin(t * 1.3)) * k + bounce * 0.7, front + 0.06 * k), glassW);
             // wave: the right hand high beside the face, waving to and fro
             if (i === 0 && wW > 0.001) {
                 const wx = sg * (dims.R + 0.13 * k) + 0.05 * k * Math.sin(t * 13), wy = dims.top - 0.12 * k + 0.015 * k * Math.cos(t * 13);
@@ -360,6 +364,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     return {
         update, setExpression, talk,
         get expression() { return expr; },
+        /** A glass is in the right hand, or no longer. */
+        glass: (on: boolean) => { glass = on; },
         /** The mug: how much it is out (0..1) and how far it is lifted to the mouth (0..1). */
         get beer() { return { out: mW, sip }; },
         /** How much the figure wears its jogging and ski gear (0..1 each), how out of breath it is, and

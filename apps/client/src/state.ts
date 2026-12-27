@@ -6,6 +6,7 @@ import { type Aboard } from '@elmhood/protocol';
 import { load, save } from './storage.ts';
 import { readPos, writePos } from './share/pos.ts';
 import { pastBorder } from './world/border.ts';
+import { onStrand, WOOD_BACK } from './strand/place.ts';
 import { player, travel } from './hudState.ts';
 import type { FloorY } from './player/landJump.ts';
 
@@ -50,7 +51,8 @@ export const sendHold = { on: false, jump: false };
 /** Remember the current position, so a reload puts the player back where they were. */
 export function savePosition() {
     if (travel.target) return;
-    save(SAVED, writePos(savedInstead.at ?? { x: me.position.x, z: me.position.z, yaw: me.yaw }));
+    // (from the beach behind the secret portal one comes back to the wood)
+    save(SAVED, writePos(savedInstead.at ?? (onStrand(me.position.x, me.position.z) ? WOOD_BACK : null) ?? { x: me.position.x, z: me.position.z, yaw: me.yaw }));
 }
 
 /** Forget the saved position and go back to the town centre. */

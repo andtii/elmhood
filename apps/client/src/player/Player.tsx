@@ -20,7 +20,9 @@ import { hud, me, savePosition, savedOutside, teleport, travel } from '../state.
 import { heightAt, standAt } from '../world/terrain.ts';
 import { atEdge, slideAlong } from '../world/light/edge.ts';
 import { deepAt, shoreNear, waterAt } from '../world/light/state.ts';
-import { outside, pastBorder } from '../world/border.ts';
+import { pastBorder, pastBy } from '../world/border.ts';
+import { onStrand } from '../strand/place.ts';
+import { strand, strandLook, strandPress } from '../strand/state.ts';
 import { sayNoGround } from '../world/light/NoGround.tsx';
 import { stands } from '../start/standing.ts';
 const deep = (x: number, z: number) => deepAt(x, z, heightAt);
@@ -28,11 +30,11 @@ const deep = (x: number, z: number) => deepAt(x, z, heightAt);
 const depthAt = (x: number, z: number) => { const l = waterAt(x, z), g = heightAt(x, z); return l == null || g == null ? 0 : l - g; };
 /** Where nobody goes on a bicycle, nor on foot during a game (else one swims there: swim/): deep water, and past the kommun's border (how far in: the water's depth, the metres outside). */
 const closed = (x: number, z: number) => pastBorder(x, z) || deep(x, z);
-const closedBy = (x: number, z: number) => (pastBorder(x, z) ? 1000 + outside(x, z) : depthAt(x, z));
+const closedBy = (x: number, z: number) => (pastBorder(x, z) ? 1000 + pastBy(x, z) : depthAt(x, z));
 /** On foot, when one may swim: only the border. */
 const closedDry = (x: number, z: number) => pastBorder(x, z);
 /** Stopped at (x, z) on the way (vx, vz): at the border it is said. */
-const sayBorder = (x: number, z: number, vx: number, vz: number) => { const l = Math.hypot(vx, vz) || 1; if (pastBorder(x + (vx / l) * 2, z + (vz / l) * 2)) sayNoGround('border'); };
+const sayBorder = (x: number, z: number, vx: number, vz: number) => { const l = Math.hypot(vx, vz) || 1; if (!onStrand(x, z) && pastBorder(x + (vx / l) * 2, z + (vz / l) * 2)) sayNoGround('border'); };
 import { loadedHalls } from '../hall/found.ts';
 import { floorBelow } from '../hall/geom.ts';
 import { landJump } from './landJump.ts';
@@ -439,6 +441,7 @@ export const Player = component((ctx) => {
         taxi: { here: () => taxiUi.prompt, press: bikeKey },
         flyg: { here: () => flyg.prompt && !busy(), press: () => { flygPress.pressed = true; } }, // the portals
         fjall: { here: () => fjall.prompt && !busy(), press: () => { fjallPress.pressed = true; } },
+        strand: { here: () => strand.prompt && !busy(), press: () => { strandPress.pressed = true; } },
         carried: { here: () => boardUi.prompt === 'ride', press: boardKey },                     // up on the board under the arm
         tramp: { here: () => trampUi.prompt, press: () => { trampPress.pressed = true; } },
         konsert: { here: () => konsert.prompt && afoot(), press: danceAlong },
@@ -652,7 +655,7 @@ export const Player = component((ctx) => {
             const dy = ((intent.up ? 1 : 0) - (intent.down ? 1 : 0)) * speed * dt;
             let x = p.x + fwd.x * a * speed * dt, z = p.z + fwd.z * a * speed * dt;
             // nor past the border, from the air either
-            if (pastBorder(x, z) && outside(x, z) > outside(p.x, p.z)) { x = p.x; z = p.z; sayNoGround('border'); }
+            if (pastBorder(x, z) && pastBy(x, z) > pastBy(p.x, p.z)) { const beach = onStrand(p.x, p.z); x = p.x; z = p.z; if (!beach) sayNoGround('border'); }
             // never below the ground: the capsule bottom stays on or above the terrain
             const h = heightAt(x, z);
             b.reset();
@@ -860,6 +863,8 @@ export const Player = component((ctx) => {
             if (fp && inFlyg(c.x, c.z)) flygPress.pressed = true;
             if (fjall.prompt !== fat) fjall.prompt = fat;
             if (fp && inPortal(c.x, c.z)) fjallPress.pressed = true;
+            // the secret portal in the wood, and the one home from the beach (strand/)
+            if (!travel.target) strandLook(c.x, c.z, !flying && !pilot.busy, fp && !busy() && !strand.going);
             const bp = linbana.ride ? '' : boardPromptAt(b), alt = sk.carrying && !linbana.ride;
             if (boardUi.prompt !== bp) boardUi.prompt = bp;
             if (boardUi.alt !== alt) boardUi.alt = alt;
@@ -1138,7 +1143,7 @@ export const Player = component((ctx) => {
         // Cull land beyond the visibility of the water, including materials with no scene fog.
         if (submerged && !airFar) {
             airFar = cam.far;
-            cam.far = poolAt(nx, ny, nz) ? 26 : 15;
+            cam.far = poolAt(nx, ny, nz) || onStrand(nx, nz) ? 26 : 15;
             cam.updateProjectionMatrix();
         } else if (!submerged && airFar) {
             cam.far = airFar; airFar = 0;
@@ -1146,7 +1151,7 @@ export const Player = component((ctx) => {
             cam.updateProjectionMatrix();
         }
         if (submerged) {
-            immersion.pool = !!poolAt(nx, ny, nz);
+            immersion.pool = !!poolAt(nx, ny, nz) || onStrand(nx, nz);   // (the sea off the beach is as clear)
             const eye = ny + 0.88;
             cam.position.set(nx, eye, nz);
             if (third) {

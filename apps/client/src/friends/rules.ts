@@ -42,10 +42,12 @@ export function friendRows(friends: readonly Friend[], roster: readonly RosterPl
 /** The other players online: not us, not friends, not blocked, not asked yet. Guests too, who can't
  *  be asked (the panel gives them no button); those matching `q` (part of a name, case ignored), nearest first. */
 export function strangers(roster: readonly RosterPlayer[], me: { id: number; pid: string }, known: ReadonlySet<string>, q: string, x: number, z: number, most = 12): RosterPlayer[] {
+    // (one whose place isn't told, last)
+    const away = (p: RosterPlayer) => { const d = Math.hypot(p.x - x, p.z - z); return Number.isNaN(d) ? 1e9 : d; };
     const want = q.trim().toLocaleLowerCase('sv');
     return roster
         .filter((p) => p.id !== me.id && !p.test && (!p.pid || (p.pid !== me.pid && !known.has(p.pid))) && (!want || p.name.toLocaleLowerCase('sv').includes(want)))
-        .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
+        .sort((a, b) => away(a) - away(b))
         .slice(0, most);
 }
 

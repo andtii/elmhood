@@ -53,6 +53,8 @@ import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
 import { BusGlide, GLIDE_MS, MapBuses } from './buses.ts';
 import { watched } from '../version/watch.ts';
 import { typingIn } from '../hud/typing.ts';
+import { mapSpot } from '../strand/state.ts';
+import { onStrand } from '../strand/place.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -240,7 +242,7 @@ function overviewOf(m: Manifest, key: string): HTMLImageElement {
 /** Fetch the manifest, the overview and the labels quietly a while after joining, so the first
  *  open of the map draws the town at once (about 200 kB). */
 function prefetch() {
-    const key = mapAt(me.position.x, me.position.z);
+    const key = mapAt(mapSpot().x, mapSpot().z);
     loadManifest(key).then((m) => overviewOf(m, key)).catch(() => {});
     loadLabels(key).catch(() => {});
 }
@@ -265,7 +267,7 @@ const waitText = (p: Poi): string => {
     return w ? ` · ${w.players.length} av ${boardMax(b.kind)} väntar` : '';
 };
 
-const dist = (x: number, z: number) => Math.hypot(x - me.position.x, z - me.position.z);
+const dist = (x: number, z: number) => Math.hypot(x - mapSpot().x, z - mapSpot().z);
 const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
 /** A load test's players: on the map, but none of the people. */
@@ -280,6 +282,7 @@ const others = (): Dot[] => {
         let x = p.x, z = p.z;
         const r = remotes.get(p.id);
         if (r?.samples.length) { const e = r.samples[r.samples.length - 1].e; if (!sameWorld(e.adv)) continue; x = e.x; z = e.z; }
+        if (Number.isNaN(x) || onStrand(x, z)) continue;   // nobody is told where they are
         out.push({ id: p.id, name: p.name, x, z, colour: p.test ? TEST_DOT : colourOf(p.look), test: p.test === true, sx: 0, sy: 0 });
     }
     return out;
@@ -318,7 +321,7 @@ export const TownMap = component((ctx) => {
     /** the map of the town the player is at: always drawn, prefetched */
     let home = '';
     const chunks = new Map<string, HTMLImageElement>(), countryChunks = new Map<string, HTMLImageElement>(), middleChunks = new Map<string, HTMLImageElement>(), wideChunks = new Map<string, HTMLImageElement>();
-    let view: MapView = { cx: me.position.x, cz: me.position.z, scale: OPEN_SCALE, w: 1, h: 1 };
+    let view: MapView = { cx: mapSpot().x, cz: mapSpot().z, scale: OPEN_SCALE, w: 1, h: 1 };
     let raf = 0;
     /** the marks drawn in the last frame (a tap picks among them) */
     let placed: Placed[] = [];
@@ -338,9 +341,9 @@ export const TownMap = component((ctx) => {
         document.exitPointerLock?.();
         mapState.open = true; mapState.note = ''; ui.failed = '';
         ui.sel = null; ui.people = false;
-        view = { ...view, cx: me.position.x, cz: me.position.z, scale: Math.max(view.scale, OPEN_SCALE) };
+        view = { ...view, cx: mapSpot().x, cz: mapSpot().z, scale: Math.max(view.scale, OPEN_SCALE) };
         wantRoster('map', true);
-        home = mapAt(me.position.x, me.position.z);
+        home = mapAt(mapSpot().x, mapSpot().z);
         layerOf(home);
         busGlide.reset();
         raf = requestAnimationFrame(frame);
@@ -766,7 +769,7 @@ export const TownMap = component((ctx) => {
             g.fillStyle = '#C9503A'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
         }
         // us: an arrow the way we face
-        const [mx, my] = toScreen(view, me.position.x, me.position.z), [fx, fy] = facing(me.yaw);
+        const [mx, my] = toScreen(view, mapSpot().x, mapSpot().z), [fx, fy] = facing(me.yaw);
         g.beginPath();
         g.moveTo(mx + fx * 12, my + fy * 12);
         g.lineTo(mx - fx * 7 - fy * 8, my - fy * 7 + fx * 8);
@@ -827,7 +830,7 @@ export const TownMap = component((ctx) => {
                 <div class="map-zoom">
                     <button class="map-btn" title="Zooma in (+)" onClick={() => zoomBy(1.6)}>+</button>
                     <button class="map-btn" title="Zooma ut (−)" onClick={() => zoomBy(1 / 1.6)}>−</button>
-                    <button class="map-btn" title="Var är jag" onClick={() => centreOn(me.position.x, me.position.z)}>◎</button>
+                    <button class="map-btn" title="Var är jag" onClick={() => centreOn(mapSpot().x, mapSpot().z)}>◎</button>
                 </div>
                 <div class="map-filters" role="group" aria-label="Visa på kartan">
                     {(['spel', 'plats', 'shops'] as const).map((k) => (

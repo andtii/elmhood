@@ -1,0 +1,23 @@
+# 87. The secret portal and the beach on Menorca (core area `menorca`)
+
+A player's wish: a portal in the wood that nobody is told of. **It is secret in the game**: no news, no map mark, no search, no place, no help, no sign, no lamp, no sound. This file may tell of it; the game may not (`secret.test.ts` looks for it in what the game lists).
+
+| What | Where |
+|---|---|
+| Where both portals are, who gets to see the one in the wood (`Walked`), the beach's ground and how far one may go there, the waves' clock (pure, tested) | `apps/client/src/strand/place.ts` |
+| The prompt, the press, "where one is" for the map (`mapSpot`); nobody's place told while they are on the beach (`unseenThere`, on every roster) | `strand/state.ts`, `unseen.ts` |
+| The portal in the wood coming and going, the way there and home, the summer sun | `strand/Strand.tsx`; the arch itself `arch.ts` |
+| The beach, a chunk of its own: sand, cliffs, wall, pines, colliders, the sea's level | `strand/beach.ts`; the sea's material `sea.ts`; the waves and birds one hears `surf.ts` |
+| The man who sings: `song.mp3` when there is one, how it is to be made and its words | `strand/singer.ts`, `song.md` |
+| "Welcome to Menorca", some seconds as one arrives | `strand.welcome`, `StrandHud.tsx` |
+| The sun hat and the glass of soda, on everybody who is on the beach | `strand/sunGear.ts`, made by `kuller/avatar.ts` |
+
+- **The wood**: tile `-5_-18`, 2 m inside the kommun's border (it is light ground, so no tile's folder). `GLADE` leaves out two spruces there (`lightWork.ts`), and paints nothing.
+- **Who sees it**: one who has come in along the ground over 60 m from it (`RING`), from 26 m. Whoever jumps or flies there sees nothing until they have been out over the ring and come in again. A reload keeps it, a link (`?pos=`) doesn't.
+- **The beach** is a 250 m square at tile `+0_-96`, 16 km south of the kommun: ordinary coordinates, so the network, voices, walking and swimming work as anywhere, and those on it see each other. `pastBorder` answers with the beach's own end there; `outside` is still the kommun's.
+- **Everything the beach changes goes by where one is** (`onStrand`), each frame: hat, glass, hour, season, weather. So whichever way one leaves, all is as it was, and no message of the protocol knows of it.
+- **The way home** is an airport's: a portal by the water with a sign, seen as one arrives (`SHORE`), and a line that points it out when the greeting has gone. One lands at Möcklanda, Älmhults flygfält (`FIELD_OUT`), not in the wood: that portal is to be walked to again.
+- A page loaded again on the beach starts by the portal in the wood (`savePosition`).
+- The beach's file is fetched as the portal shows, so going through works without the network.
+- To look at it: `?pos=-1002,4362,3.14`, then walk south some 60 m along the brook's east side.
+- `place.ts` is read by the light worker, and in dev a change to it restarts Vite.

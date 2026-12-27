@@ -5,7 +5,8 @@ import { immersion } from '../swim/dive.ts';
 // audio thread, so nothing runs per frame.
 import { ambienceBus, type Bus } from './bus.ts';
 import { brightness, LAYERS, silence, type Layer, type Levels } from './mix.ts';
-import { songLength, type Song } from './songs.ts';
+import type { Song } from './songs.ts';
+import { playSong } from './playSong.ts';
 
 /** Each layer's gain at level 1: the whole soundscape stays well under voices and the radio. */
 const GAIN: Record<Layer, number> = { air: 0.05, town: 0.16, leaves: 0.14, wind: 0.22, water: 0.2, rails: 0.02, crickets: 0.09, room: 0.1, rain: 0.2, roof: 0.14 };
@@ -239,27 +240,8 @@ export class AmbienceEngine {
     /** A bird's song, `gain` loud, at `pan`, from `d` metres away (far off, the high notes are lost). */
     song(s: Song, gain: number, pan: number, d: number, delay = 0) {
         if (!this.alive || gain < 0.003 || this.shotsOn >= MAX_SHOTS || !s.notes.length) return;
-        const ac = this.ac, t0 = ac.currentTime + 0.02 + delay;
-        const o = ac.createOscillator(), env = ac.createGain(), lp = ac.createBiquadFilter(), out = ac.createGain(), p = ac.createStereoPanner();
-        o.type = s.wave;
-        lp.type = 'lowpass';
-        lp.frequency.value = (s.wave === 'sawtooth' ? 2600 : 9000) * Math.exp(-d / 120);
-        env.gain.value = 0;
-        out.gain.value = gain * 0.12;
-        p.pan.value = pan;
-        for (const n of s.notes) {
-            const t = t0 + n.t, a = Math.min(0.02, n.d * 0.3);
-            o.frequency.setValueAtTime(n.f0, t);
-            o.frequency.linearRampToValueAtTime(n.f1, t + n.d);
-            env.gain.setValueAtTime(0, t);
-            env.gain.linearRampToValueAtTime(n.g, t + a);
-            env.gain.linearRampToValueAtTime(0, t + n.d);
-        }
-        o.connect(env).connect(lp).connect(out).connect(p).connect(this.bus.outdoors);
         this.shotsOn++; this.shots++;
-        o.onended = () => { this.shotsOn--; p.disconnect(); };
-        o.start(t0);
-        o.stop(t0 + songLength(s) + 0.1);
+        playSong(this.bus, s, gain, pan, d, delay, () => { this.shotsOn--; });
     }
 
     /** One way out for a one-shot: `gain` loud, at `pan`; freed when `last` ends. */

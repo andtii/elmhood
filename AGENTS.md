@@ -368,3 +368,4 @@ What every lane needs is in this file. What only one part of the game needs is a
 | 84 | The monster truck track (`monstertruck`) | `docs/agents/84-monstertruck.md` |
 | 85 | Basket 3 mot 3 (`basketmatch`) | `docs/agents/85-basketmatch.md` |
 | 86 | The outdoor gym (`utegym`) | `docs/agents/86-utegym.md` |
+| 87 | The beach on Menorca (`menorca`) | `docs/agents/87-strand.md` |

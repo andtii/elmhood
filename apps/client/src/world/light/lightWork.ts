@@ -26,6 +26,7 @@ import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } 
 import { crossingGround, levelCrossings } from './crossings.ts';
 import { openedNear } from '../nature/opened.ts';
 import { inClearing } from '../nature/clearings.ts';
+import { GLADE } from '../../strand/place.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 import { LIGHT, LAKE_N } from './size.ts';
 import { gridHeight, onSplit } from '../../../../../packages/protocol/src/gridHeight.ts';
@@ -454,7 +455,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     const trees: number[] = [], rings = new Map<FarHouse, [number, number][]>();
     const inWood = (x: number, z: number) => OPEN_FOR_TREES.has(classAt(b, classes, x, z)) && clearOf(x, z);
     const clearOf = (x: number, z: number) => !nearestRail(rails, x, z, TREE_CLEAR) && !onRoad(near.lines, x, z, true)
-        && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5)) && !(strips.length && inClearing([x, z], strips));
+        && !(bankAt(banks, x, z) > blockHeight(b, x, z) - 0.5) && !(sites.length && cleared(sites, x, z)) && !(houses.length && onHouse(houses, rings, x, z)) && !(places.length && onPlace(places, x, z, 2.5)) && !(strips.length && inClearing([x, z], strips)) && !inClearing([x, z], GLADE);
     for (let z = c.z + TREE_GRID / 2; z < c.z + LIGHT; z += TREE_GRID) for (let x = c.x + TREE_GRID / 2; x < c.x + LIGHT; x += TREE_GRID) {
         const keep = (v: number, lo: number) => Math.min(lo + LIGHT - 0.01, Math.max(lo, v));
         const px = keep(x + (hash01(x, z, 1) - 0.5) * TREE_GRID * 0.8, c.x), pz = keep(z + (hash01(x, z, 2) - 0.5) * TREE_GRID * 0.8, c.z);
