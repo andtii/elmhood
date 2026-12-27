@@ -11,7 +11,7 @@ import { reported, serverNow, timetable } from './timetable.ts';
 
 /** Its own units: so wide and high, and so many trains. */
 const W = 1200, H = 700, ROWS = 6;
-const COLS = { time: 36, left: 172, way: 336, to: 380, train: 652, station: 948, news: 1046 };
+const COLS = { time: 36, left: 172, way: 336, to: 380, train: 652, station: 930, news: 1018 };
 /** Kept up to date within this of the camera (m), looked at so often (ms). */
 const NEAR = 45, EVERY = 1000;
 const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
