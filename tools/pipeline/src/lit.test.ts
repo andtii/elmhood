@@ -45,3 +45,13 @@ test('the committed Klöxhultsrundan is a closed 2.4 km loop round OK Älme', ()
   assert.ok(Math.hypot(t.pts[0] - t.pts[n - 2], t.pts[1] - t.pts[n - 1]) < 1);
   assert.ok(Math.hypot(t.pts[0] + 1724, t.pts[1] - 1091) < 60);           // starts at the clubhouse
 });
+
+test('Skånerundan is the lit track and the loop south to the boundary stone, about 4.4 km', () => {
+  const trails = JSON.parse(readFileSync(join(TOWN, 'trails.gen.json'), 'utf8')).trails as { name: string; kind: string; len: number; lines: number[][] }[];
+  const t = trails.find((q) => q.name === 'Skånerundan')!;
+  assert.equal(t.kind, 'led');
+  assert.ok(t.len > 4100 && t.len < 4700, `${t.len} m`);
+  assert.equal(t.lines.length, 1);
+  const z = t.lines[0]!.filter((_, i) => i % 2 === 1);
+  assert.ok(Math.max(...z) > 2200 && Math.min(...z) < 700);              // the south loop, and all of the north one
+});

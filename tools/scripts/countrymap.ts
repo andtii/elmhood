@@ -1,7 +1,7 @@
 // The map between the towns (apps/client/src/map/): as sharp as the towns' own and in their palette,
 // in chunks of CHUNK m at MPP m a pixel, drawn at build time from what the light ground is made of: the
 // far blocks' land (town/far/f*.bin, 10 m a pixel, smoothed here), the roads out there with their widths
-// (town/far/r*.json), the line (town/line.gen.json) and the houses (town/far/h*.json); over the whole
+// (town/far/r*.json), Skånerundan's path (town/trails.gen.json), the line (town/line.gen.json) and the houses (town/far/h*.json); over the whole
 // region, but not where a town's own map lies (it is drawn over these). And a middle level of the whole
 // region at MID_MPP (the towns' overviews' 4 m), in MID chunks: these chunks shrunk as the towns' overviews
 // are (mapimage.ts overviewPixels), with each town's overview pasted in, so roads, the line and land look
@@ -167,6 +167,16 @@ export const countryChunk = (b: Bounds, own: Bounds[]) => !own.some((o) => insid
 
 type Data = { region: Bounds; blocks: Map<string, Block>; roads: Buckets<Road>; rails: Buckets<XZ[]>; houses: Buckets<House> };
 
+/** The trails (town/trails.gen.json) drawn as paths between the towns whether the map shows its trails or not. */
+export const TRAIL_PATHS = new Set(['klöxhult-skånerundan']);
+export function trailPaths(trails: { id: string; lines: number[][] }[]): XZ[][] {
+    return trails.filter((t) => TRAIL_PATHS.has(t.id)).flatMap((t) => t.lines.map((l) => {
+        const pts: XZ[] = [];
+        for (let k = 0; k + 1 < l.length; k += 2) pts.push([l[k]!, l[k + 1]!]);
+        return pts;
+    }));
+}
+
 /** Everything a chunk is drawn from, under `root`. */
 function load(root: string): Data {
     const regionFile = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as Bounds;
@@ -185,6 +195,9 @@ function load(root: string): Data {
             for (let k = 0; k + 1 < r.p.length; k += 2) pts.push([r.p[k]! / 10, r.p[k + 1]! / 10]);
             roads.add({ k: r.k, w: r.w, pts }, pts, r.w + 2);
         }
+    // a trail that goes out of a town's map goes on as a path here (the far roads have no paths)
+    const trailsFile = join(root, 'town/trails.gen.json');
+    for (const pts of existsSync(trailsFile) ? trailPaths(JSON.parse(readFileSync(trailsFile, 'utf8')).trails) : []) roads.add({ k: 'path', w: 2, pts }, pts, 4);
     const houses = new Buckets<House>(region.minX, region.minZ);
     for (const f of names.filter((n) => /^h-?\d+_-?\d+\.json$/.test(n)))
         for (const h of (JSON.parse(readFileSync(join(dir, f), 'utf8')) as { houses: { p: number[] }[] }).houses) {
