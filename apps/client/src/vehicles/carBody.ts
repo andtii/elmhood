@@ -3,7 +3,7 @@
 // on it. Built twice: in full, and in few triangles for far off.
 // `d` is metres back from the nose, so z = d - len / 2; the body is the same on both sides.
 import type { V3 } from '@elmhood/town-kit';
-import { GLASS, HEAD, LEFT_LAMP, MIRRORS, PAINT, PLATE, RIGHT_LAMP, SEAM, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
+import { type Cut, GLASS, HEAD, LEFT_LAMP, MIRRORS, PAINT, PLATE, RIGHT_LAMP, SEAM, SIGN, TAIL, VehicleBuilder, archEdge, surface, type Surface, type WheelSpec } from './builder.ts';
 
 type Line = readonly (readonly [d: number, y: number])[];
 
@@ -30,7 +30,11 @@ export type CarSpec = {
     /** a dark mouth all the way down to the bumper, where others have a narrow grille over a painted one */
     mouth?: boolean;
     /** no lamps, grille or fog lamps of the usual kind near by: it has its own (rare.ts); the nose and the tail are painted, or dark from side to side */
-    face?: { nose?: 'dark'; tail?: 'dark'; /** its headlamps' middle: to the side and up */ lamp: [number, number]; /** how high its front plate hangs */ plate?: number };
+    face?: { nose?: 'dark'; tail?: 'dark'; /** its headlamps' middle: to the side and up */ lamp: [number, number]; /** how high its front plate hangs, and the one behind */ plate?: number; back?: number };
+    /** no rear window: the body goes on up to the roof */
+    blind?: boolean;
+    /** its own number plate, a stretch of its picture (material.ts `pictured`) */
+    plate?: Cut;
     /** a roof in a colour of its own */
     roof?: string;
 };
@@ -53,6 +57,7 @@ const AMBER = [surface('#d07a26', 0.2, 0, LEFT_LAMP), surface('#d07a26', 0.2, 0,
 /** ... and beside the headlamp, darker while it is out. */
 const CORNER = [surface('#7a431c', 0.2, 0, LEFT_LAMP), surface('#7a431c', 0.2, 0, RIGHT_LAMP)] as const;
 const WHITE_PLATE = surface('#eef0ee', 0.5, 0, PLATE), TAXI_PLATE = surface('#f2c53a', 0.5, 0, PLATE);
+const OWN_PLATE = surface('#ffffff', 0.5);
 const TAXI_SIGN = surface('#f4cf4a', 0.5, 0, SIGN);
 
 const at = (l: Line, d: number): number => {
@@ -124,7 +129,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
             if (floor) { const p = rings[i]![0]!, q = rings[i + 1]![0]!; b.quad([-p[0], p[1], p[2]], p, q, [-q[0], q[1], q[2]], UNDER, [0, -1, 0]); }
             sides((sx, m) => {
                 for (let c = 0; c + 1 < corners.length; c++) {
-                    const k = corners[c]!, n = corners[c + 1]!, up = k > 3 ? 1 : 0;
+                    const k = corners[c]!, n = corners[c + 1]!, up = n > 4 ? 1 : 0;
                     const s0 = paintAt(k, (d0 + d1) / 2, sx), out: V3 = [sx * (1 - up), up + 0.01, 0];
                     const face: [V3, V3, V3, V3] = [m(rings[i]![k]!), m(rings[i + 1]![k]!), m(rings[i + 1]![n]!), m(rings[i]![n]!)];
                     // (the lamps go on round the corners)
@@ -233,13 +238,13 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
         const wide = s.panes.length > 2 || c.end > L - 0.5 ? [-1, -0.86, -0.45, 0, 0.45, 0.86, 1] : fine;
         strip(aft[0], aft[1], wide, roof, roof, above);
         strip(aft[1], aft[2], wide, roof, roof, [0, 1, 1]);
-        glass(() => strip(aft[2], between(rear, end, 0.86), wide, WINDOW, BODY, behind));
+        glass(() => strip(aft[2], between(rear, end, 0.86), wide, s.blind ? BODY : WINDOW, BODY, behind));
         strip(between(rear, end, 0.86), end, wide, BODY, BODY, behind);
     }
     b.into = 'far';
     strip(screen, front, [-1, 1], WINDOW, WINDOW, ahead);
     strip(front, rear, [-1, 1], roof, roof, above);
-    strip(rear, end, [-1, 1], s.van ? BODY : WINDOW, s.van ? BODY : WINDOW, behind);
+    strip(rear, end, [-1, 1], s.van || s.blind ? BODY : WINDOW, s.van || s.blind ? BODY : WINDOW, behind);
 
     // its sides, from the waist up to that line
     const plain = [screen, front, top, rear, end], bent = [screen, ...fore, top, ...aft, end];
@@ -364,10 +369,12 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     // number plates: 520 × 110 mm
     const plate = (y: number, zz: number, out: number) => {
         const x = 0.26 * out; // u runs to the right as you look at it
-        b.sheet([[-x, y, zz], [x, y, zz], [x, y + 0.11, zz], [-x, y + 0.11, zz]], s.taxi ? TAXI_PLATE : WHITE_PLATE, [0, 0, out]);
+        const at: [V3, V3, V3, V3] = [[-x, y, zz], [x, y, zz], [x, y + 0.11, zz], [-x, y + 0.11, zz]];
+        if (s.plate) b.drawnOn(at, s.plate, OWN_PLATE, [0, 0, out]);
+        else b.sheet(at, s.taxi ? TAXI_PLATE : WHITE_PLATE, [0, 0, out]);
     };
     plate(s.face?.plate ?? ends(0) + 0.13, z(0) - (s.face ? 0.035 : 0.02), -1);
-    plate(s.van || c.end > L - 0.5 ? at(s.deck, L) - 0.3 : ends(L) + 0.28, z(L) + 0.012, 1);
+    plate(s.face?.back ?? (s.van || c.end > L - 0.5 ? at(s.deck, L) - 0.3 : ends(L) + 0.28), z(L) + (s.face?.back ? 0.035 : 0.012), 1);
     // the grille's slats
     if (!s.face) {
         const q = ring(0, ends(0)), y0 = q[s.mouth ? 1 : 2]![1], y1 = q[3]![1] - 0.03, n = s.mouth ? 4 : 2, x = q[2]![0] * 0.5;

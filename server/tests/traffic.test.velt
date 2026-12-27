@@ -8,6 +8,7 @@ import { loadTraffic, loadAreaTraffic, findTown } from "../src/traffic";
 import { mix } from "../../packages/traffic/src/motion";
 import { gridSummary } from "../../packages/traffic/src/testTown";
 import { Spot } from "../../packages/traffic/src/sim";
+import { isTownCar, TOWN_X0, TOWN_X1, TOWN_Z0, TOWN_Z1 } from "../../packages/traffic/src/townCars";
 import { received, soon } from "./wait";
 
 export function test_route_hash_is_the_clients() {
@@ -48,6 +49,29 @@ export async function test_real_town_traffic() {
   console.log(`real town on the server: ${tr.cars.size} cars, ${ms} ms per tick`);
   assert(tr.cars.size > 50);
   assert(ms < 20);
+}
+
+export async function test_one_of_each_town_car_in_the_middle_of_town() {
+  const tr = await loadTraffic("../town");
+  assert(tr != null);
+  if (tr == null) {
+    return;
+  }
+  assert(tr.townCars);
+  const players: Spot[] = [{ id: 1, x: 90, z: -60, vx: 0, vz: 0 }];
+  let now = 1800000000000;
+  for (let i = 0; i < 90 * 15; i++) {
+    now += 1000 / 15;
+    tr.step(now, players);
+  }
+  let n = 0;
+  for (const c of tr.cars.values()) {
+    if (isTownCar(c.id)) {
+      n++;
+      assert(c.x >= TOWN_X0 && c.x <= TOWN_X1 && c.z >= TOWN_Z0 && c.z <= TOWN_Z1);
+    }
+  }
+  assertEq(n, 3);
 }
 
 async function hello(ws: WebSocket, name: string) {

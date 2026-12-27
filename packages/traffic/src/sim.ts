@@ -15,6 +15,7 @@ import { carsOn, COUNTRY } from './share.ts';
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 import { DRIVE_HALF_LEN, DRIVE_HALF_WID } from '../../protocol/src/drive.ts';
+import { isTownCar, townPaths, TOWN_CARS, TOWN_FIRST, TOWN_KIND, TOWN_X0, TOWN_X1, TOWN_Z0, TOWN_Z1 } from './townCars.ts';
 import { People, type Spot, type TileBox, tileBox } from './people.ts';
 
 export { ACTIVE, type Spot } from './people.ts';
@@ -40,6 +41,8 @@ const THIN_OVER = 1.2;
 const PART_MS = 40000, GOLDEN = 0.6180339887;
 const THIN_PER_TICK = 2;
 const THIN_HIDDEN = 200;
+/** Places looked at in a tick for one of the town's own cars that isn't there. */
+const TOWN_LOOKS = 8;
 
 export const ACCEL = 2.0;        // m/s², pulling away
 export const EASE = 1.2;         // m/s², slowing down for a lower limit ahead
@@ -185,10 +188,10 @@ function tileDist(a: number, b: number): number {
 
 /** Which path car `c` takes after `lane`, the one at step `step` of its route; -1 when the trip ends there. What `pick`
  *  says, worked out once: every tick asks for the same few paths ahead of each car. */
-function after(g: Graph, c: Car, lane: number, step: number): number {
+function after(g: Graph, c: Car, lane: number, step: number, town: boolean[]): number {
   const i = step - c.routeAt;
   if (i >= 0 && i < c.route.length) return c.route[i];
-  const next = pick(g, lane, c.id, step);
+  const next = pick(g, lane, c.id, step, town);
   if (i == c.route.length && i < ROUTE_KEPT) c.route.push(next);
   else if (step >= c.cur.step) { c.routeAt = step; c.route = [next]; }
   return next;
@@ -297,6 +300,13 @@ export class Traffic {
   private gateStop: number = 0;
   /** false: no new cars appear (tests that place their own) */
   spawning: boolean = true;
+  /** the town's own cars drive here (townCars.ts): one of each, as long as somebody is near the middle of town */
+  townCars: boolean = false;
+  /** by path: whether they drive there; the lanes they may start on, and the tiles those lie in */
+  private town: boolean[] = [];
+  private townLanes: number[] = [];
+  private townBox: TileBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  private townNear: boolean = false;
   /** 0..1: how busy the roads are now (from Swedish local time); `fixedBusy` >= 0 overrides it (tests) */
   busy: number = 1;
   fixedBusy: number = -1;
@@ -330,6 +340,9 @@ export class Traffic {
     const tiles: number[] = [];
     for (const k of this.fill.pieces.keys()) tiles.push(Math.floor(k / 2));
     this.box = tileBox(tiles);
+    this.town = townPaths(g.paths);
+    for (let i = 0; i < g.paths.length; i++) if (this.town[i] && !g.paths[i].conn && g.paths[i].len >= 12) this.townLanes.push(i);
+    this.townBox = tileBox([tileKey(TOWN_X0, TOWN_Z0), tileKey(TOWN_X1, TOWN_Z1)]);
     for (let i = 0; i < this.loops.len.length; i++) { this.loopUse.push(0); this.loopSlots.push(0); this.loopCar.push(-1); }
     for (let i = 0; i < g.paths.length; i++) {
       const k = this.loops.of[i];
@@ -426,13 +439,14 @@ export class Traffic {
     else if (sec != this.busyAt) this.busy = trafficFactor(swedishTime(sec * 1000, this.local).h, this.local.weekend);
     this.busyAt = this.fixedBusy >= 0 ? -1 : sec;
     const active = this.crowd.active;
+    this.townNear = this.townCars && this.crowd.near(this.townBox);
     // where every car is now; drop cars at the end of their trip or off the active tiles
     const P = this.g.paths;
     const drop: number[] = [], order: Car[] = [];
     let there = 0;
     for (const c of this.cars.values()) {
       travel(c.seg.v, c.seg.a, c.seg.vt, (t - c.seg.t) / 1000, this.tr);
-      walk(this.g, c.id, c.cur, this.tr.d - c.segD);
+      walk(this.g, c.id, c.cur, this.tr.d - c.segD, this.town);
       c.segD = this.tr.d;
       c.v = this.tr.v;
       pointOn(this.g, c.cur.lane, c.cur.s, this.pt);
@@ -440,14 +454,14 @@ export class Traffic {
       c.tile = tileKey(c.x, c.z);
       if (c.v >= 0.1) c.stillAt = -1;
       else if (c.stillAt < 0) c.stillAt = t;
-      if (c.cur.ended || c.leave || !active.has(c.tile)) {
+      if (c.cur.ended || c.leave || (isTownCar(c.id) ? !this.townNear : !active.has(c.tile))) {
         drop.push(c.id);
         // at a link node: on into the other town's graph (links.ts), or gone as at any dead end
         if (c.cur.ended && !c.leave && this.g.nodeLink[P[c.cur.lane].node]) this.handed.push({ id: c.id, kind: c.kind, v: c.v, over: c.cur.over ?? 0, t, node: P[c.cur.lane].node });
       }
       // the last resort: a car stuck this long where nobody can see it leaves (another comes)
       else if (c.stillAt >= 0 && t - this.stuckSince(c) >= STUCK_GONE && this.nearestPlayer(c.x, c.z) >= SPAWN_HIDDEN) { drop.push(c.id); this.cleared++; }
-      else { order.push(c); there += this.fill.way[c.cur.lane]; }
+      else { order.push(c); if (!isTownCar(c.id)) there += this.fill.way[c.cur.lane]; }
     }
     for (const id of drop) this.remove(id);
 
@@ -713,7 +727,7 @@ export class Traffic {
       const first = this.lead[K.from];
       if (first < 0 || !yieldsTo(P, me, K)) continue;
       const b = this.order[first]; // the first car in that lane
-      if (b === c || after(this.g, b, K.from, b.cur.step) != k) continue;
+      if (b === c || after(this.g, b, K.from, b.cur.step, this.town) != k) continue;
       const dB = P[K.from].len - b.cur.s - b.len / 2;
       const stopped = b.v < 0.5;
       // a car standing at its line waits to go; one standing for someone or something in the road, or
@@ -862,7 +876,7 @@ export class Traffic {
     if (on !== null && len2(c.x - on.x, c.z - on.z) > on.line + half) c.over = null;
     let shut = this.gateAhead(c, lane, -c.cur.s, p);
     while (d < horizon && !shut) {
-      const nx = after(g, c, lane, step);
+      const nx = after(g, c, lane, step, this.town);
       if (nx < 0) {
         const b = g.nodeLink[P[lane].node] ? this.beyond.get(P[lane].node) : undefined;
         if (b === undefined) { need(p, v, d - half, 3); break; } // the trip ends here: roll in slowly
@@ -906,7 +920,7 @@ export class Traffic {
             this.chainAdd(cn, cs);
             const out = P[cn].next[0];
             if (P[out].len >= c.len + GAP) break;
-            const n2 = after(g, c, out, cs + 1);
+            const n2 = after(g, c, out, cs + 1, this.town);
             if (n2 < 0 || !P[n2].conn || P[n2].conflicts.length == 0 || held(c, n2, cs + 2)) break;
             cn = n2;
             cs += 2;
@@ -1058,14 +1072,18 @@ export class Traffic {
 
   private spawn(t: number, players: Spot[], active: Set<number>) {
     if (players.length == 0 || !this.spawning) return;
+    if (this.townNear) this.spawnTown(t, players);
     const P = this.g.paths;
+    // (the town's own cars are there besides those the roads should have)
+    let own = 0;
+    for (const c of this.order) if (isTownCar(c.id)) own++;
     const total = this.wanted(active);
     // traffic thinning out (evening): a few cars far from everyone leave
-    if (this.cars.size > total * THIN_OVER + 1) {
+    if (this.cars.size - own > total * THIN_OVER + 1) {
       const leave: number[] = [];
       for (const c of this.cars.values()) {
         if (leave.length >= THIN_PER_TICK) break;
-        let far = true;
+        let far = !isTownCar(c.id);
         for (const p of players) if (len2(p.x - c.x, p.z - c.z) < THIN_HIDDEN) far = false;
         if (far) leave.push(c.id);
       }
@@ -1074,10 +1092,11 @@ export class Traffic {
     if (this.cars.size >= MAX_CARS) return;
     // each way by itself: cars that come from another town's graph (links.ts) would else fill the road with those that
     // drive away from there, and none would be made to drive there
-    let roomThere = this.wantThere - this.goThere, roomBack = total - this.wantThere - (this.order.length - this.goThere);
+    let roomThere = this.wantThere - this.goThere, roomBack = total - this.wantThere - (this.order.length - own - this.goThere);
     if (roomThere <= 0 && roomBack <= 0) return;
     const count: Map<number, number> = new Map<number, number>();
     for (const c of this.order) {
+      if (isTownCar(c.id)) continue;
       const key = c.tile * 2 + this.fill.way[c.cur.lane];
       count.set(key, (count.get(key) ?? 0) + 1);
     }
@@ -1102,17 +1121,8 @@ export class Traffic {
       const s = source ? 3 : from + this.random() * (to - from);
       pointOn(this.g, lane, s, this.pt);
       const hidden = source ? SOURCE_HIDDEN : SPAWN_HIDDEN;
-      let seen = false;
-      for (const p of players) if (len2(p.x - this.pt.x, p.z - this.pt.z) < hidden) seen = true;
-      if (seen) continue;
-      const gate = this.gatesOn.get(lane);
-      let free = true;
-      if (gate !== undefined) for (const o of gate) if (Math.abs(o.s - s) < o.gate.line + 10) free = false;
-      // (nor before one that has its way through the junction ahead reserved)
-      for (let k = this.rear[lane]; k >= 0; k = this.inFront[k]) {
-        const o = this.order[k];
-        if (Math.abs(o.cur.s - s) < 20 || (o.cur.s < s && o.holds.length > 0)) free = false;
-      }
+      if (this.seenAt(players, hidden)) continue;
+      let free = this.freeAt(lane, s);
       // pulling out from a standstill: not in front of a car coming along
       if (source) for (const o of this.cars.values()) if (len2(o.x - this.pt.x, o.z - this.pt.z) < 40) free = false;
       if (!free) continue;
@@ -1120,12 +1130,52 @@ export class Traffic {
       this.nextId = this.nextId >= this.idLast ? this.idFirst : this.nextId + 1;
       if (this.cars.has(id)) continue;
       const kind = Math.floor(this.random() * MODELS) * 16 + Math.floor(this.random() * COLOURS);
-      // slow enough to stop before the end of the lane (a junction it has not reserved yet)
-      const v = source ? 0 : q(Math.min(path.speed * this.pace * 0.9, Math.sqrt(2 * 3 * Math.max(0, path.len - s - 8))));
+      const v = source ? 0 : this.startSpeed(path, s);
       this.add(id, kind, t, lane, s, v, source ? ACCEL : 0, source ? q(Math.min(path.speed * this.pace, 8)) : v);
       count.set(key, (count.get(key) ?? 0) + 1);
       if (key % 2 == 1) roomThere--; else roomBack--;
       made++;
+    }
+  }
+
+  /** Whether a player is within `hidden` m of the place just looked up (pt). */
+  private seenAt(players: Spot[], hidden: number): boolean {
+    for (const p of players) if (len2(p.x - this.pt.x, p.z - this.pt.z) < hidden) return true;
+    return false;
+  }
+
+  /** Whether there is room for a new car on `lane` at `s`: no level crossing, no car near. */
+  private freeAt(lane: number, s: number): boolean {
+    const gate = this.gatesOn.get(lane);
+    if (gate !== undefined) for (const o of gate) if (Math.abs(o.s - s) < o.gate.line + 10) return false;
+    // (nor before one that has its way through the junction ahead reserved)
+    for (let k = this.rear[lane]; k >= 0; k = this.inFront[k]) {
+      const o = this.order[k];
+      if (Math.abs(o.cur.s - s) < 20 || (o.cur.s < s && o.holds.length > 0)) return false;
+    }
+    return true;
+  }
+
+  /** How fast a car that appears at `s` on `path` goes: slow enough to stop before its end (a junction it has not reserved yet). */
+  private startSpeed(path: Path, s: number): number {
+    return q(Math.min(path.speed * this.pace * 0.9, Math.sqrt(2 * 3 * Math.max(0, path.len - s - 8))));
+  }
+
+  /** The town's own cars that aren't there come, out of sight like any other: one of them a tick, so two never land in one place. */
+  private spawnTown(t: number, players: Spot[]) {
+    if (this.townLanes.length == 0) return;
+    for (let id = TOWN_FIRST; id < TOWN_FIRST + TOWN_CARS; id++) {
+      if (this.cars.has(id)) continue;
+      for (let i = 0; i < TOWN_LOOKS; i++) {
+        const lane = this.townLanes[Math.floor(this.random() * this.townLanes.length) % this.townLanes.length], path = this.g.paths[lane];
+        const s = 5 + this.random() * (path.len - 10);
+        pointOn(this.g, lane, s, this.pt);
+        if (this.seenAt(players, SPAWN_HIDDEN) || !this.freeAt(lane, s)) continue;
+        const v = this.startSpeed(path, s);
+        this.add(id, TOWN_KIND, t, lane, s, v, 0, v);
+        return;
+      }
+      return;
     }
   }
 

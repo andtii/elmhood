@@ -90,8 +90,9 @@ const TOTAL = PAINTS.reduce((n, [, w]) => n + w, 0);
 export const modelFrom = (s: CarSpec, more?: More): CarModel => whole(modelParts(s, more));
 type More = (b: VehicleBuilder, z: (d: number) => number) => void;
 /** The same in parts of a few ms, for one made while the game runs. */
-export function* modelParts(s: CarSpec, more?: More): Generator<void, CarModel> {
+export function* modelParts(s: CarSpec, more?: More, livery: VehicleBuilder['livery'] = null): Generator<void, CarModel> {
     const b = new VehicleBuilder();
+    b.livery = livery;
     carBody(b, s);
     if (more) { b.into = 'near'; more(b, (d) => d - s.len / 2); }
     return { geo: yield* b.geometryParts(), headlamp: [s.face?.lamp[0] ?? s.width * 0.3, lampHeight(s), -s.len / 2], tail: [...tailLamp(s), s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };

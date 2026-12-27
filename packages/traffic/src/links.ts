@@ -6,6 +6,7 @@
 // Pure.
 import type { Graph, RoadsEdge, RoadsJson, RoadsNode } from './graph.ts';
 import type { Traffic } from './sim.ts';
+import { TOWN_FIRST } from './townCars.ts';
 
 /** A link: the two graphs ('' Älmhult's, else a town's key) and the hand-over node, where it is and how long the road is. */
 export type LinkEnd = { a: string; b: string; node: string; x: number; z: number; length: number };
@@ -43,10 +44,10 @@ export function linkNode(g: Graph, x: number, z: number): number {
   return -1;
 }
 
-/** Each graph's car ids: Älmhult's (index 0) and each town's in the order loaded, ID_SPAN apiece, below 16777216. */
+/** Each graph's car ids: Älmhult's (index 0, but for its own cars': townCars.ts) and each town's in the order loaded, ID_SPAN apiece. */
 export const ID_SPAN = 2097152;
 export function idFirst(index: number): number { return index == 0 ? 1 : index * ID_SPAN; }
-export function idLast(index: number): number { return (index + 1) * ID_SPAN - 1; }
+export function idLast(index: number): number { return index == 0 ? TOWN_FIRST - 1 : (index + 1) * ID_SPAN - 1; }
 
 /** Two graphs' traffic joined at a link: `na` its node in `a`, `nb` in `b`. */
 export type Join = { a: Traffic; b: Traffic; na: number; nb: number };

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MODELS, carLength } from '@elmhood/traffic';
+import { MODELS, TOWN_FIRST, TOWN_KIND, carLength } from '@elmhood/traffic';
 import { CAR_WORDS, ONE_IN, RARE, drivenModel, rareModel, rareOf } from './rare.ts';
 import { sightingLine } from '../sightings.ts';
 import { rareSound, RARE_EAR } from '../ambience/town.ts';
 import { carModels, modelOf } from './models.ts';
-import { HEAD, LEFT_LAMP, RIGHT_LAMP, TAIL } from '../vehicles/builder.ts';
+import { PLATES, plateCut } from './livery.ts';
+import { HEAD, LEFT_LAMP, RIGHT_LAMP, PICTURED, TAIL } from '../vehicles/builder.ts';
 
 describe('the rare cars', () => {
     it('are one in forty-five, each kind of them, and the same car for good', () => {
@@ -23,7 +24,7 @@ describe('the rare cars', () => {
     it('are as long as the simulation has them, stand on the road and cost no more than other cars', () => {
         RARE.forEach((r, i) => {
             const m = rareModel(i), g = m.geo;
-            expect(m.len, r.id).toBe(carLength(i * 16));
+            expect(m.len, r.id).toBe(carLength(r.kind));
             g.computeBoundingBox();
             const b = g.boundingBox!;
             expect(b.min.y, r.id).toBeCloseTo(0, 2);
@@ -54,15 +55,36 @@ describe('the rare cars', () => {
         });
     });
 
+    it('the town\'s own three are told by their ids, each with its own plate in front and behind', () => {
+        const ids = ['hajen', 'andtii', 'bob'];
+        expect(PLATES).toEqual(['HAJEN', 'ANDTII', 'BOB']);
+        ids.forEach((id, k) => {
+            const i = rareOf(TOWN_KIND, TOWN_FIRST + k);
+            expect(RARE[i]!.id).toBe(id);
+            const { geo: g, len } = rareModel(i), at = g.getAttribute('position'), part = g.getAttribute('aPart'), cut = plateCut(k), ends = new Set<string>();
+            for (let v = 0; v < at.count; v++) {
+                const u = part.getX(v), w = part.getY(v);
+                if (part.getZ(v) === PICTURED && u >= cut[0] - 1e-6 && u <= cut[2] + 1e-6 && w >= cut[1] - 1e-6 && w <= cut[3] + 1e-6 && Math.abs(at.getZ(v)) > len / 2) {
+                    // it reads from left to right as one looks at it
+                    const front = at.getZ(v) < 0, left = front ? at.getX(v) > 0 : at.getX(v) < 0;
+                    expect(u < (cut[0] + cut[2]) / 2).toBe(left);
+                    ends.add(front ? 'front' : 'behind');
+                }
+            }
+            expect([...ends].sort(), id).toEqual(['behind', 'front']);
+        });
+        for (let id = 1; id < 60_000; id++) expect(rareOf(TOWN_KIND, id)).toBeLessThan(4);
+    });
+
     it('an ordinary car is drawn and bumped into as ever', () => {
         const id = Array.from({ length: 99 }, (_, i) => i + 1).find((i) => rareOf(16, i) < 0)!;
         expect(drivenModel(16, id)).toBe(carModels()[modelOf(16, id)]);
     });
 
     it('are told of the first time each is seen', () => {
-        expect(sightingLine(RARE, CAR_WORDS, [], 'artan')).toBe('Där kör Ärtan! Sällsynt bil 1 av 4');
+        expect(sightingLine(RARE, CAR_WORDS, [], 'artan')).toBe('Där kör Ärtan! Sällsynt bil 1 av 7');
         expect(sightingLine(RARE, CAR_WORDS, ['artan'], 'artan')).toBe('');
-        expect(sightingLine(RARE, CAR_WORDS, ['artan', 'blixten', 'mullret'], 'dromaket')).toBe('Där kör Drömåket! Nu har du sett alla 4 sällsynta bilar');
+        expect(sightingLine(RARE, CAR_WORDS, RARE.slice(0, 6).map((r) => r.id), 'bob')).toBe('Där kör Bob! Nu har du sett alla 7 sällsynta bilar');
         expect(sightingLine(RARE, CAR_WORDS, [], 'okänd')).toBe('');
     });
 

@@ -1,10 +1,10 @@
 // The one material every car and bus has, moving or parked. It colours a vehicle's paint, turns and
 // steers its wheels, sways its body on its springs and lights its lamps, all from what each vehicle
 // says of itself (fleet.ts): no draw call, matrix or light of their own for any of it.
-import { CanvasTexture, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
+import { CanvasTexture, MeshStandardMaterial, ShaderChunk, Vector2, type Texture } from 'three';
 import { COAT, COAT_ON, HOW_COATED, SKY_IN_IT, SKY_TO, SKY_UNIFORMS, skyUniforms } from './coat.ts';
 import { DIRT, DROPS, LEFT_ON_ROOF, SNOW_ON, SWING, WIPED } from './wear.ts';
-import { GLASS, HEAD, LEFT_LAMP, INSIDE, MIRRORS, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
+import { GLASS, HEAD, LEFT_LAMP, INSIDE, MIRRORS, PAINT, PICTURED, PLATE, RIGHT_LAMP, SALOON, SIGN, TAIL } from './builder.ts';
 
 /** Lamps that are on (the sum). */
 export const NIGHT = 1, BRAKING = 2, TO_LEFT = 4, TO_RIGHT = 8, DRIVING = 16;
@@ -44,6 +44,9 @@ varying vec2 vSheet;
 flat varying vec3 vPane;
 varying vec3 vSpot, vRay;
 uniform sampler2D tLetters;
+#ifdef PICTURED
+uniform sampler2D tPicture;
+#endif
 ${SKY_UNIFORMS}
 float letter( float n, vec2 q ) {   // the n-th letter (LETTERS) at q, 0..1 up and across
     if ( q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 ) return 0.0;
@@ -231,6 +234,10 @@ function letterSheet() {
 const COLOUR_OF = /* glsl */ `
 if ( vHollow > 0.5 && ( vSurf.x == ${SALOON}.0 || vSurf.x == ${INSIDE}.0 || ( vSurf.x == ${GLASS}.0 && vPane.y != 0.0 ) ) ) discard;
 #include <color_fragment>
+#ifdef PICTURED
+vec3 drawn = texture2D( tPicture, vSheet ).rgb;   // (before the branch: neighbouring pixels may take the other way)
+if ( vPane.z == ${PICTURED}.0 && vSurf.x < ${PAINT}.5 ) diffuseColor.rgb *= drawn;
+#endif
 #ifdef WORLD_SHADING
 wxSnow = vSnow;
 if ( vSnow > 0.0 && uGround.x > 0.0 && vSurf.x == ${GLASS}.0 && vPane.y > 0.0 ) wxSnow *= slid( vSpot, vPane.y + 0.12 );
@@ -366,3 +373,12 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
 vehicleMaterial.customProgramCacheKey = () => 'vehicle-20';
+
+/** The same for cars with something of their own drawn on them (builder.ts `livery`, `drawnOn`): a shader more, made only when one of them comes. */
+export function pictured(picture: Texture | null): MeshStandardMaterial {
+    const m = new MeshStandardMaterial({ vertexColors: true });
+    m.defines = { ...m.defines, PICTURED: '' };
+    m.onBeforeCompile = (s, r) => { vehicleMaterial.onBeforeCompile(s, r); s.uniforms.tPicture = { value: picture }; };
+    m.customProgramCacheKey = () => `${vehicleMaterial.customProgramCacheKey()} pictured`;
+    return m;
+}

@@ -2,6 +2,7 @@
 // the car at any moment (docs/design/traffic.md "Client"). Pure and allocation-free per call, so
 // the drawing and the colliders can ask every frame and every physics tick.
 import type { Graph } from './graph.ts';
+import { townPaths } from './townCars.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, walk, pointAlong, carLength, pick } from './motion.ts';
 
 /** Corrections smaller than this (m) are blended in over BLEND_MS; bigger ones snap. */
@@ -28,13 +29,18 @@ export type CarPose = { x: number; z: number; yaw: number; v: number; kind: numb
 
 export class CarView {
   g: Graph;
+  /** where the town's own cars drive (townCars.ts) */
+  private town: boolean[];
   cars: Map<number, ViewCar> = new Map<number, ViewCar>();
   private tr: Travel = { d: 0, v: 0 };
   private a: XZ = { x: 0, z: 0 };
   private b: XZ = { x: 0, z: 0 };
   private tmp: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
 
-  constructor(g: Graph) { this.g = g; }
+  constructor(g: Graph) {
+    this.g = g;
+    this.town = townPaths(g.paths);
+  }
 
   /** New segments (a car's newer one replaces its older one) and cars to forget; `now` server ms. */
   apply(list: CarSeg[], gone: number[], now: number) {
@@ -65,10 +71,10 @@ export class CarView {
     if (this.tr.d < c.d) { // earlier than last asked: start again from the segment
       c.cur.lane = s.lane; c.cur.step = s.step; c.cur.s = s.s; c.cur.ended = false; c.d = 0;
     }
-    walk(this.g, s.id, c.cur, this.tr.d - c.d);
+    walk(this.g, s.id, c.cur, this.tr.d - c.d, this.town);
     c.d = this.tr.d;
-    pointAlong(this.g, s.id, c.cur, AXLE, this.a);
-    pointAlong(this.g, s.id, c.cur, -AXLE, this.b);
+    pointAlong(this.g, s.id, c.cur, AXLE, this.a, this.town);
+    pointAlong(this.g, s.id, c.cur, -AXLE, this.b, this.town);
     out.x = (this.a.x + this.b.x) / 2;
     out.z = (this.a.z + this.b.z) / 2;
     // yaw 0 faces -z (north), like the players
@@ -107,7 +113,7 @@ export class CarView {
     const here = P[c.cur.lane];
     if (here.conn) turn = here.turn;
     else if (here.len - c.cur.s < INDICATE_AHEAD && !c.cur.ended) {
-      const nx = pick(this.g, c.cur.lane, s.id, c.cur.step);
+      const nx = pick(this.g, c.cur.lane, s.id, c.cur.step, this.town);
       if (nx >= 0) turn = P[nx].turn;
     }
     if (turn < 0) out |= LEFT;

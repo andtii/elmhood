@@ -3,6 +3,7 @@
 // Plain TypeScript the Velt server compiles too. Only + - * / and integer hashing: no Math.sin
 // or friends, whose last bits differ between engines.
 import type { Graph } from './graph.ts';
+import { isTownCar } from './townCars.ts';
 
 import type { CarSeg } from '../../protocol/src/cars.ts';
 export type { CarSeg } from '../../protocol/src/cars.ts';
@@ -36,11 +37,12 @@ export function mix(a: number, b: number): number {
   return h;
 }
 
-/** Which path car `seed` takes after `lane` on its `step`-th path; -1 when the trip ends there. */
-export function pick(g: Graph, lane: number, seed: number, step: number): number {
+/** Which path car `seed` takes after `lane` on its `step`-th path; -1 when the trip ends there. `town`: where the town's own cars drive (townCars.ts townPaths). */
+export function pick(g: Graph, lane: number, seed: number, step: number, town: boolean[] = []): number {
   const p = g.paths[lane];
   const n = p.next.length;
   if (n == 0) return -1;
+  if (town.length > 0 && isTownCar(seed)) return pickInTown(g, lane, seed, step, town);
   if (n == 1 && p.end == 0) return p.next[0];
   let total = p.end;
   for (const w of p.weight) total += w;
@@ -50,6 +52,20 @@ export function pick(g: Graph, lane: number, seed: number, step: number): number
     if (r < 0) return p.next[i];
   }
   return p.end > 0 ? -1 : p.next[n - 1]; // the rest is the weight of turning in at a garage
+}
+
+/** The same for one of the town's own cars: only on to paths that stay in the middle of town, and never to a trip's end. */
+function pickInTown(g: Graph, lane: number, seed: number, step: number, town: boolean[]): number {
+  const p = g.paths[lane];
+  let total = 0, last = -1;
+  for (let i = 0; i < p.next.length; i++) if (town[p.next[i]]) { total += p.weight[i]; last = p.next[i]; }
+  let r = (mix(seed, step) % 10007) / 10007 * total;
+  for (let i = 0; i < p.next.length; i++) {
+    if (!town[p.next[i]]) continue;
+    r -= p.weight[i];
+    if (r < 0) return p.next[i];
+  }
+  return last;
 }
 
 /** Where a car is on its route: path, step, metres along it, and the path before (-1 unknown). */
@@ -64,13 +80,13 @@ export function newCursor(): Cursor { return { lane: 0, step: 0, s: 0, prev: -1,
  * must not hang the caller), and one call crosses at most MAX_WALK paths.
  */
 export const MAX_WALK = 100000;
-export function walk(g: Graph, seed: number, c: Cursor, d: number) {
+export function walk(g: Graph, seed: number, c: Cursor, d: number, town: boolean[] = []) {
   if (!(d > -1e9 && d < 1e9)) return;
   let s = c.s + d;
   for (let k = 0; k < MAX_WALK; k++) {
     const len = g.paths[c.lane].len;
     if (s <= len) break;
-    const nx = pick(g, c.lane, seed, c.step);
+    const nx = pick(g, c.lane, seed, c.step, town);
     if (nx < 0) { c.over = s - len; s = len; c.ended = true; break; }
     s -= len;
     c.prev = c.lane;
@@ -106,10 +122,10 @@ export function pointOn(g: Graph, lane: number, s: number, out: XZ): XZ {
  * Behind the start of its path it is on the path's first piece extended backwards, not on the
  * path the car came from: that depends on the segment alone, so every client gets the same point.
  */
-export function pointAlong(g: Graph, seed: number, c: Cursor, ds: number, out: XZ): XZ {
+export function pointAlong(g: Graph, seed: number, c: Cursor, ds: number, out: XZ, town: boolean[] = []): XZ {
   let lane = c.lane, step = c.step, s = c.s + ds;
   for (let k = 0; k < 4 && s > g.paths[lane].len; k++) {
-    const nx = pick(g, lane, seed, step);
+    const nx = pick(g, lane, seed, step, town);
     if (nx < 0) break;
     s -= g.paths[lane].len;
     lane = nx;
