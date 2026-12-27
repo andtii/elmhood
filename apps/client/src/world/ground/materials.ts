@@ -151,7 +151,8 @@ varying vec2 vBank;
 /** How much redder than green (linear) the paint of a floor of fallen leaves is: none below the first, wholly from the second on. A wood's
  *  needles reach some 1.8, `GROUND.beech` is at 2.4, and no other paint on the terrain may come over the first (openGround.test.ts). */
 export const LEAVES = [1.95, 2.25] as const;
-const TERRAIN_FRAG = /* glsl */`
+/** The grain of the ground on what it is painted (diffuseColor), by its place (vWxz). The trails' banks are grown over with the same (mtb/dirt.ts). */
+export const TERRAIN_FRAG = /* glsl */`
 {
     vec3 c = diffuseColor.rgb;
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));

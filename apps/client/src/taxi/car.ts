@@ -11,7 +11,7 @@ import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { PLAYER_QUERY_GROUPS } from '../physics/groups.ts';
 import { TOP, forCrossing, forPeople, forZebras, lookFor, stopping, type Closed, type Going, type Place, type Who } from './ahead.ts';
 
-export const CAR: RideKind = { cruise: TOP, sprint: TOP, back: 2.2, accel: 2.8, coast: 1.1, brake: 7, crash: 8, grip: 5, turn: 1.1, follow: 3.5, ahead: 1.1, hill: 0.4, lean: 0, round: 4.2 };
+export const CAR: RideKind = { cruise: TOP, sprint: TOP, back: 2.2, accel: 2.8, coast: 1.1, brake: 7, crash: 8, grip: 5, turn: 1.1, follow: 3.5, ahead: 1.1, hill: 0.4, down: 0.3, roll: 0, lean: 0, round: 4.2 };
 
 /** What kind of car it is: how it goes (`kind`, `top` m/s at most), how big (half its length and width, its axles from its
  *  middle, its box over the ground: half its height and how high its middle is), what it climbs (`step` up, `drop` down,

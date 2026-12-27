@@ -70,7 +70,12 @@ describe('on a bicycle', () => {
         const hill = town([], 0.14);
         hill.go(7);
         expect(hill.b.curr.y).toBeGreaterThan(1.5);
-        expect(hill.r.v).toBeLessThan(7);
+        expect(hill.r.v).toBeLessThan(9);
+        // as steep as Paradisbacken gets: still up it, at a pace that is fun
+        const steep = town([], 0.3);
+        steep.go(8);
+        expect(steep.b.curr.y).toBeGreaterThan(8);
+        expect(steep.r.v).toBeGreaterThan(6);
         const bank = town([], 0.6);
         bank.go(7);
         expect(bank.b.curr.y).toBeLessThan(0.8);

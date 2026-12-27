@@ -19,8 +19,8 @@ export class Contact {
 
     step(parent: Object3D, dt: number, x: number, y: number, z: number, yaw: number, v: number, surface: Surface | 'park', anim: string, ledge: boolean) {
         const power = anim === 'sb-power', steel = !ledge && onSteel(anim);
-        const grass = surface === 'grass' || surface === 'forest', dirt = surface === 'gravel';
-        const loose = (grass || dirt) && (anim === 'sb' || anim === 'sb-push' || anim === 'sb-crouch');
+        const grass = surface === 'grass' || surface === 'forest', dirt = surface === 'gravel', snow = surface === 'snow';
+        const loose = (grass || dirt || snow) && (anim === 'sb' || anim === 'sb-push' || anim === 'sb-crouch');
         if (v > 1 && (loose || steel || power) && !this.reduced.matches) {
             if (!this.marks.parent) parent.add(this.marks);
             const sn = Math.sin(yaw), cs = Math.cos(yaw);
@@ -37,7 +37,7 @@ export class Contact {
                     p.yaw = yaw;
                     p.life = power ? .6 : .12 + Math.random() * .14;
                     p.length = power ? v / 35 + .01 : 0;
-                    p.colour = power ? 0x494848 : steel ? (side > 0 ? 0xffc247 : 0xfff1a3) : grass ? (side > 0 ? 0x92ad43 : 0x607d35) : 0xcbb695;
+                    p.colour = power ? 0x494848 : steel ? (side > 0 ? 0xffc247 : 0xfff1a3) : grass ? (side > 0 ? 0x92ad43 : 0x607d35) : snow ? (side > 0 ? 0xffffff : 0xdfe9f4) : (side > 0 ? 0xcbb695 : 0x7d5a3a);
                 }
             }
         } else if (!this.marks.visible) return;

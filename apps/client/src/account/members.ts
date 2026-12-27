@@ -46,12 +46,9 @@ export const heldBack = (info: AccountInfo | null): boolean => !!info?.can.membe
 /** This player is a guest where members-only holds. */
 export const isHeldBack = () => heldBack(account.info);
 
-/** Is this an admin (pure)? Never where it isn't known. */
-export const isAdmin = (info: AccountInfo | null): boolean => info?.role === 'admin';
-
 /** May this player fly (pure)? Only an admin, wherever there are accounts; with none at all (a dev
  *  server without JOIN_KEY) anybody, as before. The owner's decision, 2026-12-21. */
-export const canFly = (info: AccountInfo | null): boolean => !info || isAdmin(info);
+export const canFly = (info: AccountInfo | null): boolean => !info || info.role === 'admin';
 
 /** May this player fly now? */
 export const mayFly = () => canFly(account.info);
