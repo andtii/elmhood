@@ -9,10 +9,8 @@ import { underOnPath } from '../bikes/wheelGround.ts';
 import { sim } from '../physics/loop.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { PLAYER_QUERY_GROUPS } from '../physics/groups.ts';
-import { forCrossing, forPeople, forZebras, lookFor, stopping, type Closed, type Going, type Place, type Who } from './ahead.ts';
+import { TOP, forCrossing, forPeople, forZebras, lookFor, stopping, type Closed, type Going, type Place, type Who } from './ahead.ts';
 
-/** 50 km/h, whatever the street allows. */
-export const TOP = 50 / 3.6;
 export const CAR: RideKind = { cruise: TOP, sprint: TOP, back: 2.2, accel: 2.8, coast: 1.1, brake: 7, crash: 8, grip: 5, turn: 1.1, follow: 3.5, ahead: 1.1, hill: 0.4, down: 0.3, roll: 0, lean: 0, round: 4.2 };
 
 /** What kind of car it is: how it goes (`kind`, `top` m/s at most), how big (half its length and width, its axles from its
@@ -218,8 +216,8 @@ export class Car {
         const limit = Math.min(bend, here) * round.pace, was = r.yaw;
         if (r.v > bend) r.v = Math.max(bend, r.v - EASE * dt);
         // the gas asks for a share of the limit here, so a slower street is come down to softly
-        // (in the air the wheels neither drive nor steer)
-        const ahead = this.air ? 0 : i.ahead > 0 ? (i.ahead * limit) / k.top : i.ahead;
+        // (in the air the wheels neither drive nor steer; and while it brakes for something the gas does nothing, or it would brake less than it counts on)
+        const ahead = this.air || (!back && most < r.v) ? 0 : i.ahead > 0 ? (i.ahead * limit) / k.top : i.ahead;
         if (this.air) r.rate = 0;
         else stepRide(r, { ahead: ahead > 0 && ahead <= 0.05 ? 0.06 : ahead, aim: i.aim, fast: false, brake: i.brake || (!back && most <= 0), slope: this.pitch, block: back ? 99 : most }, dt, k.kind);
         if (back && -r.v > most) r.v = -most;

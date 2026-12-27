@@ -701,7 +701,7 @@ export const Player = component((ctx) => {
             // in a taxi: it goes by its own rules (taxi/car.ts), our body in its middle
             prevYaw = car.ride.yaw;
             wheel.ahead = intent.frozen ? 0 : intent.ahead; wheel.aim = aim; wheel.brake = intent.up || intent.frozen;
-            car.tick(b, wheel, lookRound(car.x, car.z, car.ride.yaw), dt);
+            car.tick(b, wheel, lookRound(car.x, car.z, car.ride.yaw, undefined, car.ride.v), dt);
             me.yaw = car.ride.yaw;
             if (car.pulling) aim = car.ride.yaw;
             drove += Math.abs(car.ride.v) * dt;
@@ -846,7 +846,7 @@ export const Player = component((ctx) => {
             if (taxiUi.prompt !== cp) taxiUi.prompt = cp;
             if (car) {
                 const v = Math.abs(car.ride.v), off = !!round.on && v < 0.5 && (car.stuck > 1.2 || (round.on.d > 5 && round.on.d < 40) || Math.abs(wrapAngle(round.on.yaw - car.ride.yaw)) > 2);
-                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round(Math.min(50, car.limitIn(round) * 3.6) / 5) * 5, held: v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
+                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round((Math.max(round.sign, car.limitIn(round)) * 3.6) / 5) * 5, held: v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
             }
             const ts = towersOf(0), c = b.curr;
             const lp = !!ts && !car && !linbana.ride && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && atBoarding(LIFTS[0]!, ts, c.x, c.y, c.z);

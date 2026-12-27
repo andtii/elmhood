@@ -2,14 +2,15 @@
 // thousands of lanes, so it is found a piece at a time (a generator).
 import type { Graph } from '@elmhood/traffic';
 import { Heap } from '@elmhood/walk';
+import { TOP } from './ahead.ts';
 import type { OnLane } from './lanes.ts';
 
 /** The way: its points [x, z, x, z, …], and its length (m). */
 export type Way = { pts: number[]; len: number };
 /** So many lanes are looked at in a piece. */
 const PIECE = 300;
-/** Nobody drives faster than this (m/s, car.ts TOP); turning round first costs this much time (s). */
-const TOP = 13.9, ROUND = 10;
+/** Turning round first costs this much time (s). */
+const ROUND = 10;
 
 /** The part of lane `i` from `a` to `b` m along it, added to `out`. */
 function along(g: Graph, i: number, a: number, b: number, out: number[]) {
