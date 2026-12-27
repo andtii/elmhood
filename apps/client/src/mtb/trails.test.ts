@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDFORMS, lift } from '@elmhood/protocol';
-import { MTB_CLEARINGS, MTB_TRAILS, PLANS, JUMPS, lipAhead } from './trails.ts';
+import { BANK, BENDS, bankAt, holdAt, MTB_CLEARINGS, MTB_TRAILS, PLANS, JUMPS, lipAhead } from './trails.ts';
 
 const hill = LANDFORMS.find((f) => f.name === 'Paradisbacken')!;
 const h = (x: number, z: number) => lift(hill, x, z);
@@ -62,4 +62,27 @@ it('recognises each BMX ramp on the run-up but never from the side or behind', (
         expect(lipAhead(j.x, j.z, yaw + Math.PI)).toBe(Infinity);
         expect(lipAhead(j.x + j.uz * j.w, j.z - j.ux * j.w, yaw)).toBe(Infinity);
     }
+});
+
+describe('the banked bends', () => {
+    it('are at the hairpins, on their outer side, no steeper than a bicycle climbs, and in nobody else\'s way', () => {
+        expect(BENDS.length).toBeGreaterThanOrEqual(4);
+        let steepest = 0;
+        for (let d = 0; d < BANK.OUT; d += 0.05) steepest = Math.max(steepest, Math.abs(bankAt(d + 0.05, 0) - bankAt(d, 0)) / 0.05);   // from either side
+        expect(Math.atan(steepest)).toBeLessThan((24 * Math.PI) / 180);
+        expect(bankAt(BANK.CREST, 0)).toBeCloseTo(BANK.H);
+        expect(bankAt(BANK.CREST, Math.PI)).toBe(0);
+        for (const b of BENDS) for (const j of JUMPS) expect(Math.hypot(b.x - j.x, b.z - j.z)).toBeGreaterThan(BANK.OUT + 1);
+        // the trail itself is not under a bank's crest
+        for (const b of BENDS) for (const t of MTB_TRAILS) for (const [x, z] of t.pts) {
+            const d = Math.hypot(x - b.x, z - b.z), a = Math.atan2(z - b.z, x - b.x) - Math.atan2(b.oz, b.ox);
+            expect(bankAt(d, Math.atan2(Math.sin(a), Math.cos(a)))).toBeLessThan(0.3);
+        }
+    });
+    it('hold a wheel best, the trail well, the grass no more than usual', () => {
+        const b = BENDS[0]!, [x, z] = MTB_TRAILS[1]!.pts[3]!;
+        expect(holdAt(b.x, b.z)).toBeGreaterThan(holdAt(x, z));
+        expect(holdAt(x, z)).toBeGreaterThan(1);
+        expect(holdAt(0, 0)).toBe(0);
+    });
 });

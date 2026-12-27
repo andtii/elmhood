@@ -1,5 +1,5 @@
-// Paradisbacken's BMX rack (skateboard/parks.ts finds it by path): six BMXes beside the bicycle
-// hoops at the red trail's foot, on a pad of packed dirt. Borrowed and ridden as the town's boards
+// Paradisbacken's BMX rack (skateboard/parks.ts finds it by path): six BMXes across the way
+// in from the bicycle hoops at the lift's foot, on a pad of packed dirt. Borrowed and ridden as the town's boards
 // are (section 53); the jumps are on the red trail (mtb/Mtb.tsx).
 import type { Park } from '../skateboard/park.ts';
 import { BMX_RACK } from './places.ts';

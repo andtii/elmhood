@@ -18,7 +18,7 @@ export const WALK_SPEED = 3;
 export const RUN_SPEED = 7;
 export const JUMP_SPEED = 5.3;
 export const PLAYER_GRAVITY = 9.81 * 1.6;
-export const BIKE_CRUISE = 8;
+export const BIKE_CRUISE = 9.5;
 
 /** Kurragömma: how many may play in one game. */
 export const HIDE_MAX = 12;

@@ -1,53 +1,74 @@
-// The MTB trails in the world (trails.ts): the ridden dirt down the hill, a marker post in the
-// trail's colour every 25 m, and a sign at the foot of each. In the snow the dirt is under it and
-// the hill is for sledding (sledding/); the posts and signs stand all year. Made once the ground
-// under a trail has loaded, near the player only: one mesh of dirt, one of posts (solid), and a
+// The MTB trails in the world (trails.ts): the ridden dirt down the hill (dirt.ts: its look, packed snow in winter),
+// a bank round every hairpin, the kickers, a marker post in the trail's colour every 25 m, and a sign at the foot of
+// each. All of it is there all year: one rides beside the pulkor. Made once the ground
+// under a trail has loaded, near the player only: one mesh of dirt (its banks and kickers solid), one of posts (solid), and a
 // sign each. The bicycles to ride stand at the lift's foot (paradis/Linbana.tsx).
 import { component } from 'sigx';
-import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
+import { BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { MeshBuilder, standingBox } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
 import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
-import { heightAt } from '../world/terrain.ts';
+import { genTileAt, heightAt } from '../world/terrain.ts';
+import { groundColourAt } from '../world/light/tileColour.ts';
 import { alongLine } from '../world/alongLine.ts';
 import { dropPostSign, postSign } from '../world/postSign.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
 import { sledding } from '../sledding/state.ts';
-import { JUMPS, MTB_TRAILS, type Jump, type MtbTrail } from './trails.ts';
+import { Laid, ledMaterial, RIMLESS, type LaidPoint } from './dirt.ts';
+import { BANK, bankAt, BENDS, JUMP_BACK, JUMPS, MTB_TRAILS, type Bend, type Jump, type MtbTrail } from './trails.ts';
 
 /** Drawn within this (m) of a trail's foot, let go beyond DROP. */
 const NEAR = 450, DROP = 550;
 /** A marker post this often (m), this far beside the trail's middle. */
 const MARK = 25, SIDE = 1.4;
-/** The dirt lies this far (m) over the ground. */
-const UP = 0.035;
+/** The dirt lies this far (m) over the ground, and crumbles out this far past the trail's half width. */
+const UP = 0.045, EDGE = 0.5;
 
-const DIRT = new Color('#7a5b3c'), DIRT_EDGE = new Color('#6a6a3e'), WOOD = new Color('#6b4a2f');
+const WOOD = new Color('#6b4a2f');
+
+const paint = new Color();
+/** What the ground is painted at (x, z), linear: the grass that grows in over a trail is the hill's own. */
+function grassOf(x: number, z: number): [number, number, number] {
+    const t = genTileAt(x, z), c = t ? groundColourAt(t, x, z) : [111, 143, 78] as const;
+    paint.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, SRGBColorSpace);
+    return [paint.r, paint.g, paint.b];
+}
 
 /** Points along a trail every `step` m with the way it runs there. */
 const walk = (t: MtbTrail, step: number, from = 0) => alongLine(t.pts.flat(), step, from);
 
-/** A trail's dirt, or null while the ground under it isn't there. */
-function buildDirt(m: MeshBuilder, t: MtbTrail): boolean {
-    const pts = walk(t, 1.5);
-    const rows: V3[][] = [];
-    // across: the worn edge, the dirt, the worn edge
-    const across = [-t.half - 0.25, -t.half, t.half, t.half + 0.25];
-    for (const s of pts) {
-        const row: V3[] = [];
-        for (const v of across) {
-            const x = s.x - s.uz * v, z = s.z + s.ux * v, g = heightAt(x, z);
-            if (g == null) return false;
-            row.push([x, g + UP, z]);
-        }
-        rows.push(row);
-    }
-    for (let i = 0; i + 1 < rows.length; i++) {
-        const a = rows[i]!, b = rows[i + 1]!;
-        for (let k = 0; k + 1 < across.length; k++) m.quad(a[k]!, b[k]!, b[k + 1]!, a[k + 1]!, k === 1 ? DIRT : DIRT_EDGE, [0, 1, 0]);
-    }
+/** The ground at (x, z) and `up` over it, as a point of the trail; null while the ground isn't there. */
+function laidAt(x: number, z: number, up: number, across: number, along: number, rim: number, grown = 0): LaidPoint | null {
+    const g = heightAt(x, z);
+    return g == null ? null : [x, g + up, z, across, along, rim, grown];
+}
+/** All of them, or null when the ground under one isn't there. */
+const all = <T,>(row: (T | null)[]): T[] | null => (row.every((p) => p != null) ? row as T[] : null);
+
+/** A trail's dirt, or false while the ground under it isn't there: a shallow dish, its edges a little up. */
+function layTrail(into: Laid, t: MtbTrail): boolean {
+    const w = t.half + EDGE;
+    const line = walk(t, 1), end = line.at(-1)?.along ?? 0;   // (it wears out into the grass at both ends)
+    const rows = line.map((s) => all([-w, -t.half * 0.55, 0, t.half * 0.55, w].map((v) => laidAt(s.x - s.uz * v, s.z + s.ux * v, UP + (Math.abs(v) === w ? 0.03 : 0), v, s.along, Math.min(w - Math.abs(v), 0.4 * s.along, 0.4 * (end - s.along))))));
+    const got = all(rows);
+    if (got) into.rows(got);
+    return !!got;
+}
+
+/** A banked bend: the round, and the bank rising on its outer side (into `solid` too). */
+function layBend(into: Laid, solid: Laid, b: Bend): boolean {
+    const from = Math.atan2(b.oz, b.ox), at = (d: number, a: number, up: number, rim: number, grown = 0) => laidAt(b.x + Math.cos(from + a) * d, b.z + Math.sin(from + a) * d, up, d, a * BANK.IN, rim, grown);
+    const round = all(Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return all([0, 1, BANK.IN, BANK.IN + EDGE].map((d) => at(d, a, UP + 0.01, BANK.IN + EDGE - d))); }));
+    const steps = [0, 0.4, 0.8, 1.2, 1.6, 2, 2.4, 2.9, 3.5, 4.2, 5.2].map((d) => BANK.IN + d);
+    const bank = all(Array.from({ length: 29 }, (_, i) => {
+        const a = -BANK.ROUND + (i / 28) * BANK.ROUND * 2;
+        return all(steps.map((d) => { const h = bankAt(d, a); return at(d, a, h > 0.02 ? UP + h : d > BANK.CREST ? -0.15 : UP, h * 6, d > BANK.CREST ? 1 : 0); }));
+    }));
+    if (!round || !bank) return false;
+    into.rows(round); into.rows(bank);
+    solid.rows(bank);
     return true;
 }
 
@@ -84,37 +105,25 @@ function footSign(t: MtbTrail, posts: MeshStandardMaterial): Group | null {
     return group;
 }
 
-/** A kicker of dirt (into `m` and, solid, `solid`), laid on the ground as it is: its face sampled along
+/** A kicker of dirt (into `into` and, solid, `solid`), laid on the ground as it is: its top sampled along
  *  and across, so it follows the hill both down the trail and across it, curving up to its lip (a
- *  transition, not a flat wedge), with skirts down into the ground at its sides and behind the lip. */
-function buildJump(m: MeshBuilder, solid: MeshBuilder, j: Jump): boolean {
-    const rx = -j.uz, rz = j.ux, hw = j.w / 2, ALONG = 8, ACROSS = 4, SINK = 0.4;
-    const ground = (along: number, across: number) => heightAt(j.x + j.ux * along + rx * across, j.z + j.uz * along + rz * across);
-    const pt = (along: number, across: number, y: number): V3 => [j.x + j.ux * along + rx * across, y, j.z + j.uz * along + rz * across];
+ *  transition, not a flat wedge) and sloping down behind it, its grown-over sides out into the ground. */
+function layJump(into: Laid, solid: Laid, j: Jump): boolean {
+    const hw = j.w / 2, FACE = 10, BACK = 6, ACROSS = 4, SINK = 0.4, SPREAD = 1.1;
+    const at = (al: number, ac: number, up: number, grown = 0) => laidAt(j.x + j.ux * al - j.uz * ac, j.z + j.uz * al + j.ux * ac, up, ac, al, RIMLESS, grown);
     // the face's height over the ground: from flush at its foot up to `h` at the lip, steepest at the lip
-    const rise = (t: number) => j.h * t * t * (1.6 - 0.6 * t);
-    const top: V3[][] = [], low: V3[][] = [];
-    for (let a = 0; a <= ALONG; a++) {
-        const t = a / ALONG, al = t * j.len, row: V3[] = [], lrow: V3[] = [];
-        for (let c = 0; c <= ACROSS; c++) {
-            const ac = -hw + (c / ACROSS) * j.w, g = ground(al, ac);
-            if (g == null) return false;
-            row.push(pt(al, ac, g + rise(t) + (a === 0 ? -0.04 : 0.02)));
-            lrow.push(pt(al, ac, g - SINK));
-        }
-        top.push(row); low.push(lrow);
-    }
-    const out = (x: number, y: number, zz: number): V3 => [x, y, zz];
-    for (const b of [m, solid]) {
-        for (let a = 0; a < ALONG; a++) for (let c = 0; c < ACROSS; c++)
-            b.quad(top[a]![c]!, top[a]![c + 1]!, top[a + 1]![c + 1]!, top[a + 1]![c]!, DIRT, out(0, 1, 0));
-        for (let a = 0; a < ALONG; a++) {
-            // the sides, down into the ground
-            b.quad(top[a]![0]!, top[a + 1]![0]!, low[a + 1]![0]!, low[a]![0]!, DIRT_EDGE, out(-rx, 0, -rz));
-            b.quad(top[a + 1]![ACROSS]!, top[a]![ACROSS]!, low[a]![ACROSS]!, low[a + 1]![ACROSS]!, DIRT_EDGE, out(rx, 0, rz));
-        }
-        // behind the lip, down into the ground
-        for (let c = 0; c < ACROSS; c++) b.quad(top[ALONG]![c + 1]!, top[ALONG]![c]!, low[ALONG]![c]!, low[ALONG]![c + 1]!, DIRT_EDGE, out(j.ux, 0, j.uz));
+    const rise = (t: number) => j.h * t * t * (1.6 - 0.6 * t) + (t === 0 ? -0.04 : 0.02);
+    const line = [
+        ...Array.from({ length: FACE + 1 }, (_, i) => ({ al: (i / FACE) * j.len, up: rise(i / FACE) })),
+        ...Array.from({ length: BACK }, (_, i) => { const t = (i + 1) / BACK; return { al: j.len + t * JUMP_BACK, up: t === 1 ? -0.04 : rise(1) * (1 - t) }; }),
+    ];
+    const top = all(line.map(({ al, up }) => all(Array.from({ length: ACROSS + 1 }, (_, c) => at(al, -hw + (c / ACROSS) * j.w, up)))));
+    // (what one sees slopes out; what is solid goes straight down, so nobody riding past beside it is lifted)
+    const side = (s: number, spread: number) => all(line.map(({ al, up }) => all([at(al, s * hw, up, 0.15), at(al, s * (hw + spread * Math.max(0, up) * 0.45), up * 0.6, 0.8), at(al, s * (hw + spread * Math.max(0, up)), -SINK * Math.min(1, Math.max(0.2, up * 3)), 1)])));
+    for (const [to, spread] of [[into, SPREAD], [solid, 0]] as const) {
+        const l = side(-1, spread), r = side(1, spread);
+        if (!top || !l || !r) return false;
+        for (const rows of [top, l, r]) to.rows(rows);
     }
     return true;
 }
@@ -123,9 +132,9 @@ export const Mtb = component((ctx) => {
     const root = new Group();
     root.name = 'mtb';
     const postMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const dirtMat = new MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 });
-    const dirt = new Mesh(new MeshBuilder().geometry(), dirtMat), posts = new Mesh(new MeshBuilder().geometry(), postMat);
-    dirt.receiveShadow = true; posts.castShadow = true;
+    const { material: dirtMat, snow } = ledMaterial();
+    const dirt = new Mesh(new BufferGeometry(), dirtMat), posts = new Mesh(new MeshBuilder().geometry(), postMat);
+    dirt.receiveShadow = dirt.castShadow = true; posts.castShadow = true;
     root.add(dirt, posts);
     const rapier = useRapier();
     let colliders: number[] = [], built = false, lookIn = 0;
@@ -135,7 +144,7 @@ export const Mtb = component((ctx) => {
     const drop = () => {
         for (const h of colliders) dropCollider(rapier.world, h);
         colliders = [];
-        dirt.geometry.dispose(); dirt.geometry = new MeshBuilder().geometry();
+        dirt.geometry.dispose(); dirt.geometry = new BufferGeometry();
         posts.geometry.dispose(); posts.geometry = new MeshBuilder().geometry();
         for (const s of signs) dropPostSign(s);
         signs = [];
@@ -149,20 +158,20 @@ export const Mtb = component((ctx) => {
         const px = me.position.x, pz = me.position.z;
         const d = Math.min(...foot.map(([x, z]) => Math.hypot(x - px, z - pz)));
         if (d > DROP) { if (built) drop(); return; }
-        dirt.visible = !sledding.snow;    // under the snow
+        snow.value = sledding.snow ? 1 : 0;
         if (built || d > NEAR) return;
         const R = rapier.rapier, world = rapier.world;
         if (!R || !world) return;
-        const dm = new MeshBuilder(), pm = new MeshBuilder(), sm = new MeshBuilder();
-        if (!MTB_TRAILS.every((t) => buildDirt(dm, t) && buildPosts(pm, t))) return;
-        if (!JUMPS.every((j) => buildJump(pm, sm, j))) return;
+        const laid = new Laid(), solid = new Laid(), pm = new MeshBuilder();
+        if (!MTB_TRAILS.every((t) => layTrail(laid, t) && buildPosts(pm, t))) return;
+        if (!BENDS.every((b) => layBend(laid, solid, b)) || !JUMPS.every((j) => layJump(laid, solid, j))) return;
         const made = MTB_TRAILS.map((t) => footSign(t, postMat));
         if (made.some((s) => !s)) { for (const s of made) if (s) dropPostSign(s); return; }
-        for (const b of [pm, sm]) {
+        for (const b of [pm, solid]) {
             const col = b.trimesh();
             if (col) colliders.push(solidMesh(world, R, col));
         }
-        dirt.geometry.dispose(); dirt.geometry = dm.geometry();
+        dirt.geometry.dispose(); dirt.geometry = laid.geometry(grassOf);
         posts.geometry.dispose(); posts.geometry = pm.geometry();
         signs = made as Group[];
         for (const s of signs) root.add(s);

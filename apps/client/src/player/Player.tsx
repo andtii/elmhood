@@ -54,6 +54,7 @@ import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { PROBE } from '../physics/debug.ts';
 import { RiddenBike } from '../bikes/model.ts';
 import { cycleTick } from '../bikes/cycle.ts';
+import { bankOf, BikeFeel, lensOf } from '../bikes/feel.ts';
 import { boundAim, type Ride } from '../bikes/ride.ts';
 import { bikes, freeSlot, leave, nearestBike, take } from '../bikes/store.ts';
 import { leftAt } from '../bikes/headway.ts';
@@ -192,7 +193,7 @@ const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
 const SKI_DIST = 6.2;   // m: the camera behind somebody on water skis
 const TRAMP_DIST = 5.8, TRAMP_CALM = 0.6;   // m: the camera behind somebody on a trampoline, and how much of the bouncing it leaves out
-const BIKE_DIST = 5.6;     // m: the camera behind somebody cycling
+const BIKE_DIST = 4.7, BIKE_OVER = -0.45;     // m: the camera behind somebody cycling, and how much lower than behind a walker
 const CAR_DIST = 8.2, CAR_OVER = 0.9;   // m: the camera behind a taxi, and how much higher
 const TRUCK_DIST = 11, TRUCK_OVER = 2.2, TRUCK_EYE = 2.5;   // ...behind a monster truck (monster/), and its driver's eyes
 const STEER = 0.55;        // rad: A/D or the stick, how far aside you look and the bicycle turns
@@ -261,6 +262,8 @@ export const Player = component((ctx) => {
     let downFor = 0, upFor = 0;
     let wasAiming = false, stopAtLie = false;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const bikeFeel = new BikeFeel();
+    let bank = 0;   // rad: the picture leaning along into a bend on two wheels
     let chase = 0, boardLens = 0, lipView = 0, truckView = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
@@ -347,6 +350,7 @@ export const Player = component((ctx) => {
     /** Off it, whatever becomes of it. */
     const putOff = () => {
         ride = null;
+        if (ridden) bikeFeel.stop();
         ridden?.unseat(); ridden = null;
         car = null; myTaxi.on = myTaxi.fare = false; taxiUi.driving = false; taxiUi.road = false; taxiUi.prompt = '';
         body?.cycling(false);
@@ -604,7 +608,7 @@ export const Player = component((ctx) => {
                 const off = getOffAt(r.line), g = heightAt(off.x, off.z) ?? seat.y;
                 b.place(off.x, g + 0.05, off.z);
                 me.yaw = camYaw = aim = off.yaw; turnLeft = 0;
-                if (ride) { ride.yaw = off.yaw; ride.v = 2.5; b.motor.vx = -Math.sin(off.yaw) * 2.5; b.motor.vz = -Math.cos(off.yaw) * 2.5; }
+                if (ride) { ride.yaw = off.yaw; ride.v = 0; }   // (standing: rolling, the hill would take it straight back down)
                 if (r.hung === 'board' && sk.carrying) sk.ride(b, off.yaw);
                 linbana.ride = null;
                 upFor = 1;
@@ -1073,6 +1077,7 @@ export const Player = component((ctx) => {
         } else if (ride && ridden) {
             avatar.update(dt, 0, me.anim === 'idle' ? 'still' : me.anim, 0);
             ridden.update(dt, nx, ny, nz, yaw, ride.v);
+            bikeFeel.frame(avatar.group.parent, dt, nx, ny, nz, yaw, ride.v, ridden.air);
         } else if (sk.on) {
             avatar.update(dt, 0, 'still', 0);
             sk.frame(dt, nx, ny, nz, yaw);
@@ -1099,8 +1104,11 @@ export const Player = component((ctx) => {
         const motion = chasing && !reducedMotion.matches;
         chase += ((chasing ? 1 : 0) - chase) * Math.min(1, dt * 6);
         if (!chasing && chase < 0.001) chase = 0;
-        if (motion || boardLens) {
-            const target = motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) - sk.pulse * 3 : 0;
+        const cycles = !!ride && !car && third && !selfie.on && !reducedMotion.matches, bmx = motion && sk.kind === 'bmx';
+        const leans = cycles ? bankOf(ride!.v, ride!.rate) : bmx && sk.mode === 'ground' ? bankOf(sk.speed, sk.roll.rate) : 0;
+        bank = Math.abs(leans - bank) < 1e-4 ? leans : bank + (leans - bank) * Math.min(1, dt * 5);
+        if (motion || cycles || boardLens) {
+            const target = bmx || cycles ? lensOf(cycles ? ride!.v : sk.speed) - (bmx ? sk.pulse * 3 : 0) : motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) - sk.pulse * 3 : 0;
             boardLens = Math.abs(target - boardLens) < 0.02 ? target : boardLens + (target - boardLens) * Math.min(1, dt * 4);
         }
         const fov = townFov(cam.aspect, TOUCH, boardLens);
@@ -1113,7 +1121,7 @@ export const Player = component((ctx) => {
         // See the lifted wheels from the side without twisting the deck
         // away from its line of travel.
         truckView = motion ? truckView + ((sk.manual ? 1 : 0) - truckView) * Math.min(1, dt * 5) : 0;
-        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * .43 - lipView * .94, over = fc ? fc.over : car ? (car.spec.air ? TRUCK_OVER : CAR_OVER) : lipView * 3.8;
+        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * .43 - lipView * .94, over = fc ? fc.over : car ? (car.spec.air ? TRUCK_OVER : CAR_OVER) : ride ? BIKE_OVER : lipView * 3.8;
         camDist += ((fc ? fc.dist : car ? (car.spec.air ? TRUCK_DIST : CAR_DIST) : sk.on ? 3.6 + lipView * 1.65 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         // on a trampoline the camera goes up and down less than we do, and comes and goes softly
         if (tramp.on) matY = tramp.on.mat.y;
@@ -1196,6 +1204,7 @@ export const Player = component((ctx) => {
             // in the water the camera stays over it
             if (isSwim(me.anim)) { const l = lake.level(cam.position.x, cam.position.z, cam.position.y); if (l != null && cam.position.y < l + 0.5) cam.position.y = l + 0.5; }
             cam.lookAt(camTarget);
+            if (bank) cam.rotateZ(bank);
             if (busCam(cam, camTarget) || planeCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
             else if ((close = tooClose(camNow, close))) avatar.group.visible = false;   // right against a wall: through one's own eyes
             behind = avatar.group.visible;

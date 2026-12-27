@@ -12,8 +12,8 @@ export type FootPlace = { id: string; name: string; icon: string; note: string; 
 export const PARADIS_PLACES: FootPlace[] = (() => {
     const out: FootPlace[] = [];
     for (const l of LIFTS) {
-        // the bicycles and the BMXes beside the foot station: before them, facing up the line
-        const b = onLine(l, -7, -7.5);
+        // the bicycles and the BMXes on either side of the way in to the lift: before them, facing up the line
+        const b = onLine(l, -18, LIFT.gauge / 2);
         out.push({ id: 'paradis-cyklar', name: 'Cyklar & BMX', icon: '🚲', note: 'Låna en cykel eller BMX', x: b.x, z: b.z, yaw: l.yaw });
         // the lift: before where one gets on, facing up the line
         const p = onLine(l, -5, LIFT.gauge / 2);

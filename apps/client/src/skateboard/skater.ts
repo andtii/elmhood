@@ -10,8 +10,9 @@ import { FOOT } from '../physics/playerBody.ts';
 import { PLAYER } from '../physics/motor.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { away, bikes, leave, take } from '../bikes/store.ts';
-import { lipAhead } from '../mtb/trails.ts';
+import { holdAt, lipAhead, onJump } from '../mtb/trails.ts';
 import { headway, clear } from '../bikes/headway.ts';
+import { CLIMBS, headwayOf } from '../bikes/ride.ts';
 import { genTileAt, heightAt } from '../world/terrain.ts';
 import { sim } from '../physics/loop.ts';
 import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
@@ -302,7 +303,8 @@ export class Skater {
         if (park && Math.abs(park.y - y) < 1.5) boardSound.surface = 'park';
         else {
             const t = genTileAt(x, z);
-            boardSound.surface = t ? surfaceAt(t, x, z, environment.snowCover ?? 0) : 'asphalt';
+            const snow = environment.snowCover ?? 0;
+            boardSound.surface = this.kind === 'bmx' && holdAt(x, z) && snow <= 0.35 ? 'gravel' : t ? surfaceAt(t, x, z, snow) : 'asphalt';
         }
         if (this.takeoff && this.mode === 'air' && boardSound.surface === 'grass') this.takeoff.grass = true;
         this.grip = gripOf(this.kind, boardSound.surface);
@@ -460,8 +462,10 @@ export class Skater {
             }
         }
         const lip = this.kind === 'bmx' ? lipAhead(c.x, c.z, r.yaw) : Infinity;
-        const ramp = Number.isFinite(lip);
-        stepRoll(this.kind, r, { ahead: m ? 0 : i.ahead, aim: m ? r.yaw : i.aim, fast: i.fast, slope: this.slope, grip: this.grip, draft: this.draft, block: ramp || parkAt(c.x, c.z) ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
+        // on the hill's trails: packed dirt (or snow), and the bends' banks hold it
+        const hold = this.kind === 'bmx' ? holdAt(c.x, c.z) : 0, grip = hold ? { top: 1.05, drag: 0.1, hold } : this.grip;
+        const ramp = hold > 1.5 || (this.kind === 'bmx' && onJump(c.x, c.z));
+        stepRoll(this.kind, r, { ahead: m ? 0 : i.ahead, aim: m ? r.yaw : i.aim, fast: i.fast, slope: this.slope, grip, draft: this.draft, block: ramp || parkAt(c.x, c.z) ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
         const sn = -Math.sin(r.yaw), cs = -Math.cos(r.yaw);
         const grounded = b.motor.grounded;
         if (grounded) { b.motor.vx = sn * r.v; b.motor.vz = cs * r.v; }
@@ -481,7 +485,7 @@ export class Skater {
         // The controller projects horizontal motion onto the inclined dirt face.
         // That small horizontal shortfall is climbing, not a series of crashes.
         const got = b.motor.vx * sn + b.motor.vz * cs;
-        blockedRoll(r, ramp && got > r.v * 0.55 ? r.v : got, dt);
+        blockedRoll(r, headwayOf(got, r.v, ramp || this.slope > CLIMBS), dt);
         r.yaw = wrapAngle(r.yaw + b.turned);
         // the ground's slope along our way: for hills, and for flying off a kicker's lip
         const g = b.ground;
@@ -499,7 +503,7 @@ export class Skater {
         const done = !m && this.mode === 'ground' && quiet(this.combo, dt);
         if (done) this.told(`Kombo ${done}`, done);
         this.anim = this.mode === 'air' ? ANIM[this.air.trick] : m ? m.nose ? 'sb-nmanual' : 'sb-manual' : i.jump ? 'sb-crouch' : r.pushing ? 'sb-push' : this.kind === 'long' && i.ahead < -0.1 && r.v > 4 ? 'sb-power' : 'sb';
-        boardSound.on = true; boardSound.v = Math.abs(r.v); boardSound.grinding = false;
+        boardSound.on = true; boardSound.rush = this.kind === 'bmx'; boardSound.v = Math.abs(r.v); boardSound.grinding = false;
     }
 
     private toAir(fromY: number) {

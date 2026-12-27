@@ -128,6 +128,13 @@ export function getOffAt(l: LiftLine): { x: number; z: number; yaw: number } {
     return { ...p, yaw: l.yaw + Math.PI };
 }
 
+/** The attendants' huts, left of the line: by the foot station, and at the top across the red trail from it. */
+export const hutAt = (l: LiftLine, top: boolean) => (top ? onLine(l, l.len + 2.5, -9.8) : onLine(l, -2.5, -LIFT.gauge / 2 - 3));
+
+/** The bicycles and the BMXes stand this far up the line from the foot (behind it), on either side of a wide way in (m): room
+ *  to take one, turn round and roll on to the lift, and for those who queue for it. */
+export const RACKS = -14;
+
 /** Where no tree may stand: under both ropes and a few metres beside them, from behind the foot
  *  station to past the top one (points every 8 m, so each tile it crosses finds it). */
 export const LIFT_CLEARINGS: Clearing[] = [
@@ -137,11 +144,11 @@ export const LIFT_CLEARINGS: Clearing[] = [
         return { pts, r: LIFT.gauge / 2 + 4.5 };
     }),
     // round the bicycles and the BMXes beside the foot station (a spruce's branches reach some 4 m)
-    ...LIFTS.map((l): Clearing => { const a = onLine(l, -2, -5), b = onLine(l, -2, -11); return { pts: [[a.x, a.z], [b.x, b.z]], r: 7 }; }),
+    ...LIFTS.map((l): Clearing => ({ pts: [-8, -2, 4, 11].map((side) => { const p = onLine(l, RACKS, side); return [p.x, p.z]; }), r: 7 })),
 ];
 
-/** The bicycle hoops at the foot, on the other side of the line from the pulkor: their middle and
- *  the way their row runs (up the line). One rides a bicycle from here onto the lift. */
-export const BIKE_HOOPS = LIFTS.map((l) => ({ ...onLine(l, -2, -5), ux: l.ux, uz: l.uz }));
-/** The BMX rack beyond the hoops: its boards along the line, its front towards it. */
-export const BMX_RACK = LIFTS.map((l) => ({ ...onLine(l, -2, -10.5), yaw: Math.atan2(-l.uz, l.ux) + Math.PI }))[0]!;
+/** The bicycle hoops at the foot, some way behind where one gets on and to its left: their middle and the way their bicycles
+ *  stand (along the line, the row across it). One takes a bicycle and rolls straight ahead onto the lift. */
+export const BIKE_HOOPS = LIFTS.map((l) => ({ ...onLine(l, RACKS, -5), ux: l.ux, uz: l.uz }));
+/** The BMX rack to the right of the same way in, its front towards the lift. */
+export const BMX_RACK = LIFTS.map((l) => ({ ...onLine(l, RACKS, 10), yaw: l.yaw }))[0]!;

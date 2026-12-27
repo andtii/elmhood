@@ -7,7 +7,7 @@ import { BOARDS, type BoardKind } from './kinds.ts';
 /** `stuck`: for how many ticks something has held it up; `push`: 0..1 how far into a kick. */
 export type Roll = { v: number; yaw: number; rate: number; stuck: number; push: number; pushing: boolean; /** up to speed: rolls until it has lost some of it */ rolls: boolean };
 /** What underfoot does to a wheel: `top` × the speed one gets, `drag` m/s² more lost. */
-export type Grip = { top: number; drag: number };
+export type Grip = { top: number; drag: number; /** how many times its grip in a bend (a banked one) */ hold?: number };
 
 /** `ahead` -1..1; `aim` the yaw wanted; `slope` how far the front is up (rad); `grip` underfoot;
  *  `draft` behind another rider; `block` the most speed forward what stands ahead allows. */
@@ -84,7 +84,7 @@ export function stepRoll(kind: BoardKind, r: Roll, i: RollInput, dt: number) {
     r.v = clamp(r.v, -2, top);
     if (r.v > i.block) r.v = Math.max(i.block, r.v - CRASH * dt);
     // turning: towards where one looks, no more than the wheels hold
-    const most = Math.min(b.turn, b.grip / Math.max(0.5, Math.abs(r.v)));
+    const most = Math.min(b.turn, (b.grip * (i.grip.hold ?? 1)) / Math.max(0.5, Math.abs(r.v)));
     const want = clamp(wrapAngle(i.aim - r.yaw) * FOLLOW, -most, most);
     r.rate = to(r.rate, want, 12 * dt);
     r.yaw = wrapAngle(r.yaw + r.rate * dt);

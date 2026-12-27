@@ -54,9 +54,9 @@ export const BOARDS: Record<BoardKind, BoardSpec> = {
     bmx: {
         name: 'BMX', tag: 'Jord & hopp',
         blurb: 'Liten cykel med grova däck. Trampa fort nerför röda leden och flyg över hoppen. Rullar på jord, grus och gräs.',
-        cruise: 9.5, sprint: 12, top: 15, accel: 6, coast: 0.2, brake: 8, turn: 3.1, grip: 17, pop: 1.12,
+        cruise: 10.5, sprint: 14, top: 18, accel: 8, coast: 0.18, brake: 9, turn: 3.3, grip: 17, pop: 1.12,
         flips: true, rails: true, balance: 0.7, climb: 0.2, bars: true,
-        stats: [['Fart', 8, '9,5 m/s'], ['Pop', 9, '112 cm'], ['Grind', 6, 'pegs'], ['Sväng', 7, 'tight'], ['Terräng', 10, 'jord']],
+        stats: [['Fart', 9, '10,5 m/s'], ['Pop', 9, '112 cm'], ['Grind', 6, 'pegs'], ['Sväng', 7, 'tight'], ['Terräng', 10, 'jord']],
         tricks: ['Bunny hop', 'Tailwhip', 'Barspin', 'No-hander', 'Peg grind'],
     },
 };

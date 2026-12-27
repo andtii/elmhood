@@ -61,7 +61,25 @@ describe('riding', () => {
     it('is slower uphill', () => {
         const up = still(), down = still();
         go(up, 6, { ahead: 1, slope: 0.15 }); go(down, 6, { ahead: 1, slope: -0.1 });
-        expect(up.v).toBeLessThan(RIDE.cruise * 0.75);
+        expect(up.v).toBeLessThan(RIDE.cruise * 0.9);
+        expect(up.v).toBeGreaterThan(RIDE.cruise * 0.75);
         expect(down.v).toBeGreaterThan(RIDE.cruise);
+    });
+    it('gets going at once, and rolls down a hill by itself, faster than one pedals on the flat but not for ever faster', () => {
+        const r = still();
+        go(r, 1, { ahead: 1 });
+        expect(r.v).toBeGreaterThan(5);
+        const d = { ...still(), v: 2 };
+        go(d, 12, { slope: -0.25 });
+        expect(d.v).toBeGreaterThan(RIDE.cruise);
+        expect(d.v).toBeLessThan(RIDE.sprint * (1 + RIDE.down));
+        const s = still();
+        go(s, 3, { slope: -0.25 });
+        expect(s.v).toBe(0);                                             // standing still it stays
+    });
+    it('holds a tighter turn in a banked bend', () => {
+        const flatBend = { ...still(), v: 9 }, banked = { ...still(), v: 9 };
+        go(flatBend, 0.5, { ahead: 1, aim: 2.5 }); go(banked, 0.5, { ahead: 1, aim: 2.5, hold: 2.2 });
+        expect(banked.yaw).toBeGreaterThan(flatBend.yaw * 1.4);
     });
 });
