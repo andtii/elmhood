@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { AccountInfo } from '@elmhood/protocol';
-import { canFly, heldBack, isAdmin, PERKS, WHY } from './members.ts';
+import { canFly, heldBack, PERKS, WHY } from './members.ts';
 
 const info = (kind: AccountInfo['kind'], members?: boolean): AccountInfo => ({
     kind, role: '', name: 'Ann', methods: [], can: { email: true, google: false, passkey: true, members },
@@ -23,13 +23,6 @@ it('lets only an admin fly, wherever there are accounts', () => {
     expect(canFly(info('guest', false))).toBe(false);
     // no accounts here at all: as before
     expect(canFly(null)).toBe(true);
-});
-
-it('takes nobody for an admin who is not known to be one', () => {
-    expect(isAdmin({ ...info('account', true), role: 'admin' })).toBe(true);
-    expect(isAdmin({ ...info('account', true), role: 'moderator' })).toBe(false);
-    expect(isAdmin(info('guest', false))).toBe(false);
-    expect(isAdmin(null)).toBe(false);
 });
 
 it('has a heading for every reason, and perks that name what is held back', () => {

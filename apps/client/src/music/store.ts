@@ -3,11 +3,9 @@
 // liked songs, volume, shuffle and repeat, the list and song you were on and how far in). Unlike
 // the radio, the player is yours alone: you pick the song, it starts from the beginning, nobody
 // else hears it, and nothing is sent.
-import { effect, signal } from 'sigx';
+import { signal } from 'sigx';
 import { lyricsSrc, type RadioManifest } from '@elmhood/protocol';
 import { loadJson, saveJson } from '../storage.ts';
-import { account } from '../account/store.ts';
-import { isAdmin } from '../account/members.ts';
 import { loadManifest, radio, RADIO_OFF } from '../radio/store.ts';
 import { playlists, search, tracksOf, type Playlist, type Track } from './library.ts';
 import { emptyQueue, prune, type Repeat } from './queue.ts';
@@ -62,30 +60,17 @@ export function loadLibrary(): Promise<RadioManifest | null> {
     loading ??= loadManifest().then((m) => {
         if (!m) { music.failed = true; loading = null; return null; }
         music.failed = false;
-        void songCache.prune(new Set(tracksOf(m, true).map((t) => t.file)));
-        gather(m);
+        music.tracks = tracksOf(m);
+        void songCache.prune(new Set(music.tracks.map((t) => t.file)));
+        const has = (id: string) => music.tracks.some((t) => t.id === id);
+        if (music.queue.current) music.queue = prune(music.queue, has);
+        // back on the song you left, paused where you were (nothing plays by itself)
+        else if (resume.song && has(resume.song)) ready(resume.song, resume.list);
+        else music.pos = 0;
         return m;
     });
     return loading;
 }
-
-/** The songs this player may have (tracksOf), and the queue with only those. */
-function gather(m: RadioManifest) {
-    music.tracks = tracksOf(m, isAdmin(account.info));
-    const has = (id: string) => music.tracks.some((t) => t.id === id);
-    if (music.queue.current) music.queue = prune(music.queue, has);
-    // back on the song you left, paused where you were (nothing plays by itself)
-    else if (resume.song && has(resume.song)) ready(resume.song, resume.list);
-    else music.pos = 0;
-}
-// signed in or out with the library here: the songs are another's
-let admin = isAdmin(account.info);
-effect(() => {
-    const now = isAdmin(account.info);
-    if (now === admin) return;
-    admin = now;
-    queueMicrotask(() => { if (music.tracks.length && radio.manifest) gather(radio.manifest); });
-});
 
 /** Song `id` is the chosen one, in list `listId` (else all songs), not playing. */
 function ready(id: string, listId: string) {

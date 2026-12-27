@@ -21,16 +21,11 @@ const manifest: RadioManifest = {
 } as unknown as RadioManifest;
 
 describe('the library', () => {
-    const tracks = tracksOf(manifest, false);
+    const tracks = tracksOf(manifest);
 
-    it("has the songs of a place's station (`places`) only for an admin, and never a list of the station", () => {
+    it("has the songs of a place's station (`places`) too, but no list of the station: it is chosen only there", () => {
         const m = { ...manifest, stations: [...manifest.stations, { ...station('sport', 'Sport', '#E8622C', [song('s-1', 'Fart', 'X')]), places: ['paradisfjallet'] }] };
-        const all = tracksOf(m, false);
-        expect(playlists(m, all, []).find((l) => l.id === 'all')!.tracks.map((t) => t.id)).toEqual(['m-1', 'm-2', 'm-3', 'k-1']);
-        expect(playlists(m, all, ['s-1']).find((l) => l.id === 'liked')!.tracks).toEqual([]);
-        expect(playlists(m, all, []).some((l) => l.id === 'artist:X')).toBe(false);
-        expect(search(m, all, 'fart')).toEqual([]);
-        const ts = tracksOf(m, true), ls = playlists(m, ts, []);
+        const ts = tracksOf(m), ls = playlists(m, ts, []);
         expect(ls.find((l) => l.id === 'all')!.tracks.map((t) => t.id)).toEqual(['m-1', 'm-2', 'm-3', 'k-1', 's-1']);
         expect(ls.some((l) => l.id === 'station:sport' || l.name === 'Sport')).toBe(false);
         expect(search(m, ts, 'fart').map((t) => t.id)).toEqual(['s-1']);
