@@ -3,55 +3,55 @@
 ## Sources
 
 - OSM footprints, as generated in `tile.gen.json`; walls' heights and roofs from Lantmäteriet's laser.
-- Google Street View, looked at only, in the browser, 2026-12-25: along Rådjursvägen (June 2011, the only
-  imagery there) and from Norregårdsgatan (May 2026) for the east end. One view per house, nothing
-  downloaded, traced or committed (AGENTS.md section 5). The 2011 imagery is old, so a house may have been
-  painted since.
+- Google Street View, looked at only, in the browser, 2026-12-25 and again 2026-12-27: along Rådjursvägen
+  (June 2011, the only imagery there) and from Norregårdsgatan (May 2026) for the east end. A single view
+  per house, nothing traced or committed (AGENTS.md section 5). The 2011 imagery is old, so a house may
+  have been painted, and a garden changed, since.
 
 ## Modelled
 
-No house here has a `building.tsx` any more. They were all drawn alike with `buildHouse`, mostly white
-and grey by guess, without gardens, porches or garages; four of the five colours said to be seen were
-on the wrong houses. Now every house has a line in `looks.ts`:
-
-- all are of one kind, as seen: low, of standing panels, white trim, a low roof of dark grey tiles;
-- each its own colour, and a white garage door where one shows from the street;
-- two gardens as seen (`w1149756629`: a white picket fence with a gate and a path of slabs;
-  `w1149756630`: a hedge and its drive); the others' gardens are made up as for any house.
+Every house has a line in `looks.ts`. They are all of one kind: low, of standing panels, white trim, a low
+roof of dark tiles, one step up to the door. Windows, doors, bays and garage doors (`openings`) stand where
+they were seen, and what runs along the street (`garden`) is as seen.
 
 | Building | Seen |
 |---|---|
-| `w1149756619` | white, glazed railing round the terrace (2026) |
-| `w1149756620` | blue, white garage door at the left end |
-| `w1149756621` | light grey, garage at the left end; gabled, not hipped (below) |
-| `w1149756622` | its shed, dark like `w1149756623` |
-| `w1149756623` | dark grey-brown, white garage door in the gable to the street |
-| `w1149756624` | white, open deck with a dark railing; boulders to the street (not drawn) |
-| `w1149756625` | blue-grey, white garage door in the gable to the street |
+| `w1149756619` | white, one narrow window in the gable, glazed railing round the terrace, white picket fence (2026) |
+| `w1149756620` | blue, white bay by the door, garage set back at the left end, clipped thujas, hedges at the sides |
+| `w1149756621` | light grey, bay, grey door, garage at the left end, a paved forecourt; gabled, not hipped (below) |
+| `w1149756622` | the shed of `w1149756623`, a white door |
+| `w1149756623` | dark grey-brown, small window and garage door in the gable, drive of paving blocks |
+| `w1149756624` | white, terrace with a dark railing, boulders and shrubs to the street, flagpole |
+| `w1149756625` | blue-grey, a small door, a window and the garage door in the gable, low boulders to the street |
 | `w1149756627` | not seen: blurred in Street View |
-| `w1149756629` | Falu red, white door, white picket fence and gate |
-| `w1149756630` | grey-green, brown roof, chimney, hedge |
-| `w1149756631` | very light grey, garage at the right end |
-| `w1149756632` | white, white garage door in the gable to the street |
-| `w1149756633` | white, red tiled roof (seen far off) |
-| `w1149756636` | white garage |
-| `w1149756637` | white |
-| `w1149756638`, `w1149756639` | dark blue, white garage door; the carport beside it |
-| `w1149756640`, `w1149756641` | white, gables to the street; its white garage |
+| `w1149756629` | Falu red, white door and bay, white picket fence, path of slabs |
+| `w1149756630` | grey-green, white door and bay, brown roof, chimney, hedge |
+| `w1149756631` | very light grey, bay, garage set back at the right end, dark fence of rails |
+| `w1149756632` | white, red tiled roof, small window and garage door in the gable |
+| `w1149756633` | dark grey, dark roof, hedge (seen from a distance) |
+| `w1149756636`, `w1149756637` | white, grey door and wide window; clipped hedge; its white garage |
+| `w1149756638`, `w1149756639` | dark blue, fence of rails, fruit tree; its gabled garage, a carport built on (not on the map) |
+| `w1149756640`, `w1149756641` | white, white door and a low wide window, clipped hedge; its garage has a door and no garage door |
 | `w1425233282` | black panels, dark roof (2026) |
+
+Put right 2026-12-27: the red tiled roof is `w1149756632`'s, not `w1149756633`'s, and `w1149756639` is a
+gabled garage, not a carport.
 
 `w1149756621` has `roofHeight` 1.6: the laser didn't measure it, and the map's hipped roof of 4.3 m is
 a low gabled one in Street View, as high as its neighbours'.
 
 ## Guessed
 
-- Which houses' colours may have changed since 2011.
+- Which houses' colours and gardens may have changed since 2011.
+- Sizes and places of openings are judged by eye, to a few decimetres.
 - `w1149756627`: its look is made up, as for any house nobody has seen.
-- Where on its wall each garage door is: the kit puts it in the wing that faces the street.
-- The gardens but those two, and everything behind the houses.
+- The front doors in the entrances under the gables of `w1149756623`, `624`, `625` and `632`, and the one of
+  `w1149756638`: hidden from the street.
+- The garages of `w1149756629` and `w1149756630`, and their right-hand windows: hidden by shrubs or
+  blurred, given as at `w1149756631`, a house of the same kind.
+- The windows of `w1149756633`, and everything behind the houses.
 
 ## Known gaps
 
-- Windows and doors as seen (`openings`): not given, the made-up ones stay.
-- The diamond-shaped vents in the gables, the pergola over `w1149756629`'s gate, the wall of boulders
-  before `w1149756624`, the mailboxes.
+- The diamond-shaped vents in the gables and the pergola over `w1149756629`'s gate.
+- The wall of boulders before `w1149756624` is piled in several courses; here it is one row.
