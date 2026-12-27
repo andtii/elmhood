@@ -3,34 +3,18 @@
 import { buses, homeBusDelays as busDelays, busNow, homePlan as busPlan } from '../buses/store.ts';
 import { reported, timetable, trainsSeen } from '../trains/timetable.ts';
 import { serverNow } from '../net/clock.ts';
+import { BACK, BODY, GOLD, head, heads, RULE, SOFT, write, type G } from '../world/boardDraw.ts';
 import { rail } from '../world/rail/railData.ts';
 import { busDots, busRows, clock, railAt, REACH, spread, trainRows, trainsOnLine, type BusDot } from './monitors.ts';
 
-type G = CanvasRenderingContext2D;
 export type MonitorKind = 'trains' | 'now' | 'buses';
 export const isMonitor = (k: string): k is MonitorKind => k === 'trains' || k === 'now' || k === 'buses';
 export const MONITORS: Record<MonitorKind, { w: number; h: number }> = { trains: { w: 850, h: 700 }, now: { w: 1000, h: 700 }, buses: { w: 850, h: 700 } };
 
-const HEAD = 'Fredoka, system-ui, sans-serif', BODY = 'Nunito, system-ui, sans-serif';
-const BACK = '#131A30', DIM = '#A9B4D0', SOFT = '#C9D1E6', SKY = '#A9D8EE', GOLD = '#F2C14E', RED = '#C9503A', NAVY = '#2E3A5C', CREAM = '#F6EFE4';
+const RED = '#C9503A', NAVY = '#2E3A5C', CREAM = '#F6EFE4';
 
 /** Where each monitor's text goes: its left edge and how wide it may be. */
 const TRAIN_COLS = { time: 36, place: 142, track: 446, train: 528, news: 726 }, BUS_COLS = { time: 36, line: 150, to: 250, bay: 620, news: 706 };
-
-function write(g: G, text: string, x: number, y: number, width = Infinity) {
-    let s = text;
-    while (g.measureText(s).width > width && s.length > 2) s = `${s.slice(0, -2).trimEnd()}…`;
-    g.fillText(s, x, y);
-}
-
-function head(g: G, title: string, right: string, w: number, warn = false) {
-    g.fillStyle = BACK; g.fillRect(0, 0, w, 700);
-    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-    g.fillStyle = '#FFFFFF'; g.font = `600 52px ${HEAD}`; g.fillText(title, 36, 72);
-    g.fillStyle = warn ? GOLD : SKY; g.font = `600 28px ${BODY}`; g.textAlign = 'right'; g.fillText(right, w - 36, 68); g.textAlign = 'left';
-}
-
-const heads = (g: G, y: number, l: [string, number][]) => { g.fillStyle = DIM; g.font = `600 24px ${BODY}`; for (const [t, x] of l) g.fillText(t, x, y); };
 
 function drawTrains(g: G) {
     const now = serverNow(), live = timetable.source === 'live', loading = timetable.source === 'loading', none = loading ? 'Hämtar tågen…' : 'Inga tåg de närmaste timmarna';
@@ -49,7 +33,7 @@ function drawTrains(g: G) {
     };
     heads(g, 118, [['Avgår', c.time], ['Till', c.place], ['Spår', c.track], ['Tåg', c.train], ['Ny tid', c.news]]);
     rows(122, leaving);
-    g.fillStyle = '#3B4770'; g.fillRect(36, 412, 778, 2);
+    g.fillStyle = RULE; g.fillRect(36, 412, 778, 2);
     heads(g, 450, [['Kommer', c.time], ['Från', c.place], ['Spår', c.track], ['Tåg', c.train], ['Ny tid', c.news]]);
     rows(454, coming);
 }
