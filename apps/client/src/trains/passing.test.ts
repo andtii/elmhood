@@ -1,5 +1,5 @@
 // When the trains go by a place along the line (passing.ts), held against where they are drawn: the real tracks, the sample's trains and
-// the freight trains, at the lookout tower south of Älmhult (town/sites/utkikstorn) and by a place north of the town.
+// the freight trains, at a place south of Älmhult. The lookout towers' own places: world/lookout/lookout.test.ts.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -69,7 +69,7 @@ describe('the trains that go by a place', () => {
 describe('what the board says', () => {
     const T = Date.parse('2026-12-10T13:00:00Z');       // 14:00 in Älmhult
     const call = (o: Partial<TrainCall> = {}): TrainCall => ({ id: 'a', ident: '1072', kind: 'oresund', product: 'Öresundståg', operator: '', from: 'Växjö', to: 'Malmö C', dir: 'S', track: '1', arr: T - MIN, dep: T, ...o });
-    const row = (c: TrainCall, from: number, now: number, north = false, told = true) => passRows([{ call: c, from, to: from + 5000, north } as Passing], now, told, 6)[0]!;
+    const row = (c: TrainCall, from: number, now: number, north = false, told = true) => passRows([{ call: c, from, to: from + 5000, north, left: !north } satisfies Passing], now, told, 6)[0]!;
 
     it('its time here, how long that is, and its time in Älmhult', () => {
         expect(row(call(), T + 3 * MIN, T - 9 * MIN)).toEqual({ time: '14:03', left: 'ca 12 min', soon: false, north: false, to: 'Malmö C', train: 'Öresundståg 1072', station: '14:00', news: '', made: false });

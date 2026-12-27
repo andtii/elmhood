@@ -1,5 +1,5 @@
 // The board of the trains that go by a place along the line: when each is there, how long that is, which way and where to, and its
-// time in Älmhult's timetable. A screen that shines, for a site between the towns to hang up (town/sites/utkikstorn): it keeps itself
+// time in Älmhult's timetable. A screen that shines, which the lookout towers hang up (world/lookout/): it keeps itself
 // up to date while somebody near has it in view, and is painted only when what it says has changed. What it says: passing.ts.
 import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { canvasPicture, repaint } from '@elmhood/town-kit';
@@ -22,12 +22,19 @@ function arrow(g: G, x: number, y: number, up: boolean) {
     g.beginPath(); g.moveTo(x + 13, m - 16 * s); g.lineTo(x + 26, m + 2 * s); g.lineTo(x + 17, m + 2 * s); g.lineTo(x + 17, m + 16 * s); g.lineTo(x + 9, m + 16 * s); g.lineTo(x + 9, m + 2 * s); g.lineTo(x, m + 2 * s); g.closePath(); g.fill();
 }
 
+/** What it says of its trains: beside the clock when there is something to know of them all, where there is none, and two lines at its foot. */
+export type BoardWords = { warn?: string; none: string; foot: [string, string] };
+const MAIN: BoardWords = {
+    none: 'Inga tåg de närmaste timmarna',
+    foot: ['Tiderna räknas ut från tågen och kan ändras. Tåg som inte stannar i Älmhult', 'syns först när de är nära. Godstågen finns inte i tidtabellen.'],
+};
+
 type Says = { clock: string; source: string; rows: PassRow[] };
-function draw(g: G, { clock, source, rows }: Says) {
-    const real = source === 'live' || source === 'loading', c = COLS;
-    head(g, 'Tåg som passerar här', real ? clock : `${clock} · exempel, inte riktiga tåg`, W, !real, H);
+function draw(g: G, { clock, source, rows }: Says, words: BoardWords) {
+    const warn = words.warn ?? (source === 'live' || source === 'loading' ? '' : 'exempel, inte riktiga tåg'), c = COLS;
+    head(g, 'Tåg som passerar här', warn ? `${clock} · ${warn}` : clock, W, !!warn, H);
     heads(g, 122, [['Här', c.time], ['Om', c.left], ['Mot', c.way], ['Tåg', c.train], ['Älmhult', c.station]]);
-    if (!rows.length) { g.fillStyle = SOFT; g.font = `600 36px ${BODY}`; g.fillText(source === 'loading' ? 'Hämtar tågen…' : 'Inga tåg de närmaste timmarna', c.time, 190); }
+    if (!rows.length) { g.fillStyle = SOFT; g.font = `600 36px ${BODY}`; g.fillText(source === 'loading' ? 'Hämtar tågen…' : words.none, c.time, 190); }
     rows.forEach((r, i) => {
         const y = 184 + i * 72;
         if (r.soon) { g.fillStyle = '#2A3763'; g.beginPath(); g.roundRect(20, y - 48, W - 40, 68, 14); g.fill(); }
@@ -40,15 +47,14 @@ function draw(g: G, { clock, source, rows }: Says) {
     });
     g.fillStyle = RULE; g.fillRect(36, 596, W - 72, 2);
     g.fillStyle = DIM; g.font = `600 24px ${BODY}`;
-    write(g, 'Tiderna räknas ut från tågen och kan ändras. Tåg som inte stannar i Älmhult', 36, 634, W - 72);
-    write(g, 'syns först när de är nära. Godstågen finns inte i tidtabellen.', 36, 668, W - 72);
+    words.foot.forEach((t, i) => write(g, t, 36, 634 + i * 34, W - 72));
 }
 
 /** The board of the trains by (x, z), `width` metres wide (its height follows), facing +z in its own frame. Null where nothing can be painted (tests). */
-export function passBoard(x: number, z: number, width: number): { mesh: Mesh; height: number; dispose(): void } | null {
+export function passBoard(x: number, z: number, width: number, words = MAIN): { mesh: Mesh; height: number; dispose(): void } | null {
     let says: Says = { clock: '', source: 'loading', rows: [] }, was = '', looked = -Infinity, lettered = false;
     const k = 1.25, height = (width * H) / W;
-    const tex = canvasPicture(W * k, H * k, (g) => { g.setTransform(k, 0, 0, k, 0, 0); draw(g, says); }, 8, 'seen');
+    const tex = canvasPicture(W * k, H * k, (g) => { g.setTransform(k, 0, 0, k, 0, 0); draw(g, says, words); }, 8, 'seen');
     if (!tex) return null;
     const look = () => {
         const now = serverNow();

@@ -1,12 +1,12 @@
-// When the trains go by a place along the line (the lookout tower south of Älmhult), read out of the very plans they are drawn
+// When the trains go by a place along the line (the lookout towers: world/lookout/), read out of the very plans they are drawn
 // from (plan.ts, line.ts), so what a board says is what one sees; and what a board there says of each. Pure, tested.
 import { type TrainCall } from '@elmhood/protocol';
 import { at, project, type Line } from '../world/rail/railData.ts';
 import { due, newTime } from './due.ts';
 import type { Phase, Plan } from './plan.ts';
 
-/** `from`: its front is there (ms); `to`: its last car has gone by; `north`: which way it goes there. */
-export type Passing = { call: TrainCall; from: number; to: number; north: boolean };
+/** `from`: its front is there (ms); `to`: its last car has gone by; `north`: which way it goes there; `left`: it has been at Älmhult by then. */
+export type Passing = { call: TrainCall; from: number; to: number; north: boolean; left: boolean };
 
 /** A place is by a track no farther off than this (m): both of a double track, none that turns off. */
 const BY = 9;
@@ -44,7 +44,9 @@ export function passingOf(p: Plan, x: number, z: number): Passing | null {
         // its last car may go by in a later part of the run
         let to = Infinity;
         for (const q of p.phases) { const w = placeOn(q.line, x, z), t = w && reaches(q, w.s + p.length); if (t != null && t >= from) to = Math.min(to, t); }
-        return { call: p.call, from, to: to < Infinity ? to : from + (p.length / Math.max(1, ph.v(from))) * 1000, north: on.north };
+        return { call: p.call, from, to: to < Infinity ? to : from + (p.length / Math.max(1, ph.v(from))) * 1000, north: on.north,
+            // (the world's middle is Älmhult's station)
+            left: on.north === z < 0 };
     }
     return null;
 }
@@ -65,10 +67,10 @@ const hm = (t: number) => fmt.format(new Date(t));
 /** What the board says of each. `told`: the trains are Trafikverket's and fresh (due.ts). `station`: its time in Älmhult's timetable;
  *  a freight train has none, and its time here is made up (`made`). */
 export function passRows(list: readonly Passing[], now: number, told: boolean, most: number): PassRow[] {
-    return list.slice(0, most).map(({ call: c, from, north }) => {
+    return list.slice(0, most).map(({ call: c, from, north, left }) => {
         const min = Math.ceil((from - now) / 60_000), made = c.kind === 'freight';
-        // northwards it comes here first and then to Älmhult, southwards it has left Älmhult
-        const d = made ? null : due(c, north && c.arr ? 'arr' : c.dep ? 'dep' : 'arr', now, told), t = d?.t ?? (north ? c.arr ?? c.dep : c.dep ?? c.arr);
+        // when it left Älmhult, or when it gets there
+        const d = made ? null : due(c, !left && c.arr ? 'arr' : c.dep ? 'dep' : 'arr', now, told), t = d?.t ?? (left ? c.dep ?? c.arr : c.arr ?? c.dep);
         return {
             time: hm(from), left: from <= now ? 'Nu!' : min <= 1 ? 'Strax' : min <= SURE ? `${min} min` : `ca ${min} min`, soon: from - now <= 60_000, north,
             to: c.to || (north ? 'Norrut' : 'Söderut'), train: made ? 'Godståg' : `${c.product} ${c.ident}`.trim(),
