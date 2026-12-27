@@ -2,16 +2,19 @@
 // their own and no make's shape (issue #676). Which car it is follows from the car's number, so everybody
 // sees the same one; the simulation knows nothing of it, a rare one is as long as any of its kind.
 // A model is made the first time one of it comes near, never before.
-import { Color } from 'three';
-import { MODELS, carLength, mix } from '@elmhood/traffic';
+// After them the town's own three (townCars.ts), one of each, told by their ids.
+import { Color, type MeshStandardMaterial } from 'three';
+import { MODELS, TOWN_FIRST, carLength, isTownCar, mix } from '@elmhood/traffic';
 import { HEAD, LEFT_LAMP, PAINT, RIGHT_LAMP, TAIL, VehicleBuilder, surface } from '../vehicles/builder.ts';
 import { type CarSpec } from '../vehicles/carBody.ts';
 import { band, roundLamps } from '../vehicles/trim.ts';
 import { Fleet } from '../vehicles/fleet.ts';
 import type { Words } from '../sightings.ts';
-import { vehicleMaterial } from '../vehicles/material.ts';
+import { pictured, vehicleMaterial } from '../vehicles/material.ts';
 import { whole } from '../world/slots.ts';
 import { axles, carModels, modelOf, modelParts, type CarModel } from './models.ts';
+import { townPicture } from './livery.ts';
+import { TOWN } from './townCars.ts';
 
 /** One driving car in so many is rare. */
 export const ONE_IN = 45;
@@ -24,12 +27,16 @@ const ALL = typeof location !== 'undefined' && new URLSearchParams(location.sear
 
 export type RareCar = {
     id: string; name: string;
+    /** the simulation's kind of car it is, as long as those */
+    kind: number;
     /** its engine: a big V8, a whining electric one, a puttering little one (ambience/) */
     sound: 'v8' | 'whine' | 'putter';
     paint: Color;
     /** what there is to see of its breath on a cold day */
     exhaust: boolean;
     spec: CarSpec;
+    /** it has something of the town's own picture on it (livery.ts): its paint, by where in it a point of the body is (vehicles/builder.ts), and its plates */
+    livery?: VehicleBuilder['livery'];
     /** what no other car has; `z(d)`: d metres back from the nose */
     more(b: VehicleBuilder, s: CarSpec, z: (d: number) => number): void;
 };
@@ -44,10 +51,10 @@ const pair = (b: VehicleBuilder, x0: number, x1: number, y0: number, y1: number,
 
 const [PEA, FLASH, RUMBLE, DREAM] = [carLength(0), carLength(16), carLength(32), carLength(48)] as const;
 
-/** One for each of the simulation's four lengths. */
+/** One for each of the simulation's four lengths, then the town's own. */
 export const RARE: readonly RareCar[] = [
     {
-        id: 'artan', name: 'Ärtan', sound: 'putter', paint: new Color('#8fc04a'), exhaust: true,
+        id: 'artan', name: 'Ärtan', kind: 0, sound: 'putter', paint: new Color('#8fc04a'), exhaust: true,
         spec: { // round as a pea, a cream-coloured roof
             len: PEA, width: 1.62, sill: 0.24, axles: axles(PEA), wheel: { r: 0.31, w: 0.17, rim: 0.2, spokes: 9 },
             deck: [[0, 0.62], [0.08, 0.78], [0.35, 0.93], [0.8, 1.0], [2.9, 1.04], [3.4, 0.98], [3.75, 0.82], [3.9, 0.66]],
@@ -72,7 +79,7 @@ export const RARE: readonly RareCar[] = [
         },
     },
     {
-        id: 'blixten', name: 'Blixten', sound: 'whine', paint: new Color('#2f7fd6'), exhaust: false,
+        id: 'blixten', name: 'Blixten', kind: 16, sound: 'whine', paint: new Color('#2f7fd6'), exhaust: false,
         spec: { // low and wide, electric: a line of light from side to side at both ends, a wing
             len: FLASH, width: 1.96, sill: 0.13, axles: axles(FLASH), wheel: { r: 0.35, w: 0.27, rim: 0.28, spokes: 5 }, darkRoof: true,
             deck: [[0, 0.42], [0.08, 0.52], [0.5, 0.66], [1.05, 0.78], [2.2, 0.78], [3.5, 0.86], [4.3, 0.88], [4.6, 0.82]],
@@ -95,7 +102,7 @@ export const RARE: readonly RareCar[] = [
         },
     },
     {
-        id: 'mullret', name: 'Mullret', sound: 'v8', paint: new Color('#f0a81c'), exhaust: true,
+        id: 'mullret', name: 'Mullret', kind: 32, sound: 'v8', paint: new Color('#f0a81c'), exhaust: true,
         spec: { // long bonnet, short tail, wide wheels: two black stripes and an engine that sticks up
             len: RUMBLE, width: 1.93, sill: 0.17, axles: axles(RUMBLE), wheel: { r: 0.36, w: 0.29, rim: 0.23, spokes: 5 },
             deck: [[0, 0.66], [0.07, 0.8], [0.4, 0.87], [1.7, 0.95], [3.4, 0.98], [4.1, 1.03], [4.6, 1.04], [4.7, 0.96]],
@@ -127,7 +134,7 @@ export const RARE: readonly RareCar[] = [
         },
     },
     {
-        id: 'dromaket', name: 'Drömåket', sound: 'v8', paint: new Color('#55b8b4'), exhaust: true,
+        id: 'dromaket', name: 'Drömåket', kind: 48, sound: 'v8', paint: new Color('#55b8b4'), exhaust: true,
         spec: { // a long cruiser with fins and a white roof, chrome wherever there is room for it
             len: DREAM, width: 1.98, sill: 0.2, axles: axles(DREAM), wheel: { r: 0.35, w: 0.21, rim: 0.23, spokes: 9 }, roof: '#f6f3e8',
             deck: [[0, 0.72], [0.07, 0.85], [0.4, 0.92], [1.6, 0.97], [4.0, 0.98], [5.1, 0.95], [5.3, 0.86]],
@@ -159,13 +166,15 @@ export const RARE: readonly RareCar[] = [
             b.box(-0.012, 0.012, 0.93, 1.02, z(0.3), z(0.52), CHROME);
         },
     },
+    ...TOWN,
 ];
+const OWN = RARE.length - TOWN.length;
 
 /** Which rare car `id` of this `kind` is, or -1: nearly all are not. */
-export const rareOf = (kind: number, id: number): number => (ALL || mix(id % 999983, 7919) % ONE_IN === 0 ? (kind >> 4) % MODELS : -1);
+export const rareOf = (kind: number, id: number): number => (isTownCar(id) ? OWN + id - TOWN_FIRST : ALL || mix(id % 999983, 7919) % ONE_IN === 0 ? (kind >> 4) % MODELS : -1);
 
 const made: (CarModel | undefined)[] = [], making: (Generator<void, CarModel> | undefined)[] = [];
-const partsOf = (i: number) => modelParts(RARE[i]!.spec, (b, z) => RARE[i]!.more(b, RARE[i]!.spec, z));
+const partsOf = (i: number) => modelParts(RARE[i]!.spec, (b, z) => RARE[i]!.more(b, RARE[i]!.spec, z), RARE[i]!.livery);
 export const rareModel = (i: number): CarModel => made[i] ??= whole(partsOf(i));
 /** Is model `i` made? Else one part more of it is, for who asks in every picture: the first of a kind comes in sight far off, and took 40 ms at once. */
 export function rareReady(i: number): boolean {
@@ -180,13 +189,14 @@ export function drivenModel(kind: number, id: number): CarModel {
     return r < 0 ? carModels()[modelOf(kind, id)]! : rareModel(r);
 }
 
+let own: MeshStandardMaterial | null = null;
 /** The rare ones drawn: a fleet each, once there is one. */
 export class RareFleets {
     readonly list: (Fleet | undefined)[] = [];
     constructor(private add: (f: Fleet) => void) {}
     of(i: number): Fleet {
         let f = this.list[i];
-        if (!f) { f = this.list[i] = new Fleet(`rare: ${RARE[i]!.id}`, [rareModel(i).geo], vehicleMaterial, ALL ? { near: 40, mid: 40, far: 100 } : { near: 4, mid: 4, far: 12 }); this.add(f); }
+        if (!f) { f = this.list[i] = new Fleet(`rare: ${RARE[i]!.id}`, [rareModel(i).geo], RARE[i]!.livery ? own ??= pictured(townPicture()) : vehicleMaterial, ALL ? { near: 40, mid: 40, far: 100 } : { near: 4, mid: 4, far: 12 }); this.add(f); }
         return f;
     }
     flush() { for (const f of this.list) f?.flush(); }

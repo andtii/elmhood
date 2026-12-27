@@ -3,6 +3,7 @@
 // Plain TypeScript the Velt server compiles too. Only + - * / and integer hashing: no Math.sin
 // or friends, whose last bits differ between engines.
 import type { Graph } from './graph.ts';
+import { isTownCar } from './townCars.ts';
 
 import type { CarSeg } from '../../protocol/src/cars.ts';
 export type { CarSeg } from '../../protocol/src/cars.ts';
@@ -41,6 +42,7 @@ export function pick(g: Graph, lane: number, seed: number, step: number): number
   const p = g.paths[lane];
   const n = p.next.length;
   if (n == 0) return -1;
+  if (isTownCar(seed)) return pickInTown(g, lane, seed, step);
   if (n == 1 && p.end == 0) return p.next[0];
   let total = p.end;
   for (const w of p.weight) total += w;
@@ -50,6 +52,20 @@ export function pick(g: Graph, lane: number, seed: number, step: number): number
     if (r < 0) return p.next[i];
   }
   return p.end > 0 ? -1 : p.next[n - 1]; // the rest is the weight of turning in at a garage
+}
+
+/** The same for one of the town's own cars: only on to paths that stay in the middle of town, and never to a trip's end. */
+function pickInTown(g: Graph, lane: number, seed: number, step: number): number {
+  const p = g.paths[lane];
+  let total = 0, last = -1;
+  for (let i = 0; i < p.next.length; i++) if (g.town[p.next[i]]) { total += p.weight[i]; last = p.next[i]; }
+  let r = (mix(seed, step) % 10007) / 10007 * total;
+  for (let i = 0; i < p.next.length; i++) {
+    if (!g.town[p.next[i]]) continue;
+    r -= p.weight[i];
+    if (r < 0) return p.next[i];
+  }
+  return last;
 }
 
 /** Where a car is on its route: path, step, metres along it, and the path before (-1 unknown). */

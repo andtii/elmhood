@@ -83,6 +83,8 @@ export async function loadTraffic(dir: string, key: string = "", links: LinkFile
     console.log(`traffic: ${g.paths.length} lane paths from ${path} (graph ${g.hash})`);
     const tr = new Traffic(g, seed != 0 ? seed : Date.now(), shares);
     tr.ids(idFirst(index), idLast(index));
+    // the town's own cars, one of each, are Älmhult's (packages/traffic townCars.ts)
+    tr.townCars = key == "";
     return tr;
   } catch (e) {
     console.log(`traffic: could not read ${path}: ${e.message}`);

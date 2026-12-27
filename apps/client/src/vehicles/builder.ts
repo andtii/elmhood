@@ -18,12 +18,18 @@ export const BODY = 0, ROLLS = 1, STEERS_ROLLING = 2, STEERS = 3, AXLE = 4, SLID
 export type Surface = { c: Color; kind: number; rough: number; metal: number };
 export const surface = (c: string, rough = 0.6, metal = 0, kind = PLAIN): Surface => ({ c: new Color(c), kind, rough, metal });
 
+/** What is drawn on, from the car's own picture (material.ts `pictured`): a point of it, 0..1 from its lower left; a stretch, left, foot, right, top. */
+export type At = [number, number];
+export type Cut = readonly [x0: number, y0: number, x1: number, y1: number];
+/** In a part's z: its colour is multiplied by the picture's. */
+export const PICTURED = 9;
+
 /** The dark of a joint between panels, a door's edge. */
 export const SEAM = surface('#15161a', 0.7);
 
 /** Where a part turns: the wheel's middle (x, height = radius, z), and how; a door's leaf: how far along it slides (x). */
 type Part = { x: number; y: number; z: number; how: number };
-const STILL: Part = { x: 0, y: 0, z: 0, how: BODY };
+const STILL: Part = { x: 0, y: 0, z: 0, how: BODY }, DRAWN_ON: Part = { x: 0, y: 0, z: PICTURED, how: BODY };
 type Tri = { p: [V3, V3, V3]; s: Surface; part: Part; uv?: [V2, V2, V2] };
 type V2 = [number, number];
 
@@ -43,12 +49,16 @@ export class VehicleBuilder {
     /** which model what comes next belongs to: the near one, both, the far one, or (wheels) the near one's in full or the middle one's */
     into: 'near' | 'both' | 'far' | 'wheels' | 'mid' = 'both';
     part: Part = STILL;
+    /** a car whose paint is a picture: where in it a point of the body is, on a face that looks towards `out` (`hangs`: on what hangs on it, a mirror) */
+    livery: ((p: V3, out: V3, hangs: boolean) => At) | null = null;
 
     /** A triangle facing `out`. */
     tri(a: V3, b: V3, c: V3, s: Surface, out: V3, uv?: [V2, V2, V2]) {
+        let part = this.part;
+        if (this.livery && s.kind === PAINT && !uv) { const at = this.livery, hangs = this.into === 'wheels' || this.into === 'mid'; uv = [at(a, out, hangs), at(b, out, hangs), at(c, out, hangs)]; part = DRAWN_ON; }
         const n = normalOf([a, b, c]);
         const flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0;
-        this.lists[this.into].push({ p: flip ? [a, c, b] : [a, b, c], s, part: this.part, uv: uv && flip ? [uv[0], uv[2], uv[1]] : uv });
+        this.lists[this.into].push({ p: flip ? [a, c, b] : [a, b, c], s, part, uv: uv && flip ? [uv[0], uv[2], uv[1]] : uv });
     }
     quad(a: V3, b: V3, c: V3, d: V3, s: Surface, out: V3) { this.tri(a, b, c, s, out); this.tri(a, c, d, s, out); }
 
@@ -82,6 +92,14 @@ export class VehicleBuilder {
     sheet([a, b, c, d]: [V3, V3, V3, V3], s: Surface, out: V3) {
         this.tri(a, b, c, s, out, [[0, 0], [1, 0], [1, 1]]);
         this.tri(a, c, d, s, out, [[0, 0], [1, 1], [0, 1]]);
+    }
+
+    /** The same with a stretch of the car's own picture on it. */
+    drawnOn([a, b, c, d]: [V3, V3, V3, V3], [x0, y0, x1, y1]: Cut, s: Surface, out: V3) {
+        this.part = DRAWN_ON;
+        this.tri(a, b, c, s, out, [[x0, y0], [x1, y0], [x1, y1]]);
+        this.tri(a, c, d, s, out, [[x0, y0], [x1, y1], [x0, y1]]);
+        this.part = STILL;
     }
 
     /** A lamp's glass, with what is behind it drawn on it (material.ts): corners from the bottom at the car's middle; `u` how far across it they are, 0 at the middle, 1 at the corner of the car, over 1 round it. `blinks`: a tail lamp with the indicator in it. */
