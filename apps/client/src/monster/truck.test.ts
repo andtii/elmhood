@@ -5,7 +5,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { sim } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import type { Who } from '../taxi/ahead.ts';
-import { Car, TOP, type Round } from '../taxi/car.ts';
+import { TOWN } from '../taxi/ahead.ts';
+import { Car, type Round } from '../taxi/car.ts';
 import { ROUGH, TRUCK } from './truck.ts';
 
 const DT = 1 / 60;
@@ -42,14 +43,14 @@ function field(jump: [number, number, number] | null, boxes: [number, number][] 
 }
 
 describe('the monster truck', () => {
-    it('goes over a field as fast as it may there, and never over 50', () => {
+    it('goes over a field as fast as it may there, and on a street as fast as that allows', () => {
         const { car, round, go } = field(null);
         go(8);
         expect(car.ride.v).toBeGreaterThan(ROUGH * 0.95);
         expect(car.ride.v).toBeLessThanOrEqual(ROUGH + 0.01);
         round.street = true; round.limit = 60 / 3.6;
         go(8);
-        expect(car.ride.v).toBeLessThanOrEqual(TOP + 0.01);
+        expect(car.ride.v).toBeCloseTo(60 / 3.6, 1);
     });
     it('climbs a crushed car, which a taxi would stop at', () => {
         const { car, go } = field(null, [[-25, 0.65]]);

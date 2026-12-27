@@ -9,8 +9,10 @@ export type Feed = { n: number; t: number; items: FeedItem[] };
 
 export const feeds = new Map<string, Feed>();
 
-/** Bodies of layers farther than this from the player get no capsule (m). */
-export const FEED_RANGE = 30;
+/** Bodies of layers farther than this from the player get no capsule (m). Farther for whoever drives fast (taxi/around.ts), who has to stop for them. */
+const AT_LEAST = 30;
+export let FEED_RANGE = AT_LEAST;
+export const feedsReach = (m: number) => { FEED_RANGE = Math.max(AT_LEAST, m); };
 
 export function feed(name: string): Feed {
     let f = feeds.get(name);

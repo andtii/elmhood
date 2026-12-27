@@ -5,8 +5,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { DRIVE_HALF_LEN, DRIVE_HALF_WID } from '@elmhood/protocol';
 import { sim } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
-import type { Who } from './ahead.ts';
-import { Car, TOP, type Round } from './car.ts';
+import { TOP, TOWN, stopping, type Who } from './ahead.ts';
+import { Car, type Round } from './car.ts';
 
 const DT = 1 / 60;
 beforeAll(async () => { await RAPIER.init(); });
@@ -21,7 +21,7 @@ function town(boxes: [number, number, number][] = []) {
     world.step();
     sim.world = world;
     const b = new PlayerBody(RAPIER, world), car = new Car(RAPIER, 0, 0, 0, 0);
-    const round: Round = { who: [], n: 0, zebras: [], closed: null, limit: TOP, pace: 1, edge: () => false };
+    const round: Round = { who: [], n: 0, zebras: [], closed: null, limit: TOWN, pace: 1, edge: () => false };
     const who: Who[] = [];
     round.who = who;
     /** the least room there has been between the car as it moved and somebody (m; under 0: it hit them) */
@@ -45,11 +45,11 @@ function town(boxes: [number, number, number][] = []) {
 }
 
 describe('the taxi', () => {
-    it('drives off, never over 50 km/h, the player in its middle', () => {
+    it('drives off, never over the limit, the player in its middle', () => {
         const { b, car, go } = town();
         go(12);
-        expect(car.ride.v).toBeGreaterThan(TOP * 0.95);
-        expect(car.ride.v).toBeLessThanOrEqual(TOP + 0.01);
+        expect(car.ride.v).toBeGreaterThan(TOWN * 0.95);
+        expect(car.ride.v).toBeLessThanOrEqual(TOWN + 0.01);
         expect(Math.hypot(b.curr.x - car.x, b.curr.z - car.z)).toBeLessThan(0.01);
         expect(car.y).toBeCloseTo(0, 1);
     });
@@ -137,6 +137,37 @@ describe('nobody is hit', () => {
         t.go(12);
         expect(t.car.z).toBeLessThan(-60);
         expect(t.least()).toBeGreaterThan(1);
+    });
+    it('stops for whoever stands in the road, a wall and a closed crossing at 80 and at 100', () => {
+        for (const kmh of [80, 100]) {
+            const t = town();
+            t.round.limit = kmh / 3.6;
+            t.who.push(person(0.5, -230));
+            let top = 0;
+            t.go(30, 1, 0, false, () => { top = Math.max(top, t.car.ride.v); });
+            expect(top * 3.6, `${kmh}`).toBeGreaterThan(kmh * 0.95);
+            expect(t.least(), `${kmh}`).toBeGreaterThan(1);
+            const wall = town([[-230, -240, 3]]);
+            wall.round.limit = kmh / 3.6;
+            wall.go(30);
+            expect(wall.car.z - DRIVE_HALF_LEN, `${kmh}`).toBeGreaterThan(-230);
+            const train = town();
+            train.round.limit = kmh / 3.6;
+            train.round.closed = { x: 0, z: -230, line: 5, dir: [0, 1], half: 4 };
+            train.go(30);
+            expect(train.car.z - DRIVE_HALF_LEN, `${kmh}`).toBeGreaterThan(-225.5);
+        }
+    });
+    it('stops for a child who runs out as it comes at 80 or 100, from as far off as it can stop', () => {
+        for (const v of [80 / 3.6, TOP]) for (const speed of [1.4, 3, 5]) for (const more of [6, 12, 20]) {
+            let off = 0;
+            while (stopping(off) < v) off++;
+            const t = town(), child = person(-5, -230, 0, 0, 0.25);
+            t.round.limit = v;
+            t.who.push(child);
+            t.go(25, 1, 0, false, () => { if (!child.vx && t.car.z - DRIVE_HALF_LEN - child.z < off + more) child.vx = speed; if (child.x > 5) child.vx = 0; });
+            expect(t.least(), `${(v * 3.6).toFixed(0)} km/h, ${speed} m/s, ${more} m`).toBeGreaterThan(0.2);
+        }
     });
     it('stops for a child who runs out from the side as it comes at 50', () => {
         // the child sets off at 3 m/s from 3 m beside the lane, when the car is so far off that it can stop

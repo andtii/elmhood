@@ -1,7 +1,8 @@
 // The monster truck as one drives it: the taxi's car (taxi/car.ts) with a monster truck's numbers. Big
 // wheels and high: it climbs what a taxi can't, goes over grass and gravel as fast as on a street
-// (never more than the street allows, and never over 50), and over a crest it flies.
-import { CAR, TOP, type CarSpec } from '../taxi/car.ts';
+// (there never more than the street allows), and over a crest it flies.
+import { TOP } from '../taxi/ahead.ts';
+import { CAR, type CarSpec } from '../taxi/car.ts';
 
 /** Off the streets it may go this fast (m/s): on the track, the gravel, a field. */
 export const ROUGH = 40 / 3.6;

@@ -52,7 +52,7 @@ dead in an empty street is the first thing a child would meet.
 
 **Driving.** W and S (the right and left trigger; two buttons on a touch screen) for gas and brake, then back; A and D (the
 stick) steer. X gets out when it stands. It keeps the street's limit by itself (40 on half of the lane kilometres, 50 on a
-quarter), never over 50 km/h; 7 km/h off the streets, so nobody races over the square; slower on ice, as the town's cars
+quarter, up to 100 out in the country); 7 km/h off the streets, so nobody races over the square; slower on ice, as the town's cars
 (`pace`). Not in a game, and no flying. The kommun's border and deep water stop it as they stop a bicycle.
 
 "Till vägen" (after a moment stuck, or on the wrong side) puts it in the right lane nearest, when nobody is there.
@@ -70,6 +70,8 @@ Three layers, so that no single one has to be perfect:
    | 30 km/h | 4.3 m | 2.1 m | 9 m ahead |
    | 40 km/h | 7.7 m | 2.8 m | 13 m |
    | 50 km/h | 12.1 m | 3.5 m | 18 m |
+   | 80 km/h | 30.9 m | 5.6 m | 49 m |
+   | 100 km/h | 48.2 m | 6.9 m | 72 m |
 
    0.25 s is a guess at how old another player's place can be. At a zebra with somebody at it the car stops as the town's cars do.
 2. **People keep out of its way.** Townsfolk wait at the kerb for cars (`roadClear`); the taxis go in the same list. That

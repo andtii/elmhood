@@ -3,9 +3,11 @@
 // is what makes sure that nobody is hit. What is solid it feels for itself (car.ts).
 import { DRIVE_HALF_LEN, DRIVE_HALF_WID } from '@elmhood/protocol';
 
+/** The highest limit on the roads here (100 km/h): nothing driven goes faster. And 50 km/h, the most in a town (m/s). */
+export const TOP = 100 / 3.6, TOWN = 50 / 3.6;
 /** The braking it counts on (m/s²; it can do 8), how short of somebody its bumper stops (m), and how long before the brakes bite (s): another player's place is that old. */
 export const PLAN = 6.5, SHORT = 2.5, LATE = 0.25;
-/** Room on each side of the car (m), and how far ahead in time somebody on the move is looked for (s). */
+/** Room on each side of the car (m), and how far ahead in time somebody on the move is looked for at least (s). */
 const ASIDE = 0.45, SOON = 1.2;
 /** Somebody this near a zebra's middle is about to cross (m, as the town's cars have it: packages/traffic CROSS_NEAR). */
 export const AT_ZEBRA = 5;
@@ -31,6 +33,9 @@ export const stopping = (d: number) => {
 /** How far ahead of its bumper it has to look at `v` m/s (m). */
 export const lookFor = (v: number) => { const s = Math.abs(v); return SHORT + s * LATE + (s * s) / (2 * PLAN) + 3; };
 
+/** How far ahead in time somebody on the move is looked for at `v` m/s (s): faster than in a town, as long as it is on its way to where it could stop. */
+const soonAt = (v: number) => (Math.abs(v) > TOWN + 0.1 ? Math.max(SOON, lookFor(v) / Math.abs(v) + 0.3) : SOON);
+
 /** How far along its way (m, from its middle) somebody at (px, pz) is met; FAR when it passes them. */
 function met(c: Going, px: number, pz: number, r: number, reach: number): number {
     const way = c.v < 0 ? -1 : 1, v = Math.max(2, Math.abs(c.v)), bend = c.rate / v, wide = DRIVE_HALF_WID + ASIDE + r;
@@ -47,12 +52,12 @@ function met(c: Going, px: number, pz: number, r: number, reach: number): number
 
 /** The most speed (m/s) the way it goes that people allow: whoever is on it, or will be in a moment. */
 export function forPeople(c: Going, who: readonly Who[], n: number): number {
-    const look = lookFor(c.v), reach = DRIVE_HALF_LEN + look;
+    const look = lookFor(c.v), reach = DRIVE_HALF_LEN + look, soon = soonAt(c.v);
     let most = FAR;
     for (let i = 0; i < n; i++) {
         const w = who[i]!;
         if (Math.abs(w.x - c.x) > reach + 4 || Math.abs(w.z - c.z) > reach + 4 || w.y > c.y + 2.2 || w.y + w.h < c.y - 1.5) continue;
-        for (let t = 0; t <= SOON; t += 0.3) {
+        for (let t = 0; t <= soon; t += 0.3) {
             const s = met(c, w.x + w.vx * t, w.z + w.vz * t, w.r, reach);
             if (s < FAR) most = Math.min(most, stopping(s - DRIVE_HALF_LEN - w.r - SHORT));
             if (w.vx === 0 && w.vz === 0) break;
