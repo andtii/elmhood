@@ -125,7 +125,7 @@ export const Menu = component(() => {
                         : <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />}
                     {flashlight.dark && <Toggle icon="torch" label="Ficklampa" k="Q" on={flashlight.on} onChange={toggleFlashlight} />}
                     {!AMBIENCE_OFF && <Sounds />}
-                    {AIR_RADIO && <Toggle icon="radio" label="Lyssna på flygradion (test)" on={air.state !== 'off'} onChange={() => airRadio.toggle()} />}
+                    {AIR_RADIO && <Toggle icon="radio" label="Lyssna på flygradion" on={air.state !== 'off'} onChange={() => airRadio.toggle()} />}
                     <Toggle icon="mic" label={`Mikrofon: ${{ near: 'de som står nära', game: 'de i spelet', call: 'de i samtalet' }[talk.to]} hör dig`} k="U" on={voiceHud.on} onChange={() => toggleMic()} />
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />
                     <Toggle icon="gauge" label="Prestanda: fps, hack, vad tiden går till" on={view.perf} onChange={togglePerf} />

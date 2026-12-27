@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { musicTaken, takeMusic } from '../radio/ownMusic.ts';
-import { air, AIR_CHANNELS, AirRadio, airUrl, RETRY } from './airRadio.ts';
+import type { Plane } from '@elmhood/protocol';
+import { air, AIR_CHANNELS, AirRadio, airUrl, HIGH, planesNear, RETRY } from './airRadio.ts';
+
+// (the planes are asked for from our own server: not in a test)
+vi.mock('./sky.ts', () => ({ planeSky: { planes: [] }, watchPlanes: () => () => {} }));
 
 class Fake {
     src = ''; volume = 1; plays: string[] = [];
@@ -9,8 +13,8 @@ class Fake {
     pause() {} load() {}
     removeAttribute() { this.src = ''; }
 }
-let el: Fake, r: AirRadio;
-beforeEach(() => { vi.useFakeTimers(); el = new Fake(); r = new AirRadio(() => el as never); air.channel = AIR_CHANNELS[0].id; });
+let el: Fake, r: AirRadio, near: string[];
+beforeEach(() => { vi.useFakeTimers(); el = new Fake(); near = ['SAS612']; r = new AirRadio(() => el as never, () => near); air.channel = AIR_CHANNELS[0].id; });
 afterEach(() => { r.stop(); vi.useRealTimers(); });
 
 describe('the air radio', () => {
@@ -38,6 +42,19 @@ describe('the air radio', () => {
         expect(air.state).toBe('waiting');
         game(); r.check(false);
         expect(el.src).toBe(airUrl(AIR_CHANNELS[0].id));
+    });
+    it('is heard only while there is a plane to listen for', () => {
+        r.listen(); el.onplaying!();
+        near = []; r.check(false);
+        expect([air.state, el.src, air.near]).toEqual(['empty', '', '']);
+        near = ['FIN2L', 'KLC93C']; r.check(false);
+        expect([air.state, el.src, air.near]).toEqual(['opening', airUrl(air.channel), 'FIN2L, KLC93C']);
+    });
+    it('listens for planes high up within 40 NM, the nearest first, moved on from their last report', () => {
+        const p = (call: string, lat: number, alt: number, trk = 0): Plane => ({ id: call, call, type: '', cat: 'A3', lat, lon: 14.137, alt, gs: 230, trk, vs: 0, at: 0 });
+        const sky = [p('FAR', 57.3, 11000), p('NEAR', 56.6, 11000), p('LOW', 56.55, HIGH - 100), p('IN', 57.2, 11000), p('LEAVING', 57.2, 11000), p('COMING', 57.25, 11000, 180)];
+        expect(planesNear(sky, 0)).toEqual(['NEAR', 'IN', 'LEAVING']);
+        expect(planesNear(sky, 60_000)).toEqual(['NEAR', 'COMING']);
     });
     it('asks a broken stream again a few times, longer and longer apart, and then no more', () => {
         r.listen();
