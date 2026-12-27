@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { HALF, onStrip } from '../airplane/field.ts';
+import { STAND } from '../airplane/flight.ts';
 import { outside, pastBorder } from '../world/border.ts';
 import { inClearing } from '../world/nature/clearings.ts';
-import { HIDE, MID, N, RING, SEA, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
+import { FIELD_OUT, HIDE, MID, N, RING, SEA, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
 
 /** Walks (`ground`: not in the air) in a line from (x0, z0) to (x1, z1), 1.2 m between the looks. */
 function go(w: Walked, x0: number, z0: number, x1: number, z1: number, ground = true) {
@@ -47,12 +49,16 @@ describe('who sees the portal in the wood', () => {
         go(w, ...near, ...far);
         expect(w.keep()).toBe(false);
     });
-    it('and whoever comes home through it', () => {
-        const w = new Walked();
-        w.look(SHORE_OUT.x, SHORE_OUT.z, true);
-        expect(w.shown).toBe(false);
-        w.look(WOOD_BACK.x, WOOD_BACK.z, true);
-        expect(w.shown).toBe(true);
+    it('nor whoever has come home from the beach, to the airfield or by the map', () => {
+        for (const at of [FIELD_OUT, WOOD_BACK]) {
+            const w = go(new Walked(), ...far, ...near);
+            w.look(SHORE_OUT.x, SHORE_OUT.z, true);
+            w.look(at.x, at.z, true);
+            expect(w.shown).toBe(false);
+            expect(w.keep()).toBe(false);
+            w.look(near[0], near[1], true);
+            expect(go(w, ...near, near[0], near[1] - 3).shown).toBe(false);
+        }
     });
 });
 
@@ -64,9 +70,22 @@ describe('there and back', () => {
         expect(through('at', WOOD.x, WOOD.z - 4, false)).toBe('');
         expect(through('inside', SHORE.x, SHORE.z, false)).toBe('home');
         for (const p of [WOOD_BACK, SHORE_OUT]) expect(through('inside', p.x, p.z, true)).toBe('');
-        // (and walks away from it, going on)
+        // (from the wood's one goes on away from it)
         expect(wood.local(WOOD_BACK.x - Math.sin(WOOD_BACK.yaw), WOOD_BACK.z - Math.cos(WOOD_BACK.yaw)).ahead).toBeGreaterThan(5.5);
-        expect(shore.local(SHORE_OUT.x - Math.sin(SHORE_OUT.yaw), SHORE_OUT.z - Math.cos(SHORE_OUT.yaw)).ahead).toBeGreaterThan(8.5);
+    });
+    it('the way home is seen as one comes out: near, ahead, a little to the right, its face turned here, on dry sand', () => {
+        const dx = SHORE.x - SHORE_OUT.x, dz = SHORE.z - SHORE_OUT.z, off = Math.atan2(dx, -dz), { ahead, side } = shore.local(SHORE_OUT.x, SHORE_OUT.z);
+        expect(Math.hypot(dx, dz)).toBeLessThan(22);
+        expect(off).toBeGreaterThan(0.2);
+        expect(off).toBeLessThan(0.65);
+        expect(Math.abs(side) / ahead).toBeLessThan(0.1);
+        expect(rise(SHORE.x - MID.x, SHORE.z - MID.z)).toBeGreaterThan(0.2);
+    });
+    it('and leads to the airfield: in the kommun, off the strip, clear of where the plane stands', () => {
+        expect(outside(FIELD_OUT.x, FIELD_OUT.z)).toBe(0);
+        const from = (p: { x: number; z: number }) => Math.hypot(p.x - FIELD_OUT.x, p.z - FIELD_OUT.z);
+        expect(from(onStrip(336))).toBeGreaterThan(HALF + 5);
+        expect(from(onStrip(STAND.s, STAND.w))).toBeGreaterThan(12);
     });
     it('the portal stands in the kommun, where one can walk up to it, a few steps from the place asked for', () => {
         for (let m = -1; m < 8; m++) for (const s of [-1.8, 0, 1.8]) expect(outside(WOOD.x + s, WOOD.z - m)).toBe(0);

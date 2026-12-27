@@ -364,9 +364,9 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     return {
         update, setExpression, talk,
         get expression() { return expr; },
-        /** The mug: how much it is out (0..1) and how far it is lifted to the mouth (0..1). */
         /** A glass is in the right hand, or no longer. */
         glass: (on: boolean) => { glass = on; },
+        /** The mug: how much it is out (0..1) and how far it is lifted to the mouth (0..1). */
         get beer() { return { out: mW, sip }; },
         /** How much the figure wears its jogging and ski gear (0..1 each), how out of breath it is, and
          *  where it is in its stride (0..1): for the gear on it (elljus/gear.ts) and the panting. */

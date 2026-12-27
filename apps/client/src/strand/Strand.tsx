@@ -1,8 +1,9 @@
-// The secret portal in the wood (docs/agents/86-strand.md): there only for who has walked up to it, with nothing that tells
+// The secret portal in the wood (docs/agents/87-strand.md): there only for who has walked up to it, with nothing that tells
 // of it from afar, and the beach behind it (beach.ts) while one is there. What the beach changes, the sun and the summer,
 // goes by where one is, so whichever way one leaves, by the portal, the map or a friend, the town is as it was.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
+import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { Group } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me, teleport, travel } from '../state.ts';
@@ -13,9 +14,10 @@ import { trunkTrimesh } from '../physics/trunks.ts';
 import { setOverrides } from '../sky/environment.ts';
 import { watched } from '../version/watch.ts';
 import { heightAt } from '../world/terrain.ts';
+import { loadTile } from '../world/tileIndex.ts';
 import { arch, type Arch } from './arch.ts';
 import type { Beach } from './beach.ts';
-import { onStrand, SHORE_OUT, WOOD, WOOD_BACK } from './place.ts';
+import { FIELD_OUT, onStrand, SHORE_OUT, WOOD } from './place.ts';
 import { strand, strandPress, walked } from './state.ts';
 
 /** A July afternoon on Menorca, whatever Älmhult has. */
@@ -24,6 +26,7 @@ const SUMMER = 'time=15:20&date=2026-07-08&weather=clear';
 const VEIL = 0.4, MOST = 9;
 /** The greeting stands so long (s). */
 const GREET = 6;
+const AT_FIELD = tileOfWorld(FIELD_OUT.x, FIELD_OUT.z), FIELD = tileId(AT_FIELD.tx, AT_FIELD.ty);
 const loadBeach = watched(() => import('./beach.ts'));
 
 export const Strand = component((ctx) => {
@@ -46,30 +49,41 @@ export const Strand = component((ctx) => {
         asked = true; failed = false;
         void loadBeach().then((m) => { coming = m; }, () => { failed = true; }).finally(() => { asked = false; });
     };
+    /** The airfield one lands at, fetched while one is on the beach: '' not asked for, 'no' it didn't come. */
+    let field: '' | 'coming' | 'here' | 'no' = '';
+    const fetchField = () => {
+        if (field === 'coming' || field === 'here') return;
+        field = 'coming';
+        void Promise.resolve(loadTile(FIELD)).then(() => { field = 'here'; }, () => { field = 'no'; });
+    };
     const leave = () => { if (!beach) return; root.remove(beach.object); beach.dispose(); beach = null; setOverrides(location.search); };
     const done = () => { to = ''; strand.going = false; };
+    const refuse = (why: string) => { done(); strandPress.refused = true; say(why); };
 
     useTimedFrame('strand', (_s, raw) => {
         const dt = Math.min(raw, 0.1), here = onStrand(me.position.x, me.position.z);
         t += dt;
         if (strandPress.pressed) {
             strandPress.pressed = false;
-            if (!to && !travel.target) { to = here ? 'home' : 'there'; since = 0; strand.going = true; strand.prompt = false; if (!here) fetchBeach(); }
+            if (!to && !travel.target) { to = here ? 'home' : 'there'; since = 0; strand.going = true; strand.prompt = ''; if (here) fetchField(); else fetchBeach(); }
         }
         if (to) {
             since += raw;
             if (to === 'there' && !beach) {
-                if (failed && !coming) { done(); say('Portalen skimrar bara. Försök igen om en stund.'); }
+                if (failed && !coming) { refuse('Portalen skimrar bara. Försök igen om en stund.'); }
                 else if (coming && since > VEIL && world && rapier) {
                     setOverrides(SUMMER);
                     beach = coming.makeBeach(world, rapier);
                     root.add(beach.object);
                     teleport(SHORE_OUT.x, SHORE_OUT.z, SHORE_OUT.yaw);
                 }
-            } else if (to === 'home' && here && since > VEIL) { leave(); teleport(WOOD_BACK.x, WOOD_BACK.z, WOOD_BACK.yaw, 'spot'); }
-            else if (since > VEIL + 0.3 && !travel.target || since > MOST) { if (to === 'there' && here) { greet = GREET; strand.welcome = true; } done(); }
+            } else if (to === 'home' && here) {
+                // (without the network one stays, rather than stand nowhere)
+                if (field === 'no' || since > MOST) { refuse('Inget plan går just nu. Försök igen om en stund.'); }
+                else if (field === 'here' && since > VEIL) { leave(); teleport(FIELD_OUT.x, FIELD_OUT.z, FIELD_OUT.yaw); }
+            } else if (since > VEIL + 0.3 && !travel.target || since > MOST) { if (to === 'there' && here) { greet = GREET; strand.welcome = true; fetchField(); } else if (to === 'home' && !here) say('Välkommen hem! Du har landat på Möcklanda.', 5000); done(); }
         }
-        if (greet > 0 && ((greet -= raw) <= 0 || !here)) { greet = 0; strand.welcome = false; }
+        if (greet > 0 && ((greet -= raw) <= 0 || !here)) { greet = 0; strand.welcome = false; if (here) say('Vill du hem? Gå genom portalen till flygplatsen, till höger.', 6000); }
         // gone some other way: the map, a friend, a game
         if (beach && !onStrand(me.position.x, me.position.z)) leave();
         beach?.tick(dt, me.position.x, me.position.z);

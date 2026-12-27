@@ -3,7 +3,7 @@
 // muted (Tysta, Blockera, Anmäl under ⋯: safety/); and
 // choosing whom to invite to your game (the lobby's "+ Bjud in"). The invitation prompt (zone E).
 import { component } from 'sigx';
-import { hud, me, teleport, jumpWait } from '../state.ts';
+import { hud, teleport, jumpWait } from '../state.ts';
 import { roster, mapState, wantRoster } from '../map/store.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, isOpen } from '../hud/panels.ts';

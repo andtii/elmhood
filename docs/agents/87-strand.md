@@ -16,6 +16,7 @@ A player's wish: a portal in the wood that nobody is told of. **It is secret in 
 - **Who sees it**: one who has come in along the ground over 60 m from it (`RING`), from 26 m. Whoever jumps or flies there sees nothing until they have been out over the ring and come in again. A reload keeps it, a link (`?pos=`) doesn't.
 - **The beach** is a 250 m square at tile `+0_-96`, 16 km south of the kommun: ordinary coordinates, so the network, voices, walking and swimming work as anywhere, and those on it see each other. `pastBorder` answers with the beach's own end there; `outside` is still the kommun's.
 - **Everything the beach changes goes by where one is** (`onStrand`), each frame: hat, glass, hour, season, weather. So whichever way one leaves, all is as it was, and no message of the protocol knows of it.
+- **The way home** is an airport's: a portal by the water with a sign, seen as one arrives (`SHORE`), and a line that points it out when the greeting has gone. One lands at Möcklanda, Älmhults flygfält (`FIELD_OUT`), not in the wood: that portal is to be walked to again.
 - A page loaded again on the beach starts by the portal in the wood (`savePosition`).
 - The beach's file is fetched as the portal shows, so going through works without the network.
 - To look at it: `?pos=-1002,4362,3.14`, then walk south some 60 m along the brook's east side.

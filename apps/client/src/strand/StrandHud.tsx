@@ -15,7 +15,7 @@ export const StrandHud = component((ctx) => {
             <div class={strand.going ? 'strand-light on' : 'strand-light'} aria-hidden="true" />
             {strand.welcome && <p class="strand-welcome" role="status" lang="en"><span>Welcome to</span><b>Menorca</b></p>}
             {strand.prompt && !strand.going && myTurn('strand') && ui.free
-                ? <PromptButton cls="glide-prompt" icon="run" text="Gå in i portalen" k="X" press={press} data={{ 'data-portal': 'strand' }} /> : null}
+                ? <PromptButton cls="glide-prompt" icon={strand.prompt === 'home' ? 'plane' : 'run'} text={strand.prompt === 'home' ? 'Flyg hem till Möcklanda' : 'Gå in i portalen'} k="X" press={press} data={{ 'data-portal': 'strand' }} /> : null}
         </>
     );
 });

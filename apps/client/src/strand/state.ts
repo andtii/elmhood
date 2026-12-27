@@ -6,14 +6,15 @@ import { load, save } from '../storage.ts';
 import { onStrand, through, Walked, WOOD_BACK } from './place.ts';
 
 export const strand = signal({
-    /** before a portal: "Gå in i portalen" */
-    prompt: false,
+    /** before a portal, the way it leads: "Gå in i portalen", "Flyg hem till Möcklanda" */
+    prompt: '' as '' | 'there' | 'home',
     /** on the way through: the light one steps into */
     going: false,
     /** just arrived on the beach: the greeting */
     welcome: false,
 });
-export const strandPress = { pressed: false };
+/** `refused`: it led nowhere this time; who still stands in it isn't taken again until they have stepped out (X still tries). */
+export const strandPress = { pressed: false, refused: false };
 
 const KEY = 'elmhood:strand';
 let kept = load(KEY) === '1';
@@ -25,9 +26,11 @@ export function strandLook(x: number, z: number, ground: boolean, free: boolean)
     walked.look(x, z, ground);
     const keep = walked.keep() || onStrand(x, z);
     if (keep !== kept) { kept = keep; save(KEY, keep ? '1' : null); }
-    const at = free && through('at', x, z, walked.shown) !== '';
+    const at = free ? through('at', x, z, walked.shown) : '';
     if (strand.prompt !== at) strand.prompt = at;
-    if (free && through('inside', x, z, walked.shown)) strandPress.pressed = true;
+    const inside = !!through('inside', x, z, walked.shown);
+    if (!inside) strandPress.refused = false;
+    else if (free && !strandPress.refused) strandPress.pressed = true;
 }
 
 /** Where the player is as the town's map and lists show it: on the beach, the spot in the wood where they left. */

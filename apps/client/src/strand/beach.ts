@@ -1,4 +1,4 @@
-// The beach on Menorca behind the secret portal (docs/agents/86-strand.md), a chunk of its own: loaded when one has found the
+// The beach on Menorca behind the secret portal (docs/agents/87-strand.md), a chunk of its own: loaded when one has found the
 // portal, made as one goes through, gone when one has left. Its ground, sea level and trunks are the town's own kind
 // (terrain.ts, light/state.ts, physics/), so walking, swimming, the camera and the others work there as anywhere.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
@@ -11,6 +11,7 @@ import { solidMesh } from '../physics/solidMesh.ts';
 import { trunkTrimesh } from '../physics/trunks.ts';
 import { measuredTree, trunkColliders } from '../world/nature/placement.ts';
 import { buildBushes, buildTrees } from '../world/nature/trees.ts';
+import { dropPostSign, postSign } from '../world/postSign.ts';
 import { registerTerrain, sampleGrid, unregisterTerrain } from '../world/terrain.ts';
 import { setLake } from '../world/light/state.ts';
 import { LAKE_N } from '../world/light/size.ts';
@@ -142,6 +143,15 @@ function wall(mat: MeshStandardMaterial) {
     return { mesh, dispose() { mesh.dispose(); geo.dispose(); } };
 }
 
+/** "Flygplatsen": white on blue, a plane, and where it goes. */
+function airportSign(d: CanvasRenderingContext2D) {
+    d.fillStyle = '#1f4d73'; d.fillRect(0, 0, 512, 256);
+    d.strokeStyle = d.fillStyle = '#f4f2ea'; d.lineWidth = 7; d.strokeRect(10, 10, 492, 236);
+    d.textAlign = 'center'; d.textBaseline = 'middle';
+    d.font = '800 68px Nunito, system-ui, sans-serif'; d.fillText('Flygplatsen', 256, 88);
+    d.fillStyle = '#ffd166'; d.font = '700 46px Nunito, system-ui, sans-serif'; d.fillText('Hem · Möcklanda', 256, 180);
+}
+
 export type Beach = { object: Group; tick(dt: number, x: number, z: number): void; dispose(): void };
 
 export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
@@ -181,11 +191,16 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     for (let i = 0; i < 26; i++) shrubs.push({ u: -46 + i * 3.7 + 2 * (chance(i, 0, 17) - 0.5), v: 36 + 3 * chance(i, 1, 17) });
     const placed = pines.map(([u, v, high, crown]) => ({ ...measuredTree(tile, MID.x + u, MID.z + v, high, crown, 'pine'), hsl: [0.2 + 0.03 * chance(u, v, 19), 0.5, 0.86 + 0.14 * chance(u, v, 20)] as [number, number, number] })), woods = buildTrees(tile, placed);
     if (woods) { object.add(woods.object); parts.push(woods); }
-    const bushes = buildBushes(tile, shrubs.filter((b) => Math.hypot(b.u + 4, b.v - 31) > 5).map(({ u, v }, i) => ({ x: MID.x + u, y: SEA + rise(u, v) - 0.05, z: MID.z + v, yaw: chance(i, 2, 18) * 6.28, s: 0.7 + 0.6 * chance(i, 3, 18), v: Math.floor(chance(i, 4, 18) * 1000) })));
+    const bushes = buildBushes(tile, shrubs.map(({ u, v }, i) => ({ x: MID.x + u, y: SEA + rise(u, v) - 0.05, z: MID.z + v, yaw: chance(i, 2, 18) * 6.28, s: 0.7 + 0.6 * chance(i, 3, 18), v: Math.floor(chance(i, 4, 18) * 1000) })));
     if (bushes) { object.add(bushes.object); parts.push(bushes); }
 
     const home = arch(SHORE, SEA + rise(SHORE.x - MID.x, SHORE.z - MID.z) - 0.02, false);
     object.add(home.object); parts.push(home);
+    // the sign beside it, on the side one comes from
+    const sx = SHORE.x + 2.75 * Math.cos(SHORE.yaw), sz = SHORE.z - 2.75 * Math.sin(SHORE.yaw), sy = SEA + rise(sx - MID.x, sz - MID.z);
+    const sign = postSign({ w: 1.7, y: 1.6, at: 0.82, top: 2.03 }, stone, airportSign);
+    sign.position.set(sx, sy, sz); sign.rotation.y = SHORE.yaw;
+    object.add(sign); parts.push({ dispose: () => dropPostSign(sign) });
     for (const t of [trunkTrimesh(trunkColliders(placed)), trunkTrimesh(home.sides)]) solids.push(solidMesh(world, R, t));
 
     registerTerrain(tile);

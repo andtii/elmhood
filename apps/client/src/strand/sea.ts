@@ -1,4 +1,4 @@
-// The sea off the beach (docs/agents/86-strand.md): clear over the sand, turquoise farther out and blue to the horizon, with
+// The sea off the beach (docs/agents/87-strand.md): clear over the sand, turquoise farther out and blue to the horizon, with
 // small waves that run up the beach (place.ts swash) and leave foam. The town's lakes are dark and opaque: water/material.ts.
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial } from 'three';
 import { SEA, SIZE, N, STEP, swash } from './place.ts';

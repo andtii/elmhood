@@ -1,5 +1,6 @@
-// The secret portal in the wood and the beach on Menorca behind it (docs/agents/86-strand.md): where they are, who gets
+// The secret portal in the wood and the beach on Menorca behind it (docs/agents/87-strand.md): where they are, who gets
 // to see the portal, the beach's ground, and how far one may go there. Pure, tested; the light worker reads it too.
+import { onStrip } from '../airplane/field.ts';
 import { placeOf } from '../portalgame/place.ts';
 import type { Clearing } from '../world/nature/clearings.ts';
 
@@ -9,7 +10,7 @@ type XZ = { x: number; z: number };
 /** In tile -5_-18, just inside the kommun's border, which runs 2 m west of it; its face to the north, along the brook. */
 export const WOOD = { x: -1010.3, z: 4425.5, yaw: 0, half: 1.1 } as const;
 export const wood = placeOf(WOOD);
-/** Where one stands on coming back: before it, and going away from it. */
+/** Where one is who left the page on the beach, and where the map has who is there: before it, and going away from it. */
 export const WOOD_BACK = { ...wood.before(5), yaw: WOOD.yaw };
 /** Two spruces make room for it. */
 export const GLADE: Clearing[] = [{ pts: [[WOOD.x, WOOD.z + 1.5], [WOOD.x, WOOD.z - 10.5]], r: 3 }];
@@ -33,7 +34,6 @@ export class Walked {
         const d = Math.hypot(x - WOOD.x, z - WOOD.z), was = this.was;
         const leapt = !!was && Math.hypot(x - was.x, z - was.z) > LEAP;
         if (d > RING) this.came = true;
-        else if (was && onStrand(was.x, was.z)) this.came = true;   // home again through the portal
         else if (!ground || leapt) this.came = false;
         this.was = { x, z };
         return this.shown = this.came && d < (this.shown ? HIDE : SHOW);
@@ -92,11 +92,14 @@ export function heights(): number[] {
     return out;
 }
 
-/** The portal home: at the back of the sand, its face to the sea. */
-export const SHORE = { x: MID.x - 4, z: MID.z + 31, yaw: 0, half: 1.1 } as const;
+/** Where one comes out: at the back of the sand, the sea ahead. */
+export const SHORE_OUT = { x: MID.x - 4, z: MID.z + 27, yaw: 0 } as const;
+/** The way home, to the airport: ahead of there and a little to the right, by the water, its face to whoever has just come. */
+export const SHORE = { x: MID.x + 6, z: MID.z + 11, yaw: 2.58, half: 1.1 } as const;
 export const shore = placeOf(SHORE);
-/** Where one comes out: on the sand before it, the sea ahead. */
-export const SHORE_OUT = { ...shore.before(8), yaw: SHORE.yaw };
+/** Where one lands: at Möcklanda, Älmhults flygfält, on the grass between the hangars and the strip, the jump plane's stand ahead. The wood
+ *  isn't near, so nobody has walked to its portal by coming home. */
+export const FIELD_OUT = { ...onStrip(336, -30), yaw: -0.83 };
 
 /** The portal one stands before (`at`) or has walked into (`inside`): the way it leads, '' none. */
 export function through(where: 'at' | 'inside', x: number, z: number, shown: boolean): '' | 'there' | 'home' {

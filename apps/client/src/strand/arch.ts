@@ -36,7 +36,7 @@ function stones(moss: boolean): BufferGeometry {
     return joined(parts, true);
 }
 
-/** What one sees through it: the beach from the wood, the wood from the beach, wavering as through water. */
+/** What one sees through it: the beach from the wood, the airfield from the beach, wavering as through water. */
 const view = (home: boolean) => new ShaderMaterial({
     transparent: true, side: DoubleSide, depthWrite: false,
     uniforms: { t: { value: 0 }, open: { value: 0 } },
@@ -49,17 +49,24 @@ const view = (home: boolean) => new ShaderMaterial({
             if (r > 1.03) discard;
             vec2 q = p + 0.028 * vec2(sin(p.y*7. + t*1.7) + .5*sin(p.y*13. - t*2.3), sin(p.x*6. - t*1.4) + .5*cos(p.x*11. + t*2.1));
             float ring = sin(length(p - vec2(0., 1.3)) * 11. - t * 2.6);
-            q += ${home ? '0.' : '.018'} * ring * normalize(p - vec2(0.001, 1.3));
+            q += ${home ? '.006' : '.018'} * ring * normalize(p - vec2(0.001, 1.3));
             vec3 c;
             ${home ? `
-            // trunks in the green light under the spruces
-            float light = smoothstep(.2, 2.4, q.y);
-            c = mix(vec3(.010,.022,.010), vec3(.10,.19,.07), light);
-            for (int i = 0; i < 5; i++) {
-                float f = float(i), x = -1. + f * .47 + .12 * sin(f * 5.1), w = .05 + .035 * fract(f * .37);
-                c = mix(c, vec3(.022,.014,.010) * (1. + light), 1. - smoothstep(w, w + .035, abs(q.x - x - .04 * sin(q.y + f))));
-            }
-            c = mix(c, vec3(.03,.045,.016), 1. - smoothstep(.22, .42, q.y + .05 * sin(q.x * 6.)));` : `
+            // the airfield: sky and forest, the grass strip away between its white markers, the windsock, a plane that lifts
+            float far = clamp((1.2 - q.y) / 1.2, 0., 1.), wide = mix(.07, .8, far);
+            c = mix(vec3(.74,.87,.95), vec3(.30,.58,.86), smoothstep(1.3, 2.5, q.y));
+            float wood = 1.42 + .05 * sin(q.x * 9.) + .03 * sin(q.x * 23. + 1.);
+            c = mix(c, vec3(.05,.13,.07), 1. - smoothstep(wood, wood + .02, q.y));
+            c = mix(c, mix(vec3(.16,.33,.09), vec3(.24,.42,.12), far), 1. - smoothstep(1.19, 1.21, q.y));
+            float ground = step(q.y, 1.2);
+            c = mix(c, vec3(.42,.60,.22), ground * (1. - smoothstep(wide - .02, wide, abs(q.x))));
+            c = mix(c, vec3(.95), ground * step(.55, fract(2.2 / (far + .16))) * (1. - smoothstep(.0, .012 + .03 * far, abs(abs(q.x) - wide))));
+            c = mix(c, vec3(.9), (1. - smoothstep(.012, .02, abs(q.x + .74))) * step(.8, q.y) * step(q.y, 1.72));
+            float sock = (q.x + .74) / .42, blow = 1.66 + .02 * sin(q.x * 14. - t * 5.);
+            c = mix(c, mod(floor(sock * 4.), 2.) < .5 ? vec3(.95,.36,.06) : vec3(.97), step(0., sock) * step(sock, 1.) * (1. - smoothstep(.0, .015, abs(q.y - blow) - .075 * (1. - .5 * sock))));
+            float go = fract(t * .07); vec2 a = q - vec2(mix(-1.2, 1.3, go), mix(1.5, 2.25, go)); a = mat2(.96, -.29, .29, .96) * a;
+            float body = max(abs(a.x) - .17, abs(a.y) - .024), wing = max(abs(a.x - .03) - .035, abs(a.y + .01) - .085), tail = max(abs(a.x + .15) - .025, abs(a.y - .045) - .05);
+            c = mix(c, vec3(.98), 1. - smoothstep(.0, .012, min(body, min(wing, tail))));` : `
             // sky, the sea in its bands, white sand
             c = mix(vec3(.62,.84,.96), vec3(.22,.55,.88), smoothstep(1.35, 2.5, q.y));
             float sea = 1. - smoothstep(1.32, 1.36, q.y);
