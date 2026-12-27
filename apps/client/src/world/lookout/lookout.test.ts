@@ -12,7 +12,7 @@ import { passings } from '../../trains/passing.ts';
 import { pastBorder } from '../border.ts';
 import { getCatenary } from '../rail/catenary.ts';
 import type { RailData } from '../rail/railData.ts';
-import { HALF, inTower, LOOKOUTS, STAIR, TOP, towerAt, type Lookout } from './places.ts';
+import { BOARD, HALF, inTower, LOOKOUTS, STAIR, TOP, towerAt, type Lookout } from './places.ts';
 
 const data = roundLine(JSON.parse(readFileSync(resolve(process.cwd(), '../../town/line.gen.json'), 'utf8')) as RailData & { stops: LineStop[] }, drawnAt);
 const all = Object.entries(LOOKOUTS) as [string, Lookout][];
@@ -35,6 +35,14 @@ describe.each(all)('the lookout tower %s', (_name, l) => {
     });
     it('stands inside the kommun, with room to walk round it', () => {
         expect([[-6, 6], [8, 6], [8, -9], [-6, -9]].filter(([u, v]) => pastBorder(...inTower(l, u!, v!)))).toEqual([]);
+    });
+    it('has its board out of the way of the trains: from the middle of the deck and forward the line is clear 60 m both ways', () => {
+        const front = BOARD.v + BOARD.width / 2 + 0.07;
+        for (const [eu, ev] of [[0, 0], [2, 0], [-2, 0.5], [0, 2]] as const) for (let u = -60; u <= 60; u += 1) {
+            // where the look towards the train passes the board's side
+            const t = (BOARD.u - eu) / (u - eu);
+            if (t > 0 && t < 1) expect(ev + (l.back - ev) * t, `from ${eu},${ev} to ${u}`).toBeGreaterThan(front);
+        }
     });
     it('is by the track its board tells the times of, and trains go by it both ways', () => {
         const now = Date.parse('2026-12-08T13:05:00Z'), gods = (dir: string, min: number): FreightRun => ({ ...branchRun(`olof-${dir}`, dir, now + min * 60_000, 'coil', 18) });

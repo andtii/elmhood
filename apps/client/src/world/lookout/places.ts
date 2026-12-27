@@ -14,6 +14,9 @@ export const TOP = FLOOR + EAVES + 2.7 + 1.6;
 export const STAIR = { n: 15, lo: -1.0, hi: 3.5, end: 4.95, v0: -5.45, v1: -4.15, v2: -4.05, v3: -HALF };
 /** The way from the stairs onto the deck: this much of that side is open, from its corner (u). */
 export const OPEN: XZ = [-HALF, STAIR.lo];
+/** The board of the trains: so wide, its middle here on the deck and so high over it. It hangs from the eaves on the right of who looks
+ *  at the track, from the post at the back and forward, over the heads, facing in and leaning to who looks up: never before the trains. */
+export const BOARD = { width: 2.6, u: -HALF + 0.22, v: -HALF + 1.6, y: 3.05, lean: 0.12 };
 
 /** `track`: the place on the line it looks at and tells the times for (between the tracks where there are two); `along`: a unit
  *  vector along the line, the tower on the left of who looks that way; `back`: how far from `track` its middle is (m). Its own
