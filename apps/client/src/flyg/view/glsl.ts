@@ -1,9 +1,11 @@
 // What every shader of the flying game shares: the light, the haze and the sky's colour, and the land read from its
 // textures (its height, what it is, where each forest tree stands), the same on the graphics card as in land.ts.
-import { Vector3, type IUniform } from 'three';
+import { Matrix4, Vector2, Vector3, type IUniform, type Texture } from 'three';
 
 /** Where the sun stands: fixed, so its light and shadows lie painted in the ground (ground.ts). */
 export const SUN = new Vector3(-0.62, 0.60, 0.50).normalize();
+/** How far towards the sun its picture of what casts a shadow is taken from (m). */
+export const CAST_FROM = 60;
 /** A forest's trees stand one in each cell of this many metres. */
 export const TREE_CELL = 5.5;
 
@@ -12,6 +14,8 @@ export const shared = {
     tFar: { value: null }, tLand: { value: null }, tSlot: { value: null }, tTownH: { value: null }, tTownL: { value: null },
     /** the region's corner; how far out trees stand by themselves before the ground takes over */
     uMin: { value: [0, 0] }, uStand: { value: 900 },
+    /** what the ship or the flyer casts: the sun's own picture of them (world.ts), where it is, how wide and deep it is (m) */
+    tCast: { value: null as Texture | null }, uCast: { value: new Matrix4() }, uCastSize: { value: new Vector2(1, 1) },
 } satisfies Record<string, IUniform>;
 
 export const NOISE = /* glsl */ `
@@ -34,6 +38,17 @@ vec3 skyAt(vec3 d) {
 vec3 haze(vec3 c, vec3 p) {
     vec3 v = p - uEye; float l = length(v), y = max(0.0, min(p.y, uEye.y) - 120.0), k = 1.0 - exp(-l * (0.000040 + 0.000075 * exp(-y / 260.0)) - pow(l / 21000.0, 3.0));
     vec3 d = v / max(l, 1e-3); return mix(c, skyAt(normalize(vec3(d.x, max(d.y, 0.0) + 0.035, d.z))), k);
+}
+`;
+
+/** How much of the sun gets past the ship to a place far under it, 0..1: softer the farther down. */
+export const CAST = /* glsl */ `
+uniform highp sampler2DShadow tCast; uniform mat4 uCast; uniform vec2 uCastSize;
+float castAt(vec3 p) {
+    vec3 q = (uCast * vec4(p, 1.0)).xyz; vec2 e = abs(q.xy - 0.5); if (max(e.x, e.y) > 0.5 || q.z < 0.0) return 1.0;
+    float r = (0.05 + max(0.0, q.z * uCastSize.y - ${CAST_FROM.toFixed(1)}) * 0.0055) / uCastSize.x, s = textureLod(tCast, vec3(q.xy, 0.9999), 0.0);
+    for (int i = 0; i < 8; i++) { float a = float(i) * 2.4 + 0.7; s += textureLod(tCast, vec3(q.xy + vec2(cos(a), sin(a)) * r * sqrt((float(i) + 1.0) / 8.0), 0.9999), 0.0); }
+    return s / 9.0;
 }
 `;
 

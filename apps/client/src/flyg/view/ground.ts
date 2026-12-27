@@ -7,7 +7,7 @@ import {
     PlaneGeometry, RedIntegerFormat, RepeatWrapping, Scene, ShaderMaterial, UnsignedByteType, UnsignedShortType, Vector2, WebGLRenderTarget, Box3, type Camera, type WebGLRenderer,
 } from 'three';
 import type { Ground } from '../land.ts';
-import { LAND_GLSL, LIGHT, NOISE, shared, TREE_CELL, TREE_GLSL } from './glsl.ts';
+import { CAST, LAND_GLSL, LIGHT, NOISE, shared, TREE_CELL, TREE_GLSL } from './glsl.ts';
 import { makeWays } from './ways.ts';
 
 export const LEVELS = 4;
@@ -136,7 +136,7 @@ export function makeGround(g: Ground, size: number, aniso: number) {
                 if (k > 0.0) { float e = uCell * 0.5; float f = (float(kindAt(p) == 3) * 2.0 + float(kindAt(p + vec2(e, 0.0)) == 3) + float(kindAt(p - vec2(e, 0.0)) == 3) + float(kindAt(p + vec2(0.0, e)) == 3) + float(kindAt(p - vec2(0.0, e)) == 3)) / 6.0; vUp = f * k; y += vUp * (9.5 + 5.0 * (vn(p * 0.11) - 0.4)); }
                 vW = vec3(p.x, y, p.y); gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (vW - uEye), 1.0);
             }`,
-        fragmentShader: NOISE + LIGHT + /* glsl */ `
+        fragmentShader: NOISE + LIGHT + CAST + /* glsl */ `
             uniform sampler2D tPic[${LEVELS}]; uniform vec2 uMids[${LEVELS}]; varying vec3 vW; varying float vUp;
             vec4 pic(int l, vec2 p, vec2 dx, vec2 dy) { float s = ${FINE * size} * pow(4.0, float(l)); vec2 u = p / s, a = dx / s, b = dy / s; if (l == 0) return textureGrad(tPic[0], u, a, b); if (l == 1) return textureGrad(tPic[1], u, a, b); if (l == 2) return textureGrad(tPic[2], u, a, b); return textureGrad(tPic[3], u, a, b); }
             float inside(int l, vec2 p) { vec2 d = abs(p - uMids[l]) / (${FINE * size / 2} * pow(4.0, float(l))); return 1.0 - smoothstep(0.80, 0.95, max(d.x, d.y)); }
@@ -147,12 +147,12 @@ export function makeGround(g: Ground, size: number, aniso: number) {
                 // near by, blades and grains the picture is too coarse for
                 float close = 1.0 - smoothstep(12.0, 90.0, l); if (close > 0.0) light *= 1.0 + (vn(p * 9.0) * 0.6 + vn(p * 27.0) * 0.4 - 0.5) * 0.55 * close;
                 // the clouds' shadows drift over the land
-                float cl = smoothstep(0.52, 0.72, fbm(p * 0.00042 + uTime * vec2(0.0042, 0.0017))); light *= 1.0 - 0.38 * cl;
+                float cl = smoothstep(0.52, 0.72, fbm(p * 0.00042 + uTime * vec2(0.0042, 0.0017))); light *= 1.0 - 0.38 * cl; float lit = castAt(vW); light *= mix(vec3(0.30, 0.38, 0.50), vec3(1.0), lit);
                 if (c.a < 0.995) {
                     vec3 d = v / l; float near = 1.0 - smoothstep(300.0, 5000.0, l); vec2 q = p * 0.11 + uTime * 0.32, r = p * 0.031 - uTime * 0.11;
                     vec2 w = (vec2(vn(q), vn(q + 17.0)) - 0.5) * 0.10 * near + (vec2(vn(r), vn(r + 9.0)) - 0.5) * 0.07; vec3 n = normalize(vec3(w.x, 1.0, w.y)), R = reflect(d, n); R.y = abs(R.y);
                     float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(-d, n)), 5.0), sp = max(0.0, dot(R, uSun)); vec3 deep = mix(vec3(0.012, 0.135, 0.170), vec3(0.02, 0.27, 0.27), vn(p * 0.004)) * 0.9;
-                    vec3 wat = mix(deep, skyAt(R), fr) + vec3(1.0, 0.82, 0.55) * (pow(sp, 900.0) * 26.0 + pow(sp, 60.0) * 0.55) * (1.0 - cl); light = mix(wat, light, smoothstep(0.25, 0.75, c.a));
+                    vec3 wat = mix(deep * (0.45 + 0.55 * lit), skyAt(R), fr * (0.7 + 0.3 * lit)) + vec3(1.0, 0.82, 0.55) * (pow(sp, 900.0) * 26.0 + pow(sp, 60.0) * 0.55) * (1.0 - cl) * lit; light = mix(wat, light, smoothstep(0.25, 0.75, c.a));
                 }
                 gl_FragColor = vec4(haze(light, vW), 1.0);
             }`,

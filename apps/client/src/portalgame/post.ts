@@ -33,9 +33,10 @@ export function makeGlow({ samples, main: kept, small, levels, from: knee, most,
     return {
         resize(w: number, h: number) { main.setSize(w, h); chain.forEach((c, i) => c.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); last.uniforms.ratio!.value = w / h; },
         draw(r: WebGLRenderer, scene: Scene, cam: Camera) {
-            r.setRenderTarget(main); r.clear(); r.render(scene, cam);
+            // (cleared by the drawing itself, after the shadows' own pictures: cleared before, it would be put away and fetched back round them)
+            const auto = r.autoClear; r.setRenderTarget(main); r.autoClear = true; r.render(scene, cam); r.autoClear = false;
             chain.forEach((to, i) => { down.uniforms.first!.value = i ? 0 : 1; step(r, down, i ? chain[i - 1]! : main, to); });
-            const auto = r.autoClear; r.autoClear = false; for (let i = chain.length - 1; i > 0; i--) step(r, up, chain[i]!, chain[i - 1]!); r.autoClear = auto;
+            for (let i = chain.length - 1; i > 0; i--) step(r, up, chain[i]!, chain[i - 1]!); r.autoClear = auto;
             last.uniforms.b!.value = chain[0]?.texture ?? null; step(r, last, main, null);
         },
         dispose() { main.dispose(); for (const c of chain) c.dispose(); down.dispose(); up.dispose(); last.dispose(); quad.dispose(); },

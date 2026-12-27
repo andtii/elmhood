@@ -6,11 +6,11 @@ import { FLYG, holds } from '../input/games.ts';
 import { listen } from '../portalgame/controls.ts';
 import type { Input } from './flight.ts';
 
-export type Press = 'act' | 'pause';
+export type Press = 'act' | 'pause' | 'roll';
 type Act = 'left' | 'right' | 'up' | 'down' | 'fast' | 'slow';
 const HOLD: Record<string, Act> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', ShiftLeft: 'fast', ShiftRight: 'fast', KeyQ: 'slow', KeyC: 'slow' };
-const PRESS: Record<string, Press> = { Space: 'act', KeyX: 'act', KeyE: 'act', Enter: 'act', Escape: 'pause', KeyP: 'pause' };
-const PAD: [number, Press][] = [[BUTTON.A, 'act'], [BUTTON.Start, 'pause']];
+const PRESS: Record<string, Press> = { Space: 'act', KeyX: 'act', KeyE: 'act', Enter: 'act', KeyR: 'roll', KeyF: 'roll', Escape: 'pause', KeyP: 'pause' };
+const PAD: [number, Press][] = [[BUTTON.A, 'act'], [BUTTON.Y, 'roll'], [BUTTON.Start, 'pause']];
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 export function makeControls(canvas: HTMLElement, on: (p: Press) => void) {
@@ -33,7 +33,7 @@ export function makeControls(canvas: HTMLElement, on: (p: Press) => void) {
             const r = (fine ? 14 : 5.5) * dt; now.x += Math.max(-r, Math.min(r, x - now.x)); now.y += Math.max(-r, Math.min(r, y - now.y)); return { x: now.x, y: now.y, fast, slow };
         },
         shake: c.shake,
-        touchPad(into: HTMLElement) { pad = c.touchPad(into, 'fk', [{ label: 'Sakta', hold: 'slow' }, { label: 'Fart', hold: 'fast' }, { label: 'Hoppa', press: 'act', big: true }]); },
+        touchPad(into: HTMLElement) { pad = c.touchPad(into, 'fk', [{ label: 'Rulle', press: 'roll' }, { label: 'Sakta', hold: 'slow' }, { label: 'Fart', hold: 'fast' }, { label: 'Hoppa', press: 'act', big: true }]); },
         /** What the big touch button does now; '' hides it. */
         name(t: string) { const b = pad?.querySelector<HTMLElement>('.big'); if (b && b.textContent !== t) { b.textContent = t; b.style.visibility = t ? '' : 'hidden'; } },
         clear: c.clear, free() { if (locked()) { own = true; document.exitPointerLock(); } },

@@ -4,7 +4,7 @@ import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, Group
 import type { Ground } from '../land.ts';
 import { LAND } from '../landFile.ts';
 import { landGlsl } from './ground.ts';
-import { LIGHT, NOISE, shared, TREE_CELL, TREE_GLSL } from './glsl.ts';
+import { CAST, LIGHT, NOISE, shared, TREE_CELL, TREE_GLSL } from './glsl.ts';
 
 /** Trees along a patch's side, and a patch's side (m). */
 const N = 16, PATCH = N * TREE_CELL;
@@ -43,11 +43,11 @@ export function makeTrees(g: Ground, near: number, reach: number) {
                     vN = normalize(vec3(q.x / t.r, t.leaf > 0.5 ? (y - 0.55) * 2.0 : 0.42, q.y / t.r) + 1e-4); vC = t.col * 1.25; vA = mix(0.30, 1.0, smoothstep(0.0, 0.75, u)) * (t.leaf > 0.5 ? 1.0 : mix(0.72, 1.12, step(0.4, saw)));
                     vW = p; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (p - uEye), 1.0);
                 }`,
-            fragmentShader: NOISE + LIGHT + /* glsl */ `varying vec3 vW, vN, vC; varying float vA;
+            fragmentShader: NOISE + LIGHT + CAST + /* glsl */ `varying vec3 vW, vN, vC; varying float vA;
                 void main() {
                     vec3 n = normalize(vN); float l = distance(vW, uEye), g = 1.0; if (l < 160.0) g = mix(1.0, 0.62 + 0.76 * vn(vec2(atan(n.z, n.x) * 9.0, vW.y * 3.1)), 1.0 - smoothstep(60.0, 160.0, l));
                     float k = max(0.0, dot(n, uSun)), thru = pow(max(0.0, dot(normalize(vW - uEye), uSun)), 4.0) * 0.5;
-                    gl_FragColor = vec4(haze(vC * g * (SUNLIGHT * (k + thru) * vA + SHADE * (0.42 + 0.42 * n.y) * vA), vW), 1.0);
+                    gl_FragColor = vec4(haze(vC * g * (SUNLIGHT * (k + thru) * vA * castAt(vW) + SHADE * (0.42 + 0.42 * n.y) * vA), vW), 1.0);
                 }`,
         });
         const mesh = new Mesh(q, mat); mesh.frustumCulled = false; mesh.renderOrder = k ? 4 : 1; root.add(mesh); return { ...l, q, at, mat, mesh, n: 0 };
