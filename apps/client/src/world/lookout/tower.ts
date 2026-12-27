@@ -1,13 +1,13 @@
 // A lookout tower beside the railway (places.ts): a deck on four splayed posts under a blue hood with a golden train for a weather vane,
-// falu red with birch white and butter yellow, its stairs on the side away from the track. Under the eaves towards the track hangs the
-// board of the trains that come by (passBoard). Its site's building.ts is `lookoutBuild(LOOKOUTS.<name>)`. Fetched with the site, never before.
+// falu red with birch white and butter yellow, its stairs on the side away from the track. On the right of who looks at the track, by
+// the post at the back, hangs the board of the trains that come by (passBoard). Its site's building.ts is `lookoutBuild(LOOKOUTS.<name>)`. Fetched with the site, never before.
 import { Color, Group, Mesh } from 'three';
 import { bar, boardTop, createBuildingMaterial, FacadeStyle, frameBox, hoodCurve, lathe, LocalFrame, manySided, MeshBuilder, type UV, type V3 } from '@elmhood/town-kit';
 import { KULLER } from '../../../../../packages/protocol/src/look.ts';
 import { addLamps, removeLamps } from '../../sky/lamps.ts';
 import { passBoard } from '../../trains/passBoard.ts';
 import type { SiteContext, SiteMade } from '../light/siteBuild.ts';
-import { EAVES, FLOOR, HALF, OPEN, RAIL, STAIR, towerAt, type Lookout } from './places.ts';
+import { BOARD, EAVES, FLOOR, HALF, OPEN, RAIL, STAIR, towerAt, type Lookout } from './places.ts';
 
 const RED = new Color(KULLER.falurott), DEEP = new Color('#8E3426'), WHITE = new Color(KULLER.bjorkvit), YELLOW = new Color(KULLER.smorgul), BLUE = new Color(KULLER.skymning);
 const WOOD = new Color('#a9825a'), STONE = new Color('#8f8c86'), GLOW = new Color(KULLER.fonsterglod);
@@ -136,25 +136,22 @@ export function* parts(l: Lookout, base: number, heightAt: (x: number, z: number
     return { m, lit, solid };
 }
 
-/** The board: so wide, its middle so high over the deck; it hangs from the eaves towards the track, over the heads, and leans to who looks up. */
-export const BOARD = { width: 3.3, y: 3.1, v: HALF - 0.22, lean: 0.12 };
-
 export const lookoutBuild = (l: Lookout) => (c: SiteContext): SiteMade => {
     const f = frameOf(l, c.y), it = parts(l, c.y, c.heightAt), key = `lookout ${l.track}`;
     let r = it.next();
     while (!r.done) r = it.next();
     const { m, lit, solid } = r.value, object = new Group(), board = passBoard(l.track[0], l.track[1], BOARD.width, l.words);
     if (board) {
-        const h = board.height / 2 + 0.07, w = BOARD.width / 2 + 0.07, up = BOARD.y, k = Math.sin(BOARD.lean), at = (u: number, y: number, o: number): V3 => f.P(u, BOARD.v - o - y * k, FLOOR + up + y);
+        const h = board.height / 2 + 0.07, w = BOARD.width / 2 + 0.07, up = BOARD.y, k = Math.sin(BOARD.lean), at = (s: number, y: number, o: number): V3 => f.P(BOARD.u + o + y * k, BOARD.v + s, FLOOR + up + y);
         // its case, and the irons it hangs in
-        for (const [o, n] of [[-0.05, 1], [0.03, -1]] as const) m.quad(at(-w, -h, o), at(w, -h, o), at(w, h, o), at(-w, h, o), BLUE, f.N(0, n, 0));
-        for (const [a, b, n] of [[[-w, -h], [w, -h], [0, -1]], [[-w, h], [w, h], [0, 1]], [[-w, -h], [-w, h], [-1, 0]], [[w, -h], [w, h], [1, 0]]] as const) m.quad(at(a[0], a[1], -0.05), at(b[0], b[1], -0.05), at(b[0], b[1], 0.03), at(a[0], a[1], 0.03), BLUE, f.N(n[0], 0, n[1]));
-        for (const u of [-0.9, 0.9]) bar(m, at(u, h - 0.02, -0.01), f.P(u, BOARD.v + 0.1, FLOOR + EAVES - 0.05), 0.03, BLUE, 6);
+        for (const [o, n] of [[-0.05, 1], [0.03, -1]] as const) m.quad(at(-w, -h, o), at(w, -h, o), at(w, h, o), at(-w, h, o), BLUE, f.N(-n, 0, 0));
+        for (const [a, b, n] of [[[-w, -h], [w, -h], [0, -1]], [[-w, h], [w, h], [0, 1]], [[-w, -h], [-w, h], [-1, 0]], [[w, -h], [w, h], [1, 0]]] as const) m.quad(at(a[0], a[1], -0.05), at(b[0], b[1], -0.05), at(b[0], b[1], 0.03), at(a[0], a[1], 0.03), BLUE, f.N(0, n[0], n[1]));
+        for (const s of [-0.75, 0.75]) bar(m, at(s, h - 0.02, -0.01), f.P(BOARD.u - 0.1, BOARD.v + s, FLOOR + EAVES - 0.05), 0.03, BLUE, 6);
         board.mesh.position.set(...at(0, 0, 0.035));
-        const n = f.N(0, -1, 0);
+        const n = f.N(1, 0, 0);
         board.mesh.rotation.set(BOARD.lean, Math.atan2(n[0], n[2]), 0, 'YXZ');
         object.add(board.mesh);
-        frameBox(solid, f, -w, w, BOARD.v - 0.12, BOARD.v + 0.12, FLOOR + up - h, FLOOR + up + h, BLUE);
+        frameBox(solid, f, BOARD.u - 0.12, BOARD.u + 0.12, BOARD.v - w, BOARD.v + w, FLOOR + up - h, FLOOR + up + h, BLUE);
     }
     const mat = createBuildingMaterial(), glow = createBuildingMaterial({ emissive: GLOW, emissiveIntensity: 0.9 }), geo = m.geometry(), lamp = lit.geometry();
     const body = new Mesh(geo, mat);
