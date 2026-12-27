@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { inRing } from '@elmhood/protocol';
+import { inRing, segDist } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
-import { makeHerds, deerPose, inCentre, type DeerPose } from './herds.ts';
+import { makeHerds, deerPose, inCentre, inTown, thinned, type DeerPose, type Herd } from './herds.ts';
 import { makeSounders } from './boars.ts';
 import { makeRabbits } from './rabbits.ts';
 import { bestOf, referenceMs } from './timing.ts';
@@ -43,10 +43,37 @@ describe('deer herds', () => {
         expect(deer).toBeGreaterThan(tiles);
     });
 
-    it('stand in no car park, nor walk through one', () => {
+    it('are hardly ever on a road with cars', () => {
+        const cars = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']);
+        let on = 0, n = 0, herds = 0, still = 0;
+        const at = pose();
+        for (const id of ids) {
+            const t = load(id);
+            if (!inTown(t)) continue;
+            const roads = t.roads.filter((r) => cars.has(r.kind) && !r.tunnel && !r.bridge);
+            for (const h of makeHerds(t)) { herds++; if (h.spots.every(([x, z]) => Math.hypot(x - h.spots[0]![0], z - h.spots[0]![1]) < 15)) still++; }
+            for (const h of makeHerds(t)) for (let m = 0; m < h.members.length; m++) for (let i = 0; i < 40; i++) {
+                deerPose(h, m, 1_765_000_000 + i * 37, at); n++;
+                if (roads.some((r) => r.pts.some((p, j) => j > 0 && segDist(at.x, at.z, r.pts[j - 1]!, p) < r.width / 2))) on++;
+            }
+        }
+        expect(n).toBeGreaterThan(5000);
+        expect(on / n).toBeLessThan(0.03); // (a fifth of the time when the street deer had their spots on the streets)
+        expect(still / herds, 'herds with hardly any room to move').toBeLessThan(0.03);
+    }, 60_000);
+
+    it('are a tenth fewer in town than there would be, and the others stay', () => {
+        const herds: Herd[] = Array.from({ length: 2000 }, (_, i) => ({ id: `t#${i}`, spots: [[0, 0]], members: [{ ox: 0, oz: 0, phase: i }, { ox: 1, oz: 1, phase: i + 0.5 }], period: 40, shift: 0, seed: i }));
+        const left = thinned(structuredClone(herds)), deer = left.reduce((s, h) => s + h.members.length, 0);
+        expect(deer / 4000).toBeGreaterThan(0.88);
+        expect(deer / 4000).toBeLessThan(0.92);
+        for (const h of left) { const was = herds.find((q) => q.id === h.id)!; for (const m of h.members) expect(was.members).toContainEqual(m); }
+    });
+
+    it('stand in no car park nor on the bus terminal, nor walk through one', () => {
         let lots = 0;
-        for (const id of ids.filter((_, i) => i % 5 === 0)) {
-            const t = load(id), rings = t.areas.filter((a) => a.kind === 'parking').map((a) => a.ring);
+        for (const id of ids.filter((id, i) => i % 5 === 0 || id === '+0_-1')) {
+            const t = load(id), rings = t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station').map((a) => a.ring);
             if (!rings.length) continue;
             lots++;
             for (const h of [...makeHerds(t), ...makeSounders(t), ...makeRabbits(t)]) for (const a of h.spots) for (const b of h.spots) for (let u = 0; u <= 0.5; u += 0.25) {

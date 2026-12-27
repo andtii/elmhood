@@ -20,11 +20,10 @@ import { daylightSpan, hashString, inRing, segDist, segSegDist, segsCross, toSwe
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
 import region from '../../../../town/region.json';
-import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
+import { BUILT, buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
 import { greenSpots } from './boars.ts';
 
-/** Built land, from the tiles' landuse. */
-export const BUILT = new Set(['residential', 'commercial', 'retail', 'industrial']);
+export { BUILT };
 /** metres a moose's spots and walks keep from built land, and from the tile's edges */
 export const KEEP_OFF = 60;
 /** metres they keep from any house (a farm in the woods) */
