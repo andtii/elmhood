@@ -1223,7 +1223,7 @@ export const Player = component((ctx) => {
             cam.fov = fov;
             cam.updateProjectionMatrix();
         }
-        seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
+        seeTick(behind && avatar.group.visible && !hudView.photo, cam.position, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
     });
 
     ctx.onUnmounted(() => {
