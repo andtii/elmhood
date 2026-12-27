@@ -5,7 +5,6 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { sim } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import type { Who } from '../taxi/ahead.ts';
-import { TOWN } from '../taxi/ahead.ts';
 import { Car, type Round } from '../taxi/car.ts';
 import { ROUGH, TRUCK } from './truck.ts';
 
