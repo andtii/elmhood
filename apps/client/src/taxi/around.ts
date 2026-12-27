@@ -28,7 +28,7 @@ const NEAR = 32, ZEBRAS = 40, CROSSING = 45;
 const ICY = 0.35;
 
 let graph: Graph | null = null, all: Place[] = [], junctions: Place[] = [], lookedAt = -1e9;
-export const round: Round & { on: OnLane | null; /** in a street, not beside one */ street: boolean } = { who: movers.pool, n: 0, zebras: [], closed: null, limit: TOP, pace: 1, edge: () => false, on: null, street: false };
+export const round: Round & { on: OnLane | null; /** in a street, not beside one */ street: boolean; /** the street's own limit, for the driver to read (m/s; 0 beside one): `limit` is less before a lower one or a bend */ sign: number } = { who: movers.pool, n: 0, zebras: [], closed: null, limit: TOP, pace: 1, edge: () => false, on: null, street: false, sign: 0 };
 
 /** What is round (x, z) now for whoever drives at `v` m/s; the street and the zebras a few times a second (`now` Infinity: at once). */
 export function look(x: number, z: number, yaw: number, now = performance.now(), v = 0): Round {
@@ -57,6 +57,7 @@ export function look(x: number, z: number, yaw: number, now = performance.now(),
     const lane = round.on && g!.paths[round.on.lane]!;
     const on = !!lane && round.on!.d < lane.half + OVER, middle = !on && !!lane && junctions.some((q) => Math.hypot(q.x - x, q.z - z) < JUNCTION);
     round.street = on || middle;
+    round.sign = on ? lane.speed : 0;
     // (the wrong way along it nothing says what comes)
     if (on) round.limit = Math.min(lane.speed, Math.abs(wrapAngle(round.on!.yaw - yaw)) > Math.PI / 2 ? TOWN : mostAhead(g!, round.on!.lane, round.on!.s));
     else if (middle) round.limit = Math.min(lane.speed, THROUGH);

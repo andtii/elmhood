@@ -842,7 +842,7 @@ export const Player = component((ctx) => {
             if (taxiUi.prompt !== cp) taxiUi.prompt = cp;
             if (car) {
                 const v = Math.abs(car.ride.v), off = !!round.on && v < 0.5 && (car.stuck > 1.2 || (round.on.d > 5 && round.on.d < 40) || Math.abs(wrapAngle(round.on.yaw - car.ride.yaw)) > 2);
-                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round((car.limitIn(round) * 3.6) / 5) * 5, held: v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
+                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round((Math.max(round.sign, car.limitIn(round)) * 3.6) / 5) * 5, held: v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
             }
             const ts = towersOf(0), c = b.curr;
             const lp = !!ts && !car && !linbana.ride && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && atBoarding(LIFTS[0]!, ts, c.x, c.y, c.z);
