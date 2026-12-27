@@ -4,12 +4,13 @@
 //
 // A tile gets herds by its trees: forest tiles one or two small herds that roam among the forest
 // trees, and now and then a single deer or a pair visits the gardens in town. Town tiles also get
-// a deer or two that wander the streets and squares (always in the town centre). Each herd picks
+// a deer or two that wander beside the streets and on the squares (always in the town centre): off
+// the carriageway, and only one herd in four ever walks over one (`besideRoads`). Each herd picks
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
 import type { Color } from 'three';
 import { rng } from '../world/nature/rand.ts';
-import { hashString, inRing, segSegDist, tileOfWorld } from '@elmhood/protocol';
+import { hashString, inRing, segSegDist, segsCross, tileOfWorld } from '@elmhood/protocol';
 import region from '../../../../town/region.json' with { type: 'json' };
 import { placedRings } from './placed.ts';
 
@@ -47,8 +48,18 @@ const STREET_CLEAR = 1.5; // the same on streets, where houses stand close
 /** Streets and squares deer may wander (not the main roads or footpaths in the woods). */
 const STREETS = new Set(['residential', 'living_street', 'pedestrian', 'service', 'unclassified', 'tertiary', 'footway']);
 const STEP = 6;           // metres between candidate spots along a street
+/** Streets without cars: deer may stand on them. On all others they keep beside the carriageway. */
+const NO_CARS = new Set(['pedestrian', 'footway', 'path', 'steps', 'cycleway', 'track', 'bridleway', 'corridor']);
+const VERGE = 2.6;        // metres from the carriageway's edge to a street herd's spots (its members stand up to 1.5 from them)
+const CROSSES = 0.25;     // of the street herds, the share that walks over a small street now and then
+const SMALL = new Set(['residential', 'living_street', 'service', 'unclassified']);
+/** Built land, from the tiles' landuse. */
+export const BUILT = new Set(['residential', 'commercial', 'retail', 'industrial']);
+const HOUSES = 15;        // on a tile with built land: from so many it is in town
+const FEWER = 0.1;        // of the deer in town, the share left out (they were a little too many)
+const ROOM = 30, HOMES = 10; // metres a street herd's spots should spread, and homes it tries for that
 
-/** Building walls, shorelines and what is placed in the town (placed.ts) near a point, for keeping herds clear of them; `carParks`: those too, for their cars. */
+/** Building walls, shorelines and what is placed in the town (placed.ts) near a point, for keeping herds clear of them; `carParks`: those and the bus terminal too, for their cars and buses. */
 export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number, carParks = false) {
     type Ring = { f: XZ[]; minX: number; maxX: number; minZ: number; maxZ: number };
     const rings: Ring[] = [];
@@ -59,7 +70,7 @@ export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number, carParks
         rings.push({ f, minX, maxX, minZ, maxZ });
     };
     for (const b of t.buildings) take(b.footprint);
-    for (const a of t.areas) if (a.kind === 'water' || (carParks && a.kind === 'parking')) take(a.ring);
+    for (const a of t.areas) if (a.kind === 'water' || (carParks && (a.kind === 'parking' || a.kind === 'bus_station'))) take(a.ring);
     for (const f of placedRings()) take(f as XZ[]);
     return {
         inside: ([x, z]: XZ) => rings.some(({ f, minX, maxX, minZ, maxZ }) => x >= minX && x <= maxX && z >= minZ && z <= maxZ && inRing(f, x, z)),
@@ -96,7 +107,7 @@ export type HerdOpts = {
     roam?: number;
     /** how far a young one stands from the herd's spot: [min, extra] (default [0.5, 1.2]) */
     youngSpread?: [number, number];
-    /** out of car parks: they would stand in the cars there */
+    /** out of car parks and the bus terminal: they would stand in the cars there */
     carParks?: true;
     /** a further test for a spot (a === b) and for the walk between two spots */
     allow?: (a: XZ, b: XZ) => boolean;
@@ -133,6 +144,30 @@ export function buildHerd(t: GenTile, r: () => number, id: string, pool: XZ[], h
     return { id, spots, members, period, shift: r() * period, seed: Math.floor(r() * 2 ** 31) };
 }
 
+/** Where a street herd may stand and walk: off every carriageway, through no hedge or fence, and over
+ *  no street, but for one that `crosses`: that one goes over a small street, nearly straight across. */
+function besideRoads(t: GenTile) {
+    type Seg = { a: XZ; b: XZ; half: number; small: boolean };
+    const segs: Seg[] = [], fences: Seg[] = [];
+    const cut = (pts: XZ[], half: number, small: boolean, to: Seg[]) => { for (let i = 0; i + 1 < pts.length; i++) to.push({ a: pts[i]!, b: pts[i + 1]!, half, small }); };
+    for (const r of t.roads) if (!NO_CARS.has(r.kind) && !r.tunnel && !r.bridge) cut(r.pts, r.width / 2, SMALL.has(r.kind), segs);
+    for (const b of t.barriers ?? []) cut(b.pts, 0, false, fences);
+    const far = (s: Seg, a: XZ, b: XZ, d: number) =>
+        Math.min(s.a[0], s.b[0]) - d > Math.max(a[0], b[0]) || Math.max(s.a[0], s.b[0]) + d < Math.min(a[0], b[0]) ||
+        Math.min(s.a[1], s.b[1]) - d > Math.max(a[1], b[1]) || Math.max(s.a[1], s.b[1]) + d < Math.min(a[1], b[1]);
+    return (crosses: boolean) => (a: XZ, b: XZ) => {
+        for (const f of fences) if (!far(f, a, b, 1) && segSegDist(a, b, f.a, f.b) < 1) return false;
+        for (const s of segs) {
+            const keep = s.half + 1.6;
+            if (far(s, a, b, keep) || segSegDist(a, b, s.a, s.b) >= keep) continue;
+            if (a === b || !crosses || !s.small || !segsCross(a, b, s.a, s.b)) return false;
+            const ux = b[0] - a[0], uz = b[1] - a[1], vx = s.b[0] - s.a[0], vz = s.b[1] - s.a[1];
+            if (Math.abs(ux * vz - uz * vx) < 0.8 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) return false;
+        }
+        return true;
+    };
+}
+
 export function makeHerds(t: GenTile): Herd[] {
     const r = rng(hashString(`deer:${t.id}`));
     const forest: XZ[] = [], garden: XZ[] = [];
@@ -141,9 +176,21 @@ export function makeHerds(t: GenTile): Herd[] {
         else if (isGarden(hint)) garden.push([x, z]);
     }
     const herds: Herd[] = [];
-    const add = (pool: XZ[], size: number, street = false, homes: XZ[] = pool) => {
-        const h = buildHerd(t, r, `${t.id}#${herds.length}`, pool, homes, size, 0, street ? STREET : WOODS);
+    const add = (pool: XZ[], size: number) => {
+        const h = buildHerd(t, r, `${t.id}#${herds.length}`, pool, pool, size, 0, WOODS);
         if (h) herds.push(h);
+    };
+    /** Between the streets some homes have little room: the roomiest of a few. */
+    const addStreet = (pool: XZ[], size: number, homes: XZ[]) => {
+        const o: HerdOpts = { ...STREET, allow: besideRoads(t)(r() < CROSSES) };
+        let best: Herd | null = null, room = -1;
+        for (let i = 0; i < HOMES && room < ROOM; i++) {
+            const h = buildHerd(t, r, `${t.id}#${herds.length}`, pool, i < HOMES / 2 ? homes : pool, size, 0, o);
+            if (!h) continue;
+            const spread = Math.max(...h.spots.map(([x, z]) => Math.hypot(x - h.spots[0]![0], z - h.spots[0]![1])));
+            if (spread > room) { best = h; room = spread; }
+        }
+        if (best) herds.push(best);
     };
     if (forest.length >= 60) {
         const n = 1 + (r() < Math.min(0.7, forest.length / 2500) ? 1 : 0);
@@ -151,10 +198,19 @@ export function makeHerds(t: GenTile): Herd[] {
     }
     if (garden.length >= 8 && r() < 0.3) add(garden, r() < 0.5 ? 1 : 2);
     // streets and squares: always in the town centre, now and then elsewhere in town
-    const { streets, squares } = streetSpots(t);
+    const { streets, squares, along } = streetSpots(t);
     const centre = inCentre(t.tx, t.ty);
-    if (streets.length >= 30 && (r() < 0.45 || centre)) add(streets, r() < 0.7 ? 1 : 2, true, squares.length ? squares : streets);
-    return herds;
+    if (along >= 30 && (r() < 0.45 || centre)) addStreet(streets, r() < 0.7 ? 1 : 2, squares.length ? squares : streets);
+    return inTown(t) ? thinned(herds) : herds;
+}
+
+/** Whether a tile is in town: in a centre (whose blocks aren't all mapped as built land), or built on. */
+export const inTown = (t: GenTile) => inCentre(t.tx, t.ty) || (t.buildings.length >= HOUSES && t.areas.some((a) => BUILT.has(a.kind)));
+
+/** A tenth of the deer less, by each one's own number: the others stay where they are. */
+export function thinned(herds: Herd[]): Herd[] {
+    for (const h of herds) h.members = h.members.filter((_, i) => rng(hashString(`fewer:${h.id}:${i}`))() >= FEWER);
+    return herds.filter((h) => h.members.length > 0);
 }
 
 /** The tiles in the middle of each town of the region (town/region.json; Älmhult's is its station's, 0, 0). */
@@ -163,10 +219,12 @@ const CENTRES = (region.towns as { x: number; z: number }[]).map((c) => tileOfWo
  *  boar and rabbits always are (and now and then elsewhere). The same for every client: plain data. */
 export const inCentre = (tx: number, ty: number) => CENTRES.some((c) => Math.abs(tx - c.tx) <= 1 && Math.abs(ty - c.ty) <= 1);
 
-/** Candidate spots on the tile's streets (every STEP metres) and squares; squares are also
+/** Candidate spots along the tile's streets (every STEP metres; on both sides of one with cars) and on its squares; squares are also
  *  pedestrian streets and living streets, where a street herd prefers to start. */
-function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
+function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[]; /** how many steps of street there are, a side counted once */ along: number } {
     const out: XZ[] = [], sq: XZ[] = [];
+    let along = 0;
+    const within = ([x, z]: XZ) => x >= t.bounds.minX && x < t.bounds.maxX && z >= t.bounds.minZ && z <= t.bounds.maxZ;
     for (const road of t.roads) {
         if (!STREETS.has(road.kind) || road.tunnel || road.bridge) continue;
         const square = road.kind === 'pedestrian' || road.kind === 'living_street';
@@ -175,8 +233,13 @@ function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
             const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az);
             for (let s = 0; s < l; s += STEP) {
                 const q: XZ = [ax + ((bx - ax) * s) / l, az + ((bz - az) * s) / l];
-                out.push(q);
-                if (square) sq.push(q);
+                if (within(q)) along++;
+                const off = NO_CARS.has(road.kind) ? 0 : road.width / 2 + VERGE;
+                for (const side of off ? [-off, off] : [0]) {
+                    const at: XZ = [q[0] - ((bz - az) / l) * side, q[1] + ((bx - ax) / l) * side];
+                    out.push(at);
+                    if (square) sq.push(at);
+                }
             }
         }
     }
@@ -185,10 +248,9 @@ function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
         if (a.kind !== 'pedestrian') continue;
         const n = a.ring.length;
         const c: XZ = [a.ring.reduce((s, q) => s + q[0], 0) / n, a.ring.reduce((s, q) => s + q[1], 0) / n];
-        if (inRing(a.ring, c[0], c[1])) { out.push(c); sq.push(c); }
+        if (inRing(a.ring, c[0], c[1])) { out.push(c); sq.push(c); if (within(c)) along++; }
     }
-    const within = ([x, z]: XZ) => x >= t.bounds.minX && x < t.bounds.maxX && z >= t.bounds.minZ && z <= t.bounds.maxZ;
-    return { streets: out.filter(within), squares: sq.filter(within) };
+    return { streets: out.filter(within), squares: sq.filter(within), along };
 }
 
 /** Spot index of a herd for move number k (deterministic). */
