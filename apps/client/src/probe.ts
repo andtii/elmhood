@@ -90,6 +90,7 @@
 //   __elmhood.fjall(g?)     Paradisfjället (fjallet/): open, the prompt, the run (mode, place, speed, score);
 //                           with 'board' or 'ski' (game open) a run starts
 //   __elmhood.pets()         the animals that follow players (pets/): how many are drawn, and each: whose (-1: ours), kind, place, speed, sitting (0..1), glad (s, -1: not)
+//   __elmhood.gym()          the outdoor gym (gym/): whether X offers it, the pass as its rules have it, the figure's anim
 //   __elmhood.tramp()        trampolines (trampoline/): the prompt, the lines on the screen, the anim, the nearest five
 //   __elmhood.swim()         swimming (swim/): the line on the screen, the anim, the water's level, depth and warmth here
 //   __elmhood.children()     who is at the playground near the player (playing/Children.tsx): where, and what they do
@@ -116,6 +117,7 @@
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
+import { gym, now as gymNow } from './gym/state.ts';
 import { solidLater } from './physics/later.ts';
 import { poolProbe } from './pool/Pool.tsx';
 import { shuffleProbe } from './shuffle/Shuffle.tsx';
@@ -364,6 +366,7 @@ export function installProbe() {
         fjall: (g?: 'board' | 'ski') => { if (g && fjallProbe.start) fjallProbe.start(g); return { open: fjall.open, prompt: fjall.prompt, run: fjallProbe.state() }; },
         sled: () => ({ snow: sledding.snow, on: !!sledding.sled, speed: sledding.sled ? Math.hypot(sledding.sled.vx, sledding.sled.vz) : 0, yaw: sledding.sled?.yaw ?? null, anim: me.anim }),
         pets: () => ({ drawn: pets.drawn, near: [...(pets.all ?? [])].map(([id, { kind, f, d }]) => ({ id, kind, x: f.x, y: f.y, z: f.z, yaw: f.yaw, v: f.v, sit: f.sit, glad: f.glad, here: f.here, d })) }),
+        gym: () => ({ near: gym.near, on: gym.on, run: gymNow.run, anim: me.anim }),
         tramp: () => ({ ...trampUi, anim: me.anim, near: [...allMats()].map((m) => ({ ...m, d: Math.hypot(m.x - me.position.x, m.z - me.position.z) })).sort((a, b) => a.d - b.d).slice(0, 5) }),
         swim: () => ({ ...swimUi, anim: me.anim, y: me.position.y, level: lake.level(me.position.x, me.position.z, me.position.y), ground: lake.ground(me.position.x, me.position.z, me.position.y), temp: lakeTemp() }),
         children: () => [...playingHere].map(([key, at]) => ({ key, ...at })),

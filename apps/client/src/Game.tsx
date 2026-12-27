@@ -171,6 +171,8 @@ const Hud = component(() => () => (
         <Late of="GraffitiPrompt" />
         <Late of="FiskePrompt" />
         <Late of="FiskeHud" />
+        <Late of="GymPrompt" />
+        <Late of="GymHud" />
         <Late of="KonsertHud" />
         <Late of="GraffitiPanel" />
         <Late of="TrampolineHud" />

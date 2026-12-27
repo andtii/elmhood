@@ -22,6 +22,7 @@ import { hallUi } from '../hall/notes.ts';
 import { busy } from './state.ts';
 import { view } from '../hud/view.ts';
 import { sledding } from '../sledding/state.ts';
+import { gym } from '../gym/state.ts';
 
 /** The pole stands this far to the side of where the game starts, so it never stands in the way. */
 const SIDE = 2.4;
@@ -111,7 +112,7 @@ export const Entrances = component((ctx) => {
         if (!cam) return;
         const cx = cam.position.x, cz = cam.position.z;
         // none indoors (in a hall, in Lokstallarna), during a game, or in photo mode
-        group.visible = !hallUi.hall && !busy() && !view.photo;
+        group.visible = !hallUi.hall && !busy() && !gym.on && !view.photo;
         const look = (again -= dt) < 0;
         if (look) again = 0.5;
         let fresh = false;

@@ -26,6 +26,8 @@ import { contactAt, contacts, SMALL_FAR, UNDER_FEET } from '../world/contact.ts'
 import { Twig } from '../wildlife/twig.ts';
 import { Torch } from '../flashlight/gear.ts';
 import { UPRIGHT } from './upright.ts';
+import { GymPose } from '../gym/pose.ts';
+import { isGym } from '../gym/anims.ts';
 
 /** And does it breathe so that one sees it (not under water, nor at the wheel). */
 const BREATHES = (a: string) => UPRIGHT.has(a) || a === 'sit' || a === 'sled' || a.startsWith('sb');
@@ -56,6 +58,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let held: Phone | null = null;              // made the first time the figure takes a selfie
     let torch: Torch | null = null;             // made the first time the figure lights one
     let twig: Twig | null = null;               // made the first time the figure holds one out to a moose
+    let trains: GymPose | null = null;          // made the first time the figure trains at the outdoor gym
     const update = (dt: number, speed: number, a: string, dir?: number, playerId = 0) => {
         if (a === 'give' || twig) (twig ??= new Twig(fig.bones[FB.handR], fig.dims.k)).show(a === 'give');
         if (dt > 0) { const v = (g.position.y - lastY) / dt; rise += ((Math.abs(v) < 20 ? v : 0) - rise) * Math.min(1, dt * 15); lastY = g.position.y; }
@@ -81,6 +84,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' || (isSwim(a) && lake.cold(g.position.x, g.position.z, g.position.y)) ? 'frusen' : ran > 8 ? 'trott' : 'glad';
         if (anim.expression !== e) anim.setExpression(e);
         anim.update(dt, speed, a, dir, rise, playerId);
+        if (trains || isGym(a)) (trains ??= new GymPose(fig.mesh, fig.bones, fig.dims)).update(dt, a);
         // on its feet: a dark patch under them, fainter while it is off the ground (jumping, falling)
         if (UPRIGHT.has(a)) {
             const d = near(), dark = UNDER_FEET * contactAt(d, SMALL_FAR) * Math.min(1, Math.max(0, 2 - Math.abs(rise)));
@@ -119,6 +123,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
             pulka?.dispose();
             torch?.dispose();
             twig?.dispose();
+            trains?.dispose();
             mug.geometry.dispose();
             fig.mesh.geometry.dispose();
             fig.mesh.skeleton.dispose();

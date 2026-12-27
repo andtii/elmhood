@@ -1,6 +1,7 @@
 // Fishing off a jetty (Fiske.tsx, FiskeHud.tsx): one round of a minute, pure and seeded, tested in
 // game.test.ts. The float lies still, a fish nibbles (small bobs), then bites: the float goes under,
 // and pulling then (Dra!) lands it. Pulling too early scares it off; waiting too long lets it go.
+import { rand } from '../games/seeded.ts';
 
 /** A round lasts this long (s). */
 export const ROUND_S = 60;
@@ -33,14 +34,6 @@ export type Round = {
     best: FishId | null;
 };
 
-/** A seeded random number in [0, 1), and the next seed (mulberry32). */
-export function rand(seed: number): [number, number] {
-    const s = (seed + 0x6d2b79f5) >>> 0;
-    let x = s;
-    x = Math.imul(x ^ (x >>> 15), x | 1);
-    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
-    return [((x ^ (x >>> 14)) >>> 0) / 4294967296, s];
-}
 const between = (r: number, a: { min: number; max: number }) => a.min + r * (a.max - a.min);
 /** The fish for a random number in [0, 1), by the weights. */
 export function fishFor(r: number): FishId {

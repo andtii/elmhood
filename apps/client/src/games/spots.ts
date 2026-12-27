@@ -10,11 +10,12 @@ import type { ArcadeModule } from '../arcade/types.ts';
 import { TRACKS } from '../elljus/track.ts';
 import { PARADIS_PLACES } from '../paradis/places.ts';
 import { BACK as FLYG } from '../flyg/portal.ts';
+import { DOOR as GYM } from '../gym/place.ts';
 
 export type GameSpot = {
     id: string;
     /** what it is: a board's game, a bangolf course, an arcade */
-    kind: Board['kind'] | 'arcade' | 'elljus' | 'paradis' | 'flyg';
+    kind: Board['kind'] | 'arcade' | 'elljus' | 'paradis' | 'flyg' | 'utegym';
     name: string;
     icon: string;
     /** the sign's colours: its ground and its letters */
@@ -39,7 +40,7 @@ const COLOURS: Record<string, [string, string]> = {
     discgolf: ['#1f4d3a', '#ffd45c'], minigolf: ['#3a2350', '#ff8fc4'], innebandy: ['#173b5c', '#7fd3ff'],
     fotboll: ['#1e4a24', '#ffffff'], badminton: ['#20283a', '#ffe27a'], kurragomma: ['#3b2a1a', '#ffb347'],
     pool: ['#123d2c', '#f2c14e'], basket: ['#3a1d0e', '#ff8a2b'], basketmatch: ['#33204a', '#ff9a4d'], bowling: ['#16224d', '#ffd23f'], pingis: ['#1f3f5e', '#ff8a3d'], arcade: ['#2a1640', '#5ef2ff'], elljus: ['#14344f', '#bfe8ff'],
-    paradis: ['#1d3f5e', '#ffd45c'], flyg: ['#3a1f6b', '#ffb43c'],
+    paradis: ['#1d3f5e', '#ffd45c'], flyg: ['#3a1f6b', '#ffb43c'], utegym: ['#1f4a3a', '#FFD45C'],
 };
 const colours = (k: string) => COLOURS[k] ?? ['#2E3A5C', '#F2C14E'];
 
@@ -102,6 +103,9 @@ export function gameSpots(boards: Board[] = BOARDS): GameSpot[] {
     // the portal to the flying game (flyg/): one stands before it, facing it
     const [fbg, fink] = colours('flyg');
     out.push({ id: 'flyg', kind: 'flyg', name: 'Kantarellen', icon: '🚀', note: 'Flyg över hela kommunen', bg: fbg, ink: fink, x: FLYG.x, z: FLYG.z, yaw: 0 });
+    // the outdoor gym (gym/): one stands before its frame, facing it
+    const [gbg, gink] = colours('utegym');
+    out.push({ id: 'utegym', kind: 'utegym', name: 'Utegymmet', icon: '💪', note: 'Fyra stationer, två minuter', bg: gbg, ink: gink, x: GYM.x, z: GYM.z, yaw: GYM.yaw });
     return out;
 }
 

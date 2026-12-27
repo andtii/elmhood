@@ -4,7 +4,7 @@
 |---|---|
 | A round: a minute, the float lying still, a fish nibbling, then biting; pulling while it bites lands it (pure, seeded, tested) | `apps/client/src/fiske/game.ts` |
 | Where one fishes: the outer end of each bathing place's jetty (section 71), facing out; where the float lands (pure, tested) | `apps/client/src/fiske/spots.ts` |
-| The round on the page: starting, the frame tick by the clock, the end (this device's best, the shared top list) | `apps/client/src/fiske/state.ts` |
+| The round on the page: starting, the frame tick by the clock, the end (this device's best, the shared top list: `apps/client/src/games/pageScore.ts`, the gym's too) | `apps/client/src/fiske/state.ts` |
 | The prompt "Fiska" (X, zone E) and the card in its place while one fishes (Dra!, Sluta) | `apps/client/src/fiske/FiskeHud.tsx`, `fiske.css` |
 | The rod, the line and the float on the water | `apps/client/src/fiske/Fiske.tsx` |
 

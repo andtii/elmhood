@@ -2,11 +2,9 @@
 // played, and its end: this device's best and the shared top list (arcade/top.ts, as the arcade's
 // machines; /api/scores keeps 'fiske' too). The round itself is game.ts.
 import { signal } from 'sigx';
-import { hud } from '../state.ts';
-import { say } from '../hud/say.ts';
-import { bests, keepBest } from '../arcade/store.ts';
-import { bestOf, followTop, refreshTop, sendScore } from '../arcade/top.ts';
-import { isHeldBack } from '../account/members.ts';
+import { followTop, refreshTop } from '../arcade/top.ts';
+import { bestShown, endScore } from '../games/pageScore.ts';
+import { newSeed } from '../games/seeded.ts';
 import { newRound, step, type Round } from './game.ts';
 import type { Spot } from './spots.ts';
 
@@ -38,7 +36,7 @@ export const at = { spot: null as Spot | null };
 /** The best to show: the shared list's, else this device's. */
 export function fiskeBest(): { score: number; name: string } | null {
     void fiske.best;
-    return bestOf(GAME) ?? bests()[GAME] ?? null;
+    return bestShown(GAME);
 }
 
 /** Casts: a new round from the jetty's end. */
@@ -46,7 +44,7 @@ export function startFishing(s: Spot) {
     at.spot = s;
     fiske.record = false; fiske.place = 0; fiske.again = false;
     fiske.n++;
-    fiske.round = newRound((Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0);
+    fiske.round = newRound(newSeed());
     followTop(true); refreshTop();
 }
 /** Reels in and walks off (Esc, B, walking away, a game). */
@@ -82,9 +80,8 @@ export function fishTick() {
  *  while that same round (by its number) is still on the screen. */
 export function gameOver(g: Round) {
     if (g.score <= 0) return;
-    const round = fiske.n;
-    fiske.record = keepBest(GAME, g.score, hud.name || 'DU');
+    const round = fiske.n, { record, place } = endScore(GAME, g.score, g.t * 1000);
+    fiske.record = record;
     fiske.best++;
-    if (isHeldBack()) { say('Skaffa ett konto för att komma med på topplistan.', 4000); return; }
-    return sendScore(GAME, g.score, g.t * 1000).then((p) => { if (p && fiske.n === round && fiske.round) { fiske.place = p; fiske.best++; } });
+    return place.then((p) => { if (p && fiske.n === round && fiske.round) { fiske.place = p; fiske.best++; } });
 }

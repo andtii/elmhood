@@ -28,8 +28,8 @@ export const SCORE = {
 
 /** The games a score may be for: the arcade's (apps/client/src/arcade/games/index.ts, which a test checks). */
 export const ARCADE_GAMES: readonly string[] = ['ralsrusch', 'tegelkross', 'vandskivan', 'algen', 'sparvaxel', 'luftpuck', 'rullboll', 'anga', 'mockeln', 'platta', 'dart'];
-/** The games out in town whose page sends its own score, like the arcade's: fishing off a jetty (apps/client/src/fiske/). */
-export const TOWN_GAMES: readonly string[] = ['fiske'];
+/** The games out in town whose page sends its own score, like the arcade's: fishing off a jetty (apps/client/src/fiske/), the outdoor gym (gym/). */
+export const TOWN_GAMES: readonly string[] = ['fiske', 'utegym'];
 /** Every game a page may send a score for. */
 export const PAGE_GAMES: readonly string[] = [...ARCADE_GAMES, ...TOWN_GAMES];
 
@@ -58,6 +58,7 @@ export const SCORE_PACE: Record<string, { first: number; perS: number; cap?: num
     platta: { first: 80_000, perS: 15_000 },
     dart: { first: 300, perS: 120 },                  // Poängjakt: 60 a dart at most, a dart takes over a second
     fiske: { first: 200, perS: 60, cap: 4_000 },       // a pike (80) every 3.5 s at most, in a minute
+    utegym: { first: 100, perS: 22, cap: 2_600 },      // some 1 000 in a perfect pass of two minutes
 };
 /** No game is longer than this (ms). */
 export const PLAY_MAX_MS = 3 * 3_600_000;
