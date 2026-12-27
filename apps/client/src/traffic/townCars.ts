@@ -3,7 +3,7 @@
 // town painted on them (livery.ts), so one tells them apart by their shapes and plates.
 import { Color } from 'three';
 import { TOWN_KIND, carLength } from '@elmhood/traffic';
-import { HEAD, LEFT_LAMP, PAINT, RIGHT_LAMP, TAIL, surface, type VehicleBuilder } from '../vehicles/builder.ts';
+import { HEAD, LEFT_LAMP, PAINT, RIGHT_LAMP, TAIL, surface } from '../vehicles/builder.ts';
 import type { CarSpec } from '../vehicles/carBody.ts';
 import { band } from '../vehicles/trim.ts';
 import { axles } from './models.ts';

@@ -7,11 +7,12 @@ import { pick } from './motion.ts';
 import { Traffic, type Spot } from './sim.ts';
 import { CarView, type CarPose } from './view.ts';
 import { gridRoads } from './testTown.ts';
-import { isTownCar, TOWN_CARS, TOWN_FIRST, TOWN_KIND, TOWN_X0, TOWN_X1, TOWN_Z0, TOWN_Z1 } from './townCars.ts';
+import { isTownCar, townPaths, TOWN_CARS, TOWN_FIRST, TOWN_KIND, TOWN_X0, TOWN_X1, TOWN_Z0, TOWN_Z1 } from './townCars.ts';
 
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`../../../town/${f}`, import.meta.url), 'utf8')) as T;
 const roads = read<RoadsJson>('roads.gen.json');
 const g = buildGraph(withLinks(roads, '', read<LinkFile>('links.gen.json')));
+const town = townPaths(g.paths);
 const IDS = Array.from({ length: TOWN_CARS }, (_, i) => TOWN_FIRST + i);
 const inside = (x: number, z: number) => x >= TOWN_X0 && x <= TOWN_X1 && z >= TOWN_Z0 && z <= TOWN_Z1;
 
@@ -24,19 +25,19 @@ test('their ids are nobody else\'s', () => {
 test('the middle of town is the streets it is said to be, and one can drive round and round in it', () => {
   const name = new Map(roads.edges.map((e) => [e.id, (e as { name?: string }).name ?? '']));
   const streets = new Set<string>();
-  g.town.forEach((is, i) => { if (is && !g.paths[i].conn) streets.add(name.get(g.edgeIds[g.paths[i].edge]) ?? ''); });
+  town.forEach((is, i) => { if (is && !g.paths[i].conn) streets.add(name.get(g.edgeIds[g.paths[i].edge]) ?? ''); });
   streets.delete('');
   assert.deepEqual([...streets].sort(), ['Drottninggatan', 'Eriksgatan', 'Handverksgatan', 'Köpmangatan', 'Norra Esplanaden', 'Norra Parkgatan', 'Norra Torggatan', 'Prinsgatan', 'Stationsplan', 'Stortorget', 'Södra Parkgatan', 'Södra Torggatan', 'Örtengrensgränd'].sort());
-  g.paths.forEach((p, i) => { if (g.town[i]) assert.ok(p.next.some((n) => g.town[n]), `path ${i} leads on`); });
+  g.paths.forEach((p, i) => { if (town[i]) assert.ok(p.next.some((n) => town[n]), `path ${i} leads on`); });
 });
 
 test('a route of theirs never leaves it and never ends', () => {
   for (const id of IDS) {
-    let at = g.town.findIndex((is, i) => is && !g.paths[i].conn);
+    let at = town.findIndex((is, i) => is && !g.paths[i].conn);
     const seen = new Set<number>();
     for (let step = 0; step < 20000; step++) {
-      at = pick(g, at, id, step);
-      assert.ok(at >= 0 && g.town[at], `car ${id}, step ${step}`);
+      at = pick(g, at, id, step, town);
+      assert.ok(at >= 0 && town[at], `car ${id}, step ${step}`);
       seen.add(at);
     }
     assert.ok(seen.size > 100, `it gets about: ${seen.size}`);

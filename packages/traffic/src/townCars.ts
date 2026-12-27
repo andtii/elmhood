@@ -38,7 +38,8 @@ function reach(ways: number[][], start: number, mark: number, out: number[]) {
   }
 }
 
-/** By path: whether the town's cars drive there: the largest part of the middle where every path leads on to every other, so none is ever at its end. */
+/** By path: whether the town's cars drive there: the largest part of the middle where every path leads on to every other, so none is ever at its end.
+ *  Who moves cars (sim.ts, view.ts) works it out once and gives it to `pick`; it isn't in the graph, whose code the streets' data is stamped with (tools/pipeline streets-made.ts). */
 export function townPaths(paths: Path[]): boolean[] {
   // the few paths within it, numbered among themselves (`at`: a path's number, or -1)
   const town: boolean[] = [], some: number[] = [], at: number[] = [];

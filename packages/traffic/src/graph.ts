@@ -8,8 +8,6 @@
 // one lane's end to another lane's start). Both are polylines with cumulative lengths, and every
 // path lists the paths that may follow it.
 
-import { townPaths } from './townCars.ts';
-
 /** The parts of town/roads.gen.json traffic reads. */
 export type RoadsNode = { id: string; x: number; z: number; control?: string };
 export type RoadsEdge = {
@@ -58,8 +56,6 @@ export type Graph = {
   tileLength: Map<number, number>;
   /** lane length × cars per metre for its road class, by tile key: the density target at full traffic */
   tileLoad: Map<number, number>;
-  /** by path: whether the town's own cars drive there (townCars.ts) */
-  town: boolean[];
   /** a short number both sides compare to be sure they built the same graph */
   hash: number;
 };
@@ -348,7 +344,7 @@ export function buildGraph(roads: RoadsJson): Graph {
   }
   const edgeIds: string[] = [];
   for (const E of edges) edgeIds.push(E.e.id);
-  return { paths, nodeX, nodeZ, nodeDeg, nodeCross, nodeGarage, nodeLink, edgeIds, tileLanes, tileLength, tileLoad, town: townPaths(paths), hash: h };
+  return { paths, nodeX, nodeZ, nodeDeg, nodeCross, nodeGarage, nodeLink, edgeIds, tileLanes, tileLength, tileLoad, hash: h };
 }
 
 function prevLaneOf(paths: Path[], conn: number, lanesIn: number[]): number {

@@ -15,7 +15,7 @@ import { carsOn, COUNTRY } from './share.ts';
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
 import { DRIVE_HALF_LEN, DRIVE_HALF_WID } from '../../protocol/src/drive.ts';
-import { isTownCar, TOWN_CARS, TOWN_FIRST, TOWN_KIND, TOWN_X0, TOWN_X1, TOWN_Z0, TOWN_Z1 } from './townCars.ts';
+import { isTownCar, townPaths, TOWN_CARS, TOWN_FIRST, TOWN_KIND, TOWN_X0, TOWN_X1, TOWN_Z0, TOWN_Z1 } from './townCars.ts';
 import { People, type Spot, type TileBox, tileBox } from './people.ts';
 
 export { ACTIVE, type Spot } from './people.ts';
@@ -188,10 +188,10 @@ function tileDist(a: number, b: number): number {
 
 /** Which path car `c` takes after `lane`, the one at step `step` of its route; -1 when the trip ends there. What `pick`
  *  says, worked out once: every tick asks for the same few paths ahead of each car. */
-function after(g: Graph, c: Car, lane: number, step: number): number {
+function after(g: Graph, c: Car, lane: number, step: number, town: boolean[]): number {
   const i = step - c.routeAt;
   if (i >= 0 && i < c.route.length) return c.route[i];
-  const next = pick(g, lane, c.id, step);
+  const next = pick(g, lane, c.id, step, town);
   if (i == c.route.length && i < ROUTE_KEPT) c.route.push(next);
   else if (step >= c.cur.step) { c.routeAt = step; c.route = [next]; }
   return next;
@@ -302,7 +302,8 @@ export class Traffic {
   spawning: boolean = true;
   /** the town's own cars drive here (townCars.ts): one of each, as long as somebody is near the middle of town */
   townCars: boolean = false;
-  /** the lanes they may start on, and the tiles those lie in */
+  /** by path: whether they drive there; the lanes they may start on, and the tiles those lie in */
+  private town: boolean[] = [];
   private townLanes: number[] = [];
   private townBox: TileBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
   private townNear: boolean = false;
@@ -339,7 +340,8 @@ export class Traffic {
     const tiles: number[] = [];
     for (const k of this.fill.pieces.keys()) tiles.push(Math.floor(k / 2));
     this.box = tileBox(tiles);
-    for (let i = 0; i < g.paths.length; i++) if (g.town[i] && !g.paths[i].conn && g.paths[i].len >= 12) this.townLanes.push(i);
+    this.town = townPaths(g.paths);
+    for (let i = 0; i < g.paths.length; i++) if (this.town[i] && !g.paths[i].conn && g.paths[i].len >= 12) this.townLanes.push(i);
     this.townBox = tileBox([tileKey(TOWN_X0, TOWN_Z0), tileKey(TOWN_X1, TOWN_Z1)]);
     for (let i = 0; i < this.loops.len.length; i++) { this.loopUse.push(0); this.loopSlots.push(0); this.loopCar.push(-1); }
     for (let i = 0; i < g.paths.length; i++) {
@@ -444,7 +446,7 @@ export class Traffic {
     let there = 0;
     for (const c of this.cars.values()) {
       travel(c.seg.v, c.seg.a, c.seg.vt, (t - c.seg.t) / 1000, this.tr);
-      walk(this.g, c.id, c.cur, this.tr.d - c.segD);
+      walk(this.g, c.id, c.cur, this.tr.d - c.segD, this.town);
       c.segD = this.tr.d;
       c.v = this.tr.v;
       pointOn(this.g, c.cur.lane, c.cur.s, this.pt);
@@ -725,7 +727,7 @@ export class Traffic {
       const first = this.lead[K.from];
       if (first < 0 || !yieldsTo(P, me, K)) continue;
       const b = this.order[first]; // the first car in that lane
-      if (b === c || after(this.g, b, K.from, b.cur.step) != k) continue;
+      if (b === c || after(this.g, b, K.from, b.cur.step, this.town) != k) continue;
       const dB = P[K.from].len - b.cur.s - b.len / 2;
       const stopped = b.v < 0.5;
       // a car standing at its line waits to go; one standing for someone or something in the road, or
@@ -874,7 +876,7 @@ export class Traffic {
     if (on !== null && len2(c.x - on.x, c.z - on.z) > on.line + half) c.over = null;
     let shut = this.gateAhead(c, lane, -c.cur.s, p);
     while (d < horizon && !shut) {
-      const nx = after(g, c, lane, step);
+      const nx = after(g, c, lane, step, this.town);
       if (nx < 0) {
         const b = g.nodeLink[P[lane].node] ? this.beyond.get(P[lane].node) : undefined;
         if (b === undefined) { need(p, v, d - half, 3); break; } // the trip ends here: roll in slowly
@@ -918,7 +920,7 @@ export class Traffic {
             this.chainAdd(cn, cs);
             const out = P[cn].next[0];
             if (P[out].len >= c.len + GAP) break;
-            const n2 = after(g, c, out, cs + 1);
+            const n2 = after(g, c, out, cs + 1, this.town);
             if (n2 < 0 || !P[n2].conn || P[n2].conflicts.length == 0 || held(c, n2, cs + 2)) break;
             cn = n2;
             cs += 2;
