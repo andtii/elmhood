@@ -6,22 +6,18 @@ import '@fontsource/fredoka/latin-ext-600.css';
 import '@fontsource/nunito/latin-600.css';
 import '@fontsource/nunito/latin-ext-600.css';
 import type { DotsReply, News, Wish, WishBoard } from '@elmhood/protocol';
+import { BODY, fontsReady, HEAD, type G } from '../world/boardDraw.ts';
 import { cardRects, CARDS_MOST, dayText, dotText, newsNext, PLANNED, type Row } from './boards.ts';
 
-type G = CanvasRenderingContext2D;
+export { BODY, fontsReady, HEAD };
 export type Size = { w: number; h: number };
 /** The units each is drawn in. */
 export const UNITS: Record<'planned' | 'building' | 'news', Size> = { planned: PLANNED, building: { w: 1600, h: 360 }, news: { w: 1600, h: 900 } };
 
-export const HEAD = 'Fredoka, system-ui, sans-serif', BODY = 'Nunito, system-ui, sans-serif';
 export const INK = '#1B2440', CREAM = '#F6EFE4', RED = '#C9503A', GOLD = '#F2C14E';
 /** The notes' own colours, for the tickets' tags. */
 const TAGS = ['#FFE873', '#9FD3FF', '#A8E6A1', '#FFC98A'];
 const tag = (n: number) => TAGS[n % TAGS.length]!;
-
-let fonts: Promise<unknown> | null = null;
-/** Once the fonts are here (a canvas doesn't wait for them by itself). */
-export const fontsReady = () => (fonts ??= Promise.all([document.fonts.load(`600 40px ${HEAD}`, 'Åäö'), document.fonts.load(`600 40px ${BODY}`, 'Åäö')]).catch(() => null));
 
 /** Words broken into at most `most` lines no wider than `width`; the last one cut with "…". */
 export function lines(g: G, text: string, width: number, most: number): string[] {
