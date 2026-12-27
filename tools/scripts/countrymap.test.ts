@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { countryChunk, CHUNK, drawChunk, landAt, MID, midChunks, renderCountrySync } from './countrymap.ts';
+import { countryChunk, CHUNK, drawChunk, landAt, MID, midChunks, renderCountrySync, trailPaths } from './countrymap.ts';
 
 // the pixels are what counts here: packed quickly (mapimage.ts)
 process.env.ELMHOOD_MAP_QUICK = '1';
@@ -24,6 +24,15 @@ test('a chunk\'s land is landAt at each pixel, at block edges and where no block
     const r = drawChunk(box, b, [], [], [], 100);
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++)
         assert.equal(r.px[y * r.w + x], landAt(b, box.minX + (x + 0.5) * 2, box.minZ + (y + 0.5) * 2, 100), `pixel ${x},${y}`);
+});
+
+test('Skånerundan goes on as a path west of the town\'s own map', () => {
+    const trails = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../town/trails.gen.json'), 'utf8')).trails;
+    const lines = trailPaths(trails);
+    assert.equal(lines.length, 1);
+    const box = { minX: -2200, minZ: 1900, maxX: -2000, maxZ: 2300 };       // the loop's west side, beyond the town's edge
+    const r = drawChunk(box, new Map(), lines.map((pts) => ({ k: 'path', w: 2, pts })), [], []);
+    assert.ok(r.px.filter((c) => c === 14).length > 200);
 });
 
 test('the whole region has middle chunks, and country chunks but under a town\'s own map', () => {

@@ -16,6 +16,16 @@ export const LIT_TRACKS: LitDef[] = [
   },
 ];
 
+/** Skånerundan: Klöxhultsrundan and, where that turns, a loop without lamps down to the boundary stone between Småland
+ *  and Skåne (Älmhults kommun: about 4.4 km in all). The kommun's own line isn't open data, so it is OpenStreetMap's
+ *  paths like the lit track's: they are all there, only not under the trail's name. Not lit: the map's alone. */
+export const SKANERUNDAN: LitDef = {
+  id: 'skånerundan', name: 'Skånerundan',
+  via: [[-1724, 1091], [-1766, 989], [-1599, 915], [-1550, 839], [-1670, 657], [-1791, 822], [-1852, 897],
+    [-1906, 1050], [-2049, 1109], [-2198, 1242], [-2194, 1386], [-2062, 1402], [-2091, 1565], [-2000, 1708], [-2115, 1945], [-2096, 2226],
+    [-2030, 2036], [-1888, 1985], [-1874, 1650], [-1895, 1401], [-1983, 1399], [-1938, 1340], [-1900, 1220], [-1759, 1131]],
+};
+
 export type LitTrack = { id: string; name: string; len: number; lit: true; pts: number[] };
 export type LitFile = { note: string; sources: string[]; tracks: LitTrack[] };
 

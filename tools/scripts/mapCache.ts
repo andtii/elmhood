@@ -20,7 +20,7 @@ import { mountainBytes } from './mountainFile.ts';
 export function mapInputs(root: string): string[] {
     const tiles = join(root, 'town/tiles'), far = join(root, 'town/far');
     return [
-        ...['grid.json', 'region.json', 'line.gen.json'].map((f) => join(root, 'town', f)),
+        ...['grid.json', 'region.json', 'line.gen.json', 'trails.gen.json'].map((f) => join(root, 'town', f)),
         ...readdirSync(tiles).filter(isTileDir).map((id) => join(tiles, id, 'tile.gen.json')),
         ...readdirSync(far).map((f) => join(far, f)),
         ...codeOf(join(root, 'tools/scripts/mapimage.ts')),

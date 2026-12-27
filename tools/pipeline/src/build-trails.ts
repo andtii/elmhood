@@ -7,7 +7,7 @@ import { loadGrid, frame } from './proj.ts';
 import { clipTrails, fromNv, fromOsm, mergeTrails, parseNv, simplify, trailsJson, type Trail, type TrailsFile } from './trails.ts';
 import { loadRegion } from './area.ts';
 import { loadBorder, within } from './border.ts';
-import { buildLit, pathGraph, type LitFile } from './lit.ts';
+import { SKANERUNDAN, buildLit, pathGraph, type LitFile, type LitTrack } from './lit.ts';
 
 const KOMMUN = 'Älmhult';
 const f = frame(loadGrid());
@@ -16,13 +16,16 @@ const border = loadBorder(), inKommunSomewhere = (lines: number[][]) => lines.so
 const raw = JSON.parse(readFileSync(join(dir, 'osm.json'), 'utf8'));
 const osm = fromOsm(raw, f.lonLatToWorld);
 // the lit tracks: their own file for the game (elljus/), and on the map with the others
-const lit = buildLit(pathGraph(raw, f.lonLatToWorld));
-for (const t of lit) {
+const paths = pathGraph(raw, f.lonLatToWorld), lit = buildLit(paths);
+const onMap = (t: LitTrack, id: string, name: string, kind: Trail['kind'], colour: string) => {
   const pts: [number, number][] = [];
   for (let i = 0; i < t.pts.length; i += 2) pts.push([t.pts[i], t.pts[i + 1]]);
   const line = simplify(pts, 2).flatMap(([x, z]) => [Math.round(x), Math.round(z)]);
-  osm.push({ id: `lit-${t.id}`, name: `${t.name} (elljusspår)`, kind: 'spår', colour: '#e0a800', len: t.len, src: 'osm', lines: [line] } satisfies Trail);
-}
+  osm.push({ id, name, kind, colour, len: t.len, src: 'osm', lines: [line] } satisfies Trail);
+};
+for (const t of lit) onMap(t, `lit-${t.id}`, `${t.name} (elljusspår)`, 'spår', '#e0a800');
+// and Skånerundan, the same way: a trail on the map, no lamps and no skis (its id puts it before the lit track, which is drawn over it where they are one)
+for (const t of buildLit(paths, [SKANERUNDAN])) onMap(t, `klöxhult-${t.id}`, t.name, 'led', '#b0368a');
 const nv = fromNv(parseNv(readFileSync(join(dir, 'nv.gml'), 'utf8'), f.sweToWorld), KOMMUN);
 // cut to the region (the map shows that and no more), and only those that are in the kommun somewhere
 const merged = mergeTrails(osm, nv);
