@@ -27,6 +27,13 @@ export function jumpHeight(j: Jump, a: number, b: number): number {
     return u < 0 || u > j.len ? 0 : (u / j.len) * j.high;
 }
 
+/** How high what one drives on at (a, b) stands over the ground: a jump, a crushed car, or 0. */
+export function heightOn(a: number, b: number): number {
+    for (const j of JUMPS) { const h = jumpHeight(j, a, b); if (h > 0) return h; }
+    for (const w of WRECKS) if (Math.abs(a - w.a) < WRECK.halfWid && Math.abs(b - w.b) < WRECK.halfLen) return WRECK.high;
+    return 0;
+}
+
 /** The floor of packed earth lies in squares this big (m), and this high over the ground. */
 export const FLOOR_CELL = 1, FLOOR_UP = 0.035;
 /** How finely `floorAt` looks over the ground (m). */
