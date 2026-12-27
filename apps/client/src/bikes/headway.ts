@@ -2,6 +2,7 @@
 // climb stairs.
 import { sim } from '../physics/loop.ts';
 import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
+import { heightAt } from '../world/terrain.ts';
 import { under } from './wheelGround.ts';
 
 const FIXED = 2 | 4 | 8;
@@ -11,16 +12,21 @@ const NOSE = 0.95;
 const LOOK = 0.9, STEP = 0.3;
 const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
 
+/** Is what is met at (x, y, z) the open ground itself? A hill is no step and no wall: how steep it may be the body knows (BIKE_SLOPE). */
+const isGround = (x: number, y: number, z: number) => { const g = heightAt(x, z); return g !== null && Math.abs(g - y) < 0.12; };
+
 /** The most speed (m/s) forward at (x, y, z) going `yaw`, its front up by `pitch`. */
 export function headway(x: number, y: number, z: number, yaw: number, pitch: number, v: number): number {
     if (!sim.world) return 99;
     const dx = -Math.sin(yaw), dz = -Math.cos(yaw), c = Math.cos(pitch);
     const h = under(x + dx * LOOK, y, z + dz * LOOK);
-    if (h !== null && h - y > STEP) return 0;
+    if (h !== null && h - y > STEP && !isGround(x + dx * LOOK, h, z + dz * LOOK)) return 0;
     ray.origin.x = x; ray.origin.y = y + 0.6; ray.origin.z = z;
     ray.dir.x = dx * c; ray.dir.y = Math.sin(pitch); ray.dir.z = dz * c;
     const hit = sim.world.castRay(ray as never, NOSE + Math.max(0, v) * 0.3, true, FIXED, GROUND_QUERY_GROUPS);
-    return hit ? Math.max(0, (hit.timeOfImpact - NOSE) * 6) : 99;
+    if (!hit) return 99;
+    const d = hit.timeOfImpact;
+    return isGround(x + ray.dir.x * d, ray.origin.y + ray.dir.y * d, z + ray.dir.z * d) ? 99 : Math.max(0, (d - NOSE) * 6);
 }
 
 /** Nothing stands within `d` metres of (x, y, z) in direction (dx, dz). */

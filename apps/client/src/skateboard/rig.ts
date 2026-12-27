@@ -5,6 +5,7 @@ import { Contact } from './contact.ts';
 import { Limbs, underPivot } from '../kuller/limbs.ts';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
+import { bikePaint } from '../bikes/paint.ts';
 import { joined } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { figureOf } from '../townsfolk/company.ts';
@@ -24,7 +25,7 @@ const moves = new Map((Object.keys(ANIM) as TrickId[]).map(id => [ANIM[id], id])
 const designs = new Map<string, ReturnType<typeof makeBoard>>();
 function makeBoard(kind: BoardKind, design: number) {
     if (kind === 'bmx' || kind === 'kick') {
-        return { ...frame(kind, design), material: figureMaterial };
+        return { ...frame(kind, design), material: kind === 'bmx' ? bikePaint : figureMaterial };
     }
     const long = kind === 'long';
     const { deck, axle, radius } = laminate(long, HALF[kind], DECK[kind], design);

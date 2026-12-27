@@ -24,7 +24,7 @@ import { pulka } from '../sledding/gear.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { environment } from '../sky/environment.ts';
 import { addHandSlots, type Slot } from '../bikes/store.ts';
-import { BIKE_HOOPS, LIFT, LIFTS, chairAt, loopLength, onLine, rideSeat, type LiftLine, type Tower } from './lift.ts';
+import { BIKE_HOOPS, BMX_RACK, LIFT, LIFTS, chairAt, hutAt, loopLength, onLine, rideSeat, type LiftLine, type Tower } from './lift.ts';
 import { linbana, towersOf } from './state.ts';
 
 /** Made within this (m) of the lift's middle, let go beyond DROP. */
@@ -81,7 +81,7 @@ function buildLine(l: LiftLine, ts: readonly Tower[], parts: BufferGeometry[], m
             // a concrete pad where one gets on and off, and the attendant's hut on the left
             const pad = onLine(l, t.s + (i === 0 ? -1.5 : 2), half);
             standingBox(m, pad.x, pad.z, t.ground - 0.4, t.ground + 0.04, 2.2, 1.6, l.ux, l.uz, CONCRETE);
-            const hut = onLine(l, t.s + (i === 0 ? -2.5 : 2.5), -half - 3);
+            const hut = hutAt(l, i > 0);
             const hg = heightAt(hut.x, hut.z) ?? t.ground;
             standingBox(m, hut.x, hut.z, hg - 0.3, hg + 2.3, 1.2, 1.2, l.ux, l.uz, HUT);
             standingBox(m, hut.x, hut.z, hg + 2.3, hg + 2.5, 1.45, 1.45, l.ux, l.uz, ROOF);
@@ -111,7 +111,7 @@ function footSign(l: LiftLine, ts: readonly Tower[], posts: MeshStandardMaterial
         d.font = '700 46px system-ui, sans-serif'; d.fillText('Upp till toppen', 256, 140, 470);
         d.font = '600 36px system-ui, sans-serif'; d.fillText('Cykel, BMX och pulka hängs på', 256, 206, 480);
     });
-    const p = onLine(l, -4, LIFT.gauge / 2 + 3);
+    const p = onLine(l, -2.4, LIFT.gauge / 2 + 8);   // (out of the way from the BMXes to the lift)
     g.position.set(p.x, heightAt(p.x, p.z) ?? ts[0]!.ground, p.z);
     g.rotation.y = l.yaw + Math.PI;
     return g;
@@ -197,7 +197,9 @@ export const Linbana = component((ctx) => {
             lookIn = 0.5;
             const mid = onLine(l, l.len / 2, 0), d = Math.hypot(mid.x - me.position.x, mid.z - me.position.z);
             if (d > DROP) { drop(); return; }
-            if (!made && d < NEAR) { const ts = towersOf(0); if (ts) made = make(l, ts); }
+            // (the towers are kept, their ground may have gone since: what stands at the foot waits for it)
+            const h = BIKE_HOOPS[0]!, ground = [h, BMX_RACK].every((p) => heightAt(p.x, p.z) != null);
+            if (!made && d < NEAR && ground) { const ts = towersOf(0); if (ts) made = make(l, ts); }
             if (made) made.rack.visible = sledding.snow;
         }
         if (!made) return;
