@@ -8,7 +8,7 @@
 | The prompt "Fiska" (X, zone E) and the card in its place while one fishes (Dra!, Sluta) | `apps/client/src/fiske/FiskeHud.tsx`, `fiske.css` |
 | The rod, the line and the float on the water | `apps/client/src/fiske/Fiske.tsx` |
 
-- Walk out to the end of a jetty at Bökhults, Möckelns, Diö or Välje badplats: "Fiska" (X, the gamepad's RB, a tap). One stands there facing the lake; walking is off until one stops.
+- Walk out to the end of a jetty at Bökhults, Möckelns, Diö, Välje, Sandörens or Vägla badplats: "Fiska" (X, the gamepad's RB, a tap). One stands there facing the lake; walking is off until one stops.
 - The float lies still, then bobs (a fish nibbles), then goes under: **Dra!** (Space, Enter, A, or the button) while it is under lands the fish. Too early scares it off, too late lets it go. Mört 10, abborre 25, gädda 80 (rare, and the quickest to let go).
 - A round is a minute of real time (`ROUND_S`), counted by the clock and not the frame's dt. Esc, B or Sluta stops; "Fiska igen" casts anew, but only a second after the end (`AGAIN_MS`), so a late Dra! shows the result. Keys typed in a text field (the chat) are letters, and an open panel gets its own Esc.
 - A round is told by its number (`fiske.n`), never by `===` on `fiske.round`: a signal hands back a proxy. The place on the list shows only for the round it was sent for (`state.test.ts`).
