@@ -29,13 +29,13 @@ const NEAR = LITE ? 45 : 70, MID = LITE ? 130 : 220;
 const REACH = 26;
 
 const mats: Record<'leaves' | 'bark' | 'low' | 'lowBroad' | 'bush' | 'lowBush', Material> = {
-    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
+    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'pixel' }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: 'pixel' }),
     /** the far models, solid: a conifer's, and that of a tree that sheds its leaves */
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
     lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'far' }),
     /** a bush, in full, far off, and its bare boughs: less light comes through it than through a crown high up, so that in the evening it is as dark as the hedge beside it */
-    bush: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.5, translucency: 0.15, sway: true, season: 'cards', bush: true, see: 'vertex' }),
+    bush: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.5, translucency: 0.15, sway: true, season: 'cards', bush: true, see: 'pixel' }),
     lowBush: vegetationMaterial({ ambient: 0.5, translucency: 0.15, doubleSided: true, season: 'far', bush: true }),
 };
 

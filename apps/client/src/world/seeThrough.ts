@@ -5,9 +5,9 @@
 // (trunks, lamps, fences: world/ground/groundRay.ts `thinColliders`).
 //
 // A material opts in with `seeThrough(shader, how)` in its onBeforeCompile (vegetationMaterial's `see`):
-//  - 'pixel': each pixel is cut by itself (hedges, benches, fences: their triangles are long);
+//  - 'pixel': each pixel is cut by itself (leaf cards, trunks, hedges, benches, fences). Not worked out at the
+//    vertices: a spruce's bough is a card some metres long, whose corners all lie outside the hole it covers;
 //  - 'sink': nothing is cut; its vertex shader asks `seeSunk` at a place how far to lie down (tall grass);
-//  - 'vertex': the share is worked out at the vertices and drawn between them (leaf cards: small, many);
 // The ground, buildings, figures and cars never are.
 //
 // What is cut, at a point p, with the camera at c and the player at t:
@@ -18,14 +18,15 @@
 import { Vector4, type Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 
 /** The hole's radius where the player stands (m): head to feet and a little round. */
-export const RADIUS = 1.55;
+export const RADIUS = 2.2;
 const ASPECT = 0.62;
 /** Its soft edge: from this share of the radius in, everything is cut. */
 export const INNER = 0.55;
 /** What is this near in front of the player stays (m), and is wholly cut from KEEP + KEEP_FADE. */
 export const KEEP = 0.6, KEEP_FADE = 1.0;
-/** Everything nearer the camera than this is cut (m), wholly from half of it. */
-export const NEAR = 1.1;
+/** Everything nearer the camera than this is cut (m), wholly from half of it: the boughs one walks among
+ *  fill the picture otherwise. The disc's own camera (`focus`) keeps more of what it flies past. */
+export const NEAR = 2.8, FOCUS_NEAR = 1.1;
 /** How fast the cut comes and goes when the view changes (1/s). */
 const EASE = 6;
 
@@ -87,7 +88,8 @@ float seeCone( vec3 p, vec3 target, bool small ) {
     return cut;
 }
 float seeShare( vec3 p ) {
-    float cut = max( uSee.w, uFocus.w ) * ( 1.0 - smoothstep( ${f(NEAR * 0.5)}, ${f(NEAR)}, length( p ) ) );
+    float far = length( p );
+    float cut = max( uSee.w * ( 1.0 - smoothstep( ${f(NEAR * 0.5)}, ${f(NEAR)}, far ) ), uFocus.w * ( 1.0 - smoothstep( ${f(FOCUS_NEAR * 0.5)}, ${f(FOCUS_NEAR)}, far ) ) );
     if ( uSee.w > 0.0 ) cut = max( cut, uSee.w * seeCone( p, uSee.xyz, false ) );
     if ( uFocus.w > 0.0 ) cut = max( cut, uFocus.w * seeCone( p, uFocus.xyz, true ) );
     return cut;
@@ -96,7 +98,7 @@ float seeShare( vec3 p ) {
 /** A steady dither: the same pixels go at the same strength, frame after frame. */
 const DITHER = 'fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) )';
 
-export type SeeHow = 'pixel' | 'vertex' | 'sink';
+export type SeeHow = 'pixel' | 'sink';
 
 /** Lets a material's shader be cut round the player (call it in onBeforeCompile, and say `how` in its
  *  cache key; the material needs `vViewPosition`, as three's lit materials have). */
@@ -109,16 +111,8 @@ export function seeThrough(s: WebGLProgramParametersWithUniforms, how: SeeHow = 
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
             float cut = max( uSee.w, uFocus.w ) > 0.0 ? seeShare( - vViewPosition * mat3( viewMatrix ) ) : 0.0;
             if ( cut > 0.0 && cut > ${DITHER} ) discard;`);
-    } else if (how === 'sink') {
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHARE + 'float seeSunk( vec3 p ) { return max( uSee.w, uFocus.w ) > 0.0 ? seeShare( p - cameraPosition ) : 0.0; }');
     } else {
-        s.vertexShader = s.vertexShader
-            .replace('#include <common>', '#include <common>\n' + SHARE + 'varying float vSee;')
-            .replace('#include <project_vertex>', '#include <project_vertex>\nvSee = max( uSee.w, uFocus.w ) > 0.0 ? seeShare( mvPosition.xyz * mat3( viewMatrix ) ) : 0.0;');
-        s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying float vSee;')
-            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-            if ( vSee > 0.0 && vSee > ${DITHER} ) discard;   // (most pixels are nowhere near the hole: no hash for them)`);
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHARE + 'float seeSunk( vec3 p ) { return max( uSee.w, uFocus.w ) > 0.0 ? seeShare( p - cameraPosition ) : 0.0; }');
     }
 }
 

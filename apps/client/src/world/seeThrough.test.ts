@@ -19,19 +19,26 @@ describe('seeCut', () => {
         expect(seeCut(cam, me, { x: 0, y: 1, z: -20 })).toBe(0);
     });
     it('cuts an oval opening where the player stands, softly', () => {
-        const centre = along(0.5);
-        expect(seeCut(cam, me, { ...centre, y: centre.y + 0.55 })).toBeGreaterThan(0);
-        expect(seeCut(cam, me, along(0.5, 0.55))).toBe(0);
-        expect(seeCut(cam, me, { ...centre, y: 0 })).toBe(0);
+        const centre = along(0.65);   // (farther from the camera than NEAR)
+        // (as far to the side as it still cuts upwards, nothing goes: an oval)
+        const r = RADIUS * 0.65 * 0.7;
+        expect(seeCut(cam, me, { ...centre, y: centre.y + r })).toBeGreaterThan(0);
+        expect(seeCut(cam, me, along(0.65, r))).toBe(0);
+        expect(seeCut(cam, me, { ...centre, y: centre.y - RADIUS })).toBe(0);
         expect(seeCut(cam, me, { ...centre, y: 5 })).toBe(0);
-        expect(seeCut(cam, me, along(0.5, RADIUS * 0.5 * 0.3))).toBe(1);
-        expect(seeCut(cam, me, along(0.5, RADIUS * 0.5 * 1.05))).toBe(0);
-        const edge = seeCut(cam, me, along(0.5, RADIUS * 0.5 * 0.49));
+        expect(seeCut(cam, me, along(0.65, RADIUS * 0.65 * 0.3))).toBe(1);
+        expect(seeCut(cam, me, along(0.65, RADIUS * 0.65 * 1.05))).toBe(0);
+        const edge = seeCut(cam, me, along(0.65, RADIUS * 0.65 * 0.49));
         expect(edge).toBeGreaterThan(0); expect(edge).toBeLessThan(1);
     });
     it('cuts whatever is right at the camera, anywhere in the picture', () => {
         expect(seeCut(cam, me, { x: cam.x + NEAR * 0.3, y: cam.y + 0.3, z: cam.z - 0.2 })).toBe(1);
         expect(seeCut(cam, me, { x: cam.x + 3, y: cam.y, z: cam.z - 1 })).toBe(0);
+    });
+    it('opens the middle of a large card whose corners all lie outside the hole (a spruce bough): so it is asked for each pixel', () => {
+        const card = [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]].map(([u, v]) => ({ ...along(0.55, u), y: along(0.55).y + v! }));
+        expect(card.map((q) => seeCut(cam, me, q))).toEqual([0, 0, 0, 0]);
+        expect(seeCut(cam, me, along(0.55))).toBe(1);
     });
     it('cuts nothing while it is off', () => {
         expect(seeCut(cam, me, along(0.5), 0)).toBe(0);
