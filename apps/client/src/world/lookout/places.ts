@@ -46,10 +46,12 @@ export const towerAt = (l: Lookout): XZ => at(l.track, l.along, 0, -l.back);
 export const inTower = (l: Lookout, u: number, v: number): XZ => at(towerAt(l), l.along, u, v);
 /** Where one comes to it: on the ground before the stairs' lowest step, facing up them. */
 export const stairFoot = (l: Lookout) => { const [x, z] = inTower(l, STAIR.lo - 1.6, (STAIR.v0 + STAIR.v1) / 2); return { x, z, yaw: Math.atan2(-l.along[0], -l.along[1]) }; };
-/** Does one stand on its deck? `up`: how high one's feet are over the ground it stands on. */
-export function onDeck(l: Lookout, x: number, z: number, up: number): boolean {
-    const [ox, oz] = towerAt(l), [ux, uz] = l.along, dx = x - ox, dz = z - oz;
-    return Math.abs(dx * ux + dz * uz) < HALF && Math.abs(dz * ux - dx * uz) < HALF && up > FLOOR - 0.5 && up < FLOOR + EAVES;
+/** Does one stand up there: on its deck, or on the upper part of the stairs' last flight and the landing it ends at? `up`: how high one's feet
+ *  are over the ground it stands on. */
+export function upThere(l: Lookout, x: number, z: number, up: number): boolean {
+    const [ox, oz] = towerAt(l), [ux, uz] = l.along, dx = x - ox, dz = z - oz, u = dx * ux + dz * uz, v = dz * ux - dx * uz;
+    if (up > FLOOR + EAVES || u < -HALF || v > HALF) return false;
+    return v > -HALF ? u < HALF && up > FLOOR - 0.5 : v > STAIR.v2 && u < STAIR.hi && up > FLOOR / 2 + 1;
 }
 
 /** Its site: it stands on posts on the land as it is (level at all of them), with the trees gone round it and before its view of the line both ways. */

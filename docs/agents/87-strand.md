@@ -9,7 +9,7 @@ A player's wish: a portal in the wood that nobody is told of. **It is secret in 
 | The portal in the wood coming and going, the way there and home, the summer sun | `strand/Strand.tsx`; the arch itself `arch.ts` |
 | The beach, a chunk of its own: sand, cliffs, wall, pines, colliders, the sea's level | `strand/beach.ts`; the sea's material `sea.ts`; the waves and birds one hears `surf.ts` |
 | The man who sings: `song.mp3` when there is one, how it is to be made and its words | `strand/singer.ts`, `song.md` |
-| The light in the sky over the wood (a player's wish, so that one gets curious): only from the deck of the southern lookout tower, 270 m off, by day too, less in fog; no text tells of it | `strand/glow.ts` |
+| The light in the sky over the wood (a player's wish, so that one gets curious): only from the deck of the southern lookout tower and the top of its stairs, 270 m off, by day too, less in fog; no text tells of it | `strand/glow.ts` |
 | "Welcome to Menorca", some seconds as one arrives | `strand.welcome`, `StrandHud.tsx` |
 | The sun hat and the glass of soda, on everybody who is on the beach | `strand/sunGear.ts`, made by `kuller/avatar.ts` |
 

@@ -27,7 +27,7 @@ const SUMMER = 'time=15:20&date=2026-07-08&weather=clear';
 const VEIL = 0.4, MOST = 9;
 /** The greeting stands so long (s). */
 const GREET = 6;
-/** The light over the wood comes up so slowly once one stands on the tower's deck, and goes so fast (s). */
+/** The light over the wood comes up so slowly once one stands up in the tower, and goes so fast (s). */
 const RISE = 5, FALL = 2;
 const AT_FIELD = tileOfWorld(FIELD_OUT.x, FIELD_OUT.z), FIELD = tileId(AT_FIELD.tx, AT_FIELD.ty);
 const loadBeach = watched(() => import('./beach.ts'));

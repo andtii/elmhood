@@ -1,9 +1,9 @@
-// A light in the sky over the secret portal, which only who stands on the southern lookout tower's deck sees (its wish: that
+// A light in the sky over the secret portal, which only who stands up in the southern lookout tower sees (its wish: that
 // one gets curious and goes to look for what it is). Nothing says what it is: no word, no mark, no lamp on the ground, and
 // from the ground, from the train and from the air there is none. One picture standing over the wood, behind the trees.
 import { Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import type { Environment } from '../sky/environment.ts';
-import { LOOKOUTS, onDeck, towerAt } from '../world/lookout/places.ts';
+import { LOOKOUTS, towerAt, upThere } from '../world/lookout/places.ts';
 import { WOOD } from './place.ts';
 
 const TOWER = LOOKOUTS.utkikstorn, [TX, TZ] = towerAt(TOWER);
@@ -12,9 +12,9 @@ const WIDE = 230, HIGH = 170;
 
 /** Does one see it from (x, y, z)? `ground`: the land's height. */
 export function glowing(x: number, y: number, z: number, ground: (x: number, z: number) => number | null | undefined): boolean {
-    if (Math.abs(x - TX) > 5 || Math.abs(z - TZ) > 5) return false;
+    if (Math.abs(x - TX) > 6 || Math.abs(z - TZ) > 6) return false;
     const g = ground(TX, TZ);
-    return g != null && onDeck(TOWER, x, z, y - g);
+    return g != null && upThere(TOWER, x, z, y - g);
 }
 
 /** How strong it is: a glow in the dark, still to be seen by day, and lost in thick fog. */
