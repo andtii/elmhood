@@ -27,3 +27,4 @@
 .radio-vol { display: flex; align-items: center; gap: 6px; flex: 1; }
 .radio-vol input { flex: 1; accent-color: #F2C14E; }
 .radio-credit { font-size: 11px; opacity: 0.6; }
+.radio-credit a { color: inherit; }

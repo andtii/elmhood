@@ -8,7 +8,7 @@ export type Controller = { name: string; contact: string };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** `google`: players can sign in with Google. `day`: when this text last changed. */
-export function privacyPage(by: Controller, google: boolean, day = '2026-12-26'): string {
+export function privacyPage(by: Controller, google: boolean, day = '2026-12-27'): string {
     const contact = /^[^\s@<>"]+@[^\s@<>"]+$/.test(by.contact) ? `<a href="mailto:${esc(by.contact)}">${esc(by.contact)}</a>` : esc(by.contact);
     const row = (...cells: string[]) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     return `<!DOCTYPE html>
@@ -67,6 +67,7 @@ ${row('Lappar du sätter upp på anslagstavlan, med ditt namn i spelet', 'Så at
 
 <h2>Vilka som hjälper oss</h2>
 <p>Cloudflare driver servrarna, databasen (som ligger i EU) och mailen.${google ? ' Google vet om att du loggar in här, om du väljer att logga in med Google.' : ''} Röstsamtal använder Cloudflares och Googles STUN-servrar, som ser din IP-adress. Samtal med vänner och rösten i ett spel går direkt mellan er, som rösten bland dem som står nära: servern vet bara vilka som är med medan det pågår, och sparar ingenting om det. Bolagen är amerikanska och kan behandla uppgifter i USA, enligt EU–USA-ramverket för dataskydd.</p>
+<p>Slår du på flygradion hämtar din webbläsare ljudet direkt från flygradiolive.se, som då ser din IP-adress.</p>
 
 <h2>Ålder</h2>
 <p>Du behöver ha fyllt 13 år för att skapa ett konto.</p>

@@ -10,6 +10,8 @@ import { serverNow } from '../trains/timetable.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { boardRadio } from '../skateboard/radio.ts';
+import { AirPanel } from '../planes/AirPanel.tsx';
+import { AIR_RADIO } from '../planes/airRadio.ts';
 import { RadioPlayer } from './player.ts';
 import { describe, loadManifest, nextStation, nowOn, openStations, radio, RADIO_OFF, setVolume, stationById, tune } from './store.ts';
 import './radio.css';
@@ -105,6 +107,7 @@ export const RadioPanel = component(() => {
                         onInput={(e: Event) => setVolume(Number((e.target as HTMLInputElement).value))} /></label>
                     {hands() === 'keys' && <span class="muted"><kbd>Y</kbd> nästa kanal</span>}
                 </div>
+                {AIR_RADIO && <AirPanel />}
                 <small class="muted radio-credit">Väder: SMHI (CC BY 4.0). Rösterna är gjorda med ElevenLabs.</small>
             </section>
         );
