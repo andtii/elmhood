@@ -1,7 +1,7 @@
 // A lookout tower beside the railway (places.ts): a deck on four splayed posts under a blue hood with a golden train for a weather vane,
 // falu red with birch white and butter yellow, its stairs on the side away from the track. On the right of who looks at the track, by
 // the post at the back, hangs the board of the trains that come by (passBoard). Its site's building.ts is `lookoutBuild(LOOKOUTS.<name>)`. Fetched with the site, never before.
-import { Color, Group, Mesh } from 'three';
+import { Color, Group, Mesh, Vector3 } from 'three';
 import { bar, boardTop, createBuildingMaterial, FacadeStyle, frameBox, hoodCurve, lathe, LocalFrame, manySided, MeshBuilder, type UV, type V3 } from '@elmhood/town-kit';
 import { KULLER } from '../../../../../packages/protocol/src/look.ts';
 import { addLamps, removeLamps } from '../../sky/lamps.ts';
@@ -13,6 +13,9 @@ const RED = new Color(KULLER.falurott), DEEP = new Color('#8E3426'), WHITE = new
 const WOOD = new Color('#a9825a'), STONE = new Color('#8f8c86'), GLOW = new Color(KULLER.fonsterglod);
 const S = STAIR, MID = FLOOR / 2, RISE = MID / S.n, RUN = (S.hi - S.lo) / S.n;
 const frameOf = (l: Lookout, base: number) => { const [x, z] = towerAt(l); return new LocalFrame(x, z, Math.atan2(l.along[1], l.along[0]), base); };
+
+/** So near the board (m) its back is let through. */
+const CLOSE = 9, eye = new Vector3();
 
 /** A round post between two points, thick enough to have eight sides. */
 const post = (m: MeshBuilder, a: V3, b: V3, r: number, c: Color) => bar(m, a, b, r, c, 8);
@@ -140,11 +143,13 @@ export const lookoutBuild = (l: Lookout) => (c: SiteContext): SiteMade => {
     const f = frameOf(l, c.y), it = parts(l, c.y, c.heightAt), key = `lookout ${l.track}`;
     let r = it.next();
     while (!r.done) r = it.next();
-    const { m, lit, solid } = r.value, object = new Group(), board = passBoard(l.track[0], l.track[1], BOARD.width, l.words);
+    const { m, lit, solid } = r.value, object = new Group(), back = new MeshBuilder(), board = passBoard(l.track[0], l.track[1], BOARD.width, l.words);
     if (board) {
         const h = board.height / 2 + 0.07, w = BOARD.width / 2 + 0.07, up = BOARD.y, k = Math.sin(BOARD.lean), at = (s: number, y: number, o: number): V3 => f.P(BOARD.u + o + y * k, BOARD.v + s, FLOOR + up + y);
         // its case, and the irons it hangs in
-        for (const [o, n] of [[-0.05, 1], [0.03, -1]] as const) m.quad(at(-w, -h, o), at(w, -h, o), at(w, h, o), at(-w, h, o), BLUE, f.N(-n, 0, 0));
+        const plate = (b: MeshBuilder, o: number, n: 1 | -1) => b.quad(at(-w, -h, o), at(w, -h, o), at(w, h, o), at(-w, h, o), BLUE, f.N(n, 0, 0));
+        plate(m, 0.03, 1);
+        plate(back, -0.05, -1);
         for (const [a, b, n] of [[[-w, -h], [w, -h], [0, -1]], [[-w, h], [w, h], [0, 1]], [[-w, -h], [-w, h], [-1, 0]], [[w, -h], [w, h], [1, 0]]] as const) m.quad(at(a[0], a[1], -0.05), at(b[0], b[1], -0.05), at(b[0], b[1], 0.03), at(a[0], a[1], 0.03), BLUE, f.N(0, n[0], n[1]));
         for (const s of [-0.75, 0.75]) bar(m, at(s, h - 0.02, -0.01), f.P(BOARD.u - 0.1, BOARD.v + s, FLOOR + EAVES - 0.05), 0.03, BLUE, 6);
         board.mesh.position.set(...at(0, 0, 0.035));
@@ -153,11 +158,16 @@ export const lookoutBuild = (l: Lookout) => (c: SiteContext): SiteMade => {
         object.add(board.mesh);
         frameBox(solid, f, BOARD.u - 0.12, BOARD.u + 0.12, BOARD.v - w, BOARD.v + w, FLOOR + up - h, FLOOR + up + h, BLUE);
     }
+    // the back of its case is not drawn for a camera close behind it: who stands on the top of the stairs sees the land, not the board
+    const backGeo = back.geometry(), backMat = createBuildingMaterial(), behind = new Mesh(backGeo, backMat), hung = new Vector3(...f.P(BOARD.u, BOARD.v, FLOOR + BOARD.y));
+    behind.castShadow = true;
+    behind.onBeforeRender = (_r, _s, camera) => { backMat.colorWrite = backMat.depthWrite = hung.distanceTo(eye.setFromMatrixPosition(camera.matrixWorld)) > CLOSE; };
+    if (board) object.add(behind);
     const mat = createBuildingMaterial(), glow = createBuildingMaterial({ emissive: GLOW, emissiveIntensity: 0.9 }), geo = m.geometry(), lamp = lit.geometry();
     const body = new Mesh(geo, mat);
     body.castShadow = body.receiveShadow = true;
     object.add(body, new Mesh(lamp, glow));
     const [x, y, z] = f.P(0, 0, FLOOR + EAVES - 0.3), foot = f.P(S.lo - 0.5, S.v0, 2.4);
     addLamps(key, [{ x, y, z, r: 7, k: 0.8 }, { x: foot[0], y: foot[1], z: foot[2], r: 5, k: 0.45 }]);
-    return { object, collider: solid.trimesh(), dispose() { removeLamps(key); board?.dispose(); geo.dispose(); lamp.dispose(); mat.dispose(); glow.dispose(); } };
+    return { object, collider: solid.trimesh(), dispose() { removeLamps(key); board?.dispose(); geo.dispose(); lamp.dispose(); mat.dispose(); glow.dispose(); backGeo.dispose(); backMat.dispose(); } };
 };

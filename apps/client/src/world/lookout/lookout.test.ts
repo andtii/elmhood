@@ -12,6 +12,7 @@ import { passings } from '../../trains/passing.ts';
 import { pastBorder } from '../border.ts';
 import { getCatenary } from '../rail/catenary.ts';
 import type { RailData } from '../rail/railData.ts';
+import { STATIC_POIS } from '../../map/marks.ts';
 import { BOARD, HALF, inTower, LOOKOUTS, STAIR, TOP, towerAt, type Lookout } from './places.ts';
 
 const data = roundLine(JSON.parse(readFileSync(resolve(process.cwd(), '../../town/line.gen.json'), 'utf8')) as RailData & { stops: LineStop[] }, drawnAt);
@@ -35,6 +36,13 @@ describe.each(all)('the lookout tower %s', (_name, l) => {
     });
     it('stands inside the kommun, with room to walk round it', () => {
         expect([[-6, 6], [8, 6], [8, -9], [-6, -9]].filter(([u, v]) => pastBorder(...inTower(l, u!, v!)))).toEqual([]);
+    });
+    it('is on the map, and one lands before its stairs, facing up them', () => {
+        const p = STATIC_POIS.find((q) => q.name === l.name)!, step = inTower(l, STAIR.lo, (STAIR.v0 + STAIR.v1) / 2);
+        expect([p.x, p.z]).toEqual(towerAt(l));
+        const dx = step[0] - p.land.x, dz = step[1] - p.land.z, d = Math.hypot(dx, dz);
+        expect(d).toBeCloseTo(1.6);
+        expect((-Math.sin(p.land.yaw) * dx - Math.cos(p.land.yaw) * dz) / d).toBeCloseTo(1);
     });
     it('has its board out of the way of the trains: from the middle of the deck and forward the line is clear 60 m both ways', () => {
         const front = BOARD.v + BOARD.width / 2 + 0.07;
