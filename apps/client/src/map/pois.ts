@@ -20,6 +20,7 @@ import type { GameSpot } from '../games/spots.ts';
 import { world, type Rink } from '../skating/rink.ts';
 import type { Park } from '../skateboard/park.ts';
 import { footOf, type SledHill } from '../sledding/sled.ts';
+import { stairFoot, towerAt, type Lookout } from '../world/lookout/places.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 export type PoiGroup = 'spel' | 'plats';
@@ -221,6 +222,12 @@ export const balloonPoi = (f: { x: number; z: number }, when: string): Poi => ({
 
 /** The concert in the park (konsert/): on the day, until it is over; `when`: "I kväll 19:00", "Spelar nu". */
 export const konsertPoi = (at: { x: number; z: number }, land: { x: number; z: number; yaw: number }, when: string): Poi => ({ id: 'konsert', group: 'plats', icon: '🎸', name: 'Konsert i parken', what: when, x: at.x, z: at.z, land, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK });
+
+/** The lookout towers by the railway (world/lookout/): a mark on each; one lands before its stairs. */
+export const lookoutPois = (towers: Record<string, Lookout>): Poi[] => Object.entries(towers).map(([id, l]) => {
+    const [x, z] = towerAt(l);
+    return { id: `lookout:${id}`, group: 'plats', icon: '🔭', name: l.name, what: 'Se tågen gå förbi', x, z, land: stairFoot(l), prio: 3, bg: SIGHT_BG, ink: SIGHT_INK };
+});
 
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */
 export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>

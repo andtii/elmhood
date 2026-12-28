@@ -11,16 +11,17 @@ import { RANK } from '../taxi/rank.ts';
 import { onTrack, TRACK } from '../monster/depot.ts';
 import { LAND as LAWN, STAGE } from '../konsert/place.ts';
 import { mapText } from '../konsert/state.ts';
-import { balloonPoi, planePoi, bathPois, konsertPoi, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, parkPois, rinkPois, STATIONS, taxiPoi, towerPoi, truckPoi, type Poi } from './pois.ts';
+import { balloonPoi, planePoi, bathPois, konsertPoi, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, lookoutPois, parkPois, rinkPois, STATIONS, taxiPoi, towerPoi, truckPoi, type Poi } from './pois.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
 import { RINKS, skating } from '../skating/state.ts';
 import { PARKS } from '../skateboard/parks.ts';
 import { SLED_HILLS } from '../sledding/sled.ts';
 import { sledding } from '../sledding/state.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
+import { LOOKOUTS } from '../world/lookout/places.ts';
 
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
-export const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS, BATHS), waterskiPoi(BATHS[0]!), mooseParkPoi(PARK, LAND), taxiPoi(RANK), truckPoi(TRACK, onTrack(-TRACK.half + 7, 0))];
+export const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS, BATHS), waterskiPoi(BATHS[0]!), mooseParkPoi(PARK, LAND), taxiPoi(RANK), truckPoi(TRACK, onTrack(-TRACK.half + 7, 0)), ...lookoutPois(LOOKOUTS)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */

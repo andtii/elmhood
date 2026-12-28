@@ -21,18 +21,18 @@ export const BOARD = { width: 2.6, u: -HALF + 0.22, v: -HALF + 1.6, y: 3.05, lea
 /** `track`: the place on the line it looks at and tells the times for (between the tracks where there are two); `along`: a unit
  *  vector along the line, the tower on the left of who looks that way; `back`: how far from `track` its middle is (m). Its own
  *  frame: u that way, v towards the track. */
-export type Lookout = { track: XZ; along: XZ; back: number; words?: BoardWords };
+export type Lookout = { name: string; track: XZ; along: XZ; back: number; words?: BoardWords };
 
 /** From the middle of a double track with an overhead line: the wires and their masts are farther off than the tower is high. */
 const WIRED = 22;
 export const LOOKOUTS = {
     /** the main line where the kommun ends in the south, some 4.7 km from Älmhult */
-    utkikstorn: { track: [-836.7, 4654.5], along: [0.2691, -0.9631], back: WIRED },
+    utkikstorn: { name: 'Södra utkikstornet', track: [-836.7, 4654.5], along: [0.2691, -0.9631], back: WIRED },
     /** the main line where the kommun ends in the north, towards Alvesta */
-    'utkikstorn-norr': { track: [14549.0, -19670.8], along: [0.632, -0.775], back: WIRED },
+    'utkikstorn-norr': { name: 'Norra utkikstornet', track: [14549.0, -19670.8], along: [0.632, -0.775], back: WIRED },
     /** the branch to Olofström where it leaves the kommun; a single track without wires, its few trains made up */
     'utkikstorn-olofstrom': {
-        track: [3529.1, 6097.3], along: [0.569, 0.822], back: 16,
+        name: 'Utkikstornet mot Olofström', track: [3529.1, 6097.3], along: [0.569, 0.822], back: 16,
         words: {
             warn: 'påhittade tåg', none: 'Inget tåg på väg hit just nu',
             foot: ['Godstågen på banan mot Olofström är påhittade, och deras tider med.', 'Ett tåg syns här några minuter innan det kommer.'],
@@ -44,6 +44,13 @@ const at = (o: XZ, [ux, uz]: XZ, u: number, v: number): XZ => [o[0] + ux * u - u
 /** The tower's middle, and any place in its frame. */
 export const towerAt = (l: Lookout): XZ => at(l.track, l.along, 0, -l.back);
 export const inTower = (l: Lookout, u: number, v: number): XZ => at(towerAt(l), l.along, u, v);
+/** Where one comes to it: on the ground before the stairs' lowest step, facing up them. */
+export const stairFoot = (l: Lookout) => { const [x, z] = inTower(l, STAIR.lo - 1.6, (STAIR.v0 + STAIR.v1) / 2); return { x, z, yaw: Math.atan2(-l.along[0], -l.along[1]) }; };
+/** Does one stand on its deck? `up`: how high one's feet are over the ground it stands on. */
+export function onDeck(l: Lookout, x: number, z: number, up: number): boolean {
+    const [ox, oz] = towerAt(l), [ux, uz] = l.along, dx = x - ox, dz = z - oz;
+    return Math.abs(dx * ux + dz * uz) < HALF && Math.abs(dz * ux - dx * uz) < HALF && up > FLOOR - 0.5 && up < FLOOR + EAVES;
+}
 
 /** Its site: it stands on posts on the land as it is (level at all of them), with the trees gone round it and before its view of the line both ways. */
 export const lookoutSite = (l: Lookout): Site => ({
