@@ -1,7 +1,7 @@
 // What stands on the monster truck track (depot.ts says where it is): the jumps (a slope up and a drop behind,
 // so a truck coming fast flies off it), a row of crushed cars to drive over, and the tyres round it. Plain
 // data in the track's own frame (a along it, b to the left, m) and small sums, tested.
-import { onTrack, TRACK } from './depot.ts';
+import { inFrame, onTrack, TRACK } from './depot.ts';
 
 /** A jump: its middle `a`, `b`; which way one drives up it (1 along the track, -1 back), how long, wide and high. */
 export type Jump = { a: number; b: number; way: 1 | -1; len: number; wide: number; high: number };
@@ -63,6 +63,21 @@ export function floorAt(ground: (x: number, z: number) => number, a: number, b: 
     }
     return top + FLOOR_UP;
 }
+
+/** Whether the ring of tyres stops a truck whose nose is at (x, z), going the way (dx, dz) (a unit long), its middle `half` m behind: anywhere along
+ *  the ring but in the ways out at its ends, from within and from without. What of it is over the line already doesn't hold it from backing away. */
+export function ringStops(x: number, z: number, dx: number, dz: number, half: number): boolean {
+    const p = inFrame(x - dx * half, z - dz * half), q = inFrame(x + dx * RING, z + dz * RING), da = q.a - p.a, db = q.b - p.b;
+    const met = (from: number, by: number, line: number, other: number, by2: number, reach: number, open: number) => {
+        if (from === line || (from < line) === (from + by < line)) return false;
+        const at = Math.abs(other + (by2 * (line - from)) / by);
+        return at <= reach + 0.5 && at >= open;
+    };
+    for (const s of [-1, 1]) if (met(p.b, db, s * TRACK.wide, p.a, da, TRACK.half, 0) || met(p.a, da, s * TRACK.half, p.b, db, TRACK.wide, GAP / 2 - 0.5)) return true;
+    return false;
+}
+/** A tyre's half width, and a little (m). */
+const RING = 0.7;
 
 /** The places of the tyres round the edge (world x, z). */
 export function tyres(): { x: number; z: number }[] {

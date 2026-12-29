@@ -6,7 +6,8 @@ import { sim } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import type { Who } from '../taxi/ahead.ts';
 import { Car, type Round } from '../taxi/car.ts';
-import { JUMPS, moundCorners } from './track.ts';
+import { JUMPS, moundCorners, ringStops, tyres } from './track.ts';
+import { inFrame, onTrack, TRACK } from './depot.ts';
 import { ROUGH, TRUCK } from './truck.ts';
 
 const DT = 1 / 60;
@@ -87,6 +88,26 @@ describe('the monster truck', () => {
             expect(top()).toBeGreaterThan(u * j.high * 0.7);
             expect(car.y).toBeCloseTo(0, 1);
         }
+    });
+    it('hops over what its wheels climb in one step, and is never thrown up in the air by it', () => {
+        for (const high of [0.3, 0.62, 0.78]) for (const ahead of [0.4, 1]) {
+            const { car, go, top } = field(null, [[-25, high], [-29, high], [-33.5, high]]);
+            go(14, ahead);
+            expect(car.z).toBeLessThan(-40);
+            expect(top()).toBeLessThan(high + 0.8);
+            expect(car.air).toBe(0);
+        }
+    });
+    it('is held in by the ring of tyres, but for the ways out at its ends, and can always back away', () => {
+        const half = TRUCK.halfLen, heading = (a: number, b: number) => { const o = onTrack(0, 0), p = onTrack(a, b); return [p.x - o.x, p.z - o.z] as const; };
+        const stops = (a: number, b: number, da: number, db: number) => { const p = onTrack(a, b), [dx, dz] = heading(da, db); return ringStops(p.x + dx * half, p.z + dz * half, dx, dz, half); };
+        for (const t of tyres()) { const f = inFrame(t.x, t.z), side = Math.abs(f.b) > TRACK.wide - 0.1; expect(side ? stops(f.a, Math.sign(f.b) * (TRACK.wide - half), 0, Math.sign(f.b)) : stops(Math.sign(f.a) * (TRACK.half - half), f.b, Math.sign(f.a), 0)).toBe(true); }
+        expect(stops(TRACK.half - half, 0, 1, 0)).toBe(false);
+        expect(stops(-TRACK.half + half, 1, -1, 0)).toBe(false);
+        expect(stops(0, TRACK.wide - half, 0, -1)).toBe(false);
+        // (already half over it: back, not on)
+        expect(stops(0, TRACK.wide - 1, 0, 1)).toBe(true); expect(stops(0, TRACK.wide - 1, 0, -1)).toBe(false);
+        expect(stops(60, 60, 1, 0)).toBe(false);
     });
     it('still stops for somebody in its way', () => {
         const { car, who, go } = field(null);

@@ -149,7 +149,8 @@ export class Car {
         // on the ground: over a crest (the ground falls away faster than it was rising) it flies on as it was going,
         // and over an edge it falls
         if ((this.rise > LIFT && ground < was - OVER) || ground < was - FALL) { this.vy = Math.max(0, this.rise); this.air = dt; p.y = was + this.vy * dt; return; }
-        this.rise = (ground - was) / dt;
+        // (no faster up than the way it leans takes it at its speed: a wheel up on a wreck or a tyre is a step, not a flight)
+        this.rise = Math.min((ground - was) / dt, Math.max(0, Math.tan(this.fit.pitch) * this.ride.v));
         p.y = ground; this.pitch = this.fit.pitch;
     }
 
