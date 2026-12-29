@@ -62,3 +62,5 @@
 .mgl-course.on { border-color:#ffd184; background:#ffd18422; }
 .mgl-course:disabled { cursor:default; }
 .mgl-course:disabled:not(.on) { opacity:.45; }
+/* The two courses at the door: one over the other where they have no room side by side. */
+@media (max-width: 450px) { .mg-door { flex-direction: column; align-items: center; } }

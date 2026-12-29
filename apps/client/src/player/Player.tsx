@@ -104,7 +104,7 @@ import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../s
 import { cameraWay, shoulderWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
 import { togglePhoto, view as hudView } from '../hud/view.ts';
-import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
+import { myTurn, seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
 import { onToy } from '../swings/figure.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
@@ -114,7 +114,7 @@ import { RIDE_ANIM } from '../trains/ride.ts';
 import { GearRig } from '../glide/gear.ts';
 import { glideUi, skyJump } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
-import { mini, miniMove, miniPress } from '../minigolf/store.ts';
+import { mini, miniMove, miniPress, miniSummer } from '../minigolf/store.ts';
 import { pool, poolPress } from '../pool/store.ts';
 import { poolCamera } from '../pool/Pool.tsx';
 import { tableSight } from '../games/sight.ts';
@@ -902,7 +902,7 @@ export const Player = component((ctx) => {
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
         // (not the same press as the prompt's: a board just taken would be put down again)
-        if (!sk.on && !(xPress && input.button('X')) && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        if (!sk.on && !(xPress && input.button('X')) && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else if (mini.prompt === 'down' && myTurn('minigolf') && !hands.held && !touch.grabPressed) miniSummer.pressed = true; else hands.press(); }
         touch.grabPressed = false;
         if (taxiPress.road) { taxiPress.road = false; if (car) toRoad(b); lookIn = 0; }
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';

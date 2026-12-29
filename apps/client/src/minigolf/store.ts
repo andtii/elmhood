@@ -64,6 +64,8 @@ const store = gameStore<MiniCard>()({
 });
 /** `miniCard.card`: my round's, as the server last sent it (null: in no round). Minigolf.tsx sets `miniCards.back`. */
 export const { state: mini, last: miniCard, cards: miniCards, press: miniPress, send: sendMini, onCard: onMiniCard } = store;
+/** R, or a tap, at the cellar's door: out to the summer course (X goes down to the cellar). */
+export const miniSummer = { pressed: false };
 /** Commands consumed by the play view on its next frame. */
 export const controls = { aim: 0, strike: false };
 export function personalBest(strokes?: number[], course: number = MINI_CELLAR) {
