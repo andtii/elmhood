@@ -6,6 +6,7 @@ import { sim } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import type { Who } from '../taxi/ahead.ts';
 import { Car, type Round } from '../taxi/car.ts';
+import { JUMPS, moundCorners } from './track.ts';
 import { ROUGH, TRUCK } from './truck.ts';
 
 const DT = 1 / 60;
@@ -13,13 +14,14 @@ beforeAll(async () => { await RAPIER.init(); });
 afterAll(() => { sim.world = null; });
 
 /** Flat at y = 0, driving north (-z) from z = 0; a jump up to `high` from z = -a to z = -b, and boxes [z, height]. */
-function field(jump: [number, number, number] | null, boxes: [number, number][] = []) {
+function field(jump: [number, number, number] | null, boxes: [number, number][] = [], mound: number[] | null = null) {
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     world.createCollider(RAPIER.ColliderDesc.cuboid(300, 1, 300).setTranslation(0, -1, 0));
     if (jump) {
         const [a, b, h] = jump, w = 3;
         world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array([-w, -0.3, -a, w, -0.3, -a, -w, -0.3, -b, w, -0.3, -b, -w, h, -b, w, h, -b]))!);
     }
+    if (mound) world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(mound))!);
     for (const [z, h] of boxes) world.createCollider(RAPIER.ColliderDesc.cuboid(3, h / 2, 0.9).setTranslation(0, h / 2, z));
     world.step();
     sim.world = world;
@@ -75,6 +77,16 @@ describe('the monster truck', () => {
         expect(flew()).toBeLessThan(1);
         expect(landed()).toBeLessThan(6);
         expect(car.y).toBeCloseTo(0, 1);
+    });
+    it('comes up one of the track\'s jumps from its side and down the other', () => {
+        for (const j of JUMPS) for (const u of [0.35, 0.6, 0.85]) {
+            // (the jump lies across the way, so many of its lengths up it)
+            const at = j.a + (u - 0.5) * j.len * j.way, { car, go, top } = field(null, [], moundCorners(j).flatMap(([a, b, y]) => [a - at, y, -25 + (b - j.b)]));
+            go(7);
+            expect(car.z).toBeLessThan(-40);
+            expect(top()).toBeGreaterThan(u * j.high * 0.7);
+            expect(car.y).toBeCloseTo(0, 1);
+        }
     });
     it('still stops for somebody in its way', () => {
         const { car, who, go } = field(null);

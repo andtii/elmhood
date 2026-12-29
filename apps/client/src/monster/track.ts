@@ -27,9 +27,22 @@ export function jumpHeight(j: Jump, a: number, b: number): number {
     return u < 0 || u > j.len ? 0 : (u / j.len) * j.high;
 }
 
+/** How far out a jump's earth slopes off at each side, where it is `high` m high. */
+export const slopeOut = (high: number) => 0.5 + high * 1.5;
+/** How high a jump is at (a, b), its sloping sides too. */
+export function moundHeight(j: Jump, a: number, b: number): number {
+    const high = jumpHeight(j, a, j.b), out = Math.abs(b - j.b) - j.wide / 2;
+    return high * Math.max(0, Math.min(1, 1 - out / slopeOut(high)));
+}
+/** What is solid of a jump: the corners, a, b and height over the ground, of its slope and of the foot of its sides (0.3 m down). */
+export function moundCorners(j: Jump): [number, number, number][] {
+    const foot = j.a - j.way * j.len / 2, lip = j.a + j.way * j.len / 2;
+    return [-1, 1].flatMap((s) => { const at = (more: number) => j.b + s * (j.wide / 2 + more); return [[foot, at(0), 0], [foot, at(slopeOut(0)), -0.3], [lip, at(0), j.high], [lip, at(slopeOut(j.high)), 0], [lip, at(slopeOut(j.high)), -0.3]] as [number, number, number][]; });
+}
+
 /** How high what one drives on at (a, b) stands over the ground: a jump, a crushed car, or 0. */
 export function heightOn(a: number, b: number): number {
-    for (const j of JUMPS) { const h = jumpHeight(j, a, b); if (h > 0) return h; }
+    for (const j of JUMPS) { const h = moundHeight(j, a, b); if (h > 0) return h; }
     for (const w of WRECKS) if (Math.abs(a - w.a) < WRECK.halfWid && Math.abs(b - w.b) < WRECK.halfLen) return WRECK.high;
     return 0;
 }

@@ -6,11 +6,11 @@ import { placed, rod } from '../world/painted.ts';
 import { onTrack, TRACK } from './depot.ts';
 import { finished, together, type Finish } from './finish.ts';
 import { BEYOND, CRUMBLES } from './ground.ts';
-import { FLOOR_CELL, floorAt, JUMPS, WRECK, type Jump } from './track.ts';
+import { FLOOR_CELL, floorAt, JUMPS, slopeOut, WRECK, type Jump } from './track.ts';
 
 type Ground = (x: number, z: number) => number;
 
-/** The floor over the ground, in squares that follow it (track.ts), and the jumps on it: earth heaped up, sloping off at the sides, which are only drawn (what is solid is the wedge between them).
+/** The floor over the ground, in squares that follow it (track.ts), and the jumps on it: earth heaped up, sloping off at the sides.
  *  In two groups: the earth, and the squares along the edge where it crumbles away. */
 export function earth(ground: Ground): BufferGeometry {
     const pos: number[] = [], packed: number[] = [], edge: number[] = [];
@@ -35,8 +35,8 @@ export function earth(ground: Ground): BufferGeometry {
     for (const j of JUMPS) {
         const mid = onTrack(j.a, j.b), g0 = ground(mid.x, mid.z), long = 9, across = [-1, -0.5, 0, 0.17, 0.33, 0.5, 0.67, 0.83, 1, 1.5, 2], w = across.length, first = packed.length;
         const spot = (u: number, c: number): [number, number, number, number] => {
-            const high = u * j.high, off = c < 0 ? -c : c > 1 ? c - 1 : 0, slope = 0.25 + high * 0.75, b = j.b + (Math.min(1, Math.max(0, c)) - 0.5) * j.wide + Math.sign(c - 0.5) * off * slope;
-            return [j.a + (u - 0.5) * j.len * j.way, b, g0 + (high + 0.08) * (off === 0 ? 1 : off < 1 ? 0.56 : 0) - (off === 0 ? 0.08 : 0.06) + (u === 0 ? -0.05 : 0), Math.min(1, u * 2.5) * (off === 0 ? 1 : off < 1 ? 0.7 : 0)];
+            const high = u * j.high, off = c < 0 ? -c : c > 1 ? c - 1 : 0, slope = slopeOut(high) / 2, b = j.b + (Math.min(1, Math.max(0, c)) - 0.5) * j.wide + Math.sign(c - 0.5) * off * slope;
+            return [j.a + (u - 0.5) * j.len * j.way, b, g0 + (high + 0.08) * (off === 0 ? 1 : off < 1 ? 0.5 : 0) - (off === 0 ? 0.08 : 0.06) + (u === 0 ? -0.05 : 0), Math.min(1, u * 2.5) * (off === 0 ? 1 : off < 1 ? 0.7 : 0)];
         };
         for (let i = 0; i <= long; i++) for (const c of across) put(...spot(i / long, c));
         for (let i = 0; i < long; i++) for (let k = 0; k + 1 < w; k++) { const c = first + i * w + k; face(c, c + 1, c + w); face(c + 1, c + w + 1, c + w); }
