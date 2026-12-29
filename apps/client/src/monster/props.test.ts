@@ -4,7 +4,7 @@ import { inFrame, TRACK } from './depot.ts';
 import { BEYOND, CRUMBLES } from './ground.ts';
 import { makeWheel, WHEEL } from './model.ts';
 import { crushed, earth, GATE, MASTS, standing } from './props.ts';
-import { heightOn, JUMPS, WRECK, WRECKS } from './track.ts';
+import { heightOn, JUMPS, moundCorners, moundHeight, WRECK, WRECKS } from './track.ts';
 
 const flat = () => 10;
 describe('what the track is built of', () => {
@@ -25,6 +25,12 @@ describe('what the track is built of', () => {
         for (let i = edge!.start; i < edge!.start + edge!.count; i++) far = Math.max(far, rim(i));
         expect(all!.count + edge!.count).toBe(g.index!.count);
         expect(near).toBeGreaterThanOrEqual(CRUMBLES); expect(far).toBeLessThan(2.1);
+    });
+    it('a jump\'s sides slope off so a truck can come up them, and are solid as they are drawn', () => {
+        const j = JUMPS[0]!, lip = j.a + j.way * j.len / 2 - j.way * 0.01, c = moundCorners(j);
+        expect(moundHeight(j, lip, j.b)).toBeCloseTo(1.5, 1); expect(moundHeight(j, lip, j.b + j.wide / 2 + 1.37)).toBeCloseTo(0.75, 1); expect(moundHeight(j, lip, j.b + 6)).toBe(0);
+        const out = Math.max(...c.map(([, b]) => Math.abs(b - j.b))) - j.wide / 2;
+        expect(j.high / out).toBeLessThan(0.6);
     });
     it('a crushed car is no higher than what is solid of it, and stands on the ground', () => {
         const m = carModels()[0]!, p = crushed(m.geo, m.height, WRECKS[0]!.seed).getAttribute('position');
