@@ -1,6 +1,7 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
+import { onFires } from '../grill/fires.ts';
 import { wornCostume } from '../adventure/wear.ts';
 import { behindCars } from '../buses/behindCars.ts';
 import { shining } from '../flashlight/state.ts';
@@ -322,6 +323,7 @@ function onMessage(m: ServerMessage) {
             break;
         case 'bikes': onBikes(m.list); break;
         case 'online': hud.players = m.players; break;
+        case 'fires': onFires(m.list); break;
         case 'queue': behindCars.rooms = m.rooms; break;
         case 'roster': onRoster(m); break;
         case 'notice': onNotice(m); break;

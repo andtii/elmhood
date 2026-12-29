@@ -2,6 +2,7 @@
 // of 2026-12-21 and 2026-12-26, man_made=pier, way ids below; © OpenStreetMap contributors, ODbL), begun on the game's shore. How wide
 // and high they are, and the ladder, are guesses. Everywhere else one swims from the shore.
 import { decksOf, type Jetty } from './jetty.ts';
+import type { Stone } from './stone.ts';
 
 export type Bath = { id: string; name: string; /** every straight deck; the first begins on land */ decks: Jetty[] };
 type Line = [number, number][];
@@ -21,4 +22,10 @@ export const BATHS: readonly Bath[] = [
     // 362778286, begun 7 m further in, on the game's shore
     bath('vagla', 'Vägla badplats', 2.4, [[-19966.2, 7577.3], [-19976.4, 7595.8], [-19990.1, 7584.4]]),
     // Ramnäs and Delary have a beach in the map and no jetty of theirs (1117917006 by Ramnäs is a cottage's, access=no).
+];
+
+/** Big stones out in the water where people bathe without a jetty. */
+export const STONES: readonly Stone[] = [
+    // the little beach (w503726733) by Strandvägen, where a player who knows the place marked it in a picture; its size and shape are guesses
+    { x: 444.4, z: -2736.6, r: 1.9, h: 1.75, to: -0.77 },
 ];

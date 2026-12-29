@@ -82,6 +82,13 @@ export function mayChooseLevel(c: BouleCard | null, me: number): boolean {
     return !!c && !c.over && c.round === 1 && c.jackNext && !c.shot && c.seats.filter((s) => s.id !== BOULE_BOT).length === 1 && c.seats.some((s) => s.id === me);
 }
 
+type Spot = { x: number; y: number };
+/** How much slower than the finger the target moves: so they part, and one aims finely. */
+export const SLOW = 0.5;
+/** Aiming with a finger: where on the screen the target goes when a finger that came down at `from`, the target then at `target`, is
+ *  at `at`. The finger may be anywhere (the pad by the left thumb asks for it): the target goes along with it, not to it. */
+export const slid = (target: Spot, from: Spot, at: Spot): Spot => ({ x: target.x + (at.x - from.x) * SLOW, y: target.y + (at.y - from.y) * SLOW });
+
 /** Report close calls in millimetres. Rounding both ranges to cm can hide a win. */
 export function difference(near: Standing[]) {
     if (!near[0] || !near[1]) return '';

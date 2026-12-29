@@ -2,13 +2,12 @@
 // tapes, with creases drawn in at the seams. Its pattern is worked out from where on the balloon a pixel is, so it is as sharp near by
 // as far off, and one material draws the balloon people ride and those that go with it (`many`: each its own place and colours).
 import { Color, DoubleSide, FrontSide, MeshStandardMaterial, Vector3 } from 'three';
+import { FIRELIGHT, firelit } from '../world/flame.ts';
 import { FLAME } from './model.ts';
 
 /** What the balloon people ride burns with now (0..1), how dark it is, s (wrapped), and the eye in its frame. */
 export const burner = { fire: { value: 0 }, dark: { value: 0 }, time: { value: 0 }, eye: { value: new Vector3(0, -100, 0) } };
 const V = (v: readonly number[]) => `vec3( ${v.map((n) => n.toFixed(3)).join(', ')} )`;
-/** What a flame's light is, on cloth, wicker and grass alike. */
-export const FIRELIGHT = 'vec3( 1.0, 0.56, 0.22 )';
 
 const VERT = /* glsl */`
 attribute vec3 cloth;                   // which gore (0..20), how high up (0..1), and what: 0 the cloth; under it 1 wicker, 2 leather, 3 steel, 4 a coat, 5 a face
@@ -167,11 +166,7 @@ export function litMaterial(woven: boolean): MeshStandardMaterial {
             float grain = fract( sin( dot( floor( vec2( cane.x * 0.5 + floor( cane.y ) * 3.7, cane.y ) ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
             diffuseColor.rgb *= mix( 0.82, ( 0.5 + 0.62 * ( 1.0 - 4.0 * roll * roll ) ) * ( 0.78 + 0.22 * over ) * ( 0.84 + 0.32 * grain ), seen );`)
             .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normal + seen * roll * 0.9 * viewMatrix[ 1 ].xyz );');
-        s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
-            {
-                vec3 way = ${V(FLAME)} + vec3( 0.0, 0.7, 0.0 ) - vFrom; float d2 = dot( way, way );
-                totalEmissiveRadiance += diffuseColor.rgb * ${FIRELIGHT} * uFire * ( 0.25 + 1.6 * uDark ) * ( 0.12 + max( dot( normalize( vFacing ), way ) / sqrt( d2 ), 0.0 ) ) * 3.2 / ( 0.8 + d2 );
-            }`);
+        s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + firelit([FLAME[0]!, FLAME[1]! + 0.7, FLAME[2]!]));
     };
     m.customProgramCacheKey = () => m.name;
     return m;

@@ -22,7 +22,7 @@ import { finishMaterial } from './finish.ts';
 import { groundMaterial } from './ground.ts';
 import { banner, crushed, earth, GATE, MASTS, standing, tyre, tyrePicture } from './props.ts';
 import { ruts } from './ruts.ts';
-import { JUMPS, tyres, WRECK, WRECKS, type Jump } from './track.ts';
+import { JUMPS, moundCorners, tyres, WRECK, WRECKS } from './track.ts';
 
 /** Made within this distance of the track's middle (m), let go beyond the second. */
 const MAKE = 320, DROP = 420;
@@ -54,15 +54,6 @@ function wreckPlaces(ground: (x: number, z: number) => number) {
     });
 }
 
-/** What is solid of a jump, a wedge: its corners in the world. */
-function wedge(j: Jump, ground: number): number[] {
-    const back = j.a - (j.way * j.len) / 2, lip = j.a + (j.way * j.len) / 2, pts: number[] = [];
-    for (const b of [j.b - j.wide / 2, j.b + j.wide / 2]) {
-        const p0 = onTrack(back, b), p1 = onTrack(lip, b);
-        pts.push(p0.x, ground - 0.3, p0.z, p1.x, ground - 0.3, p1.z, p1.x, ground + j.high, p1.z);
-    }
-    return pts;
-}
 export const Track = component((ctx) => {
     const rapier = useRapier(), canvas = (useThree().gl as unknown as WebGLRenderer).domElement;
     const root = new Group();
@@ -87,7 +78,7 @@ export const Track = component((ctx) => {
         group.add(floor, still);
         halts.push(soil.dispose, () => { floor.geometry.dispose(); still.geometry.dispose(); wares.dispose(); });
         for (const j of JUMPS) {
-            const mid = onTrack(j.a, j.b), hull = R.ColliderDesc.convexHull(new Float32Array(wedge(j, ground(mid.x, mid.z)!)));
+            const mid = onTrack(j.a, j.b), g0 = ground(mid.x, mid.z)!, hull = R.ColliderDesc.convexHull(new Float32Array(moundCorners(j).flatMap(([a, b, y]) => { const p = onTrack(a, b); return [p.x, g0 + y, p.z]; })));
             if (hull) colliders.push(world.createCollider(hull.setFriction(0.9)));
         }
         // the crushed cars (drawn by their fleet, below)

@@ -199,6 +199,9 @@ export function bathPois(baths: readonly Bath[]): Poi[] {
         land: { x: j!.x + Math.sin(j!.yaw) * 1.5, z: j!.z + Math.cos(j!.yaw) * 1.5, yaw: j!.yaw }, prio: 3, bg: '#2f7ea6', ink: '#ffffff' }));
 }
 
+/** The dogs' bathing place (swim/dogBath.ts): one lands by the water. */
+export const dogBathPoi = (name: string, land: { x: number; z: number; yaw: number }): Poi => ({ id: 'hundbad', group: 'plats', icon: '🐕', name, what: 'Hundbad', x: land.x, z: land.z, land, prio: 3, bg: '#2478e0', ink: '#ffffff' });
+
 /** The halls with a pool (hall/types.ts `pool`): a mark at its way in, which stands for its building; one lands there, facing in. */
 export const poolPois = (halls: readonly Hall[]): Poi[] => halls.flatMap(({ id, name, pool, out }) => (pool && out
     ? [{ id: `pool:${id}`, group: 'spel' as const, icon: '🏊', name, what: 'Simhall', x: out.x - Math.sin(out.yaw) * 2, z: out.z - Math.cos(out.yaw) * 2, land: out, prio: 3, bg: '#2f7ea6', ink: '#ffffff' }] : []));

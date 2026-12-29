@@ -2,9 +2,9 @@
 // of those that burn just now in a third. Nothing of it throws a shadow or is solid.
 import { Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Sphere, type BufferGeometry, type Fog, type PerspectiveCamera } from 'three';
 import { LITE, LITEST } from '../device.ts';
-import { clothMaterial } from './cloth.ts';
-import { flameHull, flameMaterial } from './flame.ts';
-import { small } from './model.ts';
+import { burner, clothMaterial } from './cloth.ts';
+import { flameHull, flameMaterial } from '../world/flame.ts';
+import { FLAME, small } from './model.ts';
 import { balloons, COLOURS, companyAt, COUNT, newCompany } from './company.ts';
 
 /** In full nearer than this (m); a flame is drawn this near (farther off the cloth's glow says it). */
@@ -13,7 +13,7 @@ const NEAR = LITEST ? 90 : LITE ? 130 : 260, FLAMES = 1500;
 const FADE = 0.82;
 const tints = COLOURS.map((c) => c.map((h) => new Color(h)));
 
-/** `n` of `g` with what the shaders ask of each (cloth.ts, flame.ts). */
+/** `n` of `g` with what the shaders ask of each (cloth.ts, world/flame.ts). */
 function many(g: BufferGeometry, n: number, painted: boolean) {
     const i = new InstancedBufferGeometry(), put = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(DynamicDrawUsage); i.setAttribute(name, a); return a; };
     i.index = g.index;
@@ -31,14 +31,14 @@ export class Others {
     private readonly tiers: Many[];
     private readonly flames: Many;
     private readonly cloth = clothMaterial(true);
-    private readonly fire = flameMaterial(true);
+    private readonly fire = flameMaterial('balloons-flames', FLAME, burner, { many: true });
     private readonly view = new Frustum();
     private readonly m = new Matrix4();
     private readonly ball = new Sphere();
 
     constructor() {
         this.tiers = [true, false].map((near) => many(small(near), COUNT, true));
-        this.flames = many(flameHull(6), COUNT, false);
+        this.flames = many(flameHull(FLAME, 6), COUNT, false);
         for (const t of [...this.tiers, this.flames]) {
             const o = new Mesh(t.g, t === this.flames ? this.fire : this.cloth);
             // (each is looked at below, by itself)

@@ -1,0 +1,63 @@
+// The fireplaces: one lights it standing by it, everybody hears, and whoever comes later too.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { delay } from "velt/time";
+import { PROTOCOL_VERSION } from "../src/protocol";
+import { startServer } from "../src/server";
+import { Fires } from "../src/fires";
+import { FIRE_MS, FIRE_PLACES } from "../../packages/protocol/src/fires";
+import { allHeard } from "./wait";
+
+export function test_a_fire_is_lit_by_somebody_near_and_burns_its_time() {
+  const f = new Fires();
+  const p = FIRE_PLACES[0];
+  assertEq(f.light(FIRE_PLACES, p.id, p.x + 20, p.z, 1000), false, "too far off");
+  assertEq(f.light(FIRE_PLACES, "nowhere", p.x, p.z, 1000), false);
+  assertEq(f.ver, 0);
+  assertEq(f.light(FIRE_PLACES, p.id, p.x + 2, p.z, 1000), true);
+  assertEq(f.list().length as i64, 1);
+  assertEq(f.list()[0].until, 1000 + FIRE_MS);
+  assertEq(f.light(FIRE_PLACES, p.id, p.x, p.z, 2000), false, "it burns already");
+  assertEq(f.ver, 1);
+  assertEq(f.light(FIRE_PLACES, p.id, p.x, p.z, 1001 + FIRE_MS), true, "lit anew when it has gone out");
+  assertEq(f.list().length as i64, 1);
+}
+
+async function come(url: string, name: string, x: number, z: number): Promise<WebSocket> {
+  const ws = await connectWebSocket(url);
+  await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  return ws;
+}
+
+/** How many times `ws` hears of the fires in `ms`, and that one burns. */
+async function heard(ws: WebSocket, ms: number): Promise<i64> {
+  let n: i64 = 0;
+  for (const said of await allHeard(ws, ms)) {
+    const msg = said.msg;
+    if (msg.type === "fires") {
+      assertEq(msg.list.length as i64, 1);
+      n++;
+    }
+  }
+  return n;
+}
+
+export async function test_everybody_hears_of_a_fire() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const p = FIRE_PLACES[0];
+  const ann = await come(url, "ann", p.x + 1, p.z);
+  const bo = await come(url, "bo", 10, -10);
+  await delay(200);
+  await bo.send(JSON.stringify({ type: "fire", place: p.id }));
+  assertEq(await heard(bo, 300), 0, "bo is far off");
+  await ann.send(JSON.stringify({ type: "fire", place: p.id }));
+  assertEq(await heard(bo, 400), 1);
+  const cy = await come(url, "cy", 12, -10);
+  assertEq(await heard(cy, 400), 1, "who comes later");
+  assertEq(await heard(bo, 300), 0, "once only");
+  await ann.close();
+  await bo.close();
+  await cy.close();
+  server.close();
+}

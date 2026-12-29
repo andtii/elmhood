@@ -46,5 +46,7 @@ describe('Taxås', () => {
         const a = across(1.3);
         expect(a[0]![1]).toEqual(a[1]![1]);
         expect(a[a.length - 1]![0]).toBeCloseTo(0.68);
+        // (nor is it cleared as a road is: trodden snow, less than beside it)
+        expect(a[0]![2]).toBeGreaterThan(across(3)[1]![2]); expect(a[0]![2]).toBeLessThan(a[2]![2]);
     });
 });
