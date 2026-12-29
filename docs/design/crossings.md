@@ -96,7 +96,7 @@ in those sample hours (without the made-up branch trains).
   the other freight trains' rule (7 minutes either side) hardly any ran by day: 0.1 an hour. Now some 13 on a working
   day, most by day and in the evening, and a quarter of that at weekends and in July: how few is a guess.
 - 70 km/h all the way, as the branch allows; they are drawn as the others are. The branch has no wire, so a diesel
-  pulls them: the shape of a T44 in the old orange, with nobody's name. No Volvo name or mark on the wagons either.
+  pulls them: Green Cargo's green Td, a T44 done up (`apps/client/src/trains/cars/refs.md`). No Volvo name or mark on the wagons either.
 - A real train that turns out to be late moves none that is under way: that one runs on (the main line's go out of
   sight; here they are on it for six minutes only). Hjälp says the freight trains' times are made up.
 
