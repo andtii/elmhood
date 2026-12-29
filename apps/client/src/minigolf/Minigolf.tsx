@@ -29,8 +29,8 @@ import { type MoverView } from './deco.ts';
 
 import { buildEntrance, buildRoom, ROWS } from './room.ts';
 import { Labels } from './labels.ts';
-import { ballColour, courseOf, meOnCard, mini, miniCard, miniCards, miniPick, controls, personalBest, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
-import { MINI_SUMMER, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
+import { ballColour, courseOf, meOnCard, mini, miniCard, miniCards, miniPick, controls, personalBest, miniMove, miniPress, miniSummer, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
+import { MINI_CELLAR, MINI_SUMMER, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
 import type { Summer } from './sommar/game.ts';
 import { myGame, play } from '../games/state.ts';
 import { BOARDS } from '../games/boards.ts';
@@ -309,10 +309,10 @@ export const Minigolf = component((ctx) => {
         }
         if (miniPress.pressed) {
             miniPress.pressed = false;
-            if (mini.prompt === 'down') toSummer();   // the cellar's rounds begin in the lobby, which takes one down
-            else if (mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
-            else if (mini.prompt === 'start') { const b = board(); if (b) openLobby('minigolf', b.id); }
+            if (mini.prompt === 'down' || mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
+            else if (mini.prompt === 'start') { miniPick.course = MINI_CELLAR; const b = board(); if (b) openLobby('minigolf', b.id); }   // (its counter: its own course)
         }
+        if (miniSummer.pressed) { miniSummer.pressed = false; if (mini.prompt === 'down') toSummer(); }
 
         const g = myGame(), mg = g?.kind === 'minigolf' ? g : null, c = mg ? myMiniCard() : null;
         // a round on the summer course is played over there, from its countdown until one has seen its end

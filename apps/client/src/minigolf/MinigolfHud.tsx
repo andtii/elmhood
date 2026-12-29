@@ -10,15 +10,16 @@ import { told } from '../input/playing.ts';
 import { sendGame } from '../net/net.ts';
 import { play } from '../games/state.ts';
 import { HOLES } from './holes.ts';
-import { ballColour, courseName, courseOf, mini, miniCard, controls, miniPress, overPar, parText, played, totalPar } from './store.ts';
+import { ballColour, courseName, courseOf, mini, miniCard, controls, miniPress, miniSummer, overPar, parText, played, totalPar } from './store.ts';
 import { rows } from './putting.ts';
 import { carry } from './sim.ts';
 import { gameScreen } from '../games/gameScreen.ts';
 import { playAgain } from '../games/Leave.tsx';
 import { myTurn } from '../hud/xTurn.ts';
+import '../skateboard/board.css';
 import './minigolf.css';
 
-const TEXT = { down: 'Gå ut till sommarbanan', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
+const TEXT = { down: 'Källaren, 18 hål', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
 const press = () => {
     miniPress.pressed = true;
 };
@@ -249,7 +250,13 @@ export const MinigolfHud = component(() => {
                         <b>{m.note}</b>
                     </div>
                 )}
-                {p && !m.playing && myTurn('minigolf') && <PromptButton cls="mg-prompt" text={`⛳ ${TEXT[p]}`} k="X" press={press} />}
+                {p === 'down' && !m.playing && myTurn('minigolf') && (
+                    <div class="board-prompts mg-door" onPointerDown={stop}>
+                        <PromptButton cls="board-btn" text={`⛳ ${TEXT[p]}`} k="X" press={press} />
+                        <PromptButton cls="board-btn" text="🌴 Sommarbanan, 9 hål" k="R" press={() => { miniSummer.pressed = true; }} />
+                    </div>
+                )}
+                {p && p !== 'down' && !m.playing && myTurn('minigolf') && <PromptButton cls="mg-prompt" text={`⛳ ${TEXT[p]}`} k="X" press={press} />}
                 {m.card && <Card />}
             </>
         );
