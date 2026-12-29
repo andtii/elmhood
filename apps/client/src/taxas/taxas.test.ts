@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import file from '../../../../town/trails.gen.json';
-import { lineDist } from '../../../../packages/protocol/src/segment.ts';
+import { lineDist, segsCross } from '../../../../packages/protocol/src/segment.ts';
 import { hasTrail, trailWays } from '../world/light/trailWays.ts';
 import { across } from '../world/ground/wheelTracks.ts';
-import { cist, klint, MARKS, markPosts, pier, PIER_TOP, rest, treads } from './model.ts';
+import { cist, klint, MARKS, markPosts, pier, PIER_TOP, rest } from './model.ts';
 import { AREA, CIST, KLINT, PIER, REST, TAXAS_TRAILS } from './places.ts';
 
 type XZ = [number, number];
@@ -20,14 +20,12 @@ describe('Taxås', () => {
         expect(hasTrail(0, 0, 250)).toBe(false);
     });
     it('has everything beside its trails, not on them', () => {
-        for (const [x, z] of KLINT.stairs) expect(off(x, z)).toBeLessThan(5);
+        expect(off(...KLINT.at)).toBeLessThan(5);
         expect(off(...PIER.from)).toBeLessThan(25);
         for (const p of [KLINT.table, KLINT.bench, CIST, ...REST]) { expect(off(p.x, p.z)).toBeGreaterThan(1.6); expect(off(p.x, p.z)).toBeLessThan(15); }
     });
-    it('the stairs follow the slope from the railing down, no step higher than a knee', () => {
-        const t = treads(slope);
-        for (let i = 1; i < t.length; i++) { expect(t[i]!.y).toBeLessThanOrEqual(t[i - 1]!.y); expect(t[i - 1]!.y - t[i]!.y).toBeLessThan(0.25); }
-        for (const p of t) expect(p.y).toBeGreaterThan(slope(p.x));
+    it('the railing stands in no trail', () => {
+        for (const r of KLINT.rails) for (let i = 0; i + 1 < r.length; i++) for (const l of lines) for (let k = 0; k + 1 < l.length; k++) expect(segsCross(r[i]!, r[i + 1]!, l[k]!, l[k + 1]!)).toBe(false);
     });
     it('is solid where it stands, and its seats each have a name', () => {
         const all = [klint(slope), cist(slope), pier(136, () => 134), ...REST.map((_, i) => rest(i, slope))];

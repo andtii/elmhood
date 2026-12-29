@@ -1,6 +1,7 @@
 // Taxås klint, the nature reserve by Möckeln north of Stenbrohult: what is there and where. What stands there is Länsstyrelsen's (the reserve's
-// management plan of 2023: a table and wooden stairs down to the lake on the klint, piers of waste stone, a stone cist 6 m long just
-// north-west of the farm, a table and a board at the parking); the trails are town/trails.gen.json's. Where exactly on the trail each
+// management plan of 2023: a table on the klint, piers of waste stone, a stone cist 6 m long just
+// north-west of the farm, a table and a board at the parking). The plan has wooden stairs down from the klint too: there are none today, a
+// player who knows the place says. The trails are town/trails.gen.json's. Where exactly on the trail each
 // stands is judged from the ground's shape. Pure, nothing Vite's: the light worker reads it.
 import type { Site } from '../world/light/sites.ts';
 
@@ -11,10 +12,10 @@ export const TAXAS_TRAILS = ['osm-r9803911', 'nv-30392562', 'nv-30392559'];
 export const AREA = { minX: 1700, maxX: 2230, minZ: -9600, maxZ: -8250 };
 
 export const KLINT = {
-    /** the railing along the edge, open where the stairs begin */
-    rails: [[[2093, -9440], [2087, -9433], [2084.5, -9418.3]], [[2084.5, -9415.7], [2086, -9404], [2092, -9396]]] as XZ[][],
-    /** the wooden stairs, from the top down to the trail below */
-    stairs: [[2085, -9417], [2028, -9418.6]] as [XZ, XZ],
+    /** the railing along the edge */
+    rails: [[[2093, -9440], [2087, -9433], [2084.5, -9417], [2086, -9404], [2092, -9396]]] as XZ[][],
+    /** what stands there is built beside this point on the edge */
+    at: [2085, -9417] as XZ,
     table: { x: 2094, z: -9427, yaw: 0.4 },
     bench: { x: 2089.5, z: -9407 },
     /** where one lands from the map, and faces: the lake */
@@ -30,7 +31,7 @@ export const REST: { x: number; z: number; yaw: number; board?: { x: number; z: 
     { x: 1810, z: -8730, yaw: 1.1 },
 ];
 
-/** No trees before the view, on the edge, on the stairs, and round the tables, the cist and the pier's landward end. */
+/** No trees before the view, on the edge, and round the tables, the cist and the pier's landward end. */
 export const TAXAS_CLEAR: Site = {
     where: [2088, -9417], pads: [],
     clear: [

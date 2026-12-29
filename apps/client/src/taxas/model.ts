@@ -1,4 +1,4 @@
-// What stands at Taxås (pure, tested): the railing, the stairs and the table on the klint, the old harbour's pier, the stone cist, the tables
+// What stands at Taxås (pure, tested): the railing and the table on the klint, the old harbour's pier, the stone cist, the tables
 // where the trails begin, and the posts with the trails' colours. Each built beside its own middle.
 import { Color } from 'three';
 import { LocalFrame, MeshBuilder, beamBetween, bench, boulder, frameBox, picnicTable, placeChance, type Yard } from '@elmhood/town-kit';
@@ -31,20 +31,8 @@ function table(b: Yard, o: XZ, ground: Ground, t: { x: number; z: number; yaw: n
 
 /** The railing's posts stand so far apart at most (m), its boards so high. */
 const POSTS = 2, BOARDS = [0.28, 0.55, 0.82, 1.08];
-/** One step of the stairs along the slope (m), its half width, and how high over the ground a tread lies. */
-const TREAD = 0.42, WIDE = 0.75, LIFT = 0.12;
-
-/** The stairs' treads from the top down: how far along, and how high (world). */
-export function treads(ground: Ground): { x: number; z: number; y: number }[] {
-    const [[ax, az], [bx, bz]] = KLINT.stairs, l = Math.hypot(bx - ax, bz - az), n = Math.round(l / TREAD), nx = -(bz - az) / l, nz = (bx - ax) / l;
-    return Array.from({ length: n + 1 }, (_, i) => {
-        const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
-        return { x, z, y: Math.max(...[-WIDE, 0, WIDE].map((v) => ground(x + nx * v, z + nz * v))) + LIFT };
-    });
-}
-
 export function klint(ground: Ground): Made {
-    const o: XZ = [KLINT.stairs[0][0], KLINT.stairs[0][1]], y0 = ground(...o), b = yard(...o, ground), { m, solid } = b;
+    const o: XZ = KLINT.at, b = yard(...o, ground), { m, solid } = b;
     for (const line of KLINT.rails) for (let i = 0; i + 1 < line.length; i++) {
         const [ax, az] = line[i]!, [bx, bz] = line[i + 1]!, l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / POSTS);
         const at = (k: number): XZ => [ax + ((bx - ax) * k) / n - o[0], az + ((bz - az) * k) / n - o[1]];
@@ -57,32 +45,12 @@ export function klint(ground: Ground): Made {
             beamBetween(solid, p, q, y + 0.55, yq + 0.55, 0.1, 1.15, PLANK);
         }
     }
-    // the stairs: a plank a step on two beams that follow the slope, and a handrail on either side
-    const t = treads(ground).map((p) => ({ x: p.x - o[0], z: p.z - o[1], y: p.y - y0 })), e = t[t.length - 1]!, a = Math.atan2(e.z - t[0]!.z, e.x - t[0]!.x), n: XZ = [-Math.sin(a), Math.cos(a)];
-    const side = (p: { x: number; z: number }, v: number): XZ => [p.x + n[0] * v, p.z + n[1] * v];
-    t.forEach((p, i) => {
-        frameBox(m, new LocalFrame(p.x, p.z, a, p.y), -0.17, 0.17, -WIDE, WIDE, -0.05, 0, i % 7 ? PLANK : GREY_WOOD);
-        const q = t[i + 1];
-        if (q) {
-            solid.quad([...lift(side(p, -WIDE), p.y)], [...lift(side(p, WIDE), p.y)], [...lift(side(q, WIDE), q.y)], [...lift(side(q, -WIDE), q.y)], PLANK, [0, 1, 0]);
-            for (const v of [-WIDE + 0.12, WIDE - 0.12]) beamBetween(m, side(p, v), side(q, v), p.y - 0.12, q.y - 0.12, 0.06, 0.16, GREY_WOOD);
-        }
-        if (i % 5 === 0) {
-            const next = t[Math.min(t.length - 1, i + 5)]!;
-            for (const v of [-WIDE - 0.04, WIDE + 0.04]) {
-                const [x, z] = side(p, v);
-                frameBox(m, new LocalFrame(x, z, a, p.y), -0.045, 0.045, -0.045, 0.045, -0.7, 0.95, GREY_WOOD);
-                if (next !== p) beamBetween(m, [x, z], side(next, v), p.y + 0.95, next.y + 0.95, 0.06, 0.09, PLANK);
-            }
-        }
-    });
     // the rock comes up along the edge
-    for (let i = 0; i < 9; i++) { const z = -20 + i * 5 + 2 * placeChance(i, 3, 1); if (Math.abs(z) > 2.5) boulder(b, -1.6 - 1.4 * placeChance(i, 5, 2), z, 0.45 + 0.5 * placeChance(i, 7, 3), -0.25, WASTE[i % 3]); }
+    for (let i = 0; i < 9; i++) boulder(b, -1.6 - 1.4 * placeChance(i, 5, 2), -20 + i * 5 + 2 * placeChance(i, 3, 1), 0.45 + 0.5 * placeChance(i, 7, 3), -0.25, WASTE[i % 3]);
     const s = KLINT.bench;
     bench(b, s.x - o[0], s.z - o[1], -Math.PI / 2, 1.8, PLANK);
     return { m, solid, seats: [...table(b, o, ground, KLINT.table, 'klint'), ...[-0.55, 0, 0.55].map((u, i) => ({ key: `room/taxas-bank/${i}`, x: s.x, z: s.z + u, y: ground(s.x, s.z), h: 0.44, yaw: Math.PI / 2 }))] };
 }
-const lift = ([x, z]: XZ, y: number): [number, number, number] => [x, y, z];
 
 /** How high the pier's top is over the lake (m). */
 export const PIER_TOP = 0.95;

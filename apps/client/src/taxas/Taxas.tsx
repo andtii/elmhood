@@ -1,4 +1,4 @@
-// Taxås drawn and solid near the player: the klint with its railing and stairs, the pier, the cist, the tables (seats too), the board by the
+// Taxås drawn and solid near the player: the klint with its railing, the pier, the cist, the tables (seats too), the board by the
 // farm, and the posts along the trails. The trails themselves lie on the ground: world/light/trailWays.ts.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
@@ -38,7 +38,7 @@ export const Taxas = component((ctx) => {
     root.name = 'taxas';
     const solo = (at: readonly [number, number], f: (g: typeof ground) => Made) => ({ at, build: () => ({ made: f(ground), y: ground(...at) }) });
     const parts: Part[] = [
-        solo(KLINT.stairs[0], klint), solo([CIST.x, CIST.z], cist),
+        solo(KLINT.at, klint), solo([CIST.x, CIST.z], cist),
         { at: PIER.from, build: () => { const y = waterAt(...PIER.to); if (y === null) throw new Error('no lake yet'); return { made: pier(y, ground), y }; } },
         ...REST.map((r, i) => ({ ...solo([r.x, r.z], (g) => rest(i, g)), board: r.board })),
     ];
