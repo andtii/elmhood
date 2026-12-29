@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BouleCard, BouleSpot } from '@elmhood/protocol';
-import { difference, ballsLeft, distWord, endWords, genitive, leadWords, mayChooseLevel, roundWords, sideName, standings, turnWords } from './rules.ts';
+import { difference, ballsLeft, distWord, endWords, genitive, leadWords, mayChooseLevel, roundWords, sideName, slid, SLOW, standings, turnWords } from './rules.ts';
 
 const card = (o: Partial<BouleCard> = {}): BouleCard => ({
     game: 1, board: 'b', len: 13, hw: 1.8, sides: 2, team: false, level: 0, balls: [], jackNext: false, jackSide: 0, round: 1, turn: 1,
@@ -48,4 +48,20 @@ it('resolves a close call even with the same displayed centimetres', () => {
     const near = [.141, .144].map((best, side) => ({ best, side, points: 1 - side }));
     expect(difference(near)).toBe('Försprång 3 mm');
     expect(difference(near.slice(1))).toBe('');
+});
+
+describe('aiming with a finger', () => {
+    const target = { x: 400, y: 300 };
+    it('the target goes along from where it was, slower than the finger, wherever that is put down', () => {
+        const from = { x: 200, y: 700 };
+        expect(slid(target, from, from)).toEqual(target);
+        const s = slid(target, from, { x: 260, y: 640 });
+        expect(s.x).toBeCloseTo(400 + 60 * SLOW); expect(s.y).toBeCloseTo(300 - 60 * SLOW);
+    });
+    it('up is always farther and down nearer, also for one that takes hold of the target, and the two part', () => {
+        expect(slid(target, target, { x: 400, y: 440 }).y).toBeGreaterThan(target.y);
+        expect(slid(target, target, { x: 400, y: 200 }).y).toBeLessThan(target.y);
+        const at = { x: 480, y: 440 }, s = slid(target, target, at);
+        expect(Math.hypot(s.x - at.x, s.y - at.y)).toBeGreaterThan(60);
+    });
 });

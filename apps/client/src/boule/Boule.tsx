@@ -14,7 +14,7 @@ import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import {
-    BOULE_STEP_MS, BOULE_PAUSE_MS, BOULE_SETTLE_MS, bouleBalls, bouleHw, bouleLen, boulePowerFor, bouleStart, bouleStep, circleY, type Board, type BoardTable, type BouleBall, type BouleCard, type BouleRun, type BouleSpot,
+    BOULE_STEP_MS, BOULE_PAUSE_MS, BOULE_SETTLE_MS, bouleAimed, bouleBalls, bouleHw, bouleLen, boulePowerFor, bouleStart, bouleStep, circleY, type Board, type BoardTable, type BouleBall, type BouleCard, type BouleRun, type BouleSpot,
 } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -108,6 +108,15 @@ export const bouleAct = {
         if (dy < 0.5) return;
         boule.aim = clampAim(Math.atan2(p[0], dy));
         boule.power = boulePowerFor(b.len, Math.hypot(p[0], dy));
+    },
+    /** Where on the screen the throw is aimed (px); null before the court has the camera. */
+    target(): { x: number; y: number } | null {
+        const b = live.built, cam = view?.camera ?? live.cam;
+        if (!b || !cam) return null;
+        const d = bouleAimed(b.len, boule.power), x = Math.sin(boule.aim) * d, y = circleY(b.len) + Math.cos(boule.aim) * d;
+        if (view) hitP.set(x, 0, y); else { const [wx, wz] = toWorld(b.t, x, y); hitP.set(wx, b.t.y, wz); }
+        hitP.project(cam);
+        return hitP.z < 1 ? { x: (hitP.x + 1) / 2 * innerWidth, y: (1 - hitP.y) / 2 * innerHeight } : null;
     },
     nudge(aim: number, power: number) {
         boule.aim = clampAim(boule.aim + aim);
