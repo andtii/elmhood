@@ -8,6 +8,7 @@ import { tileId, tileOfWorld, type XZ } from '@elmhood/protocol';
 import { loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
 import * as adventure from '../adventure/places.ts';
 import { twistSpots } from '../adventure/twists.ts';
+import { DOG_BATH } from '../swim/dogBath.ts';
 import { BATHS } from '../swim/places.ts';
 import { signSpot } from '../boat/riding.ts';
 import { SPOT } from '../events/place.ts';
@@ -48,6 +49,7 @@ const STOOD: Stood[] = [
     ...put('hydrant', 'adventure/World.tsx', adventure.HYDRANTS), ...put('door', 'adventure/World.tsx', adventure.DOORS), ...put('book', 'adventure/World.tsx', adventure.BOOKS),
     ...put('teddy', 'adventure/World.tsx', adventure.TEDDIES), ...put('litter', 'adventure/World.tsx', adventure.LITTER), ...put('somebody', 'adventure/World.tsx', adventure.NPCS), ...put('snag', 'adventure/Snags.tsx', twistSpots().map(([, p]) => p)),
     ...BATHS.filter((b) => b.decks.length).map((b): Stood => { const [x, z] = signSpot(b.decks[0]!); return { what: `boat sign ${b.id}`, by: 'world/timeSign.ts', x, z, yaw: b.decks[0]!.yaw, w: 0.87, d: 0.05, deep: 0.3 }; }),
+    ...put('dog bath sign', 'swim/DogBath.tsx', DOG_BATH.signs.map(({ at: [x, z] }) => ({ x, z })), { w: 0.03, d: 0.03, deep: 0.4 }), ...put('dog bath bin', 'swim/DogBath.tsx', [{ x: DOG_BATH.bin.at[0], z: DOG_BATH.bin.at[1] }], { w: 0.03, d: 0.03, deep: 0.4 }),
     { what: 'concert sign', by: 'world/timeSign.ts', ...CONCERT, w: 0.87, d: 0.05, deep: 0.3 },
     { what: 'billboard', by: 'events/Billboard.tsx', ...SPOT }, { what: 'moose sign', by: 'wildlife/MoosePark.tsx', ...MOOSE, w: 0.75, d: 0.05, deep: 0.3 },
     ...LIFTS.flatMap((l): Stood[] => { const s = onLine(l, -4, LIFT.gauge / 2 + 3), h = onLine(l, -2.5, -LIFT.gauge / 2 - 3), by = 'paradis/Linbana.tsx'; return [{ what: 'lift sign', by, x: s.x, z: s.z, yaw: l.yaw, w: 0.75, d: 0.05, deep: 0.3 }, { what: 'lift hut', by, x: h.x, z: h.z, yaw: l.yaw, w: 1.2, d: 1.2, deep: 0.3 }]; }),

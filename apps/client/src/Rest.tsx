@@ -17,6 +17,7 @@ export { KonsertHud } from './konsert/KonsertHud.tsx';
 export { GraffitiPanel, GraffitiPrompt } from './graffiti/GraffitiHud.tsx';
 export { FiskeHud, FiskePrompt } from './fiske/FiskeHud.tsx';
 export { Fiske } from './fiske/Fiske.tsx';
+export { DogBath } from './swim/DogBath.tsx';
 export { Grill } from './grill/Grill.tsx';
 export { GrillPrompt } from './grill/GrillPrompt.tsx';
 export { GymHud, GymPrompt } from './gym/GymHud.tsx';

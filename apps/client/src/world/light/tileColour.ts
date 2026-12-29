@@ -23,8 +23,10 @@ function paintedAt(t: Painted, x: number, z: number): { c: string; kind: string 
     }
     for (const r of t.rails) if (lineDist(r.pts, x, z) < 2.25) { c = '#77706a'; kind = ''; }
     for (const r of t.roads) {
-        if (r.tunnel || (r as { h?: number[] }).h) continue;
+        if (r.tunnel || r.bridge) continue;
         const d = lineDist(r.pts, x, z);
+        // (a way down to a tunnel or up to a bridge has no colour here, as it isn't on the ground; nothing grows on it either, nor by its walls)
+        if ((r as { h?: number[] }).h) { if (d < r.width / 2 + 0.7) kind = ''; continue; }
         if (DRIVE.has(r.kind) ? d < (r.width + 1.2) / 2 : d < (r.width + 0.4) / 2) { c = DRIVE.has(r.kind) ? '#7d7a62' : '#7f7c62'; kind = ''; }
     }
     return { c, kind };
