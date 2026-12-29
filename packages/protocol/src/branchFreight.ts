@@ -1,8 +1,11 @@
 // Freight trains on the branch to Olofström: past Älmhult's station, over Skånevägen and Väg 23. Made up,
-// as those on the main line are (freight.ts): some 13 a day, night and day. The game server settles
-// each before it can be anywhere it is seen, when the main line is free of the real trains and of the
-// other freight trains, and the branch, a single track, of its own. Pure; the Velt server compiles it too.
+// as those on the main line are (freight.ts): some 13 on a working day, a few at weekends and in July. The
+// game server settles each before it can be anywhere it is seen, when the main line is free of the real
+// trains and of the other freight trains, and the branch, a single track, of its own. Pure; the Velt server
+// compiles it too.
 import { FREIGHT_HIDDEN, FREIGHT_SPEED, freeFor, freightChance, trackOf, type Busy } from './freight.ts';
+import { civilOf } from './civil.ts';
+import { toSwedish } from './events.ts';
 import type { FreightRun } from './trains.ts';
 
 /** How fast they run (m/s): the branch's 70 km/h. */
@@ -30,6 +33,8 @@ const ACROSS = 2 * 60000;
 const APART = Math.round((NORTH / BRANCH_SPEED - NORTH / FREIGHT_SPEED) * 1000) + 75000;
 /** One each way may run in every two hours: the one down the branch in the first, the one up it in the second. */
 const SLOT = 60 * 60000, TRIES = 10;
+/** How many run on a quiet day, of a working day's: a guess, as the hours are. */
+const QUIET = 0.25;
 
 /** One that passes Älmhult at `at`: on the main line only between Älmhult and the place NORTH of it. */
 export function branchRun(id: string, dir: string, at: number, load: string, wagons: number): FreightRun {
@@ -66,11 +71,20 @@ function alone(dir: string, t: number, main: FreightRun[], branch: FreightRun[])
   return true;
 }
 
-/** How likely one is in its hour: some 13 a day in all, more at night (from 22 to 5, winter time). By day every other one
- *  northwards finds no room among the real trains, so more are wanted. */
+/** Is it a day with few trains, at Swedish time `local` (ms)? They run for a factory: at weekends, and in July when it
+ *  has its holiday, only some. */
+function quiet(local: number): boolean {
+  const day = Math.floor(local / 86400000);          // (day 0 was a Thursday)
+  return (day + 3) % 7 >= 5 || civilOf(day).m === 7;
+}
+
+/** How likely one is in the hour that begins at `t`: some 13 on a working day, most by day and in the evening, and a few on
+ *  a quiet one. By day every other one northwards finds no room among the real trains, so more are wanted, and more of
+ *  those that run at night go that way: as many come up the branch as go down it. */
 function likely(dir: string, t: number): number {
-  const h = (Math.floor(t / 3600000) + 1) % 24;
-  return h >= 22 || h < 5 ? 0.7 : dir === 'N' ? 0.9 : 0.55;
+  const local = toSwedish(t), h = Math.floor(local / 3600000) % 24, night = h >= 22 || h < 5;
+  const n = dir === 'N' ? (night ? 0.6 : 0.95) : night ? 0.25 : 0.7;
+  return quiet(local) ? n * QUIET : n;
 }
 
 /** The trains on the branch and those settled to come: `kept` without the ones that are gone, and new ones as

@@ -93,7 +93,8 @@ in those sample hours (without the made-up branch trains).
 - They run between Olofström's end of the line we have (11.7 km south, past the border) and a place 6.9 km north of
   Älmhult that no town sees (one of the main line's `FREIGHT_HIDDEN`). Northwards they cross the southbound track.
 - They need room from the real trains only on those 6.9 km, where a train at 200 km/h gains 4 minutes on them. With
-  the other freight trains' rule (7 minutes either side) hardly any ran by day: 0.1 an hour. Now 0.4, and 0.7 at night.
+  the other freight trains' rule (7 minutes either side) hardly any ran by day: 0.1 an hour. Now some 13 on a working
+  day, most by day and in the evening, and a quarter of that at weekends and in July: how few is a guess.
 - 70 km/h all the way, as the branch allows; they are drawn as the others are. The branch has no wire, so a diesel
   pulls them: the shape of a T44 in the old orange, with nobody's name. No Volvo name or mark on the wagons either.
 - A real train that turns out to be late moves none that is under way: that one runs on (the main line's go out of

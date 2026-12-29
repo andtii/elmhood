@@ -4,6 +4,7 @@ import { BRANCH_LEAD, BRANCH_SPEED, settleBranch, yieldBranch } from './branchFr
 import { busyAt, FREIGHT_LEAD, settleFreight, type Busy } from './freight.ts';
 import { arrives, leaves, runs as goes } from './trains.ts';
 import { sampleTrains } from './trainSample.ts';
+import { toSwedish } from './events.ts';
 import type { FreightRun } from './trains.ts';
 
 const MIN = 60000, T = Date.UTC(2026, 11, 8, 9, 0);
@@ -25,15 +26,27 @@ function days(start: number, hours: number, busy: (now: number) => Busy[]) {
   }
   return { runs: [...all.values()], main: [...others.values()] };
 }
+/** The day of the week in Älmhult: 0 Monday … 6 Sunday. */
+const dayOf = (t: number) => (Math.floor(toSwedish(t) / 86400000) + 3) % 7;
 const week = days(T, 7 * 24, (now) => busyAt(sampleTrains(now)));
 
-test('some 13 a day with the trains of an ordinary week, nights too, both ways alike', () => {
-  const per = week.runs.length / 7, night = week.runs.filter(({ run }) => { const h = new Date(run.at + 3600000).getUTCHours(); return h >= 22 || h < 5; }).length / 7;
+test('some 13 on a working day, most of them by day and in the evening, both ways alike', () => {
+  const five = week.runs.filter(({ run }) => dayOf(run.at) < 5), per = five.length / 5, night = five.filter(({ run }) => { const h = new Date(toSwedish(run.at)).getUTCHours(); return h >= 22 || h < 5; }).length / 5;
   assert.ok(per > 11 && per < 15, `${per} a day`);
-  assert.ok(night > 3 && night < 7, `${night} a night`);
-  const n = week.runs.filter((g) => g.run.dir === 'N').length;
-  assert.ok(Math.abs(n / week.runs.length - 0.5) < 0.1, `${n} of ${week.runs.length} north`);
+  assert.ok(night > 1 && night < per / 2, `${night} a night`);
+  const n = five.filter((g) => g.run.dir === 'N').length;
+  assert.ok(Math.abs(n / five.length - 0.5) < 0.12, `${n} of ${five.length} north`);
   for (const { run } of week.runs) assert.ok(run.branch && ['coil', 'box'].includes(run.load) && run.wagons >= 14 && run.wagons <= 20);
+});
+
+test('only a few at weekends and in July, by the clock of Älmhult', () => {
+  // four weeks each, from midnight in Älmhult, in winter and in summer time
+  const four = (start: number) => { const n = [0, 0, 0, 0, 0, 0, 0]; for (const { run } of days(start, 28 * 24, (now) => busyAt(sampleTrains(now))).runs) n[dayOf(run.at)]! += 1 / 4; return n; };
+  const winter = four(Date.UTC(2026, 10, 1, 23)), july = four(Date.UTC(2026, 5, 30, 22));
+  for (const d of [0, 1, 2, 3, 4]) assert.ok(winter[d]! > 9, `day ${d}: ${winter[d]}`);
+  for (const d of [5, 6]) assert.ok(winter[d]! > 0.5 && winter[d]! < 5, `day ${d}: ${winter[d]}`);
+  const all = july.reduce((s, x) => s + x, 0) / 7;
+  assert.ok(all > 1 && all < 5, `${all} a day in July`);
 });
 
 test('each is told of before it can be on the line, and until it has left it', () => {
@@ -94,8 +107,8 @@ test('gives way to a real train that is late while it is out of sight, and runs 
 test('the Velt server settles the same (server/tests/trains.test.velt compares the same numbers)', () => {
   let n = 0, at = 0, wagons = 0;
   for (let h = 0; h < 48; h++) {
-    const now = T + h * 3600000;
+    const now = T + h * 3 * 3600000;
     for (const r of yieldBranch(settleBranch([], busyAt(sampleTrains(now)), [], 0, now), [], now)) { n++; at += (r.at - now) / 1000; wagons += r.wagons; }
   }
-  assert.deepEqual([n, at, wagons], [13, 1176, 226]);
+  assert.deepEqual([n, at, wagons], [11, 1669, 191]);
 });

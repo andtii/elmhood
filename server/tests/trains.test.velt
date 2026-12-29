@@ -134,14 +134,14 @@ export function test_the_branchs_freight_trains_as_the_client_settles_them() {
   let at = 0;
   let wagons = 0;
   for (let h = 0; h < 48; h++) {
-    const now = start + h * 3600000;
+    const now = start + h * 3 * 3600000;
     for (const r of yieldBranch(settleBranch([], busyAt(sampleTrains(now)), [], 0, now), [], now)) {
       n += 1;
       at += (r.at - now) / 1000;
       wagons += r.wagons;
     }
   }
-  assertEq(`${n} ${at} ${wagons}`, "13 1176 226");
+  assertEq(`${n} ${at} ${wagons}`, "11 1669 191");
 }
 
 export function test_freight_trains_know_the_trains_that_pass() {
