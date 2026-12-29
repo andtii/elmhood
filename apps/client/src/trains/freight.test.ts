@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BRANCH_LEAD, BRANCH_SPEED, branchRun, FREIGHT_GONE, FREIGHT_HIDDEN, FREIGHT_LEAD, FREIGHT_SPEED, sampleTrains, sampleOthers, type FreightRun } from '@elmhood/protocol';
 import { at, rail, type RailData } from '../world/rail/railData.ts';
-import { consist } from './consist.ts';
+import { consist, TD_UNITS } from './consist.ts';
 import { strokes } from './cars/words.ts';
 import { CARS } from './models.ts';
 import { freightCall, goneFrom, makePlans, poseAt, type Plan, type Pose } from './plan.ts';
@@ -88,6 +88,11 @@ describe('the freight trains', () => {
     it('are in no list of trains: the boards, the announcements and the rides read those', () => {
         const trains = sampleTrains(T);
         for (const c of [...trains, ...sampleOthers(trains).flatMap((b) => b.trains)]) expect(c.kind).not.toBe('freight');
+    });
+    it('are drawn on the branch by a diesel with the number of a real one, the same for everybody', () => {
+        const loco = (id: string) => consist(freightCall(branchRun(id, 'S', T, 'coil', 20)))[0]!, ids = Array.from({ length: 60 }, (_, i) => `olof-S-${i}`);
+        for (const id of ids) { expect(loco(id).type).toBe('diesel'); expect(loco(id).number).toBe(loco(id).number); }
+        expect([...new Set(ids.map((id) => Number(loco(id).number)))].sort()).toEqual(TD_UNITS);
     });
     it('have their owner\'s name written with whole strokes', () => {
         for (const word of ['green', 'cargo']) for (const round of [true, false]) for (const q of strokes(word, round)) for (const p of q) {
