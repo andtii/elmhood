@@ -38,12 +38,16 @@ function put(n: number, id: number, kind: CarKind, x: number, y: number, z: numb
     t.id = id; t.kind = kind; t.x = x; t.y = y; t.z = z; t.yaw = yaw; t.pitch = pitch; t.v = v; t.driven = driven; t.brake = brake; t.fare = fare;
 }
 
+/** Left so high over the terrain with nothing solid under it, it hangs in the air (m). */
+const LEFT_UP = 1;
 function standing(id: number, x: number, y: number | null, z: number, yaw: number, spec: CarSpec) {
     let s = stood.get(id);
     if (s && s.x === x && s.z === z && s.yaw === yaw) return s;
     const g = y ?? heightAt(x, z);
     if (g === null || heightAt(x, z) === null) return null;
-    const solid = onWheels(x, g, z, yaw, fit, spec.axle);
+    const t = heightAt(x, z)!, near = onWheels(x, g, z, yaw, fit, spec.axle);
+    // (nothing solid under it where it was left: its driver went out of the game in the middle of a jump, so down on the ground it goes)
+    const solid = near || (g > t + LEFT_UP && onWheels(x, t, z, yaw, fit, spec.axle));
     s = { x, z, yaw, y: solid ? fit.y : g, pitch: solid ? fit.pitch : 0 };
     // (not solid yet: the terrain alone; looked at again until it is)
     if (solid) stood.set(id, s);

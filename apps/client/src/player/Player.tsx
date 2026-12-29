@@ -67,6 +67,7 @@ import { mine as myTaxi, outOf, rankEmpty, SPECS, taxiNear, type CarKind } from 
 import { RANK, bayOf } from '../taxi/rank.ts';
 import { taxiPress, taxiUi } from '../taxi/ui.ts';
 import { feel } from '../monster/feel.ts';
+import { ringStops } from '../monster/track.ts';
 import { say } from '../hud/say.ts';
 import { touchProp, type Prop } from '../physics/props/registry.ts';
 import { hands } from '../physics/props/hands.ts';
@@ -317,7 +318,7 @@ export const Player = component((ctx) => {
         car = new Car(R, at.x, at.y, at.z, at.yaw, SPECS[at.kind]);
         myTaxi.kind = taxiUi.kind = at.kind;
         ride = car.ride;
-        round.edge = (x, z, vx, vz) => { const no = atEdge(heightAt, x, z, vx, vz, closed, closedBy); if (no) sayBorder(x, z, vx, vz); return no; };
+        round.edge = (x, z, vx, vz) => { const no = atEdge(heightAt, x, z, vx, vz, closed, closedBy); if (no) sayBorder(x, z, vx, vz); if (no || at.kind !== 'monster') return no; const l = Math.hypot(vx, vz) || 1; return ringStops(x, z, vx / l, vz / l, SPECS.monster.halfLen); };
         aim = prevYaw = me.yaw = camYaw = at.yaw; steering = false; turnLeft = 0; drove = 0;
         b.reset();
         b.moveTo(at.x, at.y + FOOT, at.z, 1);
@@ -404,6 +405,8 @@ export const Player = component((ctx) => {
     };
     /** X, the gamepad's RB or the prompt: on it, into the stand, or off it. */
     const bikeKey = (b: PlayerBody) => {
+        // (not in the middle of a jump)
+        if (car?.air) return;
         if (bikes.mine) { getOff(b, true); return; }
         if (busy() || travel.target || !afoot()) return;
         const { x, y, z } = b.curr, at = nearestBike(x, y, z, BIKE_REACH), cab = at ? null : taxiNear(x, y, z);
