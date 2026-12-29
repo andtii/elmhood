@@ -28,6 +28,8 @@ export const VECTRON_UNITS = ['193 254', '193 255', '193 287'];
 
 /** Rd2 with the red stripe, seen with Green Cargo's trains (cars/refs.md). */
 export const RD2_UNITS = [1078, 1089, 1133];
+/** Green Cargo's Td that somebody has photographed in Älmhult or Olofström, with the red band (cars/refs.md). */
+export const TD_UNITS = [371, 374, 379, 383, 388];
 
 /** Trains with a loco: their coaches from the lowest number up, which is from the south end.
  *  Trafikverket has "Vagnsordning Lok-2-3-4-5-6-7-8-9" for an InterCity to Malmö and
@@ -90,6 +92,7 @@ export function unitNumber(kind: string, ident: string, i: number): string {
     if (kind === 'krosatag' || kind === 'regional') return String(KROSATAG_UNITS[h % KROSATAG_UNITS.length]);
     if (kind === 'rc6') return String(RC6_UNITS[h % RC6_UNITS.length]);
     if (kind === 'rd2') return String(RD2_UNITS[h % RD2_UNITS.length]);
+    if (kind === 'diesel') return String(TD_UNITS[h % TD_UNITS.length]);
     if (kind === 'snLoco') return VECTRON_UNITS[h % VECTRON_UNITS.length]!;
     // (a power car's; the driving trailers' are 500 higher)
     if (kind === 'sj') return String(2001 + h % 43);
@@ -144,7 +147,7 @@ export function consist(c: TrainCall): Car[] {
         }
         case 'freight': {
             const h = hashString(c.ident), load = LOADS[c.product] ?? LOADS.box!, n = Math.max(4, Math.min(24, c.cars ?? 16));
-            if (c.track === BRANCH) list.push({ type: 'diesel', flip: false, number: '' });   // (no wire there)
+            if (c.track === BRANCH) list.push({ type: 'diesel', flip: false, number: unitNumber('diesel', c.ident, 0) });   // (no wire there)
             else list.push({ type: 'rd2', flip: false, number: unitNumber('rd2', c.ident, 0) });
             // wagons of one kind stand a few together
             for (let i = 0, k = h % load.length, left = 1 + h % 4; i < n; i++, left--) {
