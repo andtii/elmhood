@@ -9,6 +9,7 @@ import type { Aboard } from './aboard.ts';
 import type { CallAction, CallState, RingMsg } from './calls.ts';
 import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } from './bodies.ts';
 import type { QueueRoom } from './buses.ts';
+import type { FireMsg, FiresMsg } from './fires.ts';
 import type { AreaRoads, CarsMsg } from './cars.ts';
 import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
@@ -107,6 +108,7 @@ export type ClientMessage =
   | { type: 'map'; open: boolean }                  // the town map is open: send the roster (1 Hz) until closed
   | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
+  | FireMsg                                         // a fireplace is lit (fires.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
   | MiniMsg                                         // bangolf: a putt, where it stopped (minigolf.ts)
   | MatchMsg                                        // a match the server runs: what we hold (match.ts)
@@ -145,6 +147,7 @@ export type ServerMessage =
   | { type: 'chats'; list: ChatInfo[] }             // every chat in your interest area (yours too), when that changes
   | { type: 'chat'; chat: number; from: number; text: string }   // a line in your chat
   | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
+  | FiresMsg                                        // the fireplaces' fires, when one is lit (fires.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
   | MiniCardMsg                                     // bangolf: your round's card, when it changes (minigolf.ts)

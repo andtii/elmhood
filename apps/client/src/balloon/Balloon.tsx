@@ -16,9 +16,9 @@ import { TimeSigns, type SignText } from '../world/timeSign.ts';
 import { hour } from '../boat/riding.ts';
 import { burner, clothMaterial, litMaterial } from './cloth.ts';
 import { companyNow, companyOut } from './company.ts';
-import { flameHull, flameMaterial } from './flame.ts';
+import { flameHull, flameMaterial } from '../world/flame.ts';
 import { FIELD, flights } from './flight.ts';
-import { basket, envelope } from './model.ts';
+import { basket, envelope, FLAME } from './model.ts';
 import { Others } from './others.ts';
 import { balloon, balloonDrawn, balloonTick, byBalloon, calledOff, dropBalloon, HOURS, isOff } from './riding.ts';
 
@@ -52,9 +52,9 @@ export const Balloon = component((ctx) => {
     const wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     let made: { geos: BufferGeometry[]; mats: Material[]; envelope: Mesh; up: Mesh[]; gate: Mesh; bag: Mesh; fire: Mesh; pool: Mesh<BufferGeometry, MeshBasicMaterial> } | null = null;
     const make = () => {
-        const b = basket(), cane = litMaterial(true), rest = litMaterial(false), cloth = clothMaterial(false), flame = flameMaterial(false);
+        const b = basket(), cane = litMaterial(true), rest = litMaterial(false), cloth = clothMaterial(false), flame = flameMaterial('balloon-flame', FLAME, burner);
         const glow = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-        const env = new Mesh(envelope(), cloth), hold = new Mesh(b.wicker, cane), fittings = new Mesh(b.fittings, rest), gate = new Mesh(b.gate, cane), bag = new Mesh(b.bag, rest), fire = new Mesh(flameHull(), flame), lit = new Mesh(pool(), glow);
+        const env = new Mesh(envelope(), cloth), hold = new Mesh(b.wicker, cane), fittings = new Mesh(b.fittings, rest), gate = new Mesh(b.gate, cane), bag = new Mesh(b.bag, rest), fire = new Mesh(flameHull(FLAME), flame), lit = new Mesh(pool(), glow);
         env.castShadow = hold.castShadow = true;
         hold.receiveShadow = fittings.receiveShadow = gate.receiveShadow = true;
         fire.renderOrder = 12; lit.renderOrder = 6;

@@ -67,6 +67,7 @@ Where shared things live:
 | The dark patch where something that moves meets the ground (cars, buses, people, animals), all in one draw call: `standsAt`, `underCar`, pushed every frame; `?contact=off` leaves them out; under what stands still (benches, posts, bicycles): `stillPatches.put`, once | `apps/client/src/world/contact.ts`, `stillPatches.ts` |
 | A search for a way: the heap it takes the nearest from, ties the same everywhere (the townsfolk's walks, the taxi's streets) | `packages/walk/src/heap.ts` |
 | A full-screen game of its own behind a portal in the town (`berget/`, `flyg/`): where the portal is offered and walked into (`place.ts`), when it is drawn and the town at rest behind the game (`portal.ts`), keys, gamepad and touch stick (`controls.ts`), what bleeds of the light (`post.ts`), how large the picture is drawn (`pace.ts`), its models packed and read (`models.sh`, `pack.ts`, `models.ts`) | `apps/client/src/portalgame/` |
+| A flame (a burner's, a wood fire's) and its light on what stands round it | `apps/client/src/world/flame.ts` |
 | Points along a track or trail; a painted sign on two posts, and one with the next departures on it; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`, `world/timeSign.ts`; `physics/dropCollider.ts` |
 | How often one address (or player) may send something: so many an hour, a minute, a gap between two; in memory only | `packages/protocol/src/addressLimiter.ts` (`AddressLimiter`) |
 | One of the Worker's APIs in `pnpm dev`: a `handle*(req, …)` as a Vite plugin (`devApi`, `asRequest`); what it keeps, in a git-ignored JSON file (`devFile`, `devList`) | `apps/client/vite.config.ts`; `tools/scripts/devFile.ts` |
@@ -369,3 +370,4 @@ What every lane needs is in this file. What only one part of the game needs is a
 | 85 | Basket 3 mot 3 (`basketmatch`) | `docs/agents/85-basketmatch.md` |
 | 86 | The outdoor gym (`utegym`) | `docs/agents/86-utegym.md` |
 | 87 | The beach on Menorca (`menorca`) | `docs/agents/87-strand.md` |
+| 88 | The fireplaces one can light (`grill`) | `docs/agents/88-grill.md` |

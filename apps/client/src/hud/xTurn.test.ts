@@ -28,7 +28,7 @@ it('on the way up with a bicycle or a board the lift comes first, and a door bef
 });
 
 it('one can sit down on a bench by the concert, the wall, the moose or a taxi, not at a machine or a bus\'s door', () => {
-    for (const w of ['', 'konsert', 'graffiti', 'tame', 'taxi', 'ski', 'linbana', 'flyg', 'fjall', 'strand'] as const) expect(seatBeside(w)).toBe(true);
+    for (const w of ['', 'konsert', 'graffiti', 'tame', 'grill', 'taxi', 'ski', 'linbana', 'flyg', 'fjall', 'strand'] as const) expect(seatBeside(w)).toBe(true);
     for (const w of ['train', 'vehicle', 'arcade', 'pool', 'boule', 'glide', 'board', 'carried', 'bike', 'tramp'] as const) expect(seatBeside(w)).toBe(false);
 });
 

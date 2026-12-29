@@ -1,0 +1,38 @@
+// The fireplaces' fires: who may light one, and till when each burns (packages/protocol/src/fires.ts). Pure, tested in
+// tests/fires.test.velt.
+import { FIRE_MS, FIRE_REACH, FIRE_SLACK, Fire, FirePlace } from "../../packages/protocol/src/fires";
+
+export class Fires {
+  private lit: Fire[] = [];
+  /** counts up when one is lit (0: none ever was) */
+  ver: i64 = 0;
+
+  /** Somebody at x, z lights the one at `place`, `now` epoch ms; `places`: FIRE_PLACES. False: they can't, or it burns already. */
+  light(places: FirePlace[], place: string, x: number, z: number, now: number): bool {
+    for (const p of places) {
+      if (p.id == place) {
+        if (Math.hypot(p.x - x, p.z - z) > FIRE_REACH + FIRE_SLACK) {
+          return false;
+        }
+        const keep: Fire[] = [];
+        for (const f of this.lit) {
+          if (f.until > now) {
+            if (f.place == place) {
+              return false;
+            }
+            keep.push({ place: f.place.clone(), until: f.until });
+          }
+        }
+        keep.push({ place: place.clone(), until: now + FIRE_MS });
+        this.lit = keep;
+        this.ver++;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  list(): Fire[] {
+    return this.lit.clone();
+  }
+}
