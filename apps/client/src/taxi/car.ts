@@ -23,6 +23,8 @@ export const TAXI: CarSpec = { kind: CAR, top: TOP, halfLen: DRIVE_HALF_LEN, hal
 /** Falling (m/s²); in the air at least this long before it can land again (s), and it leaves the ground over a crest only
  *  going up at this much (m/s) and this far over the ground ahead (m). */
 const G = 9.81, AIR_MIN = 0.12, LIFT = 1.2, OVER = 0.12;
+/** No jump lasts this long (s): it falls and finds no ground, so one may get out of it. */
+const LOST = 4;
 /** Over an edge higher than this (m) it falls rather than steps down. */
 const FALL = 0.35;
 /** It stops this far short of a wall (m), and never comes nearer than this. */
@@ -84,6 +86,9 @@ export class Car {
         this.core = new R.Cuboid(spec.halfWid - 0.2, spec.boxH - 0.15, spec.halfLen - 0.2);
         this.settle();
     }
+
+    /** Whether one may get out now: standing on the ground, or lost in the air. */
+    get letsOut() { return this.air ? this.air > LOST : Math.abs(this.ride.v) < 0.5 && !this.pulling; }
 
     get x() { return this.at.x; }
     get y() { return this.at.y; }

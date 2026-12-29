@@ -109,6 +109,19 @@ describe('the monster truck', () => {
         expect(stops(0, TRACK.wide - 1, 0, 1)).toBe(true); expect(stops(0, TRACK.wide - 1, 0, -1)).toBe(false);
         expect(stops(60, 60, 1, 0)).toBe(false);
     });
+    it('lets one out on the ground and not in a jump, but again when it falls and finds no ground', () => {
+        const { car, go } = field(null);
+        expect(car.letsOut).toBe(true);
+        go(2);
+        expect(car.letsOut).toBe(false);
+        car.air = 1;
+        expect(car.letsOut).toBe(false);
+        car.put(5000, 0, 5000, 0);
+        go(2);
+        expect(car.air).toBeGreaterThan(0); expect(car.letsOut).toBe(false);
+        go(4);
+        expect(car.letsOut).toBe(true);
+    });
     it('still stops for somebody in its way', () => {
         const { car, who, go } = field(null);
         who.push({ x: 0, y: 0, z: -40, vx: 0, vz: 0, r: 0.3, h: 1.7 });

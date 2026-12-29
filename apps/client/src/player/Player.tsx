@@ -406,7 +406,7 @@ export const Player = component((ctx) => {
     /** X, the gamepad's RB or the prompt: on it, into the stand, or off it. */
     const bikeKey = (b: PlayerBody) => {
         // (not in the middle of a jump)
-        if (car?.air) return;
+        if (car?.air && !car.letsOut) return;
         if (bikes.mine) { getOff(b, true); return; }
         if (busy() || travel.target || !afoot()) return;
         const { x, y, z } = b.curr, at = nearestBike(x, y, z, BIKE_REACH), cab = at ? null : taxiNear(x, y, z);
@@ -466,7 +466,7 @@ export const Player = component((ctx) => {
     /** What X does with a taxi here, when no bicycle is offered. */
     const taxiPrompt = (b: PlayerBody) => {
         const { x, y, z } = b.curr;
-        if (car) return Math.abs(car.ride.v) < 0.5 && !car.pulling ? 'out' : '';
+        if (car) return car.letsOut ? 'out' : '';
         if (!afoot() || sk.has || vehicleUi.riding || onTrain() || busy() || travel.target || hands.held) return '';
         const cab = taxiNear(x, y, z), empty = cab ? '' : rankEmpty(x, z), kind = cab?.kind || empty;
         if (kind && taxiUi.kind !== kind) taxiUi.kind = kind;
