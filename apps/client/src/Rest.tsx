@@ -72,6 +72,7 @@ export { PortalHud } from './paradis/PortalHud.tsx';
 export { StrandHud } from './strand/StrandHud.tsx';
 export { FlygHud } from './flyg/PortalHud.tsx';
 export { GlideSite } from './glide/Site.tsx';
+export { Taxas } from './taxas/Taxas.tsx';
 export { Minigolf } from './minigolf/Minigolf.tsx';
 export { MinigolfHud } from './minigolf/MinigolfHud.tsx';
 export { Court } from './court/Court.tsx';

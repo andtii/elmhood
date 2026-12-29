@@ -1,6 +1,8 @@
 // A light cell made from its far block: fetched once a block (the same file the far layer draws, from
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
+import { TAXAS_CLEAR } from '../../taxas/places.ts';
+import { hasTrail, trailsOf } from './trailWays.ts';
 import { decodeMid, type MidBlock } from '../mid/format.ts';
 import { blockHeight, CLASS, LIGHT, LIGHT_N, LIGHT_STEP, classAt, cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type BrookBlocks, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
 import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
@@ -224,19 +226,23 @@ function pasturesIn(b: MidBlock, classes: Uint8Array, all: readonly FarHouse[], 
     }).filter((p, i, l) => !l.slice(0, i).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 110));
 }
 
+const TRAILS = new URL('../../../../../town/trails.gen.json', import.meta.url).href;
+
 export async function workLight({ url, tx, ty, rails, edges, colours, litest, winter }: LightJob): Promise<LightCell> {
     // (roads or houses that fail to come leave the ground without them, not without its ground; the next cell asks again)
-    const [{ b, classes }, roads, all] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[]), housesOf(url).catch(() => [] as FarHouse[])]);
+    const at = cellCorner(tx, ty), [{ b, classes }, roads, all, trails] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[]), housesOf(url).catch(() => [] as FarHouse[]), hasTrail(at.x, at.z, LIGHT) ? trailsOf(TRAILS) : []]);
+    // (what lies on the ground: the farms and pastures go by the roads alone)
+    const laid = trails.length ? [...roads, ...trails] : roads;
     // the levels of the lakes in and round the cell, one per lake
     const blocks: BrookBlocks | null = litest ? null : new Map();
-    const win = await lakeWindow(url, tx, ty, blocks ?? undefined), sites = sitesNear(SITES.values(), tx, ty);
+    const win = await lakeWindow(url, tx, ty, blocks ?? undefined), sites = sitesNear([...SITES.values(), TAXAS_CLEAR], tx, ty);
     // the houses reaching into it (no tree on them), and those it draws: the ones whose middle lies in it
     const near = housesNear(all, tx, ty);
     // (without its roads a block's places aren't known: they would come out another way)
     const { places: every, barns, faces, pastures = [] } = roads.length ? placesAt(all, roads, b, classes) : NOWHERE, c = cellCorner(tx, ty), places = placesIn(every, { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT });
-    const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places, pastures);
+    const keep = keepOf(b, classes, tx, ty, rails, win, laid, sites), { walls, stones } = onFields(b, classes, tx, ty, keep, roads, all, places, pastures);
     const box = { minX: c.x, maxX: c.x + LIGHT, minZ: c.z, maxZ: c.z + LIGHT }, close = pastures.filter((p) => Math.abs(p.x - c.x - LIGHT / 2) < LIGHT && Math.abs(p.z - c.z - LIGHT / 2) < LIGHT);
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings, places, stones, blocks, close, winter);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, laid, sites, near, listed.crossings, places, stones, blocks, close, winter);
     // the pastures: their fences by the stretch, what grazes in one with the cell its middle lies in
     const fences = close.flatMap((p) => pastureFence(p, box));
     cell.pastures = close.filter((p) => p.x >= box.minX && p.x < box.maxX && p.z >= box.minZ && p.z < box.maxZ);

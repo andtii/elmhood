@@ -229,6 +229,9 @@ export const lookoutPois = (towers: Record<string, Lookout>): Poi[] => Object.en
     return { id: `lookout:${id}`, group: 'plats', icon: '🔭', name: l.name, what: 'Se tågen gå förbi', x, z, land: stairFoot(l), prio: 3, bg: SIGHT_BG, ink: SIGHT_INK };
 });
 
+/** Taxås klint over Möckeln (taxas/places.ts): one lands at the railing. */
+export const klintPoi = (land: { x: number; z: number; yaw: number }): Poi => ({ id: 'taxas', group: 'plats', icon: '🔭', name: 'Taxås klint', what: 'Utsikt över Möckeln', x: land.x, z: land.z, land, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK });
+
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */
 export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>
     extra('vattentornet', '🗼', 'Vattentornet', 'Utsikt', door.x, door.z, door.yaw);
