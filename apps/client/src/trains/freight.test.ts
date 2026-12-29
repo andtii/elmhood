@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { BRANCH_LEAD, BRANCH_SPEED, branchRun, FREIGHT_GONE, FREIGHT_HIDDEN, FREIGHT_LEAD, FREIGHT_SPEED, sampleTrains, sampleOthers, type FreightRun } from '@elmhood/protocol';
 import { at, rail, type RailData } from '../world/rail/railData.ts';
 import { consist } from './consist.ts';
-import { strokes } from './cars/gods.ts';
+import { strokes } from './cars/words.ts';
 import { CARS } from './models.ts';
 import { freightCall, goneFrom, makePlans, poseAt, type Plan, type Pose } from './plan.ts';
 import { onLine, type LineStop } from './line.ts';
