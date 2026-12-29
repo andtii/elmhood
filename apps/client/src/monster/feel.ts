@@ -15,3 +15,18 @@ export function feel(dt: number, hit: number, turnRate: number, speed: number) {
     const lean = Math.max(-0.08, Math.min(0.08, turnRate * speed * 0.01));
     truckFeel.lean += (lean - truckFeel.lean) * Math.min(1, dt * 5);
 }
+
+/** How a truck is drawn from how it moves, one's own and others': its speed and heading as last seen, how its nose goes up (rad) as it gathers speed (down as it brakes), its front wheels' turn (rad). */
+export type Drawn = { v: number; yaw: number; squat: number; steer: number };
+/** Between the axles (m). */
+const AXLES = 3.5;
+/** A frame: now at `v` m/s with `yaw`, turned by `turn` rad since the last. */
+export function drawnFeel(d: Drawn, dt: number, v: number, turn: number, yaw: number) {
+    if (dt <= 0) return;
+    const push = (Math.abs(v) - Math.abs(d.v)) / dt * (v < 0 ? -1 : 1);
+    d.squat += (Math.max(-0.06, Math.min(0.06, push * 0.009)) - d.squat) * Math.min(1, dt * 5);
+    // (with both axles steering it turns about its middle; standing still says nothing of the wheels)
+    const want = Math.abs(v) > 0.6 ? Math.max(-0.5, Math.min(0.5, Math.atan(AXLES * 0.65 * turn / dt / v))) : d.steer;
+    d.steer += (want - d.steer) * Math.min(1, dt * 8);
+    d.v = v; d.yaw = yaw;
+}

@@ -45,8 +45,8 @@ export class Puffs {
     private readonly big: BufferAttribute;
     private readonly mat: PointsMaterial;
     n = 0;
-    /** Room for `most` of them. */
-    constructor(name: string, readonly most: number, shaded = false) {
+    /** Room for `most` of them; `tint`: their colour, when it isn't white (dust). */
+    constructor(name: string, readonly most: number, shaded = false, private readonly tint?: Color) {
         const g = new BufferGeometry(), at = (each: number) => new Float32BufferAttribute(new Float32Array(most * each).fill(1), each).setUsage(DynamicDrawUsage);
         g.setAttribute('position', this.pos = at(3));
         g.setAttribute('color', this.col = at(4));
@@ -72,7 +72,7 @@ export class Puffs {
     flush() {
         this.points.visible = this.n > 0;
         this.points.geometry.setDrawRange(0, this.n);
-        if (this.n) { this.pos.needsUpdate = this.col.needsUpdate = this.big.needsUpdate = true; this.mat.color.copy(figureLight.value as Color); }
+        if (this.n) { this.pos.needsUpdate = this.col.needsUpdate = this.big.needsUpdate = true; this.mat.color.copy(figureLight.value as Color); if (this.tint) this.mat.color.multiply(this.tint); }
         this.n = 0;
     }
     dispose() { this.points.geometry.dispose(); this.mat.dispose(); }
