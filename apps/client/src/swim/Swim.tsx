@@ -26,7 +26,8 @@ import { entry, lake, poolAt } from './state.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { WATER_ORDER, WATER_RGB } from '../world/water/material.ts';
 import { DECK_UP, onJetty, over, type Jetty } from './jetty.ts';
-import { BATHS } from './places.ts';
+import { BATHS, STONES } from './places.ts';
+import { stone } from './stone.ts';
 import { entrySpeed, inWater, isSwim } from './rules.ts';
 import { splashSound, strokeSound } from './sound.ts';
 
@@ -155,6 +156,21 @@ export const Swim = component((ctx) => {
         dropCollider(rapier.world, d.collider); removeFloor(`jetty-${id}`);
         d.mesh.geometry.dispose(); d.mesh.removeFromParent(); made.delete(id);
     };
+    const put = (id: string, m: MeshBuilder) => {
+        const t = m.trimesh(), mesh = new Mesh(m.geometry(), wood);
+        mesh.castShadow = mesh.receiveShadow = true;
+        root.add(mesh);
+        made.set(id, { mesh, collider: solidMesh(rapier.world!, rapier.rapier!, t) });
+    };
+    const stones = () => STONES.forEach((s, i) => {
+        const id = `stone-${i}`, d = Math.hypot(s.x - me.position.x, s.z - me.position.z);
+        if (made.has(id)) { if (d > DROP) drop(id); return; }
+        if (d > NEAR || !rapier.rapier || !rapier.world) return;
+        const l = waterAt(s.x, s.z), g = heightAt(s.x, s.z), m = new MeshBuilder();
+        if (l == null || g == null) return;
+        stone(m, s, l, g);
+        put(id, m);
+    });
     const jetties = () => {
         for (const p of BATHS) {
             const j = p.decks[0]!, d = Math.hypot(j.x - me.position.x, j.z - me.position.z), R = rapier.rapier, world = rapier.world;
@@ -164,10 +180,7 @@ export const Swim = component((ctx) => {
             // (a deck ends where no other goes on from it)
             const ends = (q: Jetty) => { const [x, z] = onJetty(q, q.len, 0); return !p.decks.some((o) => o !== q && over(o, x, z, 0.1)); };
             if (l == null || !p.decks.every((q, i) => deck(m, q, l, ends(q), i * 0.004))) continue;
-            const t = m.trimesh(), mesh = new Mesh(m.geometry(), wood);
-            mesh.castShadow = mesh.receiveShadow = true;
-            root.add(mesh);
-            made.set(p.id, { mesh, collider: solidMesh(world, R, t) });
+            put(p.id, m);
             addFloor(`jetty-${p.id}`, (x, z) => (p.decks.some((q) => over(q, x, z)) ? l + DECK_UP : null));
         }
     };
@@ -201,7 +214,7 @@ export const Swim = component((ctx) => {
     let lookIn = 0;
     useTimedFrame('bad', ({ camera, scene }, raw) => {
         const dt = Math.min(raw, 0.05);
-        if ((lookIn -= dt) <= 0) { lookIn = 0.5; jetties(); basins(); }
+        if ((lookIn -= dt) <= 0) { lookIn = 0.5; jetties(); stones(); basins(); }
         clock += dt;
         for (const q of pools.values()) if (q?.pool.object.visible) q.pool.tick(clock);
         const p = me.position;
