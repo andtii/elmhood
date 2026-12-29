@@ -172,6 +172,7 @@ const Hud = component(() => () => (
         <Late of="FiskePrompt" />
         <Late of="FiskeHud" />
         <Late of="GymPrompt" />
+        <Late of="GrillPrompt" />
         <Late of="GymHud" />
         <Late of="KonsertHud" />
         <Late of="GraffitiPanel" />
@@ -295,6 +296,8 @@ export const Game = component((ctx) => {
                         <Late of="Mtb" before />
                         <Late of="Courses" before />
                         <Late of="Linbana" before />
+                        <Late of="Grill" before />
+                        <Late of="DogBath" before />
                         <Late of="Portal" before />
                         <Late of="Strand" before />
                         <Late of="FlygPortal" before />

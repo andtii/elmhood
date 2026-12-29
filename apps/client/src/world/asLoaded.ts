@@ -12,6 +12,7 @@ import type { fromMiddle } from './stream/towns.ts';
 import { lotWays, type LotStreets } from './lotWays.ts';
 import { withLand, type Land } from './worksLand.ts';
 import { DRIVE } from './ground/carriageway.ts';
+import { footTunnels } from './ground/footTunnels.ts';
 import { offPaths } from './nature/offPaths.ts';
 
 /** By street: is it on built-up land (frontage.ts), and its whole line (pavements.ts); of a tile, where its own piece of the street says other. */
@@ -64,6 +65,8 @@ export const buildingsAsLoaded = (t: GenTile, k: Known): GenBuilding[] => refine
 /** All of it; `town`: the key of the region's town it is in ('' for Älmhult). */
 export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
     if (k.whole) t = { ...t, roads: t.roads.map((r) => (k.whole![r.edge] ? { ...r, ...k.whole![r.edge] } : r)) };
+    const roads = footTunnels(t.roads);
+    if (roads !== t.roads) t = { ...t, roads };
     // its streets' pavements as they are, before the hedges stand off them, and no paving before the villas
     const seen = villaFronts(pavementsOf(town, { ...t, buildings: homesOf(t, k) }, DRIVE), (b) => hasFront(b, k), k.fronts);
     // its paths led on to the doors and streets they stop short of, before the hedges open for them

@@ -170,6 +170,7 @@ import { graffiti, openWall } from '../graffiti/state.ts';
 import { atWall } from '../graffiti/wall.ts';
 import { fiske, fiskePress, fishTick, startFishing, stopFishing } from '../fiske/state.ts';
 import { spotAt } from '../fiske/spots.ts';
+import { grill, lightFire } from '../grill/state.ts';
 import { gym, gymAnim, gymHold, gymPress, gymTick, gymYaw, startGym, stopGym } from '../gym/state.ts';
 import { nearGym } from '../gym/place.ts';
 import { takeWish } from '../gym/wish.ts';
@@ -449,6 +450,7 @@ export const Player = component((ctx) => {
         tame: { here: () => tameUi.prompt && afoot(), press: () => { tamePress.pressed = true; } }, // a twig for a moose
         fiske: { here: () => fiske.spot && !fiske.round && afoot(), press: () => { fiskePress.start = true; } }, // a jetty's end (fiske/)
         utegym: { here: () => gym.near && !gym.on && afoot(), press: () => { gymPress.start = true; } }, // the outdoor gym (gym/)
+        grill: { here: () => grill.near && afoot(), press: lightFire },                           // a fireplace that doesn't burn (grill/)
     };
     /** What the prompt says. */
     const bikePrompt = (b: PlayerBody) => {

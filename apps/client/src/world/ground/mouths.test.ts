@@ -7,12 +7,13 @@ import type { GenTile } from '@elmhood/town-kit';
 import { UNDERPASS, bridgeOf, tileId, tunnelEdge } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder } from './builder.ts';
+import { footTunnels } from './footTunnels.ts';
 import { buildGraded, type GradedRoad } from './graded.ts';
 import { shapeGround } from './shape.ts';
 import { cutDist } from './surf.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
-const read = (id: string): GenTile | null => { const f = resolve(TILES, id, 'tile.gen.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
+const read = (id: string): GenTile | null => { const f = resolve(TILES, id, 'tile.gen.json'); if (!existsSync(f)) return null; const t = JSON.parse(readFileSync(f, 'utf8')) as GenTile; return { ...t, roads: footTunnels(t.roads) }; };
 const STEP = 0.2;
 /** Parapet and railing over the ground behind them, and the ground's fall across a wall. */
 const STANDS = 2.8;
