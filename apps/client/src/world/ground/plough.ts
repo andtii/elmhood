@@ -16,6 +16,8 @@ export const lying = (snow: number) => SAID + snow;
 /** What may lie where somebody has cleared it: a path, a drive. On a gravel road for cars: in the wheels' tracks, between them, beside them, and where the
  *  tracks aren't drawn (a junction, a yard). */
 export const CLEARED = 0.24, GRAVEL = { track: 0.2, between: 0.62, side: 0.95, open: 0.55 };
+/** On a footpath in the wood, which nobody clears: trodden snow, with the earth showing through here and there. */
+export const TRODDEN = 0.6;
 /** Whether a garden's path or drive is: now and then nobody has been out. By its chance `v`, in twelfths, as it is told over a tile's edge (edgeWays.ts). */
 export const isCleared = (v: number) => Math.floor(v * 12) !== 10;
 

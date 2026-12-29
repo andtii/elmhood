@@ -6,10 +6,10 @@ import { hashString } from '@elmhood/protocol';
 import { mixed, tint, type SurfaceBuilder, type Tint } from './builder.ts';
 import { onTriangles, type Poly } from './cut.ts';
 import { SURF } from './surf.ts';
-import { GRAVEL as SNOWY, lying } from './plough.ts';
+import { GRAVEL as SNOWY, lying, TRODDEN as TRODDEN_SNOW } from './plough.ts';
 
 export const GRAVEL = tint('#8e8573');
-const TRACK = tint('#a59c89'), GRASS = tint('#6f7c50'), LOOSE = tint('#857b69'), VERGE = tint('#7d7a62');
+const TRACK = tint('#a59c89'), GRASS = tint('#6f7c50'), LOOSE = tint('#857b69'), VERGE = tint('#7d7a62'), TRODDEN = tint('#7d6d57'), LITTER = tint('#6f6547');
 
 /** How far from the middle (m), what lies there, and how much snow may lie on it in winter. */
 export type Lane = [o: number, c: Tint, snow: number];
@@ -17,6 +17,8 @@ export type Lane = [o: number, c: Tint, snow: number];
 /** Across a road, from its middle out; the other half is the same. A narrow one has grass between the tracks; on a
  *  wide one cars keep to the middle, and it is loose gravel. */
 export function across(width: number): Lane[] {
+    // (a footpath: earth, trodden bare in the middle; in winter some snow is left on it)
+    if (width < 2) return [[0, TRODDEN, TRODDEN_SNOW], [width * 0.3, TRODDEN, TRODDEN_SNOW], [width / 2 + 0.03, LITTER, SNOWY.side]];
     // (a finger past its edge, or a line of bare gravel would show there)
     const e = width / 2 + 0.03, narrow = width < 4.5;
     return narrow ? [[0, GRASS, SNOWY.between], [0.62, TRACK, SNOWY.track], [0.9, TRACK, SNOWY.track], [e, VERGE, SNOWY.side]] : [[0, LOOSE, SNOWY.between], [0.76, TRACK, SNOWY.track], [1.5, LOOSE, SNOWY.between], [2.28, TRACK, SNOWY.track], [e, VERGE, SNOWY.side]];
