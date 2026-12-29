@@ -4,9 +4,10 @@
 // tyres, the towers and masts. The wrecks are the traffic's cars (traffic/models.ts), run over, in a little
 // fleet of their own with the traffic's material, so they have windows, wheels, and snow in winter as the cars do.
 import { component } from 'sigx';
+import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Color, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { Color, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type WebGLRenderer } from 'three';
 import { onTick } from '../physics/loop.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { carModels, TAXI as TAXI_MODEL } from '../traffic/models.ts';
@@ -63,9 +64,9 @@ function wedge(j: Jump, ground: number): number[] {
     return pts;
 }
 export const Track = component((ctx) => {
-    const rapier = useRapier();
+    const rapier = useRapier(), canvas = (useThree().gl as unknown as WebGLRenderer).domElement;
     const root = new Group();
-    let made: { group: Group; colliders: RAPIER.Collider[]; dispose: () => void; frame: () => void } | null = null;
+    let made: { group: Group; colliders: RAPIER.Collider[]; dispose: () => void; frame: (gl: WebGLRenderer) => void; forget: () => void } | null = null;
     let tick = 0, since = 0, drawn = 0;
     /** Puts the wrecks in their fleet anew (it draws only those it reckons in view, as it was laid). */
     let lay: (() => void) | null = null;
@@ -80,7 +81,7 @@ export const Track = component((ctx) => {
         }
         const colliders: RAPIER.Collider[] = [], group = new Group(), over = (x: number, z: number) => ground(x, z)!, halts: (() => void)[] = [];
         // the earth, with the jumps in it, and what stands on it
-        const soil = groundMaterial(), floor = new Mesh(earth(over), soil.material), wares = finishMaterial(), still = new Mesh(standing(over), wares);
+        const soil = groundMaterial(), floor = new Mesh(earth(over), soil.materials), wares = finishMaterial(), still = new Mesh(standing(over), wares);
         floor.receiveShadow = floor.castShadow = still.receiveShadow = still.castShadow = true;
         wares.live.snow.value = 1;
         group.add(floor, still);
@@ -131,7 +132,8 @@ export const Track = component((ctx) => {
         lay = () => wreckFleet().park(() => { for (const w of wrecks) wreckFleet().push(w.model, true, w.m, w.paint, 0, 0, 0, SNOW, 0, 0, 0, w.seed); });
         made = {
             group, colliders, dispose: () => { for (const h of halts) h(); },
-            frame: () => { if (ruts.fresh) { ruts.fresh = false; soil.pressed.needsUpdate = true; } wares.live.lamps.value = light.night > 0.04 ? 1.6 : 0; },
+            forget: soil.forget,
+            frame: (gl) => { soil.paint(gl); if (ruts.fresh) { ruts.fresh = false; soil.pressed.needsUpdate = true; } wares.live.lamps.value = light.night > 0.04 ? 1.6 : 0; },
         };
         return true;
     };
@@ -146,15 +148,17 @@ export const Track = component((ctx) => {
             wreckFleet().park(() => {}); wreckFleet().flush();
         }
     });
-    useTimedFrame('monsterbana', (_, dt) => {
+    useTimedFrame('monsterbana', ({ gl }, dt) => {
         // (the marks go to the graphics card ten times a second at most)
-        if (made && (drawn -= dt) <= 0) { drawn = 0.1; made.frame(); }
+        if (made && (drawn -= dt) <= 0) { drawn = 0.1; made.frame(gl as unknown as WebGLRenderer); }
         if (!lay || (since -= dt) > 0) return;
         since = 1;
         lay(); wreckFleet().flush();
     });
+    const lost = () => made?.forget();
+    canvas.addEventListener('webglcontextrestored', lost);
     ctx.onUnmounted(() => {
-        off();
+        off(); canvas.removeEventListener('webglcontextrestored', lost);
         if (lay) { wreckFleet().park(() => {}); wreckFleet().flush(); }
         if (made) { const w = rapier.world; if (w) for (const c of made.colliders) w.removeCollider(c, false); made.dispose(); }
     });

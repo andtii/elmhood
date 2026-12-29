@@ -5,7 +5,7 @@
 | Where the track is (the sand area east of town by road 23), its own frame, the two trucks' bays | `apps/client/src/monster/depot.ts` |
 | What stands on it: the jumps, the crushed cars (a row side by side, across the way), the tyres round its edge (plain data, tested) | `apps/client/src/monster/track.ts` |
 | The track in the world, and what of it is solid; what it is built of (earth, logs, tyres, gantry, masts, crushed cars) as geometry | `apps/client/src/monster/Track.tsx`, `props.ts` |
-| The earth's shader (stones, damp, old ruts, the wheels' marks, relief); the marks (`ruts`: a small picture of the track the wheels press in; tested) | `apps/client/src/monster/ground.ts`, `ruts.ts` |
+| The earth's shader (the wheels' marks, relief, snow), and the pictures it reads (stones, damp, old ruts); the marks (`ruts`: a small picture of the track the wheels press in; tested) | `apps/client/src/monster/ground.ts`, `soil.ts`, `ruts.ts` |
 | The one material of the trucks and what stands on the track: each vertex says how rough, metal, muddy, whether it is a lamp, and how far it follows the body on its springs | `apps/client/src/monster/finish.ts` |
 | What is painted on the trucks' sides and tops (canvas, no files) | `apps/client/src/monster/livery.ts` |
 | Clods and dust from the wheels (tested sums, two draws) | `apps/client/src/monster/spray.ts` |
@@ -24,4 +24,5 @@
 - The floor's corners lie over the highest ground in the four squares round each (`floorAt`), so the terrain's 5 m folds never show through it; `track.test.ts` holds that on folded ground.
 - A truck is two draws (the body with its chassis, and the four wheels). The springs and dampers stretch in the vertex shader (`follow` in `finish.ts`, `live.body`): a new part between the axles and the body takes `sprung` in `model.ts`. Its sizes on the ground are `WHEEL` and `truck.ts`: the drawing goes by them, not the other way.
 - The jumps' sloping sides and the wall of logs are only drawn; what is solid is the wedge. The marks and the dust are made on the track alone, for every truck within 130 m, by each client for itself; they go to the graphics card at most ten times a second and fill in again within a minute.
+- The earth fills a phone's picture, so its pattern is painted **once** by the graphics card into two pictures (`soil.ts`: the whole track, and a grain that repeats every 4 m) and only read after that; worked out anew for every pixel it doubled a phone's frame. Something new in the pattern goes there, not in `ground.ts`. Only the squares along the edge are see-through (`earth`'s second group): what is see-through has the grass under it drawn too. They are painted again when the ground's own textures have come and when the graphics card has lost them.
 - The noise, stones and relief in the earth are shared with the trails (`world/ground/earth.ts`).

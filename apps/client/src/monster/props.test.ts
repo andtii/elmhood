@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { carModels } from '../traffic/models.ts';
 import { inFrame, TRACK } from './depot.ts';
+import { BEYOND, CRUMBLES } from './ground.ts';
 import { makeWheel, WHEEL } from './model.ts';
 import { crushed, earth, GATE, MASTS, standing } from './props.ts';
 import { heightOn, JUMPS, WRECK, WRECKS } from './track.ts';
@@ -16,6 +17,14 @@ describe('what the track is built of', () => {
             if (inside && y > 0.1) worst = Math.max(worst, Math.abs(y - heightOn(a, b)));
         }
         expect(top).toBeCloseTo(1.5, 1); expect(worst).toBeLessThan(0.06);
+    });
+    it('only a strip along the edge is see-through, and all that crumbles away is in it', () => {
+        const g = earth(flat), p = g.getAttribute('position'), [all, edge] = g.groups, rim = (i: number) => { const { a, b } = inFrame(p.getX(g.index!.getX(i)), p.getZ(g.index!.getX(i))); return Math.min(TRACK.half + BEYOND - Math.abs(a), TRACK.wide + BEYOND - Math.abs(b)); };
+        let near = 99, far = 0;
+        for (let i = all!.start; i < all!.start + all!.count; i++) near = Math.min(near, rim(i));
+        for (let i = edge!.start; i < edge!.start + edge!.count; i++) far = Math.max(far, rim(i));
+        expect(all!.count + edge!.count).toBe(g.index!.count);
+        expect(near).toBeGreaterThanOrEqual(CRUMBLES); expect(far).toBeLessThan(2.1);
     });
     it('a crushed car is no higher than what is solid of it, and stands on the ground', () => {
         const m = carModels()[0]!, p = crushed(m.geo, m.height, WRECKS[0]!.seed).getAttribute('position');

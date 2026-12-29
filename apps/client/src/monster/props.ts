@@ -5,14 +5,16 @@ import { LITE } from '../device.ts';
 import { placed, rod } from '../world/painted.ts';
 import { onTrack, TRACK } from './depot.ts';
 import { finished, together, type Finish } from './finish.ts';
-import { BEYOND } from './ground.ts';
+import { BEYOND, CRUMBLES } from './ground.ts';
 import { FLOOR_CELL, floorAt, JUMPS, WRECK, type Jump } from './track.ts';
 
 type Ground = (x: number, z: number) => number;
 
-/** The floor over the ground, in squares that follow it (track.ts), and the jumps on it: earth heaped up, sloping off at the sides, which are only drawn (what is solid is the wedge between them). */
+/** The floor over the ground, in squares that follow it (track.ts), and the jumps on it: earth heaped up, sloping off at the sides, which are only drawn (what is solid is the wedge between them).
+ *  In two groups: the earth, and the squares along the edge where it crumbles away. */
 export function earth(ground: Ground): BufferGeometry {
-    const pos: number[] = [], packed: number[] = [], idx: number[] = [];
+    const pos: number[] = [], packed: number[] = [], edge: number[] = [];
+    let idx: number[] = [];
     const put = (a: number, b: number, y: number, p: number) => { const q = onTrack(a, b); pos.push(q.x, y, q.z); packed.push(p); return packed.length - 1; };
     const A = new Vector3(), B = new Vector3(), C = new Vector3(), at = (v: Vector3, i: number) => v.fromArray(pos, i * 3);
     /** A face, turned so that it looks up, or along the track (`way`). */
@@ -23,7 +25,13 @@ export function earth(ground: Ground): BufferGeometry {
     };
     const nA = Math.ceil((TRACK.half + BEYOND) / FLOOR_CELL), nB = Math.ceil((TRACK.wide + BEYOND) / FLOOR_CELL), row = nB * 2 + 1;
     for (let i = -nA; i <= nA; i++) for (let k = -nB; k <= nB; k++) { const a = i / nA * (TRACK.half + BEYOND), b = k / nB * (TRACK.wide + BEYOND); put(a, b, floorAt(ground, a, b), 0); }
-    for (let i = 0; i < nA * 2; i++) for (let k = 0; k < nB * 2; k++) { const c = i * row + k; face(c, c + 1, c + row); face(c + 1, c + row + 1, c + row); }
+    const all = idx, nearA = Math.ceil(CRUMBLES / ((TRACK.half + BEYOND) / nA)), nearB = Math.ceil(CRUMBLES / ((TRACK.wide + BEYOND) / nB));
+    for (let i = 0; i < nA * 2; i++) for (let k = 0; k < nB * 2; k++) {
+        const c = i * row + k;
+        idx = Math.min(i, nA * 2 - 1 - i) < nearA || Math.min(k, nB * 2 - 1 - k) < nearB ? edge : all;
+        face(c, c + 1, c + row); face(c + 1, c + row + 1, c + row);
+    }
+    idx = all;
     for (const j of JUMPS) {
         const mid = onTrack(j.a, j.b), g0 = ground(mid.x, mid.z), long = 9, across = [-1, -0.5, 0, 0.17, 0.33, 0.5, 0.67, 0.83, 1, 1.5, 2], w = across.length, first = packed.length;
         const spot = (u: number, c: number): [number, number, number, number] => {
@@ -40,7 +48,8 @@ export function earth(ground: Ground): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(pos, 3));
     g.setAttribute('aPacked', new Float32BufferAttribute(packed, 1));
-    g.setIndex(idx);
+    g.setIndex([...all, ...edge]);
+    g.addGroup(0, all.length, 0); g.addGroup(all.length, edge.length, 1);
     g.computeVertexNormals();
     return g;
 }
