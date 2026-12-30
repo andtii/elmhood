@@ -18,8 +18,9 @@ import { loadTile } from '../world/tileIndex.ts';
 import { arch, type Arch } from './arch.ts';
 import type { Beach } from './beach.ts';
 import { glowing, makeGlow } from './glow.ts';
+import { arrived, found } from './found.ts';
 import { Hum } from './hum.ts';
-import { FIELD_OUT, onStrand, SHORE_OUT, WOOD } from './place.ts';
+import { FIELD_OUT, onStrand, shine, SHORE_OUT, WOOD } from './place.ts';
 import { strand, strandPress, walked } from './state.ts';
 
 /** A July afternoon on Menorca, whatever Älmhult has. */
@@ -88,15 +89,17 @@ export const Strand = component((ctx) => {
                 // (without the network one stays, rather than stand nowhere)
                 if (field === 'no' || since > MOST) { refuse('Inget plan går just nu. Försök igen om en stund.'); }
                 else if (field === 'here' && since > VEIL) { leave(); teleport(FIELD_OUT.x, FIELD_OUT.z, FIELD_OUT.yaw); }
-            } else if (since > VEIL + 0.3 && !travel.target || since > MOST) { if (to === 'there' && here) { greet = GREET; strand.welcome = true; fetchField(); } else if (to === 'home' && !here) say('Välkommen hem! Du har landat på Möcklanda.', 5000); done(); }
+            } else if (since > VEIL + 0.3 && !travel.target || since > MOST) { if (to === 'there' && here) { greet = GREET; strand.welcome = true; fetchField(); void arrived(); } else if (to === 'home' && !here) say('Välkommen hem! Du har landat på Möcklanda.', 5000); done(); }
         }
         if (greet > 0 && ((greet -= raw) <= 0 || !here)) { greet = 0; strand.welcome = false; if (here) say('Vill du hem? Gå genom portalen till flygplatsen, till höger.', 6000); }
         // gone some other way: the map, a friend, a game
         if (beach && !onStrand(me.position.x, me.position.z)) leave();
         beach?.tick(dt, me.position.x, me.position.z);
+        beach?.tell(found.count, found.mine);
         if (walked.shown && !here) { if (!gate) summon(); } else if (gate) banish();
-        gate?.tick(dt, t);
-        hum.tick(performance.now() / 1000, me.position.x, me.position.z, me.yaw, walked.here);
+        const now = performance.now() / 1000;
+        gate?.tick(dt, t, shine(Math.hypot(me.position.x - WOOD.x, me.position.z - WOOD.z)) * (0.95 - 0.3 * environment.daylight) * (0.62 + 0.38 * hum.pulse(now)));
+        hum.tick(now, me.position.x, me.position.z, me.yaw, walked.here);
         const up = glowing(me.position.x, me.position.y, me.position.z, heightAt);
         lit = Math.max(0, Math.min(1, lit + (up ? dt / RISE : -dt / FALL)));
         if (lit > 0 && !glow) { glow = makeGlow(heightAt(WOOD.x, WOOD.z) ?? me.position.y); root.add(glow.object); }

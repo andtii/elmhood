@@ -7,6 +7,7 @@
 .strand-welcome span { font: 600 clamp(18px, 3.2vw, 32px) Nunito, system-ui, sans-serif; letter-spacing: 0.06em; }
 .strand-welcome b { font: 800 clamp(46px, 10vw, 104px)/1.05 Nunito, system-ui, sans-serif; letter-spacing: 0.02em; }
 .strand-welcome b::after { content: ''; display: block; width: 62%; height: 5px; margin: 8px auto 0; border-radius: 9px; background: linear-gradient(90deg, #f2c14e, #ff8a4c, #27c3c0); }
+.strand-welcome em { margin-top: 12px; font: 700 clamp(16px, 2.4vw, 24px) Nunito, system-ui, sans-serif; }
 @keyframes strand-welcome { 0% { opacity: 0; transform: translate(-50%, 18px) scale(0.96); } 16%, 76% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -10px) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .strand-welcome { animation-name: strand-welcome-still; } }
 @keyframes strand-welcome-still { 0%, 100% { opacity: 0; } 16%, 76% { opacity: 1; } }

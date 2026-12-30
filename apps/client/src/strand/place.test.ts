@@ -3,7 +3,7 @@ import { HALF, onStrip } from '../airplane/field.ts';
 import { STAND } from '../airplane/flight.ts';
 import { outside, pastBorder } from '../world/border.ts';
 import { inClearing } from '../world/nature/clearings.ts';
-import { FIELD_OUT, HIDE, MID, N, ON_FOOT, RING, SEA, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
+import { FIELD_OUT, HIDE, MID, N, ON_FOOT, RING, SEA, shine, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
 
 /** Walks (`ground`: not in the air) in a line from (x0, z0) to (x1, z1), 1.2 m between the looks. */
 function go(w: Walked, x0: number, z0: number, x1: number, z1: number, ground = true) {
@@ -95,8 +95,16 @@ describe('there and back', () => {
     });
     it('the portal stands in the kommun, where one can walk up to it, a few steps from the place asked for', () => {
         for (let m = -1; m < 8; m++) for (const s of [-1.8, 0, 1.8]) expect(outside(WOOD.x + s, WOOD.z - m)).toBe(0);
-        expect(Math.hypot(WOOD.x + 1013, WOOD.z - 4425)).toBeLessThan(4);
-        expect(inClearing([-1009.4, 4420.7], GLADE)).toBe(true);
+        expect(Math.hypot(WOOD.x + 1013, WOOD.z - 4425)).toBeLessThan(12);
+        // open all round it, and along the ways one comes: from the north and from the tower
+        for (let a = 0; a < 6.3; a += 0.4) expect(inClearing([WOOD.x + 12 * Math.sin(a), WOOD.z + 12 * Math.cos(a)], GLADE)).toBe(true);
+        for (const p of [[WOOD.x, WOOD.z - 40], [WOOD.x + 20, WOOD.z + 31]] as const) expect(inClearing([...p], GLADE)).toBe(true);
+    });
+    it('its light comes up little by little from where the portal begins to show', () => {
+        expect(shine(HIDE)).toBe(0);
+        expect(shine(SHOW)).toBeLessThan(0.2);
+        expect(shine(SHOW)).toBeGreaterThan(0);
+        expect(shine(30)).toBe(1);
     });
 });
 

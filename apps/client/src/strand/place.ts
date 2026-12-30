@@ -7,16 +7,21 @@ import type { Clearing } from '../world/nature/clearings.ts';
 type XZ = { x: number; z: number };
 
 // ---------- the portal in the wood ----------
-/** In tile -5_-18, just inside the kommun's border, which runs 2 m west of it; its face to the north, along the brook. */
-export const WOOD = { x: -1010.3, z: 4425.5, yaw: 0, half: 1.1 } as const;
+/** In tile -5_-18, in a glade beside the brook, a few steps in from the kommun's border; its face to the north. */
+export const WOOD = { x: -1004.5, z: 4420, yaw: 0, half: 1.1 } as const;
 export const wood = placeOf(WOOD);
+/** How much of its light one sees `d` metres off, 0..1: it comes up as one walks nearer, never all at once. */
+export const shine = (d: number) => ease((HIDE - 4 - d) / 26);
 /** Where one is who left the page on the beach, and where the map has who is there: before it, and going away from it. */
 export const WOOD_BACK = { ...wood.before(5), yaw: WOOD.yaw };
-/** Two spruces make room for it. */
-export const GLADE: Clearing[] = [{ pts: [[WOOD.x, WOOD.z + 1.5], [WOOD.x, WOOD.z - 10.5]], r: 3 }];
+/** The glade it stands in, so that no tree hides it, and two gaps in the wood that one sees it through: north, the way its face looks, and
+ *  towards the southern lookout tower, where who has seen the light in the sky comes from. */
+export const GLADE: Clearing[] = [
+    { pts: [[WOOD.x, WOOD.z]], r: 14 }, { pts: [[WOOD.x, WOOD.z], [WOOD.x, WOOD.z - 48]], r: 5 }, { pts: [[WOOD.x, WOOD.z], [WOOD.x + 26, WOOD.z + 40]], r: 5 },
+];
 
 /** Who comes in along the ground over RING m from it sees it from SHOW m, until they are HIDE m off (m). */
-export const RING = 60, SHOW = 26, HIDE = 34;
+export const RING = 60, SHOW = 56, HIDE = 66;
 /** Farther than this between two looks (a fifth of a second) nobody walks: a jump. */
 const LEAP = 12;
 /** Who jumped or flew in has walked here all the same once they have gone so far on the ground within the ring (m). */

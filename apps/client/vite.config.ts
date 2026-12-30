@@ -56,6 +56,7 @@ import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
 import { readBoard, WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
 import { FolkanFeed, FOLKAN_PAGE, FOLKAN_PATH } from '../../packages/protocol/src/folkan.ts';
 import { DOTS_PATH, handleDots, memoryDotStore } from '../../packages/protocol/src/dots.ts';
+import { FOUND_PATH, handleFound, memoryFoundStore } from '../../packages/protocol/src/found.ts';
 import { GRAFFITI_PATH, handleGraffiti, memoryTagStore } from '../../packages/protocol/src/graffiti.ts';
 import type { RadioManifest } from '../../packages/protocol/src/radio.ts';
 
@@ -273,6 +274,8 @@ function devAccounts(): Plugin {
     const groupsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-groups.json', import.meta.url)));
     // the dots on planned wishes (packages/protocol/src/dots.ts), another
     const dotsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-dots.json', import.meta.url)));
+    // who has found the secret place in the wood (packages/protocol/src/found.ts), another
+    const foundFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-found.json', import.meta.url)));
     // the tags on the graffiti wall (packages/protocol/src/graffiti.ts), another
     const tagsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-graffiti.json', import.meta.url)));
     // reports about players (packages/protocol/src/report.ts), another
@@ -344,7 +347,7 @@ function devAccounts(): Plugin {
             gh: developGh, claude: routine && routineToken ? routineClaude(routine, routineToken) : null,
             mail: async (to: string, m: { subject: string }) => { console.log(`[mail] ${to}: ${m.subject}`); },
         };
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, GRAFFITI_PATH, SCORES_PATH, DEVELOP_PATH, REPORT_PATH]) server.middlewares.use(path, (req, res) => {
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, FOUND_PATH, GRAFFITI_PATH, SCORES_PATH, DEVELOP_PATH, REPORT_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', () => void turn(async () => {
@@ -360,18 +363,20 @@ function devAccounts(): Plugin {
                 const friends = memoryFriendStore(() => store.rows.players, friendsFile.load());
                 const groups = memoryGroupStore(() => store.rows.players, groupsFile.load());
                 const dots = memoryDotStore(() => store.rows.players, dotsFile.load());
+                const found = memoryFoundStore(foundFile.load());
                 const tags = memoryTagStore(() => store.rows.players, tagsFile.load());
                 const tasks = memoryAssignments(tasksFile.load() ?? []);
                 const reports = memoryReportStore(() => store.rows.players, reportsFile.load());
                 const listing = path === ADMIN_PATH && new URL(request.url).pathname === REPORTS_ADMIN_PATH;
                 if (path === SCORES_PATH) await hearScores();
-                const r = path === REPORT_PATH ? await handleReport(request, store, reports) : listing ? await handleReportList(request, store, reports) : path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === GRAFFITI_PATH ? await handleGraffiti(request, store, tags) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                const r = path === REPORT_PATH ? await handleReport(request, store, reports) : listing ? await handleReportList(request, store, reports) : path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FOUND_PATH ? await handleFound(request, store, found) : path === GRAFFITI_PATH ? await handleGraffiti(request, store, tags) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, { ...town, tags }) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')), members, scores, tags }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key, members }) : await handleJoin(request, store, { key, members }, req.socket.remoteAddress ?? 'dev');
                 playersFile.save(store.rows);
                 if (path === FRIENDS_PATH) friendsFile.save(friends.rows);
                 if (path === DOTS_PATH) dotsFile.save(dots.rows);
+                if (path === FOUND_PATH) foundFile.save(found.rows);
                 if (path === GRAFFITI_PATH || path === ADMIN_PATH || path === ACCOUNT_PATH) tagsFile.save(tags.rows);
                 if (path === REPORT_PATH) reportsFile.save(reports.rows);
                 if (path === GROUPS_PATH) groupsFile.save(groups.rows);

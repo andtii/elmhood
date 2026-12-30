@@ -1,5 +1,5 @@
 // The portal's sound (a player's wish: one walks past it among the trees): a deep, slow pulse for who has walked in towards
-// it, from the ring on, long before it shows. Louder and quicker the nearer, and from the side it is on, so one can go by it. Made on
+// it, from the ring on, before its light is much to see. Louder and quicker the nearer, and from the side it is on, so one can go by it. Made on
 // the spot, out in the open with the rest of the town's sounds.
 import { panOf } from '../ambience/mix.ts';
 import { synth } from '../ambience/synth.ts';
@@ -17,11 +17,18 @@ export const between = (d: number) => 2.4 - 1.3 * near(d);
 
 export class Hum {
     private next = 0;
+    private last = -9;
+    /** How far up in its pulse it is at `now`, 0..1: the light round the portal goes with it (halo.ts). */
+    pulse(now: number): number {
+        const s = now - this.last;
+        return s < 0 ? 0 : s < 0.28 ? s / 0.28 : Math.max(0, 1 - (s - 0.28) / 0.9);
+    }
     /** Every frame, `now` by the device's own clock (s): the frames' time is held back on a slow one, and the pulse with it. `here`: they have walked here; who has just jumped there hears no more than they see. */
     tick(now: number, x: number, z: number, yaw: number, here: boolean): void {
         const dx = WOOD.x - x, dz = WOOD.z - z, d = Math.hypot(dx, dz), gain = loud(d);
         if (!here || gain < 0.001) { this.next = 0; return; }
         if (now < this.next) return;
+        this.last = now;
         this.next = now + between(d);
         // (close to, it is all round one)
         const { tone } = synth({ tone: 0.28, hiss: 0.1 }, true, panOf(dx, dz, -Math.sin(yaw), -Math.cos(yaw)) * Math.min(1, d / 6));

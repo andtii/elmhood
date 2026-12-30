@@ -16,6 +16,7 @@ import { registerTerrain, sampleGrid, unregisterTerrain } from '../world/terrain
 import { setLake } from '../world/light/state.ts';
 import { LAKE_N } from '../world/light/size.ts';
 import { arch } from './arch.ts';
+import { foundLines } from './found.ts';
 import { makeSea, NET, seaTime, seaLift, tickSea } from './sea.ts';
 import { Singer } from './singer.ts';
 import { Surf } from './surf.ts';
@@ -152,7 +153,19 @@ function airportSign(d: CanvasRenderingContext2D) {
     d.fillStyle = '#ffd166'; d.font = '700 46px Nunito, system-ui, sans-serif'; d.fillText('Hem · Möcklanda', 256, 180);
 }
 
-export type Beach = { object: Group; tick(dt: number, x: number, z: number): void; dispose(): void };
+/** The sign that says how many have found the way here. */
+const foundSign = (lines: readonly [string, string, string]) => (d: CanvasRenderingContext2D) => {
+    d.fillStyle = '#0f5c66'; d.fillRect(0, 0, 512, 256);
+    d.strokeStyle = '#ffd166'; d.lineWidth = 8; d.strokeRect(12, 12, 488, 232);
+    d.textAlign = 'center'; d.textBaseline = 'middle'; d.fillStyle = '#fff';
+    d.font = '700 38px Nunito, system-ui, sans-serif'; d.fillText(lines[0], 256, 48);
+    d.font = '700 32px Nunito, system-ui, sans-serif'; d.fillText(lines[2], 256, 210, 440);
+    d.fillStyle = '#ffd166'; d.font = '800 112px Nunito, system-ui, sans-serif'; d.fillText(lines[1], 256, 132, 470);
+};
+/** Where it stands: to the left as one comes out, turned to who does. */
+const FOUND_AT = { u: -8.6, v: 20.5, yaw: 0.6 };
+
+export type Beach = { object: Group; /** how many have found the way here, and which the player was (found.ts); 0: no sign */ tell(count: number, mine: number): void; tick(dt: number, x: number, z: number): void; dispose(): void };
 
 export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     const object = new Group(), parts: { dispose(): void }[] = [], solids: number[] = [], h = heights();
@@ -211,10 +224,21 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
 
     const surf = new Surf(), singer = new Singer();
     parts.push(singer);
-    let t = 0;
+    let t = 0, tally: Group | null = null, told = '';
+    parts.push({ dispose() { if (tally) dropPostSign(tally); } });
     tickSea(0);
     return {
         object,
+        tell(count, mine) {
+            const key = count ? `${count} ${mine}` : '';
+            if (key === told) return;
+            told = key;
+            if (tally) { dropPostSign(tally); tally = null; }
+            if (!key) return;
+            tally = postSign({ w: 1.9, y: 1.55, at: 0.9, top: 2.05 }, stone, foundSign(foundLines(count, mine)));
+            tally.position.set(MID.x + FOUND_AT.u, SEA + rise(FOUND_AT.u, FOUND_AT.v), MID.z + FOUND_AT.v); tally.rotation.y = FOUND_AT.yaw;
+            object.add(tally);
+        },
         tick(dt, x, z) {
             t += dt;
             tickSea(t);
