@@ -15,8 +15,12 @@ import { dropPostSign, postSign } from '../world/postSign.ts';
 import { registerTerrain, sampleGrid, unregisterTerrain } from '../world/terrain.ts';
 import { setLake } from '../world/light/state.ts';
 import { LAKE_N } from '../world/light/size.ts';
+import { offerSeats, withdrawSeats } from '../seats/state.ts';
 import { arch } from './arch.ts';
+import { makeBodega } from './bodega.ts';
 import { foundLines } from './found.ts';
+import { KeysMan } from './keysMan.ts';
+import { PLAYER, strandSeats } from './lido.ts';
 import { makeSea, NET, seaTime, seaLift, tickSea } from './sea.ts';
 import { Singer } from './singer.ts';
 import { Surf } from './surf.ts';
@@ -163,9 +167,9 @@ const foundSign = (lines: readonly [string, string, string]) => (d: CanvasRender
     d.fillStyle = '#ffd166'; d.font = '800 112px Nunito, system-ui, sans-serif'; d.fillText(lines[1], 256, 132, 470);
 };
 /** Where it stands: to the left as one comes out, turned to who does. */
-const FOUND_AT = { u: -8.6, v: 20.5, yaw: 0.6 };
+const FOUND_AT = { u: -10.8, v: 19.8, yaw: 0.76 };
 
-export type Beach = { object: Group; /** how many have found the way here, and which the player was (found.ts); 0: no sign */ tell(count: number, mine: number): void; tick(dt: number, x: number, z: number): void; dispose(): void };
+export type Beach = { object: Group; /** how many have found the way here, and which the player was (found.ts); 0: no sign */ tell(count: number, mine: number): void; tick(dt: number, x: number, z: number, yaw: number): void; dispose(): void };
 
 export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     const object = new Group(), parts: { dispose(): void }[] = [], solids: number[] = [], h = heights();
@@ -222,6 +226,12 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     for (let j = 0, k = 0; j < LAKE_N; j++) for (let i = 0; i < LAKE_N; i++, k++) { const u = (i + 0.5) * px - SIZE / 2, v = (j + 0.5) * px - SIZE / 2; water[k] = v < edge(u) + px ? SEA : NaN; }
     setLake(ID, water);
 
+    // the bodega, the loungers and the man who plays
+    const ground = (x: number, z: number) => sampleGrid(tile.terrain[0]!, x, z), bodega = makeBodega(ground), man = new KeysMan(ground);
+    object.add(bodega.object, man.object); parts.push(bodega, man);
+    solids.push(solidMesh(world, R, bodega.solid));
+    offerSeats('strand', strandSeats(ground));
+
     const surf = new Surf(), singer = new Singer();
     parts.push(singer);
     let t = 0, tally: Group | null = null, told = '';
@@ -239,16 +249,19 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
             tally.position.set(MID.x + FOUND_AT.u, SEA + rise(FOUND_AT.u, FOUND_AT.v), MID.z + FOUND_AT.v); tally.rotation.y = FOUND_AT.yaw;
             object.add(tally);
         },
-        tick(dt, x, z) {
+        tick(dt, x, z, yaw) {
             t += dt;
             tickSea(t);
             home.tick(dt, t);
             singer.tick(t);
+            singer.from(MID.x + PLAYER.u - x, MID.z + PLAYER.v - z, yaw);
+            man.tick(dt, singer.song);
             surf.tick(t, z - MID.z - edge(x - MID.x));
         },
         dispose() {
             for (const s of solids) dropCollider(world, s);
             for (const p of parts) p.dispose();
+            withdrawSeats('strand');
             unregisterTerrain(ID); setLake(ID, null);
             object.clear();
         },

@@ -94,7 +94,7 @@ export const Strand = component((ctx) => {
         if (greet > 0 && ((greet -= raw) <= 0 || !here)) { greet = 0; strand.welcome = false; if (here) say('Vill du hem? Gå genom portalen till flygplatsen, till höger.', 6000); }
         // gone some other way: the map, a friend, a game
         if (beach && !onStrand(me.position.x, me.position.z)) leave();
-        beach?.tick(dt, me.position.x, me.position.z);
+        beach?.tick(dt, me.position.x, me.position.z, me.yaw);
         beach?.tell(found.count, found.mine);
         if (walked.shown && !here) { if (!gate) summon(); } else if (gate) banish();
         const now = performance.now() / 1000;

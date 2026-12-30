@@ -8,7 +8,9 @@ A player's wish: a portal in the wood that nobody is told of. **It is secret in 
 | The prompt, the press, "where one is" for the map (`mapSpot`); nobody's place told while they are on the beach (`unseenThere`, on every roster) | `strand/state.ts`, `unseen.ts` |
 | The portal in the wood coming and going, the way there and home, the summer sun | `strand/Strand.tsx`; the arch itself `arch.ts` |
 | The beach, a chunk of its own: sand, cliffs, wall, pines, colliders, the sea's level | `strand/beach.ts`; the sea's material `sea.ts`; the waves and birds one hears `surf.ts` |
-| The man who sings: `song.mp3` when there is one, how it is to be made and its words | `strand/singer.ts`, `song.md` |
+| The song, a rumba of our own: how it is made (`song.md`, `song.py`), played from the man at the synth: faint and dull as one comes out, louder and clearer as one walks up to him (`songAt`, `songClear`) | `strand/singer.ts` |
+| The bodega of palm leaves, its stools, the loungers and parasols (players' wishes): where they stand, the seats (`room/strand/<n>`, the ordinary seats of section 52, so the server settles whose each is and all see who sits), his hands on the beat (pure, tested); drawing them | `strand/lido.ts`; `strand/bodega.ts` |
+| The man at the synth: plays while the song is on, waves between | `strand/keysMan.ts` |
 | The light in the sky over the wood (a player's wish, so that one gets curious): only from the deck of the southern lookout tower and the top of its stairs, 270 m off, by day too, less in fog; no text tells of it | `strand/glow.ts` |
 | The deep pulse in the wood (a player's wish: one walked past the portal): from `RING` in, for who has walked there only, louder and quicker the nearer, from the side it is on | `strand/hum.ts` |
 | The glow it stands in (a player's wish: it came up out of the ground right before one, which was hard): fades up from 56 m, all of it at 36 m (`shine`), breathes with the pulse, less by day; two additive pictures, no lamp | `strand/halo.ts` |
