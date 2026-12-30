@@ -5,7 +5,7 @@ const calls: Call[] = [];
 const ac = {
     state: 'running', currentTime: 10, sampleRate: 1000,
     createBuffer: (_: number, n: number) => ({ duration: n / 1000, getChannelData: () => new Float32Array(n) }),
-    createGain: () => node(), createBiquadFilter: () => node(), createOscillator: () => node(), createBufferSource: () => node(),
+    createGain: () => node(), createBiquadFilter: () => node(), createOscillator: () => node(), createBufferSource: () => node(), createStereoPanner: () => { calls.push(['pan']); return { ...node(), pan: param() }; },
 };
 const param = () => ({
     value: 0,
@@ -44,6 +44,11 @@ describe('sounds made on the spot', () => {
         out(1);
         out(1, true);
         expect(of('to')).toEqual([['to', 'master'], ['to', 'outdoors']]);
+    });
+
+    it('from one side goes through a panner to the same bus', () => {
+        out(1, true, -0.5);
+        expect(calls).toEqual([['pan'], ['to', 'outdoors']]);
     });
 
     it('makes nothing while the browser holds the sound back', () => {

@@ -1,5 +1,5 @@
 // The secret portal in the wood (docs/agents/87-strand.md): there only for who has walked up to it, with nothing that tells
-// of it from afar but a light in the sky for who stands on the southern lookout tower (glow.ts), and the beach behind it (beach.ts) while one is there. What the beach changes, the sun and the summer,
+// of it from afar but a light in the sky for who stands on the southern lookout tower (glow.ts), and a deep pulse one hears within 60 m (hum.ts), and the beach behind it (beach.ts) while one is there. What the beach changes, the sun and the summer,
 // goes by where one is, so whichever way one leaves, by the portal, the map or a friend, the town is as it was.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
@@ -18,6 +18,7 @@ import { loadTile } from '../world/tileIndex.ts';
 import { arch, type Arch } from './arch.ts';
 import type { Beach } from './beach.ts';
 import { glowing, makeGlow } from './glow.ts';
+import { Hum } from './hum.ts';
 import { FIELD_OUT, onStrand, SHORE_OUT, WOOD } from './place.ts';
 import { strand, strandPress, walked } from './state.ts';
 
@@ -37,6 +38,7 @@ export const Strand = component((ctx) => {
     root.name = 'strand portals';
     /** The light over the wood, seen from the lookout tower only; how much of it there is now. */
     let glow: ReturnType<typeof makeGlow> | null = null, lit = 0;
+    const hum = new Hum();
     let gate: Arch | null = null, solid = -1, t = 0, since = 0, greet = 0, to: 'there' | 'home' | '' = '';
     let beach: Beach | null = null, coming: Awaited<ReturnType<typeof loadBeach>> | null = null, asked = false, failed = false;
 
@@ -94,6 +96,7 @@ export const Strand = component((ctx) => {
         beach?.tick(dt, me.position.x, me.position.z);
         if (walked.shown && !here) { if (!gate) summon(); } else if (gate) banish();
         gate?.tick(dt, t);
+        hum.tick(performance.now() / 1000, me.position.x, me.position.z, me.yaw, walked.here);
         const up = glowing(me.position.x, me.position.y, me.position.z, heightAt);
         lit = Math.max(0, Math.min(1, lit + (up ? dt / RISE : -dt / FALL)));
         if (lit > 0 && !glow) { glow = makeGlow(heightAt(WOOD.x, WOOD.z) ?? me.position.y); root.add(glow.object); }

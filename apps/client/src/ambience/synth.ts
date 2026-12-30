@@ -22,13 +22,14 @@ export function softNoise(ac: AudioContext) {
     return (soft ??= fill(ac, 1, () => { b = 0.85 * b + 0.15 * (Math.random() * 2 - 1); return b * 2.2; }));
 }
 
-/** A gain of its own into the bus (`outdoors`: muffled while one is in a hall), or null when nothing can be heard. */
-export function out(gain: number, outdoors = false) {
+/** A gain of its own into the bus (`outdoors`: muffled while one is in a hall; `pan`: -1 left, 1 right), or null when nothing can be heard. */
+export function out(gain: number, outdoors = false, pan = 0) {
     const bus = ambienceBus(), { ac } = bus;
     if (ac.state !== 'running') return null;
     const g = ac.createGain();
     g.gain.value = gain;
-    g.connect(outdoors ? bus.outdoors : bus.master);
+    const to = outdoors ? bus.outdoors : bus.master;
+    if (pan) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(to); } else g.connect(to);
     return { ac, g, t: ac.currentTime };
 }
 
@@ -40,11 +41,11 @@ function swell(g: GainNode, t: number, gain: number, attack: number, len: number
 }
 
 /** A game's `tone` and `hiss`, with how fast each rises (s): the shorter, the harder the knock. */
-export function synth(rise: { tone: number; hiss: number }, outdoors = false) {
+export function synth(rise: { tone: number; hiss: number }, outdoors = false, pan = 0) {
     return {
         /** `freq` Hz for `len` s from `at` s on, ending at `freq * slide`. */
         tone(freq: number, len: number, gain: number, type: OscillatorType = 'sine', at = 0, slide = 1) {
-            const o = out(gain, outdoors);
+            const o = out(gain, outdoors, pan);
             if (!o) return;
             const { ac, g } = o, t = o.t + at, s = ac.createOscillator();
             s.type = type;
@@ -57,7 +58,7 @@ export function synth(rise: { tone: number; hiss: number }, outdoors = false) {
         },
         /** Noise round `freq` Hz (`q`: how narrow) for `len` s from `at` s on. */
         hiss(len: number, gain: number, freq: number, q = 1, at = 0, attack = rise.hiss) {
-            const o = out(gain, outdoors);
+            const o = out(gain, outdoors, pan);
             if (!o) return;
             const { ac, g } = o, t = o.t + at, s = ac.createBufferSource(), f = ac.createBiquadFilter();
             s.buffer = whiteNoise(ac);

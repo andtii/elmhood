@@ -1,6 +1,6 @@
 # 87. The secret portal and the beach on Menorca (core area `menorca`)
 
-A player's wish: a portal in the wood that nobody is told of. **It is secret in the game**: no news, no map mark, no search, no place, no help, no sign, no lamp, no sound, but one hint: a light in the sky, seen from one lookout tower. This file may tell of it; the game may not (`secret.test.ts` looks for it in what the game lists).
+A player's wish: a portal in the wood that nobody is told of. **It is secret in the game**: no news, no map mark, no search, no place, no help, no sign, no lamp, but two hints: a light in the sky, seen from one lookout tower, and a deep pulse one hears within 60 m. This file may tell of it; the game may not (`secret.test.ts` looks for it in what the game lists).
 
 | What | Where |
 |---|---|
@@ -10,6 +10,7 @@ A player's wish: a portal in the wood that nobody is told of. **It is secret in 
 | The beach, a chunk of its own: sand, cliffs, wall, pines, colliders, the sea's level | `strand/beach.ts`; the sea's material `sea.ts`; the waves and birds one hears `surf.ts` |
 | The man who sings: `song.mp3` when there is one, how it is to be made and its words | `strand/singer.ts`, `song.md` |
 | The light in the sky over the wood (a player's wish, so that one gets curious): only from the deck of the southern lookout tower and the top of its stairs, 270 m off, by day too, less in fog; no text tells of it | `strand/glow.ts` |
+| The deep pulse in the wood (a player's wish: one walked past the portal): from `RING` in, for who has walked in only, louder and quicker the nearer, from the side it is on | `strand/hum.ts` |
 | "Welcome to Menorca", some seconds as one arrives | `strand.welcome`, `StrandHud.tsx` |
 | The sun hat and the glass of soda, on everybody who is on the beach | `strand/sunGear.ts`, made by `kuller/avatar.ts` |
 
