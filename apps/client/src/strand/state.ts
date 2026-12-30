@@ -10,8 +10,6 @@ export const strand = signal({
     prompt: '' as '' | 'there' | 'home',
     /** on the way through: the light one steps into */
     going: false,
-    /** just arrived on the beach: the greeting */
-    welcome: false,
 });
 /** `refused`: it led nowhere this time; who still stands in it isn't taken again until they have stepped out (X still tries). */
 export const strandPress = { pressed: false, refused: false };

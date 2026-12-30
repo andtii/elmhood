@@ -20,8 +20,8 @@ beforeEach(() => { log.length = 0; });
 
 test('he plays as one comes out, rests, and sings again; the radio gets its turn back as one leaves', () => {
     const s = new Singer('song.mp3');
-    s.tick(0.1);
-    expect(log).toEqual(['take']);
+    s.tick(0);
+    expect(log).toEqual(['take', 'play']);
     for (const t of [4, 5, 90]) s.tick(t);
     ended();
     s.tick(91); s.tick(100);

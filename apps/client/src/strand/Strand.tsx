@@ -18,6 +18,7 @@ import { loadTile } from '../world/tileIndex.ts';
 import { arch, type Arch } from './arch.ts';
 import type { Beach } from './beach.ts';
 import { glowing, makeGlow } from './glow.ts';
+import { shadersFor } from '../world/shadersAhead.ts';
 import { arrived, found } from './found.ts';
 import { Hum } from './hum.ts';
 import { FIELD_OUT, onStrand, shine, SHORE_OUT, WOOD } from './place.ts';
@@ -27,8 +28,8 @@ import { strand, strandPress, walked } from './state.ts';
 const SUMMER = 'time=15:20&date=2026-07-08&weather=clear';
 /** The light one steps into has come up after so long, and is gone at the latest after so long (s). */
 const VEIL = 0.4, MOST = 9;
-/** The greeting stands so long (s). */
-const GREET = 6;
+/** So long after one has come out (s) a line says how to get home. */
+const HINT = 8;
 /** The light over the wood comes up so slowly once one stands up in the tower, and goes so fast (s). */
 const RISE = 5, FALL = 2;
 const AT_FIELD = tileOfWorld(FIELD_OUT.x, FIELD_OUT.z), FIELD = tileId(AT_FIELD.tx, AT_FIELD.ty);
@@ -40,7 +41,9 @@ export const Strand = component((ctx) => {
     /** The light over the wood, seen from the lookout tower only; how much of it there is now. */
     let glow: ReturnType<typeof makeGlow> | null = null, lit = 0;
     const hum = new Hum();
-    let gate: Arch | null = null, solid = -1, t = 0, since = 0, greet = 0, to: 'there' | 'home' | '' = '';
+    let gate: Arch | null = null, solid = -1, t = 0, since = 0, hint = 0, to: 'there' | 'home' | '' = '';
+    /** all of the beach can be drawn: the light stays till then */
+    let whole = false;
     let beach: Beach | null = null, coming: Awaited<ReturnType<typeof loadBeach>> | null = null, asked = false, failed = false;
 
     const summon = () => {
@@ -83,15 +86,17 @@ export const Strand = component((ctx) => {
                     setOverrides(SUMMER);
                     beach = coming.makeBeach(world, rapier);
                     root.add(beach.object);
+                    whole = false;
+                    void shadersFor(beach.object).then(() => { whole = true; });
                     teleport(SHORE_OUT.x, SHORE_OUT.z, SHORE_OUT.yaw);
                 }
             } else if (to === 'home' && here) {
                 // (without the network one stays, rather than stand nowhere)
                 if (field === 'no' || since > MOST) { refuse('Inget plan går just nu. Försök igen om en stund.'); }
                 else if (field === 'here' && since > VEIL) { leave(); teleport(FIELD_OUT.x, FIELD_OUT.z, FIELD_OUT.yaw); }
-            } else if (since > VEIL + 0.3 && !travel.target || since > MOST) { if (to === 'there' && here) { greet = GREET; strand.welcome = true; fetchField(); void arrived(); } else if (to === 'home' && !here) say('Välkommen hem! Du har landat på Möcklanda.', 5000); done(); }
+            } else if (since > VEIL + 0.3 && !travel.target && (to === 'home' || whole) || since > MOST) { if (to === 'there' && here) { hint = HINT; fetchField(); void arrived(); } else if (to === 'home' && !here) say('Välkommen hem! Du har landat på Möcklanda.', 5000); done(); }
         }
-        if (greet > 0 && ((greet -= raw) <= 0 || !here)) { greet = 0; strand.welcome = false; if (here) say('Vill du hem? Gå genom portalen till flygplatsen, till höger.', 6000); }
+        if (hint > 0 && ((hint -= dt) <= 0 || !here)) { hint = 0; if (here) say('Vill du hem? Gå genom portalen till flygplatsen, till höger.', 6000); }
         // gone some other way: the map, a friend, a game
         if (beach && !onStrand(me.position.x, me.position.z)) leave();
         beach?.tick(dt, me.position.x, me.position.z, me.yaw);
@@ -106,6 +111,6 @@ export const Strand = component((ctx) => {
         else if (!lit && glow) { root.remove(glow.object); glow.dispose(); glow = null; }
         glow?.tick(lit, t, environment);
     });
-    ctx.onUnmounted(() => { banish(); glow?.dispose(); leave(); done(); strand.welcome = false; });
+    ctx.onUnmounted(() => { banish(); glow?.dispose(); leave(); done(); });
     return () => <primitive object={root} />;
 });

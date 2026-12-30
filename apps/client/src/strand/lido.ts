@@ -14,7 +14,7 @@ export const PLAYER: Spot = { ...fromHut(4.1, 1.5), yaw: 3.45 };
 export const STOOLS: readonly Spot[] = [-1.25, 0, 1.25].map((x) => ({ ...fromHut(x, BODEGA.d + 0.75), yaw: BODEGA.yaw }));
 export const STOOL_H = 0.72;
 /** The loungers stand two and two under a parasol of palm leaves, their feet to the sea. */
-export const PARASOLS: readonly { u: number; v: number }[] = [{ u: -4.6, v: 11.5 }, { u: 0.4, v: 12 }, { u: 14, v: 11 }];
+export const PARASOLS: readonly { u: number; v: number }[] = [{ u: -4.6, v: 11.5 }, { u: 0.4, v: 12 }, { u: 5.2, v: 11.6 }];
 export const LOUNGERS: readonly Spot[] = PARASOLS.flatMap((p) => [-1, 1].map((s) => ({ u: p.u + s * 1.05, v: p.v - 0.1, yaw: 0 })));
 /** How high a lounger's frame is (m); one sits on the pad on it. */
 export const LOUNGER_H = 0.4;

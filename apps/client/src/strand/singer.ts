@@ -7,13 +7,13 @@ import { takeMusic } from '../radio/ownMusic.ts';
 import { songAt, songClear, songPan } from './lido.ts';
 
 const SONG: string | undefined = Object.values(import.meta.glob<string>('./song.mp3', { query: '?url', import: 'default', eager: true }))[0];
-/** He begins so long after one has come (s), rests so long between, and is so loud. */
-const FIRST = 0.2, REST = 14, LOUD = 0.6;
+/** He plays as one steps in (nothing is asked for before that), rests so long between (s), and is so loud. */
+const REST = 14, LOUD = 0.6;
 
 export class Singer {
     private deck: Deck | null = null;
     private readonly ends: (() => void)[] = [];
-    private next = FIRST;
+    private next = 0;
     private out: GainNode | null = null;
     private side: StereoPannerNode | null = null;
     private air: BiquadFilterNode | null = null;

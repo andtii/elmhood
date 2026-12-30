@@ -104,8 +104,8 @@ export function heights(): number[] {
 
 /** Where one comes out: at the back of the sand, the sea ahead. */
 export const SHORE_OUT = { x: MID.x - 4, z: MID.z + 27, yaw: 0 } as const;
-/** The way home, to the airport: ahead of there and a little to the right, by the water, its face to whoever has just come. */
-export const SHORE = { x: MID.x + 6, z: MID.z + 11, yaw: 2.58, half: 1.1 } as const;
+/** The way home, to the airport: ahead of there and well to the right, by the water, its face to whoever has just come. */
+export const SHORE = { x: MID.x + 10, z: MID.z + 10.5, yaw: 2.437, half: 1.1 } as const;
 export const shore = placeOf(SHORE);
 /** Where one lands: at Möcklanda, Älmhults flygfält, on the grass between the hangars and the strip, the jump plane's stand ahead. The wood
  *  isn't near, so nobody has walked to its portal by coming home. */

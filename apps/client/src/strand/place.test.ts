@@ -79,11 +79,11 @@ describe('there and back', () => {
         // (from the wood's one goes on away from it)
         expect(wood.local(WOOD_BACK.x - Math.sin(WOOD_BACK.yaw), WOOD_BACK.z - Math.cos(WOOD_BACK.yaw)).ahead).toBeGreaterThan(5.5);
     });
-    it('the way home is seen as one comes out: near, ahead, a little to the right, its face turned here, on dry sand', () => {
+    it('the way home is seen as one comes out: ahead, well to the right, its face turned here, on dry sand', () => {
         const dx = SHORE.x - SHORE_OUT.x, dz = SHORE.z - SHORE_OUT.z, off = Math.atan2(dx, -dz), { ahead, side } = shore.local(SHORE_OUT.x, SHORE_OUT.z);
-        expect(Math.hypot(dx, dz)).toBeLessThan(22);
-        expect(off).toBeGreaterThan(0.2);
-        expect(off).toBeLessThan(0.65);
+        expect(Math.hypot(dx, dz)).toBeLessThan(25);
+        expect(off).toBeGreaterThan(0.55);
+        expect(off).toBeLessThan(0.72);
         expect(Math.abs(side) / ahead).toBeLessThan(0.1);
         expect(rise(SHORE.x - MID.x, SHORE.z - MID.z)).toBeGreaterThan(0.2);
     });
