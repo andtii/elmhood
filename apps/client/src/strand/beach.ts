@@ -188,7 +188,7 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     const singer = new Singer(), hear = (x: number, z: number, yaw: number) => singer.from(MID.x + PLAYER.u - x, MID.z + PLAYER.v - z, yaw);
     parts.push(singer);
     hear(SHORE_OUT.x, SHORE_OUT.z, SHORE_OUT.yaw);
-    singer.tick(0);
+    singer.tick();
     const bounds = { minX: X0, maxX: X0 + SIZE, minZ: Z0, maxZ: Z0 + SIZE };
     const tile = { id: ID, tx: TILE.tx, ty: TILE.ty, bounds, terrain: [{ step: STEP, n: N, origin: [X0, Z0], heights: h }], areas: [], roads: [], rails: [], buildings: [], trees: [], props: [], homes: [] } as unknown as GenTile;
     const add = (geo: BufferGeometry, mat: MeshStandardMaterial, casts: boolean) => {
@@ -270,7 +270,7 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
             t += dt;
             tickSea(t);
             home.tick(dt, t);
-            singer.tick(t);
+            singer.tick();
             hear(x, z, yaw);
             man.tick(dt, singer.song);
             surf.tick(t, z - MID.z - edge(x - MID.x));

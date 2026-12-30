@@ -26,6 +26,14 @@ export const strandSeats = (ground: (x: number, z: number) => number): NamedSeat
         return { x, z, y: ground(x, z), h: s.h, yaw: s.yaw, key: `room/strand/${i}` };
     });
 
+/** The song's length (song.md), and how long he rests before he plays it again (s): round after round by the clock all share. */
+export const SONG_S = 154.3, REST_S = 5;
+/** When the round that is on at `now` began, or while he rests, when the next one begins (shared clock, ms). */
+export function roundAt(now: number): number {
+    const round = (SONG_S + REST_S) * 1000, at = Math.floor(now / round) * round;
+    return now < at + SONG_S * 1000 ? at : at + round;
+}
+
 /** The song's beat (song.md): beats a second. */
 export const BEAT = 113 / 60;
 /** His hands on the keys `t` s into the song: how far to the side of the synth's middle each is (m) and how far up from the keys. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIT_TOP } from '../seats/types.ts';
 import { seatNear, upSpots } from '../seats/pick.ts';
-import { BODEGA, fromHut, hands, LOUNGERS, PARASOLS, PLAYER, songAt, songClear, songPan, STOOLS, strandSeats } from './lido.ts';
+import { BODEGA, fromHut, hands, REST_S, roundAt, SONG_S, LOUNGERS, PARASOLS, PLAYER, songAt, songClear, songPan, STOOLS, strandSeats } from './lido.ts';
 import { edge, MID, offStrand, rise, SHORE, SHORE_OUT } from './place.ts';
 
 const seats = strandSeats((x, z) => rise(x - MID.x, z - MID.z));
@@ -46,4 +46,13 @@ describe('the bodega, the loungers and the man at the synth', () => {
         expect(songPan(10, 0, Math.PI)).toBeLessThan(-0.5);
         expect(songPan(0, 0, 1)).toBe(0);
     });
+});
+
+it('the song goes round and round by the shared clock: the same place in it for all, a few seconds still between', () => {
+    const round = (SONG_S + REST_S) * 1000, at = roundAt(1_800_000_000_000);
+    // whoever comes in later is in the same round
+    for (const s of [0, 1, 60, 154]) expect(roundAt(at + s * 1000)).toBe(at);
+    for (const s of [SONG_S + 0.1, SONG_S + REST_S - 0.1, SONG_S + REST_S + 0.1]) expect(roundAt(at + s * 1000)).toBeCloseTo(at + round, 0);
+    expect(REST_S).toBeGreaterThan(2);
+    expect(REST_S).toBeLessThan(10);
 });
