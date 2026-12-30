@@ -26,6 +26,7 @@ export { Track } from './monster/Track.tsx';
 export { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx';
 export { Trains } from './trains/Trains.tsx';
 export { Planes } from './planes/Planes.tsx';
+export { Iss } from './sky/Iss.tsx';
 export { TrainBoard } from './trains/TrainBoard.tsx';
 import { WetLamps } from './vehicles/WetLamps.tsx';
 import { Buses } from './buses/Buses.tsx';

@@ -25,3 +25,18 @@ float cloudSwell(vec2 uv) { return texture2D(uNoise, uv * ${H.swell} + uDrift * 
 float cloudEdge(float swell) { return mix(${H.none}, ${H.full}, uCloud) + swell * ${H.swells} * (1.0 - uGrey); }
 float cloudHeap(vec2 uv, float look) { return texture2D(uNoise, uv * (1.0 + ${H.larger} * look) * ${H.size} + uDrift).r; }
 `;
+/** With HEAPS_GLSL: how much of what stands behind the clouds they cover on the way `d`, all three looks of dome.ts' at once. For the
+ *  corners of a mesh (stars.ts): too much to ask at every pixel. */
+export const CLOUDED_GLSL = /* glsl */`
+float clouded(vec3 d) {
+    float up = max(d.y, 0.0), near = smoothstep(0.02, 0.22, up);
+    if (uCloud <= 0.02) return 0.0;
+    vec2 uv = cloudAt(vec3(d.x, up, d.z));
+    float curl = cloudCurl(uv, near), edge = cloudEdge(cloudSwell(uv)), m = smoothstep(0.85, 0.98, uGrey);
+    for (int i = 0; i < 3; i++) {
+        float h = float(i);
+        m = max(m, smoothstep(0.0, 0.05 + 0.05 * near, cloudHeap(uv, h) + curl * (${H.ragged} + ${H.raggeder} * h) - edge - 0.03 * h * h));
+    }
+    return m * smoothstep(0.0, 0.1, up);
+}
+`;

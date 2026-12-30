@@ -343,6 +343,7 @@ export const Game = component((ctx) => {
                     <Late of="Contacts" />
                     <Late of="Breath" />
                     <Late of="Planes" />
+                    <Late of="Iss" />
                     <Halls />
                     <Late of="Screens" />
                     <Late of="History" />
