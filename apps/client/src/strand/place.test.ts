@@ -3,7 +3,7 @@ import { HALF, onStrip } from '../airplane/field.ts';
 import { STAND } from '../airplane/flight.ts';
 import { outside, pastBorder } from '../world/border.ts';
 import { inClearing } from '../world/nature/clearings.ts';
-import { FIELD_OUT, HIDE, MID, N, RING, SEA, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
+import { FIELD_OUT, HIDE, MID, N, ON_FOOT, RING, SEA, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
 
 /** Walks (`ground`: not in the air) in a line from (x0, z0) to (x1, z1), 1.2 m between the looks. */
 function go(w: Walked, x0: number, z0: number, x1: number, z1: number, ground = true) {
@@ -25,14 +25,20 @@ describe('who sees the portal in the wood', () => {
         go(w, WOOD.x, WOOD.z - HIDE + 1, WOOD.x, WOOD.z - HIDE - 1);
         expect(w.shown).toBe(false);
     });
-    it('not whoever jumps there, from afar or within the ring, until they have gone out and walked in', () => {
+    it('not whoever jumps there, from afar or within the ring, until they have walked: out and in again, or far enough within it', () => {
         const w = new Walked();
         w.look(74, -60, true);
         go(w, ...near, near[0], near[1] - 5);
         expect(w.shown).toBe(false);
         go(go(w, ...near, ...far), ...far, ...near);
         expect(w.shown).toBe(true);
-        go(w, ...far, ...far); w.look(WOOD.x, WOOD.z - 40, true); go(w, WOOD.x, WOOD.z - 40, ...near);
+        go(w, ...far, ...far); w.look(WOOD.x, WOOD.z - 40, true); go(w, WOOD.x, WOOD.z - 40, WOOD.x, WOOD.z - 40 + ON_FOOT - 2);
+        expect(w.shown).toBe(false);
+        go(w, WOOD.x, WOOD.z - 40 + ON_FOOT - 2, ...near);
+        expect(w.shown).toBe(true);
+        // standing still is no walk, and a new jump begins from nothing
+        w.look(WOOD.x, WOOD.z - 30, true); w.look(...near, true);
+        for (let i = 0; i < 100; i++) w.look(...near, true);
         expect(w.shown).toBe(false);
     });
     it('not whoever flies in, nor who lands there', () => {

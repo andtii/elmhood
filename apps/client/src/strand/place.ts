@@ -19,22 +19,27 @@ export const GLADE: Clearing[] = [{ pts: [[WOOD.x, WOOD.z + 1.5], [WOOD.x, WOOD.
 export const RING = 60, SHOW = 26, HIDE = 34;
 /** Farther than this between two looks (a fifth of a second) nobody walks: a jump. */
 const LEAP = 12;
+/** Who jumped or flew in has walked here all the same once they have gone so far on the ground within the ring (m). */
+export const ON_FOOT = 25;
 
-/** Has one come here along the ground? A jump or a flight that ends within the ring shows nothing: out of it again, and in on foot. */
+/** Has one come here along the ground? A jump or a flight that ends within the ring shows nothing until they have walked: ON_FOOT within it, or out of it and in again. */
 export class Walked {
     private was: XZ | null = null;
     private came: boolean;
+    /** how far they have gone on the ground since they jumped or flew in (m) */
+    private foot = 0;
     shown = false;
     /** `kept`: they had walked here when the page was last open. */
     constructor(kept = false) { this.came = kept; }
-    /** They have walked in over the ring, and are still within it. */
+    /** They have walked here, and are still within the ring. */
     get here() { return this.came; }
     /** `ground`: on it now, not in the air. */
     look(x: number, z: number, ground: boolean): boolean {
         const d = Math.hypot(x - WOOD.x, z - WOOD.z), was = this.was;
-        const leapt = !!was && Math.hypot(x - was.x, z - was.z) > LEAP;
+        const gone = was ? Math.hypot(x - was.x, z - was.z) : 0;
         if (d > RING) this.came = true;
-        else if (!ground || leapt) this.came = false;
+        else if (!ground || gone > LEAP) { this.came = false; this.foot = 0; }
+        else if (!this.came && (this.foot += gone) >= ON_FOOT) this.came = true;
         this.was = { x, z };
         return this.shown = this.came && d < (this.shown ? HIDE : SHOW);
     }

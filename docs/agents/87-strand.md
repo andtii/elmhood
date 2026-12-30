@@ -10,12 +10,12 @@ A player's wish: a portal in the wood that nobody is told of. **It is secret in 
 | The beach, a chunk of its own: sand, cliffs, wall, pines, colliders, the sea's level | `strand/beach.ts`; the sea's material `sea.ts`; the waves and birds one hears `surf.ts` |
 | The man who sings: `song.mp3` when there is one, how it is to be made and its words | `strand/singer.ts`, `song.md` |
 | The light in the sky over the wood (a player's wish, so that one gets curious): only from the deck of the southern lookout tower and the top of its stairs, 270 m off, by day too, less in fog; no text tells of it | `strand/glow.ts` |
-| The deep pulse in the wood (a player's wish: one walked past the portal): from `RING` in, for who has walked in only, louder and quicker the nearer, from the side it is on | `strand/hum.ts` |
+| The deep pulse in the wood (a player's wish: one walked past the portal): from `RING` in, for who has walked there only, louder and quicker the nearer, from the side it is on | `strand/hum.ts` |
 | "Welcome to Menorca", some seconds as one arrives | `strand.welcome`, `StrandHud.tsx` |
 | The sun hat and the glass of soda, on everybody who is on the beach | `strand/sunGear.ts`, made by `kuller/avatar.ts` |
 
 - **The wood**: tile `-5_-18`, 2 m inside the kommun's border (it is light ground, so no tile's folder). `GLADE` leaves out two spruces there (`lightWork.ts`), and paints nothing.
-- **Who sees it**: one who has come in along the ground over 60 m from it (`RING`), from 26 m. Whoever jumps or flies there sees nothing until they have been out over the ring and come in again. A reload keeps it, a link (`?pos=`) doesn't.
+- **Who sees it**: one who has come in along the ground over 60 m from it (`RING`), from 26 m. Whoever jumps or flies there sees nothing until they have gone 25 m on the ground (`ON_FOOT`) or been out over the ring and come in again (before, only the latter: who jumped in by the map could walk about there and never see it). A reload keeps it, a link (`?pos=`) doesn't.
 - **The beach** is a 250 m square at tile `+0_-96`, 16 km south of the kommun: ordinary coordinates, so the network, voices, walking and swimming work as anywhere, and those on it see each other. `pastBorder` answers with the beach's own end there; `outside` is still the kommun's.
 - **Everything the beach changes goes by where one is** (`onStrand`), each frame: hat, glass, hour, season, weather. So whichever way one leaves, all is as it was, and no message of the protocol knows of it.
 - **The way home** is an airport's: a portal by the water with a sign, seen as one arrives (`SHORE`), and a line that points it out when the greeting has gone. One lands at Möcklanda, Älmhults flygfält (`FIELD_OUT`), not in the wood: that portal is to be walked to again.

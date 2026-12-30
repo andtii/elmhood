@@ -17,7 +17,7 @@ export const between = (d: number) => 2.4 - 1.3 * near(d);
 
 export class Hum {
     private next = 0;
-    /** Every frame, `now` by the device's own clock (s): the frames' time is held back on a slow one, and the pulse with it. `here`: they have walked in over the ring; who jumped there hears no more than they see. */
+    /** Every frame, `now` by the device's own clock (s): the frames' time is held back on a slow one, and the pulse with it. `here`: they have walked here; who has just jumped there hears no more than they see. */
     tick(now: number, x: number, z: number, yaw: number, here: boolean): void {
         const dx = WOOD.x - x, dz = WOOD.z - z, d = Math.hypot(dx, dz), gain = loud(d);
         if (!here || gain < 0.001) { this.next = 0; return; }
