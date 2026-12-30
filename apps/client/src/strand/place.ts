@@ -7,34 +7,44 @@ import type { Clearing } from '../world/nature/clearings.ts';
 type XZ = { x: number; z: number };
 
 // ---------- the portal in the wood ----------
-/** In tile -5_-18, just inside the kommun's border, which runs 2 m west of it; its face to the north, along the brook. */
-export const WOOD = { x: -1010.3, z: 4425.5, yaw: 0, half: 1.1 } as const;
+/** In tile -5_-18, in a glade beside the brook, a few steps in from the kommun's border; its face to the north. */
+export const WOOD = { x: -1004.5, z: 4420, yaw: 0, half: 1.1 } as const;
 export const wood = placeOf(WOOD);
+/** How much of its light one sees `d` metres off, 0..1: it comes up as one walks nearer, never all at once. */
+export const shine = (d: number) => ease((HIDE - 4 - d) / 26);
 /** Where one is who left the page on the beach, and where the map has who is there: before it, and going away from it. */
 export const WOOD_BACK = { ...wood.before(5), yaw: WOOD.yaw };
-/** Two spruces make room for it. */
-export const GLADE: Clearing[] = [{ pts: [[WOOD.x, WOOD.z + 1.5], [WOOD.x, WOOD.z - 10.5]], r: 3 }];
+/** The glade it stands in, so that no tree hides it, and two gaps in the wood that one sees it through: north, the way its face looks, and
+ *  towards the southern lookout tower, where who has seen the light in the sky comes from. */
+export const GLADE: Clearing[] = [
+    { pts: [[WOOD.x, WOOD.z]], r: 14 }, { pts: [[WOOD.x, WOOD.z], [WOOD.x, WOOD.z - 48]], r: 5 }, { pts: [[WOOD.x, WOOD.z], [WOOD.x + 26, WOOD.z + 40]], r: 5 },
+];
 
 /** Who comes in along the ground over RING m from it sees it from SHOW m, until they are HIDE m off (m). */
-export const RING = 60, SHOW = 26, HIDE = 34;
+export const RING = 60, SHOW = 56, HIDE = 66;
 /** Farther than this between two looks (a fifth of a second) nobody walks: a jump. */
 const LEAP = 12;
+/** Who jumped or flew in has walked here all the same once they have gone so far on the ground within the ring (m). */
+export const ON_FOOT = 25;
 
-/** Has one come here along the ground? A jump or a flight that ends within the ring shows nothing: out of it again, and in on foot. */
+/** Has one come here along the ground? A jump or a flight that ends within the ring shows nothing until they have walked: ON_FOOT within it, or out of it and in again. */
 export class Walked {
     private was: XZ | null = null;
     private came: boolean;
+    /** how far they have gone on the ground since they jumped or flew in (m) */
+    private foot = 0;
     shown = false;
     /** `kept`: they had walked here when the page was last open. */
     constructor(kept = false) { this.came = kept; }
-    /** They have walked in over the ring, and are still within it. */
+    /** They have walked here, and are still within the ring. */
     get here() { return this.came; }
     /** `ground`: on it now, not in the air. */
     look(x: number, z: number, ground: boolean): boolean {
         const d = Math.hypot(x - WOOD.x, z - WOOD.z), was = this.was;
-        const leapt = !!was && Math.hypot(x - was.x, z - was.z) > LEAP;
+        const gone = was ? Math.hypot(x - was.x, z - was.z) : 0;
         if (d > RING) this.came = true;
-        else if (!ground || leapt) this.came = false;
+        else if (!ground || gone > LEAP) { this.came = false; this.foot = 0; }
+        else if (!this.came && (this.foot += gone) >= ON_FOOT) this.came = true;
         this.was = { x, z };
         return this.shown = this.came && d < (this.shown ? HIDE : SHOW);
     }
@@ -94,8 +104,8 @@ export function heights(): number[] {
 
 /** Where one comes out: at the back of the sand, the sea ahead. */
 export const SHORE_OUT = { x: MID.x - 4, z: MID.z + 27, yaw: 0 } as const;
-/** The way home, to the airport: ahead of there and a little to the right, by the water, its face to whoever has just come. */
-export const SHORE = { x: MID.x + 6, z: MID.z + 11, yaw: 2.58, half: 1.1 } as const;
+/** The way home, to the airport: ahead of there and well to the right, by the water, its face to whoever has just come. */
+export const SHORE = { x: MID.x + 10, z: MID.z + 10.5, yaw: 2.437, half: 1.1 } as const;
 export const shore = placeOf(SHORE);
 /** Where one lands: at Möcklanda, Älmhults flygfält, on the grass between the hangars and the strip, the jump plane's stand ahead. The wood
  *  isn't near, so nobody has walked to its portal by coming home. */

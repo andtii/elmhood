@@ -10,7 +10,7 @@ const WOOD = new Color('#6b4a2f');
  * high, its middle at `y`, on posts `at` metres to either side that reach up to `top`. `paint`
  * draws the board, 512 × 256. `posts` is the caller's material.
  */
-export function postSign(o: { w: number; y: number; at: number; top: number }, posts: MeshStandardMaterial, paint: (d: CanvasRenderingContext2D) => void): Group {
+export function postSign(o: { w: number; y: number; at: number; top: number; /** how thick the posts are (m) */ thick?: number }, posts: MeshStandardMaterial, paint: (d: CanvasRenderingContext2D) => void): Group {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 256;
     paint(c.getContext('2d')!);
@@ -20,7 +20,7 @@ export function postSign(o: { w: number; y: number; at: number; top: number }, p
     const side = () => new PlaneGeometry(o.w, o.w / 2);
     const board = new Mesh(mergeGeometries([side(), side().rotateY(Math.PI)]), new MeshStandardMaterial({ map, roughness: 0.8 }));
     board.position.y = o.y;
-    for (const u of [-o.at, o.at]) standingBox(m, u, 0, -0.3, o.top, 0.05, 0.05, 1, 0, WOOD);
+    for (const u of [-o.at, o.at]) standingBox(m, u, 0, -0.3, o.top, o.thick ?? 0.05, o.thick ?? 0.05, 1, 0, WOOD);
     group.add(board, new Mesh(m.geometry(), posts));
     return group;
 }

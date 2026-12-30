@@ -3,7 +3,7 @@ import { HALF, onStrip } from '../airplane/field.ts';
 import { STAND } from '../airplane/flight.ts';
 import { outside, pastBorder } from '../world/border.ts';
 import { inClearing } from '../world/nature/clearings.ts';
-import { FIELD_OUT, HIDE, MID, N, RING, SEA, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
+import { FIELD_OUT, HIDE, MID, N, ON_FOOT, RING, SEA, shine, SHORE, SHORE_OUT, SHOW, STEP, WAVE, WOOD, WOOD_BACK, Walked, edge, heights, offStrand, onStrand, rise, shore, swash, through, wood, GLADE } from './place.ts';
 
 /** Walks (`ground`: not in the air) in a line from (x0, z0) to (x1, z1), 1.2 m between the looks. */
 function go(w: Walked, x0: number, z0: number, x1: number, z1: number, ground = true) {
@@ -25,14 +25,20 @@ describe('who sees the portal in the wood', () => {
         go(w, WOOD.x, WOOD.z - HIDE + 1, WOOD.x, WOOD.z - HIDE - 1);
         expect(w.shown).toBe(false);
     });
-    it('not whoever jumps there, from afar or within the ring, until they have gone out and walked in', () => {
+    it('not whoever jumps there, from afar or within the ring, until they have walked: out and in again, or far enough within it', () => {
         const w = new Walked();
         w.look(74, -60, true);
         go(w, ...near, near[0], near[1] - 5);
         expect(w.shown).toBe(false);
         go(go(w, ...near, ...far), ...far, ...near);
         expect(w.shown).toBe(true);
-        go(w, ...far, ...far); w.look(WOOD.x, WOOD.z - 40, true); go(w, WOOD.x, WOOD.z - 40, ...near);
+        go(w, ...far, ...far); w.look(WOOD.x, WOOD.z - 40, true); go(w, WOOD.x, WOOD.z - 40, WOOD.x, WOOD.z - 40 + ON_FOOT - 2);
+        expect(w.shown).toBe(false);
+        go(w, WOOD.x, WOOD.z - 40 + ON_FOOT - 2, ...near);
+        expect(w.shown).toBe(true);
+        // standing still is no walk, and a new jump begins from nothing
+        w.look(WOOD.x, WOOD.z - 30, true); w.look(...near, true);
+        for (let i = 0; i < 100; i++) w.look(...near, true);
         expect(w.shown).toBe(false);
     });
     it('not whoever flies in, nor who lands there', () => {
@@ -73,11 +79,11 @@ describe('there and back', () => {
         // (from the wood's one goes on away from it)
         expect(wood.local(WOOD_BACK.x - Math.sin(WOOD_BACK.yaw), WOOD_BACK.z - Math.cos(WOOD_BACK.yaw)).ahead).toBeGreaterThan(5.5);
     });
-    it('the way home is seen as one comes out: near, ahead, a little to the right, its face turned here, on dry sand', () => {
+    it('the way home is seen as one comes out: ahead, well to the right, its face turned here, on dry sand', () => {
         const dx = SHORE.x - SHORE_OUT.x, dz = SHORE.z - SHORE_OUT.z, off = Math.atan2(dx, -dz), { ahead, side } = shore.local(SHORE_OUT.x, SHORE_OUT.z);
-        expect(Math.hypot(dx, dz)).toBeLessThan(22);
-        expect(off).toBeGreaterThan(0.2);
-        expect(off).toBeLessThan(0.65);
+        expect(Math.hypot(dx, dz)).toBeLessThan(25);
+        expect(off).toBeGreaterThan(0.55);
+        expect(off).toBeLessThan(0.72);
         expect(Math.abs(side) / ahead).toBeLessThan(0.1);
         expect(rise(SHORE.x - MID.x, SHORE.z - MID.z)).toBeGreaterThan(0.2);
     });
@@ -89,8 +95,16 @@ describe('there and back', () => {
     });
     it('the portal stands in the kommun, where one can walk up to it, a few steps from the place asked for', () => {
         for (let m = -1; m < 8; m++) for (const s of [-1.8, 0, 1.8]) expect(outside(WOOD.x + s, WOOD.z - m)).toBe(0);
-        expect(Math.hypot(WOOD.x + 1013, WOOD.z - 4425)).toBeLessThan(4);
-        expect(inClearing([-1009.4, 4420.7], GLADE)).toBe(true);
+        expect(Math.hypot(WOOD.x + 1013, WOOD.z - 4425)).toBeLessThan(12);
+        // open all round it, and along the ways one comes: from the north and from the tower
+        for (let a = 0; a < 6.3; a += 0.4) expect(inClearing([WOOD.x + 12 * Math.sin(a), WOOD.z + 12 * Math.cos(a)], GLADE)).toBe(true);
+        for (const p of [[WOOD.x, WOOD.z - 40], [WOOD.x + 20, WOOD.z + 31]] as const) expect(inClearing([...p], GLADE)).toBe(true);
+    });
+    it('its light comes up little by little from where the portal begins to show', () => {
+        expect(shine(HIDE)).toBe(0);
+        expect(shine(SHOW)).toBeLessThan(0.2);
+        expect(shine(SHOW)).toBeGreaterThan(0);
+        expect(shine(30)).toBe(1);
     });
 });
 

@@ -1,8 +1,9 @@
 // The portal's looks, in the wood and on the beach: an arch of pale limestone, mossy in the wood, with the other place
-// seen through a skin of water. No lamp and nothing that is seen from afar.
+// seen through a skin of water. In the wood it stands in a light of its own (halo.ts).
 import { BoxGeometry, Color, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, type BufferGeometry } from 'three';
 import { placeChance } from '@elmhood/town-kit';
 import { joined, painted, placed } from '../world/painted.ts';
+import { makeHalo } from './halo.ts';
 
 /** Half the opening's width, how high its sides go before they bend together, and the stones' thickness (m). */
 const HALF = 1.1, SIDE = 1.35, THICK = 0.42, DEEP = 0.5;
@@ -83,30 +84,31 @@ const view = (home: boolean) => new ShaderMaterial({
         }`,
 });
 
-export type Arch = { object: Group; tick(dt: number, t: number): void; dispose(): void; /** its two sides, as trunks: x, bottom, z, radius, height */ sides: Float32Array };
+export type Arch = { object: Group; /** `light`: how much it shines in the wood, 0..1 */ tick(dt: number, t: number, light?: number): void; dispose(): void; /** its two sides, as trunks: x, bottom, z, radius, height */ sides: Float32Array };
 
-/** An arch at (x, y, z) facing `yaw`. In the wood (`moss`) it comes up out of the ground when one is near enough to see it. */
+/** An arch at (x, y, z) facing `yaw`. In the wood (`moss`) it is there little by little when one is near enough to see it, never with a leap. */
 export function arch(at: { x: number; z: number; yaw: number }, y: number, moss: boolean): Arch {
-    const stone = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), geo = stones(moss), skin = view(!moss);
+    const stone = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, transparent: moss, opacity: moss ? 0 : 1, emissive: moss ? '#2fb8aa' : '#000000', emissiveIntensity: 0 }), geo = stones(moss), skin = view(!moss);
     const pane = new PlaneGeometry(2 * HALF + 0.1, SIDE + HALF + 0.1).translate(0, (SIDE + HALF) / 2, 0);
     const object = new Group(), body = new Mesh(geo, stone), face = new Mesh(pane, skin);
     object.name = 'strand portal';
     body.castShadow = body.receiveShadow = true;
     face.renderOrder = 2;
     object.add(body, face);
+    const halo = moss ? makeHalo() : null;
+    if (halo) object.add(halo.object);
     object.position.set(at.x, y, at.z); object.rotation.y = at.yaw;
     let up = moss ? 0 : 1;
     const c = Math.cos(at.yaw), s = Math.sin(at.yaw), r = HALF + THICK / 2;
     const sides = Float32Array.from([-1, 1].flatMap((k) => [at.x + k * r * c, y - 0.5, at.z - k * r * s, THICK / 2, SIDE + 1.2]));
     return {
         object, sides,
-        tick(dt, t) {
-            up = Math.min(1, up + dt / 1.6);
-            const k = 1 - (1 - up) ** 3;
-            object.position.y = y - 2.9 * (1 - k);
-            skin.uniforms.open!.value = Math.max(0, up * 2 - 1);
+        tick(dt, t, light = 0) {
+            up = Math.min(1, up + dt / 3);
+            if (halo) { stone.opacity = up; stone.emissiveIntensity = 0.22 * light; halo.set(up * light); }
+            skin.uniforms.open!.value = up;
             skin.uniforms.t!.value = t % 1000;
         },
-        dispose() { geo.dispose(); stone.dispose(); pane.dispose(); skin.dispose(); },
+        dispose() { geo.dispose(); stone.dispose(); pane.dispose(); skin.dispose(); halo?.dispose(); },
     };
 }

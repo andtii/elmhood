@@ -71,6 +71,8 @@ import { readBoard, WishesFeed, WISHES_PATH } from '../../../packages/protocol/s
 import { FolkanFeed, FOLKAN_PATH } from '../../../packages/protocol/src/folkan.ts';
 import { DOTS_PATH, handleDots } from '../../../packages/protocol/src/dots.ts';
 import { d1DotStore, ensureDotsSchema, forgetDots } from './dots.ts';
+import { FOUND_PATH, handleFound } from '../../../packages/protocol/src/found.ts';
+import { d1FoundStore, ensureFoundSchema, forgetFound } from './found.ts';
 import { GRAFFITI_PATH, handleGraffiti } from '../../../packages/protocol/src/graffiti.ts';
 import { d1TagStore, ensureGraffitiSchema, forgetTags } from './graffiti.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
@@ -342,15 +344,15 @@ async function api(request: Request, env: Env): Promise<Response> {
     if (path === GREETING_PATH || path.startsWith(`${GREETING_PATH}/`)) return greeting(request, env);
     const account = path === ACCOUNT_PATH || path.startsWith(`${ACCOUNT_PATH}/`);
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
-    const friends = path === FRIENDS_PATH || path === GROUPS_PATH, dots = path === DOTS_PATH, graffiti = path === GRAFFITI_PATH;
+    const friends = path === FRIENDS_PATH || path === GROUPS_PATH, dots = path === DOTS_PATH, graffiti = path === GRAFFITI_PATH, found = path === FOUND_PATH;
     const scores = path === SCORES_PATH;
     const report = path === REPORT_PATH;
     const develop = path === DEVELOP_PATH || path.startsWith(`${DEVELOP_PATH}/`);
     if (develop) return developApi(request, env);
-    if (!account && !admin && !friends && !dots && !graffiti && !scores && !report && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
+    if (!account && !admin && !friends && !dots && !graffiti && !found && !scores && !report && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
-        if (account || admin || friends || dots || graffiti || scores || report) return apiError('Finns inte.', 404);
+        if (account || admin || friends || dots || graffiti || found || scores || report) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
         return jsonReply({ off: true });
     }
@@ -375,6 +377,10 @@ async function api(request: Request, env: Env): Promise<Response> {
             await ensureDotsSchema(env.DB!);
             const planned = async () => readBoard(await (await town(env).fetch(new Request(new URL(WISHES_PATH, request.url)))).json())?.planned.map((w) => w.n) ?? [];
             return await handleDots(request, d1PlayerStore(env.DB!), d1DotStore(env.DB!), { planned, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT) });
+        }
+        if (found) {
+            await ensureFoundSchema(env.DB!);
+            return await handleFound(request, d1PlayerStore(env.DB!), d1FoundStore(env.DB!), { contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT) });
         }
         if (graffiti) {
             await ensureGraffitiSchema(env.DB!);
@@ -974,6 +980,8 @@ export default {
         await forgetGroups(env.DB!, Math.floor(Date.now() / 1000));
         await ensureDotsSchema(env.DB!);
         await forgetDots(env.DB!, Math.floor(Date.now() / 1000));
+        await ensureFoundSchema(env.DB!);
+        await forgetFound(env.DB!);
         await ensureGraffitiSchema(env.DB!);
         await forgetTags(env.DB!, Math.floor(Date.now() / 1000));
         await ensureDevelopSchema(env.DB!);

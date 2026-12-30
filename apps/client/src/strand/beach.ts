@@ -15,11 +15,16 @@ import { dropPostSign, postSign } from '../world/postSign.ts';
 import { registerTerrain, sampleGrid, unregisterTerrain } from '../world/terrain.ts';
 import { setLake } from '../world/light/state.ts';
 import { LAKE_N } from '../world/light/size.ts';
+import { offerSeats, withdrawSeats } from '../seats/state.ts';
 import { arch } from './arch.ts';
+import { makeBodega } from './bodega.ts';
+import { foundLines } from './found.ts';
+import { KeysMan } from './keysMan.ts';
+import { PLAYER, strandSeats } from './lido.ts';
 import { makeSea, NET, seaTime, seaLift, tickSea } from './sea.ts';
 import { Singer } from './singer.ts';
 import { Surf } from './surf.ts';
-import { cliffFoot, cliffTop, edge, heights, MID, N, rise, SEA, SHORE, SIZE, STEP, TILE, TIP } from './place.ts';
+import { cliffFoot, cliffTop, edge, heights, MID, N, rise, SEA, SHORE, SHORE_OUT, SIZE, STEP, TILE, TIP } from './place.ts';
 
 const ID = tileId(TILE.tx, TILE.ty), X0 = MID.x - SIZE / 2, Z0 = MID.z - SIZE / 2;
 /** 0..1, the same every time. */
@@ -152,11 +157,38 @@ function airportSign(d: CanvasRenderingContext2D) {
     d.fillStyle = '#ffd166'; d.font = '700 46px Nunito, system-ui, sans-serif'; d.fillText('Hem · Möcklanda', 256, 180);
 }
 
-export type Beach = { object: Group; tick(dt: number, x: number, z: number): void; dispose(): void };
+/** The sign one sees straight ahead as one comes out, for good (a player's wish), so high that one walks under it. */
+const WELCOME_AT = { u: SHORE_OUT.x - MID.x, v: 17 };
+function welcomeSign(d: CanvasRenderingContext2D) {
+    d.fillStyle = '#0f5c66'; d.fillRect(0, 0, 512, 256);
+    d.strokeStyle = '#ffd166'; d.lineWidth = 9; d.strokeRect(13, 13, 486, 230);
+    d.textAlign = 'center'; d.textBaseline = 'middle';
+    d.fillStyle = '#fffaf0'; d.font = '700 48px Nunito, system-ui, sans-serif'; d.fillText('Välkommen till', 256, 70);
+    d.fillStyle = '#ffd166'; d.font = '800 104px Nunito, system-ui, sans-serif'; d.fillText('Menorca', 256, 156, 450);
+}
+
+/** The sign that says how many have found the way here. */
+const foundSign = (lines: readonly [string, string, string]) => (d: CanvasRenderingContext2D) => {
+    d.fillStyle = '#0f5c66'; d.fillRect(0, 0, 512, 256);
+    d.strokeStyle = '#ffd166'; d.lineWidth = 8; d.strokeRect(12, 12, 488, 232);
+    d.textAlign = 'center'; d.textBaseline = 'middle'; d.fillStyle = '#fff';
+    d.font = '700 38px Nunito, system-ui, sans-serif'; d.fillText(lines[0], 256, 48);
+    d.font = '700 32px Nunito, system-ui, sans-serif'; d.fillText(lines[2], 256, 210, 440);
+    d.fillStyle = '#ffd166'; d.font = '800 112px Nunito, system-ui, sans-serif'; d.fillText(lines[1], 256, 132, 470);
+};
+/** Where it stands: to the left as one comes out, turned to who does. */
+const FOUND_AT = { u: -10.8, v: 19.8, yaw: 0.76 };
+
+export type Beach = { object: Group; /** how many have found the way here, and which the player was (found.ts); 0: no sign */ tell(count: number, mine: number): void; tick(dt: number, x: number, z: number, yaw: number): void; dispose(): void };
 
 export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     const object = new Group(), parts: { dispose(): void }[] = [], solids: number[] = [], h = heights();
     object.name = 'strand';
+    // the song first of all: it plays while one is still in the light
+    const singer = new Singer(), hear = (x: number, z: number, yaw: number) => singer.from(MID.x + PLAYER.u - x, MID.z + PLAYER.v - z, yaw);
+    parts.push(singer);
+    hear(SHORE_OUT.x, SHORE_OUT.z, SHORE_OUT.yaw);
+    singer.tick();
     const bounds = { minX: X0, maxX: X0 + SIZE, minZ: Z0, maxZ: Z0 + SIZE };
     const tile = { id: ID, tx: TILE.tx, ty: TILE.ty, bounds, terrain: [{ step: STEP, n: N, origin: [X0, Z0], heights: h }], areas: [], roads: [], rails: [], buildings: [], trees: [], props: [], homes: [] } as unknown as GenTile;
     const add = (geo: BufferGeometry, mat: MeshStandardMaterial, casts: boolean) => {
@@ -201,6 +233,9 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     const sign = postSign({ w: 1.7, y: 1.6, at: 0.82, top: 2.03 }, stone, airportSign);
     sign.position.set(sx, sy, sz); sign.rotation.y = SHORE.yaw;
     object.add(sign); parts.push({ dispose: () => dropPostSign(sign) });
+    const welcome = postSign({ w: 4.2, y: 4, at: 2, top: 5.15, thick: 0.09 }, stone, welcomeSign);
+    welcome.position.set(MID.x + WELCOME_AT.u, SEA + rise(WELCOME_AT.u, WELCOME_AT.v), MID.z + WELCOME_AT.v);
+    object.add(welcome); parts.push({ dispose: () => dropPostSign(welcome) });
     for (const t of [trunkTrimesh(trunkColliders(placed)), trunkTrimesh(home.sides)]) solids.push(solidMesh(world, R, t));
 
     registerTerrain(tile);
@@ -209,22 +244,41 @@ export function makeBeach(world: RAPIER.World, R: typeof RAPIER): Beach {
     for (let j = 0, k = 0; j < LAKE_N; j++) for (let i = 0; i < LAKE_N; i++, k++) { const u = (i + 0.5) * px - SIZE / 2, v = (j + 0.5) * px - SIZE / 2; water[k] = v < edge(u) + px ? SEA : NaN; }
     setLake(ID, water);
 
-    const surf = new Surf(), singer = new Singer();
-    parts.push(singer);
-    let t = 0;
+    // the bodega, the loungers and the man who plays
+    const ground = (x: number, z: number) => sampleGrid(tile.terrain[0]!, x, z), bodega = makeBodega(ground), man = new KeysMan(ground);
+    object.add(bodega.object, man.object); parts.push(bodega, man);
+    solids.push(solidMesh(world, R, bodega.solid));
+    offerSeats('strand', strandSeats(ground));
+
+    const surf = new Surf();
+    let t = 0, tally: Group | null = null, told = '';
+    parts.push({ dispose() { if (tally) dropPostSign(tally); } });
     tickSea(0);
     return {
         object,
-        tick(dt, x, z) {
+        tell(count, mine) {
+            const key = count ? `${count} ${mine}` : '';
+            if (key === told) return;
+            told = key;
+            if (tally) { dropPostSign(tally); tally = null; }
+            if (!key) return;
+            tally = postSign({ w: 1.9, y: 1.55, at: 0.9, top: 2.05 }, stone, foundSign(foundLines(count, mine)));
+            tally.position.set(MID.x + FOUND_AT.u, SEA + rise(FOUND_AT.u, FOUND_AT.v), MID.z + FOUND_AT.v); tally.rotation.y = FOUND_AT.yaw;
+            object.add(tally);
+        },
+        tick(dt, x, z, yaw) {
             t += dt;
             tickSea(t);
             home.tick(dt, t);
-            singer.tick(t);
+            singer.tick();
+            hear(x, z, yaw);
+            man.tick(dt, singer.song);
             surf.tick(t, z - MID.z - edge(x - MID.x));
         },
         dispose() {
             for (const s of solids) dropCollider(world, s);
             for (const p of parts) p.dispose();
+            withdrawSeats('strand');
             unregisterTerrain(ID); setLake(ID, null);
             object.clear();
         },
