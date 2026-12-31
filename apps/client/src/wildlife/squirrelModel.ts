@@ -13,7 +13,8 @@ export const RUMP = { y: 0.05, z: 0.085 };
 /** Where the head turns. */
 export const NAPE = { y: 0.074, z: -0.07 };
 
-export function squirrelBody(): BufferGeometry {
+/** `paws`: with them under it (`squirrelLeg` else, for one that follows a player: pets/). */
+export function squirrelBody(paws = true): BufferGeometry {
     return body([
         ...melted([
             [0.038, 0.042, 0.085, 0, 0.066, 0.01, FUR, 9, 7],
@@ -23,11 +24,16 @@ export function squirrelBody(): BufferGeometry {
         ], 0.012),
         ...[-1, 1].flatMap((s) => [
             ell(0.02, 0.035, 0.034, s * 0.03, 0.04, 0.05, FUR, 6, 5),              // haunches
-            ell(0.01, 0.008, 0.026, s * 0.03, 0.008, 0.03, DARK, 5, 3),            // paws
-            ell(0.009, 0.028, 0.011, s * 0.019, 0.028, -0.058, FUR, 5, 4), ell(0.008, 0.007, 0.014, s * 0.019, 0.007, -0.066, DARK, 5, 3),
+            ...(paws ? [
+                ell(0.01, 0.008, 0.026, s * 0.03, 0.008, 0.03, DARK, 5, 3),            // paws
+                ell(0.009, 0.028, 0.011, s * 0.019, 0.028, -0.058, FUR, 5, 4), ell(0.008, 0.007, 0.014, s * 0.019, 0.007, -0.066, DARK, 5, 3),
+            ] : []),
         ]),
     ]);
 }
+
+/** One leg, hung at the origin, 0.05 m long. */
+export const squirrelLeg = (): BufferGeometry => body([ell(0.01, 0.028, 0.012, 0, -0.022, 0, FUR, 6, 4), ell(0.01, 0.008, 0.017, 0, -0.042, -0.007, DARK, 6, 4)]);
 
 export const squirrelHead = (): BufferGeometry => body([
     ...melted([

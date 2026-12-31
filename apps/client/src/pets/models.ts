@@ -8,6 +8,7 @@ import { joined } from '../world/painted.ts';
 import { DOG_LEG, dogLeg, dogParts } from '../wildlife/dogModel.ts';
 import { CAT_LEG, catLeg, catParts } from '../wildlife/catModel.ts';
 import { CALF_TINT, MOOSE_RIG, mooseBody, mooseHead, mooseLeg } from '../wildlife/mooseModel.ts';
+import { NAPE, RUMP, SIZE, squirrelBody, squirrelHead, squirrelLeg, squirrelTail } from '../wildlife/squirrelModel.ts';
 import { coarse } from '../wildlife/coarse.ts';
 import { leap, rock, stepAt, type Step } from '../wildlife/gait.ts';
 
@@ -23,6 +24,8 @@ export type PetModel = {
     at: { x: number; y: number; z: number };
     /** it lies down on folded legs instead of sitting up */
     lies: boolean;
+    /** it sits up on its haunches, its fore paws at its chest: so far up it turns (rad) */
+    begs?: number;
     /** m a stride, walking and bounding, and from which speed it bounds (m/s) */
     walk: number; run: number; bounds: number;
     /** how fast and how far its tail goes */
@@ -49,6 +52,11 @@ const MAKE: Record<Pet, () => PetModel> = {
             neck: [0, MOOSE_RIG.neck.y, MOOSE_RIG.neck.z], root: [0, 0, 0], at: { x, y, z: Math.abs(z) }, lies: true, walk: 1.1, run: 2.6, bounds: 4.2, wag: 0, wide: 0,
         };
     },
+    // one somebody has been given (look.ts, GIVEN_PETS): twice as large as those in the trees
+    squirrel: () => ({
+        body: squirrelBody(false), head: squirrelHead(), tail: squirrelTail(), leg: squirrelLeg(), size: 2 * SIZE,
+        neck: [0, NAPE.y, NAPE.z], root: [0, RUMP.y, RUMP.z], at: { x: 0.022, y: 0.05, z: 0.054 }, lies: false, begs: 0.85, walk: 0.3, run: 1.15, bounds: 1.4, wag: 2.2, wide: 0.14,
+    }),
 };
 
 const made = new Map<Pet, PetModel>();
@@ -59,10 +67,11 @@ export function petModel(kind: Pet): PetModel {
     return m;
 }
 
-const furs = new Map<string, Color>();
+const furs = new Map<string, Color>(), WHITE = grey(1);
 /** Its colour: a dog and a cat have their owner's hair's (never quite black: the eyes must show). */
 export function petTint(kind: Pet, hair: string): Color {
     if (kind === 'moose') return CALF_TINT;
+    if (kind === 'squirrel') return WHITE;
     let c = furs.get(hair);
     if (!c) {
         furs.set(hair, c = new Color(hair));
@@ -88,8 +97,8 @@ export function posePet(m: PetModel, d: Doing, base: Matrix4, t: number, out: Pa
     const hops = d.glad >= 0 && !d.no ? Math.abs(Math.sin(d.glad * 8)) : 0;
     const bob = (bounding ? 0.1 * leap(phase) : 0.012 * Math.abs(Math.sin(ph)) * Math.min(1, d.v)) / k + (hops * 0.16) / k;
     // sitting: the haunches down on the ground, the fore legs straight; lying: all of it down
-    const drop = y * (m.lies ? 0.83 : 0.62) * d.sit;
-    const up = (m.lies ? 0 : Math.asin(Math.min(0.9, drop / (2 * z)))) + (bounding ? 0.12 * rock(phase) : 0) + hops * 0.18;
+    const drop = m.begs ? 0 : y * (m.lies ? 0.83 : 0.62) * d.sit;
+    const up = (m.begs ? m.begs * d.sit : m.lies ? 0 : Math.asin(Math.min(0.9, drop / (2 * z)))) + (bounding ? 0.12 * rock(phase) : 0) + hops * 0.18;
     // turned round its hind legs' hips
     e.set(up, 0, 0);
     part.compose(at.set(0, y - drop + bob, z), q.setFromEuler(e), one);
@@ -101,12 +110,12 @@ export function posePet(m: PetModel, d: Doing, base: Matrix4, t: number, out: Pa
     part.compose(at.set(m.neck[0], m.neck[1] - 0.07 * low, m.neck[2] - 0.03 * low), q.setFromEuler(e), one);
     out.head.multiplyMatrices(out.body, part);
     if (m.tail) {
-        e.set(0, 0, Math.sin(t * m.wag) * m.wide * (d.glad >= 0 && !d.no ? 1.5 : 1 + 0.8 * (d.wags ?? 0)));
+        e.set(m.begs ? -0.8 * up : 0, 0, Math.sin(t * m.wag) * m.wide * (d.glad >= 0 && !d.no ? 1.5 : 1 + 0.8 * (d.wags ?? 0)));
         part.compose(at.set(...(m.root as [number, number, number])), q.setFromEuler(e), one);
         out.tail.multiplyMatrices(out.body, part);
     }
     for (let i = 0; i < 4; i++) {
-        const fore = i < 2, down = m.lies ? 1.43 * d.sit : fore ? -up : 1.32 * d.sit - up;
+        const fore = i < 2, down = m.lies ? 1.43 * d.sit : m.begs ? (fore ? 0.35 * d.sit : -up) : fore ? -up : 1.32 * d.sit - up;
         stepAt(gait, i, phase, y, stride, much, leg);
         part.makeRotationX(leg.turn + down + (i ? 0 : 1.9 * (d.paw ?? 0))).setPosition(i % 2 ? x : -x, y + leg.up, fore ? -z : z);
         out.legs[i]!.multiplyMatrices(out.body, part);

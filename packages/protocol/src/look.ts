@@ -26,7 +26,7 @@ export type HatKind = 'none' | 'beanie' | 'cap' | 'sunhat';
 export type Accessory = 'glasses' | 'scarf' | 'beard' | 'bag';
 
 /** An animal that follows the player (apps/client/src/pets/). */
-export type PetKind = 'none' | 'dog' | 'cat' | 'moose';
+export type PetKind = 'none' | 'dog' | 'cat' | 'moose' | 'squirrel';
 
 export const LOOK_VERSION = 1;
 
@@ -88,7 +88,12 @@ export const ACCESSORIES: Opt<Accessory>[] = [
 ];
 export const PETS: Opt<PetKind>[] = [
     { value: 'none', label: 'Inget' }, { value: 'dog', label: 'Hund' }, { value: 'cat', label: 'Katt' }, { value: 'moose', label: 'Älgkalv' },
+    { value: 'squirrel', label: 'Jätteekorre' },
 ];
+/** Animals nobody can choose who hasn't been given it (`ownPet` of the player, deploy/cloudflare/set-pet.sh). */
+export const GIVEN_PETS: readonly PetKind[] = ['squirrel'];
+/** May somebody who has been given `own` ('' : nothing) have this animal along? */
+export const mayHave = (pet: PetKind | undefined, own: string) => !pet || pet === own || !GIVEN_PETS.includes(pet);
 
 export const DEFAULT_LOOK: CharacterLook = {
     skin: '#F3C9A5', style: 'short', hair: '#5A3B2E', top: 'jacket', jacket: KULLER.falurott, bottom: 'trousers', trousers: '#3B4A6B',
@@ -232,4 +237,10 @@ export function decodeLook(code: string | undefined | null, strict = false): Cha
 /** The look of a player who never made a figure: the random one their name always gave. */
 export function lookFromSeed(seed: string): CharacterLook {
     return seed ? randomLook(seededRandom(seed)) : DEFAULT_LOOK;
+}
+
+/** A look code as somebody may wear it who has been given `own`: without the animal when that is another's. */
+export function wornLook(code: string, own: string): string {
+    const l = decodeLook(code);
+    return !l || mayHave(l.pet, own) ? code : encodeLook({ ...l, pet: undefined });
 }
