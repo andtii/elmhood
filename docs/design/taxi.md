@@ -85,7 +85,7 @@ stranger wants, is a new way to reach a child. The owner decided on 2026-12-31 (
 **anybody else may ask, and the driver answers yes or no, every time**. What keeps the rider safe is that they get out when they
 like: the car stops for it by itself, and nothing the driver does can keep them in. What keeps the driver safe is the question,
 putting anybody out, and taking nobody at all. The server decides all of it, not the page, and there is no asking across a
-block. (What a rider sees: `taxi-friends-rider.jpg`.) Nothing new is written or said to anybody: a question is a name and two buttons.
+block. (What a rider sees: `taxi-friends-rider.jpg`; the question: `taxi-asks.jpg`.) Nothing new is written or said to anybody: a question is a name and two buttons.
 
 ## Trips
 
