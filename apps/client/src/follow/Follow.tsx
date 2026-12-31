@@ -9,6 +9,9 @@ import { panels } from '../hud/panels.ts';
 import { Icon } from '../hud/icons.tsx';
 import { canFollow, nearest, type Other } from './follow.ts';
 import { follow, gateOf, startFollow, stopFollow } from './state.ts';
+import { bikes } from '../bikes/store.ts';
+import { isCarId } from '../taxi/carIds.ts';
+import { carIn } from '../taxi/taxis.ts';
 import './follow.css';
 
 const EVERY_MS = 250;
@@ -18,6 +21,8 @@ export const Follow = component((ctx) => {
     const pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
     const look = () => {
         const now = performance.now(), others: Other[] = [];
+        // (nobody walks after anybody out of a car, one's own or a friend's)
+        if (isCarId(bikes.mine) || carIn.id) { if (follow.near) follow.near = null; return; }
         for (const [id, r] of remotes) {
             if (r.kind !== 'player' || !r.samples.length || !canFollow(gateOf(id))) continue;
             poseAt(r, now, pose);
