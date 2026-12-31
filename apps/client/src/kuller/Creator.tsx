@@ -24,6 +24,8 @@ import { makePreview } from './Preview.ts';
 import { creator, closeCreator } from './creatorState.ts';
 import { COSTUMES } from './costume.ts';
 import { suit, setSuit } from '../heroes/suit.ts';
+import { mayHave } from '@elmhood/protocol';
+import { account } from '../account/store.ts';
 import { heroDayAt } from '../heroes/day.ts';
 import { serverNow } from '../net/clock.ts';
 import { pressed } from '../start/times.ts';
@@ -150,7 +152,7 @@ export const Creator = component((ctx) => {
                     </div>
                     <h2>Djur som följer dig</h2>
                     <div class="kc-pills" role="radiogroup">
-                        {PETS.map((o) => (
+                        {PETS.filter((o) => !account.info || mayHave(o.value, account.info.pet ?? '')).map((o) => (
                             <button type="button" role="radio" aria-checked={(l.pet ?? 'none') === o.value} class={(l.pet ?? 'none') === o.value ? 'kc-pill on' : 'kc-pill'}
                                 data-kind="pet" data-value={o.value}
                                 onClick={() => set({ ...st.look, pet: o.value })}>{o.label}</button>

@@ -5,7 +5,7 @@
 
 import { jsonReply, notOurs } from './api.ts';
 import { checkName, type Blocklist } from './names.ts';
-import { decodeLook, encodeLook, randomLook, seededRandom } from './look.ts';
+import { decodeLook, encodeLook, randomLook, seededRandom, wornLook } from './look.ts';
 import { GUEST_CODE, LOOK_MEMBERS } from './members.ts';
 import { hmacText, newPid, newSecret, sha256Hex, signJoinToken, TOKEN_SECONDS, type JoinClaims, type PlayerKind } from './jointoken.ts';
 
@@ -41,13 +41,14 @@ export type PlayerRow = {
     role: Role;
     nameRefused: string;     // key of a name a moderator took away
     owner: boolean;          // the game's owner: an admin nobody can act on (set-admin.sh --owner)
+    ownPet: string;          // the animal only they may have along (look.ts, GIVEN_PETS; set-pet.sh), or ''
 };
 
 /** What an account may do beyond playing (admin.ts). */
 export type Role = '' | 'moderator' | 'admin';
 
 /** A player like any other. */
-export const PLAIN = { bannedUntil: null, bannedWhy: '', bannedBy: '', role: '' as Role, nameRefused: '', owner: false };
+export const PLAIN = { bannedUntil: null, bannedWhy: '', bannedBy: '', role: '' as Role, nameRefused: '', owner: false, ownPet: '' };
 
 export const isBanned = (p: PlayerRow, sec: number) => (p.bannedUntil ?? 0) > sec;
 
@@ -154,7 +155,8 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     if (typeof body !== 'object') return json({ error: 'Trasig förfrågan.' }, 400);
 
     const sec = Math.floor(now / 1000);
-    const deviceLook = cleanLookCode(body.look);
+    // (an animal that is given out is never a new player's; nor does a token say so: joinReply)
+    const said = cleanLookCode(body.look), deviceLook = said && wornLook(said, '');
 
     let secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
     let hash = secret ? await sha256Hex(secret) : '';
@@ -205,12 +207,13 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
 
 /** A fresh token for `p`, and its session cookie. `extra`: more for the reply (signing in). */
 export async function joinReply(req: Request, p: PlayerRow, secret: string, key: string, sec: number, status: number, extra: object = {}): Promise<Response> {
-    const claims: JoinClaims = { v: 1, pid: p.pid, kind: p.kind, name: p.name, look: p.look, exp: sec + TOKEN_SECONDS };
+    const look = wornLook(p.look, p.ownPet);
+    const claims: JoinClaims = { v: 1, pid: p.pid, kind: p.kind, name: p.name, look, exp: sec + TOKEN_SECONDS };
     const token = await signJoinToken(claims, key);
     const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
     // sent every time, so the year counts from the last visit
     const cookie = `${SESSION_COOKIE}=${secret}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${COOKIE_SECONDS}`;
-    return json({ token, pid: p.pid, name: p.name, look: p.look, kind: p.kind, exp: claims.exp, ...extra }, status, { 'set-cookie': cookie });
+    return json({ token, pid: p.pid, name: p.name, look, kind: p.kind, exp: claims.exp, ...extra }, status, { 'set-cookie': cookie });
 }
 
 /**
@@ -236,7 +239,7 @@ export async function handleProfile(req: Request, store: PlayerStore, cfg: JoinC
     if (cfg.allowProfile && !(await cfg.allowProfile(hash))) return json({ error: 'För många ändringar. Vänta en stund.' }, 429);
     const wanted = body.name === undefined ? null : checkName(body.name, cfg.blocklist);
     if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
-    const look = body.look === undefined ? null : cleanLookCode(body.look);
+    const said = body.look === undefined ? null : cleanLookCode(body.look), look = said && wornLook(said, p.ownPet);
     if (body.look !== undefined && !look) return json({ error: 'Okänd figur.' }, 400);
     if (look && look !== p.look && cfg.members && p.kind !== 'account') return json({ error: LOOK_MEMBERS, code: GUEST_CODE }, 403);
     if (wanted && wanted.key === p.nameRefused) return json({ error: NAME_REFUSED }, 400);
@@ -261,7 +264,7 @@ type MemoryPlayers = {
 /** A kept row as a player (a dev file may be from before it had all its fields). */
 export const memoryPlayer = (p: PlayerRow): PlayerRow => ({
     id: p.id, pid: p.pid, kind: p.kind, name: p.name, nameKey: p.nameKey, look: p.look ?? '', bannedUntil: p.bannedUntil,
-    bannedWhy: p.bannedWhy ?? '', bannedBy: p.bannedBy ?? '', role: p.role ?? '', nameRefused: p.nameRefused ?? '', owner: p.owner ?? false,
+    bannedWhy: p.bannedWhy ?? '', bannedBy: p.bannedBy ?? '', role: p.role ?? '', nameRefused: p.nameRefused ?? '', owner: p.owner ?? false, ownPet: p.ownPet ?? '',
 });
 
 /** Players and sessions in memory (tests; the dev middleware saves `rows` to a file). */

@@ -23,6 +23,8 @@ export type AccountInfo = {
     kind: PlayerKind | 'none';
     /** moderators and admins get a way to the admin page */
     role: Role;
+    /** the animal only they may have along (look.ts, GIVEN_PETS), or '' */
+    pet?: string;
     name: string;
     methods: SignInMethod[];
     /** what this server has set up; all false: signing in is off. `members`: talking, writing in a

@@ -39,7 +39,7 @@ export const Pets = component((ctx) => {
     root.name = 'pets';
     const three = useThree();
     const all = new Map<number, Entry>(), near: Entry[] = [];
-    const kinds = { dog: new Drawn('dog', root, MOST), cat: new Drawn('cat', root, MOST), moose: new Drawn('moose', root, MOST) };
+    const kinds = { dog: new Drawn('dog', root, MOST), cat: new Drawn('cat', root, MOST), moose: new Drawn('moose', root, MOST), squirrel: new Drawn('squirrel', root, 1) };
     const o: Owner = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, away: false, emote: '' };
     const playing = new Set<number>(), hiding = new Set<number>();
     const base = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ'), p = new Vector3(), s = new Vector3();

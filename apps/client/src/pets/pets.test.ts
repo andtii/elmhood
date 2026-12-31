@@ -5,7 +5,7 @@ import { newParts, petModel, posePet, type Doing, type Pet } from './models.ts';
 import { petOf, playersIn, waits } from './owners.ts';
 import { leap, stepAt, type Gait } from '../wildlife/gait.ts';
 
-const KINDS: Pet[] = ['dog', 'cat', 'moose'];
+const KINDS: Pet[] = ['dog', 'cat', 'moose', 'squirrel'];
 const still: Doing = { v: 0, gait: 0, sit: 0, glad: -1, no: false, look: 0 };
 const v = new Vector3();
 function low(g: BufferGeometry, m: Matrix4) {
@@ -20,7 +20,8 @@ describe('the animals', () => {
         for (const k of KINDS) for (const sit of [0, 1]) {
             const m = petModel(k), out = newParts();
             posePet(m, { ...still, sit }, new Matrix4().makeScale(m.size, m.size, m.size), 0, out);
-            for (const l of out.legs) expect(Math.abs(low(m.leg, l)), `${k} sit ${sit}`).toBeLessThan(0.06);
+            // (one that sits up has its fore paws at its chest)
+            for (const l of m.begs && sit ? out.legs.slice(2) : out.legs) expect(Math.abs(low(m.leg, l)), `${k} sit ${sit}`).toBeLessThan(0.06);
             expect(low(m.body, out.body), `${k} sit ${sit}`).toBeGreaterThan(-0.06);
         }
     });

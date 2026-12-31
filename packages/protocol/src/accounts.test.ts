@@ -238,3 +238,25 @@ test('new guests are counted by address, one IPv6 household as one, and capped a
     assert.equal((await handleJoin(join({ name: 'Annan' }), store, cfg, '2001:db8:9:9::5', NOW)).status, 201, 'another household');
     assert.equal((await handleJoin(join({ name: 'I morgon' }), store, cfg, '2001:db8:1:2::5', NOW + 86_400_000)).status, 201, 'the next day');
 });
+
+test('an animal that is given to one player is nobody else\'s', async () => {
+    const store = memoryPlayerStore(), cfg = { key: KEY };
+    const look = encodeLook({ ...DEFAULT_LOOK, hat: 'cap', pet: 'squirrel' }), bare = encodeLook({ ...DEFAULT_LOOK, hat: 'cap' });
+    const first = await handleJoin(join({ name: 'Bo', look }), store, cfg, 'ip', NOW), cookie = cookieOf(first);
+    assert.equal(((await first.json()) as JoinReply).look, bare);
+    const worn = async () => {
+        const j = (await (await handleProfile(profile({ look }, { cookie }), store, cfg, NOW)).json()) as JoinReply;
+        return ((await verifyJoinToken(j.token, [KEY], NOW / 1000)) as JoinClaims).look;
+    };
+    assert.equal(await worn(), bare);
+    assert.equal(store.rows.players[0]!.look, bare);
+    store.rows.players[0]!.ownPet = 'squirrel';
+    assert.equal(await worn(), look);
+    assert.equal(store.rows.players[0]!.look, look);
+    // taken back: gone at the next join, whatever the profile says
+    store.rows.players[0]!.ownPet = '';
+    assert.equal(((await (await handleJoin(join({}, { cookie }), store, cfg, 'ip', NOW)).json()) as JoinReply).look, bare);
+    // the others' animals are everybody's
+    const dog = encodeLook({ ...DEFAULT_LOOK, pet: 'dog' });
+    assert.equal(((await (await handleProfile(profile({ look: dog }, { cookie }), store, cfg, NOW)).json()) as JoinReply).look, dog);
+});

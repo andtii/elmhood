@@ -107,6 +107,8 @@ const ADDED: [table: string, column: string, type: string][] = [
     ['players', 'banned_by', `TEXT NOT NULL DEFAULT ''`],
     ['players', 'name_refused', `TEXT NOT NULL DEFAULT ''`],
     ['players', 'owner', `INTEGER NOT NULL DEFAULT 0`],
+    // the animal only they may have along (set-pet.sh)
+    ['players', 'own_pet', `TEXT NOT NULL DEFAULT ''`],
     ['sessions', 'via', `TEXT NOT NULL DEFAULT ''`],
     ['blocks', 'mute', `INTEGER NOT NULL DEFAULT 0`],
 ];
@@ -145,11 +147,11 @@ export async function keepRun(db: D1Database, id: string, started: number, text:
     ]);
 }
 
-const PLAYER = ['id', 'pid', 'kind', 'name', 'name_key', 'look', 'banned_until', 'banned_why', 'banned_by', 'role', 'name_refused', 'owner'].map((c) => `p.${c}`).join(', ');
-type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; look: string; banned_until: number | null; banned_why: string; banned_by: string; role: Role; name_refused: string; owner: number };
+const PLAYER = ['id', 'pid', 'kind', 'name', 'name_key', 'look', 'banned_until', 'banned_why', 'banned_by', 'role', 'name_refused', 'owner', 'own_pet'].map((c) => `p.${c}`).join(', ');
+type Row = { id: string; pid: string; kind: PlayerKind; name: string; name_key: string; look: string; banned_until: number | null; banned_why: string; banned_by: string; role: Role; name_refused: string; owner: number; own_pet: string };
 const toPlayer = (r: Row): PlayerRow => ({
     id: r.id, pid: r.pid, kind: r.kind, name: r.name, nameKey: r.name_key, look: r.look ?? '', bannedUntil: r.banned_until,
-    bannedWhy: r.banned_why, bannedBy: r.banned_by, role: r.role, nameRefused: r.name_refused, owner: !!r.owner,
+    bannedWhy: r.banned_why, bannedBy: r.banned_by, role: r.role, nameRefused: r.name_refused, owner: !!r.owner, ownPet: r.own_pet,
 });
 
 export function d1PlayerStore(db: D1Database): PlayerStore {

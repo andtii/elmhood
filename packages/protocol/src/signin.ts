@@ -5,6 +5,7 @@
 // Shared by the Worker (D1 store, deploy/cloudflare/src/players.ts) and the dev middleware
 // (apps/client/vite.config.ts). Not exported from index.ts: the page uses signinTypes.ts.
 // Design: docs/design/sign-in.md.
+import { wornLook } from './look.ts';
 import { jsonReply, notOurs } from './api.ts';
 import { addressKey, bannedText, cleanLookCode, cookieValue, isBanned, joinReply, memoryPlayer, memoryPlayerStore, PLAIN, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
 import { hmacText, newPid, newSecret, sha256Hex } from './jointoken.ts';
@@ -217,7 +218,7 @@ async function info(c: Ctx): Promise<Response> {
     const methods = p?.kind === 'account' ? await c.store.credentialsOf(p.id) : [];
     const on = signInOn(c.cfg);
     return jsonReply({
-        kind: p?.kind ?? 'none', name: p?.name ?? '', role: p?.role ?? '',
+        kind: p?.kind ?? 'none', name: p?.name ?? '', role: p?.role ?? '', pet: p?.ownPet ?? '',
         methods: methods.map(({ id, type, label, created }) => ({ id, type, label, created })),
         can: { email: !!c.cfg.sendCode, google: !!c.cfg.google, passkey: on, members: on && !!c.cfg.members },
     } satisfies AccountInfo);
@@ -308,7 +309,7 @@ async function newAccount(c: Ctx): Promise<Response> {
     const address = await addressKey(c.cfg.key, c.ip);
     if (c.cfg.allowNew && !(await c.cfg.allowNew(address))) return refuse(no(429, 'För många nya spelare härifrån just nu. Försök igen om en minut.'));
     if (await c.store.isBarred(address, c.sec)) return refuse(no(403, 'Någon härifrån är avstängd från spelet, så just nu går det inte att skapa ett konto.'));
-    const p: PlayerRow = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'account', name: wanted.name, nameKey: wanted.key, look: cleanLookCode(c.body.look) ?? '', ...PLAIN };
+    const p: PlayerRow = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'account', name: wanted.name, nameKey: wanted.key, look: wornLook(cleanLookCode(c.body.look) ?? '', ''), ...PLAIN };
     const secret = newSecret();
     const r = await c.store.newAccount(p, { ...cred, playerId: p.id }, await sha256Hex(secret), c.sec, cred.type);
     if (r === 'name taken') return refuse(no(409, 'Det namnet är upptaget. Välj ett annat.'));
