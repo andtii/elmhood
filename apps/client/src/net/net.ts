@@ -20,7 +20,7 @@ import { RIDE_ANIM } from '../trains/ride.ts';
 import { save } from '../storage.ts';
 import { onRoster, clearRoster, rosterOnWelcome, rosterWire } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
-import { rideRefused } from '../taxi/ui.ts';
+import { rideRefused, rideWire } from '../taxi/ui.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
 import { cardsOnWelcome } from '../games/cards.ts';
@@ -323,6 +323,7 @@ function onMessage(m: ServerMessage) {
             arcadeLink.onLine?.(true);
             break;
         case 'bikes': onBikes(m.list); break;
+        case 'ride': rideWire.onMsg(m); break;   // may one ride along in a taxi (taxi/along.ts)
         case 'online': hud.players = m.players; break;
         case 'fires': onFires(m.list); break;
         case 'queue': behindCars.rooms = m.rooms; break;

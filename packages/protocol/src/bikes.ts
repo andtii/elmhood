@@ -40,9 +40,18 @@ export const ALONG_SLOW = 2;
 export const ALONG_REACH = 4;
 /** Whoever is to be let out is out after so long (ms), whatever the driver's or their own page does. */
 export const ALONG_OUT = 8000;
-/** Client -> server, about taxi `bike` that somebody drives. Whoever rides along: `in`, `out` (now), `stop` (let me out).
- *  Its driver: `put` rider `who` out (for as long as they drive), `shut` (take nobody), `open`. */
-export type RideMsg = { type: 'ride'; action: 'in' | 'out' | 'stop' | 'put' | 'shut' | 'open'; bike: number; who: number };
+/** A question to a driver counts so long, and so does a yes (ms); after a no one doesn't ask them again for so long. */
+export const ASK_MS = 20000;
+export const ASK_AFTER_NO = 60000;
+/** So many at most wait for one driver's answer. */
+export const ASKS_MOST = 3;
+/** Client -> server, about taxi `bike` that somebody drives. Whoever rides along: `in` (a friend of the driver's, or one they have
+ *  said yes to, is in; anybody else has asked by it), `out` (now), `stop` (let me out). Its driver: `yes` or `no` to `who`, who
+ *  asked; `put` rider `who` out (for as long as they drive), `shut` (take nobody), `open`. */
+export type RideMsg = { type: 'ride'; action: 'in' | 'out' | 'stop' | 'yes' | 'no' | 'put' | 'shut' | 'open'; bike: number; who: number };
+/** Server -> client. To the driver: `ask`, `who` wants to ride along. To whoever asked: `asked` (the driver has the question),
+ *  then `yes` (get in: ASK_MS) or `no`; `who` is the driver. */
+export type RideOutMsg = { type: 'ride'; what: 'ask' | 'asked' | 'yes' | 'no'; who: number; name: string };
 
 /** Client -> server: get on bicycle `bike`, or leave the one ridden, in place `slot` or (0) loose. */
 export type BikeMsg = { type: 'bike'; action: 'take' | 'leave'; bike: number; slot: number; x: number; y: number; z: number; yaw: number };

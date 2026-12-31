@@ -1,4 +1,4 @@
-// Riding along in a friend's taxi, as this page has it: whose one may get into, in at the server's word, along with it, out.
+// Riding along in somebody's taxi, as this page has it: whose one may get into or ask to, the question and the answer, in at the server's word, along with it, out.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RideMsg } from '@elmhood/protocol';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
@@ -7,9 +7,11 @@ import { remotes } from '../net/net.ts';
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { ridden } from '../vehicles/rider.ts';
 import { rideView } from '../rideview/state.ts';
-import { alongStep, askIn, askOut, atTheWheel, fareSeatTaken, friendsTaxi, lettingOut, onSeat, ridesTaxi, takeNobody } from './along.ts';
+import { alongStep, askIn, askOut, answerAsks, atTheWheel, drivenTaxi, fareSeatTaken, lettingOut, onSeat, promptBy, ridesTaxi, takeNobody } from './along.ts';
 import { BAYS } from './rank.ts';
-import { alongTaxi, carIn } from './taxis.ts';
+import { alongTaxi, carIn, mine } from './taxis.ts';
+import { me } from '../state.ts';
+import { rideWire, taxiPress, taxiUi } from './ui.ts';
 
 vi.mock('../world/terrain.ts', async (real) => ({ ...(await real<object>()), heightAt: () => 100, standAt: () => 100 }));
 vi.mock('../bikes/wheelGround.ts', async (real) => ({ ...(await real<object>()), underOnPath: () => 100 }));
@@ -35,17 +37,16 @@ beforeEach(() => {
 });
 const getIn = () => { askIn(CAR); onBikes([car({ along: [ME, 0, 0] })]); expect(step()).toBe(true); };
 
-describe('along in a friend\'s taxi', () => {
-    it('is offered by a friend\'s only, with a seat free and a driver who takes people', () => {
-        expect(friendsTaxi(501.5, 100, -500)?.id).toBe(CAR);
-        expect(friendsTaxi(510, 100, -500)).toBeNull();
-        onBikes([car({ along: [1, 2, 0] })]); expect(friendsTaxi(501.5, 100, -500)).not.toBeNull();
-        drives(500, -500, 'taxi'); expect(friendsTaxi(501.5, 100, -500)).toBeNull();   // (a townsperson has the last seat)
+describe('along in somebody\'s taxi', () => {
+    it('is offered by one somebody drives, with a seat free and a driver who takes people', () => {
+        expect(drivenTaxi(501.5, 100, -500)?.id).toBe(CAR);
+        expect(drivenTaxi(510, 100, -500)).toBeNull();
+        onBikes([car({ along: [1, 2, 0] })]); expect(drivenTaxi(501.5, 100, -500)).not.toBeNull();
+        drives(500, -500, 'taxi'); expect(drivenTaxi(501.5, 100, -500)).toBeNull();   // (a townsperson has the last seat)
         drives(500, -500);
-        onBikes([car({ along: [1, 2, 3] })]); expect(friendsTaxi(501.5, 100, -500)).toBeNull();
-        onBikes([car({ shut: true })]); expect(friendsTaxi(501.5, 100, -500)).toBeNull();
-        onBikes([car()]); befriend('p_bo'); expect(friendsTaxi(501.5, 100, -500)).toBeNull();
-        onBikes([car({ rider: 0 })]); befriend('p_ann'); expect(friendsTaxi(501.5, 100, -500)).toBeNull();
+        onBikes([car({ along: [1, 2, 3] })]); expect(drivenTaxi(501.5, 100, -500)).toBeNull();
+        onBikes([car({ shut: true })]); expect(drivenTaxi(501.5, 100, -500)).toBeNull();
+        onBikes([car({ rider: 0 })]); expect(drivenTaxi(501.5, 100, -500)).toBeNull();
     });
     it('one is in when the server says so, not before, and goes where it goes', () => {
         askIn(CAR);
@@ -95,5 +96,35 @@ describe('along in a friend\'s taxi', () => {
         atTheWheel(); takeNobody(true); atTheWheel(); takeNobody(false);
         expect(actions()).toEqual(['shut']);
         bikes.mine = 0;
+    });
+    it('a friend just gets in; anybody else asks, waits, and is in with a yes', () => {
+        expect(promptBy(CAR)).toEqual({ prompt: 'with', who: 'Ann' });
+        befriend('p_bo');
+        expect(promptBy(CAR).prompt).toBe('ask');
+        askIn(CAR); expect(actions()).toEqual(['in']);
+        rideWire.onMsg({ type: 'ride', what: 'asked', who: ANN, name: 'Ann' });
+        expect(promptBy(CAR).prompt).toBe('asked');
+        askIn(CAR); expect(actions()).toEqual(['in']);          // (once is enough)
+        me.position.set(501.5, 100, -500);
+        rideWire.onMsg({ type: 'ride', what: 'yes', who: ANN, name: 'Ann' });
+        expect(actions()).toEqual(['in', 'in']);                // at once, standing by it
+        onBikes([car({ along: [ME, 0, 0] })]); expect(step()).toBe(true);
+        askOut(); step(); onBikes([car()]);
+        expect(promptBy(CAR).prompt).toBe('ask');               // every time anew
+        rideWire.onMsg({ type: 'ride', what: 'no', who: ANN, name: 'Ann' });
+        expect(drivenTaxi(501.5, 100, -500)).toBeNull();        // not again for a while
+    });
+    it('a driver answers those who ask one at a time, and a question nobody answers goes', () => {
+        bikes.mine = CAR; mine.on = true; remotes.set(BO, { name: 'Bo', samples: [] } as never);
+        taxiPress.take = true;                                  // (pressed for something else, before)
+        rideWire.onMsg({ type: 'ride', what: 'ask', who: ANN, name: 'Ann' });
+        rideWire.onMsg({ type: 'ride', what: 'ask', who: BO, name: 'Bo' });
+        answerAsks(); expect(sent).toEqual([]); expect(taxiUi.asks.map((a) => a.name)).toEqual(['Ann', 'Bo']);
+        taxiPress.pass = true; answerAsks(); answerAsks();
+        expect(sent.map((m) => [m.action, m.who])).toEqual([['no', ANN]]); expect(taxiUi.asks.map((a) => a.name)).toEqual(['Bo']);
+        taxiPress.take = true; answerAsks(); expect(sent.at(-1)).toMatchObject({ action: 'yes', who: BO }); expect(taxiUi.asks).toEqual([]);
+        rideWire.onMsg({ type: 'ride', what: 'ask', who: BO, name: 'Bo' });
+        answerAsks(performance.now() + 21000); expect(taxiUi.asks).toEqual([]);
+        bikes.mine = 0; mine.on = false;
     });
 });

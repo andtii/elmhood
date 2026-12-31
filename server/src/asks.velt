@@ -1,0 +1,95 @@
+// Who has asked a driver to ride along in their taxi, and what they were told (the owner, q1000: friends get in at once, anybody
+// else asks, every time). A yes is for that one rider with that one driver, for ASK_MS, and used up by getting in. Plain
+// synchronous state, kept inside World behind its Mutex; nothing is stored.
+import { ASK_MS, ASK_AFTER_NO, ASKS_MOST } from "../../packages/protocol/src/bikes";
+
+type Ask = { driver: i64; at: number; yes: bool }; // `at`: ms (performance.now) of the question, or of the yes
+
+export class RideAsks {
+  private asks: Map<i64, Ask> = new Map<i64, Ask>(); // by who asks: one at a time
+  private noes: Map<string, number> = new Map<string, number>(); // "<who> <driver>" -> until when they don't ask again
+
+  /** `rider` asks `driver`; `a` and `b` are who they are, for as long as a no counts (a public id: a new connection is the same player). Why not, or "". */
+  ask(rider: i64, driver: i64, a: string, b: string, now: number): string {
+    this.old(now);
+    if (this.asks.has(rider)) {
+      return "Du har redan frågat, vänta på svar";
+    }
+    if (this.noes.has(`${a} ${b}`)) {
+      return "Föraren sa nej, vänta en minut";
+    }
+    let n: number = 0;
+    for (const q of this.asks.values()) {
+      if (q.driver == driver && !q.yes) {
+        n++;
+      }
+    }
+    if (n >= ASKS_MOST) {
+      return "Flera frågar redan, vänta lite";
+    }
+    this.asks.set(rider, { driver, at: now, yes: false });
+    return "";
+  }
+
+  /** `driver` answers `rider`; false: they haven't asked, or it was too long ago. */
+  answer(driver: i64, rider: i64, yes: bool, a: string, b: string, now: number): bool {
+    this.old(now);
+    const q = this.asks.get(rider);
+    if (q == null || q.driver != driver || q.yes) {
+      return false;
+    }
+    if (yes) {
+      this.asks.set(rider, { driver, at: now, yes: true });
+    } else {
+      this.asks.delete(rider);
+      this.noes.set(`${a} ${b}`, now + ASK_AFTER_NO);
+    }
+    return true;
+  }
+
+  /** Whether `driver` has said yes to `rider`, and it still counts. */
+  granted(rider: i64, driver: i64, now: number): bool {
+    this.old(now);
+    const q = this.asks.get(rider);
+    return q != null && q.yes && q.driver == driver;
+  }
+
+  /** `client` got in, or is gone. */
+  forget(client: i64) {
+    this.asks.delete(client);
+  }
+
+  /** `driver` drives no longer, that ride is over: so are the questions about it. */
+  over(driver: i64) {
+    const gone: i64[] = [];
+    for (const [who, q] of this.asks) {
+      if (q.driver == driver) {
+        gone.push(who);
+      }
+    }
+    for (const who of gone) {
+      this.asks.delete(who);
+    }
+  }
+
+  private old(now: number) {
+    const gone: i64[] = [];
+    for (const [who, q] of this.asks) {
+      if (now - q.at > ASK_MS) {
+        gone.push(who);
+      }
+    }
+    for (const who of gone) {
+      this.asks.delete(who);
+    }
+    const free: string[] = [];
+    for (const [key, until] of this.noes) {
+      if (now >= until) {
+        free.push(key.clone());
+      }
+    }
+    for (const key of free) {
+      this.noes.delete(key);
+    }
+  }
+}

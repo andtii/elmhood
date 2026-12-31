@@ -65,8 +65,8 @@ import { CAR, Car, type Wheel } from '../taxi/car.ts';
 import { look as lookRound, round } from '../taxi/around.ts';
 import { mine as myTaxi, outOf, rankEmpty, SPECS, taxiNear, type CarKind } from '../taxi/taxis.ts';
 import { RANK, bayOf } from '../taxi/rank.ts';
-import { taxiPress, taxiUi } from '../taxi/ui.ts';
-import { alongStep, askIn, askOut, atTheWheel, driverOfTaxi, friendsTaxi, lettingOut, onSeat as onTaxiSeat, ridesTaxi, showFriends } from '../taxi/along.ts';
+import { cardUp, taxiPress, taxiUi } from '../taxi/ui.ts';
+import { alongStep, answerAsks, askIn, askOut, atTheWheel, drivenTaxi, lettingOut, onSeat as onTaxiSeat, promptBy, ridesTaxi, showFriends } from '../taxi/along.ts';
 import { feel } from '../monster/feel.ts';
 import { ringStops } from '../monster/track.ts';
 import { say } from '../hud/say.ts';
@@ -412,9 +412,9 @@ export const Player = component((ctx) => {
         if (bikes.mine) { getOff(b, true); return; }
         if (ridesTaxi()) { askOut(); return; }
         if (busy() || travel.target || !afoot()) return;
-        const { x, y, z } = b.curr, at = nearestBike(x, y, z, BIKE_REACH), friend = at ? null : friendsTaxi(x, y, z), cab = at || friend ? null : taxiNear(x, y, z);
+        const { x, y, z } = b.curr, at = nearestBike(x, y, z, BIKE_REACH), theirs = at ? null : drivenTaxi(x, y, z), cab = at || theirs ? null : taxiNear(x, y, z);
         if (at) getOn(b, at);
-        else if (friend) { if (hands.held) hands.release(hands.held); askIn(friend.id); }
+        else if (theirs) { if (hands.held) hands.release(hands.held); askIn(theirs.id); }
         else if (cab) getIn(b, cab);
     };
     /** One at a machine or a game's table: a board under the arm is put down before it. */
@@ -473,8 +473,8 @@ export const Player = component((ctx) => {
         if (car) return Math.abs(car.ride.v) < 0.5 && !car.pulling ? 'out' : '';
         if (ridesTaxi()) return 'off';
         if (!afoot() || sk.has || vehicleUi.riding || onTrain() || busy() || travel.target || hands.held) return '';
-        const friend = friendsTaxi(x, y, z);
-        if (friend) { const who = driverOfTaxi(friend.id); if (taxiUi.who !== who) taxiUi.who = who; return 'with'; }
+        const theirs = drivenTaxi(x, y, z);
+        if (theirs) { const { prompt, who } = promptBy(theirs.id); if (taxiUi.who !== who) taxiUi.who = who; return prompt; }
         const cab = taxiNear(x, y, z), empty = cab ? '' : rankEmpty(x, z), kind = cab?.kind || empty;
         if (kind && taxiUi.kind !== kind) taxiUi.kind = kind;
         return cab ? 'in' : empty ? 'none' : '';
@@ -572,7 +572,7 @@ export const Player = component((ctx) => {
         }
         // in a bus or at its door (buses/riding.ts): sitting, the seat carries us
         turnBus.set = NaN; turnBus.add = 0;
-        // along in a friend's taxi (taxi/along.ts): its seat moves us
+        // along in somebody's taxi (taxi/along.ts): its seat moves us
         const along = alongStep(b, !busy() && !travel.target, dt, turnBus);
         if (along) intent.jump = false;
         const seated = along || afoot() && (!busRide.key && boatNear(b) ? boatStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && balloonNear(b) ? balloonStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && planeNear(b) ? planeStep(b, !travel.target, dt, intent.ahead, turnBus) : busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus));
@@ -818,7 +818,7 @@ export const Player = component((ctx) => {
         // the controller's right stick, but not behind a map or a game's own picture
         if (!still || selfie.on) { const x = steerStick(input.axes[2]!), y = steerStick(input.axes[3]!); if (x || y) look(-x * PAD_TURN * dt, -y * PAD_LIFT * dt); }
         // Y: a trick's grab on a board; the view from outside, seated in a bus or a train; the other prompt there is, else the view
-        const second = input.button('Y') && !sk.on && !still && !rideView.can && (car ? taxiUi.offer && !!(taxiPress.pass = true) : pressSecond());
+        const second = input.button('Y') && !sk.on && !still && !rideView.can && (car ? cardUp() && !!(taxiPress.pass = true) : pressSecond());
         // (sitting in a bus or a train: the view from outside it, rideview/)
         if (!mini.playing && (input.justPressed('view') || (!sk.on && !still && !second && input.justPressed('hold')) || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
@@ -838,7 +838,7 @@ export const Player = component((ctx) => {
         // with no prompt up it still gets one off a bicycle or a board under way. A tapped prompt is its own
         setTurn(whose(ways));
         // on a controller its X does it too, where there is nothing to pick up, put down, throw or do a trick with
-        const xPress = input.justPressed('bike') || (input.button('X') && !still && !sk.on && !sk.carrying && !hud.carry && !taxiUi.offer && !taxiUi.road);
+        const xPress = input.justPressed('bike') || (input.button('X') && !still && !sk.on && !sk.carrying && !hud.carry && !cardUp() && !taxiUi.road);
         const x = xTap.what || (xPress ? xTurn.what : '');
         if (x) ways[x].press(b);
         else if (xPress && !linbana.ride && !boardKey(b)) bikeKey(b);
@@ -919,8 +919,9 @@ export const Player = component((ctx) => {
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
         // (not the same press as the prompt's: a board just taken would be put down again)
-        if (!sk.on && !(xPress && input.button('X')) && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else if (mini.prompt === 'down' && myTurn('minigolf') && !hands.held && !touch.grabPressed) miniSummer.pressed = true; else hands.press(); }
+        if (!sk.on && !(xPress && input.button('X')) && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road && !taxiUi.asks.length) taxiPress.road = true; else if (cardUp()) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else if (mini.prompt === 'down' && myTurn('minigolf') && !hands.held && !touch.grabPressed) miniSummer.pressed = true; else hands.press(); }
         touch.grabPressed = false;
+        answerAsks();   // (whoever asks to come along in our taxi)
         if (taxiPress.road) { taxiPress.road = false; if (car) toRoad(b); lookIn = 0; }
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
         if (hud.carry !== carry) hud.carry = carry;
@@ -1013,7 +1014,7 @@ export const Player = component((ctx) => {
 
         // draw between the last two ticks
         drawn.lerpVectors(b.prev, b.curr, alpha());
-        const cab = onTaxiSeat(drawn);   // (along in a friend's taxi: where that is drawn now)
+        const cab = onTaxiSeat(drawn);   // (along in somebody's taxi: where that is drawn now)
         const nx = drawn.x, ny = drawn.y, nz = drawn.z;
         // mid-teleport, me.position already points at the destination (the streamer loads it)
         if (!travel.target) { me.position.copy(drawn); me.velocity.copy(b.vel); }

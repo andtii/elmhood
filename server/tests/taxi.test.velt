@@ -1,10 +1,11 @@
 // Riding along in a friend's taxi: the seats, being let out and put out (bikes.velt), and on a real server with a join key that
-// nobody gets in but a friend of the driver's (world.velt `rideIn`), and that everybody is out when they should be.
+// a friend of the driver's gets in and anybody else asks first (world.velt `rideIn`, asks.velt), and that everybody is out when they should be.
 import { PROTOCOL_VERSION, decodeServer } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { Bikes, Bike } from "../src/bikes";
-import { bikeId, ALONG_OUT, BIKE_EVERY } from "../../packages/protocol/src/bikes";
+import { RideAsks } from "../src/asks";
+import { bikeId, ALONG_OUT, BIKE_EVERY, ASK_MS, ASK_AFTER_NO } from "../../packages/protocol/src/bikes";
 import { delay } from "velt/time";
 import { mintKind } from "./token.test";
 import { pass } from "./friends.test";
@@ -93,6 +94,39 @@ export function test_let_out_and_put_out() {
   assertEq(b.getIn(2, car, false), "");
 }
 
+export function test_asking() {
+  const q = new RideAsks();
+  assertEq(q.ask(2, 1, "bo", "ann", 0), "");
+  assertEq(q.granted(2, 1, 0), false);
+  assertEq(q.ask(2, 1, "bo", "ann", 1000), "Du har redan frågat, vänta på svar");
+  // only the one who was asked answers, once
+  assertEq(q.answer(3, 2, true, "bo", "cy", 1000), false);
+  assertEq(q.answer(1, 2, true, "bo", "ann", 1000), true);
+  assertEq(q.answer(1, 2, true, "bo", "ann", 1000), false);
+  // a yes is for that driver, for a while, and once
+  assertEq(q.granted(2, 3, 1000), false);
+  assertEq(q.granted(2, 1, 1000 + ASK_MS), true);
+  assertEq(q.granted(2, 1, 1001 + ASK_MS), false);
+  assertEq(q.ask(2, 1, "bo", "ann", 30000), "");
+  assertEq(q.answer(1, 2, true, "bo", "ann", 30000), true);
+  q.forget(2);
+  assertEq(q.granted(2, 1, 30000), false);
+  // a no: not that driver again for a minute, a new connection neither; another driver may be asked
+  assertEq(q.ask(2, 1, "bo", "ann", 40000), "");
+  assertEq(q.answer(1, 2, false, "bo", "ann", 40000), true);
+  assertEq(q.ask(9, 1, "bo", "ann", 40000 + ASK_AFTER_NO - 1), "Föraren sa nej, vänta en minut");
+  assertEq(q.ask(9, 3, "bo", "cy", 41000), "");
+  assertEq(q.ask(2, 1, "bo", "ann", 40000 + ASK_AFTER_NO), "");
+  // not too many at one driver; and that ride over, all of it is
+  assertEq(q.ask(4, 1, "d", "ann", 100001), "");
+  assertEq(q.ask(5, 1, "e", "ann", 100001), "");
+  assertEq(q.ask(6, 1, "f", "ann", 100001), "Flera frågar redan, vänta lite");
+  assertEq(q.answer(1, 4, true, "d", "ann", 100001), true);
+  q.over(1);
+  assertEq(q.granted(4, 1, 100001), false);
+  assertEq(q.ask(6, 1, "f", "ann", 100001), "");
+}
+
 async function say(ws: WebSocket, x: number, anim: string, v: number = 0) {
   await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: v, vy: 0, vz: 0, anim } }));
 }
@@ -122,6 +156,10 @@ async function news(ws: WebSocket): Promise<string> {
       const text = msg.message.clone();
       return text;
     }
+    if (msg.type === "ride") {
+      const text = `${msg.what} ${msg.who} ${msg.name}`;
+      return text;
+    }
     if (msg.type === "bikes") {
       const first = msg.list[0];
       return seats(first);
@@ -131,7 +169,7 @@ async function news(ws: WebSocket): Promise<string> {
   return "nothing";
 }
 
-export async function test_only_friends_get_in() {
+export async function test_friends_get_in_and_others_ask() {
   const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
   const url = `ws://127.0.0.1:${server.port}/ws`;
   const ann = await join(url, "p_annannanna", "Ann", NEAR);
@@ -150,23 +188,44 @@ export async function test_only_friends_get_in() {
   assertEq(await news(bo), "Vänta tills taxin stannar");
   await say(ann, 10, "drive");
 
-  // a stranger's changed page asks, says who its friends are itself, and has them in a pass of its own making
-  await ride(cy, "in");
-  assertEq(await news(cy), "-");    // (the taxi was taken)
-  assertEq(await news(cy), "Man åker bara med sina vänner");
+  // a stranger doesn't get in: she is asked, whatever its page says of friends (a pass of its own making; an old one hers doesn't answer)
   await cy.send(JSON.stringify({ type: "friends", pass: pass("another-key-0123456789", "p_cycycycycy", ["p_annannanna"], Math.floor(Date.now() / 1000) + 600) }));
-  await delay(BIKE_EVERY + 50);
-  await ride(cy, "in");
-  let said = await news(cy);
-  if (said != "Man åker bara med sina vänner") {
-    said = await news(cy);    // (the forged pass was refused first)
-  }
-  assertEq(said, "Man åker bara med sina vänner");
-  // an old pass, kept by one she is no longer friends with: hers doesn't name them
   await befriend(cy, "p_cycycycycy", ["p_annannanna"]);
+  assertEq(await news(cy), "-");    // (the taxi was taken)
+  let said = await news(cy);        // (the forged pass is refused)
+  assertEq(said != "" && !said.startsWith("asked"), true);
+  await ride(cy, "in");
+  assertEq(await news(cy), "asked 1 Ann");
+  assertEq(await news(ann), "-");
+  assertEq(await news(ann), "ask 3 Cy");
+  // nobody else answers for her, and asking twice is no yes
+  await ride(cy, "yes", 3);
+  await ride(bo, "yes", 3);
   await delay(BIKE_EVERY + 50);
   await ride(cy, "in");
-  assertEq(await news(cy), "Man åker bara med sina vänner");
+  assertEq(await news(cy), "Du har redan frågat, vänta på svar");
+  // a yes: in, once
+  await ride(ann, "yes", 3);
+  assertEq(await news(cy), "yes 1 Ann");
+  await delay(BIKE_EVERY + 50);
+  await ride(cy, "in");
+  assertEq(await news(cy), "3,0,0");
+  assertEq(await news(ann), "3,0,0");
+  assertEq(await news(bo), "3,0,0");
+  await ride(cy, "out");
+  assertEq(await news(cy), "-");
+  assertEq(await news(ann), "-");
+  assertEq(await news(bo), "-");
+  // the next ride is another question; a no, and not again for a while
+  await delay(BIKE_EVERY + 50);
+  await ride(cy, "in");
+  assertEq(await news(cy), "asked 1 Ann");
+  assertEq(await news(ann), "ask 3 Cy");
+  await ride(ann, "no", 3);
+  assertEq(await news(cy), "no 1 Ann");
+  await delay(BIKE_EVERY + 50);
+  await ride(cy, "in");
+  assertEq(await news(cy), "Föraren sa nej, vänta en minut");
 
   // a friend from too far away, then from beside it
   await say(bo, 60, "idle");
@@ -177,7 +236,6 @@ export async function test_only_friends_get_in() {
   await delay(BIKE_EVERY + 50);
   await ride(bo, "in");
   assertEq(await news(bo), "2,0,0");
-  assertEq(await news(ann), "-");
   assertEq(await news(ann), "2,0,0");
 
   // she blocks him: let out, and not in again
@@ -187,7 +245,7 @@ export async function test_only_friends_get_in() {
   assertEq(await news(bo), "-");
   await delay(BIKE_EVERY + 50);
   await ride(bo, "in");
-  assertEq(await news(bo), "Man åker bara med sina vänner");
+  assertEq(await news(bo), "Föraren tar inte med någon just nu");
   await ann.close();
   await bo.close();
   await cy.close();

@@ -147,8 +147,8 @@ export class Bikes {
     return true;
   }
 
-  /** `client` gets into `id`, which somebody drives (that they may: World.rideIn). `full`: a townsperson has the last seat. Why not, or "". */
-  getIn(client: i64, id: i64, full: bool): string {
+  /** Why `client` can't get into `id`, or "": nobody drives it, no seat, or its driver takes nobody (or not them). `full`: a townsperson has the last seat. */
+  noRoom(client: i64, id: i64, full: bool): string {
     const r = this.recs.get(id);
     if (r == null || r.bike.rider == 0) {
       return "Ingen kör den taxin nu";
@@ -160,12 +160,29 @@ export class Bikes {
       return "Föraren tar inte med någon just nu";
     }
     const seats = (full ? ALONG_SEATS - 1 : ALONG_SEATS) as i64;
+    let i: i64 = 0;
+    while (i < seats) {
+      if (i >= (r.along.length as i64) || r.along[i] == 0) {
+        return "";
+      }
+      i++;
+    }
+    return "Taxin är full";
+  }
+
+  /** `client` gets into `id`, which somebody drives (that they may: World.rideIn). Why not, or "". */
+  getIn(client: i64, id: i64, full: bool): string {
+    const why = this.noRoom(client, id, full);
+    const r = this.recs.get(id);
+    if (why != "" || r == null) {
+      return why;
+    }
     while (r.along.length < ALONG_SEATS) {
       r.along.push(0);
       r.due.push(0);
     }
     let i: i64 = 0;
-    while (i < seats) {
+    while (i < (r.along.length as i64)) {
       if (r.along[i] == 0) {
         r.along[i] = client as number;
         r.due[i] = 0;

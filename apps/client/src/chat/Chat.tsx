@@ -18,7 +18,7 @@ import { promptTaken } from '../hud/promptFree.ts';
 import { myTurn, xTurn } from '../hud/xTurn.ts';
 import { boardUi } from '../skateboard/ui.ts';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
-import { taxiUi } from '../taxi/ui.ts';
+import { cardUp, taxiUi } from '../taxi/ui.ts';
 import { seatUi } from '../seats/state.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
 import { chat, chatInput, leaveChat, nameOf, openChat, sayChat, takeOffer } from './store.ts';
@@ -147,7 +147,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <PromptButton cls={(fingers() && hud.carry) || (xTurn.what && !(taxiUi.offer && myTurn('taxi'))) || (taxiUi.road && !taxiUi.offer) || boardUi.alt || seatUi.act ? 'up' : ''} icon="chat" text={offerText()} k="C" pad={seatUi.act ? null : 'Y'} press={takeOffer} />
+                <PromptButton cls={(fingers() && hud.carry) || (xTurn.what && !(cardUp() && myTurn('taxi'))) || (taxiUi.road && !cardUp()) || boardUi.alt || seatUi.act ? 'up' : ''} icon="chat" text={offerText()} k="C" pad={seatUi.act ? null : 'Y'} press={takeOffer} />
             )}
         </>
     );

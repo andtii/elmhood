@@ -149,6 +149,7 @@ export class TripRun {
             this.way = null;
             taxiUi.offer = `${t.from.name} → ${t.to.name} · ${fare(this.metres)} kr`;
         }
+        if (taxiUi.asks.length) return;   // (the card is somebody's who asks to come along: along.ts)
         if (taxiPress.take) { taxiPress.take = false; this.set('fetch'); this.appear(t.from); return; }
         if (taxiPress.pass || this.wait <= 0) { taxiPress.pass = false; this.end(NEXT); }
     }
