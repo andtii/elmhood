@@ -14,7 +14,7 @@ type Rec = {
   // while somebody drives it:
   along: number[]; // who rides along, by seat (0: nobody); empty: nobody has
   due: number[]; // by seat: when whoever sits there is out at the latest (0: nobody asked)
-  barred: i64[]; // those its driver has put out
+  barred: string[]; // those its driver has put out, by who they are (World's playerKey: a new connection is the same player)
   shut: bool; // its driver takes nobody
 };
 
@@ -152,8 +152,9 @@ export class Bikes {
     this.asked.delete(client);
   }
 
-  /** Why `client` can't get into `id`, or "": nobody drives it, no seat, or its driver takes nobody (or not them). `full`: a townsperson has the last seat. */
-  noRoom(client: i64, id: i64, full: bool): string {
+  /** Why `client` can't get into `id`, or "": nobody drives it, no seat, or its driver takes nobody (or not them). `key`: who they are, whatever their connection;
+   *  `full`: a townsperson has the last seat. */
+  noRoom(client: i64, key: string, id: i64, full: bool): string {
     const r = this.recs.get(id);
     if (r == null || r.bike.rider == 0) {
       return "Ingen kör den taxin nu";
@@ -161,7 +162,7 @@ export class Bikes {
     if (this.riddenBy(client) != 0 || this.alongIn(client) != 0) {
       return "Du åker redan";
     }
-    if (r.shut || has(r.barred, client)) {
+    if (r.shut || r.barred.includes(key)) {
       return "Föraren tar inte med någon just nu";
     }
     const seats = (full ? ALONG_SEATS - 1 : ALONG_SEATS) as i64;
@@ -176,8 +177,8 @@ export class Bikes {
   }
 
   /** `client` gets into `id`, which somebody drives (that they may: World.rideIn). Why not, or "". */
-  getIn(client: i64, id: i64, full: bool): string {
-    const why = this.noRoom(client, id, full);
+  getIn(client: i64, key: string, id: i64, full: bool): string {
+    const why = this.noRoom(client, key, id, full);
     const r = this.recs.get(id);
     if (why != "" || r == null) {
       return why;
@@ -239,13 +240,13 @@ export class Bikes {
   }
 
   /** `driver` puts `who` out of what they drive; not in again while they drive it. */
-  putOut(driver: i64, who: i64, now: number) {
+  putOut(driver: i64, who: i64, key: string, now: number) {
     const id = this.riddenBy(driver);
     const r = this.recs.get(id);
     if (id == 0 || r == null || this.alongIn(who) != id) {
       return;
     }
-    r.barred.push(who);
+    r.barred.push(key.clone());
     this.letOut(who, now);
   }
 

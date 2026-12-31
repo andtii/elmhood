@@ -1373,7 +1373,10 @@ export class World {
         this.bikes.letOut(id, now);
         break;
       case "put":
-        this.bikes.putOut(id, who, now);
+        const o = this.members.get(who);
+        if (o != null) {
+          this.bikes.putOut(id, who, playerKey(who, o), now);
+        }
         break;
       case "shut":
         this.bikes.setShut(id, true);
@@ -1411,14 +1414,14 @@ export class World {
       return;
     }
     const full = d.state.anim == FARE_ANIM;
-    const why = this.bikes.noRoom(id, bike, full);
+    const why = this.bikes.noRoom(id, playerKey(id, m), bike, full);
     if (why != "") {
       r.error = why;
       return;
     }
     if (this.rideFriends(id, m, driver, d) || this.rideAsks.granted(id, driver, now)) {
       this.rideAsks.forget(id);
-      r.error = this.bikes.getIn(id, bike, full);
+      r.error = this.bikes.getIn(id, playerKey(id, m), bike, full);
       return;
     }
     const no = this.rideAsks.ask(id, driver, playerKey(id, m), playerKey(driver, d), now);
