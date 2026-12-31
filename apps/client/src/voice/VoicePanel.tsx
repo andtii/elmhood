@@ -49,7 +49,7 @@ export const VoicePanel = component((ctx) => {
         // on a touch screen the mic button (touch/TouchControls.tsx) shows the state: only say why
         // voice doesn't work, when it doesn't
         if (fingers()) return (v.message || VOICE_DEBUG || inCall) ? (
-            <div class="voice touch" onPointerDown={stop}>
+            <div class="voice voice-line" onPointerDown={stop}>
                 {inCall && <CallLine />}
                 {v.message && <div class="voice-msg">{v.message}</div>}
                 {VOICE_DEBUG && <VoiceDebug />}

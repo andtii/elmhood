@@ -136,9 +136,9 @@
 @media (min-width: 560px) and (max-height: 500px) {
   .hud.touch-ui:has(.board-banner) { --below-board: calc(var(--edge-t) + 100px); }
 }
-.hud:has(.board-banner) .hud-say, .hud:has(.board-banner) .voice.touch { top: var(--below-board); }
-.hud:has(:is(.hud-banner, .bus-note, .radio-now, .mu-banner, .lk-pill:not(.lk-back))):has(.hud-say) .voice.touch { top: calc(var(--banner-top) + 104px); }
+.hud:has(.board-banner) .hud-say, .hud:has(.board-banner) .voice-line { top: var(--below-board); }
+.hud:has(:is(.hud-banner, .bus-note, .radio-now, .mu-banner, .lk-pill:not(.lk-back))):has(.hud-say) .voice-line { top: calc(var(--banner-top) + 104px); }
 
-.hud:has(.board-banner):has(.hud-say) .voice.touch { top: calc(var(--below-board) + 58px); }
-.hud:has(.board-time, .board-spot) :is(.hud-say, .voice.touch) { margin-top: 38px; }
+.hud:has(.board-banner):has(.hud-say) .voice-line { top: calc(var(--below-board) + 58px); }
+.hud:has(.board-time, .board-spot) :is(.hud-say, .voice-line) { margin-top: 38px; }
 .hud:has(.board-time, .board-result) .hud-say { display: none; }
