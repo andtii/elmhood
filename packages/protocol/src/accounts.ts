@@ -5,7 +5,7 @@
 
 import { jsonReply, notOurs } from './api.ts';
 import { checkName, type Blocklist } from './names.ts';
-import { decodeLook, encodeLook, randomLook, seededRandom, wornLook } from './look.ts';
+import { DEFAULT_LOOK, decodeLook, encodeLook, randomLook, seededRandom, wornLook } from './look.ts';
 import { GUEST_CODE, LOOK_MEMBERS } from './members.ts';
 import { hmacText, newPid, newSecret, sha256Hex, signJoinToken, TOKEN_SECONDS, type JoinClaims, type PlayerKind } from './jointoken.ts';
 
@@ -205,10 +205,14 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     return joinReply(req, p, secret!, cfg.key, sec, fresh ? 201 : 200);
 }
 
+/** Signed for a player who has no look yet, the figure their own page draws: with an empty one the game
+ *  server takes the page's word for it (`whoFrom`, server.velt), an animal that is another's too. */
+const BARE_LOOK = encodeLook(DEFAULT_LOOK);
+
 /** A fresh token for `p`, and its session cookie. `extra`: more for the reply (signing in). */
 export async function joinReply(req: Request, p: PlayerRow, secret: string, key: string, sec: number, status: number, extra: object = {}): Promise<Response> {
     const look = wornLook(p.look, p.ownPet);
-    const claims: JoinClaims = { v: 1, pid: p.pid, kind: p.kind, name: p.name, look, exp: sec + TOKEN_SECONDS };
+    const claims: JoinClaims = { v: 1, pid: p.pid, kind: p.kind, name: p.name, look: look || BARE_LOOK, exp: sec + TOKEN_SECONDS };
     const token = await signJoinToken(claims, key);
     const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
     // sent every time, so the year counts from the last visit

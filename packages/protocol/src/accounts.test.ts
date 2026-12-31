@@ -30,7 +30,7 @@ test('a first visit makes a guest, a signed token and a session cookie', async (
     assert.equal(j.kind, 'guest');
     assert.match(j.pid, /^p_[A-Za-z0-9]{10}$/);
     const c = (await verifyJoinToken(j.token, [KEY], NOW / 1000)) as JoinClaims;
-    assert.deepEqual(c, { v: 1, pid: j.pid, kind: 'guest', name: 'Åsa', look: '', exp: NOW / 1000 + 300 });
+    assert.deepEqual(c, { v: 1, pid: j.pid, kind: 'guest', name: 'Åsa', look: encodeLook(DEFAULT_LOOK), exp: NOW / 1000 + 300 });
     // the store keeps only the cookie's hash
     const secret = cookieValue(set.split(';')[0]!, SESSION_COOKIE)!;
     assert.ok(!JSON.stringify(store.rows).includes(secret));
@@ -256,6 +256,11 @@ test('an animal that is given to one player is nobody else\'s', async () => {
     // taken back: gone at the next join, whatever the profile says
     store.rows.players[0]!.ownPet = '';
     assert.equal(((await (await handleJoin(join({}, { cookie }), store, cfg, 'ip', NOW)).json()) as JoinReply).look, bare);
+    // a profile without a look: the reply says so, but what is signed is never empty (the server would take the page's own)
+    store.rows.players[0]!.look = '';
+    const none = (await (await handleJoin(join({}, { cookie }), store, cfg, 'ip', NOW)).json()) as JoinReply;
+    assert.equal(none.look, '');
+    assert.equal(((await verifyJoinToken(none.token, [KEY], NOW / 1000)) as JoinClaims).look, encodeLook(DEFAULT_LOOK));
     // the others' animals are everybody's
     const dog = encodeLook({ ...DEFAULT_LOOK, pet: 'dog' });
     assert.equal(((await (await handleProfile(profile({ look: dog }, { cookie }), store, cfg, NOW)).json()) as JoinReply).look, dog);
