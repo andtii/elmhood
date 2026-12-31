@@ -4,12 +4,13 @@
 // the player is near, let go when far; the pad, its bank and the boards are solid (one trimesh
 // each rink). The lamps are in the lamp map (sky/lamps.ts). Mounted inside <Physics>.
 import { component } from 'sigx';
-import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
+import { Color, Group, Mesh, MeshStandardMaterial, type Points } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
 import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
-import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
+import { environment } from '../sky/environment.ts';
+import { addLamps, lampHalos, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
@@ -44,9 +45,9 @@ function surface(r: Rink, y: number, base: Color, line: Color): MeshBuilder {
     return m;
 }
 
-/** The pad's bank down to the ground, the boards and the lamp posts; null while the ground isn't there. */
-function solid(r: Rink, y: number): { m: MeshBuilder; lamps: Lamp[] } | null {
-    const m = new MeshBuilder(), o = outline(r, 1.5);
+/** The pad's bank down to the ground, the boards and the lamp posts, and the lamps' `panes` for themselves (they glow at night); null while the ground isn't there. */
+function solid(r: Rink, y: number): { m: MeshBuilder; panes: MeshBuilder; lamps: Lamp[] } | null {
+    const m = new MeshBuilder(), panes = new MeshBuilder(), o = outline(r, 1.5);
     // the bank: from the pad's edge out and down to the ground, as wide as twice its height
     const foot = o.map((p) => {
         let d = 0.5, g = heightAt(p.x, p.z);
@@ -82,13 +83,13 @@ function solid(r: Rink, y: number): { m: MeshBuilder; lamps: Lamp[] } | null {
         const ax = (x + hx) / 2, az = (z + hz) / 2;
         standingBox(m, ax, az, y + POST - 0.12, y + POST - 0.04, 0.04, 0.95, ux, uz, WOOD);
         standingBox(m, hx, hz, y + POST - 0.26, y + POST - 0.08, 0.2, 0.14, ux, uz, HEAD);
-        standingBox(m, hx, hz, y + POST - 0.29, y + POST - 0.26, 0.17, 0.11, ux, uz, LIGHT);
+        standingBox(panes, hx, hz, y + POST - 0.32, y + POST - 0.26, 0.17, 0.11, ux, uz, LIGHT);
         lamps.push({ x: hx, y: y + POST - 0.3, z: hz, r: 26, k: 0.9 });
     }
-    return { m, lamps };
+    return { m, panes, lamps };
 }
 
-type Made = { rink: Rink; group: Group; collider: number; ice: Mesh; court: Mesh };
+type Made = { rink: Rink; group: Group; collider: number; ice: Mesh; court: Mesh; halos: Points };
 
 export const Rinks = component((ctx) => {
     const root = new Group();
@@ -97,12 +98,15 @@ export const Rinks = component((ctx) => {
     const iceMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.05 });
     iceMat.defines = { NO_WEATHER: '' };     // the ice is kept clear of snow
     const courtMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    // (dark by day, lit as the town's street lamps are)
+    const paneMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: LIGHT, emissiveIntensity: 0 });
     const rapier = useRapier();
     const made = new Map<string, Made>();
 
     const drop = (d: Made) => {
         dropCollider(rapier.world, d.collider);
         d.group.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
+        d.halos.geometry.dispose();
         d.group.removeFromParent();
         removeLamps(`rink-${d.rink.id}`);
         removeFloor(`rink-${d.rink.id}`);
@@ -115,6 +119,7 @@ export const Rinks = component((ctx) => {
         lookIn -= dt;
         if (lookIn > 0) return;
         lookIn = 0.5;
+        paneMat.emissiveIntensity = 2.2 * (1 - environment.daylight);
         const px = me.position.x, pz = me.position.z, R = rapier.rapier, world = rapier.world;
         for (const r of RINKS) {
             const d = Math.hypot(r.x - px, r.z - pz), have = made.get(r.id);
@@ -135,21 +140,22 @@ export const Rinks = component((ctx) => {
             const collider = solidMesh(world, R, tm);
             const group = new Group();
             const ice = new Mesh(surface(r, y + 0.01, ICE, ICE_LINE).geometry(), iceMat), court = new Mesh(top.geometry(), courtMat), rest = new Mesh(s.m.geometry(), solidMat);
+            const panes = new Mesh(s.panes.geometry(), paneMat), halos = lampHalos(s.lamps);
             ice.receiveShadow = court.receiveShadow = rest.receiveShadow = true;
             rest.castShadow = true;
             ice.visible = skating.ice; court.visible = !skating.ice;
-            group.add(ice, court, rest);
+            group.add(ice, court, rest, panes, halos);
             root.add(group);
             addLamps(`rink-${r.id}`, s.lamps);
             // whoever lands on the rink (a jump, the map) stands on its pad, not in the ground under it
             addFloor(`rink-${r.id}`, (x, z) => (edgeDistance(r, x, z) <= 0.3 ? y : null));
-            made.set(r.id, { rink: r, group, collider, ice, court });
+            made.set(r.id, { rink: r, group, collider, ice, court, halos });
         }
     });
 
     ctx.onUnmounted(() => {
         for (const d of [...made.values()]) drop(d);
-        solidMat.dispose(); iceMat.dispose(); courtMat.dispose();
+        solidMat.dispose(); iceMat.dispose(); courtMat.dispose(); paneMat.dispose();
     });
     return () => <primitive object={root} />;
 });
