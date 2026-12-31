@@ -17,6 +17,7 @@ import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, overrides, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
+import { makeStars } from './stars.ts';
 import { curtainOf, makeCurtain, shownHere, ShownShower } from './curtain.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
 import { BakedLook, cloudBottom, fogReach, inCellar, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
@@ -65,14 +66,14 @@ export const Sky = component((ctx) => {
     gl.toneMapping = ACESFilmicToneMapping;
     gl.toneMappingExposure = 0.5;
 
-    const dome = makeDome(), u = dome.uniforms;
+    const dome = makeDome(), u = dome.uniforms, stars = makeStars(u);
     // (a rainbow, and a shower far off, are made the first time there is one)
     const bowAt = new Group();
     let bow: ReturnType<typeof makeRainbow> | null = null, curtain: ReturnType<typeof makeCurtain> | null = null;
     const shown = new ShownShower();
     // the image-based light comes from a dome of its own, sharing the uniforms
     const bakeDome = makeDome();
-    bakeDome.mat.uniforms = { ...u, uZenith: { value: light.above }, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
+    bakeDome.mat.uniforms = { ...u, uZenith: { value: light.above }, uMoonK: { value: 0 }, uSunK: { value: 0 } };
     const envScene = new Scene();
     envScene.add(bakeDome.mesh);
     const pmrem = new PMREMGenerator(gl);
@@ -121,7 +122,7 @@ export const Sky = component((ctx) => {
         const l = inCellar(lightAt(q, light), down);
 
         u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
-        u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
+        u.uGlowK.value = l.glowK; u.uGrey.value = l.grey;
         u.uFogK.value = smooth(e.fog, 0.05, 0.75);
         u.uCloud.value = overrides.noClouds ? 0 : e.cloudCover;
         const coming = shownHere(e.seen);
@@ -138,6 +139,7 @@ export const Sky = component((ctx) => {
         u.uMoonDir.value.copy(moonDir); u.uMoonK.value = smooth(q.moon, -1, 3) * (1 - l.grey) * (0.25 + 0.75 * l.night);
         u.uMoonRight.value.crossVectors(moonDir, up).normalize();
         u.uMoonUp.value.crossVectors(u.uMoonRight.value, moonDir);
+        stars.set(t, l.stars, gl.domElement.height);
         // clouds take the sky's own light: white by day, red at sunset, barely there at night
         u.uCloudLit.value.copy(l.horizon).lerp(WHITE, 0.62 * smooth(q.sun, -2, 12));
         cloudBottom(l, u.uCloudDark.value);
@@ -224,11 +226,12 @@ export const Sky = component((ctx) => {
     // the graphics card was taken and given back: what was baked is gone
     gl.domElement.addEventListener('webglcontextrestored', bake);
 
-    ctx.onUnmounted(() => { gl.domElement.removeEventListener('webglcontextrestored', bake); env?.dispose(); pmrem.dispose(); dome.dispose(); bakeDome.dispose(); bow?.dispose(); curtain?.dispose(); gl.shadowMap.autoUpdate = true; });
+    ctx.onUnmounted(() => { gl.domElement.removeEventListener('webglcontextrestored', bake); env?.dispose(); pmrem.dispose(); dome.dispose(); stars.dispose(); bakeDome.dispose(); bow?.dispose(); curtain?.dispose(); gl.shadowMap.autoUpdate = true; });
 
     return () => (
         <>
             <primitive object={dome.mesh} />
+            <primitive object={stars.group} />
             <primitive object={doorHalos} />
             <primitive object={bowAt} />
             <hemisphereLight ref={fill} args={['#dfeaf3', '#5f6b4a', 0.15]} />

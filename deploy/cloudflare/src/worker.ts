@@ -12,6 +12,8 @@
 //   - /folkan (Folkets Hus' programme for the posters on the house) too, from the house's start page,
 //     read at most once a week while someone asks, and its posters' pictures (`/folkan?img=<id>`), kept in
 //     storage (packages/protocol/src/folkan.ts).
+//   - /iss (the space station's orbit, from CelesTrak or SatNOGS) and /starlink (the newest launches') too: asked for at most twice a day while
+//     someone plays, and kept in storage (packages/protocol/src/iss.ts).
 //   - /weather (SMHI's forecast, MET Norway's rain radar, and with TRAFIKVERKET_API_KEY what is
 //     measured by the road just now) is answered by the Durable Object too, from a cache it fills at
 //     most every 30 minutes (5 for the radar and what is measured) while someone asks (packages/protocol/src/weather.ts).
@@ -69,6 +71,7 @@ import { EventsFeed, IMAGE_GAP_MS } from '../../../packages/protocol/src/eventsF
 import { EVENTS_PATH } from '../../../packages/protocol/src/events.ts';
 import { readBoard, WishesFeed, WISHES_PATH } from '../../../packages/protocol/src/wishes.ts';
 import { FolkanFeed, FOLKAN_PATH } from '../../../packages/protocol/src/folkan.ts';
+import { IssFeed, ISS_PATH, StarlinkFeed, STARLINK_PATH } from '../../../packages/protocol/src/iss.ts';
 import { DOTS_PATH, handleDots } from '../../../packages/protocol/src/dots.ts';
 import { d1DotStore, ensureDotsSchema, forgetDots } from './dots.ts';
 import { FOUND_PATH, handleFound } from '../../../packages/protocol/src/found.ts';
@@ -178,7 +181,7 @@ const PORT = 8080;
 const SIZE = 'lite';
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
-const WORKER_PATHS = new Set(['/notes', '/weather', '/wishes', '/folkan', '/plays']);
+const WORKER_PATHS = new Set(['/notes', '/weather', '/wishes', '/folkan', '/iss', '/starlink', '/plays']);
 /** The Durable Object answers /events itself, from the kommun's calendar page; an iCalendar feed
  *  (or a source named on purpose) is the game server's. */
 const eventsHere = (env: Env) => !env.EVENTS_ICS_URL && ['', 'auto', 'almhult'].includes((env.EVENTS_SOURCE ?? '').trim().toLowerCase());
@@ -467,6 +470,10 @@ export class GameServer extends DurableObject<Env> {
         fetch: (url, init) => fetch(url, init),
         store: { get: (k) => this.ctx.storage.get(k), put: (k, v) => this.ctx.storage.put(k, v), delete: async (k) => { await this.ctx.storage.delete(k); } },
     });
+    /** the space station's orbit (iss.ts): asked for twice a day at most and only while somebody asks, kept in storage */
+    private orbits: ConstructorParameters<typeof IssFeed>[0] = { fetch: (url, init) => fetch(url, init), store: { get: (k) => this.ctx.storage.get(k), put: (k, v) => this.ctx.storage.put(k, v) } };
+    private iss = new IssFeed(this.orbits);
+    private starlink = new StarlinkFeed(this.orbits);
     private wishes = new WishesFeed({ fetch: (url, init) => fetch(url, init), get: () => this.ctx.storage.get('wishes'), put: (b) => this.ctx.storage.put('wishes', b) });
     /** when the rounds are next asked for (null: not while nobody plays; gameSave.ts) */
     private roundsAt: number | null = null;
@@ -533,6 +540,8 @@ export class GameServer extends DurableObject<Env> {
         }
         if (path === WEATHER_PATH) return this.weather.reply();
         if (path === WISHES_PATH) return this.wishes.reply();
+        if (path === ISS_PATH) return this.iss.reply();
+        if (path === STARLINK_PATH) return this.starlink.reply();
         if (path === FOLKAN_PATH) return this.folkan.reply(request.url);
         if (path === PLAYS_PATH) return handlePlays(request, this.playStore(), this.playLimiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
         if (WORKER_PATHS.has(path)) return this.notes(request);

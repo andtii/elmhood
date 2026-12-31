@@ -133,6 +133,7 @@ export const Menu = component(() => {
                 <footer class="menu-foot">
                     <small>{CREDITS}</small>
                     <small>Väder: SMHI och MET Norway (<a href="https://creativecommons.org/licenses/by/4.0/deed.sv" target="_blank" rel="noopener">CC BY 4.0</a>), Trafikverket</small>
+                    <small>Stjärnor: Yale Bright Star Catalogue. ISS och Starlink: <a href="https://celestrak.org/" target="_blank" rel="noopener">CelesTrak</a>, <a href="https://db.satnogs.org/" target="_blank" rel="noopener">SatNOGS</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.sv" target="_blank" rel="noopener">CC BY-SA 4.0</a>)</small>
                     <small>Flygplan: {PLANE_FEEDS.filter((f) => f.on).map((f) => <><a href={f.home} target="_blank" rel="noopener">{f.name}</a>{f.licence && <> (<a href={f.licence} target="_blank" rel="noopener">ODbL</a>)</>}, </>)}rutter: adsbdb</small>
                 </footer>
             </section>

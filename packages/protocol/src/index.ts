@@ -98,6 +98,7 @@ export * from './costume.ts';
 export * from './adventure.ts';
 export * from './ride.ts';
 export * from './folkan.ts';
+export * from './iss.ts';
 export { barriersOff, StreetSides } from './barriersOff.ts';
 export { pavementsOf, pavementsOn, type Paving, type SeenPavement } from './pavements.ts';
 export { stripLines, villaFronts } from './villaFronts.ts';

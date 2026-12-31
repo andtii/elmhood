@@ -37,7 +37,7 @@ const GROUPS: [string, RegExp][] = [
     ['gatans saker', /^(tile: |props|shops|bus-stops|routine|bicycles|event-billboard)/],
     ['fordon', /^(traffic|buses|trains)/],
     ['folk', /^(townsfolk|commuters|remote-players|pets|\(nested SkinnedMesh)/],
-    ['himmel', /^(sky|rain|snow)$/],
+    ['himmel', /^(sky|stars|constellations|rain|snow)$/],
     ['ballonger', /^balloon/],
 ];
 export const groupOf = (label: string) => GROUPS.find(([, re]) => re.test(label))?.[0] ?? 'annat';

@@ -5,9 +5,11 @@
 export const LAT = 56.551, LON = 14.137;
 
 const RAD = Math.PI / 180, DAY = 86_400_000;
-const OBLIQUITY = 23.4397 * RAD;
+export const OBLIQUITY = 23.4397 * RAD;
 /** days since J2000 */
 const days = (ms: number) => ms / DAY - 10957.5;
+/** How far the Earth has turned under the stars (rad, at Greenwich). */
+export const siderealAt = (ms: number) => (280.46061837 + 360.98564736629 * days(ms)) * RAD;
 
 /** Degrees: height above the horizon, and the compass direction clockwise from north. */
 export type SkyPos = { elevation: number; azimuth: number };
@@ -16,8 +18,7 @@ export type SkyPos = { elevation: number; azimuth: number };
 function horizontal(ms: number, l: number, b: number, out: SkyPos): SkyPos {
     const ra = Math.atan2(Math.sin(l) * Math.cos(OBLIQUITY) - Math.tan(b) * Math.sin(OBLIQUITY), Math.cos(l));
     const dec = Math.asin(Math.sin(b) * Math.cos(OBLIQUITY) + Math.cos(b) * Math.sin(OBLIQUITY) * Math.sin(l));
-    const sidereal = (280.46061837 + 360.98564736629 * days(ms) + LON) * RAD;
-    const H = sidereal - ra, phi = LAT * RAD;
+    const H = siderealAt(ms) + LON * RAD - ra, phi = LAT * RAD;
     const h = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) / RAD;
     const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) / RAD + 180;
     // the air lifts what is near the horizon by about half a degree
@@ -28,7 +29,7 @@ function horizontal(ms: number, l: number, b: number, out: SkyPos): SkyPos {
 }
 
 /** The sun's ecliptic longitude (rad). */
-function sunLongitude(ms: number): number {
+export function sunLongitude(ms: number): number {
     const d = days(ms), M = (357.5291 + 0.98560028 * d) * RAD;
     return M + (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) * RAD + (102.9372 + 180) * RAD;
 }

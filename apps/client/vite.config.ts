@@ -55,6 +55,7 @@ import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
 import { readBoard, WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
 import { FolkanFeed, FOLKAN_PAGE, FOLKAN_PATH } from '../../packages/protocol/src/folkan.ts';
+import { IssFeed, ISS_PATH, StarlinkFeed, STARLINK_PATH } from '../../packages/protocol/src/iss.ts';
 import { DOTS_PATH, handleDots, memoryDotStore } from '../../packages/protocol/src/dots.ts';
 import { FOUND_PATH, handleFound, memoryFoundStore } from '../../packages/protocol/src/found.ts';
 import { GRAFFITI_PATH, handleGraffiti, memoryTagStore } from '../../packages/protocol/src/graffiti.ts';
@@ -94,7 +95,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devPlays(), devAccounts(), mapImage(), midBlocks(), flygLand(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devGreeting(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
+    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devPlays(), devAccounts(), mapImage(), midBlocks(), flygLand(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devGreeting(), devWishes(), devFolkan(), devIss(), devStarlink(), newsFiles(), physicsFile(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -849,6 +850,20 @@ function devWeather(): Plugin {
         });
     };
     return { name: 'elmhood:dev-weather', configureServer: mw, configurePreviewServer: mw };
+}
+
+/** /iss in dev and preview, as the Worker's Durable Object answers it. What came is kept in a file: CelesTrak blocks
+ *  who asks at every start of a dev server. */
+function devIss(): Plugin {
+    const file = devFile(fileURLToPath(new URL('./node_modules/.elmhood-iss.json', import.meta.url)));
+    const feed = new IssFeed({ fetch, store: { get: async () => file.load(), put: async (_k, v) => file.save(v) } });
+    return devApi('elmhood:dev-iss', ISS_PATH, () => feed.reply());
+}
+/** /starlink likewise. */
+function devStarlink(): Plugin {
+    const file = devFile(fileURLToPath(new URL('./node_modules/.elmhood-starlink.json', import.meta.url)));
+    const feed = new StarlinkFeed({ fetch, store: { get: async () => file.load(), put: async (_k, v) => file.save(v) } });
+    return devApi('elmhood:dev-starlink', STARLINK_PATH, () => feed.reply());
 }
 
 let feedOfWishes: WishesFeed | null = null;

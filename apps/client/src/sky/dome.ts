@@ -1,9 +1,12 @@
 // The sky dome: a gradient from the horizon up, the sun's glow and disc, clouds, the moon in its
-// phase, stars. One shader (six texture reads where there are clouds), drawn behind everything. Its colours come
+// phase (the stars are points of their own, stars.ts). One shader (six texture reads where there are clouds), drawn behind everything. Its colours come
 // from light.ts; what it draws along the horizon is the fog's colour, so the town fades into it.
 import { BackSide, BoxGeometry, Color, Mesh, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { cloudTexture } from '../world/ground/textures.ts';
 import { HEAPS, HEAPS_GLSL } from './heaps.ts';
+
+/** How far from its middle the moon's edge is (rad): larger than life. */
+export const MOON_WIDE = 0.021;
 
 const VERT = /* glsl */`
 varying vec3 vDir;
@@ -16,15 +19,10 @@ void main() {
 const FRAG = /* glsl */`
 varying vec3 vDir;
 uniform vec3 uZenith, uHorizon, uGlow, uFog, uSunDir, uMoonDir, uMoonRight, uMoonUp, uCloudLit, uCloudDark;
-uniform float uGlowK, uGrey, uFogK, uStars, uMoonK, uSunK, uCloud;
+uniform float uGlowK, uGrey, uFogK, uMoonK, uSunK, uCloud;
 uniform vec2 uDrift;
 uniform sampler2D uNoise;
 ${HEAPS_GLSL}
-float hash(vec3 p) {
-    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yxz + 33.33);
-    return fract((p.x + p.y) * p.z);
-}
 void main() {
     vec3 d = normalize(vDir);
     float up = max(d.y, 0.0);
@@ -37,20 +35,9 @@ void main() {
     float glow = along * along * exp(-up * 5.5) + 0.55 * pow(max(cs, 0.0), 24.0);
     col = mix(col, uGlow, clamp(glow * uGlowK, 0.0, 1.0));
 
-    if (uStars > 0.01 && up > 0.02) {
-        vec3 p = d * 95.0, c = floor(p);
-        float h = hash(c);
-        if (h > 0.972) {
-            float w = length(fwidth(p));
-            float r = length(p - c - 0.3 - 0.4 * vec3(fract(h * 91.7), fract(h * 273.1), fract(h * 613.3)));
-            float b = (h - 0.972) / 0.028;
-            col += vec3(0.85, 0.9, 1.0) * uStars * smoothstep(0.09 + w, 0.0, r) * (0.25 + 0.75 * b * b) * smoothstep(0.02, 0.25, up);
-        }
-    }
-
     // the moon, the lit part of it lit by the sun's real direction
     if (uMoonK > 0.01) {
-        const float R = 0.021;
+        const float R = ${MOON_WIDE};
         float cm = dot(d, uMoonDir);
         if (cm > 0.99) {
             vec2 q = vec2(dot(d, uMoonRight), dot(d, uMoonUp)) / R;
@@ -113,7 +100,7 @@ export function makeDome() {
         uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() }, uFog: { value: new Color() },
         uSunDir: { value: new Vector3(0, 1, 0) }, uMoonDir: { value: new Vector3(0, 1, 0) }, uMoonRight: { value: new Vector3(1, 0, 0) }, uMoonUp: { value: new Vector3(0, 0, 1) },
         uCloudLit: { value: new Color() }, uCloudDark: { value: new Color() },
-        uGlowK: { value: 0 }, uGrey: { value: 0 }, uFogK: { value: 0 }, uStars: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 }, uCloud: { value: 0 },
+        uGlowK: { value: 0 }, uGrey: { value: 0 }, uFogK: { value: 0 }, uMoonK: { value: 0 }, uSunK: { value: 0 }, uCloud: { value: 0 },
         uDrift: { value: new Vector2() }, uNoise: { value: cloudTexture() },
     };
     const mat = new ShaderMaterial({ name: 'sky-dome', vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: BackSide, depthWrite: false, toneMapped: false });
