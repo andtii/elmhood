@@ -31,13 +31,14 @@ export const REST: { x: number; z: number; yaw: number; board?: { x: number; z: 
     { x: 1810, z: -8730, yaw: 1.1 },
 ];
 
-/** No trees before the view, on the edge, and round the tables, the cist and the pier's landward end. */
+/** The open view from the railing over Möckeln (a player's wish): a fan 30 degrees to each side, down to the shore and out over the water. */
+export const VIEW: XZ[] = [[2099, -9440], [2099, -9396], [2084, -9394], [1880, -9276], [1880, -9558], [2084, -9442]];
+
+/** No trees before the view, on the edge, and round the tables and the cist (the pier's landward end lies in the view). */
 export const TAXAS_CLEAR: Site = {
     where: [2088, -9417], pads: [],
     clear: [
-        [[2099, -9438], [2099, -9398], [2084, -9396], [2050, -9392], [2022, -9402], [2022, -9434], [2050, -9442], [2084, -9440]],
-        // (farther down the trees don't reach up to the view)
-        [[1926, -9399], [1926, -9381], [1896, -9383], [1896, -9401]],
+        VIEW,
         [[2124, -8832], [2138, -8832], [2138, -8816], [2124, -8816]],
         ...REST.map(({ x, z }): XZ[] => [[x - 4, z - 4], [x + 4, z - 4], [x + 4, z + 4], [x - 4, z + 4]]),
     ],

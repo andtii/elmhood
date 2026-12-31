@@ -4,7 +4,8 @@ import { lineDist, segsCross } from '../../../../packages/protocol/src/segment.t
 import { hasTrail, trailWays } from '../world/light/trailWays.ts';
 import { across } from '../world/ground/wheelTracks.ts';
 import { cist, klint, MARKS, markPosts, pier, PIER_TOP, rest } from './model.ts';
-import { AREA, CIST, KLINT, PIER, REST, TAXAS_TRAILS } from './places.ts';
+import { cleared } from '../world/light/sites.ts';
+import { AREA, CIST, KLINT, PIER, REST, TAXAS_CLEAR, TAXAS_TRAILS } from './places.ts';
 
 type XZ = [number, number];
 const ways = trailWays(file as never), lines = ways.map((w) => { const o: XZ[] = []; for (let i = 0; i < w.p.length; i += 2) o.push([w.p[i]! / 10, w.p[i + 1]! / 10]); return o; });
@@ -23,6 +24,11 @@ describe('Taxås', () => {
         expect(off(...KLINT.at)).toBeLessThan(5);
         expect(off(...PIER.from)).toBeLessThan(25);
         for (const p of [KLINT.table, KLINT.bench, CIST, ...REST]) { expect(off(p.x, p.z)).toBeGreaterThan(1.6); expect(off(p.x, p.z)).toBeLessThan(15); }
+    });
+    it('no tree stands between the railing and the shore, 25 degrees to each side', () => {
+        const [x, z] = KLINT.at;
+        for (let a = -25; a <= 25; a += 5) for (let d = 0; d < 200 / Math.cos(a * Math.PI / 180); d += 5) expect(cleared([TAXAS_CLEAR], x - d * Math.cos(a * Math.PI / 180), z + d * Math.sin(a * Math.PI / 180)), `${a}° ${d} m`).toBe(true);
+        expect(cleared([TAXAS_CLEAR], ...PIER.from)).toBe(true);
     });
     it('the railing stands in no trail', () => {
         for (const r of KLINT.rails) for (let i = 0; i + 1 < r.length; i++) for (const l of lines) for (let k = 0; k + 1 < l.length; k++) expect(segsCross(r[i]!, r[i + 1]!, l[k]!, l[k + 1]!)).toBe(false);
