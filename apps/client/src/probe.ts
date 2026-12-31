@@ -33,6 +33,7 @@
 //   __elmhood.meter(on, small)  shows the performance overlay (meter/), or not
 //   __elmhood.hitches()      the overlay's hitches so far: { count, last: [what made each, how long] } (meter/meter.ts)
 //   __elmhood.programs()     the shader programs three.js has made: [name, cache key, used by]
+//   __elmhood.callWith(names)   as if in a group call with these ([]: none), nobody rung: for the HUD check
 //   __elmhood.rideNote(text)    a train ride's note in zone B for 4 s, for the HUD check
 //   __elmhood.say(text)      a line for a moment beside it (hud/say.ts), as when a rare car goes by
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
@@ -164,6 +165,7 @@ import { boardUi } from './skateboard/ui.ts';
 import { newFrame } from './buses/frame.ts';
 import { backs, truckAt } from './refuse/state.ts';
 import { mine as myTaxi, taxis } from './taxi/taxis.ts';
+import { call as groupCall } from './friends/calls.ts';
 import { taxiUi } from './taxi/ui.ts';
 import { alongProbe } from './taxi/along.ts';
 import { round as taxiRound } from './taxi/around.ts';
@@ -326,6 +328,8 @@ export function installProbe() {
         programs: () => (renderer?.info.programs ?? []).map((p) => [p.name, p.cacheKey, p.usedTimes] as const),
         /** A ride's note (zone B) for 4 s, as one shows while riding a train: for the HUD check. */
         rideNote: (text: string) => rideSay(text),
+        /** The call's line as it is in a call with these: for the HUD check. */
+        callWith: (names: string[]) => { Object.assign(groupCall, names.length ? { id: 1, members: names.map((_, i) => -2 - i), names } : { id: -1, members: [], names: [] }); },
         say: (text: string) => say(text),
         history: () => ({ kiosk: kioskSpot.at, near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
