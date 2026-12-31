@@ -27,6 +27,7 @@ import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts'
 import { RARE, rareOf } from '../traffic/rare.ts';
 import { boats } from '../boat/riding.ts';
 import { balloonSounds } from '../balloon/sound.ts';
+import { fireSounds } from '../grill/sound.ts';
 import { inPlane, plane } from '../airplane/riding.ts';
 import { gardenersHere } from '../townsfolk/tileYards.ts';
 import { strokesBy } from '../townsfolk/tools.ts';
@@ -90,6 +91,7 @@ export class TownSounds {
         this.trains(t);
         this.boats(t);
         balloonSounds.tick(this.engine, dt, (x, z) => this.pan(x, z));
+        fireSounds.tick(this.engine, dt, now, (x, z) => this.pan(x, z));
         this.refuse(t);
         this.gardens();
         this.station(now);
