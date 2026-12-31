@@ -147,6 +147,11 @@ export class Bikes {
     return true;
   }
 
+  /** `client` has been told yes: their next word may come at once. */
+  answered(client: i64) {
+    this.asked.delete(client);
+  }
+
   /** Why `client` can't get into `id`, or "": nobody drives it, no seat, or its driver takes nobody (or not them). `full`: a townsperson has the last seat. */
   noRoom(client: i64, id: i64, full: bool): string {
     const r = this.recs.get(id);

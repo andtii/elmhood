@@ -1356,6 +1356,7 @@ export class World {
     if (action == "yes" || action == "no") {
       const o = this.members.get(who);
       if (o != null && this.bikes.riddenBy(id) != 0 && this.rideAsks.answer(id, who, action == "yes", playerKey(who, o), playerKey(id, m), now)) {
+        this.bikes.answered(who);
         r.out.push({ socket: o.socket, msg: { type: "ride", what: action == "yes" ? "yes" : "no", who: id as number, name: m.name.clone() } });
       }
       return r;

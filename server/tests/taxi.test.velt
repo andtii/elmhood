@@ -206,8 +206,7 @@ export async function test_friends_get_in_and_others_ask() {
   assertEq(await news(cy), "Du har redan frågat, vänta på svar");
   // a yes: in, once
   await ride(ann, "yes", 3);
-  assertEq(await news(cy), "yes 1 Ann");
-  await delay(BIKE_EVERY + 50);
+  assertEq(await news(cy), "yes 1 Ann");    // (and in at once, however quick she was)
   await ride(cy, "in");
   assertEq(await news(cy), "3,0,0");
   assertEq(await news(ann), "3,0,0");
