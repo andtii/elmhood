@@ -565,8 +565,10 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
                 if (mode === 'call') {
                     // (a bar of a line or two: it was half the window once, down to its bottom edge)
                     const line = boxes.find((b) => b.name.startsWith('.voice'));
-                    if (!line) bad.push('the call does not show');
-                    else if (line.h > 100) bad.push(`${line.name} is ${Math.round(line.h)} px high in a call`);
+                    // (in a game its own bar has leave, mic and sound: games/gamebar.css)
+                    const plays = await p.page.evaluate(() => document.body.classList.contains('in-game'));
+                    if (!line === !plays) bad.push(plays ? 'the call shows in a game' : 'the call does not show');
+                    if (line && line.h > 100) bad.push(`${line.name} is ${Math.round(line.h)} px high in a call`);
                 }
                 report(p.touch ? 'hud' : 'desktop', bad.length === 0, `${p.name} at ${vw} × ${vh}${mode === 'meter' ? ' with the performance overlay' : mode === 'note' ? " with a ride's note and a line said" : mode === 'call' ? ' in a call' : ''}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
             }
