@@ -98,7 +98,7 @@ void main() {
 const LINE_FRAG = /* glsl */`
 varying float vK;
 void main() {
-    gl_FragColor = vec4(vec3(0.017, 0.028, 0.048) * vK, 1.0);
+    gl_FragColor = vec4(vec3(0.0095, 0.0155, 0.027) * vK, 1.0);
     #include <colorspace_fragment>
 }`;
 
