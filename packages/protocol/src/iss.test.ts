@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryStore } from './folkan.ts';
-import { CELESTRAK_URL, ISS_FIRST_WAIT, ISS_FRESH, ISS_MAX_WAIT, IssFeed, issLines, SATNOGS_URL } from './iss.ts';
+import { CELESTRAK_URL, ISS_FIRST_WAIT, ISS_FRESH, ISS_MAX_WAIT, IssFeed, issLines, launchOf, LAUNCHES, MOST_SATS, SATNOGS_URL, StarlinkFeed, starlinkLines, STARLINK_URL } from './iss.ts';
 
 const L1 = '1 25544U 98067A   26281.98258931  .00005946  00000+0  11685-3 0  9991', L2 = '2 25544  51.6313  96.9458 0006821 239.5445 120.4870 15.48782794589392';
 const TLE = `ISS (ZARYA)             \r\n${L1}\r\n${L2}\r\n`;
@@ -53,4 +53,32 @@ test('a restart asks for nothing, whether the last time went well or not', async
         again.t.now = f.t.now + 60_000;
         assert.deepEqual(await again.get(), was);
     }
+});
+
+/** Whole lines of a satellite that came with a launch. */
+function sat(launch: string, no: number): [string, string] {
+    const end = (l: string) => { let n = 0; for (const c of l) n += c === '-' ? 1 : c >= '0' && c <= '9' ? Number(c) : 0; return l + n % 10; };
+    const id = String(no).padStart(5, '0');
+    return [end(`1 ${id}U ${launch}${L1.slice(14, 68)}`), end(`2 ${id}${L2.slice(7, 68)}`)];
+}
+const text = (sats: [string, string][]) => sats.map(([a, b], i) => `STARLINK-${i}   \r\n${a}\r\n${b}\r\n`).join('');
+
+test('of Starlink only the newest launches are kept, the newest first, last year\'s behind', () => {
+    const { sats } = starlinkLines(text(['25300', '26010', '26012', '26011', '26009', '26012'].map((l, i) => sat(l, 60000 + i))));
+    assert.deepEqual(sats.map((s) => launchOf(s[0])), [26012, 26012, 26011, 26010, 26009]);
+    assert.equal(new Set(sats.map((s) => launchOf(s[0]))).size, LAUNCHES);
+    assert.equal(starlinkLines(text(Array.from({ length: 300 }, (_, i) => sat('26012', 60000 + i)))).sats.length, MOST_SATS);
+    assert.throws(() => starlinkLines('No GP data found'));
+});
+
+test('they are asked for twice a day, from CelesTrak only, and left alone when it refuses', async () => {
+    const asked: string[] = [], t = { now: 1_000_000 };
+    let fine = true;
+    const feed = new StarlinkFeed({ store: memoryStore(), clock: () => t.now, fetch: async (u) => { asked.push(u); return fine ? new Response(text([sat('26012', 60001)])) : no(); } });
+    const a = await (await feed.reply()).json();
+    assert.equal(a.sats.length, 1); assert.equal(a.source, 'CelesTrak');
+    fine = false; t.now += ISS_FRESH;
+    assert.deepEqual(await (await feed.reply()).json(), a);
+    t.now += ISS_FIRST_WAIT - 1; await feed.reply();
+    assert.deepEqual(asked, [STARLINK_URL, STARLINK_URL]);
 });

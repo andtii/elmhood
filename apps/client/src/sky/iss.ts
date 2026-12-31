@@ -79,6 +79,3 @@ const WAYS = ['norr', 'nordost', 'öster', 'sydost', 'söder', 'sydväst', 'väs
 export function issLine(p: Pass, now: number): string {
     return `ISS syns om ${Math.max(1, Math.round((p.start - now) / MIN))} min, max ${Math.round(p.top)}°, titta mot ${WAYS[Math.round(p.azimuth / 45) % 8]}`;
 }
-
-/** How bright it is so far off, as the stars are told: -2 at 1000 km. */
-export const issMagnitude = (far: number) => Math.max(-4, Math.min(1, -2 + 5 * Math.log10(far / 1000)));
