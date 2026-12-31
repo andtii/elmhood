@@ -17,17 +17,22 @@ import '../buses/buses.css';
 
 const TEXT = { '': '', sit: 'Sätt dig', up: 'Res dig' };
 
+/** The view from outside what one sits in, and back (V: rideview/). */
+export function ViewButton() {
+    return (
+        <button class={rideView.on ? 'chat-prompt ride-view on' : 'chat-prompt ride-view'} aria-label={rideView.on ? 'Tillbaka till sätet' : 'Se utifrån'} aria-pressed={rideView.on} onClick={() => { touch.viewPressed = true; }} onPointerDown={(e: Event) => e.stopPropagation()}>
+            <Icon name="eye" />{!fingers() && <><span>{rideView.on ? 'Från sätet' : 'Utifrån'}</span><Key k="V" /></>}
+        </button>
+    );
+}
+
 /** The button, for this prompt, the bus's and the train's; seated in one of those, the one for the view
  *  from outside beside it (V: rideview/). */
 export function SeatButton() {
     return (
         <>
             <PromptButton data={{ 'data-seat': seatUi.act }} text={(seatUi.act === 'sit' && seatUi.says) || TEXT[seatUi.act]} k="Z" pad={rideView.can ? null : 'Y'} press={() => { seatPress.pressed = true; }} />
-            {rideView.can && (
-                <button class={rideView.on ? 'chat-prompt ride-view on' : 'chat-prompt ride-view'} aria-label={rideView.on ? 'Tillbaka till sätet' : 'Se utifrån'} aria-pressed={rideView.on} onClick={() => { touch.viewPressed = true; }} onPointerDown={(e: Event) => e.stopPropagation()}>
-                    <Icon name="eye" />{!fingers() && <><span>{rideView.on ? 'Från sätet' : 'Utifrån'}</span><Key k="V" /></>}
-                </button>
-            )}
+            {rideView.can && <ViewButton />}
         </>
     );
 }

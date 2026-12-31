@@ -20,6 +20,7 @@ import { RIDE_ANIM } from '../trains/ride.ts';
 import { save } from '../storage.ts';
 import { onRoster, clearRoster, rosterOnWelcome, rosterWire } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
+import { rideRefused } from '../taxi/ui.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
 import { cardsOnWelcome } from '../games/cards.ts';
@@ -350,6 +351,7 @@ function onMessage(m: ServerMessage) {
             const said = serverText(m.message);
             if (m.code === 'chat') onChatError(said);
             if (m.code === 'seat') { if (aboard.at) aboard.refused = true; else seatRefused(); }   // somebody was on our seat first (trains/, seats/)
+            if (m.code === 'ride') rideRefused(m.message);   // a friend's taxi (taxi/along.ts): why one doesn't get in
             if (m.code === 'call') onCallError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (m.code === 'version') { mustReload(); ws?.close(); }

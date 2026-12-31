@@ -1,0 +1,222 @@
+// Riding along in a friend's taxi: the seats, being let out and put out (bikes.velt), and on a real server with a join key that
+// nobody gets in but a friend of the driver's (world.velt `rideIn`), and that everybody is out when they should be.
+import { PROTOCOL_VERSION, decodeServer } from "../src/protocol";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { Bikes, Bike } from "../src/bikes";
+import { bikeId, ALONG_OUT, BIKE_EVERY } from "../../packages/protocol/src/bikes";
+import { delay } from "velt/time";
+import { mintKind } from "./token.test";
+import { pass } from "./friends.test";
+import { received, soon } from "./wait";
+
+const KEY = "taxi-test-key-0123456789";
+const CAR: number = bikeId(10.05, -10.05);
+const NEAR: number = 12;
+
+function driven(): Bikes {
+  const b = new Bikes();
+  assertEq(b.take(1, CAR as i64, { x: 10, z: -10 }, 0), "");
+  b.changes();
+  return b;
+}
+/** Who sits where in it, and who is to be let out. */
+function seats(b: Bike): string {
+  const along = b.along;
+  const leaving = b.leaving;
+  const a = along == null ? "-" : along.join(",");
+  const l = leaving == null ? "" : ` out ${leaving.join(",")}`;
+  return `${a}${l}${b.shut ?? false ? " shut" : ""}`;
+}
+
+export function test_three_ride_along() {
+  const b = driven();
+  const car = CAR as i64;
+  assertEq(b.getIn(2, bikeId(50, -50) as i64, false), "Ingen kör den taxin nu");
+  assertEq(b.getIn(1, car, false), "Du åker redan");
+  assertEq(b.getIn(2, car, false), "");
+  assertEq(b.getIn(2, car, false), "Du åker redan");
+  assertEq(b.getIn(3, car, false), "");
+  // a townsperson has the last seat
+  assertEq(b.getIn(4, car, true), "Taxin är full");
+  assertEq(b.getIn(4, car, false), "");
+  assertEq(b.getIn(5, car, false), "Taxin är full");
+  assertEq(seats(b.get(car)), "2,3,4");
+  assertEq(b.changes().length as i64, 3);
+  // who rides along takes no bicycle, and out makes room on that seat
+  assertEq(b.take(3, bikeId(12.05, -10.05) as i64, { x: 12, z: -10 }, 1000), "you ride along with somebody");
+  b.getOut(3);
+  assertEq(seats(b.get(car)), "2,0,4");
+  assertEq(b.getIn(5, car, false), "");
+  assertEq(seats(b.get(car)), "2,5,4");
+  // the driver gets out: so is everybody
+  assertEq(b.leaveAt(1, 0, 11, 140, -10, 0, { x: 10, z: -10 }, 2000), "");
+  assertEq(seats(b.get(car)), "-");
+  assertEq(b.alongIn(2), 0);
+  assertEq(b.alongIn(5), 0);
+}
+
+export function test_let_out_and_put_out() {
+  const b = driven();
+  const car = CAR as i64;
+  const nobody = new Map<i64, { x: number; z: number }>();
+  b.getIn(2, car, false);
+  b.getIn(3, car, false);
+  // asked: everybody hears, and out they are in the end whatever the pages do
+  b.letOut(2, 1000);
+  assertEq(seats(b.get(car)), "2,3,0 out 2");
+  b.tick(nobody, 1000 + ALONG_OUT - 1);
+  assertEq(b.alongIn(2), car);
+  b.letOut(2, 5000);
+  b.tick(nobody, 1000 + ALONG_OUT);
+  assertEq(b.alongIn(2), 0);
+  assertEq(b.getIn(2, car, false), "");
+  // only its driver puts anybody out, and they don't get in again while they drive it
+  b.putOut(3, 2, 20000);
+  assertEq(seats(b.get(car)), "2,3,0");
+  b.putOut(1, 2, 20000);
+  assertEq(seats(b.get(car)), "2,3,0 out 2");
+  b.getOut(2);
+  assertEq(b.getIn(2, car, false), "Föraren tar inte med någon just nu");
+  // nobody at all; those who are in stay
+  b.setShut(3, true);
+  assertEq(seats(b.get(car)), "0,3,0");
+  b.setShut(1, true);
+  assertEq(seats(b.get(car)), "0,3,0 shut");
+  assertEq(b.getIn(4, car, false), "Föraren tar inte med någon just nu");
+  b.setShut(1, false);
+  assertEq(b.getIn(4, car, false), "");
+  // the next who drives it begins anew
+  b.forget(3);
+  assertEq(b.leaveAt(1, 0, 11, 140, -10, 0, { x: 10, z: -10 }, 30000), "");
+  assertEq(b.take(4, car, { x: 11, z: -10 }, 31000), "");
+  assertEq(b.getIn(2, car, false), "");
+}
+
+async function say(ws: WebSocket, x: number, anim: string, v: number = 0) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: v, vy: 0, vz: 0, anim } }));
+}
+async function join(url: string, pid: string, name: string, x: number): Promise<WebSocket> {
+  const ws = await connectWebSocket(url);
+  await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token: mintKind(KEY, pid, "account", name, "", Math.floor(Date.now() / 1000) + 300) }));
+  await say(ws, x, "idle");
+  return ws;
+}
+async function befriend(ws: WebSocket, pid: string, friends: string[]) {
+  await ws.send(JSON.stringify({ type: "friends", pass: pass(KEY, pid, friends, Math.floor(Date.now() / 1000) + 600) }));
+}
+async function ride(ws: WebSocket, action: string, who: number = 0) {
+  await ws.send(JSON.stringify({ type: "ride", action, bike: CAR, who }));
+}
+/** What `ws` hears next of the taxi: who sits where, or why one doesn't get in. */
+async function news(ws: WebSocket): Promise<string> {
+  let i = 0;
+  const by = soon();
+  while (i < 400) {
+    const m = await received(ws, by, "news of the taxi");
+    if (m == null) {
+      return "closed";
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "error") {
+      const text = msg.message.clone();
+      return text;
+    }
+    if (msg.type === "bikes") {
+      const first = msg.list[0];
+      return seats(first);
+    }
+    i++;
+  }
+  return "nothing";
+}
+
+export async function test_only_friends_get_in() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, "p_annannanna", "Ann", NEAR);
+  const bo = await join(url, "p_bobobobobo", "Bo", NEAR);
+  const cy = await join(url, "p_cycycycycy", "Cy", NEAR);
+  await befriend(ann, "p_annannanna", ["p_bobobobobo"]);
+  await befriend(bo, "p_bobobobobo", ["p_annannanna"]);
+  await ann.send(JSON.stringify({ type: "bike", action: "take", bike: CAR, slot: 0, x: 10, y: 140, z: -10, yaw: 0 }));
+  assertEq(await news(bo), "-");
+  // she isn't at the wheel yet, as her state has it
+  await ride(bo, "in");
+  assertEq(await news(bo), "Ingen kör den taxin nu");
+  await say(ann, 10, "drive", 9);
+  await delay(BIKE_EVERY + 50);
+  await ride(bo, "in");
+  assertEq(await news(bo), "Vänta tills taxin stannar");
+  await say(ann, 10, "drive");
+
+  // a stranger's changed page asks, says who its friends are itself, and has them in a pass of its own making
+  await ride(cy, "in");
+  assertEq(await news(cy), "-");    // (the taxi was taken)
+  assertEq(await news(cy), "Man åker bara med sina vänner");
+  await cy.send(JSON.stringify({ type: "friends", pass: pass("another-key-0123456789", "p_cycycycycy", ["p_annannanna"], Math.floor(Date.now() / 1000) + 600) }));
+  await delay(BIKE_EVERY + 50);
+  await ride(cy, "in");
+  let said = await news(cy);
+  if (said != "Man åker bara med sina vänner") {
+    said = await news(cy);    // (the forged pass was refused first)
+  }
+  assertEq(said, "Man åker bara med sina vänner");
+  // an old pass, kept by one she is no longer friends with: hers doesn't name them
+  await befriend(cy, "p_cycycycycy", ["p_annannanna"]);
+  await delay(BIKE_EVERY + 50);
+  await ride(cy, "in");
+  assertEq(await news(cy), "Man åker bara med sina vänner");
+
+  // a friend from too far away, then from beside it
+  await say(bo, 60, "idle");
+  await delay(BIKE_EVERY + 50);
+  await ride(bo, "in");
+  assertEq(await news(bo), "Taxin är för långt bort");
+  await say(bo, NEAR, "idle");
+  await delay(BIKE_EVERY + 50);
+  await ride(bo, "in");
+  assertEq(await news(bo), "2,0,0");
+  assertEq(await news(ann), "-");
+  assertEq(await news(ann), "2,0,0");
+
+  // she blocks him: let out, and not in again
+  await ann.send(JSON.stringify({ type: "block", pids: ["p_bobobobobo"] }));
+  assertEq(await news(bo), "2,0,0 out 2");
+  await ride(bo, "out");
+  assertEq(await news(bo), "-");
+  await delay(BIKE_EVERY + 50);
+  await ride(bo, "in");
+  assertEq(await news(bo), "Man åker bara med sina vänner");
+  await ann.close();
+  await bo.close();
+  await cy.close();
+  await server.close();
+}
+
+export async function test_everybody_is_out_when_the_line_breaks_or_one_jumps() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, "p_annannanna", "Ann", NEAR);
+  const bo = await join(url, "p_bobobobobo", "Bo", NEAR);
+  const cy = await join(url, "p_cycycycycy", "Cy", NEAR);
+  await befriend(ann, "p_annannanna", ["p_bobobobobo", "p_cycycycycy"]);
+  await befriend(bo, "p_bobobobobo", ["p_annannanna"]);
+  await befriend(cy, "p_cycycycycy", ["p_annannanna"]);
+  await ann.send(JSON.stringify({ type: "bike", action: "take", bike: CAR, slot: 0, x: 10, y: 140, z: -10, yaw: 0 }));
+  await say(ann, 10, "drive");
+  assertEq(await news(cy), "-");
+  await ride(bo, "in");
+  assertEq(await news(cy), "2,0,0");
+  await ride(cy, "in");
+  assertEq(await news(cy), "2,3,0");
+  // Bo jumps away: out
+  await bo.send(JSON.stringify({ type: "teleport", state: { kind: "player", x: 800, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  assertEq(await news(cy), "0,3,0");
+  // the driver's page closes: the taxi stands there, empty
+  await ann.close();
+  assertEq(await news(cy), "-");
+  await bo.close();
+  await cy.close();
+  await server.close();
+}

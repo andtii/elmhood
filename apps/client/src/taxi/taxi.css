@@ -4,3 +4,6 @@
 .taxi-offer b { font-weight: 700; text-align: center; }
 .taxi-offer div { display: flex; gap: 8px; margin-top: 4px; }
 .taxi-offer .chat-prompt { position: static; transform: none; }
+/* The driver's friends in the car (TaxiHud.tsx): under the line about the speed. */
+.taxi-friends { position: absolute; top: calc(var(--banner-top) + 104px); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100vw - 24px); }
+.taxi-friends .chat-prompt { position: static; transform: none; font-size: 13px; }

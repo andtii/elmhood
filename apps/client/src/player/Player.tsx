@@ -66,6 +66,7 @@ import { look as lookRound, round } from '../taxi/around.ts';
 import { mine as myTaxi, outOf, rankEmpty, SPECS, taxiNear, type CarKind } from '../taxi/taxis.ts';
 import { RANK, bayOf } from '../taxi/rank.ts';
 import { taxiPress, taxiUi } from '../taxi/ui.ts';
+import { alongStep, askIn, askOut, atTheWheel, driverOfTaxi, friendsTaxi, lettingOut, onSeat as onTaxiSeat, ridesTaxi, showFriends } from '../taxi/along.ts';
 import { feel } from '../monster/feel.ts';
 import { ringStops } from '../monster/track.ts';
 import { say } from '../hud/say.ts';
@@ -297,7 +298,7 @@ export const Player = component((ctx) => {
     /** On a pulka we look (and steer) at most this far from where it points. */
     const sledAim = (a: number) => sledding.sled ? sledding.sled.yaw + Math.max(-1.3, Math.min(1.3, wrapAngle(a - sledding.sled.yaw))) : a;
     /** On our own feet: free to take a bicycle, a board, a thing, a seat (afoot.ts). */
-    const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled, trampoline: !!tramp.on, swimming: swimmer.on, waterski: !!skier.ski });
+    const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled, trampoline: !!tramp.on, swimming: swimmer.on, waterski: !!skier.ski, along: ridesTaxi() });
     /** Off the pulka, standing where it stopped. */
     const standUp = () => { if (sledding.sled) { me.yaw = sledding.sled.yaw; sledding.sled = null; upFor = 1.5; downFor = 0; } };
     pilot.onPlaced = (yaw) => { me.yaw = camYaw = aim = yaw; turnLeft = 0; pitch = -0.1; };
@@ -317,6 +318,7 @@ export const Player = component((ctx) => {
         take(at.id, at.x, at.y, at.z);
         car = new Car(R, at.x, at.y, at.z, at.yaw, SPECS[at.kind]);
         myTaxi.kind = taxiUi.kind = at.kind;
+        if (at.kind === 'taxi') atTheWheel();
         ride = car.ride;
         round.edge = (x, z, vx, vz) => { const no = atEdge(heightAt, x, z, vx, vz, closed, closedBy); if (no) sayBorder(x, z, vx, vz); if (no || at.kind !== 'monster') return no; const l = Math.hypot(vx, vz) || 1; return ringStops(x, z, vx / l, vz / l, SPECS.monster.halfLen); };
         aim = prevYaw = me.yaw = camYaw = at.yaw; steering = false; turnLeft = 0; drove = 0;
@@ -408,9 +410,11 @@ export const Player = component((ctx) => {
         // (not in the middle of a jump)
         if (car?.air) return;
         if (bikes.mine) { getOff(b, true); return; }
+        if (ridesTaxi()) { askOut(); return; }
         if (busy() || travel.target || !afoot()) return;
-        const { x, y, z } = b.curr, at = nearestBike(x, y, z, BIKE_REACH), cab = at ? null : taxiNear(x, y, z);
+        const { x, y, z } = b.curr, at = nearestBike(x, y, z, BIKE_REACH), friend = at ? null : friendsTaxi(x, y, z), cab = at || friend ? null : taxiNear(x, y, z);
         if (at) getOn(b, at);
+        else if (friend) { if (hands.held) hands.release(hands.held); askIn(friend.id); }
         else if (cab) getIn(b, cab);
     };
     /** One at a machine or a game's table: a board under the arm is put down before it. */
@@ -467,7 +471,10 @@ export const Player = component((ctx) => {
     const taxiPrompt = (b: PlayerBody) => {
         const { x, y, z } = b.curr;
         if (car) return Math.abs(car.ride.v) < 0.5 && !car.pulling ? 'out' : '';
+        if (ridesTaxi()) return 'off';
         if (!afoot() || sk.has || vehicleUi.riding || onTrain() || busy() || travel.target || hands.held) return '';
+        const friend = friendsTaxi(x, y, z);
+        if (friend) { const who = driverOfTaxi(friend.id); if (taxiUi.who !== who) taxiUi.who = who; return 'with'; }
         const cab = taxiNear(x, y, z), empty = cab ? '' : rankEmpty(x, z), kind = cab?.kind || empty;
         if (kind && taxiUi.kind !== kind) taxiUi.kind = kind;
         return cab ? 'in' : empty ? 'none' : '';
@@ -565,7 +572,10 @@ export const Player = component((ctx) => {
         }
         // in a bus or at its door (buses/riding.ts): sitting, the seat carries us
         turnBus.set = NaN; turnBus.add = 0;
-        const seated = afoot() && (!busRide.key && boatNear(b) ? boatStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && balloonNear(b) ? balloonStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && planeNear(b) ? planeStep(b, !travel.target, dt, intent.ahead, turnBus) : busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus));
+        // along in a friend's taxi (taxi/along.ts): its seat moves us
+        const along = alongStep(b, !busy() && !travel.target, dt, turnBus);
+        if (along) intent.jump = false;
+        const seated = along || afoot() && (!busRide.key && boatNear(b) ? boatStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && balloonNear(b) ? balloonStep(b, !travel.target, dt, intent.ahead, turnBus) : !busRide.key && planeNear(b) ? planeStep(b, !travel.target, dt, intent.ahead, turnBus) : busStep(b, !busy() && !travel.target, dt, intent.ahead, turnBus));
         // on a seat in a room (seats/): the seat holds us; a jump gets us up, and the other prompts
         // near (a machine, bangolf's door, the tower, a bicycle) come before a seat's
         // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's;
@@ -709,6 +719,7 @@ export const Player = component((ctx) => {
             // in a taxi: it goes by its own rules (taxi/car.ts), our body in its middle
             prevYaw = car.ride.yaw;
             wheel.ahead = intent.frozen ? 0 : intent.ahead; wheel.aim = aim; wheel.brake = intent.up || intent.frozen;
+            if (lettingOut()) { wheel.ahead = 0; wheel.brake = true; }   // a friend is to get out: it stops by itself
             car.tick(b, wheel, lookRound(car.x, car.z, car.ride.yaw, undefined, car.ride.v), dt);
             me.yaw = car.ride.yaw;
             if (car.pulling) aim = car.ride.yaw;
@@ -852,9 +863,10 @@ export const Player = component((ctx) => {
             if (bikeUi.prompt !== p) bikeUi.prompt = p;
             const cp = linbana.ride || p ? '' : taxiPrompt(b);
             if (taxiUi.prompt !== cp) taxiUi.prompt = cp;
+            if (car || taxiUi.friends.length) showFriends();
             if (car) {
                 const v = Math.abs(car.ride.v), off = !!round.on && v < 0.5 && (car.stuck > 1.2 || (round.on.d > 5 && round.on.d < 40) || Math.abs(wrapAngle(round.on.yaw - car.ride.yaw)) > 2);
-                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round((Math.max(round.sign, car.limitIn(round)) * 3.6) / 5) * 5, held: v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
+                Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round((Math.max(round.sign, car.limitIn(round)) * 3.6) / 5) * 5, held: lettingOut() ? 'out' : v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
             }
             const ts = towersOf(0), c = b.curr;
             const lp = !!ts && !car && !linbana.ride && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && atBoarding(LIFTS[0]!, ts, c.x, c.y, c.z);
@@ -1001,6 +1013,7 @@ export const Player = component((ctx) => {
 
         // draw between the last two ticks
         drawn.lerpVectors(b.prev, b.curr, alpha());
+        const cab = onTaxiSeat(drawn);   // (along in a friend's taxi: where that is drawn now)
         const nx = drawn.x, ny = drawn.y, nz = drawn.z;
         // mid-teleport, me.position already points at the destination (the streamer loads it)
         if (!travel.target) { me.position.copy(drawn); me.velocity.copy(b.vel); }
@@ -1099,6 +1112,7 @@ export const Player = component((ctx) => {
         // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)
         const lit = shine(!car && !onTrain() && !aboardOf() && !(frozen && inRound), nx, ny, nz, yaw, pitch);
         if (car) headlamps(nx, ny, nz, yaw, car.pitch);
+        else if (cab) { avatar.group.visible = false; headlamps(cab.x, cab.y, cab.z, cab.yaw, cab.slope); }
         avatar.torch(lit);
         // the road signs send its light back, and that of the car one drives
         if (lit) reflexFrom(torch.x, torch.y, torch.z, 1.3, torchWay.x, torchWay.y, torchWay.z);

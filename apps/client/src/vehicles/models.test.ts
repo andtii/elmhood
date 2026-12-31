@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODELS, carLength } from '@elmhood/traffic';
 import { besideOf, carModels, modelOf, paintOf } from '../traffic/models.ts';
-import { BESIDE, BRAKING, DRIVING, FARE, HOLLOW, NIGHT, TO_LEFT, TO_RIGHT } from './material.ts';
+import { BEHIND, BESIDE, BRAKING, DRIVING, FARE, HOLLOW, NIGHT, TO_LEFT, TO_RIGHT } from './material.ts';
 import { busModels } from '../buses/models.ts';
 
 describe('vehicles', () => {
@@ -42,7 +42,7 @@ describe('vehicles', () => {
         expect(n / 3000).toBeGreaterThan(0.3);
         expect(n / 3000).toBeLessThan(0.4);
         // (what a vehicle says of itself is one sum: each a power of two of its own)
-        const all = [NIGHT, BRAKING, TO_LEFT, TO_RIGHT, DRIVING, HOLLOW, FARE, BESIDE];
+        const all = [NIGHT, BRAKING, TO_LEFT, TO_RIGHT, DRIVING, HOLLOW, FARE, BESIDE, BEHIND];
         expect(all.reduce((a, b) => a + b, 0)).toBe(2 ** all.length - 1);
     });
 });

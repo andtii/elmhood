@@ -22,6 +22,7 @@ import { heightAt, standAt } from '../world/terrain.ts';
 import { nearestLane } from './lanes.ts';
 import { findWay, onWay, type Way } from './route.ts';
 import { JOLTS, SOFT, fare, farText, pickTrip, stopsOf, type Stop, type Trip } from './trips.ts';
+import { fareSeatTaken } from './along.ts';
 import { mine } from './taxis.ts';
 import { taxiPress, taxiUi } from './ui.ts';
 
@@ -102,6 +103,12 @@ export class TripRun {
         // only in Älmhult: a town of the region has its own streets, and its places aren't these
         if (!g || traffic.area !== '' || !this.places) { if (this.phase) this.stop(); return; }
         if (g !== this.graph) { this.graph = g; this.stops = stopsOf(g, this.places); if (this.phase) this.stop(); }
+        // (a townsperson needs the last back seat: while a friend has it nobody calls, and whoever was on the way in takes another)
+        if (fareSeatTaken()) {
+            if (this.phase === 'fetch' || this.phase === 'in') say('Bilen är full, så kunden tar nästa taxi.');
+            if (this.phase === 'call' || this.phase === 'fetch' || this.phase === 'in') this.end(NEXT);
+            else if (this.phase === '') this.wait = NEXT;
+        }
         this.find(dt);
         this.walkers(dt);
         if (this.phase === '') { this.wait -= dt; if (this.wait <= 0) this.call(); }

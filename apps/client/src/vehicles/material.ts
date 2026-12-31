@@ -14,6 +14,8 @@ export const HOLLOW = 32;
 export const FARE = 64;
 /** Somebody beside a car's driver. */
 export const BESIDE = 128;
+/** Somebody behind a car's driver, on the left. */
+export const BEHIND = 256;
 /** The body turns on its springs about a point this high (m). */
 export const SPRUNG_AT = 0.5;
 
@@ -149,7 +151,8 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
             if ( lump( p, d, vec3( s * 0.185 - x, y - 0.335 + s * 0.13 * vTurn, z - 0.245 ), vec3( 0.05, 0.055, 0.24 ), near ) ) col = p.z + d.z * near < z - 0.4 ? skinOf( vSeed ) : sleeve;
     }
     if ( mod( driven, 4.0 ) > 1.5 ) col = somebody( p, d, vec3( x, y - 0.02, z + 0.78 ), vSeed + 0.37, 0.0, near, col );   // whoever it drives, behind on the right
-    if ( driven > 3.5 ) col = somebody( p, d, vec3( x, y - 0.03, z + 0.02 ), vSeed + 0.71, vTurn * 0.7 + 0.5 * fract( vSeed * 23.1 ) - 0.1, near, col );   // and somebody beside the driver
+    if ( driven > 7.5 ) col = somebody( p, d, vec3( -x, y - 0.02, z + 0.78 ), vSeed + 0.53, 0.0, near, col );   // behind the driver
+    if ( mod( driven, 8.0 ) > 3.5 ) col = somebody( p, d, vec3( x, y - 0.03, z + 0.02 ), vSeed + 0.71, vTurn * 0.7 + 0.5 * fract( vSeed * 23.1 ) - 0.1, near, col );   // and somebody beside the driver
     return col;
 }
 // Behind a lamp's glass at q (builder.ts lens): what is there, and how much of its light comes out there.
@@ -190,7 +193,7 @@ float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 
 `;
 
 const COLOUR = /* glsl */ `
-vSurf = vec4( aSurf.x, aSurf.yz / 255.0, mod( iCar.z, 32.0 ) > 15.5 ? ( mod( iCar.z, 128.0 ) > 63.5 ? 2.0 : 1.0 ) + ( iCar.z > 127.5 ? 4.0 : 0.0 ) : 0.0 );
+vSurf = vec4( aSurf.x, aSurf.yz / 255.0, mod( iCar.z, 32.0 ) > 15.5 ? ( mod( iCar.z, 128.0 ) > 63.5 ? 2.0 : 1.0 ) + ( mod( iCar.z, 256.0 ) > 127.5 ? 4.0 : 0.0 ) + ( iCar.z > 255.5 ? 8.0 : 0.0 ) : 0.0 );
 vHollow = mod( iCar.z, 64.0 ) > 31.5 ? 1.0 : 0.0;
 vSnow = aPart.w > 0.5 && aPart.w < 5.5 ? 0.0 : iCar.w;   // (the wipers have some, or they lie on top of it)
 vGlow = vec3( 0.0 );

@@ -16,7 +16,7 @@ function now(): number {
 }
 
 /** A pass as the Worker signs it (packages/protocol/src/friends.ts `signFriendsPass`). */
-function pass(key: string, pid: string, friends: string[], exp: number): string {
+export function pass(key: string, pid: string, friends: string[], exp: number): string {
   const body = base64UrlEncode(utf8Encode(JSON.stringify({ pid, friends, exp })));
   return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(`friends:${body}`)))}`;
 }

@@ -82,7 +82,7 @@
 //   __elmhood.elljus()       the lit track (elljus/): ski tracks or not, what the player does on one ('' / jog / ski), the anim
 //   __elmhood.snowmen()      the snowmen (snowmen/): the season, whether the player may be thrown at, those near [key, x, z, m away, where it faces (rad)], balls thrown, hits
 //   __elmhood.refuse()       the refuse truck (refuse/): where it is now, whether it backs, how fast (null: none)
-//   __elmhood.taxi()         the taxis (taxi/): the one we drive, what the prompt offers, the speed and why it waits, where all of them are
+//   __elmhood.taxi()         the taxis (taxi/): the one we drive, what the prompt offers, the speed and why it waits, where all of them are, and who rides along in which
 //   __elmhood.skating()      the rinks (skating/): ice or not, whether the player skates, the anim, the rinks
 //   __elmhood.skate()        boards (skateboard/): the parks and which are made, what the prompt offers, riding or
 //                            carrying which board, the anim, the rack places [id, kind, x, z]
@@ -165,6 +165,7 @@ import { newFrame } from './buses/frame.ts';
 import { backs, truckAt } from './refuse/state.ts';
 import { mine as myTaxi, taxis } from './taxi/taxis.ts';
 import { taxiUi } from './taxi/ui.ts';
+import { alongProbe } from './taxi/along.ts';
 import { round as taxiRound } from './taxi/around.ts';
 import { tripProbe } from './taxi/Trips.tsx';
 import { rideViewProbe } from './rideview/rideCam.ts';
@@ -335,7 +336,7 @@ export function installProbe() {
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
         refuse: () => { const f = newFrame(); return truckAt(serverNow(), f) ? { ...f, backs: backs(f) } : null; },
-        taxi: () => { const { list, n } = taxis(performance.now()); return { mine: { ...myTaxi }, ui: { ...taxiUi }, all: list.slice(0, n).map((t) => ({ ...t })), trip: tripProbe.run?.probe() ?? null, who: taxiRound.who.slice(0, taxiRound.n).map((w) => ({ ...w })) }; },
+        taxi: () => { const { list, n } = taxis(performance.now()); return { mine: { ...myTaxi }, ui: { ...taxiUi }, all: list.slice(0, n).map((t) => ({ ...t })), trip: tripProbe.run?.probe() ?? null, along: alongProbe(), who: taxiRound.who.slice(0, taxiRound.n).map((w) => ({ ...w })) }; },
         pool: () => poolProbe(),
         shuffle: () => shuffleProbe(),
         basket: () => basketProbe(),

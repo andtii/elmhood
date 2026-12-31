@@ -1,4 +1,4 @@
-// The taxis and the monster trucks are solid: those standing, and those others drive (one's own is moved by car.ts and in nobody's way).
+// The taxis and the monster trucks are solid: those standing, and those others drive (one's own is moved by car.ts and in nobody's way, nor is the one a friend drives one in).
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
@@ -8,7 +8,7 @@ import { me } from '../state.ts';
 import { CarBodies, RANGE } from '../traffic/carBodies.ts';
 import { carMatrix } from '../traffic/Cars.tsx';
 import { TAXI, carModels, carsMade } from '../traffic/models.ts';
-import { SPECS, taxis } from './taxis.ts';
+import { SPECS, carIn, taxis } from './taxis.ts';
 
 /** A monster truck's solid: its own size, as it is drawn (monster/model.ts). */
 const TRUCK_BOX = { width: SPECS.monster.halfWid * 2, height: 3.1, len: SPECS.monster.halfLen * 2 };
@@ -23,7 +23,7 @@ export const TaxiBodies = component((ctx) => {
         cars.begin();
         for (let i = 0; i < n; i++) {
             const t = list[i]!;
-            if (t.id === bikes.mine || Math.hypot(t.x - p.x, t.z - p.z) > RANGE) continue;
+            if (t.id === bikes.mine || t.id === carIn.id || Math.hypot(t.x - p.x, t.z - p.z) > RANGE) continue;
             cars.put(world, t.id, t.kind === 'monster' ? truckBox : () => carModels()[TAXI]!, carMatrix(t, t, m, q, e, v, one), dt, false);
         }
         cars.end(world);

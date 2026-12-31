@@ -23,7 +23,26 @@ export const BIKE_EVERY = 250;
 
 /** A bicycle away from home: `rider`: whose it is now (client id, 0: nobody's), `slot`: the place it
  *  stands in (0: on its kickstand). `slot` = `id`: it has come home (forget about it). */
-export type Bike = { id: number; rider: number; slot: number; x: number; y: number; z: number; yaw: number };
+export type Bike = {
+  id: number; rider: number; slot: number; x: number; y: number; z: number; yaw: number;
+  /** a taxi with friends of its driver in it: who sits on each of its seats (ALONG_SEATS; 0: nobody). Left out: nobody at all. */
+  along?: number[];
+  /** those of them who are to be let out: the driver's page brakes, theirs gets out once it stands */
+  leaving?: number[];
+  /** its driver takes nobody along now */
+  shut?: boolean;
+};
+
+/** So many may ride along with a driver: beside them, behind them, and behind on the right (where a townsperson sits, so that one is filled last). */
+export const ALONG_SEATS = 3;
+/** One gets in while it goes no faster than this (m/s), within so far of its middle (m; the server allows BIKE_SLACK more). */
+export const ALONG_SLOW = 2;
+export const ALONG_REACH = 4;
+/** Whoever is to be let out is out after so long (ms), whatever the driver's or their own page does. */
+export const ALONG_OUT = 8000;
+/** Client -> server, about taxi `bike` that somebody drives. Whoever rides along: `in`, `out` (now), `stop` (let me out).
+ *  Its driver: `put` rider `who` out (for as long as they drive), `shut` (take nobody), `open`. */
+export type RideMsg = { type: 'ride'; action: 'in' | 'out' | 'stop' | 'put' | 'shut' | 'open'; bike: number; who: number };
 
 /** Client -> server: get on bicycle `bike`, or leave the one ridden, in place `slot` or (0) loose. */
 export type BikeMsg = { type: 'bike'; action: 'take' | 'leave'; bike: number; slot: number; x: number; y: number; z: number; yaw: number };

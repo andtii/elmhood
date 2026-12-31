@@ -5,7 +5,7 @@ import { FARE_ANIM, atWheel } from '@elmhood/protocol';
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { onWheels } from './car.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
-import { away, bikes, riders } from '../bikes/store.ts';
+import { alongs, away, bikes, riders } from '../bikes/store.ts';
 import { poseAt, remotes } from '../net/net.ts';
 import { sameWorld } from '../adventure/wear.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -13,6 +13,7 @@ import { BAYS } from './rank.ts';
 import { TRUCK_BAYS } from '../monster/depot.ts';
 import { TRUCK } from '../monster/truck.ts';
 import { TAXI, type CarSpec } from './car.ts';
+import { toWorld, type CabinFrame } from '../vehicles/cabin.ts';
 
 /** What a car of ours is: a taxi from the rank, or a monster truck from its track (monster/). */
 export type CarKind = 'taxi' | 'monster';
@@ -21,9 +22,10 @@ export const SPECS: Record<CarKind, CarSpec> = { taxi: TAXI, monster: TRUCK };
 const ALL = [...BAYS.map((b) => ({ ...b, kind: 'taxi' as CarKind })), ...TRUCK_BAYS.map((b) => ({ ...b, kind: 'monster' as CarKind }))];
 
 /** `v` m/s forward; `driven`: somebody is in it. */
-export type Taxi = { id: number; kind: CarKind; x: number; y: number; z: number; yaw: number; pitch: number; v: number; driven: boolean; brake: boolean; /** somebody sits in the back */ fare: boolean };
+export type Taxi = { id: number; kind: CarKind; x: number; y: number; z: number; yaw: number; pitch: number; v: number; driven: boolean; brake: boolean; /** a townsperson sits in the back */ fare: boolean; /** the driver's friends who ride along, by seat (client ids, 0: nobody; along.ts) */ seats: readonly number[] };
 
 /** The one this player drives, as it is drawn now; `hidden`: they look out of it. */
+export const carIn = { /** the taxi a friend drives this player in (along.ts; 0: none) */ id: 0 };
 export const mine = { on: false, kind: 'taxi' as CarKind, hidden: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, v: 0, brake: false, /** the driver's own foot on the brake */ pressed: false, fare: false };
 
 /** Standing ones: their height and tilt are looked up once the ground is there, and again when they have been moved. */
@@ -31,11 +33,12 @@ const stood = new Map<number, { x: number; z: number; yaw: number; y: number; pi
 const fit = { y: 0, pitch: 0 }, pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
 /** How each driven one moved, for its speed and brake lights. */
 const moved = new Map<number, { x: number; z: number; t: number; v: number; brake: boolean; y: number; pitch: number }>();
-const pool: Taxi[] = [];
+const pool: Taxi[] = [], NOBODY: readonly number[] = [0, 0, 0];
 
 function put(n: number, id: number, kind: CarKind, x: number, y: number, z: number, yaw: number, pitch: number, v: number, driven: boolean, brake: boolean, fare = false) {
+    const seats = (driven && away.get(id)?.along) || NOBODY;
     const t = pool[n] ??= {} as Taxi;
-    t.id = id; t.kind = kind; t.x = x; t.y = y; t.z = z; t.yaw = yaw; t.pitch = pitch; t.v = v; t.driven = driven; t.brake = brake; t.fare = fare;
+    t.id = id; t.kind = kind; t.x = x; t.y = y; t.z = z; t.yaw = yaw; t.pitch = pitch; t.v = v; t.driven = driven; t.brake = brake; t.fare = fare; t.seats = seats;
 }
 
 /** Left so high over the terrain with nothing solid under it, it hangs in the air (m). */
@@ -106,28 +109,60 @@ export function taxis(now: number): { list: readonly Taxi[]; n: number } {
 /** How near its side one has to be to get in (m). */
 const REACH = 1.5;
 
-/** The taxi one can get into at (x, y, z), or null. */
-export function taxiNear(x: number, y: number, z: number, now = performance.now()): Taxi | null {
+/** The car nearest (x, y, z) that one can get into and that is `ok`; or null. */
+export function carNear(x: number, y: number, z: number, ok: (t: Taxi) => boolean, now = performance.now()): Taxi | null {
     const { list, n } = taxis(now);
     let best: Taxi | null = null, least = REACH;
     for (let i = 0; i < n; i++) {
         const t = list[i]!, dx = x - t.x, dz = z - t.z;
-        if (t.driven || Math.abs(t.y - y) > 1.5) continue;
+        if (Math.abs(t.y - y) > 1.5 || !ok(t)) continue;
         const k = SPECS[t.kind], s = Math.sin(t.yaw), c = Math.cos(t.yaw), along = Math.abs(dx * s + dz * c), side = Math.abs(dx * c - dz * s);
         const d = Math.hypot(Math.max(0, along - k.halfLen), Math.max(0, side - k.halfWid));
         if (d < least) { least = d; best = t; }
     }
     return best && { ...best };
 }
+/** The one to drive at (x, y, z), or null. */
+export const taxiNear = (x: number, y: number, z: number, now = performance.now()): Taxi | null => carNear(x, y, z, (t) => !t.driven, now);
+
+/** Car `id` as it is now, or null. */
+export function carOf(id: number, now = performance.now()): Taxi | null {
+    const { list, n } = taxis(now);
+    for (let i = 0; i < n; i++) if (list[i]!.id === id) return list[i]!;
+    return null;
+}
+
+/** Where whoever sits on a car's seat has their feet, in its frame (x to the right, -z ahead): beside the driver, behind them, behind on the right. */
+export const SEATS = [{ x: 0.36, y: 0, z: 0.05 }, { x: -0.36, y: 0, z: 0.8 }, { x: 0.36, y: 0, z: 0.8 }] as const;
+const frame: CabinFrame = { x: 0, y: 0, z: 0, yaw: 0, slope: 0 };
+/** A car as the riding knows vehicles (vehicles/cabin.ts); reused from call to call. */
+export function frameOf(t: Pick<Taxi, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>, out = frame): CabinFrame {
+    out.x = t.x; out.y = t.y; out.z = t.z; out.yaw = t.yaw; out.slope = t.pitch;
+    return out;
+}
+/** Their names over the roof, one above the other: so far apart (m). */
+const NAMES = 0.3;
+/** Somebody else who rides along in a friend's taxi, at their place in it as it is drawn now, whatever their own late state says:
+ *  `pose` is corrected in place. False: they don't, or it isn't seen. */
+export function alongTaxi(who: number, now: number, pose: { x: number; y: number; z: number; yaw: number; speed?: number; dir?: number }): boolean {
+    const at = alongs.get(who), t = at && carOf(at.id, now);
+    if (!t) return false;
+    const s = SEATS[at!.seat] ?? SEATS[0];
+    toWorld(frameOf(t), s.x, s.y, s.z, pose);
+    pose.y += NAMES * (at!.seat + 1);
+    pose.yaw = t.yaw; pose.speed = 0; pose.dir = 0;
+    return true;
+}
 
 /** Whether every taxi is away while one stands in the rank: what to say there. */
 export const rankEmpty = (x: number, z: number): CarKind | '' => BAYS.every((b) => away.has(b.id)) && BAYS.some((b) => Math.hypot(b.x - x, b.z - z) < 4) ? 'taxi'
     : TRUCK_BAYS.every((b) => away.has(b.id)) && TRUCK_BAYS.some((b) => Math.hypot(b.x - x, b.z - z) < 6) ? 'monster' : '';
 
-/** Where one gets out of a car at (x, y, z): by the driver's door, else the other side, else behind or in front. */
-export function outOf(b: PlayerBody, x: number, y: number, z: number, yaw: number, spec: CarSpec = TAXI): { x: number; y: number; z: number } | null {
+/** Where one gets out of a car at (x, y, z): by one's own door (the driver's 0, then as SEATS), else another, else behind or in front. */
+export function outOf(b: PlayerBody, x: number, y: number, z: number, yaw: number, spec: CarSpec = TAXI, door = 0): { x: number; y: number; z: number } | null {
     const s = Math.sin(yaw), c = Math.cos(yaw), w = spec.halfWid + 0.5, l = spec.halfLen + 0.65;
-    for (const [side, along] of [[-w, -0.3], [w, -0.3], [-w, 1], [w, 1], [0, l], [0, -l]] as const) {
+    const ways = [[-w, -0.3], [w, -0.3], [-w, 1], [w, 1], [0, l], [0, -l]] as const;
+    for (const [side, along] of [ways[door]!, ...ways]) {
         const px = x + c * side + s * along, pz = z - s * side + c * along, g = underOnPath(px, y, pz);
         if (g !== null && Math.abs(g - y) < 0.7 && b.clearAt(px, g, pz)) return { x: px, y: g, z: pz };
     }

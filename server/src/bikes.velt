@@ -1,9 +1,9 @@
 // Who rides which bicycle, and where those stand that aren't at home in their stand: getting on and
 // off, and the way home for those nobody is near. Plain synchronous state, kept inside World behind
-// its Mutex. Where the stands are the clients know, from the town's data; a bicycle's id is its
+// its Mutex. And who rides along in a taxi somebody drives: who may, World says (friends, near it). Where the stands are the clients know, from the town's data; a bicycle's id is its
 // place there (packages/protocol/src/bikes.ts).
 import type { Bike } from "../../packages/protocol/src/bikes";
-import { bikeHomeX, bikeHomeZ, isBikeId, BIKE_REACH, BIKE_SLACK, BIKE_ALONE, BIKE_HOME_AFTER, BIKE_PARKED_HOME_AFTER, BIKE_EVERY, MAX_BIKES } from "../../packages/protocol/src/bikes";
+import { bikeHomeX, bikeHomeZ, isBikeId, BIKE_REACH, BIKE_SLACK, BIKE_ALONE, BIKE_HOME_AFTER, BIKE_PARKED_HOME_AFTER, BIKE_EVERY, MAX_BIKES, ALONG_SEATS, ALONG_OUT } from "../../packages/protocol/src/bikes";
 import { Pos } from "./hideseek";
 
 export type { Bike } from "../../packages/protocol/src/bikes";
@@ -11,10 +11,43 @@ export type { Bike } from "../../packages/protocol/src/bikes";
 type Rec = {
   bike: Bike;
   alone: number; // ms (performance.now) since when nobody has been near it
+  // while somebody drives it:
+  along: number[]; // who rides along, by seat (0: nobody); empty: nobody has
+  due: number[]; // by seat: when whoever sits there is out at the latest (0: nobody asked)
+  barred: i64[]; // those its driver has put out
+  shut: bool; // its driver takes nobody
 };
 
-function copy(b: Bike): Bike {
+function plain(b: Bike): Bike {
   return { id: b.id, rider: b.rider, slot: b.slot, x: b.x, y: b.y, z: b.z, yaw: b.yaw };
+}
+
+/** A record as the clients hear of it. */
+function copy(r: Rec): Bike {
+  const out = plain(r.bike);
+  let some = false;
+  const leaving: number[] = [];
+  let i: i64 = 0;
+  while (i < (r.along.length as i64)) {
+    const who = r.along[i];
+    if (who != 0) {
+      some = true;
+      if (r.due[i] != 0) {
+        leaving.push(who);
+      }
+    }
+    i++;
+  }
+  if (some) {
+    out.along = r.along.clone();
+  }
+  if (leaving.length > 0) {
+    out.leaving = leaving;
+  }
+  if (r.shut) {
+    out.shut = true;
+  }
+  return out;
 }
 
 function finite(v: number): bool {
@@ -36,6 +69,8 @@ export class Bikes {
   /** what changed since `changes` was last asked */
   private changed: Bike[] = [];
   private looked: number = -1e15;
+  private rides: Map<i64, i64> = new Map<i64, i64>(); // who rides along -> in which
+  private asked: Map<i64, number> = new Map<i64, number>(); // ms of a client's last word about riding along
 
   count(): i64 {
     return this.recs.size as i64;
@@ -45,7 +80,7 @@ export class Bikes {
   list(): Bike[] {
     const out: Bike[] = [];
     for (const r of this.recs.values()) {
-      out.push(copy(r.bike));
+      out.push(copy(r));
     }
     return out;
   }
@@ -60,7 +95,7 @@ export class Bikes {
   /** Bicycle `id` as it is now (at home: its slot is its own id). */
   get(id: i64): Bike {
     const r = this.recs.get(id);
-    return r == null ? this.atHome(id) : copy(r.bike);
+    return r == null ? this.atHome(id) : copy(r);
   }
 
   /** The bicycle `client` rides, or 0. */
@@ -83,6 +118,158 @@ export class Bikes {
     this.changed.push(this.atHome(id));
   }
 
+  /** The taxi `client` rides along in, or 0. */
+  alongIn(client: i64): i64 {
+    return this.rides.get(client) ?? 0;
+  }
+
+  /** Those who ride along in `id`. */
+  aboard(id: i64): i64[] {
+    const out: i64[] = [];
+    const r = this.recs.get(id);
+    if (r != null) {
+      for (const who of r.along) {
+        if (who != 0) {
+          out.push(who as i64);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** One more word about riding along from `client`: at most one every BIKE_EVERY ms. */
+  allowRide(client: i64, now: number): bool {
+    const last = this.asked.get(client);
+    if (last != null && now - last < BIKE_EVERY) {
+      return false;
+    }
+    this.asked.set(client, now);
+    return true;
+  }
+
+  /** `client` gets into `id`, which somebody drives (that they may: World.rideIn). `full`: a townsperson has the last seat. Why not, or "". */
+  getIn(client: i64, id: i64, full: bool): string {
+    const r = this.recs.get(id);
+    if (r == null || r.bike.rider == 0) {
+      return "Ingen kör den taxin nu";
+    }
+    if (this.riddenBy(client) != 0 || this.alongIn(client) != 0) {
+      return "Du åker redan";
+    }
+    if (r.shut || has(r.barred, client)) {
+      return "Föraren tar inte med någon just nu";
+    }
+    const seats = (full ? ALONG_SEATS - 1 : ALONG_SEATS) as i64;
+    while (r.along.length < ALONG_SEATS) {
+      r.along.push(0);
+      r.due.push(0);
+    }
+    let i: i64 = 0;
+    while (i < seats) {
+      if (r.along[i] == 0) {
+        r.along[i] = client as number;
+        r.due[i] = 0;
+        this.rides.set(client, id);
+        this.changed.push(copy(r));
+        return "";
+      }
+      i++;
+    }
+    return "Taxin är full";
+  }
+
+  /** `client`, who rides along, is out. */
+  getOut(client: i64) {
+    const id = this.alongIn(client);
+    if (id == 0) {
+      return;
+    }
+    this.rides.delete(client);
+    const r = this.recs.get(id);
+    if (r == null) {
+      return;
+    }
+    let i: i64 = 0;
+    while (i < (r.along.length as i64)) {
+      if ((r.along[i] as i64) == client) {
+        r.along[i] = 0;
+        r.due[i] = 0;
+      }
+      i++;
+    }
+    this.changed.push(copy(r));
+  }
+
+  /** `client` is to be let out of the taxi they ride along in: they are, ALONG_OUT from now at the latest. */
+  letOut(client: i64, now: number) {
+    const r = this.recs.get(this.alongIn(client));
+    if (r == null) {
+      return;
+    }
+    let i: i64 = 0;
+    while (i < (r.along.length as i64)) {
+      if ((r.along[i] as i64) == client && r.due[i] == 0) {
+        r.due[i] = now + ALONG_OUT;
+        this.changed.push(copy(r));
+      }
+      i++;
+    }
+  }
+
+  /** `driver` puts `who` out of what they drive; not in again while they drive it. */
+  putOut(driver: i64, who: i64, now: number) {
+    const id = this.riddenBy(driver);
+    const r = this.recs.get(id);
+    if (id == 0 || r == null || this.alongIn(who) != id) {
+      return;
+    }
+    r.barred.push(who);
+    this.letOut(who, now);
+  }
+
+  /** `driver` takes nobody along (`shut`), or does again. */
+  setShut(driver: i64, shut: bool) {
+    const r = this.recs.get(this.riddenBy(driver));
+    if (r == null || r.shut == shut) {
+      return;
+    }
+    r.shut = shut;
+    this.changed.push(copy(r));
+  }
+
+  /** Nobody drives it any more: everybody is out. */
+  private empty(r: Rec) {
+    for (const who of r.along) {
+      if (who != 0) {
+        this.rides.delete(who as i64);
+      }
+    }
+    r.along = [];
+    r.due = [];
+    r.barred = [];
+    r.shut = false;
+  }
+
+  /** Those who should have been let out by now are. */
+  private overdue(now: number) {
+    if (this.rides.size == 0) {
+      return;
+    }
+    const out: i64[] = [];
+    for (const r of this.recs.values()) {
+      let i: i64 = 0;
+      while (i < (r.along.length as i64)) {
+        if (r.due[i] != 0 && now >= r.due[i]) {
+          out.push(r.along[i] as i64);
+        }
+        i++;
+      }
+    }
+    for (const who of out) {
+      this.getOut(who);
+    }
+  }
+
   private allow(client: i64, now: number): bool {
     const last = this.acted.get(client);
     if (last != null && now - last < BIKE_EVERY) {
@@ -103,6 +290,9 @@ export class Bikes {
     if (this.riddenBy(client) != 0) {
       return "you ride one already";
     }
+    if (this.alongIn(client) != 0) {
+      return "you ride along with somebody";
+    }
     const r = this.recs.get(id);
     if (r != null && r.bike.rider != 0) {
       return "somebody rides it";
@@ -115,8 +305,9 @@ export class Bikes {
       return "every bicycle is out";
     }
     const bike: Bike = { id: b.id, rider: client as number, slot: 0, x: at.x, y: b.y, z: at.z, yaw: 0 };
-    this.recs.set(id, { bike, alone: now });
-    this.changed.push(copy(bike));
+    const rec: Rec = { bike, alone: now, along: [], due: [], barred: [], shut: false };
+    this.changed.push(copy(rec));
+    this.recs.set(id, rec);
     return "";
   }
 
@@ -172,6 +363,7 @@ export class Bikes {
       }
     }
     this.acted.set(client, now);
+    this.empty(r);
     if (into == id) {
       this.home(id);
       return why;
@@ -183,7 +375,7 @@ export class Bikes {
     r.bike.z = into == 0 ? z : bikeHomeZ(into as number);
     r.bike.yaw = yaw;
     r.alone = now;
-    this.changed.push(copy(r.bike));
+    this.changed.push(copy(r));
     return why;
   }
 
@@ -194,6 +386,8 @@ export class Bikes {
 
   /** `client` is gone. */
   forget(client: i64) {
+    this.getOut(client);
+    this.asked.delete(client);
     this.acted.delete(client);
   }
 
@@ -202,6 +396,7 @@ export class Bikes {
    * and their place is free (or whoever stands in it goes home at the same time).
    */
   tick(pos: Map<i64, Pos>, now: number) {
+    this.overdue(now);
     if (now - this.looked < 1000) {
       return;
     }

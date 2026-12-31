@@ -451,6 +451,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "ride": {
+        // along in a friend's taxi (bikes.velt): everybody hears at the next tick; this client why not, when it doesn't get in
+        const now = performance.now();
+        const why = world.with((w) => w.ride(id, msg.action, msg.bike as i64, msg.who as i64, now));
+        if (why != "") {
+          await reply(ws, { type: "error", message: why, code: "ride" });
+        }
+        return true;
+      }
       case "fire": {
         // a fireplace is lit (fires.velt): everybody hears at the next tick
         const place = msg.place.clone();

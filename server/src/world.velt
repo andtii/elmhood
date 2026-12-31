@@ -34,7 +34,8 @@ import { People, TileBox } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
-import { atWheel } from "../../packages/protocol/src/drive";
+import { atWheel, FARE_ANIM } from "../../packages/protocol/src/drive";
+import { ALONG_REACH, ALONG_SLOW, BIKE_SLACK } from "../../packages/protocol/src/bikes";
 import { Closing, closedAt } from "../../packages/protocol/src/crossings";
 import { AreaTraffic } from "./traffic";
 import { Showing, isDue } from "./snapdue";
@@ -509,7 +510,8 @@ export class World {
           z: p.z,
           vx: m.state.vx,
           vz: m.state.vz,
-          rides: m.state.anim == RIDE_ANIM,
+          // (nor one who rides along in a taxi: that stops the cars itself)
+          rides: m.state.anim == RIDE_ANIM || this.bikes.alongIn(id) != 0,
           drives: atWheel(m.state.anim),
         });
       }
@@ -989,6 +991,7 @@ export class World {
         // a jump takes no bicycle along
         this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, now);
       }
+      this.bikes.getOut(id);
     } else if (m.hasState) {
       const dt = (now - m.at) / 1000;
       const d = Math.hypot(s.x - m.state.x, s.y - m.state.y, s.z - m.state.z);
@@ -1007,6 +1010,9 @@ export class World {
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
     // (nobody who is in a game, a lobby too, is in a train)
     const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
+    if (inGame) {
+      this.bikes.getOut(id);
+    }
     const a = teleport || inGame ? null : placeIn(s);
     // one seat at a time: a train's, or else a room's (roomSeat.ts); a jump or a game sits on none
     const train = trainSeat(a);
@@ -1310,6 +1316,87 @@ export class World {
       out.push(this.bikes.get(mine));
     }
     return out;
+  }
+
+  /** Whether `rider` may ride with `driver`: each is among the other's friends, by the passes the Worker signed, and no block stands
+   *  between them. (Both passes: whoever ends a friendship has a new one at once, and a changed page could keep its old.) */
+  private mayRide(rider: i64, driver: i64): bool {
+    const a = this.members.get(rider);
+    const b = this.members.get(driver);
+    if (a == null || b == null || a.pid == "" || b.pid == "" || a.guest || b.guest) {
+      return false;
+    }
+    return this.friendBook.has(rider, b.pid) && this.friendBook.has(driver, a.pid) && !this.blockedWith(rider, a, b.pid);
+  }
+
+  /** What client `id` says about riding along in taxi `bike` (RideMsg): why it doesn't get in, or "". */
+  ride(id: i64, action: string, bike: i64, who: i64, now: number): string {
+    const m = this.members.get(id);
+    if (m == null || !m.hasState) {
+      return "";
+    }
+    // out is out, at any time
+    if (action == "out") {
+      this.bikes.getOut(id);
+      return "";
+    }
+    if (!this.bikes.allowRide(id, now)) {
+      return action == "in" ? "Vänta lite" : "";
+    }
+    switch (action) {
+      case "in":
+        return this.rideIn(id, m, bike);
+      case "stop":
+        this.bikes.letOut(id, now);
+        break;
+      case "put":
+        this.bikes.putOut(id, who, now);
+        break;
+      case "shut":
+        this.bikes.setShut(id, true);
+        break;
+      case "open":
+        this.bikes.setShut(id, false);
+        break;
+    }
+    return "";
+  }
+
+  private rideIn(id: i64, m: Member, bike: i64): string {
+    const driver = this.bikes.get(bike).rider as i64;
+    const d = this.members.get(driver);
+    if (driver == 0 || driver == id || d == null || !d.hasState || !atWheel(d.state.anim)) {
+      return "Ingen kör den taxin nu";
+    }
+    if (!this.mayRide(id, driver)) {
+      return "Man åker bara med sina vänner";
+    }
+    if (this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0 || m.aboard != null || m.state.anim == RIDE_ANIM) {
+      return "Inte just nu";
+    }
+    if (Math.hypot(d.state.x - m.state.x, d.state.y - m.state.y, d.state.z - m.state.z) > ALONG_REACH + BIKE_SLACK) {
+      return "Taxin är för långt bort";
+    }
+    if (Math.hypot(d.state.vx, d.state.vz) > ALONG_SLOW + 1) {
+      return "Vänta tills taxin stannar";
+    }
+    return this.bikes.getIn(id, bike, d.state.anim == FARE_ANIM);
+  }
+
+  /** Client `id` has other friends or blocks than before: whoever may not ride together any more is let out. */
+  private ridesAgain(id: i64) {
+    const driven = this.bikes.riddenBy(id);
+    if (driven != 0) {
+      for (const who of this.bikes.aboard(driven)) {
+        if (!this.mayRide(who, id)) {
+          this.bikes.letOut(who, performance.now());
+        }
+      }
+    }
+    const car = this.bikes.alongIn(id);
+    if (car != 0 && !this.mayRide(id, this.bikes.get(car).rider as i64)) {
+      this.bikes.letOut(id, performance.now());
+    }
   }
 
   /** Sends bicycles home that nobody is near, and lists what each client must hear of them. */
@@ -1701,6 +1788,7 @@ export class World {
     }
     if (on) {
       this.blockBook.add(id, m.pid, pids);
+      this.ridesAgain(id);
     } else {
       this.blockBook.remove(id, pids);
     }
@@ -1730,6 +1818,7 @@ export class World {
       return "not your friends";
     }
     this.friendBook.set(id, friends, groups);
+    this.ridesAgain(id);
     return null;
   }
 

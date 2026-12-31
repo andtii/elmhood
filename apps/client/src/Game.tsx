@@ -183,6 +183,7 @@ const Hud = component(() => () => (
         <Late of="TaxiPrompt" />
         <Late of="TaxiLine" />
         <Late of="TaxiOffer" />
+        <Late of="TaxiFriends" />
         <Late of="PortalHud" />
         <Late of="StrandHud" />
         <Late of="FlygHud" />
