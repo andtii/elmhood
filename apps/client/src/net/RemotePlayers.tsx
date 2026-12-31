@@ -26,7 +26,7 @@ import { lookTo, mouths } from '../voice/mouths.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { showBubble, stateTalks } from '../voice/talkFlag.ts';
 import { RiddenBike } from '../bikes/model.ts';
-import { riders } from '../bikes/store.ts';
+import { alongs, riders } from '../bikes/store.ts';
 import { speechOf } from '../chat/store.ts';
 import { BLOCKED_TAG, GREY, isBlockedId, silencedId } from '../safety/store.ts';
 import { showSpeech } from '../chat/speech.ts';
@@ -38,6 +38,7 @@ import { inTrain, type Rider } from '../trains/inside/others.ts';
 import { RiddenBoard } from '../skateboard/model.ts';
 import { boardKindOf, isBoardId } from '../skateboard/parks.ts';
 import { isCarId } from '../taxi/carIds.ts';
+import { alongTaxi } from '../taxi/taxis.ts';
 import { figureOf } from '../townsfolk/company.ts';
 import { boardTip } from '../skateboard/tip.ts';
 import { DARK } from '../flashlight/state.ts';
@@ -103,7 +104,7 @@ export const RemotePlayers = component((ctx) => {
             }
             avatarGroups.set(id, e.a.group); // after a look change too
             poseAt(r, now, pose);
-            const inBus = alongVehicle(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (vehicles/along.ts)
+            const inBus = alongTaxi(id, now, pose) || alongVehicle(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (vehicles/along.ts)
             // in a train: at their place in it when it has an inside (trains/inside/others.ts), else not drawn
             const aboard = inTrain(r.samples, now - INTERP_DELAY, pose);
             if (inBus || aboard) ridesIn.add(id); else ridesIn.delete(id);
@@ -148,8 +149,8 @@ export const RemotePlayers = component((ctx) => {
                 e.a.update(dt, 0, pose.anim === 'run' || pose.anim === 'walk' || pose.anim === 'idle' ? 'still' : pose.anim, 0);
                 e.bike.update(dt, pose.x, pose.y, pose.z, pose.yaw, speed * Math.cos(dir));
             } else e.a.update(dt, speed, pose.anim, pose.anim === 'sled' ? 0 : dir, id);   // (a pulka points the way it slides)
-            // in a taxi they are the head behind its glass (traffic/Cars.tsx draws it); the name stays over its roof
-            const sits = taxi && atWheel(pose.anim);
+            // in a taxi, at the wheel or along, they are the head behind its glass (traffic/Cars.tsx draws it); the name stays over its roof
+            const sits = (taxi && atWheel(pose.anim)) || alongs.has(id);
             if (sits !== !!e.inCar) { e.inCar = sits; const f = figureOf(e.a); if (f) f.visible = !sits; }
             // under a parachute or on wings from Vattentornet, or falling from the plane with the parachute on the back (glide/gear.ts)
             const falls = pose.anim === 'fall', gear = falls ? 'chute' : pose.anim === 'chute' || pose.anim === 'wings' ? pose.anim : '';

@@ -1,7 +1,7 @@
 // The bicycles of the loaded town: the places in its stands, and the bicycles that aren't at home
 // in theirs, as the server has them (server/src/bikes.velt). What this player does shows at once;
 // the server's word replaces it.
-import { bikeId, tileId, tileOfWorld, type Bike, type BikeMsg } from '@elmhood/protocol';
+import { bikeId, tileId, tileOfWorld, type Bike, type BikeMsg, type RideMsg } from '@elmhood/protocol';
 import { tileAt } from '../world/tileAt.ts';
 import { hashString } from '@elmhood/protocol';
 import { bikePlaces } from '@elmhood/town-kit';
@@ -28,6 +28,8 @@ export const away = new Map<number, Bike>();
 const guests = new Map<number, number>();
 /** Who rides what: client id to bicycle. */
 export const riders = new Map<number, number>();
+/** Who rides along in a taxi a friend drives (taxi/along.ts), and on which of its seats: client id to that. */
+export const alongs = new Map<number, { id: number; seat: number }>();
 
 export const bikes = {
     /** goes up whenever where the bicycles stand changes */
@@ -36,7 +38,7 @@ export const bikes = {
     mine: 0,
     /** our client id; how to tell the server; what to do when it has put us off */
     me: () => -1,
-    send: (_: BikeMsg) => {},
+    send: (_: BikeMsg | RideMsg) => {},
     putOff: () => {},
 };
 
@@ -80,9 +82,9 @@ export function standing(s: Slot): number {
 }
 
 function index() {
-    guests.clear(); riders.clear();
+    guests.clear(); riders.clear(); alongs.clear();
     for (const b of away.values()) {
-        if (b.rider) riders.set(b.rider, b.id);
+        if (b.rider) { riders.set(b.rider, b.id); b.along?.forEach((who, seat) => { if (who) alongs.set(who, { id: b.id, seat }); }); }
         else if (b.slot) guests.set(b.slot, b.id);
     }
     bikes.version++;

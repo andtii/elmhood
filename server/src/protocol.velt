@@ -89,6 +89,10 @@ export function decodeClient(text: string): ClientMessage {
       whole(m.bike, "bike");
       whole(m.slot, "slot");
       break;
+    case "ride":
+      whole(m.bike, "bike");
+      whole(m.who, "who");
+      break;
   }
   return m;
 }

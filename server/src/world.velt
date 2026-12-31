@@ -13,6 +13,8 @@ import { PassGroup } from "./token";
 import { Calls } from "./calls";
 import { Blocks } from "./blocks";
 import { Bikes, Bike } from "./bikes";
+import { RideAsks } from "./asks";
+import { RideOutMsg } from "../../packages/protocol/src/bikes";
 import { Arcades, ArcadeSend } from "./arcade";
 import { LiveMatch, Placed, MatchEnd } from "./matches";
 import { cleanChat } from "../../packages/protocol/src/chat";
@@ -34,7 +36,8 @@ import { People, TileBox } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
-import { atWheel } from "../../packages/protocol/src/drive";
+import { atWheel, FARE_ANIM } from "../../packages/protocol/src/drive";
+import { ALONG_REACH, ALONG_SLOW, BIKE_SLACK } from "../../packages/protocol/src/bikes";
 import { Closing, closedAt } from "../../packages/protocol/src/crossings";
 import { AreaTraffic } from "./traffic";
 import { Showing, isDue } from "./snapdue";
@@ -133,6 +136,11 @@ export type RingOutgoing = { socket: WebSocket; call: number; sender: string; se
 export type GroupNotice = { error: string; sockets: WebSocket[]; from: string; name: string };
 export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: string } | { type: "refused"; error: string };
 
+/** Who a player is, for what is remembered of them a while: their public id, else this connection. */
+function playerKey(id: i64, m: Member): string {
+  return m.pid != "" ? m.pid.clone() : `${id}`;
+}
+
 /** How often a client with the town map open hears the roster (ms). */
 export const ROSTER_EVERY: number = 1000;
 
@@ -163,6 +171,8 @@ export type BowlOutgoing = { socket: WebSocket; card: BowlCard };
 export type BouleOutgoing = { socket: WebSocket; card: BouleCard };
 
 /** The bicycles one client must hear of. */
+/** What came of a word about riding along: why not ("": nothing to say), and what goes to whom. */
+export type RideResult = { error: string; out: { socket: WebSocket; msg: RideOutMsg }[] };
 export type BikesOutgoing = { socket: WebSocket; list: Bike[] };
 
 /** Who is in which chat, as one short string to compare. */
@@ -275,6 +285,7 @@ export class World {
   private calls: Calls = new Calls();
   private blockBook: Blocks = new Blocks();
   private bikes: Bikes = new Bikes();
+  private rideAsks: RideAsks = new RideAsks();
   private arcades: Arcades = new Arcades();
   /** the words a chat line may not hold (none without a list) */
   words: WordFilter = new WordFilter("");
@@ -509,7 +520,8 @@ export class World {
           z: p.z,
           vx: m.state.vx,
           vz: m.state.vz,
-          rides: m.state.anim == RIDE_ANIM,
+          // (nor one who rides along in a taxi: that stops the cars itself)
+          rides: m.state.anim == RIDE_ANIM || this.bikes.alongIn(id) != 0,
           drives: atWheel(m.state.anim),
         });
       }
@@ -856,6 +868,8 @@ export class World {
       this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, performance.now());
     }
     this.bikes.forget(id);
+    this.rideAsks.forget(id);
+    this.rideAsks.over(id);
     if (hold) {
       this.seats.lost(sitter(m.pid, id), now);
     } else {
@@ -989,6 +1003,8 @@ export class World {
         // a jump takes no bicycle along
         this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, now);
       }
+      this.bikes.getOut(id);
+      this.rideAsks.over(id);
     } else if (m.hasState) {
       const dt = (now - m.at) / 1000;
       const d = Math.hypot(s.x - m.state.x, s.y - m.state.y, s.z - m.state.z);
@@ -1007,6 +1023,9 @@ export class World {
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
     // (nobody who is in a game, a lobby too, is in a train)
     const inGame = this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0;
+    if (inGame) {
+      this.bikes.getOut(id);
+    }
     const a = teleport || inGame ? null : placeIn(s);
     // one seat at a time: a train's, or else a room's (roomSeat.ts); a jump or a game sits on none
     const train = trainSeat(a);
@@ -1301,6 +1320,9 @@ export class World {
     }
     const at: Pos = { x: m.state.x, z: m.state.z };
     const why = action == "take" ? this.bikes.take(id, bike, at, now) : this.bikes.leaveAt(id, slot, x, y, z, yaw, at, now);
+    if (this.bikes.riddenBy(id) == 0) {
+      this.rideAsks.over(id);
+    }
     if (why == "") {
       return [];
     }
@@ -1310,6 +1332,125 @@ export class World {
       out.push(this.bikes.get(mine));
     }
     return out;
+  }
+
+  /** Whether `rider` gets into `driver`'s taxi without asking: they are friends, each among the other's by the passes the Worker
+   *  signed. (Both passes: whoever ends a friendship has a new one at once, and a changed page could keep its old.) This and
+   *  `rideIn` are all that says who may ride with whom. */
+  private rideFriends(rider: i64, a: Member, driver: i64, b: Member): bool {
+    return a.pid != "" && b.pid != "" && !a.guest && !b.guest && this.friendBook.has(rider, b.pid) && this.friendBook.has(driver, a.pid);
+  }
+
+  /** What client `id` says about riding along in taxi `bike` (RideMsg): why it doesn't get in, and who is told what. */
+  ride(id: i64, action: string, bike: i64, who: i64, now: number): RideResult {
+    const r: RideResult = { error: "", out: [] };
+    const m = this.members.get(id);
+    if (m == null || !m.hasState) {
+      return r;
+    }
+    // out is out, at any time; and an answer is only to a question there is
+    if (action == "out") {
+      this.bikes.getOut(id);
+      return r;
+    }
+    if (action == "yes" || action == "no") {
+      const o = this.members.get(who);
+      if (o != null && this.bikes.riddenBy(id) != 0 && this.rideAsks.answer(id, who, action == "yes", playerKey(who, o), playerKey(id, m), now)) {
+        this.bikes.answered(who);
+        r.out.push({ socket: o.socket, msg: { type: "ride", what: action == "yes" ? "yes" : "no", who: id as number, name: m.name.clone() } });
+      }
+      return r;
+    }
+    if (!this.bikes.allowRide(id, now)) {
+      r.error = action == "in" ? "Vänta lite" : "";
+      return r;
+    }
+    switch (action) {
+      case "in":
+        this.rideIn(id, m, bike, now, r);
+        break;
+      case "stop":
+        this.bikes.letOut(id, now);
+        break;
+      case "put":
+        const o = this.members.get(who);
+        if (o != null) {
+          this.bikes.putOut(id, who, playerKey(who, o), now);
+        }
+        break;
+      case "shut":
+        this.bikes.setShut(id, true);
+        break;
+      case "open":
+        this.bikes.setShut(id, false);
+        break;
+    }
+    return r;
+  }
+
+  /** In, if they are friends or the driver has said yes; else the driver is asked. */
+  private rideIn(id: i64, m: Member, bike: i64, now: number, r: RideResult) {
+    const driver = this.bikes.get(bike).rider as i64;
+    const d = this.members.get(driver);
+    if (driver == 0 || driver == id || d == null || !d.hasState || !atWheel(d.state.anim)) {
+      r.error = "Ingen kör den taxin nu";
+      return;
+    }
+    if (this.hideseek.gameOf(id) >= 0 || this.boardGames.gameOf(id) >= 0 || m.aboard != null || m.state.anim == RIDE_ANIM) {
+      r.error = "Inte just nu";
+      return;
+    }
+    if (Math.hypot(d.state.x - m.state.x, d.state.y - m.state.y, d.state.z - m.state.z) > ALONG_REACH + BIKE_SLACK) {
+      r.error = "Taxin är för långt bort";
+      return;
+    }
+    if (Math.hypot(d.state.vx, d.state.vz) > ALONG_SLOW + 1) {
+      r.error = "Vänta tills taxin stannar";
+      return;
+    }
+    // (across a block nobody rides or asks; it reads as a driver who takes nobody, and tells nothing)
+    if (this.blockedWith(id, m, d.pid)) {
+      r.error = "Föraren tar inte med någon just nu";
+      return;
+    }
+    const full = d.state.anim == FARE_ANIM;
+    const why = this.bikes.noRoom(id, playerKey(id, m), bike, full);
+    if (why != "") {
+      r.error = why;
+      return;
+    }
+    if (this.rideFriends(id, m, driver, d) || this.rideAsks.granted(id, driver, now)) {
+      this.rideAsks.forget(id);
+      r.error = this.bikes.getIn(id, playerKey(id, m), bike, full);
+      return;
+    }
+    const no = this.rideAsks.ask(id, driver, playerKey(id, m), playerKey(driver, d), now);
+    if (no != "") {
+      r.error = no;
+      return;
+    }
+    r.out.push({ socket: d.socket, msg: { type: "ride", what: "ask", who: id as number, name: m.name.clone() } });
+    r.out.push({ socket: m.socket, msg: { type: "ride", what: "asked", who: driver as number, name: d.name.clone() } });
+  }
+
+  /** Client `id` has blocked somebody: they don't ride together any more. */
+  private blockedOut(id: i64) {
+    const driven = this.bikes.riddenBy(id);
+    if (driven != 0) {
+      for (const who of this.bikes.aboard(driven)) {
+        const o = this.members.get(who);
+        if (o != null && this.blockBook.blocks(id, o.pid)) {
+          this.bikes.letOut(who, performance.now());
+        }
+      }
+    }
+    const car = this.bikes.alongIn(id);
+    if (car != 0) {
+      const d = this.members.get(this.bikes.get(car).rider as i64);
+      if (d != null && this.blockBook.blocks(id, d.pid)) {
+        this.bikes.letOut(id, performance.now());
+      }
+    }
   }
 
   /** Sends bicycles home that nobody is near, and lists what each client must hear of them. */
@@ -1701,6 +1842,7 @@ export class World {
     }
     if (on) {
       this.blockBook.add(id, m.pid, pids);
+      this.blockedOut(id);
     } else {
       this.blockBook.remove(id, pids);
     }

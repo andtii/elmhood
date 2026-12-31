@@ -11,7 +11,7 @@ import type { ClaimMsg, BodiesMsg, ReleaseMsg, BodiesOutMsg, OwnMsg, DenyMsg } f
 import type { QueueRoom } from './buses.ts';
 import type { FireMsg, FiresMsg } from './fires.ts';
 import type { AreaRoads, CarsMsg } from './cars.ts';
-import type { BikeMsg, BikesMsg } from './bikes.ts';
+import type { BikeMsg, BikesMsg, RideMsg, RideOutMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
 import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
 import type { MiniMsg, MiniCardMsg } from './minigolf.ts';
@@ -108,6 +108,7 @@ export type ClientMessage =
   | { type: 'map'; open: boolean }                  // the town map is open: send the roster (1 Hz) until closed
   | { type: 'chat'; action: ChatAction; chat?: number; text?: string } // chat with those standing near (chat.ts)
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
+  | RideMsg                                         // riding along in somebody's taxi (bikes.ts)
   | FireMsg                                         // a fireplace is lit (fires.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
   | MiniMsg                                         // bangolf: a putt, where it stopped (minigolf.ts)
@@ -147,6 +148,7 @@ export type ServerMessage =
   | { type: 'chats'; list: ChatInfo[] }             // every chat in your interest area (yours too), when that changes
   | { type: 'chat'; chat: number; from: number; text: string }   // a line in your chat
   | BikesMsg                                        // bicycles ridden, or standing somewhere else than at home (bikes.ts)
+  | RideOutMsg                                      // may one ride along in a taxi: the question and the answer (bikes.ts)
   | FiresMsg                                        // the fireplaces' fires, when one is lit (fires.ts)
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
@@ -160,4 +162,4 @@ export type ServerMessage =
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)
-  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' | 'call' | 'seat' | 'version' | 'signal' };  // signal: a voice signal wasn't passed on, nothing to show; version: the page is older than the server and has to be loaded again (a newer one gets no code: the server is about to be replaced, it tries again); seat: somebody else has the seat we said we sit in; staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere
+  | { type: 'error'; message: string; code?: 'auth' | 'replaced' | 'chat' | 'staff' | 'call' | 'seat' | 'ride' | 'version' | 'signal' };  // ride: one didn't get into a taxi, and why; signal: a voice signal wasn't passed on, nothing to show; version: the page is older than the server and has to be loaded again (a newer one gets no code: the server is about to be replaced, it tries again); seat: somebody else has the seat we said we sit in; staff: something a moderator did, for the player to read; chat: why a chat message was refused; auth: the join token was refused (get a new one); replaced: we joined again elsewhere

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bikeHomeX, bikeHomeZ, bikeId, type BikeMsg } from '@elmhood/protocol';
-import { addHandSlots, addSlots, away, bikes, freeSlot, leave, nearestBike, onBikes, paintOf, removeSlots, resetBikes, riders, slots, standing, take, tileSlotsCame, type Slot } from './store.ts';
+import { bikeHomeX, bikeHomeZ, bikeId, type BikeMsg, type RideMsg } from '@elmhood/protocol';
+import { addHandSlots, addSlots, alongs, away, bikes, freeSlot, leave, nearestBike, onBikes, paintOf, removeSlots, resetBikes, riders, slots, standing, take, tileSlotsCame, type Slot } from './store.ts';
 
-const sent: BikeMsg[] = [];
+const sent: (BikeMsg | RideMsg)[] = [];
 let off = 0;
 const slot = (x: number, z: number, bike: boolean): Slot => ({ id: bikeId(x, z), x, y: 100, z, a: 0, pitch: 0, bike });
 const A = slot(10, -10, true), B = slot(10.75, -10, false), C = slot(11.5, -10, true);
@@ -83,5 +83,13 @@ describe('bicycles', () => {
         removeSlots('+0_+0');
         expect(slots.size).toBe(0);
         expect(paintOf(A.id)).toBe(paintOf(bikeId(bikeHomeX(A.id), bikeHomeZ(A.id))));
+    });
+    it('who rides along in a taxi, and on which seat, until its driver is out', () => {
+        const b = { id: C.id, rider: 8, slot: 0, x: 1, y: 2, z: 3, yaw: 0 };
+        onBikes([{ ...b, along: [7, 0, 9] }]);
+        expect([...alongs]).toEqual([[7, { id: C.id, seat: 0 }], [9, { id: C.id, seat: 2 }]]);
+        expect(bikes.mine).toBe(0);
+        onBikes([{ ...b, rider: 0 }]);
+        expect(alongs.size).toBe(0);
     });
 });

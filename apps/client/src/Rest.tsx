@@ -112,7 +112,7 @@ import { timed } from './meter/timing.ts';
 export { TaxiBodies } from './taxi/TaxiBodies.tsx';
 export { RefuseBody } from './refuse/RefuseBody.tsx';
 import { Trips } from './taxi/Trips.tsx';
-export { TaxiLine, TaxiOffer, TaxiPrompt } from './taxi/TaxiHud.tsx';
+export { TaxiFriends, TaxiLine, TaxiOffer, TaxiPrompt } from './taxi/TaxiHud.tsx';
 export { CarColliders } from './traffic/CarColliders.tsx';
 export { CrossingColliders } from './crossings/CrossingColliders.tsx';
 import { Crossings } from './crossings/Crossings.tsx';
