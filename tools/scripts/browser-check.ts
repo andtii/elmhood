@@ -208,6 +208,7 @@ type Probe = {
     hud(): { vw: number; vh: number; boxes: Box[] };
     meter(on: boolean, small?: boolean): void;
     rideNote(text: string): void;
+    callWith(names: string[]): void;
     say(text: string): void;
     events(): { near: boolean; open: boolean; drawn: number; source: string; count: number };
     history(): { kiosk: { x: number; z: number; yaw: number } | null; near: boolean; open: boolean; card: string; sel: string; count: number; fresh: number; shown: number };
@@ -550,17 +551,26 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
             await p.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
             await sleep(400);
             // as it is, with the performance overlay on, and with a train ride's note (zone B) beside where you are (zone A),
-            // and a line said meanwhile (hud/say.ts), as when a rare car goes by
-            for (const mode of [...meters.map((m) => (m ? 'meter' : '')), 'note'] as const) {
+            // and a line said meanwhile (hud/say.ts), as when a rare car goes by; and in a group call
+            for (const mode of [...meters.map((m) => (m ? 'meter' : '')), 'note', 'call'] as const) {
                 if (mode === 'meter') { await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.meter(true)); await sleep(300); }
                 if (mode === 'note') { await p.page.evaluate(() => { const e = (window as unknown as { __elmhood: Probe }).__elmhood; e.rideNote('Tåget går vidare om en stund – du kan kliva av här'); e.say('Där kör Drömåket! Sällsynt bil 1 av 4'); }); await sleep(300); }
+                if (mode === 'call') { await probe(p, (e) => { e.callWith(['Kerstin', 'Bo']); return true; }); await sleep(300); }
                 const { vw, vh, boxes } = await probe(p, (e) => e.hud());
-                await p.page.evaluate(() => { const e = (window as unknown as { __elmhood: Probe }).__elmhood; e.meter(false); e.rideNote(''); e.say(''); });
+                await p.page.evaluate(() => { const e = (window as unknown as { __elmhood: Probe }).__elmhood; e.meter(false); e.rideNote(''); e.say(''); e.callWith([]); });
                 const bad = hudProblems(boxes, vw, vh);
                 if (mode === 'meter' && !boxes.some((b) => b.name.startsWith('.hud-perf'))) bad.push('the performance overlay does not show');
                 if (mode === 'note' && !boxes.some((b) => b.name.startsWith('.bus-note'))) bad.push("the ride's note does not show");
                 if (mode === 'note' && !boxes.some((b) => b.name.startsWith('.hud-say'))) bad.push('the line said does not show');
-                report(p.touch ? 'hud' : 'desktop', bad.length === 0, `${p.name} at ${vw} × ${vh}${mode === 'meter' ? ' with the performance overlay' : mode === 'note' ? " with a ride's note and a line said" : ''}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
+                if (mode === 'call') {
+                    // (a bar of a line or two: it was half the window once, down to its bottom edge)
+                    const line = boxes.find((b) => b.name.startsWith('.voice'));
+                    // (in a game its own bar has leave, mic and sound: games/gamebar.css)
+                    const plays = await p.page.evaluate(() => document.body.classList.contains('in-game'));
+                    if (!line === !plays) bad.push(plays ? 'the call shows in a game' : 'the call does not show');
+                    if (line && line.h > 100) bad.push(`${line.name} is ${Math.round(line.h)} px high in a call`);
+                }
+                report(p.touch ? 'hud' : 'desktop', bad.length === 0, `${p.name} at ${vw} × ${vh}${mode === 'meter' ? ' with the performance overlay' : mode === 'note' ? " with a ride's note and a line said" : mode === 'call' ? ' in a call' : ''}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
             }
         }
     } finally {

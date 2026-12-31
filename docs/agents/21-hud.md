@@ -18,7 +18,7 @@
 | Touch: joystick, Hoppa, Spring, the mic (on / off), Hälsa round the bottom right corner; pick up / throw as a prompt | `apps/client/src/touch/TouchControls.tsx`, `touch.css` |
 | Whose X is where several things offer something on it (a bicycle by a portal): one order, `X_ORDER`, read by the key and by every prompt (pure, tested); what each does, and when it is here: `ways` in `player/Player.tsx` | `apps/client/src/hud/xTurn.ts` |
 | "Dela vyn" in the menu: a link to where one stands and what one looks at (`?pos=x,z,yaw,pitch`), made only when it is pressed, with nothing else in it; not in a game nor aboard anything. Writing and reading such a place, for links, what a device keeps of it and the reports (pure, tested); handing any link to a phone's share sheet or the clipboard (the songs' too) | `apps/client/src/share/view.ts`; `pos.ts`; `link.ts` |
-| The overlap check | `apps/client/src/hud/boxes.ts`, `tools/scripts/hud-overlap.ts`, `hud` in `browser-check.ts` (section 17) |
+| The overlap check | `apps/client/src/hud/boxes.ts`, `tools/scripts/hud-overlap.ts`, `hud` in `browser-check.ts` (section 17): as it is, with the overlay, with a ride's note, and in a group call (`__elmhood.callWith`) |
 
 - **Touch-first** is `TOUCH` (`device.ts`, decided in `deviceKind.ts`, pure, tested): a coarse pointer, an iPad, a phone, or a car's screen (a Tesla's browser says its pointer is fine and may give its finger as a mouse: `CAR_SCREEN`). `?touch=on`, `off` or `auto` chooses the controls and is kept on the device; the picture (`LITE`) goes by the device all the same. CSS for it goes by `:where(html.touch-first) .x`, never `(pointer: coarse)`; the `:where` keeps it as light as `.x`, so a later rule for a narrow screen still wins.
 - A key of the game's isn't one typed in a field: ask `gameKey(e)` (`hud/panels.ts`; not a held key either) or `typingIn(target)` (`hud/typing.ts`).
@@ -27,3 +27,4 @@
 - Only search, the map and the menu are always on screen. Everything else is in the menu, and its key works without it (T, B, L, C, K, E, F, V, P, U, H, F3). Labels are Swedish.
 - Calm mode is on by default and can be turned off in the menu (`elmhood:calm` in localStorage). It never hides the touch controls, a prompt, a banner or an open panel, nor the voice chip while you talk.
 - What a device remembers (a setting, the name, the place) goes through `apps/client/src/storage.ts`, never `localStorage` itself: a browser may refuse it by throwing.
+- **`touch` is no class for a piece of the HUD**: it is the layer the touch controls lie on, as large as the window (`.touch { inset: 0 }`, `touch/touch.css`). The call's bar had it and covered half the screen. What is different on a touch screen goes by `.touch-ui`.
