@@ -1,10 +1,9 @@
 // The fireplaces drawn and solid near the player, their benches to sit on, and the fire while it burns: the flame, its light on the
-// stones, the benches and the grass, smoke, and its crackle.
+// stones, the benches and the grass, and smoke. Its crackle: sound.ts.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 import { FIRE_PLACES, type FirePlace } from '@elmhood/protocol';
-import { burst } from '../ambience/synth.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
@@ -19,7 +18,7 @@ import { heightAt } from '../world/terrain.ts';
 import { fireplace, fireSeats } from './model.ts';
 import { burning, grill, lookForFire } from './state.ts';
 
-const NEAR = 160, DROP = 220, SEATS = 40, HEARD = 22;   // m
+const NEAR = 160, DROP = 220, SEATS = 40;   // m
 const HIGH = 0.42, GLOW = 6, SMOKE = 18;
 
 /** The grass round it, lit: a disc laid on the ground, brightest in the middle. */
@@ -53,7 +52,7 @@ export const Grill = component((ctx) => {
     root.add(smoke.points);
     // (one is near at a time: they lie far apart)
     let here: { p: FirePlace; y: number; group: Group; flame: Mesh; how: InstancedBufferAttribute; glow: Mesh; collider: number } | null = null;
-    let lookIn = 0, seated = false, crackIn = 0, hushIn = 0;
+    let lookIn = 0, seated = false;
     const seats = (on: boolean) => { if (on === seated) return; seated = on; if (on) offerSeats('grill', fireSeats(here!.p, heightAt)); else withdrawSeats('grill'); };
     const drop = () => {
         if (!here) return;
@@ -110,11 +109,6 @@ export const Grill = component((ctx) => {
             }
         }
         smoke.flush();
-        const near = Math.max(0, 1 - d / HEARD) ** 2 * k;
-        if (near > 0.01) {
-            if ((crackIn -= dt) <= 0) { crackIn = 0.05 + Math.random() ** 2 * 0.7; burst(1400 + Math.random() * 3200, 1.6, 0.02 + Math.random() * 0.05, (0.02 + 0.07 * Math.random()) * near, 0.002); }
-            if ((hushIn -= dt) <= 0) { hushIn = 0.7; burst(260 + Math.random() * 120, 0.5, 1.5, 0.03 * near, 0.5); }
-        }
     });
     ctx.onUnmounted(() => { drop(); smoke.dispose(); for (const m of [stuff, tongue, shine]) m.dispose(); });
     return () => <primitive object={root} />;

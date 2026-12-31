@@ -7,7 +7,8 @@ A ring of stones with a grate over it and benches round: "Tänd grillen" (X, a t
 | Where they are, how long a fire burns, how strongly it does at a moment, the messages (pure, tested) | `packages/protocol/src/fires.ts` |
 | Who may light one (somebody within reach, when it doesn't burn), till when each burns; tests | `server/src/fires.velt`, `World.fire` and `firesTick`; `server/tests/fires.test.velt` |
 | The stones, the grate, the logs, the benches and their seats (pure, tested) | `apps/client/src/grill/model.ts` |
-| Drawn and solid near the player, the flame, its light, the smoke, the crackle | `apps/client/src/grill/Grill.tsx`; the flame itself is shared with the balloon: `world/flame.ts` |
+| Drawn and solid near the player, the flame, its light, the smoke | `apps/client/src/grill/Grill.tsx`; the flame itself is shared with the balloon: `world/flame.ts` |
+| Its sound, heard 32 m away from where it is: the flames' flutter and the wood snapping (the numbers pure, tested) | `apps/client/src/grill/sound.ts`, ticked by `ambience/townSounds.ts` |
 | The prompt, and lighting it | `apps/client/src/grill/GrillPrompt.tsx`, `state.ts`; what the server last told: `fires.ts` |
 
 - **A new one is a line in `FIRE_PLACES`**: its middle and the way its gap lies. They are to lie more than 220 m apart: one is made at a time.
