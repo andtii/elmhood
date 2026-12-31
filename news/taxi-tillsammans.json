@@ -1,0 +1,11 @@
+{
+  "title": "Åk taxi tillsammans",
+  "text": "Kör du taxi kan tre vänner åka med. Ställ dig vid en taxi som en vän kör och tryck på Åk med. Du kliver ur när du vill, och föraren kan säga nej.",
+  "date": "2026-12-31",
+  "at": {
+    "x": 58.4,
+    "z": -29.6,
+    "yaw": 0.2
+  },
+  "kind": "vehicle"
+}

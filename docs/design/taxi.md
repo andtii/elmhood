@@ -80,9 +80,11 @@ Three layers, so that no single one has to be perfect:
    aside by the car's carrier on their own page. Nobody falls, is hurt or loses anything, there is no sound of a crash, and
    there are no points, words or tricks for driving at people.
 
-And: **no player rides with another in this version.** A child alone in a car with a stranger, going where the stranger
-wants, is a new way to reach a child. If it comes, it is for friends only and the owner's to decide. Nothing new is written
-or said to anybody.
+And: **only friends ride with a player.** The first version let nobody: a child alone in a car with a stranger, going where the
+stranger wants, is a new way to reach a child. The owner decided on 2026-12-31 that friends in the game may (three of them), and
+nobody else. So the server asks for it, not the page: both players' friends passes, signed by the Worker, must name the other.
+Whoever rides gets out when they like, the car stops for it by itself, and nothing the driver does can keep them in. The
+driver can put anybody out, or take nobody. (What a rider sees: `taxi-friends-rider.jpg`.) Nothing new is written or said to anybody.
 
 ## Trips
 

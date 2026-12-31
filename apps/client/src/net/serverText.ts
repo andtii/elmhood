@@ -11,7 +11,7 @@ export const SERVER_WORDS: Record<string, string> = {
     'signaling too fast': 'Vänta lite och försök igen.', 'that is you': 'Det där är du själv.', 'already joined': 'Du är redan med.',
     // bicycles
     'every bicycle is out': 'Alla cyklar är ute.', 'no such bicycle': 'Cykeln finns inte.', 'somebody rides it': 'Någon annan cyklar på den.',
-    'you ride no bicycle': 'Du cyklar inte.', 'you ride one already': 'Du cyklar redan.',
+    'you ride no bicycle': 'Du cyklar inte.', 'you ride one already': 'Du cyklar redan.', 'you ride along with somebody': 'Du åker redan med någon.',
     // the arcade's machines for more than one
     'the machine is full': 'Maskinen är full.', 'too far from the machine': 'Gå närmare maskinen.', 'unknown machine': 'Maskinen finns inte.',
     'a machine has 1 to 4 seats': 'Maskinen har en till fyra platser.',
