@@ -3,7 +3,7 @@
 // north wall and the sliding doors are the client's (apps/client/src/hall/).
 import { Color, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { LocalFrame, MeshBuilder, SignSheet, canvasPicture, cylinder, disc, frameBox, roomWall, wallMaker, type RoomHole, type V3 } from '@elmhood/town-kit';
-import { BOARD, BUILDING, CHAIRS, COLUMNS, COUNTER, DOOR, HDOOR, MODEL, PALMS, PANEL, PART, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
+import { BOARD, BUILDING, CHAIRS, CHAIR_H, COLUMNS, COUNTER, DOOR, HDOOR, MODEL, PALMS, PANEL, PART, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
 import { LOOK, Room, standAt } from './room.ts';
 
 const C = {
@@ -102,8 +102,8 @@ export function* buildLobby(f: LocalFrame) {
 
     // ---- chairs, a table, palms --------------------------------------------------------------
     for (const [x, z, turn] of CHAIRS) {
-        cylinder(m, r, x, z, 0.33, y(0.32), y(0.47), 0, 2 * Math.PI, C.seat, 14);
-        disc(m, r, x, z, 0.33, y(0.47), 0, 2 * Math.PI, C.seat, 14);
+        cylinder(m, r, x, z, 0.33, y(0.32), y(CHAIR_H), 0, 2 * Math.PI, C.seat, 14);
+        disc(m, r, x, z, 0.33, y(CHAIR_H), 0, 2 * Math.PI, C.seat, 14);
         arc(m, r, x, z, 0.33, 0.43, turn + 50, turn + 310, y(0.3), y(0.8), C.chair, 12);
         for (const [a, b] of [[-0.22, -0.2], [0.22, -0.2], [-0.22, 0.22], [0.22, 0.22]] as const) box(x + a - 0.018, x + a + 0.018, z + b - 0.018, z + b + 0.018, 0, 0.32, C.wood);
     }

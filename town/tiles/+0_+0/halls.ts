@@ -2,9 +2,9 @@
 // kommunhuset's lobby, Idéverkstan, with the idea wall where anyone can put up a sticky note;
 // Historiken beside it, with every piece of news there has been; and the station's waiting hall,
 // where the idea wall was before.
-import type { GenBuilding, GenTile } from '@elmhood/town-kit';
+import type { GenBuilding, GenTile, Seat } from '@elmhood/town-kit';
 import { hallLayout, MONITORS, stationFrame, WALL_T } from './buildings/w50062075/hall.ts';
-import { BOARD, BUILDING, DOOR, HDOOR, HW, HX, KIOSK, MODEL, NEWS, PART, PLANNED, ROOM, TIMELINE, VN, WALL, X0, bayAt, frame } from './buildings/w70161560/hall.ts';
+import { BOARD, BUILDING, CHAIRS, CHAIR_H, DOOR, HDOOR, HW, HX, KIOSK, MODEL, NEWS, PART, PLANNED, ROOM, TIMELINE, VN, WALL, X0, bayAt, frame } from './buildings/w70161560/hall.ts';
 
 export function halls(tile: GenTile) {
     const at = (id: string) => tile.buildings.find((b) => b.id === id);
@@ -31,6 +31,10 @@ function lobby(g: GenBuilding) {
             height: BOARD.height,
         }],
         ...boards(f),
+        seats: CHAIRS.map(([x, z, turn]): Seat => {
+            const p = f.room(x, z, 0), t = (turn * Math.PI) / 180, d = f.dir(Math.cos(t), Math.sin(t));
+            return { x: p[0], y: p[1], z: p[2], yaw: Math.atan2(-d[0], -d[2]), h: CHAIR_H };
+        }),
         doors: DOOR.bays.map((b) => ({ centre: f.room(bayAt(b) + VN, hd + WALL / 2, 0), along: f.dir(1, 0), width: DOOR.w, height: DOOR.h })),
         gaps: [],
     };
