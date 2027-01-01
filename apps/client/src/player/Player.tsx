@@ -181,6 +181,8 @@ import { danceAlong, konsert, konsertTick } from '../konsert/state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
 import { flyg, flygPress } from '../flyg/state.ts';
 import { atPortal as atFlyg, inPortal as inFlyg } from '../flyg/portal.ts';
+import { bmx as factory, bmxPress } from '../bmx/state.ts';
+import { atPortal as atBmx, inPortal as inBmx } from '../bmx/portal.ts';
 import { atPortal, inPortal } from '../paradis/portal.ts';
 import { LIFTS, atBoarding, atTopBoarding, getOffAt, getOffBelow, rideSeat, rideStep } from '../paradis/lift.ts';
 import { useActions } from '../input/actions.ts';
@@ -448,6 +450,7 @@ export const Player = component((ctx) => {
         bike: { here: () => bikeUi.prompt, press: bikeKey },
         taxi: { here: () => taxiUi.prompt, press: bikeKey },
         flyg: { here: () => flyg.prompt && !busy(), press: () => { flygPress.pressed = true; } }, // the portals
+        bmx: { here: () => factory.prompt && !busy(), press: () => { bmxPress.pressed = true; } },
         fjall: { here: () => fjall.prompt && !busy(), press: () => { fjallPress.pressed = true; } },
         strand: { here: () => strand.prompt && !busy(), press: () => { strandPress.pressed = true; } },
         carried: { here: () => boardUi.prompt === 'ride', press: boardKey },                     // up on the board under the arm
@@ -876,9 +879,11 @@ export const Player = component((ctx) => {
             const lr = !linbana.ride ? '' : linbana.ride.down ? 'down' : 'up';
             if (linbanaUi.riding !== lr) linbanaUi.riding = lr;
             // the portal to Paradisfjället (paradis/portal.ts): on foot, X before it or a step into its ring
-            const fp = !ride && !sk.on && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && !linbana.ride && !fjall.open && !flyg.open;
+            const fp = !ride && !sk.on && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && !linbana.ride && !fjall.open && !flyg.open && !factory.open;
             const fly = fp && atFlyg(c.x, c.z), fat = fp && atPortal(c.x, c.z);
             if (flyg.prompt !== fly) flyg.prompt = fly;
+            const ind = fp && atBmx(c.x, c.z); if (factory.prompt !== ind) factory.prompt = ind;
+            if (fp && inBmx(c.x, c.z)) bmxPress.pressed = true;
             if (fp && inFlyg(c.x, c.z)) flygPress.pressed = true;
             if (fjall.prompt !== fat) fjall.prompt = fat;
             if (fp && inPortal(c.x, c.z)) fjallPress.pressed = true;
@@ -936,7 +941,7 @@ export const Player = component((ctx) => {
         if (bare && !selfie.on && input.button(TOWN.events)) togglePhoto(false);
         else if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || court.on || pingis.on || bad.on || live3.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round || gym.on;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || flyg.open || factory.open || court.on || pingis.on || bad.on || live3.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on || !!fiske.round || gym.on;
         // Start: the menu (what goes about in it: input/focus.ts); in a game the button is the game's
         if (input.justPressed('menu') && !gameNow() && !frozen && !bare) openPanel('menu');
         // the d-pad: the emotes, the mic

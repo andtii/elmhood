@@ -15,7 +15,7 @@ test('a packed part is where it was, to a tenth of a millimetre on a metre', () 
     expect(j.buffers[0].byteLength).toBe(24 + 12 + 8);
 });
 
-for (const game of ['berget', 'flyg']) describe(game, () => {
+for (const game of ['berget', 'flyg', 'bmx']) describe(game, () => {
 const DIR = `src/${game}/models/`, files = readdirSync(DIR).filter((f) => f.endsWith('.glb'));
 test('the models are as small as agreed: 1.5 MB a file, 4 MB together, nothing that needs a decoder of its own', () => {
     const size = files.map((f) => statSync(DIR + f).size);

@@ -67,6 +67,10 @@ export const FJALLET = {
 export const FLYG = {
     steer: ['styr', 'LStick'], fast: ['fart', 'RT', 'X'], slow: ['sakta', 'LT', 'B'], roll: ['rulle', 'Y'], act: ['', 'A'], pause: ['paus', 'Start'],
 } as const satisfies Record<string, Does>;
+export const BMX = {
+    steer: ['svänger, i luften snurrar', 'LStick'], fast: ['trampar, i luften framåtvolt', 'RT'], slow: ['bromsar, i luften bakåtvolt', 'LT'], jump: ['hopp: håll och släpp', 'A'],
+    whip: ['tailwhip', 'X'], bar: ['barspin', 'Y'], hands: ['utan händer', 'B', 'RB'], again: ['tillbaka upp', 'Back'], pause: ['paus', 'Start'],
+} as const satisfies Record<string, Does>;
 
 const at = (b: Shown): number | undefined => (BUTTON as Partial<Record<Shown, number>>)[b];
 const buttons = (d: Does) => (d.slice(1) as Shown[]).map(at).filter((i) => i !== undefined);

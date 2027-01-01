@@ -88,6 +88,7 @@
 //   __elmhood.skate()        boards (skateboard/): the parks and which are made, what the prompt offers, riding or
 //                            carrying which board, the anim, the rack places [id, kind, x, z]
 //   __elmhood.flyg(go?)     the flying game (flyg/): open, the prompt, the flight; true goes in through the portal
+//   __elmhood.bmx(go?)      BMX in the factory (bmx/): open, the prompt, the ride; true goes in through the door
 //   __elmhood.fjall(g?)     Paradisfjället (fjallet/): open, the prompt, the run (mode, place, speed, score);
 //                           with 'board' or 'ski' (game open) a run starts
 //   __elmhood.pets()         the animals that follow players (pets/): how many are drawn, and each: whose (-1: ours), kind, place, speed, sitting (0..1), glad (s, -1: not)
@@ -129,6 +130,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { fjall, fjallProbe } from './fjallet/state.ts';
 import { flyg, flygPress, flygProbe } from './flyg/state.ts';
+import { bmx, bmxPress, bmxProbe } from './bmx/state.ts';
 import { hud, me, travel, teleport } from './state.ts';
 import { clientId, remotes, myLookCode, sendGame } from './net/net.ts';
 import { avatarGroups } from './net/RemotePlayers.tsx';
@@ -367,6 +369,7 @@ export function installProbe() {
             others: [...remotes].flatMap(([id, r]) => { const e = r.samples[r.samples.length - 1]?.e; const bd = bikeRiders.get(id); return e && isBoardId(bd) ? [[id, e.anim, bd, r3(e.x), r3(e.y), r3(e.z)]] : []; }),
             loose: [...bikeAway.values()].filter((b) => isBoardId(b.id) && !b.rider && !b.slot).map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z)]) }),
         flyg: (go?: boolean) => { if (go) flygPress.pressed = true; return { open: flyg.open, prompt: flyg.prompt, run: flygProbe.state() }; },
+        bmx: (go?: boolean) => { if (go) bmxPress.pressed = true; return { open: bmx.open, prompt: bmx.prompt, run: bmxProbe.state() }; },
         fjallScene: () => fjallProbe.scene,
         fjall: (g?: 'board' | 'ski') => { if (g && fjallProbe.start) fjallProbe.start(g); return { open: fjall.open, prompt: fjall.prompt, run: fjallProbe.state() }; },
         sled: () => ({ snow: sledding.snow, on: !!sledding.sled, speed: sledding.sled ? Math.hypot(sledding.sled.vx, sledding.sled.vz) : 0, yaw: sledding.sled?.yaw ?? null, anim: me.anim }),
