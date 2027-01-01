@@ -540,6 +540,14 @@ async function picture(p: P, png = false): Promise<{ mean: number; spread: numbe
 const DESKTOP_SIZES = [[1280, 720], [1024, 640]] as const;
 const TOUCH_SIZES = [[390, 844], [844, 390]] as const;
 
+/** Where the HUD's pieces are in the next picture drawn. Read at any other moment, a button that has just come stands there already
+ *  while what makes room for it doesn't yet: a game's bar tells its width (`--bar-w`) by a ResizeObserver, which the browser runs
+ *  right before it draws. One made after it, as here, is told after it. */
+const hudAsDrawn = (p: P) => p.page.evaluate(() => new Promise<ReturnType<Probe['hud']>>((done) => {
+    const o = new ResizeObserver(() => { o.disconnect(); done((window as unknown as { __elmhood: Probe }).__elmhood.hud()); });
+    o.observe(document.body);
+}));
+
 /** Resize `p`'s window to each size and look at where the HUD's pieces are (hud-overlap.ts). */
 async function checkHud(p: P, sizes: readonly (readonly [number, number])[], meters = [false, true]) {
     const was = p.page.viewportSize();
@@ -556,7 +564,7 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
                 if (mode === 'meter') { await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.meter(true)); await sleep(300); }
                 if (mode === 'note') { await p.page.evaluate(() => { const e = (window as unknown as { __elmhood: Probe }).__elmhood; e.rideNote('Tåget går vidare om en stund – du kan kliva av här'); e.say('Där kör Drömåket! Sällsynt bil 1 av 4'); }); await sleep(300); }
                 if (mode === 'call') { await probe(p, (e) => { e.callWith(['Kerstin', 'Bo']); return true; }); await sleep(300); }
-                const { vw, vh, boxes } = await probe(p, (e) => e.hud());
+                const { vw, vh, boxes } = await hudAsDrawn(p);
                 await p.page.evaluate(() => { const e = (window as unknown as { __elmhood: Probe }).__elmhood; e.meter(false); e.rideNote(''); e.say(''); e.callWith([]); });
                 const bad = hudProblems(boxes, vw, vh);
                 if (mode === 'meter' && !boxes.some((b) => b.name.startsWith('.hud-perf'))) bad.push('the performance overlay does not show');
@@ -582,17 +590,23 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
 async function checkBar(p: P, step: string) {
     const was = p.page.viewportSize(), bad: string[] = [];
     try {
-        for (const [w, h] of [...TOUCH_SIZES, [1180, 820]] as const) {
-            await p.page.setViewportSize({ width: w, height: h });
-            await sleep(400);
-            const { vw, vh, boxes } = await probe(p, (e) => e.hud());
-            if (!boxes.some((b) => b.name.startsWith('.game-bar'))) bad.push(`no bar at ${vw} × ${vh}`);
-            bad.push(...hudProblems(boxes, vw, vh).map((q) => `${vw} × ${vh}: ${q}`));
+        // (in a group call too: then it has a button more, for whom one talks with)
+        for (const names of [[], ['Kerstin', 'Bo']]) {
+            await p.page.evaluate((n) => (window as unknown as { __elmhood: Probe }).__elmhood.callWith(n), names);
+            if (names.length) await p.page.locator('.game-bar .gb-whom').waitFor({ timeout: 10000 * SLOW });
+            for (const [w, h] of [...TOUCH_SIZES, [667, 375], [1180, 820]] as const) {
+                await p.page.setViewportSize({ width: w, height: h });
+                await sleep(400);
+                const { vw, vh, boxes } = await hudAsDrawn(p), at = `${vw} × ${vh}${names.length ? ' in a call' : ''}`;
+                if (!boxes.some((b) => b.name.startsWith('.game-bar'))) bad.push(`no bar at ${at}`);
+                bad.push(...hudProblems(boxes, vw, vh).map((q) => `${at}: ${q}`));
+            }
         }
     } finally {
+        await p.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.callWith([]));
         if (was) await p.page.setViewportSize(was);
     }
-    report(step, bad.length === 0, `the bar in the game: ${bad.join('; ') || 'there, and nothing on it, at three sizes'}`);
+    report(step, bad.length === 0, `the bar in the game: ${bad.join('; ') || 'there, and nothing on it, at four sizes, in a call too'}`);
 }
 
 const tile = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike;
@@ -1745,7 +1759,7 @@ async function checkVersion(a: P) {
             await a.page.setViewportSize({ width: w, height: h });
             await a.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.say('Där kör Drömåket! Sällsynt bil 1 av 4'));
             await sleep(400);
-            const { vw, vh, boxes } = await probe(a, (e) => e.hud());
+            const { vw, vh, boxes } = await hudAsDrawn(a);
             const bad = hudProblems(boxes, vw, vh);
             for (const c of ['.hud-banner', '.hud-say']) if (!boxes.some((b) => b.name.startsWith(c))) bad.push(`${c} is not among the HUD pieces`);
             report('version', bad.length === 0, `a building's chunk answered with index.html (${failed} of them), / with another entry (asked ${asked} time(s)): the banner shows; at ${vw} × ${vh} with a line said ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
@@ -1997,7 +2011,7 @@ async function checkChat(a: P, b: P) {
         for (const [w, h] of TOUCH_SIZES) {
             await a.page.setViewportSize({ width: w, height: h });
             await sleep(500);
-            const { vw, vh, boxes } = await probe(a, (e) => e.hud());
+            const { vw, vh, boxes } = await hudAsDrawn(a);
             const bad = hudProblems(boxes, vw, vh);
             if (!boxes.some((q) => q.name.includes('chat-panel'))) bad.push('the chat panel does not show');
             report('chat', bad.length === 0, `the open panel at ${vw} × ${vh}: ${boxes.length} pieces${bad.length ? `; ${bad.join('; ')}` : ', none overlapping or past an edge'}`);
