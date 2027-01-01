@@ -1,7 +1,7 @@
 ---
 id: sport-10
 title: Second Wind
-artist: Northbound Kids
+artist: Gas on the Line
 station: sport
 also: []
 tags: []
@@ -11,7 +11,7 @@ audio: sport-10-bb58a8bea1.mp3
 duration: 156.56
 ---
 
-# Second Wind — Northbound Kids
+# Second Wind — Gas on the Line
 
 Lugn, mörk rap: när benen är slut och man ändå hittar lite till. För loppen, matcherna och sista minuten.
 
