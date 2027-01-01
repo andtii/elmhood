@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { callsWhenRecording, MIC_IDLE_DESK, micIdle, setSession } from './audioSession.ts';
+import { callsWhenRecording, MIC_IDLE_DESK, micIdle } from './audioSession.ts';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
 const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15';
@@ -16,11 +16,8 @@ test('on a phone or a tablet the mic closes as soon as it is switched off; on a 
     expect(micIdle(WINDOWS, 0)).toBe(MIC_IDLE_DESK);
 });
 
-test('the page says it records while the mic is open, and gives the session back after', () => {
-    const nav = { audioSession: { type: 'auto' } } as Navigator & { audioSession: { type: string } };
-    setSession(true, nav);
-    expect(nav.audioSession.type).toBe('play-and-record');
-    setSession(false, nav);
-    expect(nav.audioSession.type).toBe('auto');
-    expect(() => setSession(true, {} as Navigator)).not.toThrow();   // (a browser without it)
+test('nothing sets the audio session by hand: play-and-record sends the sound to the quiet earpiece (an iPad hears almost nothing)', () => {
+    const files = import.meta.glob(['./*.ts', './*.tsx', '!./*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    expect(Object.keys(files).length).toBeGreaterThan(5);
+    for (const [f, text] of Object.entries(files)) expect(text, f).not.toMatch(/audioSession[^\n]*\.type\s*=[^=]/);
 });
