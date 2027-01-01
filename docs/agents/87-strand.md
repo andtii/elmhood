@@ -24,6 +24,7 @@ A player's wish: a portal in the wood that nobody is told of. **It is secret in 
 - **Everything the beach changes goes by where one is** (`onStrand`), each frame: hat, glass, hour, season, weather. So whichever way one leaves, all is as it was, and no message of the protocol knows of it.
 - **The way home** is an airport's: a portal by the water with a sign, seen as one arrives (`SHORE`), and a line that points it out after some seconds. One lands at Möcklanda, Älmhults flygfält (`FIELD_OUT`), not in the wood: that portal is to be walked to again.
 - A page loaded again on the beach starts by the portal in the wood (`savePosition`).
+- The player is looked at five times a second, and who runs goes farther than the portal is deep in that time: both portals ask whether one has gone through since the last look too (`passed`).
 - The beach's file is fetched as the portal shows, so going through works without the network.
 - To look at it: `?pos=-1004.5,4357,3.14`, then walk south some 60 m. For the count, run both servers with `JOIN_KEY=dev`.
 - `place.ts` is read by the light worker, and in dev a change to it restarts Vite.

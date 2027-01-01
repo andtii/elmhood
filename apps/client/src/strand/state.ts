@@ -3,7 +3,7 @@
 import { signal } from 'sigx';
 import { me } from '../state.ts';
 import { load, save } from '../storage.ts';
-import { onStrand, through, Walked, WOOD_BACK } from './place.ts';
+import { onStrand, passed, through, Walked, WOOD_BACK } from './place.ts';
 
 export const strand = signal({
     /** before a portal, the way it leads: "Gå in i portalen", "Flyg hem till Möcklanda" */
@@ -19,6 +19,9 @@ let kept = load(KEY) === '1';
 // (a link to a place is a jump)
 export const walked = new Walked(kept && !/[?&](pos|at)=/.test(typeof location === 'undefined' ? '' : location.search));
 
+/** Where they were at the last look, outside the portal and free to go through it; null else. */
+let was: { x: number; z: number } | null = null;
+
 /** Five times a second, from the player: where they stand, on the ground or in the air, and whether they can go through (`free`). */
 export function strandLook(x: number, z: number, ground: boolean, free: boolean): void {
     walked.look(x, z, ground);
@@ -28,7 +31,9 @@ export function strandLook(x: number, z: number, ground: boolean, free: boolean)
     if (strand.prompt !== at) strand.prompt = at;
     const inside = !!through('inside', x, z, walked.shown);
     if (!inside) strandPress.refused = false;
-    else if (free && !strandPress.refused) strandPress.pressed = true;
+    // (who runs can have been in it and out again since the last look)
+    if (free && !strandPress.refused && (inside || (was && passed(was, { x, z }, walked.shown)))) strandPress.pressed = true;
+    was = free && !inside ? { x, z } : null;
 }
 
 /** Where the player is as the town's map and lists show it: on the beach, the spot in the wood where they left. */
