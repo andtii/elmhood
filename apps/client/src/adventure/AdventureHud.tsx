@@ -65,7 +65,7 @@ function hand(q: Quest) {
 
 /** The prompts at the bottom, the note at the top, the J key, leaving at Liatorp's edge. */
 export const AdventureHud = component((ctx) => {
-    const ui = promptFree(ctx, true);
+    const ui = promptFree(ctx, 'adventure');
     const tick = ctx.signal({ n: 0 });
     const timer = window.setInterval(() => {
         const x = me.position.x, z = me.position.z, inside = inLiatorp(x, z);

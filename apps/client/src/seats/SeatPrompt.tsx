@@ -10,6 +10,8 @@ import { Icon } from '../hud/icons.tsx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
 import { xTurn } from '../hud/xTurn.ts';
+import { hallUi } from '../hall/notes.ts';
+import { screenUi } from '../hall/wishes.ts';
 import { touch } from '../touch/input.ts';
 import { rideView } from '../rideview/state.ts';
 import { seatPress, seatUi } from './state.ts';
@@ -38,10 +40,12 @@ export function SeatButton() {
 }
 
 export const SeatPrompt = component((ctx) => {
-    const ui = promptFree(ctx);
+    const ui = promptFree(ctx, 'seat');
+    // above what has the place: another prompt on X, in Idéverkstan the wall's line (on touch its button stands higher) or a screen's
+    const over = () => !!xTurn.what || (!!hallUi.board && (!fingers() || screenUi.looking));
     return () => (
         <>
-            {seatUi.act && !vehicleUi.main && !rideUi.main && ui.free ? <div class={xTurn.what ? 'bus-prompt seat-prompt up' : 'bus-prompt seat-prompt'}><SeatButton /></div> : null}
+            {seatUi.act && !vehicleUi.main && !rideUi.main && ui.free ? <div class={over() ? 'bus-prompt seat-prompt up' : 'bus-prompt seat-prompt'}><SeatButton /></div> : null}
             {seatUi.note && !vehicleUi.note ? <div class="bus-note">{seatUi.note}</div> : null}
         </>
     );
