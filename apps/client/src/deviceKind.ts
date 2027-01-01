@@ -18,11 +18,12 @@ export type TouchSigns = {
 /** A car's browser with a touch screen and no keyboard. */
 export const isCar = (ua: string) => /\bTesla\/\d/.test(ua);
 
+/** An iPad: it says so, or (iPadOS) it says it is a Mac, and a Mac has no touch points. */
+export const isIPad = (agent: string, touchPoints: number): boolean => /iPad/.test(agent) || (/Macintosh/.test(agent) && touchPoints > 1);
+
 /** Whether the device is a touch-first one, whatever was chosen. */
 export function touchDevice(d: TouchSigns): boolean {
-    // iPadOS reports itself as a Mac: tell it apart by its touch points
-    const iPad = /Macintosh/.test(d.agent) && d.touchPoints > 1;
-    return d.coarse || iPad || /iPhone|iPad|Android/.test(d.agent) || isCar(d.agent);
+    return d.coarse || isIPad(d.agent, d.touchPoints) || /iPhone|Android/.test(d.agent) || isCar(d.agent);
 }
 
 /** Whether to show the on-screen controls. */

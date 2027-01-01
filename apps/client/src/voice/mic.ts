@@ -4,9 +4,11 @@
 // enabled only while the switch is on: a disabled track sends silence, so no mic audio leaves, and
 // turning it on again is heard at once (swapping the track in with replaceTrack took about a second
 // to reach the other side). After MIC_IDLE ms off the mic is closed entirely: the track is detached
-// from the calls and the browser's recording indicator goes off.
+// from the calls and the browser's recording indicator goes off. On a phone that is at once: a phone
+// puts a page that records in a call, with the call's thinner sound (audioSession.ts).
 import { signal } from 'sigx';
 import { stopGuest } from '../account/members.ts';
+import { micIdle, setSession } from './audioSession.ts';
 
 /** Voice HUD state (VoicePanel.tsx, TouchControls). */
 export const voiceHud = signal({
@@ -20,7 +22,7 @@ export const voiceHud = signal({
     peers: 0,        // calls connected
 });
 
-const MIC_IDLE = 30000;
+const MIC_IDLE = micIdle(navigator.userAgent, navigator.maxTouchPoints ?? 0);
 
 let stream: MediaStream | null = null;
 let track: MediaStreamTrack | null = null;
@@ -42,6 +44,7 @@ async function openMic(): Promise<MediaStreamTrack | null> {
     const why = voiceUnsupported();
     if (why) { voiceHud.mic = 'error'; voiceHud.message = why; return null; }
     voiceHud.mic = 'asking';
+    setSession(true);
     try {
         stream = await navigator.mediaDevices.getUserMedia({
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
@@ -64,6 +67,7 @@ async function openMic(): Promise<MediaStreamTrack | null> {
                 ? 'Ingen mikrofon hittades.'
                 : name === 'NotReadableError' ? 'Mikrofonen används av ett annat program.' : `Mikrofonfel: ${name}`;
         stream = null; track = null;
+        setSession(false);
         return null;
     }
 }
@@ -72,6 +76,7 @@ function closeMic() {
     for (const t of stream?.getTracks() ?? []) t.stop();
     const had = !!track;
     stream = null; track = null;
+    setSession(false);
     if (had) { micSink.onTrack(null); micSink.onStream(null); }
     if (voiceHud.mic === 'on') voiceHud.mic = 'off';
     voiceHud.talking = false; voiceHud.speaking = false;
@@ -93,7 +98,7 @@ export async function updateTalk() {
     } else {
         if (track) track.enabled = false;
         voiceHud.talking = false; voiceHud.speaking = false;
-        if (track) idleTimer = window.setTimeout(closeMic, MIC_IDLE);
+        if (track) { if (MIC_IDLE) idleTimer = window.setTimeout(closeMic, MIC_IDLE); else closeMic(); }
     }
 }
 

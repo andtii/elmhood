@@ -28,3 +28,14 @@ describe('touch controls', () => {
         expect(touchParam('?pos=1,2')).toBeUndefined();
     });
 });
+
+describe('an iPad', () => {
+    it('is one when it says so, or says it is a Mac with touch points', async () => {
+        const { isIPad } = await import('./deviceKind.ts');
+        const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15';
+        expect(isIPad('Mozilla/5.0 (iPad; CPU OS 16_7 like Mac OS X)', 5)).toBe(true);
+        expect(isIPad(MAC, 5)).toBe(true);
+        expect(isIPad(MAC, 0)).toBe(false);
+        expect(isIPad('Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)', 5)).toBe(false);
+    });
+});
