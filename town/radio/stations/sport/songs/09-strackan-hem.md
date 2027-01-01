@@ -6,7 +6,9 @@ station: sport
 also: []
 tags: []
 length: "2:45–3:15"
-status: todo
+status: made
+audio: sport-09-c6fc5f188e.mp3
+duration: 200
 ---
 
 # Sträckan hem — Fallande väder
@@ -16,7 +18,7 @@ Indie nummer tre: sista åket i skymningen, trötta ben och tända lampor. Lugna
 ## Style (paste into Suno: Style of Music)
 
 ```
-mid-tempo indie rock, 112 bpm, steady kick, warm analog synth, clean delayed guitar, soft Swedish female vocals, wistful but driving, Swedish lyrics
+mid-tempo indie rock, 112 bpm, steady kick, warm analog synth, clean delayed guitar, low smoky Swedish female voice, intimate, half-spoken verses, wistful but driving, Swedish lyrics
 ```
 
 ## Lyrics (paste into Suno: Lyrics)
@@ -71,8 +73,8 @@ Pick the best take, download it (MP3 or WAV), then:
 pnpm radio add ~/Downloads/strackan-hem.mp3 --song sport-09
 ```
 
-Then `pnpm radio manifest`. Make it in ElevenLabs (the owner's choice for all new songs; the blocks above work there too) and note its music model and plan in "Notes", for the rights record.
+Then `pnpm radio manifest`. Make it in Suno on a paid plan and note the date, model and plan in "Notes", for the rights record.
 
 ## Notes
 
--
+- Made in Suno on 2027-01-01, model v6.1, on the paid Pro monthly plan.

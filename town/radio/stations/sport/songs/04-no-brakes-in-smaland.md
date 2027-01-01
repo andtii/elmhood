@@ -6,7 +6,9 @@ station: sport
 also: []
 tags: []
 length: "2:00–2:30"
-status: todo
+status: made
+audio: sport-04-d43c81dbe6.mp3
+duration: 142.76
 ---
 
 # No Brakes in Småland — The Loose Bolts
@@ -16,7 +18,7 @@ Punk nummer två: allt går för fort och ingen vill stanna. Snabbast på statio
 ## Style (paste into Suno: Style of Music)
 
 ```
-skate punk, 200 bpm, fast double-time drums, buzzing guitars, melodic bass runs, bratty male vocals, whoa-oh backing vocals, English lyrics
+skate punk, 200 bpm, fast double-time drums, buzzing guitars, melodic bass runs, high nasal teenage male voice, sneering and bratty, slightly off-key charm, whoa-oh gang backing, English lyrics
 ```
 
 ## Lyrics (paste into Suno: Lyrics)
@@ -74,8 +76,8 @@ Pick the best take, download it (MP3 or WAV), then:
 pnpm radio add ~/Downloads/no-brakes-in-smaland.mp3 --song sport-04
 ```
 
-Then `pnpm radio manifest`. Make it in ElevenLabs (the owner's choice for all new songs; the blocks above work there too) and note its music model and plan in "Notes", for the rights record.
+Then `pnpm radio manifest`. Make it in Suno on a paid plan and note the date, model and plan in "Notes", for the rights record.
 
 ## Notes
 
--
+- Made in Suno on 2027-01-01, model v6.1, on the paid Pro monthly plan.
