@@ -6,7 +6,9 @@ station: sport
 also: []
 tags: []
 length: "2:45–3:15"
-status: todo
+status: made
+audio: sport-09-c6fc5f188e.mp3
+duration: 200
 ---
 
 # Sträckan hem — Fallande väder
@@ -75,4 +77,4 @@ Then `pnpm radio manifest`. Make it in Suno on a paid plan and note the date, mo
 
 ## Notes
 
--
+- Made in Suno on 2027-01-01, model v6.1, on the paid Pro monthly plan.

@@ -6,7 +6,9 @@ station: sport
 also: []
 tags: []
 length: "3:00–3:30"
-status: todo
+status: made
+audio: sport-08-a77e135cf1.mp3
+duration: 160.92
 ---
 
 # Paper Wings — Northbound Kids
@@ -76,4 +78,4 @@ Then `pnpm radio manifest`. Make it in Suno on a paid plan and note the date, mo
 
 ## Notes
 
--
+- Made in Suno on 2027-01-01, model v6.1, on the paid Pro monthly plan.
