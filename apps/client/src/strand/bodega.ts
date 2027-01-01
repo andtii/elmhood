@@ -1,5 +1,5 @@
 // What stands on the beach round the man who plays (lido.ts has where): the bodega under its thatch of palm leaves, its stools, the
-// loungers and their parasols, the synth. All in three pictures: painted wood and glass, leaves, the sign.
+// loungers and their parasols, the synth. Painted wood and glass, leaves, and the two signs.
 import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { placeChance } from '@elmhood/town-kit';
 import type { Trimesh } from '../physics/solidMesh.ts';
@@ -97,6 +97,8 @@ function hut(leaves: Leaves): { wood: BufferGeometry[]; solid: BufferGeometry[] 
     leaves.thatch(e[0], e[1], r0, r1, 6, 0.17); leaves.thatch(e[2], e[3], r1, r0, 6, 0.17); leaves.thatch(e[1], e[2], r1, r1, 6, 0.17); leaves.thatch(e[3], e[0], r0, r0, 6, 0.17);
     for (let i = 0; i < 7; i++) leaves.frond(V(-1.3 + i * 0.43, TOP + 0.05, 0), V(Math.sin(i * 2.4), 0, Math.cos(i * 2.4)).normalize(), 1.25, 0.25);
     for (const [k, p] of e.entries()) for (const a of [-0.45, 0.35]) { const out = V(p.x, 0, p.z).normalize().applyAxisAngle(V(0, 1, 0), a + 0.1 * k); leaves.frond(p.clone().addScaledVector(out, -0.7).add(V(0, 0.42, 0)), out, 1.5, 0.2); }
+    // the posts that hold the board with what it sells
+    for (const x of [-1.2, 1.2]) wood.push(cane(V(x, EAVE - 0.25, OFFER.z - 0.05), V(x, OFFER.y + OFFER.h / 2 + 0.08, OFFER.z - 0.05), 0.045, DARK));
     // a palm in a pot at each end of the counter
     for (const x of [-w - 0.55, w + 0.55]) { wood.push(can(0.17, 0.23, 0.38, x, -0.12, d + 0.25, '#b5603a', 12), can(0.05, 0.035, 0.5, x, 0.2, d + 0.25, DARK, 6)); for (let i = 0; i < 9; i++) leaves.frond(V(x, 0.68, d + 0.25), V(Math.sin(i * 0.7 + x), 0, Math.cos(i * 0.7 + x)), 0.85 + 0.2 * (i % 3), 0.75); }
     return { wood, solid };
@@ -142,6 +144,30 @@ function sign(d: CanvasRenderingContext2D) {
     d.fillStyle = '#fff4d6'; d.textAlign = 'center'; d.textBaseline = 'middle'; d.font = '800 82px Nunito, system-ui, sans-serif'; d.fillText('BODEGA', 256, 68);
 }
 
+/** What the bodega sells, on a board over its roof (a player's wish), and how big the board is (m). */
+const OFFER = { what: 'Makrill', price: '50 kr/kg', w: 3, h: 1.125, y: 3.62, z: BODEGA.d + 0.56 } as const;
+function offerSign(d: CanvasRenderingContext2D) {
+    d.fillStyle = '#fff6dc'; d.fillRect(0, 0, 1024, 384);
+    d.strokeStyle = '#1f6f86'; d.lineWidth = 14; d.strokeRect(16, 16, 992, 352);
+    d.textAlign = 'center'; d.textBaseline = 'middle';
+    d.fillStyle = '#17475a'; d.font = '800 150px Nunito, system-ui, sans-serif'; d.fillText(OFFER.what, 335, 118, 540);
+    d.fillStyle = '#c2371f'; d.font = '800 185px Nunito, system-ui, sans-serif'; d.fillText(OFFER.price, 512, 272, 930);
+    // a mackerel: its belly, its back with the stripes, tail, fins and eye
+    d.save(); d.translate(800, 112);
+    const body = () => { d.beginPath(); d.moveTo(-160, 4); d.quadraticCurveTo(-60, -62, 120, -6); d.quadraticCurveTo(-60, 62, -160, 4); d.closePath(); };
+    d.fillStyle = '#2b7f93'; d.beginPath(); d.moveTo(108, -5); d.lineTo(166, -48); d.lineTo(146, -5); d.lineTo(166, 38); d.closePath(); d.fill();
+    d.beginPath(); d.moveTo(-52, -32); d.lineTo(-22, -56); d.lineTo(-4, -30); d.closePath(); d.fill();
+    d.fillStyle = '#cfdde0'; body(); d.fill();
+    d.save(); body(); d.clip();
+    d.fillStyle = '#2b7f93'; d.fillRect(-170, -70, 300, 68);
+    d.strokeStyle = '#123f4e'; d.lineWidth = 7;
+    for (let x = -84; x < 110; x += 21) { d.beginPath(); d.moveTo(x, -50); d.quadraticCurveTo(x + 14, -28, x - 2, -4); d.stroke(); }
+    d.restore();
+    d.fillStyle = '#fff'; d.beginPath(); d.arc(-122, -5, 11, 0, 7); d.fill();
+    d.fillStyle = '#10242c'; d.beginPath(); d.arc(-122, -5, 6, 0, 7); d.fill();
+    d.restore();
+}
+
 /** `ground`: the sand's height at (x, z) in the world. `solid`: what one can't walk through. */
 export function makeBodega(ground: (x: number, z: number) => number): { object: Group; solid: Trimesh; dispose(): void } {
     const object = new Group(), leaves = new Leaves(), wood: BufferGeometry[] = [], solid: BufferGeometry[] = [];
@@ -164,12 +190,17 @@ export function makeBodega(ground: (x: number, z: number) => number): { object: 
     for (const g of wood) g.deleteAttribute('uv');
     const add = (g: BufferGeometry, mat: MeshStandardMaterial, at?: Matrix4) => { const mesh = new Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; if (at) mesh.applyMatrix4(at); object.add(mesh); return g; };
     const geos = [add(joined(wood), woodMat), add(leaves.geometry(), leafMat), add(roof.geometry(), leafMat, m)];
-    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128; sign(canvas.getContext('2d')!);
-    const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace;
-    const signMat = new MeshStandardMaterial({ map, roughness: 0.8, side: DoubleSide }), board = new PlaneGeometry(1.7, 0.425).translate(0, 2.74, BODEGA.d + 0.62);
-    signMat.defines = { ...signMat.defines, NO_WEATHER: '' };
-    geos.push(add(board, signMat, m));
+    const mats: MeshStandardMaterial[] = [];
+    const board = (w: number, h: number, y: number, z: number, px: [number, number], paint: (d: CanvasRenderingContext2D) => void) => {
+        const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = px; paint(canvas.getContext('2d')!);
+        const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
+        const mat = new MeshStandardMaterial({ map, roughness: 0.8, side: DoubleSide });
+        mat.defines = { ...mat.defines, NO_WEATHER: '' };
+        mats.push(mat); geos.push(add(new PlaneGeometry(w, h).translate(0, y, z), mat, m));
+    };
+    board(1.7, 0.425, 2.74, BODEGA.d + 0.62, [512, 128], sign);
+    board(OFFER.w, OFFER.h, OFFER.y, OFFER.z, [1024, 384], offerSign);
     const all = joined(solid.map((g) => { g.deleteAttribute('uv'); return g; })), vertices = Float32Array.from(all.attributes.position!.array);
     all.dispose();
-    return { object, solid: { vertices, indices: Uint32Array.from({ length: vertices.length / 3 }, (_, i) => i) }, dispose() { for (const g of geos) g.dispose(); woodMat.dispose(); leafMat.dispose(); map.dispose(); signMat.dispose(); object.clear(); } };
+    return { object, solid: { vertices, indices: Uint32Array.from({ length: vertices.length / 3 }, (_, i) => i) }, dispose() { for (const g of geos) g.dispose(); woodMat.dispose(); leafMat.dispose(); for (const s of mats) { s.map!.dispose(); s.dispose(); } object.clear(); } };
 }
