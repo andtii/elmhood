@@ -8,12 +8,13 @@
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import {
-    Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry, type CanvasTexture,
+    BoxGeometry, Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry, type CanvasTexture,
 } from 'three';
 import { lowestRound, footprintUV, MeshBuilder, canvasPicture, createBuildingMaterial, FacadeStyle, placeChance, rendered, type FacadeVertex, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import { GABLE_N, GABLE_S, GABLE_W, hallLayout, PILASTERS, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
 import { waitingRoom } from './waiting-room.ts';
 import { daylit } from '../../../../../apps/client/src/hall/daylit.ts';
+import { environment } from '../../../../../apps/client/src/sky/environment.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -171,7 +172,7 @@ export default component<BuildingDetailProps>((ctx) => {
                 geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
                 signs.push({ geo, tex });
             };
-            return { at, rect, block, window, door, sign, arc };
+            return { at, normal: n, rect, block, window, door, sign, arc };
         };
 
         yield;
@@ -324,13 +325,28 @@ export default component<BuildingDetailProps>((ctx) => {
             if (Math.abs(a - GABLE_N) < 1.6) { track.door(-a, 0.35, 1.8, 2.6); continue; }
             track.window(-a, 1.1, 1.15, 2.1, 'segment');
         }
-        // the north gable keeps its clock face
+        // the north gable keeps its clock face, its hands at the town's time
+        const clock = new Group(), hands: Mesh[] = [];
         {
             const cy = WALL_H + 3.25;
             gN.arc(body, 0, cy, 0, 0.4, 0, Math.PI * 2, 0.05, C.cream, 20);
             gN.arc(body, 0, cy, 0.4, 0.46, 0, Math.PI * 2, 0.05, C.frame, 20);
-            gN.rect(body, -0.02, 0.02, cy, cy + 0.3, 0.07, C.iron);
-            gN.rect(body, -0.02, 0.2, cy - 0.02, cy + 0.02, 0.07, C.iron);
+            // a mark at 12, 3, 6 and 9
+            for (const [a, y] of [[0, 0.34], [0.34, 0], [0, -0.34], [-0.34, 0]] as const) gN.rect(body, a - 0.02, a + 0.02, cy + y - 0.02, cy + y + 0.02, 0.06, C.iron);
+            const mat = new MeshStandardMaterial({ color: C.iron }), n = gN.normal;
+            clock.position.set(...gN.at(0, cy, 0.08));
+            clock.rotation.y = Math.atan2(n[0], n[2]);
+            for (const [w, len] of [[0.045, 0.21], [0.03, 0.31]] as const) {
+                const geo = new BoxGeometry(w, len + 0.05, 0.012).translate(0, (len - 0.05) / 2, 0), hand = new Mesh(geo, mat);
+                made.push(geo);
+                hands.push(hand);
+                clock.add(hand);
+            }
+            made.push(mat);
+            const set = () => hands.forEach((h, i) => { h.rotation.z = -(i ? environment.hour % 1 : environment.hour / 12) * Math.PI * 2; });
+            set();
+            const tick = window.setInterval(set, 10_000);
+            made.push({ dispose: () => clearInterval(tick) });
         }
 
         yield;
@@ -401,7 +417,7 @@ export default component<BuildingDetailProps>((ctx) => {
             for (const d of [bodyGeo, bodyMat, insideGeo, lampGeo, ...signMats, ...signs.flatMap((x) => [x.geo, x.tex])]) d.dispose();
         } });
 
-        shown.add(root);
+        shown.add(root, clock);
     })(), 'w50062075').catch((e: unknown) => console.warn('w50062075: not built', e));
     return () => <primitive object={shown} />;
 });
