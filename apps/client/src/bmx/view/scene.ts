@@ -7,7 +7,7 @@ import { Level, WING, X, Z, floorOf, placeAt } from '../level.ts';
 import { speedOf, type Event, type Input, type Rider } from '../sim.ts';
 import { hang, paint } from './art.ts';
 import { Build, type P } from './build.ts';
-import { LIGHT, SUN, material, noise, shared } from './glsl.ts';
+import { SUN, material, noise, shared } from './glsl.ts';
 import { floorShade, makeHouse } from './house.ts';
 import { Company } from './company.ts';
 import { LooseView } from './loose.ts';

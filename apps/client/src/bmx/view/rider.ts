@@ -78,7 +78,7 @@ export class RiderView {
         put(bars, this.fork); this.wheels.push(put(wheel, this.fork)); this.wheels[1]!.position.set(...AXLE); this.bike.add(this.frame, this.fork); this.tilt.add(this.bike, this.body); this.root.add(this.tilt); this.root.rotation.order = 'YXZ';
         for (const b of this.bones) { b.matrixAutoUpdate = false; this.body.add(b); } const bind = NAMES.map((n) => basis(new Matrix4(), B[n][0], B[n][1], FRONT).invert()), sk = new Skeleton(this.bones, bind);
         const s = new SkinnedMesh(wear.body(look.jacket), mat); s.frustumCulled = false; s.bind(sk, new Matrix4()); this.body.add(s);
-        for (const _ of [1, -1]) { const f = new Group(), m = new Mesh(wear.shoe(), mat); m.frustumCulled = false; f.add(m); this.body.add(f); this.feet.push(f); }
+        for (let i = 0; i < 2; i++) { const f = new Group(), m = new Mesh(wear.shoe(), mat); m.frustumCulled = false; f.add(m); this.body.add(f); this.feet.push(f); }
     }
     private pose(n: Name, a: Vector3, b: Vector3, front: Vector3) { const o = this.bones[NO[n]]!; basis(o.matrix, a, b, front); o.matrixWorldNeedsUpdate = true; }
     /** Turns `g` by `a` round the line through `at` along `axis`. */

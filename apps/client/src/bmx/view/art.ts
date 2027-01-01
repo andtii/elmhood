@@ -52,7 +52,7 @@ export function hang(b: Build) {
     const far = (c: Cell, x: number, y: number, w: number, h: number) => put(c, [x, y, WING.z1], [-1, 0, 0], U, w, h, 0.25); far(mural(1), 14, 5, 22, 8.2); far(mural(0), 47, 2.6, 10, 4.6); put(mural(4), [34, 9.6, Z + 0.8], [1, 0, 0], U, 15, 6.8, 0.3);
     put(word(4), [18, 7.6, Z + 0.8], [1, 0, 0], U, 11, 2.3, 0.3); put(word(5), [31, 0.7, Z + 0.8], [1, 0, 0], U, 4, 0.85, 0.1);
     put(word(5), [31, 3.4, LOWLIFT.z0 - 0.02], [-1, 0, 0], U, 6.4, 1.7, 0.04);
-    for (let k = 0; k < 4; k++) { const y = k * T; for (const x of [-33, 15, 27]) for (const s of [-1, 1]) void s, void x; put(word(5), [31, y + 5.5, LIFT_Z], [-1, 0, 0], U, 4.4, 0.95, 0.05); for (const [e, r] of [[-X, [0, 0, -1]], [X, [0, 0, 1]]] as const) put(word(k), [e, y + 6.1, e < 0 ? 0 : 12], r as unknown as P, U, 5.2, 1.1, 0.2);
+    for (let k = 0; k < 4; k++) { const y = k * T; put(word(5), [31, y + 5.5, LIFT_Z], [-1, 0, 0], U, 4.4, 0.95, 0.05); for (const [e, r] of [[-X, [0, 0, -1]], [X, [0, 0, 1]]] as const) put(word(k), [e, y + 6.1, e < 0 ? 0 : 12], r as unknown as P, U, 5.2, 1.1, 0.2);
         for (let i = 0; i < 20; i += 1) { const x = -X + 5.7 * (i + 1); if (i % 3 === k % 3) put(gig((i * 3 + k * 5) % 8), [x + 0.02, y + 2.05 + (i % 2) * 1.6, -Z], [1, 0, 0], U, 1.15, 1.72, 0.12); if (x < -4 && i % 2 === k % 2) put(gig((i * 5 + k) % 8), [x, y + 2.4, Z], [-1, 0, 0], U, 1.15, 1.72, 0.12); } }
     for (let z = 30; z < 136; z += 11.6) { put(gig(Math.round(z) % 8), [WING.x0, WING.floor + 2.6, z], [0, 0, -1], U, 1.5, 2.2, 0.12); put(gig((Math.round(z) + 3) % 8), [WING.x1, WING.floor + 2.6, z], [0, 0, 1], U, 1.5, 2.2, 0.12); }
     // the way down, sprayed on the floors
