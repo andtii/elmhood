@@ -45,7 +45,16 @@ export function walkerY(x: number, y: number, z: number, anim: string): number {
 /** Floors raised over the ground by something in the world (a rink's level pad, skating/Rinks.tsx):
  *  each answers the height of its top at (x, z), or null where it isn't. */
 const floors = new Map<string, (x: number, z: number) => number | null>();
-export function addFloor(key: string, top: (x: number, z: number) => number | null) { floors.set(key, top); }
+export function addFloor(key: string, top: (x: number, z: number) => number | null) { floors.set(key, top); raised.version++; }
+/** Counts the floors up as they come: a player already there may stand under the newest (`floorOver`). */
+export const raised = { version: 0 };
+/** The raised floor somebody whose feet are at (x, y, z) stands under, in the ground it was laid over: its top, else null. Not one
+ *  with room for a person below it. */
+export function floorOver(x: number, y: number, z: number): number | null {
+    let h: number | null = null;
+    for (const top of floors.values()) { const f = top(x, z); if (f != null && f > y && f - y < NO_ROOM && (h == null || f > h)) h = f; }
+    return h;
+}
 export function removeFloor(key: string) { floors.delete(key); }
 
 /** Where someone who lands at (x, z) stands: on the ground, on a raised floor, or on a bridge's deck

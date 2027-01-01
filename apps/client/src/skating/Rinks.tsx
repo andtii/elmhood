@@ -14,14 +14,14 @@ import { addLamps, lampHalos, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
-import { BOARD_H, edgeDistance, inGate, local, outline, padHeight, world, type Rink } from './rink.ts';
+import { BANK, BOARD_H, builtTop, inGate, local, outline, padHeight, world, type Rink } from './rink.ts';
 import { RINKS, skating } from './state.ts';
 import { skateSounds } from './sound.ts';
 
 /** A rink is made within this (m) of the player, let go beyond DROP. */
 const NEAR = 350, DROP = 450;
-/** The bank round the pad: this much wider than it is high, and the ground it ends in. */
-const BANK = 2, POST = 7;
+/** A lamp post's height (m). */
+const POST = 7;
 
 const ICE = new Color('#dbeaf3'), ICE_LINE = new Color('#c5413a'), COURT = new Color('#56595d'), COURT_LINE = new Color('#d8d6cf');
 const BANK_C = new Color('#6c7344'), BOARD = new Color('#f2f1ec'), RAIL = new Color('#f2c230'), KICK = new Color('#2f5fb0');
@@ -147,8 +147,8 @@ export const Rinks = component((ctx) => {
             group.add(ice, court, rest, panes, halos);
             root.add(group);
             addLamps(`rink-${r.id}`, s.lamps);
-            // whoever lands on the rink (a jump, the map) stands on its pad, not in the ground under it
-            addFloor(`rink-${r.id}`, (x, z) => (edgeDistance(r, x, z) <= 0.3 ? y : null));
+            // whoever lands on the rink (a jump, the map) stands on its pad or its bank, not in the ground under it
+            addFloor(`rink-${r.id}`, (x, z) => builtTop(r, y, x, z));
             made.set(r.id, { rink: r, group, collider, ice, court, halos });
         }
     });

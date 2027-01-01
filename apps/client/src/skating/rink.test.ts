@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeDistance, iceWeather, inGate, local, onIce, outline, padHeight, rinkAt, rinkProblem, skateGlide, world, ICE_UP, type Rink } from './rink.ts';
+import { BANK, BANK_MAX, builtTop, edgeDistance, iceWeather, inGate, local, onIce, outline, padHeight, rinkAt, rinkProblem, skateGlide, world, ICE_UP, type Rink } from './rink.ts';
 
 // 40 x 20 m, its long side along +z, corners of 5 m
 const r: Rink = { id: 'test', name: 'Isbanan', x: 100, z: 200, yaw: Math.PI / 2, len: 40, wid: 20, corner: 5 };
@@ -60,6 +60,14 @@ describe('isbanan', () => {
         for (let i = 0; i < 40; i++) after = skateGlide(after, 0, 0.05);
         expect(after).toBeGreaterThan(0.4);          // two seconds later still gliding
         expect(skateGlide(g, 0, 0.05, true)).toBe(0);
+    });
+
+    it('has a top to stand on all over its pad, and down its bank to the ground', () => {
+        expect(builtTop(r, 50, 100, 200)).toBe(50);
+        expect(builtTop(r, 50, 110.2, 200)).toBe(50);
+        // 3 m out from the middle of a long side: as far down as the bank falls there
+        expect(builtTop(r, 50, 113, 200)).toBeCloseTo(50 - 3 / BANK);
+        expect(builtTop(r, 50, 110 + BANK_MAX, 200)).toBeNull();
     });
 
     it('turns down a rink a tile got wrong', () => {
