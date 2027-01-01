@@ -10,8 +10,8 @@ describe('the games\' buttons', () => {
     it.each(tables)('%s: no button does two things, and every shoulder button has another beside it', (name, t) => {
         const all = Object.values(t).flatMap((d) => d.slice(1));
         expect(new Set(all).size).toBe(all.length);
-        // (on the mountains the stick gives fart and brakes too, there are three more grabs, and the menu changes gear)
-        const other = name === 'BERGET' ? [t.fast, t.slow, t.g4, t.gear] : name === 'FJALLET' ? [t.g4] : [];
+        // (on the mountains and the BMX the stick gives fart and brakes too, there are three more grabs, and the menu changes gear)
+        const other = name === 'BERGET' ? [t.fast, t.slow, t.g4, t.gear] : name === 'FJALLET' ? [t.g4] : name === 'BMX' ? [t.fast, t.slow] : [];
         for (const [, ...b] of Object.values(t).filter((d) => !other.includes(d))) expect(b.some((x) => !/^[LR][BT]$/.test(x)) || b.join() === 'LB,RB' || b.join() === 'LB,RB,LT').toBe(true);
     });
     it('the hint names the first button of each, in the table\'s order', () => {
