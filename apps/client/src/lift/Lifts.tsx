@@ -7,7 +7,7 @@ import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { Group } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { aboard, hud, me } from '../state.ts';
+import { aboard, me } from '../state.ts';
 import { remotes } from '../net/net.ts';
 import { placeAboard, ridesAlong } from '../vehicles/along.ts';
 import { toLocal, type Cabin, type CabinFrame } from '../vehicles/cabin.ts';
@@ -22,6 +22,7 @@ import { inCar, liftYaw } from './geom.ts';
 import { othersIn } from './others.ts';
 import { chime } from './chime.ts';
 import type { Lift } from './types.ts';
+import { OwnEyes } from '../player/ownEyes.ts';
 
 /** Within this of the player a lift is solid (m), and it stops being so beyond `SOLID + 10`. */
 export const SOLID = 60;
@@ -60,7 +61,7 @@ export const Lifts = component((ctx) => {
         if (e) { aboard.at = placeAboard(e.lift.id, toLocal(e.frame, me.position.x, me.position.y, me.position.z, place), me.yaw - e.frame.yaw, -1); said = e.lift.id; }
         else if (said) { if (aboard.at?.t === said) aboard.at = undefined; said = ''; }
     };
-    let forced = false, before: 'first' | 'third' = 'third';
+    const view = new OwnEyes();
 
     if (import.meta.env.DEV) (window as unknown as { __lifts: unknown }).__lifts = { knownLifts, liftProbe };
 
@@ -95,11 +96,10 @@ export const Lifts = component((ctx) => {
     });
 
     useTimedFrame('hissar', () => {
-        const mine = knownLifts.find((e) => inCar(e.lift, e.state.y, me.position.x, me.position.y, me.position.z)), riding = !!mine;
+        const mine = knownLifts.find((e) => inCar(e.lift, e.state.y, me.position.x, me.position.y, me.position.z));
         if (mine) mine.frame.y = drawnY(mine);
         tell(mine);
-        if (riding && !forced) { forced = true; before = hud.view; hud.view = 'first'; }
-        if (!riding && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
+        view.hold(!!mine);
         for (const e of knownLifts) {
             const l = e.lift, s = e.state;
             const show = Math.hypot(l.x - me.position.x, l.z - me.position.z) < SHOW;
@@ -111,7 +111,7 @@ export const Lifts = component((ctx) => {
 
     ctx.onUnmounted(() => {
         off(); tell(undefined);
-        if (forced && hud.view === 'first') hud.view = before;
+        view.hold(false);
         for (const e of knownLifts) { if (rapier.world) e.bodies?.dispose(); e.bodies = null; e.view.dispose(); }
         knownLifts.length = 0;
     });
