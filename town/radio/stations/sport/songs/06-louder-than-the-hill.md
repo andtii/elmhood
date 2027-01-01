@@ -16,7 +16,7 @@ Punk nummer fyra: rädslan innan man släpper taget, och modet efteråt. Lite m�
 ## Style (paste into Suno: Style of Music)
 
 ```
-energetic pop punk, 170 bpm, female lead vocals, chugging verse, huge open chorus, crashing drums, defiant and hopeful, English lyrics
+energetic pop punk, 170 bpm, raspy powerful female alto, low tense verses, belted gritty chorus, chugging guitars, huge open chorus, crashing drums, defiant and hopeful, English lyrics
 ```
 
 ## Lyrics (paste into Suno: Lyrics)
@@ -76,7 +76,7 @@ Pick the best take, download it (MP3 or WAV), then:
 pnpm radio add ~/Downloads/louder-than-the-hill.mp3 --song sport-06
 ```
 
-Then `pnpm radio manifest`. Make it in ElevenLabs (the owner's choice for all new songs; the blocks above work there too) and note its music model and plan in "Notes", for the rights record.
+Then `pnpm radio manifest`. Make it in Suno on a paid plan and note the date, model and plan in "Notes", for the rights record.
 
 ## Notes
 

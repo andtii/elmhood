@@ -16,7 +16,7 @@ Indie nummer ett: det långa åket när allt stämmer. Glittriga gitarrer och en
 ## Style (paste into Suno: Style of Music)
 
 ```
-upbeat indie rock, 128 bpm, shimmering chorus guitars, driving bass, warm Swedish male vocals, soaring anthemic chorus, bright synth pads, Swedish lyrics
+upbeat indie rock, 128 bpm, shimmering chorus guitars, driving bass, low warm Swedish baritone, breathy verses, female harmony in soaring anthemic chorus, bright synth pads, Swedish lyrics
 ```
 
 ## Lyrics (paste into Suno: Lyrics)
@@ -78,7 +78,7 @@ Pick the best take, download it (MP3 or WAV), then:
 pnpm radio add ~/Downloads/hela-vagen-ner.mp3 --song sport-07
 ```
 
-Then `pnpm radio manifest`. Make it in ElevenLabs (the owner's choice for all new songs; the blocks above work there too) and note its music model and plan in "Notes", for the rights record.
+Then `pnpm radio manifest`. Make it in Suno on a paid plan and note the date, model and plan in "Notes", for the rights record.
 
 ## Notes
 
