@@ -18,6 +18,7 @@ import { startMusic } from '../portalgame/music.ts';
 import { takeMusic } from '../radio/ownMusic.ts';
 import { loadManifest } from '../radio/store.ts';
 import { flyg } from '../flyg/state.ts';
+import { bmx } from '../bmx/state.ts';
 import { watched } from '../version/watch.ts';
 import { BACK, PORTAL } from './portal.ts';
 import { riders } from './riders.ts';
@@ -129,7 +130,7 @@ export const Portal = component((ctx) => {
 
     useTimedFrame('portal', (_s, dt) => {
         if (fjallPress.pressed) { fjallPress.pressed = false; through(); }
-        if (three.scene) three.scene.visible = !fjall.open && !flyg.open;
+        if (three.scene) three.scene.visible = !fjall.open && !flyg.open && !bmx.open;
         look.tick(dt);
         if (made) { t += dt; disc.uniforms.t!.value = t; }
     });

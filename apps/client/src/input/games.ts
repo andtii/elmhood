@@ -57,7 +57,7 @@ export const MINIGOLF = {
 } as const satisfies Record<string, Does>;
 /** The games behind a portal (portalgame/controls.ts); their cards are input/focus.ts'. */
 export const BERGET = {
-    steer: ['svänger, i luften snurrar', 'LStick'], fast: ['fart, i luften framåtvolt', 'RT'], slow: ['bromsar, i luften bakåtvolt', 'LT'], jump: ['hopp: håll och släpp', 'A'],
+    steer: ['svänger och trampar, i luften snurr och volt', 'LStick'], fast: ['fart, i luften framåtvolt', 'RT'], slow: ['bromsar, i luften bakåtvolt', 'LT'], jump: ['hopp: håll och släpp', 'A'],
     g1: ['grepp i luften', 'X'], g2: ['', 'B'], g3: ['', 'Y'], g4: ['', 'RB'], again: ['reser dig', 'Back'], gear: ['byter skidor och bräda', 'LB'], look: ['bakåt: tittar bakåt', 'RStick'],
 } as const satisfies Record<string, Does>;
 export const FJALLET = {
@@ -66,6 +66,10 @@ export const FJALLET = {
 } as const satisfies Record<string, Does>;
 export const FLYG = {
     steer: ['styr', 'LStick'], fast: ['fart', 'RT', 'X'], slow: ['sakta', 'LT', 'B'], roll: ['rulle', 'Y'], act: ['', 'A'], pause: ['paus', 'Start'],
+} as const satisfies Record<string, Does>;
+export const BMX = {
+    steer: ['svänger och trampar, i luften snurr och volt', 'LStick'], fast: ['trampar, i luften framåtvolt', 'RT'], slow: ['bromsar, i luften bakåtvolt', 'LT'], jump: ['hopp: håll och släpp', 'A'],
+    whip: ['tailwhip', 'X'], bar: ['barspin', 'Y'], hands: ['utan händer', 'B', 'RB'], again: ['tillbaka upp', 'Back'], pause: ['paus', 'Start'],
 } as const satisfies Record<string, Does>;
 
 const at = (b: Shown): number | undefined => (BUTTON as Partial<Record<Shown, number>>)[b];

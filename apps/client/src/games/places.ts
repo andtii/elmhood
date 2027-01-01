@@ -22,6 +22,7 @@ export const playPlaces = (snow: boolean): PlayPlace[] => [
         spots('paradis', snow ? 'paradis-pulkor' : 'paradis-cyklar').map((p) => ({ ...p, name: 'Paradisbacken' }))),
     ...rows('Snowboard och skidor genom portalen', spots('paradis', 'paradis-fjallet')),
     ...rows('Flyg över hela kommunen', spots('flyg')),
+    ...rows('BMX inomhus på fyra våningar', spots('bmx')),
     ...rows('Ett pass på två minuter: häng, håll balansen och hoppa', spots('utegym')).map((p) => ({ ...p, start: wishGym, list: 'utegym' })),
     ...rows('Hiss upp, fallskärm eller vingar ner', [towerPoi(DOOR)]),
     ...rows('Skateboard, longboard och sparkcykel', parkPois(PARKS)),

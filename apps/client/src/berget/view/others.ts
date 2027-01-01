@@ -10,7 +10,8 @@ import type { Models } from '../models.ts';
 import { NO_INPUT, type Gear } from '../sim.ts';
 import { heightAt } from '../terrain.ts';
 import { coarse } from './coarse.ts';
-import { clothes, gearPieces, hang, RiderView, skin, type Whole } from './rider.ts';
+import { clothes, gearPieces, hang, RiderView, type Whole } from './rider.ts';
+import { skin } from '../../portalgame/body.ts';
 import { thing } from './things.ts';
 
 const JACKETS = ['#1c6fd1', '#e3b112', '#178a55', '#c2358f', '#e8622c', '#5b3fc4', '#17a3b8', '#b7332f'].map((c) => new Color(c));
