@@ -50,6 +50,7 @@ import { Halls } from './hall/Halls.tsx';
 import { Rinks } from './skating/Rinks.tsx';
 import { Swim } from './swim/Swim.tsx';
 import { Lifts } from './lift/Lifts.tsx';
+import { TunnelEyes } from './player/TunnelEyes.tsx';
 import { Corner } from './hud/Corner.tsx';
 import { Dock } from './hud/Dock.tsx';
 import { view } from './hud/view.ts';
@@ -275,6 +276,7 @@ export const Game = component((ctx) => {
                         <Late of="RefuseBody" before />
                         <Late of="CrossingColliders" before />
                         <Lifts />
+                        <TunnelEyes />
                         <Late of="BusBodies" before />
                         <StopPlaces />
                         <Late of="ParkedColliders" before />

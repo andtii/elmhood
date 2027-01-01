@@ -9,7 +9,7 @@ import {
     BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { hud, jumpWait, me, savedInstead, teleport, travel } from '../state.ts';
+import { jumpWait, me, savedInstead, teleport, travel } from '../state.ts';
 import { heightAt, sampleGrid } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { noGrass } from '../world/nature/noGrass.ts';
@@ -21,6 +21,7 @@ import { heldRows, type Sheet } from './sheet.ts';
 import { wishes, ticketsRev } from './wishes.ts';
 import type { Hall, HallBoard, HallDoor } from './types.ts';
 import { hallsByTile, hallsOf } from './found.ts';
+import { OwnEyes } from '../player/ownEyes.ts';
 
 
 /** Every hall found so far (tiles load as you move), for the HUD and the poller. */
@@ -145,7 +146,8 @@ export const Halls = component((ctx) => {
     const boards: BoardView[] = [], doors: DoorView[] = [];
     const seenTiles = new Set<string>();
     const eye = new Vector3(), dir = new Vector3();
-    let forced = false, before: 'first' | 'third' = 'third', look = 0, saved: Hall['out'] | null = null;
+    const eyes = new OwnEyes();
+    let look = 0, saved: Hall['out'] | null = null;
 
     const near = () => knownHalls.some((h) => Math.hypot(h.floor[0]![0] - me.position.x, h.floor[0]![1] - me.position.z) < NEAR_POLL);
     const stopWatch = watchNotes(near);
@@ -171,9 +173,7 @@ export const Halls = component((ctx) => {
         // inside a hall: first-person, the way you'd see a room; back as you were on the way out
         const inside = knownHalls.find((h) => inHall(h, px, py, pz));
         // (who swims in its pool is seen from behind, as in a lake)
-        const eyes = !!inside && !(inside.pool && isSwim(me.anim));
-        if (eyes && !forced) { forced = true; before = hud.view; hud.view = 'first'; }
-        if (!eyes && forced) { forced = false; if (hud.view === 'first') hud.view = before; }
+        eyes.hold(!!inside && !(inside.pool && isSwim(me.anim)));
         // under a hall's floor (a reload, a fall or a jump puts you on the ground beneath it): out by the
         // door, or up onto the floor when the hall names no way in, or when you jumped to this very spot and
         // fell through, because the house wasn't solid yet
@@ -246,7 +246,7 @@ export const Halls = component((ctx) => {
 
     ctx.onUnmounted(() => {
         stopWatch();
-        if (forced && hud.view === 'first') hud.view = before;
+        eyes.hold(false);
         root.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
         for (const b of boards) { b.atlas?.drop(); b.notes.material.dispose(); }
     });

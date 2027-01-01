@@ -69,6 +69,14 @@ export function cameraWay(from: P3, d: P3, max: number, overGround = false): num
     return hit ? hit.timeOfImpact : Infinity;
 }
 
+const up = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 1, z: 0 } };
+/** Is there ground over somebody with their feet at (x, y, z), at most `most` m up: a tunnel's roof, a bridge's deck, the earth over a cellar? */
+export function roofOver(x: number, y: number, z: number, most: number): boolean {
+    if (!sim.world) return false;
+    up.origin.x = x; up.origin.y = y + 1; up.origin.z = z;
+    return !!sim.world.castRay(up as never, most - 1, true, FIXED, GROUND_QUERY_GROUPS, undefined, undefined, isGround as never);
+}
+
 const side = { x: 0, y: 0, z: 0 }, to = { x: 0, y: 0, z: 0 };
 /** How far one sees out to a camera `far` m from `from` along `d` from the shoulder that sees least far, each `w` m beside `from`: as
  *  `cameraWay`, over the ground; Infinity when both see all the way. */
