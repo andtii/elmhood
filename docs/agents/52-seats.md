@@ -6,7 +6,7 @@
 | Which seat one can sit on, where one stands up (pure, tested) | `apps/client/src/seats/pick.ts` |
 | The seats on offer: a hall's `seats` within 60 m (`HallSeats.tsx`), Lokstallarna's stools and sofas (the arcade's guests' places, `arcade/Arcade.tsx`), the street's benches within 40 m (three places each, `room/bench-<prop id>/<n>`, from the tiles' props: `benches.ts`, pure, tested) | `apps/client/src/seats/state.ts` (`offerSeats`, `withdrawSeats`) |
 | Sitting: the press, holding the player on the seat each physics tick, getting up | `apps/client/src/seats/sitting.ts`, run by `player/Player.tsx` |
-| The prompt "Sätt dig" / "Res dig" (Z, a tap; zone E), for rooms, buses and trains alike | `apps/client/src/seats/SeatPrompt.tsx`; in a bus or a train it stands in that one's prompt |
+| The prompt "Sätt dig" / "Res dig" (Z, a tap; zone E), for rooms, buses and trains alike; in Idéverkstan above the wall's line, which stands all over the room (`promptFree(ctx, 'seat')`) | `apps/client/src/seats/SeatPrompt.tsx`; in a bus or a train it stands in that one's prompt |
 | Who else sits on a seat: the others' state names it | `apps/client/src/seats/others.ts` |
 | Whose a seat is: the server's seat table, the same as a train's (`seats.ts`); a room seat's name in the state (`seat`, checked by `roomSeat`), one seat a player; tests | `packages/protocol/src/roomSeat.ts`, `server/src/world.velt` (`update`, `snapshots`), `server/tests/roomseats.test.velt` |
 

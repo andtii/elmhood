@@ -1,7 +1,7 @@
 // Paradisbackens linbana: a chairlift from the hill's east foot to near its top, in the gap between
 // the blue and the red trail. The rope runs straight between towers; the chairs go round a loop
-// (up on the right as one looks up the hill, down on the left) and anyone may get on at the foot:
-// on foot (in the snow with a pulka hung on), on a bicycle or a board, which hang on the chair with
+// (up on the right as one looks up the hill, down on the left) and anyone may get on at the foot,
+// or at the top to ride down again: on foot (in the snow with a pulka hung on), on a bicycle or a board, which hang on the chair with
 // their rider. Pure, tested; drawn by Linbana.tsx, ridden by player/Player.tsx.
 import { LANDFORMS, type Landform } from '@elmhood/protocol';
 import type { Clearing } from '../world/nature/clearings.ts';
@@ -112,20 +112,31 @@ export function atBoarding(l: LiftLine, ts: readonly Tower[], x: number, y: numb
     return o.s > -BOARD_REACH - 1 && o.s < 1.5 && Math.abs(o.side - LIFT.gauge / 2) < BOARD_REACH && Math.abs(y - ts[0]!.ground) < 2;
 }
 
-/** One ride: `s` m up the line. Its seat, and whether it has reached the top. */
-export type LiftRide = { line: LiftLine; s: number };
+/** Is (x, y, z), feet, where one gets on to ride down: past the top wheel, by the down rope's chairs. */
+export function atTopBoarding(l: LiftLine, ts: readonly Tower[], x: number, y: number, z: number): boolean {
+    const o = lineLocal(l, x, z), s = o.s - l.len;
+    return s > -1.5 && s < BOARD_REACH + 1 && Math.abs(o.side + LIFT.gauge / 2) < BOARD_REACH && Math.abs(y - ts[ts.length - 1]!.ground) < 2;
+}
+
+/** One ride: `s` m along the rope from where one got on, up it or `down` it. Its seat, and whether it has reached the end. */
+export type LiftRide = { line: LiftLine; s: number; down?: boolean };
 export function rideStep(r: LiftRide, dt: number): boolean {
     r.s = Math.min(r.line.len, r.s + LIFT.v * dt);
     return r.s >= r.line.len;
 }
 /** Where a ride's seat is now. */
-export const rideSeat = (r: LiftRide, ts: readonly Tower[]) => chairAt(r.line, ts, r.s);
+export const rideSeat = (r: LiftRide, ts: readonly Tower[]) => chairAt(r.line, ts, r.down ? r.line.len + (Math.PI * LIFT.gauge) / 2 + r.s : r.s);
 
 /** Off at the top: on the ground past the top station, beside the rope's end, turned round to face
  *  back down the hill (walk on and one is off on the pulka, or the bicycle rolls down). */
 export function getOffAt(l: LiftLine): { x: number; z: number; yaw: number } {
     const p = onLine(l, l.len + 3.5, LIFT.gauge / 2 + 2.5);
     return { ...p, yaw: l.yaw + Math.PI };
+}
+
+/** Off at the foot, having ridden down: past the wheel, between the hut and the way in to the up rope, facing away from the hill. */
+export function getOffBelow(l: LiftLine): { x: number; z: number; yaw: number } {
+    return { ...onLine(l, -6.5, -1.8), yaw: l.yaw + Math.PI };
 }
 
 /** The attendants' huts, left of the line: by the foot station, and at the top across the red trail from it. */

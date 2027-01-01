@@ -1,7 +1,7 @@
 // Paradisbackens linbana in the world (lift.ts): the foot and the top station with their bull
 // wheels, the towers and the two ropes, the chairs going round (from the server clock, so every
 // client has them at the same places), the chair under the player while they ride, a sign at the
-// foot and, in the snow, a rack of pulkor beside it. Made once the ground under it has loaded, near
+// foot and one at the top and, in the snow, a rack of pulkor beside it. Made once the ground under it has loaded, near
 // the player only; the towers and the stations' posts are solid.
 import { component } from 'sigx';
 import {
@@ -100,20 +100,20 @@ function buildLine(l: LiftLine, ts: readonly Tower[], parts: BufferGeometry[], m
     }
 }
 
-/** A sign at the foot, facing whoever comes to get on. */
-function footSign(l: LiftLine, ts: readonly Tower[], posts: MeshStandardMaterial): Group {
+/** The sign at the foot, facing whoever comes to get on, or the one at the `top`, beside where the chairs go down. */
+function sign(l: LiftLine, ts: readonly Tower[], posts: MeshStandardMaterial, top = false): Group {
     const g = postSign({ w: 1.6, y: 1.7, at: 0.7, top: 2.1 }, posts, (d) => {
         d.fillStyle = '#f4efe2'; d.fillRect(0, 0, 512, 256);
         d.fillStyle = '#1d3f5e'; d.fillRect(0, 0, 512, 76);
         d.fillStyle = '#ffffff'; d.textAlign = 'center';
         d.font = '800 52px system-ui, sans-serif'; d.fillText('LINBANAN', 256, 58);
         d.fillStyle = '#2a2a2a';
-        d.font = '700 46px system-ui, sans-serif'; d.fillText('Upp till toppen', 256, 140, 470);
+        d.font = '700 46px system-ui, sans-serif'; d.fillText(top ? 'Ner till foten' : 'Upp till toppen', 256, 140, 470);
         d.font = '600 36px system-ui, sans-serif'; d.fillText('Cykel, BMX och pulka hängs på', 256, 206, 480);
     });
-    const p = onLine(l, -2.4, LIFT.gauge / 2 + 8);   // (out of the way from the BMXes to the lift)
-    g.position.set(p.x, heightAt(p.x, p.z) ?? ts[0]!.ground, p.z);
-    g.rotation.y = l.yaw + Math.PI;
+    const p = top ? onLine(l, l.len - 2.2, -LIFT.gauge / 2 - 2.6) : onLine(l, -2.4, LIFT.gauge / 2 + 8);   // (out of the way from the BMXes to the lift)
+    g.position.set(p.x, heightAt(p.x, p.z) ?? ts[top ? ts.length - 1 : 0]!.ground, p.z);
+    g.rotation.y = top ? l.yaw : l.yaw + Math.PI;
     return g;
 }
 
@@ -155,7 +155,7 @@ export const Linbana = component((ctx) => {
     const chairGeo = chairGeometry();
     const rapier = useRapier();
     const l = LIFTS[0];
-    type Made = { line: Mesh; frame: Mesh; chairs: InstancedMesh; rack: Mesh; sign: Group; colliders: number[]; ts: Tower[] };
+    type Made = { line: Mesh; frame: Mesh; chairs: InstancedMesh; rack: Mesh; signs: Group[]; colliders: number[]; ts: Tower[] };
     let made: Made | null = null, lookIn = 0;
     const n = l ? Math.floor(loopLength(l) / LIFT.spacing) : 0;
     const mtx = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), one = new Vector3(1, 1, 1);
@@ -164,7 +164,7 @@ export const Linbana = component((ctx) => {
         if (!made) return;
         for (const h of made.colliders) dropCollider(rapier.world, h);
         made.line.geometry.dispose(); made.frame.geometry.dispose(); made.rack.geometry.dispose();
-        dropPostSign(made.sign);
+        made.signs.forEach(dropPostSign);
         root.clear();
         made = null;
     };
@@ -182,12 +182,12 @@ export const Linbana = component((ctx) => {
         chairs.frustumCulled = false;
         const rack = new Mesh(pulkaRack(l, ts), figureMaterial);
         rack.castShadow = true;
-        const sign = footSign(l, ts, postMat);
+        const signs = [sign(l, ts, postMat), sign(l, ts, postMat, true)];
         const colliders: number[] = [];
         const col = solid.trimesh();
         if (col) colliders.push(solidMesh(world, R, col));
-        root.add(line, frame, chairs, rack, sign);
-        return { line, frame, chairs, rack, sign, colliders, ts };
+        root.add(line, frame, chairs, rack, ...signs);
+        return { line, frame, chairs, rack, signs, colliders, ts };
     }
 
     useTimedFrame('linbana', (_s, dt) => {

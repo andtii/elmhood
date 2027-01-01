@@ -3,7 +3,7 @@ import { lift as hillLift } from '@elmhood/protocol';
 import { readFileSync } from 'node:fs';
 import type { GenTile } from '@elmhood/town-kit';
 import { clearTrees } from '../world/nature/clearings.ts';
-import { BIKE_HOOPS, BMX_RACK, LIFT_CLEARINGS, LIFT, LIFTS, atBoarding, chairAt, getOffAt, hutAt, lineLocal, loopLength, onLine, rideSeat, rideStep, ropeAt, towers, type LiftRide } from './lift.ts';
+import { BIKE_HOOPS, BMX_RACK, LIFT_CLEARINGS, LIFT, LIFTS, atBoarding, atTopBoarding, chairAt, getOffAt, getOffBelow, hutAt, lineLocal, loopLength, onLine, rideSeat, rideStep, ropeAt, towers, type LiftRide } from './lift.ts';
 import { MTB_TRAILS } from '../mtb/trails.ts';
 
 const l = LIFTS[0]!;
@@ -58,6 +58,30 @@ describe('Paradisbackens linbana', () => {
         expect(t).toBeLessThan(40);
         const seat = rideSeat(r, ts), off = getOffAt(l);
         expect(Math.hypot(seat.x - off.x, seat.z - off.z)).toBeLessThan(5);
+    });
+
+    it('takes one on at the top too, and down the left rope to clear ground at the foot', () => {
+        const ts = towers(l, ground)!, last = ts[ts.length - 1]!;
+        const at = onLine(l, l.len, -LIFT.gauge / 2), up = getOffAt(l);
+        expect(atTopBoarding(l, ts, at.x, last.ground, at.z)).toBe(true);
+        expect(atTopBoarding(l, ts, up.x, ground(up.x, up.z), up.z)).toBe(false);   // (not where the way up lets one off)
+        const mid = onLine(l, l.len / 2, -LIFT.gauge / 2);
+        expect(atTopBoarding(l, ts, mid.x, ground(mid.x, mid.z), mid.z)).toBe(false);
+        const r: LiftRide = { line: l, s: 0, down: true };
+        const first = rideSeat(r, ts);
+        expect(Math.hypot(first.x - at.x, first.z - at.z)).toBeLessThan(0.1);
+        let y = first.y;
+        while (!rideStep(r, 1 / 60)) {
+            const seat = rideSeat(r, ts);
+            expect(lineLocal(l, seat.x, seat.z).side).toBeCloseTo(-LIFT.gauge / 2);
+            y = seat.y;
+        }
+        expect(first.y - y).toBeGreaterThan(25);
+        const off = getOffBelow(l), seat = rideSeat(r, ts), h = hutAt(l, false);
+        expect(Math.hypot(seat.x - off.x, seat.z - off.z)).toBeLessThan(7);
+        expect(Math.hypot(h.x - off.x, h.z - off.z)).toBeGreaterThan(1.7 + 0.6);
+        expect(atBoarding(l, ts, off.x, ts[0]!.ground, off.z)).toBe(false);          // (nor straight back up)
+        expect(Math.hypot(BIKE_HOOPS[0]!.x - off.x, BIKE_HOOPS[0]!.z - off.z)).toBeGreaterThan(5);
     });
 
     it('stays clear of the trails: no trail comes within the rope\'s gauge between the stations', () => {
