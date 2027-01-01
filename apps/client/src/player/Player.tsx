@@ -182,7 +182,7 @@ import { fjall, fjallPress } from '../fjallet/state.ts';
 import { flyg, flygPress } from '../flyg/state.ts';
 import { atPortal as atFlyg, inPortal as inFlyg } from '../flyg/portal.ts';
 import { atPortal, inPortal } from '../paradis/portal.ts';
-import { LIFTS, atBoarding, getOffAt, rideSeat, rideStep } from '../paradis/lift.ts';
+import { LIFTS, atBoarding, atTopBoarding, getOffAt, getOffBelow, rideSeat, rideStep } from '../paradis/lift.ts';
 import { useActions } from '../input/actions.ts';
 import { TOWN } from '../input/buttons.ts';
 import { steerStick } from '../input/pad.ts';
@@ -443,7 +443,7 @@ export const Player = component((ctx) => {
                 pilot.press(b, can);
             },
         },
-        linbana: { here: () => linbana.prompt && !busy(), press: () => { linbana.pressed = true; } }, // Paradisbacken's chairlift
+        linbana: { here: () => !!linbana.prompt && !busy(), press: () => { linbana.pressed = true; } }, // Paradisbacken's chairlift
         board: { here: () => boardUi.prompt && boardUi.prompt !== 'ride', press: boardKey },
         bike: { here: () => bikeUi.prompt, press: bikeKey },
         taxi: { here: () => taxiUi.prompt, press: bikeKey },
@@ -598,8 +598,8 @@ export const Player = component((ctx) => {
         const push = Math.max(-1, Math.min(1, intent.ahead));
         skiGlide = track === 'ski' ? glide(skiGlide, push, dt, intent.frozen) : track === 'skate' ? skateGlide(skiGlide, push, dt, intent.frozen) : 0;
         const a = track === 'ski' || track === 'skate' ? skiGlide : push;
-        // the chairlift up Paradisbacken (paradis/): X at the foot sits one on a chair, with the bicycle,
-        // the board or (in the snow) a pulka hung on; the rope carries one up and lets one off at the top
+        // the chairlift on Paradisbacken (paradis/): X at the foot or the top sits one on a chair, with the bicycle,
+        // the board or (in the snow) a pulka hung on; the rope carries one to the other end and lets one off there
         if (linbana.pressed) {
             linbana.pressed = false;
             const ts = towersOf(0);
@@ -608,8 +608,8 @@ export const Player = component((ctx) => {
                 const board = sk.on;
                 if (board) sk.stepOff(b);
                 if (sitting.seat) getUp(b);
-                linbana.ride = { line: LIFTS[0]!, s: 0, hung: ride ? 'bike' : board ? 'board' : sledding.snow ? 'pulka' : 'foot' };
-                linbana.prompt = false;
+                linbana.ride = { line: LIFTS[0]!, s: 0, down: linbana.prompt === 'down', hung: ride ? 'bike' : board ? 'board' : sledding.snow ? 'pulka' : 'foot' };
+                linbana.prompt = '';
             }
         }
         if (gym.on && (travel.target || busy() || flying || seated || onSeat)) stopGym();
@@ -621,9 +621,9 @@ export const Player = component((ctx) => {
             // (busStep or seatStep moved the body to the seat)
         } else if (linbana.ride) {
             const r = linbana.ride, ts = towersOf(0)!;
-            const top = rideStep(r, dt), seat = rideSeat(r, ts);
-            if (top) {
-                const off = getOffAt(r.line), g = heightAt(off.x, off.z) ?? seat.y;
+            const there = rideStep(r, dt), seat = rideSeat(r, ts);
+            if (there) {
+                const off = r.down ? getOffBelow(r.line) : getOffAt(r.line), g = heightAt(off.x, off.z) ?? seat.y;
                 b.place(off.x, g + 0.05, off.z);
                 me.yaw = camYaw = aim = off.yaw; turnLeft = 0;
                 if (ride) { ride.yaw = off.yaw; ride.v = 0; }   // (standing: rolling, the hill would take it straight back down)
@@ -869,10 +869,12 @@ export const Player = component((ctx) => {
                 Object.assign(taxiUi, { kmh: Math.round(v * 3.6), limit: Math.round((Math.max(round.sign, car.limitIn(round)) * 3.6) / 5) * 5, held: lettingOut() ? 'out' : v < 0.3 && intent.ahead > 0 ? car.held : '', road: off, fresh: drove < 60 });
             }
             const ts = towersOf(0), c = b.curr;
-            const lp = !!ts && !car && !linbana.ride && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && atBoarding(LIFTS[0]!, ts, c.x, c.y, c.z);
+            const may = !!ts && !car && !linbana.ride && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf();
+            const lp = !may ? '' : atBoarding(LIFTS[0]!, ts, c.x, c.y, c.z) ? 'up' : atTopBoarding(LIFTS[0]!, ts, c.x, c.y, c.z) ? 'down' : '';
             linbana.prompt = lp;
             if (linbanaUi.prompt !== lp) linbanaUi.prompt = lp;
-            if (linbanaUi.riding !== !!linbana.ride) linbanaUi.riding = !!linbana.ride;
+            const lr = !linbana.ride ? '' : linbana.ride.down ? 'down' : 'up';
+            if (linbanaUi.riding !== lr) linbanaUi.riding = lr;
             // the portal to Paradisfjället (paradis/portal.ts): on foot, X before it or a step into its ring
             const fp = !ride && !sk.on && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !aboardOf() && !linbana.ride && !fjall.open && !flyg.open;
             const fly = fp && atFlyg(c.x, c.z), fat = fp && atPortal(c.x, c.z);
