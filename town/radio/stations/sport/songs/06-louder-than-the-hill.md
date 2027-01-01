@@ -6,7 +6,9 @@ station: sport
 also: []
 tags: []
 length: "2:15–2:45"
-status: todo
+status: made
+audio: sport-06-07f87f9aeb.mp3
+duration: 166
 ---
 
 # Louder Than the Hill — Static Mittens
@@ -80,4 +82,4 @@ Then `pnpm radio manifest`. Make it in Suno on a paid plan and note the date, mo
 
 ## Notes
 
--
+- Made in Suno on 2027-01-01, model v6.1, on the paid Pro monthly plan.
