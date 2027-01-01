@@ -2,6 +2,7 @@
 .bx { position: fixed; inset: 0; z-index: 900; background: #101012; color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; font-family: 'Arial Black', 'Helvetica Neue', system-ui, sans-serif; font-weight: 900; --pink: #ff4f9a; --yellow: #ffe14a; --teal: #25d0c0; --tape: polygon(0 6%, 3% 0, 40% 4%, 97% 0, 100% 12%, 98% 52%, 100% 94%, 62% 97%, 4% 100%, 1% 60%); }
 .bx canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .bx button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+.bx-names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .bx-names b { position: absolute; left: 0; top: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; padding: 2px 9px; background: rgba(17, 17, 17, 0.72); color: #fff; transform-origin: 50% 100%; opacity: 0; }
 .bx-hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; } .bx.riding .bx-hud { opacity: 1; }
 .bx-score { position: absolute; left: max(22px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); background: #111; padding: 8px 20px 9px 16px; clip-path: var(--tape); transform: rotate(-2deg); font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
 .bx-score small { font-size: 14px; margin-left: 9px; color: var(--yellow); }

@@ -6,7 +6,7 @@
 /** Which way a profile runs: 0 +z, 1 +x, 2 -z, 3 -x. */
 export type Dir = 0 | 1 | 2 | 3;
 /** What it is made of (view/glsl.ts draws them). */
-export const MAT = { wood: 0, concrete: 1, wall: 2, ply: 3, steel: 4, timber: 5, ceiling: 6, glow: 7, rubber: 8, glass: 9 } as const;
+export const MAT = { wood: 0, concrete: 1, wall: 2, ply: 3, steel: 4, timber: 5, ceiling: 6, glow: 7, rubber: 8, glass: 9, cloth: 10 } as const;
 export type Mat = (typeof MAT)[keyof typeof MAT];
 export type Block = {
     x0: number; x1: number; z0: number; z1: number; base: number; dir: Dir;
@@ -33,6 +33,8 @@ export const FLOORS = [
 export const ROOF = 4 * T;
 /** The goods lift's shaft; it stops at every floor, and in the wing from its other side. */
 export const LIFT = { x0: 28, x1: 34, z0: 14, z1: 21 } as const;
+/** The lift at the bottom, at the wing's far end: it goes up to the office too (out of the first lift's door there). */
+export const LOWLIFT = { x0: 28, x1: 34, z0: 134.5, z1: 141 } as const;
 export const START = { x: -54, z: 0, y: 3 * T + 2.4, yaw: Math.PI / 2 } as const;
 
 /** Which place a point is in: 0..3 the storeys, 4 the wing. */
@@ -143,9 +145,32 @@ const W = WING.floor;
 slope(11, 25, 29.5, 34.5, W, 0, W, W + 3.1, bare); box(11, 25, 34.5, 37, W, W + 3.1, bare); slope(11, 25, 37, 52, W, 0, W + 3.1, W, { ...bare, soft: 0.16 });
 slope(13, 23, 70, 77, W, 0, W, W + 2.4, { ...yellow, soft: 0.5 }); blocks[blocks.length - 1]!.prof = [...Array(15)].map((_, i) => { const t = i / 14; return [t * 7, W + 2.4 * (0.5 * t + 0.5 * t * t)] as const; });
 box(14, 22, 78.4, 84, W, W + 2.1, { mat: MAT.steel, tint: '#2f5fa8' }); slope(13, 23, 85.5, 98, W, 0, W + 2.4, W, { ...yellow, soft: 0.16 });
-quarter(WING.z1, 4, 51, W, 0, 4.2, { mat: MAT.ply, tint: '#d8432f' }); quarter(WING.x0, 62, 122, W, 3, 2.4, teal); quarter(WING.x1, 62, 122, W, 1, 2.4, pink);
+quarter(WING.z1, 4, 26.6, W, 0, 4.2, { mat: MAT.ply, tint: '#d8432f' }); quarter(WING.z1, 35.4, 51, W, 0, 4.2, { mat: MAT.ply, tint: '#d8432f' }); quarter(WING.x0, 78, 122, W, 3, 2.4, teal); quarter(WING.x1, 62, 122, W, 1, 2.4, pink);
 bench(34, 36, 50, 66, W, 0.7, { mat: MAT.timber, tint: '#a9793f' }); rail(34, W + 0.7, 78, 34, W + 0.7, 96); rail(40, W + 0.9, 104, 40, W + 0.5, 118);
 slope(45, 55, 21, 43, W, 2, W, 0, { mat: MAT.concrete, tint: '#cfcac0' });
+
+// ---- the lift at the bottom: a steel tower with its opening towards whoever comes down the wing
+{ const u = LOWLIFT, o = { mat: MAT.steel, tint: '#5d6a63' } as const; box(u.x0 - 0.3, u.x0, u.z0, u.z1, W, 8.4, o); box(u.x1, u.x1 + 0.3, u.z0, u.z1, W, 8.4, o); box(u.x0, u.x1, u.z0, u.z0 + 0.3, W + 4.6, 8.4, o); }
+// ---- the furniture works' own goods, as large as houses: a chair and a table to ride up on, a sofa whose back is a quarterpipe
+// (the chair and the table are drawn by view/giants.ts)
+export const GIANT = { chair: { x: 18, z: 116.4, half: 2.8, seat: W + 4.6, thick: 0.5, back: 5.2 }, table: { x0: 43.6, x1: 50.8, z0: 78, z1: 90, top: W + 2.4, thick: 0.35 } } as const;
+const solid = { own: true, mat: MAT.timber } as const, rule = { mat: MAT.ply, tint: '#f0c52e' } as const;
+/** The folding rules one rides up on: where they lie, for the marks on them. */
+export const RULES: Block[] = [];
+{
+    const { x, z, half: h, seat, thick, back } = GIANT.chair; RULES.push(slope(x - 1.8, x + 1.8, 98.6, z - h + 0.02, W, 0, W, seat, { ...rule, soft: 0.12 }));
+    box(x - h, x + h, z - h, z + h, seat - thick, seat, solid); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(x + sx * (h - 0.25) - 0.22, x + sx * (h - 0.25) + 0.22, z + sz * (h - 0.25) - 0.22, z + sz * (h - 0.25) + 0.22, W, seat - thick, solid);
+    // (its back stands across the way: one goes through the inner bow)
+    for (const sx of [-1, 1]) for (const w of [h - 0.2, 1.65]) box(x + sx * w - 0.13, x + sx * w + 0.13, z + h - 0.35, z + h - 0.1, seat, seat + back * 0.6, solid);
+}
+{
+    const { x0, x1, z0, z1, top, thick } = GIANT.table; box(x0, x1, z0, z1, top - thick, top, solid); for (const x of [x0 + 0.6, x1 - 0.6]) { for (const z of [z0 + 0.6, z1 - 0.6]) box(x - 0.25, x + 0.25, z - 0.25, z + 0.25, W, top - thick, solid); }
+    RULES.push(slope(45, 49.4, 69, z0 + 0.02, W, 0, W, top, { ...rule, soft: 0.14 }), slope(45, 49.4, z1 - 0.02, 99, W, 0, top, W, { ...rule, soft: 0.14 })); rail(x0, top + 0.02, z0, x0, top + 0.02, z1, false); rail(x1, top + 0.02, z0, x1, top + 0.02, z1, false);
+}
+{
+    const c = { mat: MAT.cloth, tint: '#b3263c' } as const, d = { mat: MAT.cloth, tint: '#8f1c30' } as const; box(WING.x0, 4.6, 55.6, 74.4, W, W + 1, c); slope(4.6, 7.8, 56.4, 73.6, W, 3, W, W + 1, { mat: MAT.cloth, tint: '#d9a441', soft: 0.3 }); quarter(WING.x0, 56.4, 73.6, W + 1, 3, 2.3, c);
+    for (const z of [54.8, 73.6]) { box(WING.x0, 4.9, z, z + 1.6, W, W + 2, d); rail(-1, W + 2.02, z + 0.8, 4.9, W + 2.02, z + 0.8, false); }
+}
 
 // ---- what stands about: drawn by view/things.ts, solid like everything else
 export type Thing = { kind: 'drum' | 'speaker' | 'chairs' | 'timber' | 'saw' | 'pallets' | 'sofa' | 'shelf'; x: number; y: number; z: number; /** quarter turns */ turn: 0 | 1 | 2 | 3; tint: string };
@@ -158,7 +183,22 @@ for (const [x, z, c] of [[-27, 18.6, '#c2452e'], [-26, 19.3, '#2a7fa8'], [-25.1,
 thing('speaker', -33, M, 19.6, 0); thing('shelf', -46, M, 20.3); thing('pallets', 9, M, -18.9, 0);
 thing('saw', -44, S, 17.6, 0, '#4f7d62'); thing('saw', -20, S, 18.6, 0, '#3f6f8a'); thing('timber', -6, S, 19, 0); thing('timber', 10, S, 19, 0); thing('chairs', 42, S, 17, 0, '#8a5a34'); thing('speaker', 50, S, 19.6, 0); thing('saw', 40, S, -18.6, 2, '#a8432f'); thing('timber', -20, S, 9.6, 0);
 thing('pallets', -46, 0, 18.6); thing('pallets', -43.8, 0, 18.8); thing('speaker', -6, 0, 19.6, 0); thing('chairs', 0, 0, 16, 0, '#b07a45'); thing('timber', -52, 0, -18.9, 0); thing('drum', 34.9, 0, -9, 0, '#2a7fa8'); thing('drum', 9.5, 0, 17.6, 0, '#c2452e');
-thing('speaker', 3.5, W, 23.2, 2); thing('pallets', 31.6, W, 47, 0); thing('pallets', 31.6, W, 49, 0); thing('timber', 53, W, 52, 1); thing('chairs', 52, W, 132, 0, '#c99a5c'); thing('chairs', 3, W, 52, 0, '#8a5a34'); thing('drum', 27, W, 78, 0, '#d9a520'); thing('drum', 27.6, W, 79.1, 0, '#c43c7c');
+thing('speaker', 3.5, W, 23.2, 2); thing('pallets', 31.6, W, 47, 0); thing('pallets', 31.6, W, 49, 0); thing('timber', 53, W, 52, 1); thing('chairs', 52, W, 132, 0, '#c99a5c'); thing('chairs', 3, W, 42, 0, '#8a5a34'); thing('drum', 27, W, 78, 0, '#d9a520'); thing('drum', 27.6, W, 79.1, 0, '#c43c7c');
+
+// ---- what flies when one rides into it (loose.ts): where each piece stands from the start
+export type Loose = { kind: 'chair' | 'stool' | 'table'; x: number; y: number; z: number; yaw: number; tint: string };
+export const LOOSE: Loose[] = [];
+const BEECH = '#c08a4e', WALNUT = '#6f4427', WET = ['#e0468f', '#2aa198', '#e8b02a', '#d8432f'];
+const loose = (kind: Loose['kind'], x: number, y: number, z: number, yaw = 0, tint = BEECH) => { LOOSE.push({ kind, x, y, z, yaw, tint }); };
+/** A table with its chairs round it. */
+const cafe = (x: number, y: number, z: number, tint = BEECH) => { loose('table', x, y, z, 0, tint); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.5; loose('chair', x + Math.sin(a) * 0.95, y, z + Math.cos(a) * 0.95, a, tint); } };
+for (const x of [-36.5, -31.5, -20.5, -4.5, 11.5]) loose('chair', x, K, -11.9, 0.3, WALNUT); cafe(-43, K, 6.5, WALNUT); cafe(-9, K, 8.6); cafe(15.6, K, -8.8, WALNUT); for (let i = 0; i < 4; i++) loose('chair', -37 + i * 0.05, K, -3 + i * 2, 1.5);
+// (Måleriet: newly painted, in rows to dry)
+for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) loose('chair', 26 + i * 1.5, M, -12 + j * 1.3, 0, WET[(i + j) % 4]!); for (let i = 0; i < 6; i++) loose('stool', -2 - i * 1.4, M, -9.6, 0, WET[i % 4]!);
+for (let i = 0; i < 5; i++) loose('chair', -36.5 + i * 1.5, S, 9.2, 2.2 + i, BEECH); for (let i = 0; i < 4; i++) loose('stool', 20 + i * 1.3, S, 9.5, 0, WALNUT); cafe(-42, S, 3);
+cafe(-17, 0, -7); cafe(-46, 0, 10, WALNUT); for (let i = 0; i < 4; i++) loose('chair', 30 + i * 1.4, 0, -4, 3, BEECH);
+// (the wing: set up like skittles after the first landing, and a café under the big chair)
+for (let j = 0; j < 4; j++) for (let i = 0; i <= j; i++) loose('chair', 18 + (i - j / 2) * 1.3, W, 60 + j * 1.2, Math.PI, j % 2 ? WALNUT : BEECH); cafe(18, W, 117.5, WALNUT); cafe(47, W, 84); for (let i = 0; i < 5; i++) loose('stool', 29 + i * 1.5, W, 121, 0, WET[i % 4]!);
 
 export type Hit = { h: number; /** the slope's rise along x and along z */ gx: number; gz: number; b: Block | null };
 const CELL = 4, GX0 = -60, GZ0 = -24, NX = 31, NZ = 43;

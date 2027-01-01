@@ -3,11 +3,12 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { MAT, THINGS, placeAt, type Thing } from '../level.ts';
 import { Build, type P } from './build.ts';
+import { putGiants } from './giants.ts';
 import { KIND } from './glsl.ts';
 
 /** A bentwood chair, seat at 0.9 (everything here is twice as large as in life... but for the rider, so this is a large chair). */
-function chair(tint: string): Build {
-    const b = new Build(); b.as(MAT.timber, tint); const s = 0.3, arc = (y: number, h: number, w: number, z: number): P[] => Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * Math.PI; return [Math.cos(t) * w, y + Math.sin(t) * h, z] as const; });
+export function chair(tint: string, kind: number = MAT.timber, gloss = 0): Build {
+    const b = new Build(); b.as(kind, tint, gloss); const s = 0.3, arc = (y: number, h: number, w: number, z: number): P[] => Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * Math.PI; return [Math.cos(t) * w, y + Math.sin(t) * h, z] as const; });
     b.pipe([[0, 0.62, 0], [0, 0.66, 0]], s + 0.03, 18); for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) b.pipe([[x * s * 0.72, 0.62, z * s * 0.72], [x * s * 0.95, 0, z * s * 0.95]], 0.021, 6); b.ring([0, 0, 0], 0.001, 0.001, 3, 3);
     b.pipe([[s * 0.8, 0.62, -s * 0.72], ...arc(1.02, 0.34, s * 0.82, -s * 0.95), [-s * 0.8, 0.62, -s * 0.72]], 0.019, 6); b.pipe([[s * 0.45, 0.64, -s * 0.75], ...arc(0.95, 0.24, s * 0.46, -s * 0.9), [-s * 0.45, 0.64, -s * 0.75]], 0.014, 6); return b;
 }
@@ -25,4 +26,4 @@ function make(t: Thing, n: number): Build {
     else { b.as(MAT.steel, '#5d6a63'); for (const x of [-2.15, 2.15]) for (const z of [-0.45, 0.45]) b.box(x - 0.04, x + 0.04, 0, 2.3, z - 0.04, z + 0.04, { foot: 0.5 }); for (const y of [0.15, 0.85, 1.55, 2.25]) { b.as(MAT.timber, '#9c7447'); b.box(-2.2, 2.2, y, y + 0.05, -0.48, 0.48); if (y < 2) for (let x = -1.9; x < 1.9;) { const w = 0.1 + rnd() * 0.35, h = 0.25 + rnd() * 0.3; b.as(KIND.smooth, ['#8a3b2c', '#3c5e68', '#c9b27c', '#50603a', '#7a7468', '#b5552d'][Math.floor(rnd() * 6)]!, 0.1); if (rnd() < 0.8) b.box(x, x + w, y + 0.05, y + 0.05 + h, -0.3, 0.3); x += w + 0.03; } } }
     return b;
 }
-export function putThings(): Build[] { const out = [0, 1, 2, 3, 4].map(() => new Build()); THINGS.forEach((t, n) => { const m = new Matrix4().makeRotationY((t.turn * Math.PI) / 2).setPosition(t.x, t.y, t.z); out[placeAt(t.y, t.z)]!.add(make(t, n), m); }); return out; }
+export function putThings(): Build[] { const out = [0, 1, 2, 3, 4].map(() => new Build()); THINGS.forEach((t, n) => { const m = new Matrix4().makeRotationY((t.turn * Math.PI) / 2).setPosition(t.x, t.y, t.z); out[placeAt(t.y, t.z)]!.add(make(t, n), m); }); putGiants(out[4]!); return out; }

@@ -55,6 +55,12 @@ describe('the bike', () => {
     it('is taken up to the office by the lift, from the dock and from the wing', () => {
         for (const [y, z, yaw] of [[0, 10, 0], [WING.floor, 26, Math.PI]] as const) { const r = at(31, y, z, yaw, 5), ev = run(r, 7, (q) => ({ lean: q.lifted ? 0 : 0.6 })); expect(ev.some((e) => e.type === 'there')).toBe(true); expect(placeAt(r.y, r.z)).toBe(3); expect(r.z).toBeLessThan(LIFT.z0 + 6); }
     });
+    it('is taken up to the office by the lift at the far end of the wing', () => { const r = at(31, WING.floor, 126, 0, 6), ev = run(r, 8, (q) => ({ lean: q.lifted ? 0 : q.z > 135.5 ? -1 : 0.6 })); expect(ev.filter((e) => ['lift', 'shaft', 'there'].includes(e.type)).map((e) => e.type)).toEqual(['lift', 'shaft', 'there']); expect(placeAt(r.y, r.z)).toBe(3); expect(Math.abs(r.x - 31)).toBeLessThan(2); });
+    it('rides up on the big chair, off it, over the big table, and up the back of the sofa', () => {
+        const r = at(18, WING.floor, 98.2, 0, 10); let top = -9; const ev = run(r, 6.2, (q) => { top = Math.max(top, q.y); return { lean: q.z < 121 ? 1 : 0 }; }); expect(top).toBeGreaterThan(0.5); expect(ev.some((e) => e.type === 'crash')).toBe(false); expect(r.z).toBeGreaterThan(121);
+        const t = at(47.2, WING.floor, 64, 0, 8); top = -9; const e2 = run(t, 5, (q) => { top = Math.max(top, q.y); return { lean: 1 }; }); expect(top).toBeGreaterThan(-1.7); expect(e2.some((e) => e.type === 'crash')).toBe(false); expect(t.z).toBeGreaterThan(95);
+        const s = at(14, WING.floor, 62, -Math.PI / 2, 9); top = -9; const e3 = run(s, 2.2, (q) => { top = Math.max(top, q.y); return { lean: q.air ? 0 : 0.5 }; }); expect(top).toBeGreaterThan(-1.5); expect(e3.some((e) => e.type === 'crash')).toBe(false);
+    });
     it('rides the whole line from the office to the wing without a fall', () => {
         const r = newRider(), p = pilot(LINE), ev: Event[] = [], seen = new Set<number>(); let big = 0;
         for (let t = 0; t < 75 && p.i < LINE.length; t += DT) { const n = ev.length; step(l, r, { ...NO_INPUT, ...p.at(r) }, ev); seen.add(placeAt(r.y, r.z)); for (const e of ev.slice(n)) { if (e.type === 'land') big = Math.max(big, e.air); if (e.type === 'crash') throw new Error(`fell (${e.why}) at ${r.x.toFixed(1)}, ${r.y.toFixed(1)}, ${r.z.toFixed(1)} on the way to ${LINE[p.i]}`); } }

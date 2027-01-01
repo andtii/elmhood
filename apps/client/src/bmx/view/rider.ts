@@ -1,10 +1,11 @@
 // The bike, and the one who rides it: the clothes from models/ on a skeleton posed here from how one rides a BMX, standing
 // on the pedals with the hands on the grips. The feet follow the cranks, the hands the bars; in a tailwhip the frame goes
 // round under the feet, in a barspin the bars under the hands, and in a fall they part.
-import { Bone, BufferAttribute, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Group as Model, type MeshStandardMaterial, type ShaderMaterial } from 'three';
+import { Bone, BufferAttribute, Color, Group, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Group as Model, type MeshStandardMaterial, type ShaderMaterial } from 'three';
 import { ARM, B, FORE, FRONT, NAMES, NO, SHIN, THIGH, V, basis, bend, skin, type Name } from '../../portalgame/body.ts';
 import { MAT } from '../level.ts';
 import { speedOf, type Input, type Rider } from '../sim.ts';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Build, type P } from './build.ts';
 import { KIND } from './glsl.ts';
 
@@ -14,26 +15,26 @@ const TORSO = { hips: 0.17, spine: 0.17, chest: 0.17 }, WEAR: Record<string, Par
 };
 const CLOTH = new Set(['jacket', 'pants', 'gloves', 'hair', 'shoe']), GLOSS: Record<string, number> = { helmet: 0.7, eyes: 0.8, skin: 0.06, sole: 0.05 };
 /** A model's colour and kind, put at its corners (glsl.ts). */
-function dyed(g: BufferGeometry, part: string, m: MeshStandardMaterial): BufferGeometry {
-    const n = g.getAttribute('position').count, t = new Uint8Array(n * 4), k = new Float32Array(n * 2), c = m.color.clone().convertLinearToSRGB(); for (let i = 0; i < n; i++) { t.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 4); k[i * 2] = CLOTH.has(part) ? KIND.cloth : KIND.smooth; k[i * 2 + 1] = GLOSS[part] ?? 0; }
+function dyed(g: BufferGeometry, part: string, c0: Color): BufferGeometry {
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); const n = g.getAttribute('position').count, t = new Uint8Array(n * 4), k = new Float32Array(n * 2), c = c0.clone().convertLinearToSRGB(); for (let i = 0; i < n; i++) { t.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 4); k[i * 2] = CLOTH.has(part) ? KIND.cloth : KIND.smooth; k[i * 2 + 1] = GLOSS[part] ?? 0; }
     g.setAttribute('aTint', new BufferAttribute(t, 4, true)); g.setAttribute('aKind', new BufferAttribute(k, 2)); g.setAttribute('aUv', new BufferAttribute(new Float32Array(n * 2), 2)); return g;
 }
 
 // ---- the bike, in metres, its wheels on y 0, looking along +z
 const WHEEL = 0.25, REAR: P = [0, WHEEL, -0.43], AXLE: P = [0, WHEEL, 0.53], CRANK = V(0, 0.285, -0.05), ARMLEN = 0.165, GRIP = V(0.335, 0.965, 0.315), HEAD = V(0, 0.64, 0.385), STEER = V(0, 0.966, -0.259).normalize();
-const PAINT = '#ff4fa0', CHROME = '#dfe3e4';
+const CHROME = '#dfe3e4';
 function wheel(b: Build) {
     b.as(KIND.tyre, '#111111'); b.ring([0, 0, 0], WHEEL - 0.027, 0.027, 48, 10, 1); b.as(MAT.steel, '#25d0c0', 0.6); b.ring([0, 0, 0], WHEEL - 0.062, 0.013, 40, 8, 1.3); b.as(MAT.steel, '#c8ccce', 0.8);
     for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, c = a + (i % 4 < 2 ? 0.55 : -0.55), s = i % 2 ? 1 : -1; b.pipe([[s * 0.032, Math.cos(c) * 0.022, Math.sin(c) * 0.022], [0, Math.cos(a) * (WHEEL - 0.066), Math.sin(a) * (WHEEL - 0.066)]], 0.0016, 3, false); }
     b.as(MAT.steel, '#303438', 0.5); b.pipe([[-0.045, 0, 0], [0.045, 0, 0]], 0.02, 12); b.as(MAT.steel, CHROME, 0.9); for (const s of [-1, 1]) b.pipe([[s * 0.058, 0, 0], [s * 0.165, 0, 0]], 0.019, 12);
 }
-function frame(b: Build) {
+function frame(b: Build, PAINT: string) {
     const bb: P = [0, CRANK.y, CRANK.z], top: P = [0, 0.70, 0.365], low: P = [0, 0.60, 0.392], seat: P = [0, 0.545, -0.165]; b.as(MAT.steel, PAINT, 0.35); b.pipe([bb, low], 0.022, 10); b.pipe([seat, top], 0.019, 10); b.pipe([bb, seat], 0.017, 10); b.pipe([[0, 0.575, 0.402], [0, 0.725, 0.361]], 0.026, 12); b.pipe([[-0.036, bb[1], bb[2]], [0.036, bb[1], bb[2]]], 0.026, 12);
     for (const s of [-1, 1]) { b.pipe([[s * 0.02, bb[1], bb[2] - 0.02], [s * 0.05, bb[1] - 0.015, bb[2] - 0.15], [s * 0.056, REAR[1], REAR[2]]], 0.011, 8); b.pipe([[s * 0.013, 0.515, -0.155], [s * 0.05, 0.42, -0.26], [s * 0.056, REAR[1], REAR[2]]], 0.010, 8); }
     b.as(MAT.steel, CHROME, 0.9); b.pipe([seat, [0, 0.60, -0.185]], 0.0135, 8); b.as(KIND.smooth, '#15151a', 0.25); b.pipe([[0, 0.605, -0.315], [0, 0.625, -0.26], [0, 0.628, -0.18], [0, 0.622, -0.09]], 0.026, 8); for (const s of [-1, 1]) b.pipe([[s * 0.045, 0.612, -0.315], [s * 0.022, 0.622, -0.22], [0, 0.620, -0.11]], 0.024, 8);
     b.as(MAT.steel, '#3a3e42', 0.5); for (const y of [0.052, -0.052]) b.pipe([[-0.042, bb[1] + y, bb[2]], [-0.042, REAR[1] + y * 0.45, REAR[2]]], 0.0045, 4, false);
 }
-function bars(b: Build) {
+function bars(b: Build, PAINT: string) {
     b.as(MAT.steel, PAINT, 0.35); for (const s of [-1, 1]) b.pipe([[s * 0.01, 0.585, 0.40], [s * 0.052, 0.545, 0.425], [s * 0.058, 0.44, 0.465], [s * 0.060, AXLE[1], AXLE[2]]], 0.0145, 10);
     b.as(MAT.steel, '#26292c', 0.5); b.box(-0.03, 0.03, 0.725, 0.775, 0.335, 0.425);
     b.as(MAT.steel, CHROME, 0.95); b.pipe([[-0.06, 0.765, 0.41], [0.06, 0.765, 0.41]], 0.012, 8); for (const s of [-1, 1]) b.pipe([[s * 0.06, 0.765, 0.41], [s * 0.085, 0.79, 0.404], [s * 0.165, 0.945, 0.362], [s * 0.195, 0.965, 0.353], [s * 0.37, 0.975, 0.308]], 0.0115, 8); b.pipe([[-0.146, 0.905, 0.372], [0.146, 0.905, 0.372]], 0.009, 8);
@@ -45,22 +46,39 @@ function pedal(b: Build) { b.as(KIND.smooth, '#25d0c0', 0.3); b.box(-0.05, 0.05,
 const P1 = V(0, 0, 0), P2 = V(0, 0, 0), P3 = V(0, 0, 0), P4 = V(0, 0, 0), P5 = V(0, 0, 0), Q = new Quaternion(), Q2 = new Quaternion(), M4 = new Matrix4(), XA = V(1, 0, 0), YA = V(0, 1, 0), ZA = V(0, 0, 1);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, soft = (t: number) => t * t * (3 - 2 * t);
 
+/** What one wears and rides: the jacket's colour and the bike's. One's own is the black one on pink. */
+export type Look = { jacket: string | null; paint: string };
+export const OWN: Look = { jacket: null, paint: '#ff4fa0' };
+export const LOOKS: readonly Look[] = [['#1c6fd1', '#ffc42e'], ['#e3b112', '#2a7fff'], ['#178a55', '#ff7a2e'], ['#c2358f', '#35e0c8'], ['#e8622c', '#e9e4d8'], ['#6a48d8', '#9dff4f'], ['#17a3b8', '#ff4a3d'], ['#b7332f', '#59d3ff']].map(([jacket, paint]) => ({ jacket: jacket!, paint: paint! }));
+/** Clothes and bikes, each made once and worn by all who have that look. */
+export class Wardrobe {
+    private made = new Map<string, BufferGeometry>(); constructor(private worn: Model) { worn.updateMatrixWorld(true); }
+    private once(key: string, f: () => BufferGeometry) { let g = this.made.get(key); if (!g) this.made.set(key, (g = f())); return g; }
+    bike(f: (b: Build, paint: string) => void, paint = '') { return this.once(`${[wheel, frame, bars, cranks, pedal].indexOf(f)}${paint}`, () => { const b = new Build(); f(b, paint); return b.done(); }); }
+    private clothes(shoes: boolean, jacket: string | null) {
+        const all: BufferGeometry[] = []; this.worn.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; const named = (n: string) => !!WEAR[n] || n === 'shoe' || n === 'sole', part = named(m.name) ? m.name : m.parent!.name, shoe = part === 'shoe' || part === 'sole'; if (shoe !== shoes || (!shoe && !WEAR[part])) return; const g = dyed(m.geometry.clone().applyMatrix4(m.matrixWorld), part, part === 'jacket' && jacket ? new Color(jacket) : (m.material as MeshStandardMaterial).color); if (!shoe) skin(g, WEAR[part]!); all.push(g); });
+        const g = mergeGeometries(all)!; for (const k of all) k.dispose(); return g;
+    }
+    body(jacket: string | null) { return this.once(`body${jacket ?? ''}`, () => this.clothes(false, jacket)); }
+    shoe() { return this.once('shoe', () => this.clothes(true, null)); }
+    dispose() { for (const g of this.made.values()) g.dispose(); this.made.clear(); }
+}
+
 export class RiderView {
     readonly root = new Group();
     private tilt = new Group(); private bike = new Group(); private frame = new Group(); private fork = new Group(); private crank = new Group(); private wheels: Mesh[] = []; private pedals: Mesh[] = []; private feet: Group[] = []; private body = new Group();
-    private bones = NAMES.map(() => new Bone()); private made: BufferGeometry[] = [];
+    private bones = NAMES.map(() => new Bone());
     private e = { crouch: 0.3, air: 0, bump: 0, bumpV: 0, steer: 0, hands: 0, lift: 0, down: 0, turn: 0, grind: 0, back: 0 }; private t = 0; private rollT = 0; private fell = { x: 0.8, s: 1 };
     /** over the rider's head, and where the wheels touch: in the world */
     readonly head = V(0, 1.7, 0);
 
-    constructor(worn: Model, mat: ShaderMaterial) {
-        const put = (f: (b: Build) => void, into: Group) => { const b = new Build(); f(b); const g = b.done(); this.made.push(g); const m = new Mesh(g, mat); m.frustumCulled = false; into.add(m); return m; };
+    constructor(wear: Wardrobe, mat: ShaderMaterial, readonly look: Look = OWN) {
+        const put = (f: (b: Build, paint: string) => void, into: Group) => { const m = new Mesh(wear.bike(f, f === frame || f === bars ? look.paint : ''), mat); m.frustumCulled = false; into.add(m); return m; };
         put(frame, this.frame); this.wheels.push(put(wheel, this.frame)); this.wheels[0]!.position.set(...REAR); put(cranks, this.crank); this.crank.position.copy(CRANK); this.frame.add(this.crank); for (const s of [1, -1]) { const p = put(pedal, this.crank); p.position.set(s * 0.128, 0, s * ARMLEN); this.pedals.push(p); }
         put(bars, this.fork); this.wheels.push(put(wheel, this.fork)); this.wheels[1]!.position.set(...AXLE); this.bike.add(this.frame, this.fork); this.tilt.add(this.bike, this.body); this.root.add(this.tilt); this.root.rotation.order = 'YXZ';
         for (const b of this.bones) { b.matrixAutoUpdate = false; this.body.add(b); } const bind = NAMES.map((n) => basis(new Matrix4(), B[n][0], B[n][1], FRONT).invert()), sk = new Skeleton(this.bones, bind);
-        const shoe: BufferGeometry[] = []; worn.updateMatrixWorld(true);
-        worn.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; const part = WEAR[m.name] || m.name === 'shoe' || m.name === 'sole' ? m.name : m.parent!.name, g = dyed(m.geometry.clone().applyMatrix4(m.matrixWorld), part, m.material as MeshStandardMaterial); this.made.push(g); if (part === 'shoe' || part === 'sole') { shoe.push(g); return; } const w = WEAR[part]; if (!w) return; skin(g, w); const s = new SkinnedMesh(g, mat); s.frustumCulled = false; s.bind(sk, new Matrix4()); this.body.add(s); });
-        for (const _ of [1, -1]) { const f = new Group(); for (const g of shoe) { const m = new Mesh(g, mat); m.frustumCulled = false; f.add(m); } this.body.add(f); this.feet.push(f); }
+        const s = new SkinnedMesh(wear.body(look.jacket), mat); s.frustumCulled = false; s.bind(sk, new Matrix4()); this.body.add(s);
+        for (const _ of [1, -1]) { const f = new Group(), m = new Mesh(wear.shoe(), mat); m.frustumCulled = false; f.add(m); this.body.add(f); this.feet.push(f); }
     }
     private pose(n: Name, a: Vector3, b: Vector3, front: Vector3) { const o = this.bones[NO[n]]!; basis(o.matrix, a, b, front); o.matrixWorldNeedsUpdate = true; }
     /** Turns `g` by `a` round the line through `at` along `axis`. */
@@ -113,5 +131,4 @@ export class RiderView {
         this.root.updateMatrixWorld(true); this.head.copy(J.crown).applyMatrix4(this.body.matrixWorld); void M4;
     }
     private j = { hip: V(0, 0, 0), waist: V(0, 0, 0), ribs: V(0, 0, 0), neck: V(0, 0, 0), crown: V(0, 0, 0), u: V(0, 0, 0), low: V(0, 0, 0), front: V(0, 0, 0), look: V(0, 0, 0), foot: [V(0, 0, 0), V(0, 0, 0)] as [Vector3, Vector3], knee: [V(0, 0, 0), V(0, 0, 0)] as [Vector3, Vector3], hand: [V(0, 0, 0), V(0, 0, 0)] as [Vector3, Vector3], elbow: [V(0, 0, 0), V(0, 0, 0)] as [Vector3, Vector3] };
-    dispose() { for (const g of this.made) g.dispose(); }
 }

@@ -9,10 +9,14 @@ import { hang, paint } from './art.ts';
 import { Build, type P } from './build.ts';
 import { LIGHT, SUN, material, noise, shared } from './glsl.ts';
 import { floorShade, makeHouse } from './house.ts';
-import { RiderView } from './rider.ts';
+import { Company } from './company.ts';
+import { LooseView } from './loose.ts';
+import { RiderView, Wardrobe } from './rider.ts';
+import type { Furniture } from '../loose.ts';
+import type { Mate } from '../live.ts';
 
 export type Grade = 'high' | 'low';
-const GRADES = { high: { points: 1920 * 1080, samples: 4, sun: 4096, me: 1024, levels: 5, dust: 900, even: 0 }, low: { points: 1.5e6, samples: 0, sun: 2048, me: 512, levels: 3, dust: 350, even: 1 } };
+const GRADES = { high: { points: 1920 * 1080, samples: 4, sun: 4096, me: 1024, levels: 5, dust: 900, even: 0, others: 24 }, low: { points: 1.5e6, samples: 0, sun: 2048, me: 512, levels: 3, dust: 350, even: 1, others: 12 } };
 export type Shot = 'ride' | 'menu';
 const UP = new Vector3(0, 1, 0), HALF = new Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new Matrix4().makeScale(0.5, 0.5, 0.5));
 const A = new Vector3(), C = new Vector3(), D = new Vector3();
@@ -61,14 +65,14 @@ function makePost(samples: number, levels: number, even: number) {
 
 export class FactoryView {
     readonly cam = new PerspectiveCamera(66, 1.7, 0.08, 260); readonly rider: RiderView; shot: Shot = 'menu';
-    private r: WebGLRenderer; private scene = new Scene(); private set; private size_ = new Pace(); private w = 1; private h = 1; private drawn: readonly [number, number] = [1, 1]; private mat = material(); private art = material({ clear: true }); private geos: BufferGeometry[] = []; private sunT; private meT; private meCam = new OrthographicCamera(-1.5, 1.5, 1.5, -1.5, 0.1, 9); private meScene = new Scene(); private dark = new ShaderMaterial({ side: DoubleSide, colorWrite: false, vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvoid main() { vec3 transformed = position;\n#ifdef USE_SKINNING\n#include <skinbase_vertex>\n#include <skinning_vertex>\n#endif\ngl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(transformed, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' }); private post; private dust; private beams; private bits;
+    private r: WebGLRenderer; private scene = new Scene(); private set; private size_ = new Pace(); private w = 1; private h = 1; private drawn: readonly [number, number] = [1, 1]; private mat = material(); private art = material({ clear: true }); private geos: BufferGeometry[] = []; private sunT; private meT; private meCam = new OrthographicCamera(-1.5, 1.5, 1.5, -1.5, 0.1, 9); private meScene = new Scene(); private dark = new ShaderMaterial({ side: DoubleSide, colorWrite: false, vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvoid main() { vec3 transformed = position;\n#ifdef USE_SKINNING\n#include <skinbase_vertex>\n#include <skinning_vertex>\n#endif\ngl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(transformed, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' }); private post; private dust; private beams; private bits; private wear: Wardrobe; private loose: LooseView; private company: Company;
     private t = 0; private way = Math.PI / 2; private dist = 4.4; private eye = new Vector3(); private aim = new Vector3(); private snap = true; private shake = 0; private hit = 0; private fov = 66; private dip = 0; private menuT = 0; private tall = 0; private puff = 0;
 
-    constructor(readonly canvas: HTMLCanvasElement, readonly level: Level, worn: Group, readonly grade: Grade) {
+    constructor(readonly canvas: HTMLCanvasElement, readonly level: Level, worn: Group, readonly grade: Grade, furniture: Furniture) {
         const s = this.set = GRADES[grade]; this.r = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.autoClear = false; this.r.setPixelRatio(1); this.r.info.autoReset = false;
         shared.uNoise.value = noise(); shared.uArt.value = paint(); const f = floorShade(level), ao = new DataTexture(f.data, f.w, f.h, RedFormat, UnsignedByteType); ao.magFilter = ao.minFilter = LinearFilter; ao.unpackAlignment = 1; ao.needsUpdate = true; shared.uAo.value = ao;
         const house = makeHouse(level); for (const g of house.rooms) { const m = new Mesh(g, this.mat); this.scene.add(m); } const glass = new Mesh(house.glass, this.mat); glass.frustumCulled = false; this.scene.add(glass); const b = new Build(); hang(b); const art = new Mesh(b.done(), this.art); art.frustumCulled = false; art.renderOrder = 5; this.scene.add(art); this.geos.push(...house.shade, house.glass, art.geometry);
-        this.rider = new RiderView(worn, this.mat); this.scene.add(this.rider.root); this.beams = makeBeams(level); this.dust = makeDust(s.dust); this.bits = makeBits(160); this.scene.add(this.beams, this.dust, this.bits.m);
+        this.wear = new Wardrobe(worn); this.rider = new RiderView(this.wear, this.mat); this.loose = new LooseView(furniture, level, this.mat); this.company = new Company(level, this.wear, this.mat, s.others); this.scene.add(this.rider.root, this.loose.root, this.company.root); this.beams = makeBeams(level); this.dust = makeDust(s.dust); this.bits = makeBits(160); this.scene.add(this.beams, this.dust, this.bits.m);
         // the sun's shadows of the house itself: drawn once
         this.sunT = depthMap(s.sun); this.meT = depthMap(s.me); const sun = new OrthographicCamera(), scene = new Scene(); for (const g of house.shade) scene.add(new Mesh(g, this.dark)); sun.position.copy(SUN).multiplyScalar(200).add(C.set(0, 10, 60)); sun.up.set(0, 1, 0); sun.lookAt(C); sun.updateMatrixWorld(); const inv = sun.matrixWorld.clone().invert(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
         for (const x of [-X - 1, X + 1]) for (const y of [-5, 31]) for (const z of [-Z - 1, WING.z1 + 1]) { if (z > Z + 2 && x < -5) continue; A.set(x, y, z).applyMatrix4(inv); x0 = Math.min(x0, A.x); x1 = Math.max(x1, A.x); y0 = Math.min(y0, A.y); y1 = Math.max(y1, A.y); z0 = Math.min(z0, A.z); z1 = Math.max(z1, A.z); }
@@ -89,7 +93,7 @@ export class FactoryView {
     private clear(from: Vector3, to: Vector3): number { const n = 14; for (let i = 1; i <= n; i++) { const t = i / n, x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t, z = from.z + (to.z - from.z) * t; for (const [dx, dz] of [[0, 0], [0.22, 0.22], [-0.22, -0.22]] as const) if (this.level.solid(x + dx, z + dz, y - 0.18, 0, 0.36)) return (i - 1) / n; } return 1; }
 
     draw(r: Rider, inp: Input, dt: number) {
-        this.t += dt; shared.uTime.value = this.t; this.rider.update(r, inp, dt); const k = (s: number) => (this.snap ? 1 : 1 - Math.exp(-s * dt)), v = speedOf(r), moving = r.air || r.down > 0 ? Math.hypot(r.vx, r.vz) > 1.5 : true;
+        this.t += dt; shared.uTime.value = this.t; this.rider.update(r, inp, dt); this.loose.update(); const k = (s: number) => (this.snap ? 1 : 1 - Math.exp(-s * dt)), v = speedOf(r), moving = r.air || r.down > 0 ? Math.hypot(r.vx, r.vz) > 1.5 : true;
         if (r.rail >= 0 && this.level.rails[r.rail]!.pipe) this.bits.throw(r.x, r.y + 0.2, r.z, Math.random() < 0.7 ? 2 : 1, [7, 4, 1.4], 0.35, 1.6, Math.sin(this.way) * v * 0.3, Math.cos(this.way) * v * 0.3); if (!r.air && v > 9 && Math.abs(inp.steer) > 0.6 && (this.puff -= dt) < 0) { this.puff = 0.06; this.bits.throw(r.x, r.y, r.z, 1, [0.5, 0.45, 0.38], 1.1, 0.5); }
         // --- the eye: behind the way one goes, lower when it is fast, never in a wall
         const c = this.cam, to = r.air && !r.lift ? (r.vert ? this.way : moving ? Math.atan2(r.vx, r.vz) : this.way) : r.rail >= 0 && r.railSide < 0 ? r.yaw + Math.PI : r.yaw - r.about; this.way += wrap(to - this.way) * k(r.air ? 2.6 : r.vert ? 3 : 4.6); this.way = wrap(this.way);
@@ -99,12 +103,17 @@ export class FactoryView {
         if (this.snap) this.aim.copy(A); else { this.aim.x += (A.x - this.aim.x) * k(22); this.aim.z += (A.z - this.aim.z) * k(22); this.aim.y += (A.y - this.aim.y) * k(14); }
         const slope = r.air ? 0 : Math.max(-0.55, Math.min(0.5, r.gx * Math.sin(this.way) + r.gz * Math.cos(this.way))); D.set(-Math.sin(this.way) * back, high - slope * back * 0.72, -Math.cos(this.way) * back).add(this.aim); const free = this.clear(this.aim, D), want = Math.max(0.22, free); this.dist += (want - this.dist) * (want < this.dist || this.snap ? 1 : k(3)); D.sub(this.aim).multiplyScalar(this.dist).add(this.aim); if (this.snap) this.eye.copy(D); else this.eye.lerp(D, k(want < 0.95 ? 30 : 16)); if (this.clear(this.aim, this.eye) < 1) this.eye.copy(D);
         this.shake *= Math.exp(-6 * dt); this.hit *= Math.exp(-3.2 * dt); const q = this.shake * 0.09; c.position.copy(this.eye).add(C.set(Math.sin(this.t * 61) * q, Math.sin(this.t * 73 + 1) * q, Math.sin(this.t * 67 + 2) * q)); C.copy(this.aim).addScaledVector(D.set(Math.sin(this.way), 0, Math.cos(this.way)), menu ? 0 : 1.2); C.y += menu ? -0.1 : 0.05 + slope * 1.0; c.up.copy(UP); c.lookAt(C); c.rotateZ(-r.lean * 0.10 * (menu ? 0 : 1)); this.fov += (wide - this.fov) * k(3); c.fov = this.w < this.h ? Math.min(92, this.fov * 1.18) : this.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.snap = false;
+        this.company.draw(r, c, dt);
         // --- the rider's own shadow in the sun, and under them
         const g = low < -50 ? floorOf(placeAt(r.y, r.z)) : low; (shared.uMe.value as Vector4).set(r.x, g, r.z, r.y - g); shared.uMeWay.value.set(Math.sin(r.yaw), 0, Math.cos(r.yaw)); const s = this.meCam; s.position.set(r.x, r.y + 0.8, r.z).addScaledVector(SUN, 4); s.up.copy(UP); s.lookAt(C.set(r.x, r.y + 0.8, r.z)); s.far = 16; s.updateProjectionMatrix(); s.updateMatrixWorld(); shared.uMeMat.value.copy(HALF).multiply(s.projectionMatrix).multiply(D2.copy(s.matrixWorld).invert());
         this.r.info.reset(); this.meScene.add(this.rider.root); this.meScene.overrideMaterial = this.dark; shared.uMeMap.value = null; this.r.setRenderTarget(this.meT); this.r.clear(); this.r.render(this.meScene, s); this.scene.add(this.rider.root); shared.uMeMap.value = this.meT.depthTexture; this.r.setRenderTarget(null);
         this.bits.step(dt); const u = this.post.u; u.rush!.value = menu ? 0 : Math.max(0, Math.min(1, (v - 10) / 12)); u.clock!.value = this.t; u.hit!.value = this.hit; this.post.draw(this.r, this.scene, c);
     }
+    set mates(l: readonly Mate[]) { this.company.mates = l; }
+    nameAt(m: Mate) { const p = this.company.nameAt(m, this.cam); return p && { x: p.x * this.w, y: p.y * this.h, d: p.d }; }
+    /** Wood flies where somebody rode into it. */
+    knocked(x: number, y: number, z: number, k: number) { this.bits.throw(x, y + 0.5, z, Math.round(3 + 6 * k), [0.62, 0.44, 0.24], 0.5, 1.6 + k); }
     set fade(v: number) { this.post.u.fade!.value = v; }
-    dispose() { for (const g of this.geos) g.dispose(); this.rider.dispose(); this.bits.dispose(); this.dust.geometry.dispose(); this.dust.material.dispose(); this.beams.geometry.dispose(); this.beams.material.dispose(); this.mat.dispose(); this.art.dispose(); this.dark.dispose(); this.post.dispose(); this.sunT.dispose(); this.meT.dispose(); for (const t of [shared.uNoise, shared.uAo, shared.uArt]) { t.value?.dispose(); t.value = null; } shared.uSunMap.value = shared.uMeMap.value = null; this.r.dispose(); }
+    dispose() { for (const g of this.geos) g.dispose(); this.loose.dispose(); this.company.dispose(); this.wear.dispose(); this.bits.dispose(); this.dust.geometry.dispose(); this.dust.material.dispose(); this.beams.geometry.dispose(); this.beams.material.dispose(); this.mat.dispose(); this.art.dispose(); this.dark.dispose(); this.post.dispose(); this.sunT.dispose(); this.meT.dispose(); for (const t of [shared.uNoise, shared.uAo, shared.uArt]) { t.value?.dispose(); t.value = null; } shared.uSunMap.value = shared.uMeMap.value = null; this.r.dispose(); }
 }
 const D2 = new Matrix4(); void PlaneGeometry;

@@ -1,7 +1,7 @@
 // How the bike moves, a hundred and twenty times a second: pedals, brakes and turns on whatever carries it, flies off
 // ramps, spins and flips, slides on its pegs along rails, and falls when it comes down wrong. Pure: it is given the
 // level (level.ts) and what the hands do, and tells what happened.
-import { LIFT, Z, floorOf, placeAt, type Hit, type Level, START } from './level.ts';
+import { LIFT, LOWLIFT, Z, floorOf, placeAt, type Hit, type Level, START } from './level.ts';
 import { TRICKS, flown, type Trick } from './tricks.ts';
 
 export const DT = 1 / 120, G = 14.5;
@@ -9,7 +9,7 @@ export type Input = { /** -1 left .. 1 right */ steer: number; /** 1 pedals, in 
 export const NO_INPUT: Input = { steer: 0, lean: 0, jump: false, trick: null };
 export type Event =
     | { type: 'takeoff'; pop: number } | { type: 'land'; hard: number; got: [string, number][]; air: number } | { type: 'crash'; why: 'hard' | 'sideways' | 'over' | 'trick' | 'wall' }
-    | { type: 'trick'; trick: Trick } | { type: 'grind'; pipe: boolean } | { type: 'off'; long: number } | { type: 'bump'; k: number } | { type: 'up' } | { type: 'lift'; to: number } | { type: 'there' };
+    | { type: 'trick'; trick: Trick } | { type: 'grind'; pipe: boolean } | { type: 'off'; long: number } | { type: 'bump'; k: number } | { type: 'up' } | { type: 'lift'; to: number } | { type: 'shaft' } | { type: 'there' };
 export type Rider = {
     x: number; y: number; z: number; /** in the air */ vx: number; vy: number; vz: number;
     /** 0 looks along +z, more is to the left */ yaw: number; /** along the ground, backwards is less than 0 */ v: number;
@@ -18,7 +18,7 @@ export type Rider = {
     charge: number; held: boolean; trick: Trick | null; trickT: number; /** the trick's button as it was: each press is one trick, however long it is held */ asked: Trick | null; /** hands are off for as long as the button is down */ holding: boolean; made: [string, number][];
     rail: number; railV: number; railAt: number; railT: number; railWait: number; /** which way it stands to the rail */ railSide: 1 | -1;
     down: number; /** it came down backwards: how much of the turn about is left to see */ about: number;
-    lean: number; pedal: number; still: number; lift: { from: number; to: number; t: number } | null; lifted: boolean;
+    lean: number; pedal: number; still: number; lift: { from: number; to: number; t: number; /** from the wing's far end: up into the dark there, and out of the dark by the office */ far: boolean } | null; lifted: boolean;
     safe: { x: number; y: number; z: number; yaw: number }; safeT: number; /** what the wheels last stood on */ on: Hit['b'];
 };
 export function newRider(at: { x: number; y: number; z: number; yaw: number } = START): Rider {
@@ -94,15 +94,26 @@ function roll(l: Level, r: Rider, inp: Input, pop: number, dt: number, ev: Event
     // somewhere good to stand up again
     if ((r.safeT += dt) > 0.4 && hit.gx === 0 && hit.gz === 0 && Math.abs(r.y - floorOf(placeAt(r.y, r.z))) < 0.05 && a > 1) { r.safeT = 0; r.safe = { x: r.x, y: r.y, z: r.z, yaw: r.yaw }; }
     // the lift goes when one stands in it
-    const inLift = r.x > LIFT.x0 && r.x < LIFT.x1 && r.z > LIFT.z0 + (r.y < -1 ? 0 : 0.6) && r.z < LIFT.z1 + 0.2; if (!inLift) { r.lifted = false; r.still = 0; } else if (!r.lifted) { r.still = a < 2 ? r.still + dt : 0; if (r.still > 0.35) { const to = r.y > 3 * 7.5 - 1 ? 0 : 3 * 7.5; r.lift = { from: r.y, to, t: 0 }; r.lifted = true; r.v = 0; r.still = 0; ev.push({ type: 'lift', to }); } }
+    const low = r.x > LOWLIFT.x0 && r.x < LOWLIFT.x1 && r.z > LOWLIFT.z0 + 0.6, inLift = low || r.x > LIFT.x0 && r.x < LIFT.x1 && r.z > LIFT.z0 + (r.y < -1 ? 0 : 0.6) && r.z < LIFT.z1 + 0.2; if (!inLift) { r.lifted = false; r.still = 0; } else if (!r.lifted) { r.still = a < 2 ? r.still + dt : 0; if (r.still > 0.35) { const to = r.y > 3 * 7.5 - 1 ? 0 : 3 * 7.5; r.lift = { from: r.y, to, t: 0, far: low }; r.lifted = true; r.v = 0; r.still = 0; ev.push({ type: 'lift', to }); } }
 }
 
 function ride(r: Rider, dt: number, ev: Event[]) {
+    if (r.lift!.far) { farUp(r, dt, ev); return; }
     const q = r.lift!, long = Math.abs(q.to - q.from) / 8.5 + 0.8; q.t += dt; const k = clamp(q.t / long, 0, 1), e = k * k * (3 - 2 * k); r.y = q.from + (q.to - q.from) * e;
     // it turns about on the way, and rolls out the right way
     r.yaw += wrap(Math.PI - r.yaw) * (1 - Math.exp(-3 * dt)); r.x += ((LIFT.x0 + LIFT.x1) / 2 - r.x) * (1 - Math.exp(-3 * dt)); r.z += (18 - r.z) * (1 - Math.exp(-3 * dt));
     if (k >= 1) { r.y = q.to; r.lift = null; r.yaw = Math.PI; r.v = 2.5; r.gx = r.gz = r.pitch = 0; ev.push({ type: 'there' }); }
 }
+
+/** How long the way from the wing's far end takes (s), and how high the cage is seen to go at either end. */
+const FAR = 3.4, SEEN = 6;
+function farUp(r: Rider, dt: number, ev: Event[]) {
+    const q = r.lift!, was = q.t / FAR; q.t += dt; const k = clamp(q.t / FAR, 0, 1), over = k >= 0.5, u = over ? LIFT : LOWLIFT; if (over && was < 0.5) { r.x = (LIFT.x0 + LIFT.x1) / 2; r.z = 18; r.yaw = Math.PI; ev.push({ type: 'shaft' }); }
+    r.x += ((u.x0 + u.x1) / 2 - r.x) * (1 - Math.exp(-3 * dt)); r.z += ((u.z0 + u.z1) / 2 + 0.4 - r.z) * (1 - Math.exp(-3 * dt)); r.y = over ? q.to - SEEN * (2 - 2 * k) ** 2 : q.from + SEEN * (2 * k) ** 2; r.yaw += wrap(Math.PI - r.yaw) * (1 - Math.exp(-3 * dt));
+    if (k >= 1) { r.y = q.to; r.lift = null; r.yaw = Math.PI; r.v = 2.5; r.gx = r.gz = r.pitch = 0; ev.push({ type: 'there' }); }
+}
+/** How dark it is in the shaft (0..1). */
+export const shaftDark = (r: Rider) => (r.lift?.far ? clamp(1.35 - Math.abs(r.lift.t / FAR - 0.5) * 5, 0, 1) : 0);
 
 function fly(l: Level, r: Rider, inp: Input, dt: number, ev: Event[]) {
     r.airT += dt; if (Math.abs(inp.lean) < 0.3 || inp.lean < -0.3) r.free = true;

@@ -1,7 +1,7 @@
 // What is painted and pasted up on the walls: made here on a canvas, every word and picture our own. Murals for the big
 // walls, posters for gigs that never were, arrows that show the way down.
 import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace, NoColorSpace, type Texture } from 'three';
-import { T, WING, X, Z } from '../level.ts';
+import { LOWLIFT, T, WING, X, Z } from '../level.ts';
 import type { Build, P } from './build.ts';
 import { KIND } from './glsl.ts';
 
@@ -49,13 +49,14 @@ export function hang(b: Build) {
     const U: P = [0, 1, 0], back = (c: Cell, x: number, y: number, w: number, h: number, worn?: number) => put(c, [x, y, Z], [1, 0, 0].map((v) => -v) as unknown as P, U, w, h, worn); // (on the wall to the wing, seen from the house: its left is +x)
     for (const [i, x, k] of [[0, 6, 2], [1, 19, 2], [3, 44, 2], [2, 8, 3], [4, 20, 3], [5, 50, 3], [3, 4, 1], [0, 38, 1], [5, 38, 0]] as const) back(mural(i), x, k * T + 4.75, 9.4, 4.2);
     // the far wall of the wing, the house's side of it, and its long walls
-    const far = (c: Cell, x: number, y: number, w: number, h: number) => put(c, [x, y, WING.z1], [-1, 0, 0], U, w, h, 0.25); far(mural(1), 27.5, 6.2, 28, 11); far(mural(2), 8, 2.6, 10, 4.6); far(mural(0), 47, 2.6, 10, 4.6); put(mural(4), [34, 9.6, Z + 0.8], [1, 0, 0], U, 15, 6.8, 0.3);
+    const far = (c: Cell, x: number, y: number, w: number, h: number) => put(c, [x, y, WING.z1], [-1, 0, 0], U, w, h, 0.25); far(mural(1), 14, 5, 22, 8.2); far(mural(0), 47, 2.6, 10, 4.6); put(mural(4), [34, 9.6, Z + 0.8], [1, 0, 0], U, 15, 6.8, 0.3);
     put(word(4), [18, 7.6, Z + 0.8], [1, 0, 0], U, 11, 2.3, 0.3); put(word(5), [31, 0.7, Z + 0.8], [1, 0, 0], U, 4, 0.85, 0.1);
+    put(word(5), [31, 3.4, LOWLIFT.z0 - 0.02], [-1, 0, 0], U, 6.4, 1.7, 0.04);
     for (let k = 0; k < 4; k++) { const y = k * T; for (const x of [-33, 15, 27]) for (const s of [-1, 1]) void s, void x; put(word(5), [31, y + 5.5, LIFT_Z], [-1, 0, 0], U, 4.4, 0.95, 0.05); for (const [e, r] of [[-X, [0, 0, -1]], [X, [0, 0, 1]]] as const) put(word(k), [e, y + 6.1, e < 0 ? 0 : 12], r as unknown as P, U, 5.2, 1.1, 0.2);
         for (let i = 0; i < 20; i += 1) { const x = -X + 5.7 * (i + 1); if (i % 3 === k % 3) put(gig((i * 3 + k * 5) % 8), [x + 0.02, y + 2.05 + (i % 2) * 1.6, -Z], [1, 0, 0], U, 1.15, 1.72, 0.12); if (x < -4 && i % 2 === k % 2) put(gig((i * 5 + k) % 8), [x, y + 2.4, Z], [-1, 0, 0], U, 1.15, 1.72, 0.12); } }
     for (let z = 30; z < 136; z += 11.6) { put(gig(Math.round(z) % 8), [WING.x0, WING.floor + 2.6, z], [0, 0, -1], U, 1.5, 2.2, 0.12); put(gig((Math.round(z) + 3) % 8), [WING.x1, WING.floor + 2.6, z], [0, 0, 1], U, 1.5, 2.2, 0.12); }
     // the way down, sprayed on the floors
     const floor = (c: Cell, x: number, y: number, z: number, yaw: number, w: number, h: number, worn = 0.55) => { const s = Math.sin(yaw), q = Math.cos(yaw); put(c, [x, y, z], [-q, 0, s], [s, 0, q], w, h, worn); }; const E = Math.PI / 2;
-    floor(mark(0), 14, 3 * T, 4, E, 2.6, 3.4); floor(mark(0), 17, 3 * T, -4, E, 2.6, 3.4); floor(word(6), 12, 3 * T, -4, E, 4, 1.2); floor(mark(1), 46, 2 * T, -9, Math.PI, 2.4, 3.2); floor(mark(1), 30, 2 * T, -10, -E, 2.4, 3.2); floor(mark(1), 4, 2 * T, -9.5, -E, 2.4, 3.2); floor(mark(1), -18.3, 2 * T, 0, -E, 2.4, 3); floor(mark(0), -44, T, -9, Math.PI, 2.4, 3.2); floor(mark(0), -39, T, -14.5, E, 2.4, 3.2); floor(mark(0), 9, T, -16.5, E, 2.4, 3.2); floor(mark(0), 18, T, -15.6, 0, 2.8, 3.4); floor(mark(1), 18, 0, 10, 0, 2.8, 3.6); floor(word(7), 18, 0, 13.3, 0, 5, 1.3); floor(mark(0), 18, WING.floor, 60, 0, 2.8, 3.6); floor(mark(0), 50, WING.floor, 47, Math.PI, 2.4, 3.2); floor(word(5), 31, WING.floor, 25, Math.PI, 4, 1); floor(word(5), 31, 0, 11.5, 0, 4, 1);
+    floor(mark(0), 14, 3 * T, 4, E, 2.6, 3.4); floor(mark(0), 17, 3 * T, -4, E, 2.6, 3.4); floor(word(6), 12, 3 * T, -4, E, 4, 1.2); floor(mark(1), 46, 2 * T, -9, Math.PI, 2.4, 3.2); floor(mark(1), 30, 2 * T, -10, -E, 2.4, 3.2); floor(mark(1), 4, 2 * T, -9.5, -E, 2.4, 3.2); floor(mark(1), -18.3, 2 * T, 0, -E, 2.4, 3); floor(mark(0), -44, T, -9, Math.PI, 2.4, 3.2); floor(mark(0), -39, T, -14.5, E, 2.4, 3.2); floor(mark(0), 9, T, -16.5, E, 2.4, 3.2); floor(mark(0), 18, T, -15.6, 0, 2.8, 3.4); floor(mark(1), 18, 0, 10, 0, 2.8, 3.6); floor(word(7), 18, 0, 13.3, 0, 5, 1.3); floor(word(5), 31, WING.floor, 131.6, 0, 4.6, 1.3, 0.3); floor(mark(0), 31, WING.floor, 128, 0, 3, 3.8, 0.3); floor(mark(0), 26, WING.floor, 124.5, 0.75, 2.6, 3.4); floor(mark(0), 18, WING.floor, 60, 0, 2.8, 3.6); floor(mark(0), 50, WING.floor, 47, Math.PI, 2.4, 3.2); floor(word(5), 31, WING.floor, 25, Math.PI, 4, 1); floor(word(5), 31, 0, 11.5, 0, 4, 1);
 }
 const LIFT_Z = 14 - 0.13;

@@ -1,7 +1,7 @@
 // The factory as it is drawn, made from the level (level.ts): walls with their windows, slabs, pillars, ramps, rails, and
 // what hangs under the ceilings. One piece for each storey and one for the wing.
 import { Matrix4, type BufferGeometry } from 'three';
-import { DOORS, HOLES, LIFT, MAT, PILLARS, ROOF, SLAB, T, WING, X, Z, heightOn, placeAt, type Block, type Level, type Pane } from '../level.ts';
+import { LOWLIFT, DOORS, HOLES, LIFT, MAT, PILLARS, ROOF, SLAB, T, WING, X, Z, heightOn, placeAt, type Block, type Level, type Pane } from '../level.ts';
 import { Build, type P } from './build.ts';
 import { putThings } from './things.ts';
 
@@ -86,6 +86,8 @@ export function makeHouse(l: Level): House {
         for (let z = 37; z < 138; z += 16) { b.as(MAT.steel, '#39535c'); const y = eave - 0.3, n = 10; b.pipe([[x0, y, z], [x1, y, z]], 0.13, 6); for (const s of [-1, 1]) b.pipe([[mid + s * (mid - x0), eave, z], [mid, ridge - 0.2, z]], 0.13, 6); for (let i = 1; i < n; i++) { const x = x0 + ((x1 - x0) * i) / n, h = eave + (ridge - eave - 0.2) * (1 - Math.abs(x - mid) / (mid - x0)); b.pipe([[x, y, z], [x, h, z]], 0.07, 5, false); const x2 = x + ((x1 - x0) / n) * (x < mid ? 1 : -1); if (Math.abs(x - mid) > 1) b.pipe([[x, y, z], [x2, eave + (ridge - eave - 0.2) * (1 - Math.abs(x2 - mid) / (mid - x0)), z]], 0.05, 5, false); } }
         for (let r = 0; r < 3; r++) for (let z = 27; z < 139; z += 6) { const x = 27.5 + (r - 1) * 18.5; b.as(MAT.steel, '#2f3b40', 0.3); b.pipe([[x, 7.6, z], [x, 8.6, z]], 0.03, 5, false); b.pipe([[x, 7.5, z], [x, 7.75, z]], 0.16, 10); b.pipe([[x, 7.2, z], [x, 7.55, z]], 0.42, 14, false); b.as(MAT.glow, '#ffd596', r + 1); b.pipe([[x, 7.18, z], [x, 7.24, z]], 0.36, 14); }
     }
+    // the lift at the far end: a yellow frame round its opening, a cage before the dark, and a light in it
+    { const b = rooms[4]!, u = LOWLIFT, f = WING.floor; b.as(MAT.steel, '#e8b02a'); b.box(u.x0 - 0.35, u.x1 + 0.35, f + 4.5, f + 4.9, u.z0 - 0.12, u.z0 + 0.1); for (const x of [u.x0 - 0.35, u.x1]) b.box(x, x + 0.35, f, f + 4.5, u.z0 - 0.12, u.z0 + 0.1); b.as(MAT.glow, '#54ff7a'); b.box(u.x0 - 0.3, u.x1 + 0.3, f + 5.0, f + 5.08, u.z0 - 0.1, u.z0 - 0.02); b.as(MAT.glow, '#fff0cf', 1); b.box(u.x0 + 1, u.x1 - 1, f + 4.3, f + 4.38, u.z1 - 0.5, u.z1 - 0.35); }
     for (const [i, b] of putThings().entries()) if (!b.empty) rooms[i]!.add(b, new Matrix4());
     roof.as(MAT.wall).quad([[-X - 1, ROOF, -Z - 1], [X + 1, ROOF, -Z - 1], [X + 1, ROOF, Z + 1], [-X - 1, ROOF, Z + 1]], [0, 1, 0]); const made = rooms.map((b) => b.done()); return { rooms: made, glass: glass.done(), shade: [...made, roof.done()] };
 }

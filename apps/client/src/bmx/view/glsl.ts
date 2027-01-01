@@ -28,6 +28,9 @@ void main() {
     #include <skinnormal_vertex>
     #include <skinning_vertex>
     #endif
+    #ifdef USE_INSTANCING
+    transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz; objectNormal = mat3(instanceMatrix) * objectNormal;
+    #endif
     vec4 w = modelMatrix * vec4(transformed, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * objectNormal; vT = vec4(pow(aTint.rgb, vec3(2.2)), aTint.a); vU = aUv; vK = aKind;
     gl_Position = projectionMatrix * viewMatrix * w;
 }`;
