@@ -68,7 +68,9 @@
     .bl-panel { width: max-content; flex-wrap: nowrap; gap: 4px; padding: 4px; bottom: 5px; }
     .bl-hint { bottom: 60px; padding: 2px 6px; }
     .bl-hint small, .bl-title { display: none; }
+    /* (in the game's bar's row: right beside it, however wide that is) */
     .bl-top { top: max(4px, env(safe-area-inset-top)); }
+    .bl-top:not(.bl-finish) { left: auto; right: calc(var(--edge-r) + var(--bar-w, 200px) + 8px); transform: none; width: max-content; max-width: calc(100vw - var(--bar-w, 200px) - 150px); }
     .bl-board { padding: 3px 8px; gap: 2px; }
     .bl-board .pl-level button { padding: 4px 8px; }
     .bl-bar { top: 55%; }
