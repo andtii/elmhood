@@ -5,11 +5,10 @@
 // session is given back (navigator.audioSession, Safari 17 on): media, as before the mic was opened.
 // On a computer nothing changes: the mic stays open a while after the switch goes off, so turning it on
 // again is heard at once. Pure but for `setSession`, tested.
+import { isIPad } from '../deviceKind.ts';
 
-/** A phone or a tablet: a device that takes a recording page into a call. iPadOS says it is a Mac: its touch points tell. */
-export function callsWhenRecording(agent: string, touchPoints: number): boolean {
-    return /iPhone|iPad|iPod|Android/.test(agent) || (/Macintosh/.test(agent) && touchPoints > 1);
-}
+/** A phone or a tablet: a device that takes a recording page into a call. */
+export const callsWhenRecording = (agent: string, touchPoints: number): boolean => isIPad(agent, touchPoints) || /iPhone|iPod|Android/.test(agent);
 
 /** How long the mic stays open after the switch goes off (ms): not at all on a phone. */
 export const MIC_IDLE_DESK = 30000;

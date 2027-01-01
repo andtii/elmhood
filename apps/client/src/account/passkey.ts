@@ -1,5 +1,6 @@
 // Making a passkey in this browser: the game's account panel (store.ts) and the admin page
-// (src/admin/Setup.tsx) both do. Nothing of the game is imported here.
+// (src/admin/Setup.tsx) both do. Nothing of the game is imported here but deviceKind.ts, which imports nothing.
+import { isIPad } from '../deviceKind.ts';
 
 /** A request to /api/account. */
 type Ask = <T>(path: string, body: object) => Promise<{ data: T | null; error?: string; code?: string }>;
@@ -20,7 +21,7 @@ export const ON_OTHER = `Din passkey finns på en annan enhet. Öppna Elmhood d�
 
 export const passkeysHere = () => typeof PublicKeyCredential === 'function';
 
-const IPAD = () => /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IPAD = () => isIPad(navigator.userAgent, navigator.maxTouchPoints);
 const IPHONE = () => /iPhone/.test(navigator.userAgent);
 
 /** What to call a passkey made here, in the account's list. */
