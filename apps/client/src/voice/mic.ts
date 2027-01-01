@@ -8,7 +8,7 @@
 // puts a page that records in a call, with the call's thinner sound (audioSession.ts).
 import { signal } from 'sigx';
 import { stopGuest } from '../account/members.ts';
-import { micIdle, setSession } from './audioSession.ts';
+import { micIdle } from './audioSession.ts';
 
 /** Voice HUD state (VoicePanel.tsx, TouchControls). */
 export const voiceHud = signal({
@@ -44,7 +44,6 @@ async function openMic(): Promise<MediaStreamTrack | null> {
     const why = voiceUnsupported();
     if (why) { voiceHud.mic = 'error'; voiceHud.message = why; return null; }
     voiceHud.mic = 'asking';
-    setSession(true);
     try {
         stream = await navigator.mediaDevices.getUserMedia({
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
@@ -67,7 +66,6 @@ async function openMic(): Promise<MediaStreamTrack | null> {
                 ? 'Ingen mikrofon hittades.'
                 : name === 'NotReadableError' ? 'Mikrofonen används av ett annat program.' : `Mikrofonfel: ${name}`;
         stream = null; track = null;
-        setSession(false);
         return null;
     }
 }
@@ -76,7 +74,6 @@ function closeMic() {
     for (const t of stream?.getTracks() ?? []) t.stop();
     const had = !!track;
     stream = null; track = null;
-    setSession(false);
     if (had) { micSink.onTrack(null); micSink.onStream(null); }
     if (voiceHud.mic === 'on') voiceHud.mic = 'off';
     voiceHud.talking = false; voiceHud.speaking = false;
