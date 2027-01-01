@@ -17,7 +17,7 @@ import { useRapier } from '@sigx/three-rapier';
 import { Group, Vector3, type PerspectiveCamera } from 'three';
 import { breath } from '../world/breath.ts';
 import { hud, me, savePosition, savedOutside, teleport, travel } from '../state.ts';
-import { heightAt, standAt } from '../world/terrain.ts';
+import { floorOver, heightAt, raised, standAt } from '../world/terrain.ts';
 import { atEdge, slideAlong } from '../world/light/edge.ts';
 import { deepAt, shoreNear, waterAt } from '../world/light/state.ts';
 import { pastBorder, pastBy } from '../world/border.ts';
@@ -139,7 +139,7 @@ import { SKATE, SKATE_FAST, skateGlide } from '../skating/rink.ts';
 import { glide, speedFor } from '../elljus/track.ts';
 import { Skater } from '../skateboard/skater.ts';
 import { designOf } from '../skateboard/model.ts';
-import { boardKindOf, making as parkBuild, parkAt } from '../skateboard/parks.ts';
+import { boardKindOf } from '../skateboard/parks.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
@@ -246,7 +246,7 @@ export const Player = component((ctx) => {
     const stick = { ahead: 0, aim: 0, pull: false };
     // on a board (skateboard/): a skateboard, a longboard or a kick scooter from a park's rack
     const sk = new Skater();
-    let parkVersion = 0;
+    let floorsSeen = 0;
     // on a trampoline (trampoline/)
     const tramp = new Jumper(othersOn), bounceIn = { press: false, held: false, trick: null as Trick | null };
     let calm = 0, matY = 0, boatLift = 0;
@@ -511,12 +511,12 @@ export const Player = component((ctx) => {
         const b = body!;
         // in a train or a bus the land isn't solid until somebody can touch it (physics/later.ts)
         solidLater.ride(onTrain() || !!aboardOf(), b.curr.x, b.curr.z, rideView.on);
-        // Joining at the rack can precede the streamed slab. Lift feet
-        // through a newly arrived floor once, before the next motor step.
-        if (parkVersion !== parkBuild.version) {
-            parkVersion = parkBuild.version;
-            const { x, y, z } = b.curr, floor = parkAt(x, z)?.y;
-            if (floor != null && y < floor && (afoot() || sk.on)) b.place(x, floor, z);
+        // One can be there before a raised floor is (a rink's pad, a skatepark's slab, a jetty). Lift feet
+        // through a newly arrived one once, before the next motor step.
+        if (floorsSeen !== raised.version) {
+            floorsSeen = raised.version;
+            const { x, y, z } = b.curr, floor = floorOver(x, y, z);
+            if (floor != null && (afoot() || sk.on)) b.place(x, floor, z);
         }
         // no jumping to addresses while a game is played (the server would refuse it too)
         if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }

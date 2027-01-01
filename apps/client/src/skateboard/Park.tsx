@@ -353,7 +353,6 @@ export const Skateparks = component((ctx) => {
             });
             made.set(p.id, { park: p, group, collider, cancel });
             making.ms = performance.now() - t0;
-            making.version++;
         }
     });
 

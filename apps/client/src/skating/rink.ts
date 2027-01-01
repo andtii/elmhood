@@ -49,6 +49,15 @@ export function edgeDistance(r: Rink, x: number, z: number): number {
     return Math.hypot(Math.max(qa, 0), Math.max(qb, 0)) + Math.min(Math.max(qa, qb), 0) - r.corner;
 }
 
+/** The bank round the pad is this much wider than it is high, and no wider than BANK_MAX (m). */
+export const BANK = 2, BANK_MAX = 12;
+/** The top of what is built at (x, z), the pad at `y`: the pad, or its bank falling away from it until the ground is higher (the
+ *  caller's to see); null farther off. */
+export function builtTop(r: Rink, y: number, x: number, z: number): number | null {
+    const d = edgeDistance(r, x, z);
+    return d <= 0.3 ? y : d < BANK_MAX ? y - d / BANK : null;
+}
+
 /** The rink whose ice (x, z) is on, at least `margin` m inside its edge; or null. */
 export function rinkAt(x: number, z: number, rinks: readonly Rink[], margin = 0): Rink | null {
     for (const r of rinks) if (edgeDistance(r, x, z) <= -margin) return r;
