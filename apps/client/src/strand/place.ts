@@ -23,7 +23,7 @@ export const GLADE: Clearing[] = [
 /** Who comes in along the ground over RING m from it sees it from SHOW m, until they are HIDE m off (m). */
 export const RING = 60, SHOW = 56, HIDE = 66;
 /** Farther than this between two looks (a fifth of a second) nobody walks: a jump. */
-const LEAP = 12;
+export const LEAP = 12;
 /** Who jumped or flew in has walked here all the same once they have gone so far on the ground within the ring (m). */
 export const ON_FOOT = 25;
 
@@ -115,6 +115,13 @@ export const FIELD_OUT = { ...onStrip(336, -30), yaw: -0.83 };
 export function through(where: 'at' | 'inside', x: number, z: number, shown: boolean): '' | 'there' | 'home' {
     if (onStrand(x, z)) return shore[where](x, z) ? 'home' : '';
     return shown && wood[where](x, z) ? 'there' : '';
+}
+
+/** The portal one has gone through between two looks, from `a` to `b`: the way it leads, '' none. */
+export function passed(a: XZ, b: XZ, shown: boolean): '' | 'there' | 'home' {
+    if (Math.hypot(b.x - a.x, b.z - a.z) > LEAP) return '';
+    if (onStrand(b.x, b.z)) return shore.passed(a, b) ? 'home' : '';
+    return shown && wood.passed(a, b) ? 'there' : '';
 }
 
 // ---------- the waves ----------
