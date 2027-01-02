@@ -41,6 +41,7 @@ import { mustReload, newVersion } from '../version/watch.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
 import { hear, poseAt as poseOver, type Sample } from './samples.ts';
+import { SignalBox } from './signalBox.ts';
 import { heightAt } from '../world/terrain.ts';
 export { INTERP_DELAY } from './samples.ts';
 /** Where somebody is drawn at `now` (samples.ts), never sunk into the town's ground. */
@@ -273,11 +274,7 @@ function send(m: ClientMessage) {
 export const myIdNow = () => myId;
 
 /** Voice chat (voice/mesh.ts): signaling to and from other players, relayed by the server. */
-export const signaling = {
-    send(to: number, data: string) { send({ type: 'signal', to, data }); },
-    /** Called with each relayed signal, and with from = -1 when our id changes (drop every call). */
-    onSignal: null as null | ((from: number, data: string) => void),
-};
+export const signaling = new SignalBox((to, data) => send({ type: 'signal', to, data }));
 
 /** While a load test runs: the last snapshot's `ask` and when it came. Sent back once, so the server knows how long the way here is. */
 let asked: { ask: number; at: number } | null = null;
@@ -313,7 +310,7 @@ function sendState(first = false) {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': retry = 1000; asked = null; resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
+        case 'welcome': retry = 1000; asked = null; resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.take(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             rosterOnWelcome();
             friendsOnWelcome();
@@ -365,7 +362,7 @@ function onMessage(m: ServerMessage) {
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
             break;
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
-        case 'signal': signaling.onSignal?.(m.from, m.data); break;
+        case 'signal': signaling.take(m.from, m.data); break;
         case 'snapshot': {
             // a hidden page's timer comes once a minute, the server's word still every other second
             if (document.hidden && sends.stale(now)) sendState();

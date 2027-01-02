@@ -144,9 +144,9 @@ function onSignal(from: number, data: string) {
 /** Start the mesh with the scene's audio listener (Voice.tsx). */
 export function startMesh(l: AudioListener) {
     listener = l;
-    signaling.onSignal = signalIn;
     ice.ready(); // asks for them now, before the first call
     micSink.onTrack = (t) => { for (const p of peers.values()) p.setTrack(t); };
+    signaling.onSignal = signalIn; // (last: who has called already is answered now)
 }
 
 export function stopMesh() {

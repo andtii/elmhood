@@ -15,6 +15,7 @@
 | The talk flag: `talk: true` in our state while our mic meter hears us speak; the bubble shows from it or from the heard voice: pure, tested | `apps/client/src/voice/talkFlag.ts`; relayed by `server/src/world.velt` (snapshots) |
 | The mouth of who speaks, by the sound of it: how open by how loud, wide, round or shut by a few bands, a word said hard (pure, tested on made-up vowels); reading a voice, for that and for its level; whose there are now | `apps/client/src/voice/mouth.ts`, `vowels.ts`; `ear.ts`; `mouths.ts` |
 | Signaling relay: `signal {to, data}` in, `signal {from, data}` out | `server/src/server.velt`, `World.routeSignal` in `world.velt`; codec in `packages/protocol/src/voice.ts` |
+| Signals that come before the voice chat has loaded (those already there call who joins at once): kept and handed over in order (tested) | `apps/client/src/net/signalBox.ts` |
 | `GET /api/turn`: the STUN servers and the relay's credentials (tested); asking for them before the first call (tested) | `packages/protocol/src/turn.ts`, run by the Worker and in dev by a Vite middleware (`devTurn`); `apps/client/src/voice/ice.ts` |
 | Keeping the AudioContext running (touch gestures, Safari's `interrupted`): tested | `apps/client/src/voice/unlock.ts` |
 | On-screen voice report for phones and tablets: `?voice=debug` in any build (calls, ICE path, RTP, Web Audio level, mic, events) | `apps/client/src/voice/VoiceDebug.tsx`, `diag.ts` |
