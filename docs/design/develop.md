@@ -29,7 +29,7 @@ Epics are not in the columns: they stand in a row of their own above the board, 
 
 A note put up on a notice board in the game no longer becomes an issue by itself (it did until January 2027, within ten minutes), so nobody starts work on a wish no admin has seen. It waits above the board on Tavlan, under **Nya önskemål från anslagstavlan**: its text, who wrote it, on which board and when.
 
-- **Godkänn** makes its issue, as the workflow used to (label `anslagstavlan`, the note's hidden marker, `noteIssues.ts`): then it is on the board, and its note on Idéväggen gets its ticket. Approved twice (two admins at once) it is still one issue.
+- **Godkänn** makes its issue, as the workflow used to (label `anslagstavlan`, the note's hidden marker, `noteIssues.ts`): then it is on the board, and its note on Idéväggen gets its ticket. Approved twice, even by two admins at the same moment, it is still one issue: the note is booked in D1 first (`develop_notes`).
 - **Avslå** takes it off the list; the game keeps that (D1 `develop_notes`). The note stays on its board: taking notes down is the moderators' (and the writer's).
 - The workflow `notes-issues.yml` opens no issues now; it still closes the issue of a note that is taken down.
 - Rules and tests: `packages/protocol/src/noteRequests.ts` and `/note` in `develop.ts`; the list is `apps/client/src/develop/Requests.tsx`. Without the GitHub token neither button works, like the others.

@@ -409,13 +409,20 @@ async function decideNote(c: Ctx): Promise<Response> {
         await r.reject(id, c.me.name, c.sec);
         return jsonReply({ ok: true });
     }
+    // approved twice (two admins, two tabs, even at the same moment): the note is booked first, and
+    // only the one who booked it makes the issue
+    const issueOf = async () => (await c.gh.labelled(NOTE_LABEL)).find((i) => !i.pull_request && issuedNotes([i]).has(id))?.number;
+    if (!(await r.claim(id, c.me.name, c.sec))) {
+        try {
+            const n = await issueOf();
+            return n ? jsonReply({ ok: true, n }) : refuse(409, 'Lappen är redan avslagen, eller så godkänner någon annan den just nu.');
+        } catch { return NO_GITHUB(); }
+    }
     try {
-        // approved twice (two admins, two tabs): the first issue is the one
-        const had = (await c.gh.labelled(NOTE_LABEL)).find((i) => !i.pull_request && issuedNotes([i]).has(id));
-        if (had) return jsonReply({ ok: true, n: had.number });
-        const n = await c.gh.create(issueTitle(note), issueBody(note), [NOTE_LABEL]);
+        const had = await issueOf();
+        const n = had ?? await c.gh.create(issueTitle(note), issueBody(note), [NOTE_LABEL]);
         return jsonReply({ ok: true, n });
-    } catch { return NO_GITHUB(); }
+    } catch { await r.unclaim(id); return NO_GITHUB(); }
 }
 
 /** ?n=12: its text and comments. */

@@ -469,7 +469,19 @@ test('notes from the boards wait in Dev: Godkänn makes the issue once, Avslå t
     assert.equal(w.gh.done.filter((d) => d.startsWith('create')).length, 1);
 
     assert.equal((await anna.post('/note', { id: 'bad', approve: false })).status, 200);
-    assert.deepEqual(no.rows.map((r) => [r.id, r.by]), [['bad', 'Anna']]);
+    assert.deepEqual(no.rows.filter((r) => !r.approved).map((r) => [r.id, r.by]), [['bad', 'Anna']]);
+    // turned down: it can't be approved after
+    assert.equal((await anna.post('/note', { id: 'bad', approve: true })).status, 409);
     view = await (await anna.get()).json() as DevelopView;
     assert.deepEqual(view.requests, []);
+});
+
+test('two admins approving a note at the same moment make one issue', async () => {
+    const lapp: Note = { id: 'glas', board: 'vanthallen', text: 'Glas i Eneryda', author: 'Elsa', colour: '#ffe873', u: 0.5, v: 0.5, tilt: 0, mentions: [], at: 1 };
+    const w = await world();
+    (w.cfg as typeof w.cfg & { requests: unknown }).requests = { notes: async () => [lapp], ...memoryRejects() };
+    const anna = await w.player('Anna', 'account', 'admin'), bo = await w.player('Bo', 'account', 'admin');
+    const both = await Promise.all([anna.post('/note', { id: 'glas', approve: true }), bo.post('/note', { id: 'glas', approve: true })]);
+    assert.equal(w.gh.done.filter((d) => d.startsWith('create')).length, 1);
+    assert.ok(both.some((r) => r.status === 200));
 });

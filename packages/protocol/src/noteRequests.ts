@@ -15,6 +15,10 @@ export interface NoteRequests {
     notes(): Promise<Note[]>;
     rejected(): Promise<Set<string>>;
     reject(id: string, by: string, at: number): Promise<void>;
+    /** books the note for making its issue: true for the first who asks, false while (or after) another has it */
+    claim(id: string, by: string, at: number): Promise<boolean>;
+    /** gives the booking back (its issue could not be made) */
+    unclaim(id: string): Promise<void>;
 }
 
 /** The notes that have an issue (open or closed), from the issues with the note label. */
@@ -38,12 +42,18 @@ export function waitingNotes(notes: Note[], issued: Set<string>, rejected: Set<s
 /** A note's id as the board sends it back. */
 export const noteId = (x: unknown): string | null => (typeof x === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(x) ? x : null);
 
-/** Turned down in memory (tests, and the dev middleware). */
-export function memoryRejects(start: { id: string; by: string; at: number }[] = []): Pick<NoteRequests, 'rejected' | 'reject'> & { rows: { id: string; by: string; at: number }[] } {
+/** What an admin decided about a note: turned down, or booked for its issue (approved). */
+export type NoteDecision = { id: string; by: string; at: number; approved?: boolean };
+
+/** The decisions in memory (tests, and the dev middleware). One per note: the first counts. */
+export function memoryRejects(start: NoteDecision[] = []): Pick<NoteRequests, 'rejected' | 'reject' | 'claim' | 'unclaim'> & { rows: NoteDecision[] } {
     const rows = start.map((r) => ({ ...r }));
+    const add = (d: NoteDecision) => { if (rows.some((r) => r.id === d.id)) return false; rows.push(d); return true; };
     return {
         rows,
-        rejected: async () => new Set(rows.map((r) => r.id)),
-        reject: async (id, by, at) => { if (!rows.some((r) => r.id === id)) rows.push({ id, by, at }); },
+        rejected: async () => new Set(rows.filter((r) => !r.approved).map((r) => r.id)),
+        reject: async (id, by, at) => { add({ id, by, at }); },
+        claim: async (id, by, at) => add({ id, by, at, approved: true }),
+        unclaim: async (id) => { const i = rows.findIndex((r) => r.id === id && r.approved); if (i >= 0) rows.splice(i, 1); },
     };
 }

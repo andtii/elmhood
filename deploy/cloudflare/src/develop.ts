@@ -9,7 +9,7 @@ import { onceSchema } from './schema.ts';
 export const DEVELOP_SCHEMA = [
     `CREATE TABLE IF NOT EXISTS develop_tasks (n INTEGER PRIMARY KEY, pid TEXT NOT NULL, title TEXT NOT NULL, by_name TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0)`,
     `CREATE INDEX IF NOT EXISTS develop_tasks_pid ON develop_tasks(pid)`,
-    `CREATE TABLE IF NOT EXISTS develop_notes (id TEXT PRIMARY KEY, by_name TEXT NOT NULL, at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS develop_notes (id TEXT PRIMARY KEY, approved INTEGER NOT NULL DEFAULT 0, by_name TEXT NOT NULL, at INTEGER NOT NULL)`,
 ];
 
 /** The table, once per Worker isolate (a failure is retried on the next request). */
@@ -30,11 +30,16 @@ export function d1Assignments(db: D1Database): Pick<DevelopStore, 'assignments' 
     };
 }
 
-/** Notes turned down in Dev: they leave its list of requests. */
-export function d1Rejects(db: D1Database): Pick<NoteRequests, 'rejected' | 'reject'> {
+/** What admins decided in Dev, one row per note (the first counts): turned down (they leave its list
+ *  of requests), or booked for making its issue, so two admins at the same moment make one. */
+export function d1Rejects(db: D1Database): Pick<NoteRequests, 'rejected' | 'reject' | 'claim' | 'unclaim'> {
+    const add = async (id: string, approved: boolean, by: string, at: number) =>
+        (await db.prepare(`INSERT OR IGNORE INTO develop_notes (id, approved, by_name, at) VALUES (?, ?, ?, ?)`).bind(id, approved ? 1 : 0, by, at).run()).meta.changes === 1;
     return {
-        rejected: async () => new Set((await db.prepare(`SELECT id FROM develop_notes`).all<{ id: string }>()).results.map((r) => r.id)),
-        async reject(id, by, at) { await db.prepare(`INSERT OR IGNORE INTO develop_notes (id, by_name, at) VALUES (?, ?, ?)`).bind(id, by, at).run(); },
+        rejected: async () => new Set((await db.prepare(`SELECT id FROM develop_notes WHERE approved = 0`).all<{ id: string }>()).results.map((r) => r.id)),
+        async reject(id, by, at) { await add(id, false, by, at); },
+        claim: (id, by, at) => add(id, true, by, at),
+        async unclaim(id) { await db.prepare(`DELETE FROM develop_notes WHERE id = ? AND approved = 1`).bind(id).run(); },
     };
 }
 
