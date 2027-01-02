@@ -14,4 +14,4 @@ function madeUp(n: number): Net {
     setInterval(() => { const now = performance.now(); for (const o of all) { if (Math.random() < 0.06) o.turn = Math.random() * 1.6 - 0.8; const stuck = o.r.still > 1 || (o.r.v < 1 && !o.r.air); for (let t = 0; t < EVERY / 1000; t += DT) step(level, o.r, { ...NO_INPUT, lean: o.r.v < 8 ? 1 : 0, steer: stuck ? 1 : o.turn }, ev); ev.length = 0; if (placeAt(o.r.y, o.r.z) === 4 && o.r.z > 130) o.turn = 1; o.samples.push({ t: now + 40, e: { ride: told(o.r, o.r.v < 8, 0, now, true) } }); if (o.samples.length > 12) o.samples.shift(); } }, EVERY);
     return { online: () => true, others: () => all };
 }
-const net = q.has('andra') ? madeUp(Number(q.get('andra'))) : null, go = () => { const g = openBmx(startMusic('bmx'), () => go(), (q.get('grad') as Grade | null) ?? undefined, net); (window as unknown as { __bmx: unknown }).__bmx = g.probe; }; go();
+const net = q.has('andra') ? madeUp(Number(q.get('andra'))) : null, go = () => { const g = openBmx(startMusic('bmx', 'elmhood:bmx-volym'), () => go(), (q.get('grad') as Grade | null) ?? undefined, net); (window as unknown as { __bmx: unknown }).__bmx = g.probe; }; go();
