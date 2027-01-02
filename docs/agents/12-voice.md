@@ -9,6 +9,7 @@
 | How far away another player is for that: a rider at their place in the train now, not where they last said (tested) | `apps/client/src/voice/apart.ts` |
 | Mic: one switch, on or off (off at every page load); opened the first time it is turned on, closed after 30 s off | `apps/client/src/voice/mic.ts` |
 | A phone puts a recording page in a call: there the mic closes as soon as it is off | `apps/client/src/voice/audioSession.ts` |
+| A mic the system takes while it is on (ended, or muted for 2 s): opened anew once the page is in view, and the switch goes off if it is lost again within 10 s (tested) | `apps/client/src/voice/micWatch.ts` |
 | One call (RTCPeerConnection + PositionalAudio), the mesh of calls, signaling routing | `apps/client/src/voice/peer.ts`, `mesh.ts` |
 | Listener, per-frame gains, speaking indicators; the chip with the mic switch (U; the mic button on touch) | `apps/client/src/voice/Voice.tsx`, `VoicePanel.tsx` |
 | The talk flag: `talk: true` in our state while our mic meter hears us speak; the bubble shows from it or from the heard voice: pure, tested | `apps/client/src/voice/talkFlag.ts`; relayed by `server/src/world.velt` (snapshots) |
