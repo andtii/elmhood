@@ -1,12 +1,15 @@
 // The develop board's own parts in the Worker (the rules are packages/protocol/src/develop.ts): who an
-// issue is assigned to, in D1 next to the players (players.ts). The daily cron forgets assignments of players who are gone, and those of
+// issue is assigned to, and which notes from the notice boards an admin turned down (noteRequests.ts),
+// in D1 next to the players (players.ts). The daily cron forgets assignments of players who are gone, and those of
 // players who are no longer admins.
 import type { Assignment, DevelopStore } from '../../../packages/protocol/src/develop.ts';
+import type { NoteRequests } from '../../../packages/protocol/src/noteRequests.ts';
 import { onceSchema } from './schema.ts';
 
 export const DEVELOP_SCHEMA = [
     `CREATE TABLE IF NOT EXISTS develop_tasks (n INTEGER PRIMARY KEY, pid TEXT NOT NULL, title TEXT NOT NULL, by_name TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0)`,
     `CREATE INDEX IF NOT EXISTS develop_tasks_pid ON develop_tasks(pid)`,
+    `CREATE TABLE IF NOT EXISTS develop_notes (id TEXT PRIMARY KEY, by_name TEXT NOT NULL, at INTEGER NOT NULL)`,
 ];
 
 /** The table, once per Worker isolate (a failure is retried on the next request). */
@@ -24,6 +27,14 @@ export function d1Assignments(db: D1Database): Pick<DevelopStore, 'assignments' 
         },
         unseen: async (pid) => (await db.prepare(`SELECT * FROM develop_tasks WHERE pid = ? AND seen = 0 ORDER BY at`).bind(pid).all<Row>()).results.map(toTask),
         async seen(pid, n) { await db.prepare(`UPDATE develop_tasks SET seen = 1 WHERE pid = ? AND n = ?`).bind(pid, n).run(); },
+    };
+}
+
+/** Notes turned down in Dev: they leave its list of requests. */
+export function d1Rejects(db: D1Database): Pick<NoteRequests, 'rejected' | 'reject'> {
+    return {
+        rejected: async () => new Set((await db.prepare(`SELECT id FROM develop_notes`).all<{ id: string }>()).results.map((r) => r.id)),
+        async reject(id, by, at) { await db.prepare(`INSERT OR IGNORE INTO develop_notes (id, by_name, at) VALUES (?, ?, ?)`).bind(id, by, at).run(); },
     };
 }
 

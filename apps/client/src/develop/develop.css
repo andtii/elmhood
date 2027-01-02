@@ -73,3 +73,7 @@
     .dv-detail { padding-inline: 16px; }
     .dv-filters select { flex-basis: calc(50% - 6px); }
 }
+
+/* Nya önskemål (Requests.tsx): notes from the boards waiting for an admin */
+.dv-request { display: flex; flex-direction: column; gap: 12px; }
+.dv-reqtext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

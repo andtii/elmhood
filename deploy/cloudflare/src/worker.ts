@@ -95,7 +95,7 @@ import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 import { LOAD_HEADER, LoadTest, loadLeader, testsTown } from './loadTest.ts';
 import { cachedGitHub, handleDevelop, READ_ONLY_CACHE_MS, restGitHub, routineClaude, type GitHub } from '../../../packages/protocol/src/develop.ts';
 import { DEVELOP_PATH } from '../../../packages/protocol/src/developTypes.ts';
-import { d1Assignments, ensureDevelopSchema, forgetTasks } from './develop.ts';
+import { d1Assignments, d1Rejects, ensureDevelopSchema, forgetTasks } from './develop.ts';
 import { moveIn, pageOf, RETIRED_KEY, type MoveStorage, type Retired } from './move.ts';
 
 interface Env {
@@ -438,6 +438,8 @@ async function developApi(request: Request, env: Env): Promise<Response> {
             gh: developGh,
             claude: env.CLAUDE_ROUTINE_ID && env.CLAUDE_ROUTINE_TOKEN ? routineClaude(env.CLAUDE_ROUTINE_ID, env.CLAUDE_ROUTINE_TOKEN) : null,
             mail: mail ? async (to, m) => { await mail.send({ to, from: MAIL_FROM, ...m }); } : null,
+            // notes from the notice boards wait here for an admin (noteRequests.ts)
+            requests: { notes: () => town(env).allNotes(), ...d1Rejects(env.DB!) },
         });
     } catch (e) {
         console.error(`develop failed: ${(e as Error).message}`);

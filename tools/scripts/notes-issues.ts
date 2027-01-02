@@ -1,6 +1,6 @@
-// Mirrors the game's sticky notes to GitHub issues (packages/protocol/src/noteIssues.ts): reads the
-// public notes list (the hidden ones too) and opens an issue per note in the milestone "Anslagstavlan", closing the issues
-// of notes that were taken down. Run by .github/workflows/notes-issues.yml every 10 minutes with the
+// Closes the GitHub issues of the game's sticky notes that were taken down (packages/protocol/src/
+// noteIssues.ts), reading the public notes list (the hidden ones too: `?all=1`, else their issues would be closed as if taken down). It opens none: a note gets its issue when an admin
+// approves it in Dev (noteRequests.ts). Run by .github/workflows/notes-issues.yml every 10 minutes with the
 // workflow's own GITHUB_TOKEN; no secret to set up. By hand: GITHUB_TOKEN=… node tools/scripts/notes-issues.ts
 import type { NotesReply } from '../../packages/protocol/src/notes.ts';
 import { githubIssueStore, syncIssues } from '../../packages/protocol/src/noteIssues.ts';
@@ -20,7 +20,7 @@ await whileGitHubAnswers(async () => {
     const store = await githubIssueStore(cfg, new Set(notes.map((n) => n.id)));
     let errors: string[] = [];
     for (let round = 0; round < 20; round++) {
-        const res = await syncIssues(notes, cfg, store);
+        const res = await syncIssues(notes, cfg, store, { open: false });
         errors = res.errors;
         if (res.opened.length) console.log(`opened #${res.opened.join(', #')}`);
         if (res.closed.length) console.log(`closed #${res.closed.join(', #')}`);

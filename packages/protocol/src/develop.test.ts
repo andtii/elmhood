@@ -8,7 +8,9 @@ import { parentOf } from './prEpic.ts';
 import { sha256Hex } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import type { Via } from './signin.ts';
-import { NOTE_LABEL, PLANNED_LABEL } from './noteIssues.ts';
+import { issueBody, NOTE_LABEL, PLANNED_LABEL } from './noteIssues.ts';
+import { memoryRejects } from './noteRequests.ts';
+import type { Note } from './notes.ts';
 
 const NOW = 1_800_000_000;
 const ORIGIN = 'https://elmhood.com';
@@ -143,6 +145,7 @@ function fakeGitHub(rows: GhIssueRow[], pulls: GhPullRow[] = [], prFiles: Record
             return n;
         },
         setBody: async (n, body) => { done.push(`body ${n}`); find(n)!.body = body; },
+        labelled: async (label) => rows.filter((i) => i.labels.some((l) => (typeof l === 'string' ? l : l.name) === label)),
     };
     return gh;
 }
@@ -438,4 +441,35 @@ test('the cache: kept for its time, the last lists when GitHub says no, files by
     await gh.files(2, 'sha1'); await gh.files(2, 'sha1'); await gh.files(2, 'sha2');
     assert.equal(base.done.filter((d) => d === 'files 2').length, 2);
     assert.equal(gh.canWrite, true);
+});
+
+test('notes from the boards wait in Dev: Godkänn makes the issue once, Avslå takes it off the list, and only admins may', async () => {
+    const lapp = (id: string, text: string, at: number): Note => ({ id, board: 'idevaggen', text, author: 'Elsa', colour: '#ffe873', u: 0.5, v: 0.5, tilt: 0, mentions: [], at });
+    const old = lapp('old', 'Gammal', 1);
+    const notes = [old, lapp('kiosk', 'En kiosk vid stationen', 2), lapp('bad', 'Nej', 3)];
+    const w = await world([issue(20, 'Lapp: Gammal', { body: issueBody(old), labels: [NOTE_LABEL] })]);
+    const no = memoryRejects();
+    (w.cfg as typeof w.cfg & { requests: unknown }).requests = { notes: async () => notes, ...no };
+    const anna = await w.player('Anna', 'account', 'admin');
+    await w.player('Mod', 'account', 'moderator');
+
+    let view = await (await anna.get()).json() as DevelopView;
+    assert.deepEqual(view.requests?.map((r) => r.id), ['kiosk', 'bad']);
+
+    // nobody but an admin decides
+    for (const who of [null, 'Mod']) assert.ok([401, 403].includes((await w.as(who).post('/note', { id: 'kiosk', approve: true })).status));
+    assert.ok(!w.gh.done.some((d) => d.startsWith('create')));
+
+    assert.equal((await anna.post('/note', { id: 'nope', approve: true })).status, 404);
+    assert.equal((await anna.post('/note', { id: 'kiosk' })).status, 400);
+    const ok = await (await anna.post('/note', { id: 'kiosk', approve: true })).json() as { n: number };
+    assert.ok(w.gh.done.includes(`create ${ok.n} ${NOTE_LABEL}`));
+    // twice (another tab): the same issue, no second one
+    assert.equal((await (await anna.post('/note', { id: 'kiosk', approve: true })).json() as { n: number }).n, ok.n);
+    assert.equal(w.gh.done.filter((d) => d.startsWith('create')).length, 1);
+
+    assert.equal((await anna.post('/note', { id: 'bad', approve: false })).status, 200);
+    assert.deepEqual(no.rows.map((r) => [r.id, r.by]), [['bad', 'Anna']]);
+    view = await (await anna.get()).json() as DevelopView;
+    assert.deepEqual(view.requests, []);
 });

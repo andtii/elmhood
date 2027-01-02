@@ -56,6 +56,7 @@ export function sampleGitHub(): GitHub {
             rows.push({ ...at(n, title, body, labels), created_at: now, updated_at: now });
             return n;
         },
+        labelled: async (label) => rows.filter((i) => i.labels.some((l) => (typeof l === 'string' ? l : l.name) === label)),
         async setBody(n, body) { const i = find(n)!; i.body = body; i.updated_at = new Date().toISOString(); },
         async comment(n, text) { comments.set(n, [...comments.get(n) ?? [], { user: { login: 'elmhood-develop' }, created_at: new Date().toISOString(), body: text }]); },
     };

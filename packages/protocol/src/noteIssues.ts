@@ -1,6 +1,7 @@
-// Sticky notes as GitHub issues: every note put up on a notice board in the game becomes an issue
-// in the repository, in the milestone "Anslagstavlan" with the label "anslagstavlan"; when the note
-// is taken down, its issue is closed. Run by a GitHub Actions workflow (.github/workflows/
+// Sticky notes as GitHub issues: a note put up on a notice board in the game becomes an issue in the
+// repository, with the label "anslagstavlan", once an admin approves it in Dev (noteRequests.ts); when
+// the note is taken down, its issue is closed. The workflow opens issues itself only with `open`
+// (before January 2027 every note got one within 10 minutes); it is run without, to close them. Run by a GitHub Actions workflow (.github/workflows/
 // notes-issues.yml -> tools/scripts/notes-issues.ts) with the workflow's own token, reading the
 // public /notes list; each issue names its note in a hidden marker, so GitHub itself is the state.
 //
@@ -60,7 +61,7 @@ export function issueBody(note: Note): string {
         '',
         `— **${defuse(note.author).replace(/[*_`[\]<>]/g, '')}** på anslagstavlan \`${note.board}\` i Elmhood, ${when}`,
         '',
-        '<sub>Skapad automatiskt från en lapp i spelet. När lappen tas ner stängs den här issuen.</sub>',
+        '<sub>Från en lapp i spelet, godkänd i Dev. När lappen tas ner stängs den här issuen.</sub>',
         `<!-- elmhood-note:${note.id} -->`,
     ].join('\n');
 }
@@ -86,13 +87,14 @@ async function milestoneNumber(cfg: IssueConfig, store: IssueStore): Promise<num
  * Opens an issue for each note that has none, and closes the issue of each note that is gone,
  * SYNC_BATCH of each at most. Errors are collected, not thrown: the notes work without GitHub.
  */
-export async function syncIssues(notes: Note[], cfg: IssueConfig, store: IssueStore): Promise<SyncResult> {
+export async function syncIssues(notes: Note[], cfg: IssueConfig, store: IssueStore, opts: { open?: boolean } = {}): Promise<SyncResult> {
+    const open = opts.open ?? true;
     const res: SyncResult = { opened: [], closed: [], errors: [], more: false };
     let map: Map<string, number>;
     try { map = await store.issues(); } catch (e) { res.errors.push((e as Error).message); res.more = true; return res; }
     const live = new Set(notes.map((n) => n.id));
     const gone = [...map].filter(([id]) => !live.has(id));
-    const waiting = notes.filter((n) => !map.has(n.id));
+    const waiting = open ? notes.filter((n) => !map.has(n.id)) : [];
     res.more = gone.length > SYNC_BATCH || waiting.length > SYNC_BATCH;
 
     for (const [noteId, issue] of gone.slice(0, SYNC_BATCH)) {

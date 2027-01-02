@@ -129,3 +129,12 @@ test('a planned wish keeps its issue when its note is taken down', async () => {
   // only c still hangs on the wall: a is left alone, b will be closed, c doesn't get a second issue
   assert.deepEqual([...await (await githubIssueStore(cfg, new Set(['c']))).issues()], [['b', 2], ['c', 3]]);
 });
+
+test('run without `open` (as the workflow is now), it opens no issue, but still closes those of notes taken down', async () => {
+  const gh = fakeGitHub({ milestones: [{ number: 3, title: NOTE_MILESTONE }] }), store = memStore();
+  await syncIssues([note('a', 'x')], gh.cfg, store);
+  const r = await syncIssues([note('b', 'ny')], gh.cfg, store, { open: false });
+  assert.deepEqual(r.opened, []);
+  assert.deepEqual(r.closed, [100]);
+  assert.ok(!gh.calls.some((c) => c.method === 'POST' && c.path === '/issues' && String(c.body.body).includes('elmhood-note:b')));
+});
