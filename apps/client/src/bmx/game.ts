@@ -46,7 +46,7 @@ export function openBmx(music: Music, onClose: () => void, grade: Grade = LITE ?
     const menu = () => { mode = 'menu'; r = newRider(START); view!.shot = 'menu'; view!.cut(); show(`<h1>Fabriken</h1><p>BMX på fyra våningar. Följ pilarna ner till lastkajen, vidare ut i flygeln, och ta hissen längst in där upp igen. Alla som är här syns för varandra.</p>${help()}${best.clock || best.combo ? `<p class="bx-best">Bäst på två minuter <b>${pts(best.clock)}</b> Bästa combo <b>${pts(best.combo)}</b></p>` : ''}`, [['Cykla fritt', () => begin('free')], ['Två minuter', () => begin('clock')]]); };
     const pause = (on: boolean) => { if (on && mode === 'ride') { mode = 'pause'; sound.quiet(); music.duck(true); show(`<h1>Paus</h1>${help()}`, [['Fortsätt', () => pause(false)], ['Börja om', () => begin(run.mode)], ['Byt läge', menu]]); } else if (!on && mode === 'pause') { mode = 'ride'; card.hidden = true; root.classList.add('riding'); music.duck(false); last = performance.now(); } };
     const song = () => { music.next(); }; radioEl.onclick = () => { song(); root.focus(); }; pauseBtn.onclick = () => pause(mode === 'ride');
-    // how loud the music is, always on the screen; let go of, the keys are the game's again
+    // how loud the music is, on the screen while one rides; let go of, the keys are the game's again
     const vol = $<HTMLInputElement>('.bx-vol input'); vol.oninput = () => music.setVolume(Number(vol.value)); vol.onchange = () => root.focus();
     const press = (p: Press) => { if (p === 'pause') pause(mode === 'ride'); else if (p === 'song') song(); else if (p === 'again' && mode === 'ride') { if (run.mode === 'clock') { r.trick = null; rise(r, events); } else { r = start(); } view!.cut(); } };
     const handle = (e: Event) => {
