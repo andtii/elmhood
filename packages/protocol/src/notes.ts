@@ -20,7 +20,7 @@ export const NOTE_POSTER_HEADER = 'x-elmhood-poster';
 /** How the API treats who posts: `poster` undefined where there are no accounts (anybody, as
  *  before), null for somebody without a session; `members` where only accounts may post; `blocked`
  *  the private word list. */
-export type NotesConfig = { poster?: Poster | null; members?: boolean; blocked?: (text: string) => boolean };
+export type NotesConfig = { poster?: Poster | null; members?: boolean; blocked?: (text: string) => boolean; /** ids of the notes not to show (wishes.ts) */ hidden?: () => Promise<Set<string>> };
 
 /** The poster the Worker put in a request: `undefined` with no header, `null` for "nobody". */
 export function posterOf(req: Request): Poster | null | undefined {
@@ -154,7 +154,9 @@ export interface NoteStore {
  */
 export async function handleNotes(req: Request, store: NoteStore, limiter: AddressLimiter, who: string, now = Date.now(), cfg: NotesConfig = {}): Promise<Response> {
     if (req.method === 'GET') {
-        const notes = (await store.all()).map((x) => x.note).sort((a, b) => a.at - b.at);
+        // (`?all=1`: the hidden ones too, for the script that makes the issues: to it a note left out is one taken down)
+        const hidden = new URL(req.url).searchParams.has('all') ? undefined : await cfg.hidden?.();
+        const notes = (await store.all()).map((x) => x.note).filter((n) => !hidden?.has(n.id)).sort((a, b) => a.at - b.at);
         return jsonReply({ now, notes } satisfies NotesReply);
     }
     if (req.method !== 'POST' && req.method !== 'DELETE' && req.method !== 'PATCH') return jsonReply({ error: 'Fel metod.' }, 405);

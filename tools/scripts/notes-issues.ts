@@ -1,5 +1,5 @@
 // Mirrors the game's sticky notes to GitHub issues (packages/protocol/src/noteIssues.ts): reads the
-// public notes list and opens an issue per note in the milestone "Anslagstavlan", closing the issues
+// public notes list (the hidden ones too) and opens an issue per note in the milestone "Anslagstavlan", closing the issues
 // of notes that were taken down. Run by .github/workflows/notes-issues.yml every 10 minutes with the
 // workflow's own GITHUB_TOKEN; no secret to set up. By hand: GITHUB_TOKEN=… node tools/scripts/notes-issues.ts
 import type { NotesReply } from '../../packages/protocol/src/notes.ts';
@@ -8,7 +8,7 @@ import { GitHubError } from '../../packages/protocol/src/githubRest.ts';
 import { isRateLimit, REPO, whileGitHubAnswers, workflowToken } from './workflowGitHub.ts';
 
 const token = workflowToken();
-const notesUrl = process.env.NOTES_URL || 'https://elmhood.com/notes';
+const notesUrl = process.env.NOTES_URL || 'https://elmhood.com/notes?all=1';
 
 const r = await fetch(notesUrl, { headers: { 'user-agent': 'elmhood-notes-issues' } });
 if (!r.ok) { console.error(`${notesUrl}: ${r.status}`); process.exit(1); }

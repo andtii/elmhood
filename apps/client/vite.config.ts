@@ -210,7 +210,7 @@ function devNotes(): Plugin {
     return devApi('elmhood:dev-notes', NOTES_PATH, async (r, who) => {
         const reads = r.method === 'GET' || r.method === 'HEAD';
         const poster = !reads && devSecret('JOIN_KEY') ? await findPoster(r.headers.get('cookie'), memoryAdminStore(playersFile.load()), Math.floor(Date.now() / 1000)) : undefined;
-        return handleNotes(r, store, limiter, who, Date.now(), { poster, members: devSecret(MEMBERS_ONLY_SETTING) === '1' });
+        return handleNotes(r, store, limiter, who, Date.now(), { poster, members: devSecret(MEMBERS_ONLY_SETTING) === '1', hidden: () => wishesFeed().hidden() });
     });
 }
 

@@ -13,6 +13,8 @@ export const NOTE_MILESTONE = 'Anslagstavlan';
 export const NOTE_LABEL = 'anslagstavlan';
 /** The owner puts this on an issue: it goes up on Planeras (wishes.ts), and stays there whatever becomes of its note. */
 export const PLANNED_LABEL = 'planerad';
+/** On a note's issue: the note isn't shown in the game while the label is there. It is kept, and comes back when the label is taken off. */
+export const HIDDEN_LABEL = 'dold';
 /** at most this many issues are opened or closed per sync, so one request never waits long */
 export const SYNC_BATCH = 5;
 
