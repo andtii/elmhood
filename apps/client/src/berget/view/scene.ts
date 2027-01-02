@@ -40,7 +40,7 @@ const GRADES = {
 };
 // a phone's screen is small: the near trees with every needle, and the middling ones, reach less far
 const PHONE_SET = { detail: 0.3 };
-export type Shot = 'ride' | 'menu' | 'map';
+export type Shot = 'ride' | 'menu' | 'map' | 'crew';
 
 export class MountainView {
     readonly world: World;
@@ -48,7 +48,7 @@ export class MountainView {
     readonly rider: RiderView;
     /** another ride shown beside one's own (skuggning.ts), or null */
     other: { r: Rider; inp: Input } | null = null; private shadeOf: RiderView; private veil = seeThrough(); private drawnOnce = 0;
-    shot: Shot = 'menu';
+    shot: Shot = 'menu'; /** the middle of the group's row (shot 'crew') */ row = { x: 0, z: 0, yaw: 0 };
     /** share of the points drawn, 1 in full; it goes down by itself on a slow machine */
     get scale() { return this.size_.scale; }
     private size_ = new Pace();
@@ -156,7 +156,12 @@ export class MountainView {
     private follow(r: Rider, inp: Input, dt: number) {
         const c = this.cam, v = speedOf(r), ease = (s: number) => (this.snap ? 1 : 1 - Math.exp(-s * dt));
         if (this.shot === 'map') { this.mapCam(); this.snap = true; return; }
-        if (this.shot === 'menu') {
+        if (this.shot === 'crew') {
+            // before the row at the start, slowly from side to side; the group's screen is to the left
+            this.menuT += dt; const l = this.row, a = l.yaw + 0.3 + Math.sin(this.menuT * 0.13) * 0.16, wide = c.aspect > 1, d = wide ? 10 : 15;
+            this.to.set(l.x, heightAt(this.world.field.h, l.x, l.z) + 1.0, l.z); P.set(l.x + Math.sin(a) * d, 0, l.z + Math.cos(a) * d); P.y = Math.max(this.to.y + 0.9, heightAt(this.world.field.h, P.x, P.z) + 1.3); if (!wide) this.to.y -= 3.2; // (over the screen's words, where it is narrow)
+            this.at.lerp(P, ease(3)); c.position.copy(this.at); Q.set(Math.cos(a), 0, -Math.sin(a)); this.to.addScaledVector(Q, -3.2 * Math.min(1, Math.max(0, c.aspect - 0.9))); c.up.set(0, 1, 0); c.lookAt(this.to); this.fov += (40 - this.fov) * ease(3); this.roll = 0; this.high = r.y; this.way = r.yaw;
+        } else if (this.shot === 'menu') {
             // slowly round the rider, the mountains behind
             this.menuT += dt; const a = r.yaw + 0.55 + Math.sin(this.menuT * 0.16) * 0.5, d = 3.5;
             this.to.set(r.x, r.y + 1.05, r.z);
@@ -215,7 +220,7 @@ export class MountainView {
         const time = T.ext && !T.q; if (time) { T.q = gl.createQuery(); gl.beginQuery(T.ext!.TIME_ELAPSED_EXT, T.q!); }
         this.tracks.draw(this.r, r.x, r.z);
         // the shade's middle lies a little ahead of the rider
-        const k = this.set.reach * 0.45; P.set(r.x + Math.sin(this.way) * k, 0, r.z + Math.cos(this.way) * k); if (this.shot === 'menu') P.set(r.x, 0, r.z); P.y = heightAt(this.world.field.h, P.x, P.z);
+        const k = this.set.reach * 0.45; P.set(r.x + Math.sin(this.way) * k, 0, r.z + Math.cos(this.way) * k); if (this.shot === 'menu' || this.shot === 'crew') P.set(r.x, 0, r.z); P.y = heightAt(this.world.field.h, P.x, P.z);
         this.shade.draw(this.r, this.scene, P, [this.ground.root, this.sky, this.spray.root, this.rockets.root, this.shadeOf.root, this.lamps.root, ...(this.avalanche?.noShade ?? []), ...this.stands.noShade, ...this.course.noShade, ...this.herd.noShade, ...(this.others?.noShade ?? [])]);
         this.post.rush = this.shot === 'ride' && this.grade === 'high' ? Math.max(0, Math.min(1, (speedOf(r) - 17) / 22)) : 0;
         if (this.shot === 'ride') this.post.fear.set(this.fear.k, STILL ? 0 : this.fear.beat); else this.post.fear.set(0, 0);

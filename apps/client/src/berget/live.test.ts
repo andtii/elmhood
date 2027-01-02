@@ -12,7 +12,7 @@ function ride(ms: number, lag = 60, wobble = 0) {
     for (let t = 0, i = 0; t <= ms; t += 133, i++) { Object.assign(r, way(t)); r.yaw = Math.atan2(r.vx, r.vz); r.spin = t / 200; samples.push({ t: 5000 + t + lag + (i % 3) * wobble, e: { ride: playerRide(told(r, 1, 77000 + t, true)) } }); }
     return { samples, way };
 }
-const net = (samples: Net extends never ? never : { t: number; e: { ride?: string } }[], on = { is: true }): Net => ({ online: () => true, *others() { if (on.is) yield { id: 7, pid: 'p', name: 'Anna', samples }; } });
+const net = (samples: Net extends never ? never : { t: number; e: { ride?: string } }[], on = { is: true }): Net => ({ online: () => true, me: () => 1, *others() { if (on.is) yield { id: 7, pid: 'p', name: 'Anna', samples }; } });
 
 test('what is told is short, gets through the server, and is heard as it was', () => {
     const r = newRider(flat, 'ski', -812.34, 1903.21, -3.1); Object.assign(r, { vx: -22.1, vy: -9.5, vz: 31.4, spin: -9.42, flip: 6.28, score: 123456, air: true, grab: 4, y: 412.3 });

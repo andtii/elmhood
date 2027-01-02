@@ -4,6 +4,7 @@
 // and each has their own animals and races. Pure; what is sent lies in telling.ts; drawn by view/others.ts.
 import { AIR_G, newRider, speedOf, type Rider } from './sim.ts';
 import type { World } from './features.ts';
+import { hearPart, PART, tellPart, type Part } from './group.ts';
 import { blend, MOMENT, moment } from './skuggning.ts';
 
 /** A moment is told so often (ms: every other of the connection's ticks), and drawn so long after it was. */
@@ -16,23 +17,24 @@ export const due = (ago: number, going: boolean, was: boolean | null) => going !
 const STOOD = 450, KEPT = 24;
 
 /** `t`: their own clock (ms); `v`: cm/s; `at`: skuggning.ts' moment. */
-export type Moment = { t: number; score: number; board: boolean; rail: number; v: [number, number, number]; at: number[] };
+export type Moment = { t: number; score: number; board: boolean; rail: number; v: [number, number, number]; at: number[]; /** in a group (group.ts) */ part: Part | null };
 const HEAD = 7;
 /** `going`: under way, not in the pause. */
-export const told = (r: Rider, lean: number, now: number, going: boolean) =>
-    [Math.round(now) % 1e9, r.score, r.gear === 'board' ? 1 : 0, r.rail, ...(going ? [r.vx * 100, r.vy * 100, r.vz * 100] : [0, 0, 0]), ...moment(r, lean)].map((n) => Math.round(n) || 0).join(',');
+export const told = (r: Rider, lean: number, now: number, going: boolean, part: Part | null = null) =>
+    [Math.round(now) % 1e9, r.score, r.gear === 'board' ? 1 : 0, r.rail, ...(going ? [r.vx * 100, r.vy * 100, r.vz * 100] : [0, 0, 0]), ...moment(r, lean), ...(part ? tellPart(part) : [])].map((n) => Math.round(n) || 0).join(',');
 
 /** A moment as it was told; null for what is none, or lies off the mountain. */
 export function heard(s: string | undefined, rails: number): Moment | null {
     if (!s) return null;
-    const n = s.split(',').map(Number); if (n.length !== HEAD + MOMENT || !n.every(Number.isFinite)) return null;
+    const all = s.split(',').map(Number), n = all.slice(0, HEAD + MOMENT), more = all.slice(HEAD + MOMENT); if (n.length !== HEAD + MOMENT || (more.length && more.length !== PART) || !all.every(Number.isFinite)) return null;
+    const part = more.length ? hearPart(more) : null; if (more.length && !part) return null;
     const [t, score, board, rail, vx, vy, vz, ...at] = n as [number, number, number, number, number, number, number, ...number[]];
     if (Math.abs(at[0]!) > 130000 || at[1]! < -10000 || at[1]! > 120000 || at[2]! < -40000 || at[2]! > 230000 || Math.hypot(vx, vy, vz) > 9000 || rail < -1 || rail >= rails || at[8]! < 0 || at[8]! > 4) return null;
-    return { t, score, board: board === 1, rail, v: [vx, vy, vz], at };
+    return { t, score, board: board === 1, rail, v: [vx, vy, vz], at, part };
 }
 
 /** What the town's connection knows of the others: `samples` as net/samples.ts keeps them. */
-export type Net = { online(): boolean; others(): Iterable<{ id: number; pid: string; name: string; samples: readonly { t: number; e: { ride?: string } }[] }> };
+export type Net = { online(): boolean; /** one's own id there */ me(): number; others(): Iterable<{ id: number; pid: string; name: string; samples: readonly { t: number; e: { ride?: string } }[] }> };
 /** Another rider: as they are drawn now, and what has been heard of them. */
 export type Mate = { id: number; pid: string; name: string; r: Rider; lean: number; /** put down somewhere else since the last picture */ jumped: boolean; list: Moment[]; got: number; /** our clock less theirs: as drawn, and as heard */ off: number; want: number };
 
