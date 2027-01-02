@@ -52,7 +52,7 @@ export const BmxPortal = component((ctx) => {
     const through = () => {
         if (bmx.open || loading) return; bmx.open = true; bmx.prompt = false; loading = true;
         // the music at once, on the press itself; the game when it is here
-        const give = takeMusic(), music = startMusic('bmx'), wake = townRests(three), back = () => { game = null; bmx.open = false; give(); wake(); teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); };
+        const give = takeMusic(), music = startMusic('bmx', 'elmhood:bmx-volym'), wake = townRests(three), back = () => { game = null; bmx.open = false; give(); wake(); teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); };
         void loadGame().then((m) => { loading = false; if (gone) { music.stop(); back(); return; } game = m.openBmx(music, back, undefined, riders); }, () => { loading = false; music.stop(); back(); });
     };
     useTimedFrame('portal', (_s, dt) => { if (bmxPress.pressed) { bmxPress.pressed = false; through(); } look.tick(dt); });

@@ -18,10 +18,11 @@ export function mixed(songs: readonly Song[], last: Song | null, seed: number): 
     const out = shuffled(songs, seed); if (out.length > 1 && out[0] === last) out.push(out.shift()!); return out;
 }
 
-export function startMusic(place: string): Music {
+/** `kept`: where how loud it is is kept, a game's own key when it has a volume of its own. */
+export function startMusic(place: string, kept = KEY): Music {
     let station: RadioStation | null = null, songs: readonly Song[] = [];
     // the radio's own song player: it asks again for a file that didn't come, and plays at the next press when refused
-    const { ac, direct } = ambienceBus(), out = ac.createGain(), deck = new Deck(ac, out), el = deck.el, mix = (last: Song | null) => mixed(songs, last, Math.floor(Math.random() * 2 ** 32)); let list: Song[] = [], i = 0, volume = Math.min(1, Math.max(0, Number(load(KEY) ?? 0.7) || 0)), low = 1, level = volume, over = false, bad = 0, raf = 0;
+    const { ac, direct } = ambienceBus(), out = ac.createGain(), deck = new Deck(ac, out), el = deck.el, mix = (last: Song | null) => mixed(songs, last, Math.floor(Math.random() * 2 ** 32)); let list: Song[] = [], i = 0, volume = Math.min(1, Math.max(0, Number(load(kept) ?? 0.7) || 0)), low = 1, level = volume, over = false, bad = 0, raf = 0;
     // out by the town's sound switch, which the bar's button turns (games/GameBar.tsx)
     out.gain.value = volume; out.connect(direct); if (ac.state !== 'running') void ac.resume();
     const put = () => { const s = list[i]; if (s) { deck.load(songSrc(s.file)); deck.play(); } };
@@ -38,7 +39,7 @@ export function startMusic(place: string): Music {
     if (radio.manifest) begin(); else void loadManifest().then(begin);
     ease(); const settle = unlockDecks([deck]);
     return {
-        channel: () => (station ? `${station.name} ${station.freq}` : ''), song: () => list[i] ?? null, next, get volume() { return volume; }, setVolume(v) { volume = v; save(KEY, String(v)); }, duck(on) { low = typeof on === 'number' ? on : on ? 0.35 : 1; }, playing: () => !el.paused,
+        channel: () => (station ? `${station.name} ${station.freq}` : ''), song: () => list[i] ?? null, next, get volume() { return volume; }, setVolume(v) { volume = v; save(kept, String(v)); }, duck(on) { low = typeof on === 'number' ? on : on ? 0.35 : 1; }, playing: () => !el.paused,
         stop() { over = true; cancelAnimationFrame(raf); settle(); deck.dispose(); out.disconnect(); },
     };
 }

@@ -18,7 +18,7 @@
 - **Points** (`tricks.ts`, `run.ts`, pure): a combo is counted in `LINK` seconds after the last landing, a fall takes it. Kept on this device (`elmhood:bmx`).
 - **The picture** (`view/`): one material for all (`glsl.ts`), the house built from the level (`house.ts`), the sun's shadow drawn
   once, the rider's every frame. `GRADES` in `scene.ts` is the tablet's and the computer's picture. Posters and murals are painted in code (`art.ts`).
-- **The music** is Sport 101,5 by the place `bmx` in its `station.json`; the game's own sounds are made in code (`sound.ts`).
+- **The music** is Sport 101,5 by the place `bmx` in its `station.json`, with its own volume (`elmhood:bmx-volym`) on a slider on the screen while one rides (`.bx-vol`); the game's own sounds are made in code (`sound.ts`).
 - **The door** (`portal.ts`) is written by hand from the tile's building: move the door there and move it here.
 - To try it: `/bmx.html` in dev (`?grad=low` the tablet's picture, `?andra=10` ten made-up riders; `__bmx.begin('free')`, `__bmx.put({ x, y, z, yaw })`), in town
   `?pos=5167,-9897.2,1.37`, and `__elmhood.bmx(true)` goes in.
