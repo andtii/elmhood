@@ -9,6 +9,7 @@
 | How far away another player is for that: a rider at their place in the train now, not where they last said (tested) | `apps/client/src/voice/apart.ts` |
 | Mic: one switch, on or off (off at every page load); opened the first time it is turned on, closed after 30 s off | `apps/client/src/voice/mic.ts` |
 | A phone puts a recording page in a call: there the mic closes as soon as it is off | `apps/client/src/voice/audioSession.ts` |
+| "Fullt spelljud med mikrofonen (använd hörlurar)" in the menu on a phone or tablet: the mic without echo cancellation, so iOS's voice processing doesn't make the game's sound thin and quiet while it is on; off by default (echo without headphones) | `apps/client/src/voice/fullSound.ts` ([picture](../design/voice-fullsound.jpg)) |
 | One call (RTCPeerConnection + PositionalAudio), the mesh of calls, signaling routing | `apps/client/src/voice/peer.ts`, `mesh.ts` |
 | Listener, per-frame gains, speaking indicators; the chip with the mic switch (U; the mic button on touch) | `apps/client/src/voice/Voice.tsx`, `VoicePanel.tsx` |
 | The talk flag: `talk: true` in our state while our mic meter hears us speak; the bubble shows from it or from the heard voice: pure, tested | `apps/client/src/voice/talkFlag.ts`; relayed by `server/src/world.velt` (snapshots) |
