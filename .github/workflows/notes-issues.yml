@@ -1,6 +1,6 @@
-# The game's sticky notes as GitHub issues (tools/scripts/notes-issues.ts): every 10 minutes, each
-# note on a notice board gets an issue in the milestone "Anslagstavlan"; a note taken down closes
-# its issue. Uses this workflow's own token: nothing to set up.
+# The game's sticky notes and their GitHub issues (tools/scripts/notes-issues.ts): every 10 minutes,
+# a note taken down closes its issue. A note gets its issue only when an admin approves it in Dev
+# (packages/protocol/src/noteRequests.ts). Uses this workflow's own token: nothing to set up.
 name: notes → issues
 on:
   schedule:

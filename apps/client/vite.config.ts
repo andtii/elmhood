@@ -28,6 +28,7 @@ import { ServerHistory, serverView } from '../../packages/protocol/src/serverKee
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
 import { cachedGitHub, handleDevelop, memoryAssignments, READ_ONLY_CACHE_MS, restGitHub, routineClaude } from '../../packages/protocol/src/develop.ts';
 import { sampleGitHub } from '../../packages/protocol/src/developSample.ts';
+import { memoryRejects } from '../../packages/protocol/src/noteRequests.ts';
 import { DEVELOP_PATH } from '../../packages/protocol/src/developTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
@@ -287,6 +288,8 @@ function devAccounts(): Plugin {
     const scores = memoryScoreStore(scoresFile.load());
     // who the develop board's issues are assigned to, another
     const tasksFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-develop.json', import.meta.url)));
+    // the notes an admin turned down in Dev, another
+    const rejectsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-develop-notes.json', import.meta.url)));
     let developGh: ReturnType<typeof cachedGitHub> | null = null;
     // one request at a time, from reading the files to writing them
     const turn = oneAtATime();
@@ -367,10 +370,11 @@ function devAccounts(): Plugin {
                 const found = memoryFoundStore(foundFile.load());
                 const tags = memoryTagStore(() => store.rows.players, tagsFile.load());
                 const tasks = memoryAssignments(tasksFile.load() ?? []);
+                const rejects = memoryRejects(rejectsFile.load() ?? []);
                 const reports = memoryReportStore(() => store.rows.players, reportsFile.load());
                 const listing = path === ADMIN_PATH && new URL(request.url).pathname === REPORTS_ADMIN_PATH;
                 if (path === SCORES_PATH) await hearScores();
-                const r = path === REPORT_PATH ? await handleReport(request, store, reports) : listing ? await handleReportList(request, store, reports) : path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FOUND_PATH ? await handleFound(request, store, found) : path === GRAFFITI_PATH ? await handleGraffiti(request, store, tags) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                const r = path === REPORT_PATH ? await handleReport(request, store, reports) : listing ? await handleReportList(request, store, reports) : path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, { ...developCfg, requests: { notes: town.notes, ...rejects } }) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FOUND_PATH ? await handleFound(request, store, found) : path === GRAFFITI_PATH ? await handleGraffiti(request, store, tags) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, { ...town, tags }) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')), members, scores, tags }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key, members }) : await handleJoin(request, store, { key, members }, req.socket.remoteAddress ?? 'dev');
@@ -381,7 +385,7 @@ function devAccounts(): Plugin {
                 if (path === GRAFFITI_PATH || path === ADMIN_PATH || path === ACCOUNT_PATH) tagsFile.save(tags.rows);
                 if (path === REPORT_PATH) reportsFile.save(reports.rows);
                 if (path === GROUPS_PATH) groupsFile.save(groups.rows);
-                if (path === DEVELOP_PATH && req.method === 'POST') tasksFile.save(tasks.rows);
+                if (path === DEVELOP_PATH && req.method === 'POST') { tasksFile.save(tasks.rows); rejectsFile.save(rejects.rows); }
                 if ((path === SCORES_PATH || path === ACCOUNT_PATH) && req.method === 'POST') scoresFile.save(scores.rows);
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });

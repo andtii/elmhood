@@ -4,7 +4,7 @@
 // requests (#pull-requests), the same board with only them. Design: docs/design/develop.md. Every
 // rule is the server's (packages/protocol/src/develop.ts); here it only shows and asks.
 import { component } from 'sigx';
-import { CATEGORY_NAMES, checklistOf, pathsOf, PULL_EPIC_HOW, type PullCard, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
+import { type NoteRequest, CATEGORY_NAMES, checklistOf, pathsOf, PULL_EPIC_HOW, type PullCard, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
 import { call } from '../admin/api.ts';
 import { head, segment } from '../admin/Head.tsx';
 import { icon } from '../admin/icons.tsx';
@@ -12,6 +12,7 @@ import { cardHash, cardOf, PAGES } from '../admin/pages.ts';
 import { poll } from '../net/poll.ts';
 import { epicSum, epicSums, type EpicSum } from './epics.ts';
 import { boardDrag } from './drag.ts';
+import { requestList } from './Requests.tsx';
 
 const EVERY = 30_000;
 /** Klart shows the newest this many, until asked for more. */
@@ -124,6 +125,9 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
             if (r && who && who.pid !== ui.view!.me.pid) ui.note += r.mailed ? ' Hen har fått ett mejl och får se det i spelet.' : ' Hen får se det i spelet nästa gång.';
         });
     };
+    const decide = (r: NoteRequest, approve: boolean) => void send<{ n?: number }>('/note', { id: r.id, approve }, approve ? 'Lappen är godkänd och har blivit ett issue.' : 'Lappen är avslagen och borta från listan. Den sitter kvar på tavlan i spelet.').then((x) => {
+        if (x?.n) ui.note = `Lappen är godkänd: issue #${x.n}.`;
+    });
     const toClaude = (c: Card) => void send<ClaudeStarted>('/claude', { n: c.n, note: ui.claudeNote }, `Claude jobbar nu med #${c.n}.`).then((r) => {
         if (r) { ui.started = r.url; ui.asking = false; }
     });
@@ -442,6 +446,7 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
             {v.error && <p class="ad-error" role="alert">{v.error}</p>}
             {!opened && !openedPull && ui.note && <p class="ad-note" role="status">{ui.note}</p>}
             {!opened && !openedPull && !ui.making && ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+            {page === 'dev' && requestList(v, { busy: ui.busy, decide })}
             {page === 'epics' ? epicPage(v) : board(v)}
             {opened && detail(v, opened)}
             {openedPull && pullDetail(v, openedPull)}

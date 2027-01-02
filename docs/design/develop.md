@@ -25,6 +25,17 @@ Epics are not in the columns: they stand in a row of their own above the board, 
 
 "+ Nytt issue" (and "+ Ny epic") makes an issue on GitHub with its type's label: a title, a description, a checklist of one line each (for an epic its goals and definition of done) and, for a story or a bug, its epic.
 
+## New wishes from the notice boards
+
+A note put up on a notice board in the game no longer becomes an issue by itself (it did until January 2027, within ten minutes), so nobody starts work on a wish no admin has seen. It waits above the board on Tavlan, under **Nya önskemål från anslagstavlan**: its text, who wrote it, on which board and when.
+
+- **Godkänn** makes its issue, as the workflow used to (label `anslagstavlan`, the note's hidden marker, `noteIssues.ts`): then it is on the board, and its note on Idéväggen gets its ticket. Approved twice, even by two admins at the same moment, it is still one issue: the note is booked in D1 first (`develop_notes`).
+- **Avslå** takes it off the list; the game keeps that (D1 `develop_notes`). The note stays on its board: taking notes down is the moderators' (and the writer's).
+- The workflow `notes-issues.yml` opens no issues now; it still closes the issue of a note that is taken down.
+- Rules and tests: `packages/protocol/src/noteRequests.ts` and `/note` in `develop.ts`; the list is `apps/client/src/develop/Requests.tsx`. Without the GitHub token neither button works, like the others.
+
+![Nya önskemål: notes from the board waiting for an admin](develop-requests.jpg)
+
 ## Planning a wish
 
 A card that is a player's wish (a note from Idéväggen, label `anslagstavlan`, or a part of one, `Önskat i #n` in its text) has **Planera** under "Idéväggen". It puts the label `planerad` on the issue, and within ten minutes the wish is on the game's board Planeras in Idéverkstan, where players can put their dot on it (AGENTS.md section 41). "Ta bort från Planeras" takes the label off again. The card shows a tag "Planerad". Anything that isn't a wish can't be planned (400), and without the GitHub token the button is off, like the others.

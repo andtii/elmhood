@@ -1,6 +1,9 @@
 // The develop board (the admin page's tab Dev, /admin/#dev, for admins): the project's GitHub issues as a board. What the page and
 // /api/develop say to each other; the rules are in develop.ts. Design: docs/design/develop.md.
 
+import type { NoteRequest } from './noteRequests.ts';
+export type { NoteRequest };
+
 export const DEVELOP_PATH = '/api/develop';
 
 /** What kind of work an issue is: a bug, a story (something new or better), or an epic (a larger
@@ -71,6 +74,8 @@ export type DevelopView = {
     readOnly: boolean;
     /** GitHub could not be asked: why */
     error?: string;
+    /** notes from the notice boards waiting for an admin: Godkänn makes the issue (noteRequests.ts) */
+    requests?: NoteRequest[];
 };
 
 /** How a pull request's epic was found: its own line `Del av #n`, an issue it names, or its files. */

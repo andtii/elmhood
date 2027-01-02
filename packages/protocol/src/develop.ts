@@ -13,7 +13,8 @@ import { cookieValue, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { staffOf, type AdminStore } from './admin.ts';
 import { checklistOf, DEVELOP_PATH, epicLineOf, isRepoPath, NEW_ISSUE, newIssueText, pathsOf, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type PullCard, type Status, type Task, type WorkType } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
-import { NOTE_LABEL, PLANNED_LABEL } from './noteIssues.ts';
+import { issueBody, issueTitle, NOTE_LABEL, PLANNED_LABEL } from './noteIssues.ts';
+import { issuedNotes, noteId, waitingNotes, type NoteRequests } from './noteRequests.ts';
 import { DONE_LABEL, partOf, wishTitle } from './wishes.ts';
 import { namedIssues, parentOf, pickEpic } from './prEpic.ts';
 
@@ -57,6 +58,8 @@ export interface GitHub {
     comment(n: number, text: string): Promise<void>;
     /** a new issue: its number */
     create(title: string, body: string, labels: string[]): Promise<number>;
+    /** every issue with the label, open and closed (the notes' issues: which notes have one) */
+    labelled(label: string): Promise<GhIssueRow[]>;
     setBody(n: number, body: string): Promise<void>;
 }
 
@@ -94,6 +97,15 @@ export function restGitHub(repo: string, token: string, fetcher: typeof fetch = 
         async setOpen(n, open) { await call(`/issues/${n}`, { method: 'PATCH', body: open ? { state: 'open' } : { state: 'closed', state_reason: 'completed' } }); },
         async comment(n, text) { await call(`/issues/${n}/comments`, { method: 'POST', body: { body: text } }); },
         async create(title, body, labels) { return (await call<{ number: number }>(`/issues`, { method: 'POST', body: { title, body, labels } })).number; },
+        async labelled(label) {
+            const all: GhIssueRow[] = [];
+            for (let page = 1; page <= 30; page++) {
+                const rows = await call<GhIssueRow[]>(`/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100&page=${page}`);
+                all.push(...rows);
+                if (rows.length < 100) break;
+            }
+            return all;
+        },
         async setBody(n, body) { await call(`/issues/${n}`, { method: 'PATCH', body: { body } }); },
     };
 }
@@ -157,6 +169,7 @@ export function cachedGitHub(gh: GitHub, now = () => Date.now(), ms = CACHE_MS):
         setOpen: (n, open) => forget(gh.setOpen(n, open)),
         comment: (n, text) => forget(gh.comment(n, text)),
         create: (title, body, labels) => forget(gh.create(title, body, labels)),
+        labelled: (label) => kept(`labelled ${label}`, () => gh.labelled(label)),
         setBody: (n, body) => forget(gh.setBody(n, body)),
     };
 }
@@ -318,7 +331,7 @@ export function taskMail(n: number, title: string, by: string, site: string): Ma
 
 // ---- the API ---------------------------------------------------------------------------------
 
-export type DevelopConfig = { gh: GitHub | null; claude: Claude | null; mail: SendMail | null };
+export type DevelopConfig = { gh: GitHub | null; claude: Claude | null; mail: SendMail | null; requests?: NoteRequests | null };
 
 type Ctx = { store: DevelopStore; cfg: DevelopConfig; gh: GitHub; me: PlayerRow; sec: number; url: URL; body: Record<string, unknown> };
 
@@ -368,11 +381,48 @@ async function view(c: Ctx): Promise<Response> {
     try {
         const [issues, pulls] = await Promise.all([c.gh.issues(ISSUES_MOST), c.gh.pulls()]);
         const cards = cardsOf(issues, pulls, assigned);
-        return jsonReply({ ...base, cards, pulls: await pullCards(c.gh, pulls, issues, cards, assigned) } satisfies DevelopView);
+        const requests = await waiting(c);
+        return jsonReply({ ...base, cards, pulls: await pullCards(c.gh, pulls, issues, cards, assigned), ...(requests ? { requests } : {}) } satisfies DevelopView);
     } catch (e) {
         console.error(`develop: GitHub: ${(e as Error).message}`);
         return jsonReply({ ...base, cards: [], pulls: [], error: 'GitHub svarade inte. Försök igen om en stund.' } satisfies DevelopView);
     }
+}
+
+/** The notes waiting in Dev (noteRequests.ts), or undefined when the board has no notes to ask. */
+async function waiting(c: Ctx) {
+    const r = c.cfg.requests;
+    if (!r) return undefined;
+    const [notes, issued, rejected] = await Promise.all([r.notes(), c.gh.labelled(NOTE_LABEL), r.rejected()]);
+    return waitingNotes(notes, issuedNotes(issued), rejected);
+}
+
+/** {id, approve}: a note from a notice board made an issue (Godkänn), or turned down (Avslå). */
+async function decideNote(c: Ctx): Promise<Response> {
+    const r = c.cfg.requests;
+    if (!r) return refuse(503, 'Anslagstavlan är inte kopplad här.');
+    const id = noteId(c.body.id);
+    if (!id || typeof c.body.approve !== 'boolean') return refuse(400, 'Vilken lapp?');
+    const note = (await r.notes()).find((n) => n.id === id);
+    if (!note) return refuse(404, 'Lappen finns inte längre på tavlan.');
+    if (!c.body.approve) {
+        await r.reject(id, c.me.name, c.sec);
+        return jsonReply({ ok: true });
+    }
+    // approved twice (two admins, two tabs, even at the same moment): the note is booked first, and
+    // only the one who booked it makes the issue
+    const issueOf = async () => (await c.gh.labelled(NOTE_LABEL)).find((i) => !i.pull_request && issuedNotes([i]).has(id))?.number;
+    if (!(await r.claim(id, c.me.name, c.sec))) {
+        try {
+            const n = await issueOf();
+            return n ? jsonReply({ ok: true, n }) : refuse(409, 'Lappen är redan avslagen, eller så godkänner någon annan den just nu.');
+        } catch { return NO_GITHUB(); }
+    }
+    try {
+        const had = await issueOf();
+        const n = had ?? await c.gh.create(issueTitle(note), issueBody(note), [NOTE_LABEL]);
+        return jsonReply({ ok: true, n });
+    } catch { await r.unclaim(id); return NO_GITHUB(); }
 }
 
 /** ?n=12: its text and comments. */
@@ -550,7 +600,7 @@ const GET: Record<string, Run> = { '': view, '/issue': one };
 export const READ_ONLY = 'Tavlan läser bara från GitHub tills GitHub-nyckeln är inlagd (se docs/design/develop.md).';
 /** what works without one: kept by the game, not on GitHub */
 const READS_ONLY_OK = new Set(['/assign']);
-const POST: Record<string, Run> = { '/move': move, '/type': setType, '/assign': assign, '/claude': claude, '/create': create, '/epic': setEpic, '/check': check, '/plan': plan };
+const POST: Record<string, Run> = { '/note': decideNote, '/move': move, '/type': setType, '/assign': assign, '/claude': claude, '/create': create, '/epic': setEpic, '/check': check, '/plan': plan };
 
 /** Who is signed in (any way), for /mine and /seen: not only staff get an answer. */
 async function player(req: Request, store: Pick<AdminStore, 'session'>): Promise<PlayerRow | null> {
