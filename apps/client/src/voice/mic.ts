@@ -6,9 +6,11 @@
 // to reach the other side). After MIC_IDLE ms off the mic is closed entirely: the track is detached
 // from the calls and the browser's recording indicator goes off. On a phone that is at once: a phone
 // puts a page that records in a call, with the call's thinner sound (audioSession.ts).
+// A mic the system takes while the switch is on is opened anew, or the switch goes off (micWatch.ts).
 import { signal } from 'sigx';
 import { stopGuest } from '../account/members.ts';
 import { afterRecording, beforeRecording, micIdle } from './audioSession.ts';
+import { MicWatch } from './micWatch.ts';
 import { fullSound, micAudio, setFullSound } from './fullSound.ts';
 
 /** Voice HUD state (VoicePanel.tsx, TouchControls). */
@@ -54,7 +56,7 @@ async function openMic(): Promise<MediaStreamTrack | null> {
         track = stream.getAudioTracks()[0] ?? null;
         if (!track) throw new DOMException('no audio track', 'NotFoundError');
         track.enabled = false;
-        track.onended = () => { closeMic(); }; // unplugged, or revoked in the browser
+        watch.watch(track); // unplugged, revoked in the browser, or taken by a call or another app
         voiceHud.mic = 'on'; voiceHud.message = '';
         micSink.onTrack(track);
         micSink.onStream(stream);
@@ -74,6 +76,7 @@ async function openMic(): Promise<MediaStreamTrack | null> {
 }
 
 function closeMic() {
+    watch.leave();
     for (const t of stream?.getTracks() ?? []) t.stop();
     const had = !!track;
     stream = null; track = null;
@@ -83,6 +86,15 @@ function closeMic() {
 }
 
 const wantTalk = () => voiceHud.on;
+
+/** The system took the mic (micWatch.ts): open it anew if it is wanted, else just close it. */
+const watch = new MicWatch(() => document.hidden, () => { closeMic(); if (wantTalk()) void updateTalk(); }, () => {
+    closeMic();
+    if (!wantTalk()) return;
+    voiceHud.on = false; voiceHud.mic = 'error';
+    voiceHud.message = 'Mikrofonen tystnade: den används kanske av ett samtal, en annan app eller hörlurarna. Slå på den igen.';
+});
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => watch.shown());
 
 /** Re-evaluate whether others hear us (after the switch changed). */
 export async function updateTalk() {
@@ -109,7 +121,7 @@ export const micTrack = () => track;
 export function setMic(on: boolean) {
     // voice is for members where accounts can be made: a guest is shown how to become one
     if (on && stopGuest('voice')) return;
-    if (voiceHud.on !== on) { voiceHud.on = on; updateTalk(); }
+    if (voiceHud.on !== on) { voiceHud.on = on; if (on) watch.fresh(); updateTalk(); }
 }
 export function toggleMic() { setMic(!voiceHud.on); }
 

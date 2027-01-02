@@ -9,12 +9,14 @@
 | How far away another player is for that: a rider at their place in the train now, not where they last said (tested) | `apps/client/src/voice/apart.ts` |
 | Mic: one switch, on or off (off at every page load); opened the first time it is turned on, closed after 30 s off | `apps/client/src/voice/mic.ts` |
 | A phone puts a recording page in a call: there the mic closes as soon as it is off | `apps/client/src/voice/audioSession.ts` |
+| A mic the system takes while it is on (ended, or muted for 2 s): opened anew once the page is in view, and the switch goes off if it is lost again within 10 s (tested) | `apps/client/src/voice/micWatch.ts` |
 | "Fullt spelljud med mikrofonen (använd hörlurar)" in the menu on a phone or tablet: the mic without echo cancellation, so iOS's voice processing doesn't make the game's sound thin and quiet while it is on; off by default (echo without headphones) | `apps/client/src/voice/fullSound.ts` ([picture](../design/voice-fullsound.jpg)) |
 | One call (RTCPeerConnection + PositionalAudio), the mesh of calls, signaling routing | `apps/client/src/voice/peer.ts`, `mesh.ts` |
 | Listener, per-frame gains, speaking indicators; the chip with the mic switch (U; the mic button on touch) | `apps/client/src/voice/Voice.tsx`, `VoicePanel.tsx` |
 | The talk flag: `talk: true` in our state while our mic meter hears us speak; the bubble shows from it or from the heard voice: pure, tested | `apps/client/src/voice/talkFlag.ts`; relayed by `server/src/world.velt` (snapshots) |
 | The mouth of who speaks, by the sound of it: how open by how loud, wide, round or shut by a few bands, a word said hard (pure, tested on made-up vowels); reading a voice, for that and for its level; whose there are now | `apps/client/src/voice/mouth.ts`, `vowels.ts`; `ear.ts`; `mouths.ts` |
 | Signaling relay: `signal {to, data}` in, `signal {from, data}` out | `server/src/server.velt`, `World.routeSignal` in `world.velt`; codec in `packages/protocol/src/voice.ts` |
+| Signals that come before the voice chat has loaded (those already there call who joins at once): kept and handed over in order (tested) | `apps/client/src/net/signalBox.ts` |
 | `GET /api/turn`: the STUN servers and the relay's credentials (tested); asking for them before the first call (tested) | `packages/protocol/src/turn.ts`, run by the Worker and in dev by a Vite middleware (`devTurn`); `apps/client/src/voice/ice.ts` |
 | Keeping the AudioContext running (touch gestures, Safari's `interrupted`): tested | `apps/client/src/voice/unlock.ts` |
 | On-screen voice report for phones and tablets: `?voice=debug` in any build (calls, ICE path, RTP, Web Audio level, mic, events) | `apps/client/src/voice/VoiceDebug.tsx`, `diag.ts` |
