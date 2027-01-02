@@ -9,9 +9,9 @@
 // there is no key and no webhook, and the game never asks GitHub's API.
 //
 // Pure: GitHub's answers come in, the state goes out.
-import { NOTE_LABEL, noteIdOf, PLANNED_LABEL } from './noteIssues.ts';
+import { HIDDEN_LABEL, NOTE_LABEL, noteIdOf, PLANNED_LABEL } from './noteIssues.ts';
 
-export { PLANNED_LABEL };
+export { HIDDEN_LABEL, PLANNED_LABEL };
 
 export const WISHES_PATH = '/wishes';
 /** The branch the state is on, its file there, and where the game reads it. */
@@ -58,11 +58,13 @@ export type WishBoard = {
     building: Work[];
     /** the ticket of each note that hangs on a wall: note id -> issue number */
     notes: Record<string, number>;
+    /** the ids of the notes that aren't to be shown: their issue has the label `dold` */
+    hidden: string[];
     /** who wished what is in the news, and when (ms): issue number -> */
     told: Record<string, { by: string; at: number }>;
 };
 
-export const NO_WISHES: WishBoard = { at: 0, planned: [], building: [], notes: {}, told: {} };
+export const NO_WISHES: WishBoard = { at: 0, planned: [], building: [], notes: {}, hidden: [], told: {} };
 
 // ---- what GitHub says ------------------------------------------------------------------------
 
@@ -140,14 +142,15 @@ export function wishBoard(now: number, issues: GhIssue[], pulls: GhPull[], claim
         })
         .sort((a, b) => a.at - b.at || a.n - b.n);
 
-    const notes: Record<string, number> = {};
+    const notes: Record<string, number> = {}, hidden: string[] = [];
     for (const i of list) {
         const id = labelled(i, NOTE_LABEL) ? noteIdOf(i.body) : null;
         if (id && (i.state === 'open' || labelled(i, DONE_LABEL))) notes[id] = i.number;
+        if (id && labelled(i, HIDDEN_LABEL)) hidden.push(id);
     }
     const told: WishBoard['told'] = {};
     for (const n of news) { const i = byNumber.get(n); if (i) told[n] = { by: by(i), at: Date.parse(i.created_at) || 0 }; }
-    return { at: now, planned, building, notes, told };
+    return { at: now, planned, building, notes, hidden, told };
 }
 
 /** Is it the same but for when it was worked out? */
@@ -165,8 +168,8 @@ export function readBoard(o: unknown): WishBoard | null {
     const b = o as Record<string, unknown>;
     if (!Array.isArray(b.planned) || !Array.isArray(b.building)) return null;
     const rows = (v: unknown[]) => v.filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null).slice(0, 100);
-    const notes: Record<string, number> = {};
-    for (const [id, n] of Object.entries((b.notes ?? {}) as Record<string, unknown>).slice(0, 2000)) if (/^[A-Za-z0-9_-]{1,40}$/.test(id) && ticket(n)) notes[id] = n as number;
+    const notes: Record<string, number> = {}, isId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+    for (const [id, n] of Object.entries((b.notes ?? {}) as Record<string, unknown>).slice(0, 2000)) if (isId(id) && ticket(n)) notes[id] = n as number;
     return {
         at: num(b.at),
         planned: rows(b.planned).flatMap((w) => {
@@ -178,6 +181,7 @@ export function readBoard(o: unknown): WishBoard | null {
             return title ? [{ ...(n ? { n } : {}), title, state: w.state === 'testing' ? 'testing' as const : 'building' as const, lane: text(w.lane, 40), since: num(w.since), active: num(w.active) }] : [];
         }),
         notes,
+        hidden: Array.isArray(b.hidden) ? b.hidden.filter(isId).slice(0, 2000) : [],
         told: Object.fromEntries(Object.entries((b.told ?? {}) as Record<string, { by?: unknown; at?: unknown } | null>).slice(0, 500)
             .flatMap(([n, t]) => (/^\d{1,7}$/.test(n) && t ? [[n, { by: text(t.by, 24), at: num(t.at) }]] : []))),
     };
@@ -198,10 +202,17 @@ export class WishesFeed {
     private io: WishesIo;
     constructor(io: WishesIo) { this.io = io; }
 
+    /** The notes that aren't to be shown (handleNotes in notes.ts). */
+    async hidden(now = Date.now()): Promise<Set<string>> { return new Set((await this.newest(now)).hidden); }
+
     async reply(now = Date.now()): Promise<Response> {
+        return new Response(JSON.stringify(await this.newest(now)), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
+    }
+
+    private async newest(now: number): Promise<WishBoard> {
         // a minute; after failures longer, up to a quarter of an hour
         if (now - this.readAt >= 60_000 * Math.min(15, 2 ** this.fails)) await (this.reading ??= this.read(now).finally(() => { this.reading = null; }));
-        return new Response(JSON.stringify(this.board ?? NO_WISHES), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
+        return this.board ?? NO_WISHES;
     }
 
     private async read(now: number) {

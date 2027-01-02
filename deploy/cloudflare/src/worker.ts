@@ -631,7 +631,7 @@ export class GameServer extends DurableObject<Env> {
         words ??= new WordFilter(this.env.NAME_BLOCKLIST ?? '');
         const filter = words;
         return handleNotes(request, this.noteStore(), this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown', Date.now(), {
-            poster: posterOf(request), members: membersOn(this.env), blocked: (t) => filter.hit(t),
+            poster: posterOf(request), members: membersOn(this.env), blocked: (t) => filter.hit(t), hidden: () => this.wishes.hidden(),
         });
     }
 

@@ -87,3 +87,13 @@ test('where there are accounts: a session, the own name, the word list, and memb
   assert.equal((await handleNotes(post('två'), store, lim, 'a', 1000, { poster: guest })).status, 200, 'another player on one address');
   assert.equal((await handleNotes(post('tre'), store, lim, 'b', 2000, { poster: ann })).status, 429, 'the same player from another address');
 });
+
+test('a hidden note is left out of the list, kept, and there for the script that asks for all', async () => {
+  const store = memStore(), lim = new AddressLimiter(NOTE);
+  const { note } = await (await handleNotes(post('göm mig'), store, lim, 'ip1', 1000)).json() as { note: Note };
+  await handleNotes(post('visa mig'), store, lim, 'ip2', 2000);
+  const texts = async (url: string, hidden: string[]) => ((await (await handleNotes(new Request(url), store, lim, 'ip1', 3000, { hidden: async () => new Set(hidden) })).json()) as { notes: Note[] }).notes.map((n) => n.text);
+  assert.deepEqual(await texts('http://x/notes', [note.id]), ['visa mig']);
+  assert.deepEqual(await texts('http://x/notes?all=1', [note.id]), ['göm mig', 'visa mig']);
+  assert.deepEqual(await texts('http://x/notes', []), ['göm mig', 'visa mig']);
+});

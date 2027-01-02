@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { issueBody, issueTitle, NOTE_LABEL } from './noteIssues.ts';
 import type { Note } from './notes.ts';
 import {
-  activeWork, claimBranch, DONE_LABEL, IDLE_MS, NO_WISHES, partOf, PLANNED_LABEL, readBoard, sameBoard, wishBoard, WishesFeed, wishedBy, wishTitle,
+  activeWork, claimBranch, DONE_LABEL, HIDDEN_LABEL, IDLE_MS, NO_WISHES, partOf, PLANNED_LABEL, readBoard, sameBoard, wishBoard, WishesFeed, wishedBy, wishTitle,
   type ClaimText, type GhIssue, type GhPull, type WishBoard,
 } from './wishes.ts';
 
@@ -63,6 +63,18 @@ test('who wished what is in the news', () => {
   const b = wishBoard(NOW, [ofNote(217, note('c', 'Spel')), issue(230, 'Skate', [], { state: 'closed', body: 'Önskat i #217' })], [], [], [230, 999]);
   assert.deepEqual(b.told, { 230: { by: 'Ronnie', at: NOW + 230 } });
   assert.deepEqual(readBoard(JSON.parse(JSON.stringify(b)))!.told, b.told);
+});
+
+test('a note whose issue is labelled dold is hidden, open or closed, and only a note is', async () => {
+  const gone = { ...ofNote(3, note('c', 'C'), [HIDDEN_LABEL]), state: 'closed' };
+  const b = wishBoard(NOW, [ofNote(1, note('a', 'A')), ofNote(2, note('b', 'B'), [HIDDEN_LABEL]), gone, issue(4, 'D', [HIDDEN_LABEL])], [], []);
+  assert.deepEqual(b.hidden, ['b', 'c']);
+  assert.deepEqual(readBoard(JSON.parse(JSON.stringify(b)))!.hidden, ['b', 'c']);
+  assert.deepEqual(readBoard({ ...b, hidden: [1, 'x y', 'ok'] })!.hidden, ['ok']);
+  // a file from before there were any
+  assert.deepEqual(readBoard({ ...b, hidden: undefined })!.hidden, []);
+  const feed = new WishesFeed({ fetch: (async () => Response.json(b)) as unknown as typeof fetch });
+  assert.deepEqual([...await feed.hidden(NOW)], ['b', 'c']);
 });
 
 test('claim files are their branches', () => {
