@@ -10,7 +10,9 @@ import { touch } from '../touch/input.ts';
 import { openCreator } from '../kuller/creatorState.ts';
 import { openSelfie } from '../selfie/state.ts';
 import { toggleWheel } from '../emotes/state.ts';
-import { voiceHud, toggleMic } from '../voice/mic.ts';
+import { chooseFullSound, voiceHud, toggleMic } from '../voice/mic.ts';
+import { fullSound } from '../voice/fullSound.ts';
+import { callsWhenRecording } from '../voice/audioSession.ts';
 import { talk } from '../voice/talk.ts';
 import { air, AIR_RADIO, airRadio } from '../planes/airRadio.ts';
 import { busPlan, BUSES_OFF } from '../buses/store.ts';
@@ -50,6 +52,9 @@ function Tile(p: { icon: IconName; label: string; k?: string; badge?: string; cl
         </button>
     );
 }
+
+/** A phone or tablet: its voice processing makes the game's sound thin while the mic is on (fullSound.ts). */
+const PHONE = callsWhenRecording(navigator.userAgent, navigator.maxTouchPoints ?? 0);
 
 function Toggle(p: { icon: IconName; label: string; on: boolean; k?: string; onChange: () => void }) {
     return (
@@ -127,6 +132,7 @@ export const Menu = component(() => {
                     {!AMBIENCE_OFF && <Sounds />}
                     {AIR_RADIO && <Toggle icon="radio" label="Lyssna på flygradion" on={air.state !== 'off'} onChange={() => airRadio.toggle()} />}
                     <Toggle icon="mic" label={`Mikrofon: ${{ near: 'de som står nära', game: 'de i spelet', call: 'de i samtalet' }[talk.to]} hör dig`} k="U" on={voiceHud.on} onChange={() => toggleMic()} />
+                    {PHONE && <Toggle icon="sound" label="Fullt spelljud med mikrofonen (använd hörlurar)" on={fullSound.on} onChange={() => chooseFullSound(!fullSound.on)} />}
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />
                     <Toggle icon="gauge" label="Prestanda: fps, hack, vad tiden går till" on={view.perf} onChange={togglePerf} />
                 </div>

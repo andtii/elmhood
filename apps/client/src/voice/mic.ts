@@ -9,6 +9,7 @@
 import { signal } from 'sigx';
 import { stopGuest } from '../account/members.ts';
 import { afterRecording, beforeRecording, micIdle } from './audioSession.ts';
+import { fullSound, micAudio, setFullSound } from './fullSound.ts';
 
 /** Voice HUD state (VoicePanel.tsx, TouchControls). */
 export const voiceHud = signal({
@@ -47,7 +48,7 @@ async function openMic(): Promise<MediaStreamTrack | null> {
     beforeRecording();
     try {
         stream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+            audio: micAudio(fullSound.on),
             video: false,
         });
         track = stream.getAudioTracks()[0] ?? null;
@@ -111,6 +112,16 @@ export function setMic(on: boolean) {
     if (voiceHud.on !== on) { voiceHud.on = on; updateTalk(); }
 }
 export function toggleMic() { setMic(!voiceHud.on); }
+
+/** Full sound with the mic on or off (fullSound.ts): an open mic is closed, and opened again with it if the switch is on. */
+export function chooseFullSound(on: boolean) {
+    setFullSound(on, () => {
+        if (!track) return;
+        clearTimeout(idleTimer);
+        closeMic();
+        if (voiceHud.on) void updateTalk();
+    });
+}
 
 /** Stop everything (leaving the page / unmounting). */
 export function shutdownMic() { clearTimeout(idleTimer); closeMic(); }
