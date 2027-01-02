@@ -15,8 +15,8 @@ export const PARADIS_PLACES: FootPlace[] = (() => {
         // the bicycles and the BMXes on either side of the way in to the lift: before them, facing up the line
         const b = onLine(l, -18, LIFT.gauge / 2);
         out.push({ id: 'paradis-cyklar', name: 'Cyklar & BMX', icon: '🚲', note: 'Låna en cykel eller BMX', x: b.x, z: b.z, yaw: l.yaw });
-        // the lift: before where one gets on, facing up the line
-        const p = onLine(l, -5, LIFT.gauge / 2);
+        // the lift: where one gets on (lift.ts, `atBoarding`), so that whoever stands in the ring can ride; facing up the line
+        const p = onLine(l, -2.2, LIFT.gauge / 2);
         out.push({ id: 'paradis-pulkor', name: 'Pulkor & linbana', icon: '🛷', note: 'Åk upp och susa ner', x: p.x, z: p.z, yaw: l.yaw, season: 'snow' });
         out.push({ id: 'paradis-linbana', name: 'Linbanan', icon: '🚡', note: 'Upp till toppen med cykeln', x: p.x, z: p.z, yaw: l.yaw, season: 'bare' });
     }

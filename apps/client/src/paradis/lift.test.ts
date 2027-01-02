@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { GenTile } from '@elmhood/town-kit';
 import { clearTrees } from '../world/nature/clearings.ts';
 import { BIKE_HOOPS, BMX_RACK, LIFT_CLEARINGS, LIFT, LIFTS, atBoarding, atTopBoarding, chairAt, getOffAt, getOffBelow, hutAt, lineLocal, loopLength, onLine, rideSeat, rideStep, ropeAt, towers, type LiftRide } from './lift.ts';
+import { PARADIS_PLACES } from './places.ts';
+import { RING } from '../world/placeMark.ts';
 import { MTB_TRAILS } from '../mtb/trails.ts';
 
 const l = LIFTS[0]!;
@@ -58,6 +60,14 @@ describe('Paradisbackens linbana', () => {
         expect(t).toBeLessThan(40);
         const seat = rideSeat(r, ts), off = getOffAt(l);
         expect(Math.hypot(seat.x - off.x, seat.z - off.z)).toBeLessThan(5);
+    });
+
+    it('takes one on all over the ring that shows where the lift is, winter and summer', () => {
+        const ts = towers(l, ground)!, marks = PARADIS_PLACES.filter((p) => p.id === 'paradis-pulkor' || p.id === 'paradis-linbana');
+        expect(marks.length).toBe(2);
+        for (const m of marks) for (let a = 0; a < 2 * Math.PI; a += Math.PI / 8) for (const r of [0, RING.r]) {
+            expect(atBoarding(l, ts, m.x + Math.cos(a) * r, ts[0]!.ground, m.z + Math.sin(a) * r)).toBe(true);
+        }
     });
 
     it('takes one on at the top too, and down the left rope to clear ground at the foot', () => {
